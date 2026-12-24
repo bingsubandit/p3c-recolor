@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { PNG } from 'pngjs';
 import {
   decodePng,
   renderPlatePhotos,
@@ -23,6 +24,7 @@ import {
   analyseInputs,
   cardOfName,
   parseCardSheet,
+  parseMarkNotes,
   runJob1Score,
   scoreJob1,
   verifyFreeze,
@@ -427,4 +429,67 @@ describe('a blank optimizer slot (the list ran out for one target)', () => {
     // the blank is in no dark slot recipe and no E: only the 28 are in errors
     expect(s.darkSlotRecipes.every((i) => i >= 28 && i < 31)).toBe(true);
   }, 600_000);
+});
+
+describe('the card other face (Amendment 4)', () => {
+  /** the photo with the pixels of every row in reverse order: what the back of an 8-column card looks like */
+  const mirror = (bytes: Uint8Array) => {
+    const png = PNG.sync.read(Buffer.from(bytes));
+    const out = new PNG({ width: png.width, height: png.height });
+    for (let y = 0; y < png.height; y++)
+      for (let x = 0; x < png.width; x++)
+        png.data.copy(
+          out.data,
+          (y * png.width + x) * 4,
+          (y * png.width + png.width - 1 - x) * 4,
+          (y * png.width + png.width - x) * 4,
+        );
+    return new Uint8Array(PNG.sync.write(out));
+  };
+  /** the freeze with an estimate that expects the same colour everywhere: the side check cannot tell */
+  const flatEstimate = () => {
+    const freeze = input().freeze;
+    const file = freeze.manifest.references.find((r) => r.arm === 'estimate')!
+      .file;
+    const p = freeze.predictions.get(file)!;
+    freeze.predictions.set(file, { ...p, lin: p.lin.map(() => p.lin[0]) });
+    return freeze;
+  };
+
+  it('refuses a photo of the back, whatever the note about the mark', () => {
+    const back = {
+      ...photos[0],
+      name: 'A_back.dng',
+      bytes: mirror(photos[0].bytes),
+      frontMark: true,
+    };
+    const s = scoreJob1(input({ photos: [...photos, back] }));
+    const read = s.cards.A.photos.find((p) => p.name === 'A_back.dng')!;
+    expect(read.status).toBe('refused');
+    expect(read.reasons[0]).toMatch(/back of the card/);
+  }, 600_000);
+
+  it('cannot tell: stops without a note, takes the photo with the mark, refuses it without', () => {
+    const freeze = flatEstimate();
+    expect(() => scoreJob1(input({ freeze }))).toThrow(/cannot tell/);
+    const noted = (frontMark: boolean) =>
+      photos.map((p) => ({ ...p, frontMark }));
+    const s = scoreJob1(input({ freeze, photos: noted(true) }));
+    expect(s.cards.B.photos.every((p) => p.status === 'accepted')).toBe(true);
+    expect(() => scoreJob1(input({ freeze, photos: noted(false) }))).toThrow(
+      /reshoot|no accepted|no photo/i,
+    );
+  }, 600_000);
+
+  it('reads the notes from the third column of the sheet', () => {
+    expect(
+      parseMarkNotes('file,card,front-mark\nx.dng,A,yes\ny.dng,B,no\nz.dng,A'),
+    ).toEqual(
+      new Map([
+        ['x.dng', true],
+        ['y.dng', false],
+      ]),
+    );
+    expect(() => parseMarkNotes('x.dng,A,maybe')).toThrow(/yes or no/);
+  });
 });

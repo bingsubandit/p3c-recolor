@@ -16,6 +16,7 @@ import {
   stopSeconds,
   type EvalList,
 } from './evalPlate';
+import { buildCardsPrint } from '../calibration/card';
 import {
   buildFinalPlate,
   templateRulesProblems,
@@ -303,5 +304,30 @@ describe('buildFinalPlate', () => {
     await expect(buildFinalPlate(opts(out, 13000))).rejects.toThrow(
       /refusing to overwrite/,
     );
+  }, 120_000);
+});
+
+describe('the FRONT mark of the final plate (Amendment 4)', () => {
+  it('adds its own parts and changes no plan, layout or other triangle', async () => {
+    const a = assignPlate(
+      v1,
+      slots.map((s) => ({ c: s.c, r: s.r, target: s.target })),
+    );
+    const plain = await buildPlate(a);
+    const marked = await buildPlate(a, undefined, { frontMark: true });
+    expect(marked.planFiles).toEqual(plain.planFiles);
+    expect(marked.layouts).toEqual(plain.layouts);
+    const [p, m] = await Promise.all(
+      [false, true].map((frontMark) =>
+        buildCardsPrint(plain.plans, { frontMark }),
+      ),
+    );
+    const triangles = (x: typeof p) =>
+      Array.from(x.model.states, (st, i) =>
+        [st, ...x.model.positions.subarray(i * 9, i * 9 + 9)].join(),
+      );
+    const have = new Set(triangles(m));
+    expect(triangles(p).every((t) => have.has(t))).toBe(true);
+    expect(have.size).toBeGreaterThan(triangles(p).length);
   }, 120_000);
 });

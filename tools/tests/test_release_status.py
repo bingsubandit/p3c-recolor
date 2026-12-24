@@ -235,7 +235,7 @@ class StepRows(unittest.TestCase):
     def test_committed_repository_reads_its_artefacts(self):
         s2, s3 = dict(rs.stage2_steps()), dict(rs.stage3_items())
         self.assertTrue(s2["S0"].startswith("done"))
-        self.assertTrue(s2["S10"].startswith("pending"))
+        self.assertTrue(s2["S10"].startswith("frozen"))  # job 1 freeze, Dec 24
         self.assertTrue(s3["3C prereg"].startswith("FROZEN"))
 
 

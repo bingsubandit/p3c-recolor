@@ -18,7 +18,7 @@ Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff-20
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 2 remaining item(s), 0 in progress                                                                                      |
 | 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b       |
-| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 11 of 12 recorded, 1 pending, 0 unknown (no artefact) (table below)                                                |
+| 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 12 of 12 recorded, 0 pending, 0 unknown (no artefact) (table below)                                                |
 | 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | 3B and 3C: 6 of 9 recorded, 2 pending, 1 unknown (no artefact) (table below)                                                  |
 | 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | queue committed: `project/print-queue.md` (`data/print-queue.json`); 3 of 9 queued prints sliced, 6 undesigned or conditional |
 | 5 · Confirm                  | Frozen evaluation on all five new Bambu PLA Palette filaments                                                                   | no status recorded                                                                                                            |
@@ -39,7 +39,7 @@ Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each re
 | S7   | intake committed: project/calibration/photo-session-2026-12/cloth1.json                                       |
 | S8   | frozen: config/prediction-config-v1.json                                                                      |
 | S9   | recipe list frozen (data/benchmark/production/eval-2b/recipes-v1.json); print file p3c_eval2b_provisional.3mf |
-| S10  | pending: no job 1 freeze manifest v2 at data/benchmark/production/eval-2b/freeze/manifest.json                |
+| S10  | frozen: data/benchmark/production/eval-2b/freeze/manifest.json (job1-freeze-manifest-v2)                      |
 
 Stage 3 items (3B tops print, 3C transparent parts), same rule:
 
