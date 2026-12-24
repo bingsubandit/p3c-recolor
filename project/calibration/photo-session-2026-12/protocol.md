@@ -13,3 +13,5 @@ Put something dark and matt, such as a black T-shirt, directly behind the card, 
 - One `normal` capture through the decoder, detector and measurement of 5495f58a with the registered half-turn correction. Refused photos and failed guards are reported, never worked around.
 - The set counts if the combined valid photos read all 16 cells; then the readings and hashes go into the ledger (`data/measurements/README.md`).
 - Job 1 takes pairA, pairB (frozen `targets-v2`) and `cloth1`; without `cloth1`, pairA and pairB.
+
+Run (from `app/`, agent): `PHOTO_DIR=<working copies> OUT=<scratch> npx vitest run -c sims/vitest.sims.config.ts sims/cloth1_intake.sim.ts` (`app/src/lib/benchmark/cloth1.ts`). `OUT/cloth1.json` is committed here. Job 1: `eval2b_calibrations.sim.ts` takes `CAPTURES=<cloth1.json>` and `SET=pairA | pairB | cloth1`; `job1_freeze.sim.ts` takes `CLOTH1=<cloth1.json>`. The 32-photo session intake (`photo_session_intake.sim.ts`) is not run.

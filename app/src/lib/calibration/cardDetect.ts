@@ -1692,9 +1692,10 @@ export function detectCard(
     homography: quadHomography(layout.width, layout.height, out)!,
     confidence:
       best.found * flat * Math.max(0, 1 - best.res / DETECT_TOLERANCE_MM),
-    reasons: sure || (symmetric && byGeometry)
-      ? []
-      : ['card orientation not certain (no dark foot seen under the face)'],
+    reasons:
+      sure || (symmetric && byGeometry)
+        ? []
+        : ['card orientation not certain (no dark foot seen under the face)'],
     found: best.found,
     res: best.res,
   });

@@ -235,8 +235,8 @@ def scorecard(m, rel=SCORECARD):
 UNKNOWN = "unknown (no artefact)"
 DECISIONS = "project/decisions.md"
 PIECES = "data/benchmark/production/pieces.json"
-S7_REL = "project/calibration/photo-session-2026-12/rel.json"
-S7_REL_SCHEMA = "photo-session-rel-v1"
+S7_REL = "project/calibration/photo-session-2026-12/cloth1.json"
+S7_REL_SCHEMA = "card-cloth1-v1"
 CONFIG_V1 = "config/prediction-config-v1.json"
 JOB1_MANIFEST = "data/benchmark/production/eval-2b/freeze/manifest.json"
 JOB1_MANIFEST_SCHEMA = "job1-freeze-manifest-v2"
@@ -315,7 +315,7 @@ def stage2_steps(root=ROOT):
             fail(f"{S7_REL}: schema {schema!r}, expected {S7_REL_SCHEMA!r}")
         rows.append(("S7", f"intake committed: {S7_REL}"))
     else:
-        rows.append(("S7", f"pending: no {S7_REL} (owner photos, intake)"))
+        rows.append(("S7", f"pending: no {S7_REL} (intake of the five photos)"))
     rows.append(
         (
             "S8",
