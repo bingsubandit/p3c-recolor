@@ -465,6 +465,16 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - **`opacity.ts` comment:** the white value 0.85 is a convention, not a measurement (`project/research/refit-2026-12/README.md:10`).
 - The DRAFT pre-registration is amended (joint fit in every cell, return-leg factor, the open list for Maia); still DRAFT.
 
+## Stage 3C.1: the see-through test is one PLA plate, frozen (Dec 24 2026, lead decisions)
+
+1. PLA only: SUNLU Transparent Clear, Clear Blue, Clear Orange. PETG is reported as not tested.
+2. Pure parts and mixtures are on one print.
+3. Tolerances: per family (pure, mixtures), colour over white and black median <= 5 and p90 <= 8 dE00, transmission median <= 5, background contrast median <= 5. Derivation: the calibrated opaque wall scale (release plan section 6); transmission and contrast are seen as colour differences, so they use the same median.
+4. The release does not ask users to measure clear filaments: the estimate is what ships and what is judged.
+5. The grey card only sizes the uncertainty of the white board.
+
+Facts: the owner has the 4-spool SUNLU bundle (Clear, Red, Orange, Blue) by her spool list and `filament-provenance.json`, and describes them as see-through like colored glass. Assumption: the OpenPrintTag "SUNLU PLA Transparent" entries (no TD) match her spools. Registration, rules and changes from the design: `project/research/s3c-prereg-2026-12-24.md`; plates A and B and job 2 are replaced, not deleted.
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
