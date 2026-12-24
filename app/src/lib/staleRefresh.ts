@@ -1,4 +1,4 @@
-import { hasRecipe, type OptimizerParams } from './optimizer';
+import { modelRecipe, type OptimizerParams } from './optimizer';
 import {
   buildGroups,
   solve,
@@ -6,9 +6,12 @@ import {
   type SeeThroughSlotFn,
 } from './palette';
 
-/** Whether any recipe of the palette is one the active table cannot draw (a filament set changed under it). */
+/**
+ * Whether any recipe of the palette is one the active table cannot draw, or uses a filament kept for calibration only
+ * (a filament set changed under it).
+ */
 export const isStale = (pal: PaletteState): boolean =>
-  Object.values(pal.recipes).some((r) => !hasRecipe(r));
+  Object.values(pal.recipes).some((r) => !modelRecipe(r));
 
 /**
  * Make a palette drawable again after the table changed, keeping what the user decided: colours (targets),
@@ -24,7 +27,7 @@ export function refreshStale(
 ): PaletteState {
   const lost = new Set<number>();
   for (const g of buildGroups(pal, areas))
-    if (g.members.some((e) => !pal.recipes[e] || !hasRecipe(pal.recipes[e])))
+    if (g.members.some((e) => !pal.recipes[e] || !modelRecipe(pal.recipes[e])))
       for (const e of g.members) lost.add(e);
   const kept: PaletteState = {
     ...pal,

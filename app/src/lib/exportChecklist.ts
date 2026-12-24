@@ -2,7 +2,7 @@
 // settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
 // set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
 import {
-  fallbackSlot,
+  mixFilaments,
   setRoles,
   type FilamentSet,
   type SetFilament,
@@ -12,6 +12,7 @@ import { nonPlaFilaments } from './materials';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
+  seeThroughFilaments,
   SEE_THROUGH_INFILL_PCT,
 } from './seeThrough';
 import { firstValue } from './printers';
@@ -53,6 +54,8 @@ export interface SlotLine {
   hex: string;
   /** number of colour layers whose recipe uses this slot */
   usedBy: number;
+  /** kept for the calibration card: never part of a model's mixes */
+  calibrationOnly?: boolean;
 }
 
 export type NoteMark =
@@ -149,6 +152,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       brand: f.brand,
       hex: f.hex,
       usedBy,
+      calibrationOnly: f.calibrationOnly,
     };
   });
   const key = (r: Recipe) => r.slots.join(',') + '|' + r.ratios.join(',');
@@ -223,7 +227,9 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       n.id === 'no-black'
         ? 'No solid black: less exact'
         : n.id === 'see-through'
-          ? `${names(inp.filaments.filter((f) => f.transparency))}: for see-through parts`
+          ? seeThroughFilaments(inp.filaments).length
+            ? `${names(seeThroughFilaments(inp.filaments))}: for see-through parts`
+            : `${names(inp.filaments.filter((f) => f.transparency))}: see-through, for calibration only`
           : `${names(nonPlaFilaments(inp.filaments))}: not PLA, mixed only with its own material`;
     warnings.push({
       id: 'note-' + n.id,
@@ -234,23 +240,22 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       level: 'info',
     });
   }
-  // colours the file cannot map go to the white filament; without one a different filament takes their place
+  // colours the file cannot map go to the white filament; without one to print with, to the nearest filament
   const set: FilamentSet = {
     id: 'checklist',
     name: 'checklist',
     filaments: [...inp.filaments],
   };
-  if (inp.filaments.length && setRoles(set).white === undefined) {
-    const sub = inp.filaments.find((f) => f.slot === fallbackSlot(set));
+  const white = setRoles(set).white;
+  if (inp.filaments.length && !mixFilaments(set).some((f) => f.slot === white))
     warnings.push({
       id: 'no-white',
-      short: `No white: ${sub?.name ?? 'the first filament'} fills unmatched parts`,
+      short: 'No white: unmatched parts take the closest filament',
       mark: 'warn',
       about: 'load',
-      text: `This set has no white filament, so any part the preview cannot match is printed in ${sub?.name ?? 'the first filament'} instead of white. Check those parts in Bambu Studio, or add a white filament.`,
+      text: 'This set has no white filament to print with, so any part the preview cannot match is printed in your filament closest to its own colour instead of white. Check those parts in Bambu Studio, or add a white filament.',
       level: 'warn',
     });
-  }
   warnings.push({
     id: 'orientation',
     text: ORIENTATION_NOTE,

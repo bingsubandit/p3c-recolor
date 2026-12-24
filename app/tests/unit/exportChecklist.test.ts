@@ -223,4 +223,21 @@ describe('export checklist', () => {
     });
     expect(c.unusedNumbers).toEqual([cmykw.length + 1, cmykw.length + 2]);
   });
+
+  it('says what the export does with filaments kept for calibration only', () => {
+    const fs = cmykw.map((f) =>
+      f.hex.toLowerCase() === cmykw.at(-1)!.hex.toLowerCase()
+        ? { ...f, calibrationOnly: true }
+        : f,
+    );
+    const c = buildChecklist({
+      ...base,
+      filaments: fs,
+      layers: [layer(1, [1])],
+    });
+    expect(c.warnings.find((w) => w.id === 'no-white')!.short).toBe(
+      'No white: unmatched parts take the closest filament',
+    );
+    expect(c.slots.at(-1)!.calibrationOnly).toBe(true);
+  });
 });

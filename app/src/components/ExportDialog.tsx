@@ -441,7 +441,9 @@ export function ExportDialog({
                   {s.brand && <small>{s.brand}</small>}
                   <small>
                     {!s.usedBy
-                      ? 'not used'
+                      ? s.calibrationOnly
+                        ? 'calibration only'
+                        : 'not used'
                       : grams === undefined
                         ? ''
                         : plain(gramsText(grams))}
