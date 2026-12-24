@@ -172,6 +172,23 @@ interface Entry {
 }
 
 const feasibleCache = new WeakMap<Entry, [number, boolean, boolean]>();
+/** Slots of the filaments kept for calibration only (`SetFilament.calibrationOnly`): no model recipe uses them. */
+let reserved = new Set<number>();
+const usesReserved = (r: Recipe): boolean =>
+  r.slots.some((s) => reserved.has(s));
+/**
+ * Set those slots. The table keeps every recipe (the calibration card's own mixes are looked up in it); only the
+ * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are told, as for a table.
+ */
+export function setReservedSlots(slots: readonly number[]): void {
+  if (slots.length === reserved.size && slots.every((s) => reserved.has(s)))
+    return;
+  reserved = new Set(slots);
+  topChoices.clear();
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+
 /** Entry passes the minimum sub-layer rule in the current process (cached per layer height and mode). */
 function feasible(e: Entry): boolean {
   const c = feasibleCache.get(e);
@@ -317,6 +334,9 @@ function interp(lin: RGB[], angleDeg: number): RGB {
 export const recipeFromKey = (key: string): Recipe | undefined =>
   byKey.get(key)?.recipe;
 export const hasRecipe = (r: Recipe): boolean => byKey.has(recipeKey(r));
+/** A recipe a model may print: in the table and free of calibration-only filaments. */
+export const modelRecipe = (r: Recipe): boolean =>
+  hasRecipe(r) && !usesReserved(r);
 
 const sameRecipe = (a: Recipe, b: Recipe) =>
   a.slots.length === b.slots.length &&
@@ -354,7 +374,7 @@ export function candidateRecipes(
 ): { recipe: Recipe; lab: Lab }[] {
   void params;
   return entries
-    .filter((e) => feasible(e))
+    .filter((e) => feasible(e) && !usesReserved(e.recipe))
     .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }));
 }
 
@@ -519,7 +539,12 @@ function chooseTop(e: Entry): TopChoice | undefined {
   const deR = deltaE00(wall, linToLab(own));
   let best: { e: Entry; de: number } = { e, de: deR };
   for (const c of entries) {
-    if (c === e || !feasible(c) || !c.recipe.slots.every((s) => allowed.has(s)))
+    if (
+      c === e ||
+      !feasible(c) ||
+      usesReserved(c.recipe) ||
+      !c.recipe.slots.every((s) => allowed.has(s))
+    )
       continue;
     const t = flatTopOf(c);
     if (!t) continue;
@@ -593,7 +618,8 @@ export interface OptimizeResult {
 
 function rankedEntries(targetHex: string, simplicityPenalty: number) {
   const target = hexToLab(targetHex);
-  const scored = entries.filter(feasible).map((e) => {
+  const usable = entries.filter((e) => feasible(e) && !usesReserved(e.recipe));
+  const scored = usable.map((e) => {
     const de = deltaE00(target, effLab90(e));
     const cost = de + simplicityPenalty * (e.recipe.slots.length - 1);
     return { e, de, cost };

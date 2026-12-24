@@ -7,6 +7,7 @@ import {
   type Observation,
 } from '../lightmodel/calibrate';
 import { bakeTable, type BakeOptions } from '../lightmodel/bake';
+import { planRecipes } from '../lightmodel/model';
 import type { Table } from '../optimizer';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import type { Model } from '../lightmodel/model';
@@ -112,8 +113,15 @@ export async function fitAndBake(
     signal: opts.signal,
   });
   opts.onStage?.('bake');
+  // only the component sets the replaced table holds: the set's plan leaves some out (one material per recipe, the
+  // printer's mix limit), and a fit must not bring them back
+  const allowed = new Set(base.recipes.map((r) => r.c.join()));
+  const specs = planRecipes(fit.model.filaments.length).specs.filter((s) =>
+    allowed.has(s.comps.map((c) => c + 1).join()),
+  );
   const baked = await bakeTable(fit.model, {
     base,
+    specs,
     photons: opts.photons,
     ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
     workers: opts.workers,

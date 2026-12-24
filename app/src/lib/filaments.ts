@@ -8,7 +8,7 @@ import {
   PREBAKED_PHOTONS,
 } from './genericOptics';
 import { defaultWorkerCount } from './workers';
-import { hexToLab, hexToLin, type RGB } from './color';
+import { deltaE00, hexToLab, hexToLin, type RGB } from './color';
 import {
   bakeTable,
   defaultPhotons,
@@ -74,6 +74,11 @@ export interface SetFilament {
    * palette transparency): the optics still come from hex + TD or the calibration.
    */
   transparency?: FilamentTransparency;
+  /**
+   * For calibration only: printed on the card (as a reference strip and in the card's own mixes) but never part of
+   * a model's recipe. Absent: the filament is used in mixes.
+   */
+  calibrationOnly?: boolean;
   /** optional fitted optics (per channel r,g,b); overrides the hex/TD default for this filament */
   optics?: { mut: RGB; alb: RGB };
 }
@@ -140,12 +145,17 @@ export interface FilamentRole {
 }
 
 /**
- * Index of the opaque dark filament (the darkest one, L* < 25, and opaque by the opacity key of
- * lightmodel/v2/opacity.ts), or -1 when the set has none. A direct property check, not a user-set role.
+ * Index of the opaque dark filament (the darkest neutral one, L* < 25, and opaque by the opacity key of
+ * lightmodel/v2/opacity.ts), or -1 when the set has none. A direct property check, not a user-set role. A reference
+ * has to be neutral in every channel, so the chroma bound of the white role applies to it too: a saturated dark blue
+ * is not a black.
  */
 export function opaqueDarkIndex(fs: readonly SetFilament[]): number {
   if (fs.length < 2) return -1;
-  const Ls = fs.map((f) => hexToLab(f.hex)[0]);
+  const Ls = fs.map((f) => {
+    const [L, a, b] = hexToLab(f.hex);
+    return Math.hypot(a, b) <= WHITE_C_MAX ? L : Infinity;
+  });
   const i = Ls.indexOf(Math.min(...Ls));
   return Ls[i] < DARK_L_MAX && filamentOpaque(fs[i]) ? i : -1;
 }
@@ -190,16 +200,29 @@ export function filamentRoles(fs: readonly SetFilament[]): FilamentRole[] {
   });
 }
 
+/** Filaments a model recipe may use: all but the ones kept for calibration only. */
+export const mixFilaments = (set: FilamentSet): SetFilament[] =>
+  set.filaments.filter((f) => !f.calibrationOnly);
+
 /**
- * 1-based slot that stands in for an unmapped colour in an export: the white role, else the first
- * filament that is not see-through, else slot 1 (an all-clear set has nothing better).
+ * 1-based slot that stands in for an unmapped colour in an export: the white role when it may be used in mixes, else
+ * the usable filament nearest to the colour (`hex`, the part's own colour) by dE00, see-through ones only when there
+ * is no other. Without a colour: the first of them.
  */
-export function fallbackSlot(set: FilamentSet | undefined): number {
+export function fallbackSlot(
+  set: FilamentSet | undefined,
+  hex?: string,
+): number {
   if (!set) return 1;
+  const usable = mixFilaments(set);
   const w = setRoles(set).white;
-  if (w !== undefined) return w;
-  const f = set.filaments.find((x) => filamentOpaque(x));
-  return (f ?? set.filaments[0])?.slot ?? 1;
+  if (w !== undefined && usable.some((f) => f.slot === w)) return w;
+  const opaque = usable.filter((x) => filamentOpaque(x));
+  const from = opaque.length ? opaque : usable;
+  if (hex === undefined) return from[0]?.slot ?? 1;
+  const target = hexToLab(hex);
+  const d = from.map((f) => deltaE00(hexToLab(f.hex), target));
+  return from[d.indexOf(Math.min(...d))]?.slot ?? 1;
 }
 
 /** 1-based slot roles for the optimizer table. */
@@ -401,6 +424,8 @@ export function validateSet(
     out.push(
       `${n} filaments do not fit the printer's ${physicalSlots} slots; remove some or choose another printer profile.`,
     );
+  if (n && !mixFilaments(set).length)
+    out.push('At least one filament has to be used in mixes.');
   set.filaments.forEach((f, i) => {
     if (!isHex(f.hex)) out.push(`Filament ${i + 1}: invalid colour.`);
     if (!f.name.trim()) out.push(`Filament ${i + 1}: name is empty.`);
