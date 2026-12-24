@@ -1,0 +1,16 @@
+case | photons/s value-only | steps/photon | photons/s grad | grad/value time | value | sd(value) at 4000 from kernel variance
+wall90_cavity | 338942 | 33.3 | 240267 | 1.41 | 0.1125 | 0.00421
+wall90_mirror | 357304 | 33.3 | 367232 | 0.97 | 0.1125 | 0.00421
+skin_over_K | 160883 | 110.3 | 150265 | 1.07 | 0.2224 | 0.00560
+skin_over_W | 42219 | 369.1 | 40693 | 1.04 | 0.3503 | 0.00547
+skin_zcore | 76556 | 220.2 | 71537 | 1.07 | 0.2816 | 0.00565
+roof45_psi30 | 364299 | 29.4 | 344463 | 1.06 | 0.0717 | 0.00328
+roof45_psi0_mirror | 298487 | 24.6 | 392309 | 0.76 | 0.0597 | 0.00290
+top_cavity_1mm | 574930 | 17.2 | 341425 | 1.68 | 0.0316 | 0.00143
+top_psi45_lambert | 381975 | 15.0 | 388807 | 0.98 | 0.0365 | 0.00153
+top_transmit | 173909 | 111.6 | 194895 | 0.89 | 0.4758 | 0.00612
+wedge_t0.2_K | 364286 | 52.9 | 352739 | 1.03 | 0.1423 | 0.00480
+wedge_t0.2_W | 69802 | 279.6 | 67099 | 1.04 | 0.3751 | 0.00556
+wedge_t1.6_K | 52647 | 446.5 | 51206 | 1.03 | 0.3137 | 0.00555
+wedge_t1.6_W | 31331 | 692.0 | 30529 | 1.03 | 0.3178 | 0.00551
+(second run, same box, a few minutes later: wall90_cavity 350579 / 253499, wall90_mirror 348737 / 371955: timings move a few % between runs)

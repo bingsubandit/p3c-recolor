@@ -1,0 +1,221 @@
+@font-face {
+  font-family: Figtree;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("../assets/fonts/figtree-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Figtree;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("../assets/fonts/figtree-latin-ext-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* The only place with raw colours, sizes, radii, shadows, type and motion (docs/design-system.md).
+   Change --accent-base to re-colour the app: every accent shade and tint below is derived from it. */
+:root {
+  --accent-base: #bf3199;
+
+  --accent: var(
+    --accent-base
+  ); /* main buttons, selection, sliders, focus, links, active tools */
+  --accent-hover: color-mix(in srgb, var(--accent-base) 86%, #000000);
+  --accent-pressed: color-mix(in srgb, var(--accent-base) 74%, #000000);
+  --accent-text: color-mix(
+    in srgb,
+    var(--accent-base) 82%,
+    #000000
+  ); /* on soft */
+  --accent-soft: color-mix(in srgb, var(--accent-base) 12%, #ffffff);
+  --accent-line: color-mix(in srgb, var(--accent-base) 34%, #ffffff);
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+
+  --surface: #ffffff; /* panels, menus, dialogs */
+  --tint: color-mix(
+    in srgb,
+    var(--accent-base) 5%,
+    #ffffff
+  ); /* bar, panel heads */
+  --surface-2: color-mix(in srgb, var(--accent-base) 3%, #fafafa); /* wells */
+  --bg: color-mix(in srgb, var(--accent-base) 5%, #f3f3f3); /* tracks, fills */
+  --track: #c6c6c6; /* the Model / Print switch on the stage: neutral */
+  --raised: #ffffff; /* the chosen half of it */
+  --viewer: #dadada; /* 3D stage: a true neutral, so white and black models both read */
+  --border: color-mix(in srgb, var(--accent-base) 10%, #e4e4e4);
+  --border-strong: #8a8a8a; /* control outlines */
+  --hover: color-mix(in srgb, var(--accent-base) 7%, #f7f7f7);
+  --pressed: color-mix(in srgb, var(--accent-base) 14%, #efefef);
+  --text: #171417;
+  --text-2: #514c51;
+  --text-3: #696369; /* smallest allowed secondary text */
+
+  /* Status (always with a shape or a word) */
+  --ok: #15783c;
+  --ok-soft: #e3f4ea;
+  --warn: #a15700; /* text and symbols */
+  --warn-ink: #8a4a00; /* text on warn-soft */
+  --warn-mark: #c26a00; /* graphics only */
+  --warn-soft: #fff0d8;
+  --danger: #bb2416;
+  --danger-soft: #fbe6e3;
+  /* Match bars: bars 1 and 2 amber, 3 to 5 the accent; red is kept for "cannot continue" */
+  --meter-good: var(--accent);
+  --meter-mid: var(--warn-mark);
+  --meter-bad: var(--warn-mark);
+  --meter-off: color-mix(in srgb, var(--accent-base) 6%, #d4d4d4);
+  --info: var(--warn); /* calibrated on another printer */
+  --info-soft: var(--warn-soft);
+  /* Around data colours: edges that read on any swatch */
+  --edge: rgb(0 0 0 / 0.3);
+  --edge-strong: rgb(0 0 0 / 0.55);
+  --shade: rgb(0 0 0 / 0.12);
+  --hub: #ffffff; /* the hole of a spool */
+  /* Filament swatch colours (data, not UI; the brand mark) */
+  --f-cyan: #0093d9;
+  --f-magenta: #db0a7c;
+  --f-yellow: #f7de00;
+  --f-black: #141414;
+  --f-white: #f4f3ee;
+  /* Pictures of the matching choices: a colour out of reach, the paler one of its hue, the nearest one */
+  --ex-target: #1f46ff;
+  --ex-hue: #7d93e8;
+  --ex-near: #7440c8;
+
+  --font: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --fs-xs: 12px; /* captions */
+  --fs-sm: 12px; /* captions, tooltips */
+  --fs-md: 14px; /* default UI text */
+  --fs-lg: 16px; /* panel titles */
+  --fs-title: 18px; /* dialog step titles */
+  --fs-xl: 22px; /* dialog headings */
+  --fs-2xl: 50px; /* landing heading */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-strong: 650;
+  --fw-bold: 700;
+  --lh-tight: 1.25;
+  --lh-ui: 1.35;
+  --lh-body: 1.55;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --r-xs: 6px; /* chips, small swatches */
+  --r-sm: 9px; /* controls */
+  --r-md: 14px; /* cards, menus, panels */
+  --r-lg: 18px; /* dialogs, sheets */
+  --r-pill: 999px;
+  /* Elevation: only what floats has a shadow */
+  --e-0: none;
+  --e-1: 0 1px 3px rgb(0 0 0 / 0.2);
+  --e-2: 0 8px 26px rgb(0 0 0 / 0.22), 0 0 0 1px rgb(0 0 0 / 0.06);
+  --e-3: 0 30px 80px rgb(0 0 0 / 0.35);
+  --scrim: rgb(0 0 0 / 0.45);
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+
+  /* Motion: fast = colour/opacity feedback, base = press and small moves, panel = expand and slide */
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+  --dur-panel: 240ms;
+  --dur-dialog: 200ms;
+  --tip-delay: 400ms; /* tooltips appear after this much hover (a delay, not movement: kept under reduced motion) */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* things entering or settling */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* things leaving */
+  --ease-inout: cubic-bezier(
+    0.4,
+    0,
+    0.2,
+    1
+  ); /* things that move and stay on screen (expand, collapse) */
+
+  /* Layout */
+  --bar-h: 60px;
+  --dock-h: 0px;
+  --left-w: 312px;
+  --right-w: 336px;
+  --row-h: 60px;
+  --tap: 40px; /* icon targets; 44px on phones */
+  --h-sm: 32px; /* control heights */
+  --h-md: 40px;
+  --h-lg: 48px;
+}
+[data-theme="dark"] {
+  --accent: color-mix(in srgb, var(--accent-base) 55%, #ffffff);
+  --accent-hover: color-mix(in srgb, var(--accent-base) 42%, #ffffff);
+  --accent-pressed: color-mix(in srgb, var(--accent-base) 68%, #ffffff);
+  --accent-text: color-mix(in srgb, var(--accent-base) 38%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--accent-base) 30%, #1e1e1e);
+  --accent-line: color-mix(in srgb, var(--accent-base) 55%, #1e1e1e);
+  --on-accent: #1c0b17;
+  --surface: #1e1e1f;
+  --tint: color-mix(in srgb, var(--accent-base) 9%, #1f1f1f);
+  --surface-2: color-mix(in srgb, var(--accent-base) 5%, #252525);
+  --bg: color-mix(in srgb, var(--accent-base) 8%, #2a2a2a);
+  --track: #1b1b1b;
+  --raised: #4a4a4a;
+  --viewer: #333333;
+  --border: color-mix(in srgb, var(--accent-base) 14%, #383838);
+  --border-strong: #7b7b7b;
+  --hover: color-mix(in srgb, var(--accent-base) 12%, #2b2b2b);
+  --pressed: color-mix(in srgb, var(--accent-base) 20%, #343434);
+  --text: #eeecee;
+  --text-2: #c5c1c5;
+  --text-3: #a7a2a7;
+  --ok: #66c98e;
+  --ok-soft: #17301f;
+  --warn: #e9a951;
+  --warn-ink: #f2c079;
+  --warn-mark: #e9a951;
+  --warn-soft: #3a2a10;
+  --danger: #f4928a;
+  --danger-soft: #3d1f1c;
+  --meter-off: #4a4a4a;
+  --edge: rgb(255 255 255 / 0.3);
+  --edge-strong: rgb(0 0 0 / 0.55);
+  --shade: rgb(255 255 255 / 0.06);
+  --e-1: 0 1px 3px rgb(0 0 0 / 0.5);
+  --e-2: 0 8px 26px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --e-3: 0 30px 80px rgb(0 0 0 / 0.65);
+  --scrim: rgb(0 0 0 / 0.65);
+}
+@media (max-width: 1279px) {
+  :root {
+    --left-w: 272px;
+  }
+}
+@media (max-width: 719px) {
+  :root {
+    --bar-h: 58px;
+    --dock-h: 66px;
+    --tap: 44px;
+    --h-sm: 40px;
+    --h-md: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-panel: 1ms;
+    --dur-dialog: 1ms;
+  }
+  * {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

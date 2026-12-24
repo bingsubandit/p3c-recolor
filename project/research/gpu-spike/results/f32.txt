@@ -1,0 +1,49 @@
+# value parity: 8 seeds x 25000 photons; z = (mean - ref) / sqrt(sd^2/seeds + se_ref^2); test passes |mean-ref| < 3 se + 0.4% ref
+case | f64: z | steps/ph | f64 rng24: z | steps/ph | f32 eps1e-9 accf64: z | steps/ph | f32 eps1e-5 accf64: z | steps/ph | f32 eps1e-5 accf64 ulp4: z | steps/ph | f32 eps1e-5 accf32: z | steps/ph
+wall90_cavity | -1.16 | 33.6 | 0.21 | 33.6 | 0.21 | 33.6 | 0.15 | 33.6 | 0.15 | 33.6 | 0.15 | 33.6
+wall90_mirror | -1.12 | 33.6 | 0.25 | 33.6 | 0.25 | 33.6 | 0.18 | 33.6 | 0.18 | 33.6 | 0.18 | 33.6
+skin_over_K | -0.05 | 110.3 | -1.68 | 110.3 | -1.66 | 110.3 | -1.69 | 110.2 | -1.70 | 110.2 | -1.69 | 110.2
+skin_over_W | -1.14 | 367.8 | -2.15 | 369.1 | -2.15 | 369.0 | -2.14 | 369.1 | -2.14 | 369.1 | -2.14 | 369.1
+skin_zcore | -1.04 | 219.3 | -1.55 | 220.2 | -1.54 | 220.2 | -1.54 | 220.2 | -1.53 | 220.2 | -1.54 | 220.2
+roof45_psi30 | 0.70 | 29.6 | -0.17 | 29.6 | -0.92 | 38.0 | -0.22 | 29.6 | -0.22 | 29.6 | -0.22 | 29.6
+roof45_psi0_mirror | -0.06 | 24.8 | -2.58 | 24.7 | -3.59 FAIL | 25.2 | -2.64 | 24.7 | -2.64 | 24.7 | -2.65 | 24.7
+top_cavity_1mm | -0.45 | 17.3 | -2.54 | 17.2 | -2.54 | 17.2 | -2.54 | 17.2 | -2.54 | 17.2 | -2.55 | 17.2
+top_psi45_lambert | -2.46 | 15.1 | -1.88 | 15.1 | -1.88 | 15.1 | -1.88 | 15.1 | -1.87 | 15.1 | -1.88 | 15.1
+top_transmit | 0.90 | 110.4 | 0.19 | 110.9 | 0.19 | 110.9 | 0.19 | 110.9 | 0.19 | 110.9 | 0.17 | 110.9
+wedge_t0.2_K | 0.65 | 52.7 | -0.14 | 52.9 | -0.14 | 52.9 | -0.14 | 52.9 | -0.14 | 52.9 | -0.14 | 52.9
+wedge_t0.2_W | -1.07 | 281.1 | -0.66 | 280.6 | -0.67 | 280.6 | -0.67 | 280.6 | -0.66 | 280.6 | -0.67 | 280.6
+wedge_t1.6_K | -0.08 | 441.4 | -0.56 | 443.3 | -0.56 | 443.3 | -0.56 | 443.3 | -0.56 | 443.3 | -0.56 | 443.3
+wedge_t1.6_W | -0.35 | 684.2 | -0.79 | 684.5 | -0.79 | 684.5 | -0.79 | 684.5 | -0.80 | 684.5 | -0.79 | 684.5
+f64: mean z -0.48, rms z 1.01, max |z| 2.46
+f64 rng24: mean z -1.00, rms z 1.42, max |z| 2.58
+f32 eps1e-9 accf64: mean z -1.13, rms z 1.58, max |z| 3.59
+f32 eps1e-5 accf64: mean z -1.02, rms z 1.42, max |z| 2.64
+f32 eps1e-5 accf64 ulp4: mean z -1.02, rms z 1.42, max |z| 2.64
+f32 eps1e-5 accf32: mean z -1.02, rms z 1.42, max |z| 2.65
+
+# paired: same seed and the same 24-bit RNG stream, f64 arithmetic vs f32 (eps1e-5, accf64), 4000 photons x 16 seeds: mean diff, sd of diff, t, variance ratio, steps ratio, identical-value runs
+wall90_cavity: mean diff -8.95e-5, sd diff 1.70e-4, t -2.11, var ratio 0.9994, steps ratio 1.0003, identical to 1e-6: 0/16
+wall90_mirror: mean diff -8.95e-5, sd diff 1.70e-4, t -2.11, var ratio 0.9994, steps ratio 1.0003, identical to 1e-6: 0/16
+skin_over_K: mean diff -8.20e-5, sd diff 2.21e-4, t -1.49, var ratio 0.9998, steps ratio 1.0000, identical to 1e-6: 0/16
+skin_over_W: mean diff -1.22e-4, sd diff 3.25e-4, t -1.50, var ratio 1.0002, steps ratio 1.0002, identical to 1e-6: 0/16
+skin_zcore: mean diff -9.48e-5, sd diff 2.42e-4, t -1.56, var ratio 1.0000, steps ratio 1.0001, identical to 1e-6: 0/16
+roof45_psi30: mean diff -1.43e-5, sd diff 1.20e-4, t -0.48, var ratio 1.0001, steps ratio 1.0000, identical to 1e-6: 2/16
+roof45_psi0_mirror: mean diff 1.12e-5, sd diff 1.41e-4, t 0.32, var ratio 1.0009, steps ratio 1.0001, identical to 1e-6: 2/16
+top_cavity_1mm: mean diff -7.42e-10, sd diff 5.40e-10, t -5.50, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 16/16
+top_psi45_lambert: mean diff -6.04e-10, sd diff 1.32e-9, t -1.83, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 16/16
+top_transmit: mean diff -3.91e-8, sd diff 8.57e-9, t -18.26, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 16/16
+wedge_t0.2_K: mean diff -6.19e-9, sd diff 4.58e-9, t -5.40, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 16/16
+wedge_t0.2_W: mean diff 1.77e-6, sd diff 1.18e-5, t 0.60, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 14/16
+wedge_t1.6_K: mean diff 7.41e-6, sd diff 2.93e-5, t 1.01, var ratio 1.0000, steps ratio 0.9999, identical to 1e-6: 13/16
+wedge_t1.6_W: mean diff 9.05e-6, sd diff 2.97e-5, t 1.22, var ratio 1.0000, steps ratio 1.0000, identical to 1e-6: 11/16
+
+# 1M photons in one run: naive f32 accumulators vs f64 accumulators (same f32 transport)
+wall90_mirror: accf64 0.111383 (se 2.65e-4), accf32 0.111359, rel diff -0.021 %
+top_psi45_lambert: accf64 0.036187 (se 9.57e-5), accf32 0.036192, rel diff 0.013 %
+
+# likelihood-ratio gradients, 16 seeds x 12000 photons, all flags, lambertWeight on: (mean32 - mean64) / combined se, per output
+translucent wall over mirror: value 0.262/0.263 z 0.5; dMut0 0.00102/0.00120 z 1.0; dMut1 -0.00547/-0.00557 z -0.8; dMut2 -0.00175/-0.00158 z 0.8; dAlb0 0.598/0.598 z 0.1; dAlb1 0.637/0.638 z 0.2; dAlb2 0.368/0.367 z -0.6; dG0 -0.0538/-0.0509 z 1.0; dG1 -0.0379/-0.0403 z -1.3; dG2 -0.0367/-0.0370 z -0.2; dRi -0.368/-0.369 z -0.5; dRback 0.0810/0.0808 z -0.2
+wall over cavity with far wall: value 0.133/0.133 z -0.7; dMut0 0.00162/0.00156 z -1.0; dMut1 -0.000522/-0.000555 z -1.4; dMut2 0.00175/0.00173 z -0.3; dAlb0 0.288/0.287 z -0.5; dAlb1 0.136/0.135 z -1.1; dAlb2 0.104/0.103 z -0.5; dG0 -0.0662/-0.0691 z -1.3; dG1 -0.0301/-0.0295 z 0.8; dG2 -0.0473/-0.0459 z 1.0; dRi -0.219/-0.219 z -0.1
+roof 45 psi 20 over solid core: value 0.0931/0.0923 z -1.3; dMut0 0.000908/0.000913 z 0.1; dMut1 -0.000469/-0.000466 z 0.1; dMut2 0.000357/0.000347 z -0.2; dAlb0 0.150/0.150 z -0.4; dAlb1 0.158/0.157 z -0.5; dAlb2 0.0548/0.0550 z 0.2; dG0 -0.0414/-0.0408 z 0.4; dG1 -0.0406/-0.0403 z 0.4; dG2 -0.0188/-0.0173 z 1.3; dRi -0.164/-0.163 z 0.8
+top tile over K|W base: value 0.0648/0.0641 z -1.7; dMut0 0.0000243/0.0000230 z -0.2; dMut1 -0.000175/-0.000155 z 0.8; dMut2 -0.0000400/-0.0000299 z 0.9; dAlb0 0.00515/0.00497 z -0.6; dAlb1 0.213/0.212 z -1.4; dAlb2 0.00403/0.00388 z -0.8; dG0 -0.00100/-0.000764 z 1.0; dG1 -0.0786/-0.0773 z 1.8; dG2 -0.000223/-0.000467 z -1.3; dRi -0.118/-0.118 z 0.8
+gradient z over all outputs: n 45, rms 0.86, max |z| 1.85, |z|>3: 0

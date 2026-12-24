@@ -1,0 +1,186 @@
+{
+  "format": "p3c-v3-clicks",
+  "version": 1,
+  "appVersion": "0.0.0",
+  "plate": "Plate v3 A'",
+  "scheme": "v2",
+  "slot": "B_F",
+  "pieceId": "B",
+  "piece": 1,
+  "view": "F",
+  "image": {
+    "name": "APC_0021.dng",
+    "sha256": "07fd57abd178138f474751157f575b2db75523636f01f7a19f60fae7436597c0",
+    "width": 2016,
+    "height": 1512
+  },
+  "points": [
+    {
+      "world": [
+        71,
+        42,
+        1
+      ],
+      "raw": [
+        210.486,
+        743.739
+      ],
+      "px": [
+        210.486,
+        743.739
+      ],
+      "status": "unsnapped"
+    },
+    {
+      "world": [
+        71,
+        42,
+        9
+      ],
+      "raw": [
+        174.02,
+        682.453
+      ],
+      "px": [
+        174.02,
+        682.453
+      ],
+      "status": "unsnapped"
+    },
+    {
+      "world": [
+        185,
+        42,
+        1
+      ],
+      "raw": [
+        1824.344,
+        752.392
+      ],
+      "px": [
+        1824.344,
+        752.392
+      ],
+      "status": "unsnapped"
+    },
+    {
+      "world": [
+        185,
+        42,
+        9
+      ],
+      "raw": [
+        1872.092,
+        689.894
+      ],
+      "px": [
+        1872.092,
+        689.894
+      ],
+      "status": "unsnapped"
+    },
+    {
+      "world": [
+        71,
+        46,
+        13
+      ],
+      "raw": [
+        153.14,
+        598.711
+      ],
+      "px": [
+        153.14,
+        598.711
+      ],
+      "status": "unsnapped"
+    },
+    {
+      "world": [
+        185,
+        46,
+        13
+      ],
+      "raw": [
+        1890.533,
+        609.769
+      ],
+      "px": [
+        1890.533,
+        609.769
+      ],
+      "status": "unsnapped"
+    }
+  ],
+  "checks": [
+    {
+      "world": [
+        64.4,
+        36,
+        1
+      ],
+      "raw": [
+        94.774,
+        822.156
+      ],
+      "px": [
+        94.774,
+        822.156
+      ],
+      "status": "unsnapped",
+      "errPx": 2.191
+    },
+    {
+      "world": [
+        191.6,
+        36,
+        1
+      ],
+      "raw": [
+        1941.126,
+        826.469
+      ],
+      "px": [
+        1941.126,
+        826.469
+      ],
+      "status": "unsnapped",
+      "errPx": 4.423
+    }
+  ],
+  "camera": {
+    "P": [
+      1797.7602763748719,
+      469.5274744182828,
+      -825.1982191586198,
+      -120476.11121966944,
+      31.698463318278712,
+      -1171.99407896683,
+      -1521.2650156161408,
+      139861.232900706,
+      0.032881401167818826,
+      0.48799660420295027,
+      -0.8722259614019924,
+      100.93341320999427
+    ],
+    "rmsPx": 3.8900337956596793,
+    "principal": [
+      1008,
+      756
+    ]
+  },
+  "quality": {
+    "ok": false,
+    "fitRmsPx": 3.8900337956596793,
+    "checkErrPx": [
+      2.191,
+      4.423
+    ],
+    "problems": [
+      "the fit points disagree with the plate geometry by 3.89 px RMS, more than their click precision explains (chi-square 40.4 on 5 degrees of freedom, limit 15.1)",
+      "check corner 1 lands 2.19 px off (limit 1.5 px)",
+      "check corner 2 lands 4.42 px off (limit 1.5 px)"
+    ]
+  },
+  "exclusions": []
+}

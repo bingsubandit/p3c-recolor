@@ -1,0 +1,46 @@
+== GEO old: obs 152 params 48 photos F,T; kinds {"mut":15,"alb":15,"ri":1,"gain":6,"offset":6,"sheen":4,"paper":1}
+== GEO new: obs 164 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+old all [152 obs]: bench abs med 1.44 | rel med 0.56 || design abs rms 1.98 | rel rms 0.59
+old without wall [132 obs]: bench abs med 1.61 | rel med 0.64 || design abs rms 2.21 | rel rms 0.66
+old without skinK [132 obs]: bench abs med 1.59 | rel med 0.66 || design abs rms 2.22 | rel rms 0.68
+old without skinW [132 obs]: bench abs med 1.65 | rel med 0.92 || design abs rms 2.36 | rel rms 0.84
+old without roofF [132 obs]: bench abs med 1.52 | rel med 0.57 || design abs rms 2.06 | rel rms 0.61
+old without top [132 obs]: bench abs med 1.58 | rel med 0.59 || design abs rms 2.11 | rel rms 0.69
+old without roofT [132 obs]: bench abs med 1.56 | rel med 0.57 || design abs rms 2.12 | rel rms 0.63
+old without wedgeK [136 obs]: bench abs med 1.50 | rel med 0.58 || design abs rms 2.10 | rel rms 0.65
+old without wedgeW [136 obs]: bench abs med 1.51 | rel med 0.58 || design abs rms 2.01 | rel rms 0.61
+old only wall [20 obs]: bench abs med 4.28 | rel med 1.73 || design abs rms 6.01 | rel rms 2.02
+old only skinK [20 obs]: bench abs med 7.43 | rel med 7.76 || design abs rms 7.29 | rel rms 5.65
+old only skinW [20 obs]: bench abs med 5.49 | rel med 2.51 || design abs rms 7.76 | rel rms 3.76
+old only roofF [20 obs]: bench abs med 5.47 | rel med 3.00 || design abs rms 7.54 | rel rms 3.03
+old only top [20 obs]: bench abs med 7.99 | rel med 2.81 || design abs rms 12.95 | rel rms 3.39
+old only roofT [20 obs]: bench abs med 6.60 | rel med 3.33 || design abs rms 9.80 | rel rms 3.10
+old only wedgeK [16 obs]: bench abs med 16.34 | rel med 8.25 || design abs rms 19.12 | rel rms 9.63
+old only wedgeW [16 obs]: bench abs med 12.01 | rel med 7.88 || design abs rms 17.41 | rel rms 9.13
+old only F photo [80 obs]: bench abs med 2.26 | rel med 0.76 || design abs rms 2.66 | rel rms 0.82
+old only T photo [72 obs]: bench abs med 3.63 | rel med 1.32 || design abs rms 5.83 | rel rms 1.44
+old pure-recipe units only [62 obs]: bench abs med 6.57 | rel med 3.73 || design abs rms 9.39 | rel rms 4.62
+old mix units only (+wedges) [122 obs]: bench abs med 1.79 | rel med 0.68 || design abs rms 2.24 | rel rms 0.74
+old sd: mut:0:0 0.08 mut:0:1 0.04 mut:0:2 0.06 alb:0:0 0.23 alb:0:1 0.13 alb:0:2 0.21 mut:1:0 0.08 mut:1:1 0.03 mut:1:2 0.05 alb:1:0 0.19 alb:1:1 0.12 alb:1:2 0.12 mut:2:0 0.10 mut:2:1 0.07 mut:2:2 0.06 alb:2:0 1.34 alb:2:1 0.14 alb:2:2 0.16 mut:3:0 0.05 mut:3:1 0.04 mut:3:2 0.06 alb:3:0 0.20 alb:3:1 0.13 alb:3:2 0.23 mut:4:0 0.11 mut:4:1 0.09 mut:4:2 0.09 alb:4:0 0.32 alb:4:1 0.29 alb:4:2 0.40 ri 0.24
+new all [164 obs]: bench abs med 2.87 | rel med 1.93 || design abs rms 3.13 | rel rms 2.09
+new without wall [142 obs]: bench abs med 3.07 | rel med 2.28 || design abs rms 3.37 | rel rms 2.30
+new without skinK [142 obs]: bench abs med 3.07 | rel med 1.86 || design abs rms 3.37 | rel rms 1.96
+new without skinW [142 obs]: bench abs med 3.04 | rel med 2.20 || design abs rms 3.38 | rel rms 2.23
+new without roofF [142 obs]: bench abs med 2.88 | rel med 1.43 || design abs rms 2.96 | rel rms 1.62
+new without top [142 obs]: bench abs med 3.20 | rel med 2.92 || design abs rms 3.61 | rel rms 2.96
+new without roofT [142 obs]: bench abs med 2.93 | rel med 2.10 || design abs rms 3.19 | rel rms 2.14
+new without wedgeK [148 obs]: bench abs med 2.91 | rel med 1.93 || design abs rms 3.16 | rel rms 2.06
+new without wedgeW [148 obs]: bench abs med 2.48 | rel med 1.79 || design abs rms 2.98 | rel rms 1.92
+new only wall [22 obs]: bench abs med 4.53 | rel med 2.21 || design abs rms 6.47 | rel rms 3.33
+new only skinK [22 obs]: bench abs med 7.78 | rel med 7.74 || design abs rms 7.66 | rel rms 6.40
+new only skinW [22 obs]: bench abs med 5.78 | rel med 4.23 || design abs rms 8.87 | rel rms 4.82
+new only roofF [22 obs]: bench abs med 6.09 | rel med 4.71 || design abs rms 8.23 | rel rms 4.62
+new only top [22 obs]: bench abs med 7.49 | rel med 3.17 || design abs rms 12.60 | rel rms 3.84
+new only roofT [22 obs]: bench abs med 7.04 | rel med 4.19 || design abs rms 13.05 | rel rms 4.50
+new only wedgeK [16 obs]: bench abs med 15.89 | rel med 9.00 || design abs rms 19.49 | rel rms 11.15
+new only wedgeW [16 obs]: bench abs med 13.13 | rel med 10.55 || design abs rms 18.68 | rel rms 11.84
+new only F photo [88 obs]: bench abs med 3.04 | rel med 2.70 || design abs rms 3.61 | rel rms 2.77
+new only T photo [76 obs]: bench abs med 4.47 | rel med 1.99 || design abs rms 6.58 | rel rms 2.04
+new pure-recipe units only [74 obs]: bench abs med 9.43 | rel med 5.62 || design abs rms 10.77 | rel rms 7.04
+new mix units only (+wedges) [122 obs]: bench abs med 3.06 | rel med 2.10 || design abs rms 3.45 | rel rms 2.22
+new sd: mut:0:0 0.08 mut:0:1 0.04 mut:0:2 0.16 alb:0:0 0.21 alb:0:1 0.06 alb:0:2 0.21 mut:1:0 0.06 mut:1:1 0.05 mut:1:2 0.09 alb:1:0 0.11 alb:1:1 0.07 alb:1:2 0.23 mut:2:0 0.06 mut:2:1 0.05 mut:2:2 0.15 alb:2:0 1.29 alb:2:1 0.14 alb:2:2 0.14 mut:3:0 0.05 mut:3:1 0.04 mut:3:2 0.05 alb:3:0 0.17 alb:3:1 0.10 alb:3:2 0.23 mut:4:0 0.20 mut:4:1 0.26 mut:4:2 0.48 alb:4:0 0.23 alb:4:1 0.19 alb:4:2 0.37 ri 0.38

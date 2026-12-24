@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
+import './setup';
+import { fixtureFile } from './helpers';
+
+vi.mock('../../src/components/Viewer', () => ({
+  Viewer: () => <div data-testid="viewer" />,
+}));
+
+/** The estimate of an edited set is built by `buildSetTable`; a test holds it here and lets it go when it chooses. */
+const hold = vi.hoisted(() => ({
+  gate: null as Promise<void> | null,
+  started: 0,
+}));
+vi.mock('../../src/lib/filaments', async (orig) => {
+  const m = await orig<typeof import('../../src/lib/filaments')>();
+  return {
+    ...m,
+    buildSetTable: async (...a: Parameters<typeof m.buildSetTable>) => {
+      hold.started++;
+      if (hold.gate) await hold.gate;
+      return m.buildSetTable(...a);
+    },
+  };
+});
+
+import App from '../../src/App';
+import * as Sets from '../../src/lib/sets';
+
+beforeAll(() => installNodeImageDecoder());
+beforeEach(() => {
+  window.history.pushState({}, '', '/');
+  hold.gate = null;
+  hold.started = 0;
+  Sets.configureEstimate({
+    auto: true,
+    delayMs: 0,
+    options: { photons: 200, workers: 0 },
+  });
+});
+afterEach(async () => {
+  Sets.configureEstimate({ auto: false, delayMs: 1500, options: {} });
+  await Sets.resetSetupForTests();
+});
+
+const cmy = {
+  id: 'cmy-rebake',
+  name: 'CMY',
+  filaments: [
+    ['Cyan', '#0086D6'],
+    ['Magenta', '#EC008C'],
+    ['Yellow', '#F4EE2A'],
+  ].map(([name, hex], i) => ({ slot: i + 1, name, hex, td: 3 })),
+};
+const settled = () => waitFor(() => expect(Sets.isApplyingSetup()).toBe(false));
+const idle = () =>
+  waitFor(
+    () => {
+      expect(Sets.getRebake()).toBeNull();
+      expect(Sets.getEstimateState()).toBe('finished');
+    },
+    { timeout: 60_000 },
+  );
+const hexOf = () => Sets.activeSet().filaments[0].hex.toLowerCase();
+const tip = (name: string) =>
+  screen.getByRole('button', { name }).getAttribute('data-tip');
+
+/** A custom set with a finished estimate and a model open; returns what undo would take back before the edit. */
+async function start() {
+  const user = userEvent.setup();
+  const r = render(<App />);
+  await user.upload(
+    r.container.querySelector(
+      'input[type="file"]:not([accept*="json"])',
+    ) as HTMLInputElement,
+    fixtureFile('painted_cube.3mf'),
+  );
+  await screen.findByRole('heading', { name: 'Palette' });
+  await act(() => Sets.saveSet(cmy));
+  await settled();
+  await idle();
+  return { user, ...r, undoBefore: tip('Undo') };
+}
+
+const edit = () =>
+  act(() =>
+    Sets.editActiveSet((fs) =>
+      fs.map((f, i) => (i === 0 ? { ...f, hex: '#00a0a0' } : f)),
+    ),
+  );
+
+describe('undo of a filament edit while the estimate is baked again', () => {
+  it('undo while the estimate runs is one step, the late result is dropped, and redo restores the edit', async () => {
+    const { user, undoBefore } = await start();
+    const original = hexOf();
+    let release!: () => void;
+    hold.gate = new Promise<void>((r) => (release = r));
+    const started = hold.started;
+    await edit();
+    await settled();
+    await waitFor(() => expect(hold.started).toBeGreaterThan(started));
+    expect(hexOf()).toBe('#00a0a0');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    expect(hexOf()).toBe(original);
+    expect(tip('Undo')).toBe(undoBefore);
+    await act(async () => {
+      hold.gate = null;
+      release();
+    });
+    await idle();
+    // the late result neither changed the restored state nor added a step or cleared the redo step
+    expect(hexOf()).toBe(original);
+    expect(tip('Undo')).toBe(undoBefore);
+    expect(tip('Redo')).toMatch(/^Redo Edit filaments/);
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await settled();
+    await idle();
+    expect(hexOf()).toBe('#00a0a0');
+    expect(tip('Undo')).toMatch(/^Undo Edit filaments/);
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
+  });
+
+  it('undo after the estimate finished is one step too, and redo restores the edit', async () => {
+    const { user, undoBefore } = await start();
+    const original = hexOf();
+    await edit();
+    await settled();
+    await idle();
+    expect(hexOf()).toBe('#00a0a0');
+    // the estimate's colours joined the edit's step: one Undo takes back both
+    expect(tip('Undo')).toMatch(/^Undo Edit filaments/);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await settled();
+    await idle();
+    expect(hexOf()).toBe(original);
+    expect(tip('Undo')).toBe(undoBefore);
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await settled();
+    await idle();
+    expect(hexOf()).toBe('#00a0a0');
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
+  });
+});
+
+describe('filament sets: each action is one undo step, and undo does not solve again', () => {
+  it('switching, renaming and deleting a set each take one Undo, and the late estimate adds nothing', async () => {
+    const { user } = await start();
+    const mine = Sets.activeSet().id;
+    const started = hold.started;
+    const stepOf = async (fn: () => Promise<unknown>, label: RegExp) => {
+      const before = tip('Undo');
+      await act(fn);
+      await settled();
+      await idle();
+      expect(tip('Undo')).toMatch(label);
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      await settled();
+      await idle();
+      // exactly one step was taken back
+      expect(tip('Undo')).toBe(before);
+    };
+    await stepOf(() => Sets.selectSet('cmykw'), /^Undo Change filament set/);
+    expect(Sets.activeSet().id).toBe(mine);
+    await stepOf(
+      () => Sets.renameSet(mine, 'Renamed'),
+      /^Undo Rename filament set/,
+    );
+    expect(Sets.activeSet().name).toBe('CMY');
+    await stepOf(() => Sets.deleteSet(mine), /^Undo Delete filament set/);
+    expect(Sets.activeSet().id).toBe(mine);
+    // none of this baked an estimate again: the sets were already estimated
+    expect(hold.started).toBe(started);
+  });
+});

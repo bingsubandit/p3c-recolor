@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "npx -y @sudsylint/sudsy@0.0.4 hook post-edit",
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write|MultiEdit"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "npx -y @sudsylint/sudsy@0.0.4 hook stop",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

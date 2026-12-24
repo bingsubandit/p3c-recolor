@@ -1,0 +1,35 @@
+{
+  "counts": {
+    "P1r1": {
+      "scored": 11,
+      "refs": 2,
+      "photos": ["IMG_2751"]
+    },
+    "P1r2": {
+      "scored": 12,
+      "refs": 1,
+      "photos": ["IMG_2751"]
+    },
+    "P1r3": {
+      "scored": 12,
+      "refs": 1,
+      "photos": ["IMG_2751"]
+    },
+    "WDG": {
+      "scored": 180,
+      "refs": 30,
+      "photos": ["IMG_2785", "IMG_2786", "IMG_2787"]
+    },
+    "V1": {
+      "scored": 48,
+      "refs": 18,
+      "photos": ["APC_0046 (F)", "APC_0043 (T)"]
+    },
+    "V2": {
+      "scored": 18,
+      "refs": 6,
+      "photos": ["APC_0039 (T)"]
+    }
+  },
+  "total": 281
+}

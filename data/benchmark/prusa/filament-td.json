@@ -1,0 +1,24 @@
+{
+  "source": "Published transmission distance (TD, mm) of Prusament PLA, from the OpenPrintTag database (125 materials with transmission_distance, equal to the HueForge filament library values), as tabulated in the pre-calibration prior research (research/precalibration-prior.md section 3; scripts data.py `TD`). Keyed by filament name as in the `note` field of the single-filament rows in fitting-set.jsonl and holdout-set.jsonl. Filaments absent here (Fiberlogy Easy PLA Cyan/Magenta/Yellow/White, Noctua Brown, Pistachio Green, Chalky Blue, Blood Red) have no published TD and get the default.",
+  "td": {
+    "Jet Black": 0.3,
+    "Pristine White": 5.1,
+    "Azure Blue": 5.5,
+    "Lipstick Red": 3.3,
+    "Prusa Galaxy Black": 0.2,
+    "Galaxy Green": 3.2,
+    "Prusa Orange": 6.6,
+    "Marble Grey": 3.5,
+    "Blend Viva La Bronze": 1.9,
+    "Simply Green": 3.0,
+    "Army Green": 0.4,
+    "Pineapple Yellow": 7.6,
+    "Opal Green": 4.0,
+    "Gentleman's Grey": 0.3,
+    "Gravity Grey": 0.7,
+    "Galaxy Purple": 4.7,
+    "Pearl Mouse": 2.3,
+    "Blend Royal Blue": 0.8,
+    "Blend Ms. Pink": 4.1
+  }
+}

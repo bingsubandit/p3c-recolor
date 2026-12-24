@@ -1,0 +1,1421 @@
+{
+  "meta": {
+    "variant": "G1",
+    "selectedGeneral": "G1",
+    "written": "2026-12-10",
+    "statement": "Fitted on the V1 windows only (two fit seeds, mean of the two seeds' predictions in linear values); written before any V2 window is measured.",
+    "appCommit": "32f127c2cc04115f2fc26c7ade974eae986448ee",
+    "fitSchedule": "staged plain kernel (hybrid: false), final stage PHOTONS_FIT",
+    "photonsFit": 512000,
+    "photonsFinal": 1000000,
+    "stages": [
+      {
+        "photons": 512000,
+        "maxIter": 60,
+        "maxReject": 8,
+        "seedOffset": 2750159
+      }
+    ],
+    "seeds": [7, 13],
+    "fitSeeds": [0, 1],
+    "layer": 0.2,
+    "synthetic": false,
+    "deposit": 0.0041213878943348325,
+    "rLoop": 0,
+    "rLayer": 0,
+    "posteriorSd": {
+      "seed0": {
+        "mut:0:0": 0.15041418135000953,
+        "mut:0:1": 0.04075600644518876,
+        "mut:0:2": 0.05109633464584115,
+        "alb:0:0": 0.015957297880702867,
+        "alb:0:1": 0.026414985040885647,
+        "alb:0:2": 0.027622965373151797,
+        "mut:2:0": 0.05573024240801051,
+        "mut:2:1": 0.03539316593632464,
+        "mut:2:2": 14.127913253566275,
+        "alb:2:0": 0.00018503584483236352,
+        "alb:2:1": 0.023968831662518945,
+        "alb:2:2": 0.0095290830455523,
+        "mut:4:0": 0.19928698436233808,
+        "mut:4:1": 0.12437660821340402,
+        "mut:4:2": 0.15505294365458755,
+        "alb:4:0": 0.006546281253909805,
+        "alb:4:1": 0.015920125040770387,
+        "alb:4:2": 0.01880595417651707,
+        "ri": 0.09987651514903888,
+        "deposit": 0.002441468982849134,
+        "gain:F0:0": 0.2,
+        "offset:F0:0": 0.01,
+        "gain:F0:1": 0.2,
+        "offset:F0:1": 0.01,
+        "gain:F0:2": 0.2,
+        "offset:F0:2": 0.01,
+        "sheen:F0:wall": 0.02,
+        "gain:T0:0": 0.2,
+        "offset:T0:0": 0.01,
+        "gain:T0:1": 0.2,
+        "offset:T0:1": 0.01,
+        "gain:T0:2": 0.2,
+        "offset:T0:2": 0.01,
+        "sheen:T0:top": 0.02,
+        "paper": 0.03346124646806859
+      },
+      "seed1": {
+        "mut:0:0": 0.15054747073783153,
+        "mut:0:1": 0.040590626350127064,
+        "mut:0:2": 0.05089337239808268,
+        "alb:0:0": 0.015973505817915942,
+        "alb:0:1": 0.026762330705507955,
+        "alb:0:2": 0.027699321730239198,
+        "mut:2:0": 0.055920974439625584,
+        "mut:2:1": 0.035776700757039384,
+        "mut:2:2": 11.524867867808311,
+        "alb:2:0": 0.00018503932780411183,
+        "alb:2:1": 0.024273391188252356,
+        "alb:2:2": 0.009514169040898532,
+        "mut:4:0": 0.1986409792806556,
+        "mut:4:1": 0.1256294417079203,
+        "mut:4:2": 0.15468944063393178,
+        "alb:4:0": 0.006581734030254614,
+        "alb:4:1": 0.016094685148644483,
+        "alb:4:2": 0.01880853050864795,
+        "ri": 0.10065679606126507,
+        "deposit": 0.0024177134396762457,
+        "gain:F0:0": 0.2,
+        "offset:F0:0": 0.01,
+        "gain:F0:1": 0.2,
+        "offset:F0:1": 0.01,
+        "gain:F0:2": 0.2,
+        "offset:F0:2": 0.01,
+        "sheen:F0:wall": 0.02,
+        "gain:T0:0": 0.2,
+        "offset:T0:0": 0.01,
+        "gain:T0:1": 0.2,
+        "offset:T0:1": 0.01,
+        "gain:T0:2": 0.2,
+        "offset:T0:2": 0.01,
+        "sheen:T0:top": 0.02,
+        "paper": 0.03345682086861013
+      }
+    },
+    "v1Median": 2.4892828508363913,
+    "v1P90": 4.394784931835542,
+    "perSeed": [
+      {
+        "seed": 0,
+        "deposit": 0.004222025666031475,
+        "rLoop": 0,
+        "v1Median": 2.48916401535954,
+        "v1P90": 4.370737818233034,
+        "converged": true,
+        "stopReason": "converged",
+        "cost": 321.1040526481896,
+        "costSd": 1.1747793248266436,
+        "stages": [
+          {
+            "photons": 512000,
+            "iterations": 1,
+            "stopReason": "converged",
+            "cost": 321.1040526481896
+          }
+        ],
+        "boundActive": ["alb:2:0", "ri"],
+        "generalCorrelation": {
+          "keys": ["deposit"],
+          "values": [1]
+        },
+        "warnings": [],
+        "seconds": {
+          "fit": 2856.929,
+          "total": 3403.023
+        }
+      },
+      {
+        "seed": 1,
+        "deposit": 0.004020750122638191,
+        "rLoop": 0,
+        "v1Median": 2.4894016863132427,
+        "v1P90": 4.418832045438048,
+        "converged": true,
+        "stopReason": "converged",
+        "cost": 323.4747725082783,
+        "costSd": 1.184176822518722,
+        "stages": [
+          {
+            "photons": 512000,
+            "iterations": 1,
+            "stopReason": "converged",
+            "cost": 323.4747725082783
+          }
+        ],
+        "boundActive": ["alb:2:0", "ri"],
+        "generalCorrelation": {
+          "keys": ["deposit"],
+          "values": [1]
+        },
+        "warnings": [],
+        "seconds": {
+          "fit": 2171.041,
+          "total": 2636.297
+        }
+      }
+    ],
+    "seedSpreadDE00": {
+      "median": 0.06836931126085022,
+      "p90": 0.10837024553829819,
+      "max": 0.12058912117749221,
+      "rule": "median <= 0.1",
+      "accepted": true,
+      "waived": false
+    },
+    "acceptance": [
+      {
+        "name": "nesting G0<=G1 (1M)",
+        "ok": true,
+        "detail": "cost(G1) 322.04 <= cost(G0) 324.98 + 2 sd 2.38"
+      },
+      {
+        "name": "nesting G1<=G2 (1M)",
+        "ok": true,
+        "detail": "cost(G2) 270.84 <= cost(G1) 322.04 + 2 sd 2.25"
+      },
+      {
+        "name": "confirmed P0r",
+        "ok": true,
+        "detail": "optimum lhs6, reached by lhs6,lhs7"
+      },
+      {
+        "name": "confirmed G0",
+        "ok": true,
+        "detail": "optimum lhs6, reached by lhs6,lhs7"
+      },
+      {
+        "name": "confirmed G1",
+        "ok": true,
+        "detail": "optimum warm1, reached by warm1,warm0,reg0"
+      },
+      {
+        "name": "confirmed G2",
+        "ok": true,
+        "detail": "optimum lhs4, reached by lhs6,lhs4"
+      },
+      {
+        "name": "stop P0r s0",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/2\"])"
+      },
+      {
+        "name": "stop P0r s1",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/3\"])"
+      },
+      {
+        "name": "stop G0 s0",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/2\"])"
+      },
+      {
+        "name": "stop G0 s1",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/2\"])"
+      },
+      {
+        "name": "stop G1 s0",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/1\"])"
+      },
+      {
+        "name": "stop G1 s1",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/1\"])"
+      },
+      {
+        "name": "stop G2 s0",
+        "ok": true,
+        "detail": "stopReason converged (stages [\"converged/2\"])"
+      },
+      {
+        "name": "stop G2 s1",
+        "ok": false,
+        "detail": "stopReason rejects (stages [\"rejects/1\"])"
+      }
+    ],
+    "multiStart": {
+      "tag": "warm1",
+      "cost1M": 322.0365704273179,
+      "costSd1M": 0.8443063166002688,
+      "confirmed": true,
+      "confirmedBy": ["warm1", "warm0", "reg0"],
+      "top": [
+        {
+          "rank": 0,
+          "tag": "warm1",
+          "cost64k": 326.5171931279907,
+          "cost1M": 322.0365704273179,
+          "costSd1M": 0.8443063166002688,
+          "stopReason": "converged"
+        },
+        {
+          "rank": 1,
+          "tag": "warm0",
+          "cost64k": 326.84695474509823,
+          "cost1M": 322.24417245155473,
+          "costSd1M": 0.8446007807638536,
+          "stopReason": "converged"
+        },
+        {
+          "rank": 2,
+          "tag": "reg0",
+          "cost64k": 328.5860617759072,
+          "cost1M": 323.95633590809905,
+          "costSd1M": 0.8373485445366627,
+          "stopReason": "converged"
+        }
+      ]
+    },
+    "noiseLog": [
+      {
+        "variant": "G1",
+        "photonsFit": 64000,
+        "medianDE00BetweenSeeds": 0.1115202587910693,
+        "p90": 0.25748637698511967,
+        "max": 0.2609817336009601,
+        "windows": 36,
+        "accepted": false,
+        "waived": false
+      },
+      {
+        "variant": "G1",
+        "photonsFit": 128000,
+        "medianDE00BetweenSeeds": 0.4140097259674247,
+        "p90": 0.8196283493906614,
+        "max": 0.906323005220255,
+        "windows": 36,
+        "accepted": false,
+        "waived": false
+      },
+      {
+        "variant": "G1",
+        "photonsFit": 256000,
+        "medianDE00BetweenSeeds": 0.10236142340191273,
+        "p90": 0.13484781988530872,
+        "max": 0.1420422400307972,
+        "windows": 36,
+        "accepted": false,
+        "waived": false
+      },
+      {
+        "variant": "G1",
+        "photonsFit": 512000,
+        "medianDE00BetweenSeeds": 0.06836931126085022,
+        "p90": 0.10837024553829819,
+        "max": 0.12058912117749221,
+        "windows": 36,
+        "accepted": true,
+        "waived": false
+      }
+    ],
+    "filaments": [
+      {
+        "mut": [2.1480010247287984, 0.8139318692614225, 0.6138927463486347],
+        "alb": [0.35976975373581566, 0.5812306804484072, 0.7936110359472519],
+        "g": 0
+      },
+      {
+        "mut": [1.3499999999999999, 3.1319999999999997, 2.25],
+        "alb": [0.9662065114082105, 0.5536770900686951, 0.8633168050480209],
+        "g": 0
+      },
+      {
+        "mut": [0.5140755945107848, 0.5365040503799052, 20.182787325085066],
+        "alb": [0.9998766054240137, 0.8076843168108003, 0.2874457041691619],
+        "g": 0
+      },
+      {
+        "mut": [21.29064, 24.471999999999998, 16.981440000000003],
+        "alb": [0.27113623146012256, 0.2770029730540884, 0.3033583374269488],
+        "g": 0
+      },
+      {
+        "mut": [2.058002674761288, 1.890393563894245, 2.23863105126531],
+        "alb": [0.9749120438330037, 0.9065924117232916, 0.8916958859260129],
+        "g": 0
+      }
+    ]
+  },
+  "observations": [
+    {
+      "id": "F:skinK:4:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:5"
+      },
+      "sample": {
+        "lin": [0.04489, 0.0475, 0.06299],
+        "sd": [0.0000517, 0.0000636, 0.0000827],
+        "lab": [26.18, 1.55, -6],
+        "hex": "#3C3E47"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0058, 0.0139, 0.0491],
+      "noiseFloorDE00": 0.067,
+      "seedSpreadDE00": 0.022
+    },
+    {
+      "id": "F:skinW:4:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:5"
+      },
+      "sample": {
+        "lin": [0.06563, 0.08525, 0.12201],
+        "sd": [0.0000735, 0.000093, 0.000115],
+        "lab": [34.75, -0.02, -10.32],
+        "hex": "#485262"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.043, 0.1248, 0.2399],
+      "noiseFloorDE00": 0.059,
+      "seedSpreadDE00": 0.067
+    },
+    {
+      "id": "F:skinK:4:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:5"
+      },
+      "sample": {
+        "lin": [0.04502, 0.04809, 0.06599],
+        "sd": [0.0000519, 0.0000651, 0.0000863],
+        "lab": [26.37, 1.76, -6.8],
+        "hex": "#3C3E49"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.006, 0.0156, 0.0588],
+      "noiseFloorDE00": 0.067,
+      "seedSpreadDE00": 0.02
+    },
+    {
+      "id": "F:skinW:4:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:5"
+      },
+      "sample": {
+        "lin": [0.04605, 0.05363, 0.07852],
+        "sd": [0.0000531, 0.0000699, 0.000094],
+        "lab": [27.8, 1.45, -8.91],
+        "hex": "#3D414F"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0078, 0.0319, 0.0993],
+      "noiseFloorDE00": 0.067,
+      "seedSpreadDE00": 0.021
+    },
+    {
+      "id": "F:skinK:4:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:5"
+      },
+      "sample": {
+        "lin": [0.04503, 0.04823, 0.06665],
+        "sd": [0.0000519, 0.0000653, 0.0000873],
+        "lab": [26.41, 1.8, -6.98],
+        "hex": "#3C3E49"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.006, 0.016, 0.0609],
+      "noiseFloorDE00": 0.069,
+      "seedSpreadDE00": 0.019
+    },
+    {
+      "id": "F:skinW:4:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:5"
+      },
+      "sample": {
+        "lin": [0.0451, 0.04927, 0.06969],
+        "sd": [0.000052, 0.0000663, 0.0000891],
+        "lab": [26.69, 1.8, -7.63],
+        "hex": "#3C3F4B"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0061, 0.0191, 0.0708],
+      "noiseFloorDE00": 0.068,
+      "seedSpreadDE00": 0.018
+    },
+    {
+      "id": "T:tileK:4:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.04522, 0.04822, 0.06033],
+        "sd": [0.0000476, 0.0000519, 0.0000664],
+        "lab": [26.29, 0.95, -4.83],
+        "hex": "#3C3E45"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0056, 0.0136, 0.0361],
+      "noiseFloorDE00": 0.066,
+      "seedSpreadDE00": 0.008
+    },
+    {
+      "id": "T:tileW:4:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.05797, 0.06601, 0.10161],
+        "sd": [0.0000613, 0.0000669, 0.0000912],
+        "lab": [31.08, 2.41, -10.7],
+        "hex": "#44495A"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0259, 0.058, 0.1562],
+      "noiseFloorDE00": 0.057,
+      "seedSpreadDE00": 0.072
+    },
+    {
+      "id": "T:tileK:4:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.04531, 0.04847, 0.06191],
+        "sd": [0.0000477, 0.0000521, 0.0000677],
+        "lab": [26.38, 1.09, -5.29],
+        "hex": "#3C3E46"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0058, 0.0143, 0.0407],
+      "noiseFloorDE00": 0.067,
+      "seedSpreadDE00": 0.01
+    },
+    {
+      "id": "T:tileW:4:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.04566, 0.0494, 0.06723],
+        "sd": [0.000048, 0.0000528, 0.0000707],
+        "lab": [26.7, 1.55, -6.75],
+        "hex": "#3C3F49"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0063, 0.0166, 0.0562],
+      "noiseFloorDE00": 0.061,
+      "seedSpreadDE00": 0.031
+    },
+    {
+      "id": "T:tileK:4:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.04531, 0.04849, 0.0621],
+        "sd": [0.0000477, 0.0000521, 0.0000678],
+        "lab": [26.39, 1.12, -5.35],
+        "hex": "#3C3E46"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0058, 0.0143, 0.0413],
+      "noiseFloorDE00": 0.061,
+      "seedSpreadDE00": 0.013
+    },
+    {
+      "id": "T:tileW:4:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 4,
+      "label": "C90K10",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:4",
+        "w": "T:bareW:4"
+      },
+      "sample": {
+        "lin": [0.04532, 0.04853, 0.06282],
+        "sd": [0.0000477, 0.0000521, 0.0000682],
+        "lab": [26.41, 1.2, -5.58],
+        "hex": "#3C3E47"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0058, 0.0144, 0.0434],
+      "noiseFloorDE00": 0.064,
+      "seedSpreadDE00": 0.017
+    },
+    {
+      "id": "F:skinK:5:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.06008, 0.05058, 0.04505],
+        "sd": [0.0000933, 0.0000753, 0.0000475],
+        "lab": [27.35, 1.72, 3.13],
+        "hex": "#45403C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0331, 0.0229, -0.0089],
+      "noiseFloorDE00": 0.081,
+      "seedSpreadDE00": 0.059
+    },
+    {
+      "id": "F:skinW:5:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.15522, 0.09939, 0.04505],
+        "sd": [0.000147, 0.000109, 0.0000475],
+        "lab": [39.13, 4.32, 19.95],
+        "hex": "#6E593C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.2041, 0.1664, -0.0089],
+      "noiseFloorDE00": 0.054,
+      "seedSpreadDE00": 0.083
+    },
+    {
+      "id": "F:skinK:5:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.06347, 0.05181, 0.04505],
+        "sd": [0.0000983, 0.0000785, 0.0000475],
+        "lab": [27.79, 2.06, 3.78],
+        "hex": "#47403C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0392, 0.0266, -0.0089],
+      "noiseFloorDE00": 0.075,
+      "seedSpreadDE00": 0.074
+    },
+    {
+      "id": "F:skinW:5:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.08302, 0.06091, 0.04505],
+        "sd": [0.000112, 0.0000852, 0.0000475],
+        "lab": [30.51, 3.09, 7.78],
+        "hex": "#51463C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0743, 0.0533, -0.0089],
+      "noiseFloorDE00": 0.075,
+      "seedSpreadDE00": 0.073
+    },
+    {
+      "id": "F:skinK:5:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:6",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.06426, 0.05212, 0.04505],
+        "sd": [0.0000997, 0.0000792, 0.0000475],
+        "lab": [27.9, 2.13, 3.94],
+        "hex": "#48413C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0406, 0.0274, -0.0089],
+      "noiseFloorDE00": 0.084,
+      "seedSpreadDE00": 0.072
+    },
+    {
+      "id": "F:skinW:5:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:6",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.06903, 0.05428, 0.04505],
+        "sd": [0.000103, 0.0000806, 0.0000475],
+        "lab": [28.58, 2.43, 4.95],
+        "hex": "#4A423C"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.0492, 0.0338, -0.0089],
+      "noiseFloorDE00": 0.077,
+      "seedSpreadDE00": 0.067
+    },
+    {
+      "id": "T:tileK:5:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.05334, 0.0497, 0.04666],
+        "sd": [0.0000652, 0.000056, 0.000049],
+        "lab": [26.81, 0.55, 1.57],
+        "hex": "#413F3D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0185, 0.0173, -0.0036],
+      "noiseFloorDE00": 0.07,
+      "seedSpreadDE00": 0.04
+    },
+    {
+      "id": "T:tileW:5:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.10511, 0.07226, 0.04666],
+        "sd": [0.000103, 0.0000739, 0.000049],
+        "lab": [33.44, 3.83, 11.31],
+        "hex": "#5B4C3D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.1006, 0.0737, -0.0036],
+      "noiseFloorDE00": 0.062,
+      "seedSpreadDE00": 0.121
+    },
+    {
+      "id": "T:tileK:5:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.05436, 0.05011, 0.04666],
+        "sd": [0.0000664, 0.0000564, 0.000049],
+        "lab": [26.95, 0.65, 1.79],
+        "hex": "#423F3D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0202, 0.0184, -0.0036],
+      "noiseFloorDE00": 0.077,
+      "seedSpreadDE00": 0.044
+    },
+    {
+      "id": "T:tileW:5:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.05914, 0.05156, 0.04666],
+        "sd": [0.0000703, 0.0000575, 0.000049],
+        "lab": [27.52, 1.3, 2.65],
+        "hex": "#45403D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0277, 0.022, -0.0036],
+      "noiseFloorDE00": 0.071,
+      "seedSpreadDE00": 0.065
+    },
+    {
+      "id": "T:tileK:5:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.05446, 0.05014, 0.04666],
+        "sd": [0.0000665, 0.0000565, 0.000049],
+        "lab": [26.96, 0.66, 1.8],
+        "hex": "#423F3D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.0203, 0.0184, -0.0036],
+      "noiseFloorDE00": 0.075,
+      "seedSpreadDE00": 0.044
+    },
+    {
+      "id": "T:tileW:5:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 5,
+      "label": "Y90K10",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:5",
+        "w": "T:bareW:5"
+      },
+      "sample": {
+        "lin": [0.05491, 0.05023, 0.04666],
+        "sd": [0.0000668, 0.0000565, 0.000049],
+        "lab": [27.01, 0.75, 1.87],
+        "hex": "#423F3D"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.021, 0.0187, -0.0036],
+      "noiseFloorDE00": 0.075,
+      "seedSpreadDE00": 0.044
+    },
+    {
+      "id": "F:skinK:6:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:8",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.23377, 0.2082, 0.22578],
+        "sd": [0.000189, 0.000168, 0.00017],
+        "lab": [53.48, 3.55, -1.67],
+        "hex": "#857E83"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.3453, 0.4861, 0.5755],
+      "noiseFloorDE00": 0.063,
+      "seedSpreadDE00": 0.107
+    },
+    {
+      "id": "F:skinW:6:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 1,
+      "depthMm": 0.42,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:8",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.48106, 0.36694, 0.35298],
+        "sd": [0.000192, 0.000172, 0.00017],
+        "lab": [68.77, 7.23, 4.3],
+        "hex": "#B8A3A0"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.7899, 0.9526, 0.9868],
+      "noiseFloorDE00": 0.051,
+      "seedSpreadDE00": 0.077
+    },
+    {
+      "id": "F:skinK:6:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:8",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.31645, 0.28562, 0.29944],
+        "sd": [0.000204, 0.00018, 0.000177],
+        "lab": [61.06, 3.16, -0.76],
+        "hex": "#999295"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.494, 0.7136, 0.8137],
+      "noiseFloorDE00": 0.061,
+      "seedSpreadDE00": 0.11
+    },
+    {
+      "id": "F:skinW:6:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 2,
+      "depthMm": 0.84,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:8",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.42168, 0.35878, 0.3509],
+        "sd": [0.000196, 0.000172, 0.00017],
+        "lab": [67.4, 4.14, 2.44],
+        "hex": "#AEA1A0"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.6831, 0.9286, 0.9801],
+      "noiseFloorDE00": 0.054,
+      "seedSpreadDE00": 0.078
+    },
+    {
+      "id": "F:skinK:6:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinLow:8",
+        "w": "F:pinLow:7"
+      },
+      "sample": {
+        "lin": [0.35143, 0.3216, 0.32964],
+        "sd": [0.000205, 0.00018, 0.000175],
+        "lab": [64.04, 2.62, -0.09],
+        "hex": "#A09A9B"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.5569, 0.8193, 0.9114],
+      "noiseFloorDE00": 0.058,
+      "seedSpreadDE00": 0.102
+    },
+    {
+      "id": "F:skinW:6:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "skin",
+      "loops": 3,
+      "depthMm": 1.26,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "F:pinMid:8",
+        "w": "F:pinMid:7"
+      },
+      "sample": {
+        "lin": [0.39549, 0.35487, 0.35012],
+        "sd": [0.000199, 0.000173, 0.00017],
+        "lab": [66.76, 2.74, 1.55],
+        "hex": "#A9A1A0"
+      },
+      "refK": [0.04169, 0.04278, 0.04781],
+      "refW": [0.59793, 0.38308, 0.35706],
+      "qPred": [0.6361, 0.9171, 0.9776],
+      "noiseFloorDE00": 0.058,
+      "seedSpreadDE00": 0.084
+    },
+    {
+      "id": "T:tileK:6:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.23932, 0.20606, 0.2221],
+        "sd": [0.000193, 0.000169, 0.00017],
+        "lab": [53.42, 4.24, -1.17],
+        "hex": "#867D82"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.3135, 0.4078, 0.5064],
+      "noiseFloorDE00": 0.059,
+      "seedSpreadDE00": 0.111
+    },
+    {
+      "id": "T:tileW:6:1",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 1,
+      "depthMm": 0.4,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.52405, 0.39727, 0.3681],
+        "sd": [0.000182, 0.000165, 0.000166],
+        "lab": [71.02, 7.15, 5.93],
+        "hex": "#C0A9A3"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.7652, 0.8853, 0.9309],
+      "noiseFloorDE00": 0.038,
+      "seedSpreadDE00": 0.069
+    },
+    {
+      "id": "T:tileK:6:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.32756, 0.28512, 0.29789],
+        "sd": [0.000209, 0.000182, 0.000178],
+        "lab": [61.23, 4.05, -0.29],
+        "hex": "#9B9194"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.4535, 0.6052, 0.7268],
+      "noiseFloorDE00": 0.056,
+      "seedSpreadDE00": 0.111
+    },
+    {
+      "id": "T:tileW:6:2",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 2,
+      "depthMm": 0.8,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.45209, 0.37539, 0.35837],
+        "sd": [0.000195, 0.00017, 0.000168],
+        "lab": [68.79, 4.61, 3.66],
+        "hex": "#B3A5A1"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.651, 0.8306, 0.9026],
+      "noiseFloorDE00": 0.049,
+      "seedSpreadDE00": 0.076
+    },
+    {
+      "id": "T:tileK:6:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "K",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.36633, 0.32325, 0.32988],
+        "sd": [0.00021, 0.000182, 0.000176],
+        "lab": [64.39, 3.54, 0.43],
+        "hex": "#A39A9B"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.515, 0.7004, 0.8198],
+      "noiseFloorDE00": 0.055,
+      "seedSpreadDE00": 0.104
+    },
+    {
+      "id": "T:tileW:6:3",
+      "piece": 1,
+      "pieceId": "V2",
+      "unit": 6,
+      "label": "C10W90",
+      "feature": "tile",
+      "tileIndex": 3,
+      "depthMm": 1.2,
+      "backing": "W",
+      "split": "heldout",
+      "refs": {
+        "k": "T:bareK:6",
+        "w": "T:bareW:6"
+      },
+      "sample": {
+        "lin": [0.41998, 0.36522, 0.35467],
+        "sd": [0.000201, 0.000172, 0.00017],
+        "lab": [67.73, 3.45, 2.49],
+        "hex": "#ADA3A1"
+      },
+      "refK": [0.04166, 0.04276, 0.0479],
+      "refW": [0.67212, 0.44322, 0.39187],
+      "qPred": [0.6001, 0.8052, 0.8918],
+      "noiseFloorDE00": 0.047,
+      "seedSpreadDE00": 0.085
+    }
+  ],
+  "references": [
+    {
+      "id": "F:pinLow:5",
+      "feature": "pin",
+      "backing": "W",
+      "lin": [0.59793, 0.38308, 0.35706],
+      "hex": "#CBA6A1"
+    },
+    {
+      "id": "F:pinMid:5",
+      "feature": "pin",
+      "backing": "W",
+      "lin": [0.59793, 0.38308, 0.35706],
+      "hex": "#CBA6A1"
+    },
+    {
+      "id": "F:pinLow:6",
+      "feature": "pin",
+      "backing": "K",
+      "lin": [0.04169, 0.04278, 0.04781],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "F:pinMid:6",
+      "feature": "pin",
+      "backing": "K",
+      "lin": [0.04169, 0.04278, 0.04781],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "F:pinLow:7",
+      "feature": "pin",
+      "backing": "W",
+      "lin": [0.59793, 0.38308, 0.35706],
+      "hex": "#CBA6A1"
+    },
+    {
+      "id": "F:pinMid:7",
+      "feature": "pin",
+      "backing": "W",
+      "lin": [0.59793, 0.38308, 0.35706],
+      "hex": "#CBA6A1"
+    },
+    {
+      "id": "F:pinLow:8",
+      "feature": "pin",
+      "backing": "K",
+      "lin": [0.04169, 0.04278, 0.04781],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "F:pinMid:8",
+      "feature": "pin",
+      "backing": "K",
+      "lin": [0.04169, 0.04278, 0.04781],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "T:bareK:4",
+      "feature": "bare",
+      "backing": "K",
+      "lin": [0.04166, 0.04276, 0.0479],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "T:bareW:4",
+      "feature": "bare",
+      "backing": "W",
+      "lin": [0.67212, 0.44322, 0.39187],
+      "hex": "#D6B2A8"
+    },
+    {
+      "id": "T:bareK:5",
+      "feature": "bare",
+      "backing": "K",
+      "lin": [0.04166, 0.04276, 0.0479],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "T:bareW:5",
+      "feature": "bare",
+      "backing": "W",
+      "lin": [0.67212, 0.44322, 0.39187],
+      "hex": "#D6B2A8"
+    },
+    {
+      "id": "T:bareK:6",
+      "feature": "bare",
+      "backing": "K",
+      "lin": [0.04166, 0.04276, 0.0479],
+      "hex": "#3A3A3E"
+    },
+    {
+      "id": "T:bareW:6",
+      "feature": "bare",
+      "backing": "W",
+      "lin": [0.67212, 0.44322, 0.39187],
+      "hex": "#D6B2A8"
+    }
+  ]
+}

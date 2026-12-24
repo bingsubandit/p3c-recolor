@@ -1,0 +1,31 @@
+# s3c job-1 solid-volume check, Dec 21 2026 (system preset Bambu PETG Translucent @BBL P3C). Plate A, then plate B.
+## plate A
+clear PETG tile 1 mm                           slot-tools [0] layers   5 filament/geometry  0.97 Internal solid infill 47%, Top surface 18%, Bottom surface 14%, Inner wall 12%, Outer wall 9%
+clear PETG tile 2 mm                           slot-tools [0] layers  10 filament/geometry  0.97 Internal solid infill 62%, Inner wall 13%, Top surface 9%, Outer wall 8%, Bottom surface 7%
+clear PETG tile 4 mm                           slot-tools [0] layers  20 filament/geometry  0.98 Internal solid infill 70%, Inner wall 14%, Outer wall 8%, Top surface 4%, Bottom surface 4%
+RESERVED clear PETG tile 6 mm                  slot-tools [0] layers  30 filament/geometry  0.97 Internal solid infill 72%, Inner wall 14%, Outer wall 8%, Top surface 3%, Bottom surface 2%
+teal PETG tile 1 mm                            slot-tools [1] layers   5 filament/geometry  0.97 Internal solid infill 47%, Top surface 18%, Bottom surface 14%, Inner wall 12%, Outer wall 9%
+teal PETG tile 2 mm                            slot-tools [1] layers  10 filament/geometry  0.97 Internal solid infill 62%, Inner wall 13%, Top surface 9%, Outer wall 8%, Bottom surface 7%
+RESERVED teal PETG tile 3 mm                   slot-tools [1] layers  15 filament/geometry  0.98 Internal solid infill 67%, Inner wall 14%, Outer wall 8%, Top surface 6%, Bottom surface 5%
+teal PETG tile 4 mm                            slot-tools [1] layers  20 filament/geometry  0.97 Internal solid infill 70%, Inner wall 14%, Outer wall 8%, Top surface 5%, Bottom surface 4%
+clear PETG tile 10 mm                          slot-tools [0] layers  50 filament/geometry  0.97 Internal solid infill 80%, Inner wall 11%, Outer wall 6%, Top surface 2%, Bottom surface 2%
+clear PETG fin 3 mm upright                    slot-tools [0] layers  70 filament/geometry  1.08 Inner wall 46%, Outer wall 32%, Internal solid infill 20%, Top surface 1%, Bottom surface 0%
+teal PETG tile 6 mm                            slot-tools [1] layers  30 filament/geometry  0.97 Internal solid infill 72%, Inner wall 14%, Outer wall 8%, Top surface 3%, Bottom surface 2%
+## plate B
+Mist Black PLA tile 0.4 mm                     slot-tools [0] layers   2 filament/geometry  0.93 Top surface 46%, Bottom surface 37%, Outer wall 9%, Inner wall 8%, Internal solid infill 1%
+Mist Black PLA tile 1 mm                       slot-tools [0] layers   5 filament/geometry  0.95 Internal solid infill 47%, Top surface 18%, Bottom surface 14%, Inner wall 12%, Outer wall 9%
+Mist Black PLA tile 2 mm                       slot-tools [0] layers  10 filament/geometry  0.95 Internal solid infill 62%, Inner wall 13%, Top surface 9%, Outer wall 9%, Bottom surface 7%
+RESERVED Mist Black PLA tile 3 mm              slot-tools [0] layers  15 filament/geometry  0.96 Internal solid infill 67%, Inner wall 14%, Outer wall 9%, Top surface 6%, Bottom surface 5%
+Mist Black PLA tile 4 mm                       slot-tools [0] layers  20 filament/geometry  0.96 Internal solid infill 68%, Inner wall 14%, Outer wall 10%, Top surface 4%, Bottom surface 4%, Brim 0%
+Mist Black PLA fin 1 mm upright                slot-tools [0] layers  70 filament/geometry  1.14 Outer wall 92%, Internal solid infill 5%, Brim 1%, Top surface 1%
+K board (Overture black PLA)                   slot-tools [3] layers   6 filament/geometry  0.98 Internal solid infill 63%, Top surface 16%, Bottom surface 15%, Inner wall 4%, Outer wall 2%
+W board (Jade White PLA)                       slot-tools [4] layers   6 filament/geometry  0.98 Internal solid infill 63%, Top surface 16%, Bottom surface 15%, Inner wall 4%, Outer wall 2%
+transmission mask (Overture black PLA, 9 windo slot-tools [3] layers   6 filament/geometry  0.99 Internal solid infill 57%, Top surface 16%, Bottom surface 14%, Inner wall 8%, Outer wall 5%, Gap infill 0%
+## slice settings of plate A
+bottom_shell_layers = 3
+enable_mixed_color_sublayer = 1
+enable_prime_tower = 1
+layer_height = 0.2
+sparse_infill_density = 5%
+sparse_infill_pattern = gyroid
+top_shell_layers = 5

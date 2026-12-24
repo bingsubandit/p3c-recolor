@@ -1,0 +1,137 @@
+{
+  "input": {
+    "source": {
+      "kind": "dng",
+      "file": "../data/photos/APC_0051.dng",
+      "sha256": "c5b67a775a6ae392cba3fa94c27d65f88923b923be99846ce4db53668e8e9579",
+      "width": 2016,
+      "height": 1512,
+      "decode": "readDngFile maxDim 2400 (linear sRGB, upright by the Orientation tag)"
+    },
+    "predictions": "../project/test-prints/T1/predictions_amended.json",
+    "tiltDeg": 0.38119115883599425,
+    "fitRmsPx": 3.303444322451211,
+    "checkErrPx": [4.231015259036532, 3.1913868289516234, 1.5873608643851984],
+    "shadowed": [],
+    "excluded": {
+      "rows": [],
+      "units": []
+    }
+  },
+  "units": [
+    {
+      "label": "cap M",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.22880033807589498,
+        0.046007226551193096,
+        0.10364544271891969
+      ],
+      "measuredLin": [
+        0.5070705199072497,
+        0.060602663212561116,
+        0.24400396476036423
+      ],
+      "measuredHex": "#BD4687",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 4.08189464698474
+    },
+    {
+      "label": "cap C",
+      "recipe": "C",
+      "row": 0,
+      "measuredRaw": [
+        0.049581993848627326,
+        0.1620161968020597,
+        0.27367660663948506
+      ],
+      "measuredLin": [
+        0.055903670562198346,
+        0.36573086811950983,
+        0.7532684761146194
+      ],
+      "measuredHex": "#43A3E1",
+      "predictedLin": [0.05385, 0.29179, 0.72727],
+      "predictedHex": "#4293DE",
+      "dE00": 5.816299044813487
+    },
+    {
+      "label": "cap Y30W70",
+      "recipe": "Y30W70",
+      "row": 0,
+      "measuredRaw": [
+        0.38933500096145957,
+        0.3473625667066296,
+        0.12485316625690819
+      ],
+      "measuredLin": [
+        0.9112027998757777,
+        0.8532311451472533,
+        0.3075237379329782
+      ],
+      "measuredHex": "#F5EE97",
+      "predictedLin": [0.85041, 0.79216, 0.22925],
+      "predictedHex": "#EDE684",
+      "dE00": 2.5220088365796376
+    },
+    {
+      "label": "cap M cavity 6",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.20833636643367084,
+        0.04880661867165476,
+        0.10240240164567307
+      ],
+      "measuredLin": [
+        0.45555422200416923,
+        0.06796565842491406,
+        0.24028090193962193
+      ],
+      "measuredHex": "#B44A86",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 5.391097102305714
+    },
+    {
+      "label": "cap M cavity 18",
+      "recipe": "M",
+      "row": 0,
+      "measuredRaw": [
+        0.17015897248355735,
+        0.022417737222003117,
+        0.07029512854192461
+      ],
+      "measuredLin": [0.35944589883589345, 0.00001, 0.14411562040489728],
+      "measuredHex": "#A2006A",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 14.075673562010886
+    },
+    {
+      "label": "swap M cap over C",
+      "recipe": "M",
+      "row": 1,
+      "measuredRaw": [
+        0.22129070831581038,
+        0.07884952099316071,
+        0.13727385840918677
+      ],
+      "measuredLin": [
+        0.4986212280105289,
+        0.13463974611763357,
+        0.38664754762542186
+      ],
+      "measuredHex": "#BB67A7",
+      "predictedLin": [0.59173, 0.06135, 0.21841],
+      "predictedHex": "#CA4681",
+      "dE00": 10.419234175123933
+    }
+  ],
+  "median": 5.603698073559601,
+  "skipped": [],
+  "normalisation": "per channel q = (raw - K pad) / (W pad - K pad) of the unit's own row, v = q (0.85 - Kbase) + Kbase with Kbase = (0.0221, 0.0223, 0.0255) (normalizeLin 'kw' of src/lib/calibration/measure.ts, gamma 1), then linear sRGB to hex (src/lib/color.ts) and dE00 (D65)",
+  "predictionPath": "calibratedLin(shippedModel(), recipe, angle 90, 4000 photons) of scripts/benchLib.ts (as tools/bench.py / scripts/bench_ours.ts: baked recipes.json table, else seed 7), no black patch"
+}

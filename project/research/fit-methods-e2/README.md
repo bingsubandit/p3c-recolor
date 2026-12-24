@@ -1,0 +1,1 @@
+E2 phase 1 only (A and C, truths 71..78, run 47934699120, 3 fit seeds each). H was dispatched (run 47950618139, budget 1186503 ms) and cancelled on the lead decision to swap the kernel; nothing was scored. C median wall per fit 1186.5 s (24 fits).

@@ -1,0 +1,22 @@
+{
+  "P": {
+    "label": "primary: T=D11 (APC_0011), A_F=D14, B_F=D17",
+    "F": ["D14_F_A", "D17_F_B"],
+    "T": ["D11_T_A", "D11_T_B", "D11_T_C"]
+  },
+  "S1": {
+    "label": "frame set 1: T=D10, A_F=D14, B_F=D15",
+    "F": ["D14_F_A", "D15_F_B"],
+    "T": ["D10_T_A", "D10_T_B", "D10_T_C"]
+  },
+  "S2": {
+    "label": "frame set 2: T=D11, A_F=D14, B_F=D16",
+    "F": ["D14_F_A", "D16_F_B"],
+    "T": ["D11_T_A", "D11_T_B", "D11_T_C"]
+  },
+  "S3": {
+    "label": "frame set 3: T=D12, A_F=D14, B_F=D17",
+    "F": ["D14_F_A", "D17_F_B"],
+    "T": ["D12_T_A", "D12_T_B", "D12_T_C"]
+  }
+}

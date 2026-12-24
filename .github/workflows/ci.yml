@@ -1,0 +1,225 @@
+name: CI
+on:
+  push:
+  pull_request:
+# On main every run finishes (a newer push only replaces a still-pending run), so the Pages deploy, which
+# waits for a successful CI run on main, is not starved when several pushes land close together.
+# Other refs cancel their older runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions:
+  contents: read
+jobs:
+  # CI's quick gates, literally the local `npm run check` (tools/check.sh, also run by the pre-push hook).
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The base the design system list is compared with (the commit before this push)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$base" in ''|0000000000000000000000000000000000000000) base=main ;; esac
+          git fetch --no-tags --depth=1 origin "$base"
+          echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run check
+
+  # Name kept: the main job (typecheck, unit and component tests, build, e2e).
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The base the design system list is compared with (the commit before this push)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$base" in ''|0000000000000000000000000000000000000000) base=main ;; esac
+          git fetch --no-tags --depth=1 origin "$base"
+          echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit and component tests with coverage
+        timeout-minutes: 20
+        run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      - name: Skipped vitest tests (visible count)
+        if: always()
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("vitest-report.json", "utf8"));
+            const s = r.numPendingTests + r.numTodoTests;
+            console.log(`vitest skipped: ${r.numPendingTests} skipped, ${r.numTodoTests} todo, of ${r.numTotalTests} tests (skips come from missing LFS data, VERIFY_SLOW, Studio; see app/README.md)`);
+            if (s > 0) { const names = []; for (const f of r.testResults) for (const t of f.assertionResults) if (t.status === "pending" || t.status === "skipped" || t.status === "todo") names.push(f.name.split("/app/")[1] + ": " + t.fullName); console.log(names.join("\n")); }
+          '
+      - name: Production scorecard, quick mode (committed readings, no photos; about 10 s)
+        run: npm run benchmark:production
+      - run: npm run build
+
+  # End-to-end tests, one job per browser so the unit run, the Chromium run and the WebKit run no longer
+  # share one 25 min budget (they did, and a slow runner cancelled the job in the WebKit step: no hang, no log).
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=chromium --project=chromium-dev
+          - browser: webkit
+            projects: --project=webkit
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: End-to-end tests (${{ matrix.browser }})
+        timeout-minutes: 20
+        run: npx playwright test --trace off ${{ matrix.projects }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            app/playwright-report
+            app/test-results
+          if-no-files-found: ignore
+
+  # The committed kernel.wasm.ts must match wasm/kernel.rs (the other jobs use the committed file).
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.rustup
+          key: rustup-${{ runner.os }}-${{ hashFiles('app/wasm/rust-toolchain.toml') }}
+      - name: The committed kernel WebAssembly matches wasm/kernel.rs
+        run: |
+          (cd wasm && rustup toolchain install)
+          node wasm/build.mjs
+          git diff --exit-code src/lib/lightmodel/v2/kernel.wasm.ts
+
+  # Light model and calibration tests (Monte Carlo, no coverage), split by vitest shard.
+  # Every test file runs in exactly one shard.
+  mc:
+    name: mc (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Light model and calibration tests, shard ${{ matrix.shard }}/4
+        run: npx vitest run src/lib/lightmodel src/lib/calibration --shard=${{ matrix.shard }}/4
+
+  # Slow tier: *.slow.test.ts (vitest.slow.config.ts), see docs/testing.md.
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Slow tests (big models, card detector accuracy matrix)
+        run: npm run test:slow
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Pull only the LFS files the job reads (bandwidth quota)
+        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Card detector runtime on a 12 MP photo (measured, reported, not asserted)
+        run: npm run bench:card
+      - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
+        run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: ${{ runner.temp }}/bench

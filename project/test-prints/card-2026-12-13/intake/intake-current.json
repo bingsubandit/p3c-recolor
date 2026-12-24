@@ -1,0 +1,77 @@
+{
+  "plan": [
+    "Magenta 100%",
+    "Yellow 100%",
+    "Black 15% · White 85%",
+    "Magenta 35% · Yellow 50% · Black 15%",
+    "Magenta 15% · Yellow 15% · White 70%",
+    "Yellow 85% · Black 15%",
+    "Magenta 85% · Black 15%",
+    "Black 45% · White 55%",
+    "Cyan 100%",
+    "Cyan 35% · Magenta 35% · Yellow 30%",
+    "Cyan 85% · Black 15%",
+    "Cyan 15% · Magenta 70% · Yellow 15%",
+    "Cyan 50% · Magenta 35% · Yellow 15%",
+    "Cyan 15% · Magenta 20% · Yellow 65%",
+    "Cyan 25% · Magenta 35% · White 40%",
+    "Cyan 60% · Magenta 25% · Yellow 15%",
+    "Black 100%",
+    "White 100%"
+  ],
+  "intake": [
+    {
+      "photo": "APC_0056.dng",
+      "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+      "confidence": 0.5890967868580717,
+      "corners": [
+        { "x": 141.2614327303926, "y": 609.4996980329704 },
+        { "x": 1892.0023273823067, "y": 567.9662807991654 },
+        { "x": 1836.5212244767351, "y": 828.0203379264642 },
+        { "x": 199.6711386454591, "y": 884.667666351406 }
+      ],
+      "guards": {
+        "windows": 57,
+        "z": 3.515867740457694,
+        "failedG3": 0,
+        "failedG4": 7,
+        "failedG5": 0,
+        "cov": "detector",
+        "maxU": 1.9810233103193613
+      },
+      "unreadable": [
+        [
+          5,
+          "the measuring spot straddles an edge (its own black or white strip)"
+        ],
+        [
+          6,
+          "the measuring spot straddles an edge (its own black or white strip)"
+        ]
+      ],
+      "refusal": null
+    },
+    {
+      "photo": "APC_0060.dng",
+      "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+      "confidence": 0.6514741270043982,
+      "corners": [
+        { "x": 123.55652455016381, "y": 598.3501902931263 },
+        { "x": 1855.498228477512, "y": 603.2888032862887 },
+        { "x": 1792.6368525143828, "y": 857.7253493011629 },
+        { "x": 184.65648939503393, "y": 856.443603027283 }
+      ],
+      "guards": {
+        "windows": 57,
+        "z": 3.515867740457694,
+        "failedG3": 0,
+        "failedG4": 3,
+        "failedG5": 0,
+        "cov": "detector",
+        "maxU": 1.649844417519175
+      },
+      "unreadable": [],
+      "refusal": null
+    }
+  ]
+}

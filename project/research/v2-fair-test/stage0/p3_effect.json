@@ -1,0 +1,56 @@
+[
+  {
+    "fold": "P1r1",
+    "n": 11,
+    "rawMedian": 2.7096,
+    "rawP90": 3.1457,
+    "scoredFootingMedian": 2.8173,
+    "scoredFootingP90": 3.7468,
+    "note": "W-nub one-point footing (v = 0.85 y/y_W)"
+  },
+  {
+    "fold": "P1r2",
+    "n": 12,
+    "rawMedian": 0.5109,
+    "rawP90": 1.5839,
+    "scoredFootingMedian": 0.9284,
+    "scoredFootingP90": 1.8197,
+    "note": "W-nub one-point footing"
+  },
+  {
+    "fold": "P1r3",
+    "n": 12,
+    "rawMedian": 2.945,
+    "rawP90": 3.2919,
+    "scoredFootingMedian": 3.4138,
+    "scoredFootingP90": 4.1227,
+    "note": "W-nub one-point footing"
+  },
+  {
+    "fold": "WDG",
+    "n": 180,
+    "rawMedian": 1.4955,
+    "rawP90": 2.8601,
+    "scoredFootingMedian": 1.475,
+    "scoredFootingP90": 2.893,
+    "note": "two-point footing with the same row bare K and W halves"
+  },
+  {
+    "fold": "V1",
+    "n": 48,
+    "rawMedian": 0,
+    "rawP90": 0,
+    "scoredFootingMedian": 0,
+    "scoredFootingP90": 0,
+    "note": "RAW DNG linear readings: no P3 decode involved, correction 0 by construction"
+  },
+  {
+    "fold": "V2",
+    "n": 18,
+    "rawMedian": 0,
+    "rawP90": 0,
+    "scoredFootingMedian": 0,
+    "scoredFootingP90": 0,
+    "note": "RAW DNG linear readings: no P3 decode involved, correction 0 by construction"
+  }
+]

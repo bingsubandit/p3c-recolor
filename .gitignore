@@ -1,0 +1,21 @@
+node_modules
+dist
+out
+reference/samples/
+app/public/examples/sea_slug.3mf
+__pycache__/
+
+# local experiments
+app/scratch/
+app/result.json
+
+# sealed measurement data and the Palette raw set (stage 1 plan, section 3.7): never in git, never read by agents
+**/sealed-*
+**/sealed/
+data/palette*/
+**/sealed.json
+
+# production scorecard run outputs (stage 1 step 13 commits the reviewed ones)
+app/benchmark/out/
+# 3MF exports of the latest scorecard run are regenerated, not committed (LFS pattern)
+data/benchmark/production/latest/*.3mf

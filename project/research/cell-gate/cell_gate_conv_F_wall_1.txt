@@ -1,0 +1,81 @@
+F:wall:1 ch 0 fine reference 0.017258 MC 0.017280 +-0.000047
+F:wall:1 ch 0 default          0.017254 vs fine -0.024% vs MC -0.154% 346 ms mesh 40x13 ord 264
+F:wall:1 ch 0 buffer 0         0.017254 vs fine -0.024% vs MC -0.154% 366 ms mesh 40x13 ord 264
+F:wall:1 ch 0 buffer 0.15      0.017254 vs fine -0.024% vs MC -0.154% 358 ms mesh 40x13 ord 264
+F:wall:1 ch 0 buffer 0.3       0.017254 vs fine -0.024% vs MC -0.154% 289 ms mesh 40x13 ord 264
+F:wall:1 ch 0 buffer 0.6       0.017254 vs fine -0.024% vs MC -0.154% 253 ms mesh 40x13 ord 264
+F:wall:1 ch 0 buffer 1.2       0.017254 vs fine -0.024% vs MC -0.154% 264 ms mesh 40x13 ord 264
+F:wall:1 ch 0 n 6              0.017248 vs fine -0.055% vs MC -0.185% 267 ms mesh 40x13 ord 184
+F:wall:1 ch 0 n 12             0.017254 vs fine -0.020% vs MC -0.150% 360 ms mesh 40x13 ord 304
+F:wall:1 ch 0 n 16             0.017255 vs fine -0.015% vs MC -0.146% 429 ms mesh 40x13 ord 384
+F:wall:1 ch 0 nPhi 4           0.017466 vs fine 1.206% vs MC 1.074% 148 ms mesh 40x13 ord 144
+F:wall:1 ch 0 nPhi 6           0.017200 vs fine -0.335% vs MC -0.465% 179 ms mesh 40x13 ord 184
+F:wall:1 ch 0 nPhi 12          0.017251 vs fine -0.040% vs MC -0.170% 292 ms mesh 40x13 ord 304
+F:wall:1 ch 0 nPhi 16          0.017250 vs fine -0.045% vs MC -0.175% 426 ms mesh 40x13 ord 384
+F:wall:1 ch 0 phiP 1 nPhi 16   0.017204 vs fine -0.310% vs MC -0.440% 428 ms mesh 40x13 ord 384
+F:wall:1 ch 0 phiP 2 nPhi 16   0.017264 vs fine 0.034% vs MC -0.096% 447 ms mesh 40x13 ord 384
+F:wall:1 ch 0 tauZ 0.6         0.017220 vs fine -0.221% vs MC -0.351% 91 ms mesh 40x4 ord 264
+F:wall:1 ch 0 tauZ 0.15        0.017252 vs fine -0.033% vs MC -0.163% 239 ms mesh 40x10 ord 264
+F:wall:1 ch 0 tauZ 0.05        0.017253 vs fine -0.028% vs MC -0.159% 458 ms mesh 40x25 ord 264
+F:wall:1 ch 0 tau0 0.2         0.017253 vs fine -0.029% vs MC -0.159% 235 ms mesh 36x13 ord 264
+F:wall:1 ch 0 tau0 0.05        0.017254 vs fine -0.023% vs MC -0.153% 330 ms mesh 46x13 ord 264
+F:wall:1 ch 0 hx 0.2           0.017251 vs fine -0.037% vs MC -0.167% 203 ms mesh 32x13 ord 264
+F:wall:1 ch 0 hx 0.05          0.017255 vs fine -0.017% vs MC -0.148% 400 ms mesh 60x13 ord 264
+F:wall:1 ch 0 rho 1.15         0.017255 vs fine -0.017% vs MC -0.147% 339 ms mesh 52x13 ord 264
+F:wall:1 ch 0 cone 2x4         0.017307 vs fine 0.287% vs MC 0.156% 256 ms mesh 40x13 ord 216
+F:wall:1 ch 0 cone 4x10        0.017259 vs fine 0.006% vs MC -0.124% 286 ms mesh 40x13 ord 280
+F:wall:1 ch 0 fine             0.017258 vs fine 0.000% vs MC -0.130% 1683 ms mesh 78x25 ord 464
+F:wall:1 ch 1 fine reference 0.048538 MC 0.048597 +-0.000123
+F:wall:1 ch 1 default          0.048526 vs fine -0.025% vs MC -0.147% 429 ms mesh 44x18 ord 264
+F:wall:1 ch 1 buffer 0         0.048526 vs fine -0.025% vs MC -0.147% 432 ms mesh 44x18 ord 264
+F:wall:1 ch 1 buffer 0.15      0.048526 vs fine -0.025% vs MC -0.147% 438 ms mesh 44x18 ord 264
+F:wall:1 ch 1 buffer 0.3       0.048526 vs fine -0.025% vs MC -0.147% 413 ms mesh 44x18 ord 264
+F:wall:1 ch 1 buffer 0.6       0.048526 vs fine -0.025% vs MC -0.147% 421 ms mesh 44x18 ord 264
+F:wall:1 ch 1 buffer 1.2       0.048526 vs fine -0.025% vs MC -0.147% 425 ms mesh 44x18 ord 264
+F:wall:1 ch 1 n 6              0.048504 vs fine -0.071% vs MC -0.193% 278 ms mesh 44x18 ord 184
+F:wall:1 ch 1 n 12             0.048529 vs fine -0.019% vs MC -0.141% 530 ms mesh 44x18 ord 304
+F:wall:1 ch 1 n 16             0.048532 vs fine -0.012% vs MC -0.134% 641 ms mesh 44x18 ord 384
+F:wall:1 ch 1 nPhi 4           0.049451 vs fine 1.880% vs MC 1.756% 213 ms mesh 44x18 ord 144
+F:wall:1 ch 1 nPhi 6           0.048220 vs fine -0.654% vs MC -0.776% 319 ms mesh 44x18 ord 184
+F:wall:1 ch 1 nPhi 12          0.048521 vs fine -0.035% vs MC -0.157% 515 ms mesh 44x18 ord 304
+F:wall:1 ch 1 nPhi 16          0.048518 vs fine -0.041% vs MC -0.163% 608 ms mesh 44x18 ord 384
+F:wall:1 ch 1 phiP 1 nPhi 16   0.048280 vs fine -0.531% vs MC -0.652% 619 ms mesh 44x18 ord 384
+F:wall:1 ch 1 phiP 2 nPhi 16   0.048604 vs fine 0.135% vs MC 0.013% 623 ms mesh 44x18 ord 384
+F:wall:1 ch 1 tauZ 0.6         0.048156 vs fine -0.787% vs MC -0.909% 108 ms mesh 44x4 ord 264
+F:wall:1 ch 1 tauZ 0.15        0.048515 vs fine -0.047% vs MC -0.170% 393 ms mesh 44x13 ord 264
+F:wall:1 ch 1 tauZ 0.05        0.048532 vs fine -0.012% vs MC -0.134% 787 ms mesh 44x35 ord 264
+F:wall:1 ch 1 tau0 0.2         0.048524 vs fine -0.028% vs MC -0.151% 391 ms mesh 40x18 ord 264
+F:wall:1 ch 1 tau0 0.05        0.048526 vs fine -0.024% vs MC -0.146% 515 ms mesh 50x18 ord 264
+F:wall:1 ch 1 hx 0.2           0.048521 vs fine -0.034% vs MC -0.156% 398 ms mesh 36x18 ord 264
+F:wall:1 ch 1 hx 0.05          0.048529 vs fine -0.019% vs MC -0.141% 604 ms mesh 64x18 ord 264
+F:wall:1 ch 1 rho 1.15         0.048529 vs fine -0.017% vs MC -0.140% 564 ms mesh 60x18 ord 264
+F:wall:1 ch 1 cone 2x4         0.048582 vs fine 0.091% vs MC -0.032% 355 ms mesh 44x18 ord 216
+F:wall:1 ch 1 cone 4x10        0.048531 vs fine -0.014% vs MC -0.137% 452 ms mesh 44x18 ord 280
+F:wall:1 ch 1 fine             0.048538 vs fine 0.000% vs MC -0.123% 2720 ms mesh 86x35 ord 464
+F:wall:1 ch 2 fine reference 0.066247 MC 0.066211 +-0.000154
+F:wall:1 ch 2 default          0.066259 vs fine 0.017% vs MC 0.073% 398 ms mesh 42x15 ord 264
+F:wall:1 ch 2 buffer 0         0.066259 vs fine 0.017% vs MC 0.073% 351 ms mesh 42x15 ord 264
+F:wall:1 ch 2 buffer 0.15      0.066259 vs fine 0.017% vs MC 0.073% 402 ms mesh 42x15 ord 264
+F:wall:1 ch 2 buffer 0.3       0.066259 vs fine 0.017% vs MC 0.073% 385 ms mesh 42x15 ord 264
+F:wall:1 ch 2 buffer 0.6       0.066259 vs fine 0.017% vs MC 0.073% 389 ms mesh 42x15 ord 264
+F:wall:1 ch 2 buffer 1.2       0.066259 vs fine 0.017% vs MC 0.073% 351 ms mesh 42x15 ord 264
+F:wall:1 ch 2 n 6              0.066228 vs fine -0.029% vs MC 0.026% 232 ms mesh 42x15 ord 184
+F:wall:1 ch 2 n 12             0.066262 vs fine 0.022% vs MC 0.077% 451 ms mesh 42x15 ord 304
+F:wall:1 ch 2 n 16             0.066265 vs fine 0.027% vs MC 0.082% 530 ms mesh 42x15 ord 384
+F:wall:1 ch 2 nPhi 4           0.067768 vs fine 2.296% vs MC 2.352% 177 ms mesh 42x15 ord 144
+F:wall:1 ch 2 nPhi 6           0.065723 vs fine -0.792% vs MC -0.737% 266 ms mesh 42x15 ord 184
+F:wall:1 ch 2 nPhi 12          0.066223 vs fine -0.037% vs MC 0.018% 444 ms mesh 42x15 ord 304
+F:wall:1 ch 2 nPhi 16          0.066224 vs fine -0.036% vs MC 0.019% 528 ms mesh 42x15 ord 384
+F:wall:1 ch 2 phiP 1 nPhi 16   0.065902 vs fine -0.521% vs MC -0.466% 527 ms mesh 42x15 ord 384
+F:wall:1 ch 2 phiP 2 nPhi 16   0.066346 vs fine 0.149% vs MC 0.205% 517 ms mesh 42x15 ord 384
+F:wall:1 ch 2 tauZ 0.6         0.065944 vs fine -0.458% vs MC -0.404% 112 ms mesh 42x4 ord 264
+F:wall:1 ch 2 tauZ 0.15        0.066246 vs fine -0.002% vs MC 0.053% 296 ms mesh 42x11 ord 264
+F:wall:1 ch 2 tauZ 0.05        0.066270 vs fine 0.034% vs MC 0.089% 654 ms mesh 42x28 ord 264
+F:wall:1 ch 2 tau0 0.2         0.066257 vs fine 0.015% vs MC 0.070% 305 ms mesh 36x15 ord 264
+F:wall:1 ch 2 tau0 0.05        0.066259 vs fine 0.018% vs MC 0.073% 383 ms mesh 46x15 ord 264
+F:wall:1 ch 2 hx 0.2           0.066254 vs fine 0.011% vs MC 0.066% 330 ms mesh 34x15 ord 264
+F:wall:1 ch 2 hx 0.05          0.066264 vs fine 0.025% vs MC 0.080% 575 ms mesh 62x15 ord 264
+F:wall:1 ch 2 rho 1.15         0.066264 vs fine 0.025% vs MC 0.080% 489 ms mesh 54x15 ord 264
+F:wall:1 ch 2 cone 2x4         0.066263 vs fine 0.023% vs MC 0.078% 313 ms mesh 42x15 ord 216
+F:wall:1 ch 2 cone 4x10        0.066262 vs fine 0.021% vs MC 0.077% 435 ms mesh 42x15 ord 280
+F:wall:1 ch 2 fine             0.066247 vs fine 0.000% vs MC 0.055% 2139 ms mesh 80x28 ord 464

@@ -1,0 +1,245 @@
+﻿2026-12-03T17:55:08.4488193Z Current runner version: '2.338.2'
+2026-12-03T17:55:08.4509723Z ##[group]Runner Image Provisioner
+2026-12-03T17:55:08.4510742Z Hosted Compute Agent
+2026-12-03T17:55:08.4511327Z Version: 20261111.635
+2026-12-03T17:55:08.4511890Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-03T17:55:08.4512498Z Build Date: 2026-11-11T01:49:01Z
+2026-12-03T17:55:08.4513187Z Worker ID: {6085dabc-6ef7-4f98-b1df-b6966dff2827}
+2026-12-03T17:55:08.4513793Z Region: westus2
+2026-12-03T17:55:08.4514300Z Cloud: Azure
+2026-12-03T17:55:08.4514784Z ##[endgroup]
+2026-12-03T17:55:08.4515928Z ##[group]Operating System
+2026-12-03T17:55:08.4516587Z Ubuntu
+2026-12-03T17:55:08.4517052Z 26.04.1
+2026-12-03T17:55:08.4517535Z LTS
+2026-12-03T17:55:08.4518011Z ##[endgroup]
+2026-12-03T17:55:08.4518506Z ##[group]Runner Image
+2026-12-03T17:55:08.4519111Z Image: ubuntu-26.04
+2026-12-03T17:55:08.4519609Z Version: 20261122.9.1
+2026-12-03T17:55:08.4520969Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-03T17:55:08.4522270Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261122.9
+2026-12-03T17:55:08.4523160Z ##[endgroup]
+2026-12-03T17:55:08.4524348Z ##[group]GITHUB_TOKEN Permissions
+2026-12-03T17:55:08.4526172Z Contents: read
+2026-12-03T17:55:08.4526696Z Metadata: read
+2026-12-03T17:55:08.4527277Z ##[endgroup]
+2026-12-03T17:55:08.4528951Z Secret source: Actions
+2026-12-03T17:55:08.4529848Z Cache mode: write
+2026-12-03T17:55:08.4530559Z Prepare workflow directory
+2026-12-03T17:55:08.4838378Z Prepare all required actions
+2026-12-03T17:55:08.4880937Z Getting action download info
+2026-12-03T17:55:08.9485395Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-03T17:55:09.3512655Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-03T17:55:09.8814486Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-03T17:55:10.3819330Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-03T17:55:10.6936984Z Complete job name: plate-ident [GEO=tall]
+2026-12-03T17:55:10.7516946Z ##[group]Run actions/checkout@v4
+2026-12-03T17:55:10.7517375Z with:
+2026-12-03T17:55:10.7517569Z   repository: bingsubandit/p3c-recolor
+2026-12-03T17:55:10.7519686Z   token: ***
+2026-12-03T17:55:10.7519865Z   ssh-strict: true
+2026-12-03T17:55:10.7520042Z   ssh-user: git
+2026-12-03T17:55:10.7520388Z   persist-credentials: true
+2026-12-03T17:55:10.7520594Z   clean: true
+2026-12-03T17:55:10.7520785Z   sparse-checkout-cone-mode: true
+2026-12-03T17:55:10.7521001Z   fetch-depth: 1
+2026-12-03T17:55:10.7521188Z   fetch-tags: false
+2026-12-03T17:55:10.7521371Z   show-progress: true
+2026-12-03T17:55:10.7521553Z   lfs: false
+2026-12-03T17:55:10.7521714Z   submodules: false
+2026-12-03T17:55:10.7521892Z   set-safe-directory: true
+2026-12-03T17:55:10.7522099Z   allow-unsafe-pr-checkout: false
+2026-12-03T17:55:10.7522508Z ##[endgroup]
+2026-12-03T17:55:11.1904367Z Syncing repository: bingsubandit/p3c-recolor
+2026-12-03T17:55:11.1905454Z ##[group]Getting Git version info
+2026-12-03T17:55:11.1905849Z Working directory is '/home/runner/work/p3c-recolor/p3c-recolor'
+2026-12-03T17:55:11.2541485Z [command]/usr/bin/git version
+2026-12-03T17:55:11.2616958Z git version 2.56.1
+2026-12-03T17:55:11.2644307Z ##[endgroup]
+2026-12-03T17:55:11.2655493Z Temporarily overriding HOME='/home/runner/work/_temp/25737986-9f4d-4c40-9641-053e341becc3' before making global git config changes
+2026-12-03T17:55:11.2656711Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-03T17:55:11.2660538Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/p3c-recolor/p3c-recolor
+2026-12-03T17:55:11.2749655Z Deleting the contents of '/home/runner/work/p3c-recolor/p3c-recolor'
+2026-12-03T17:55:11.2752869Z ##[group]Initializing the repository
+2026-12-03T17:55:11.2757322Z [command]/usr/bin/git init /home/runner/work/p3c-recolor/p3c-recolor
+2026-12-03T17:55:11.2943828Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-03T17:55:11.2944443Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-03T17:55:11.2944875Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-03T17:55:11.2945250Z hint: call:
+2026-12-03T17:55:11.2945487Z hint:
+2026-12-03T17:55:11.2945834Z hint: 	git config --global init.defaultBranch <name>
+2026-12-03T17:55:11.2946104Z hint:
+2026-12-03T17:55:11.2946355Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-03T17:55:11.2946756Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-03T17:55:11.2947050Z hint:
+2026-12-03T17:55:11.2947220Z hint: 	git branch -m <name>
+2026-12-03T17:55:11.2947415Z hint:
+2026-12-03T17:55:11.2947857Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-03T17:55:11.2952698Z Initialized empty Git repository in /home/runner/work/p3c-recolor/p3c-recolor/.git/
+2026-12-03T17:55:11.2960756Z [command]/usr/bin/git remote add origin https://github.com/bingsubandit/p3c-recolor
+2026-12-03T17:55:11.3033400Z ##[endgroup]
+2026-12-03T17:55:11.3033917Z ##[group]Disabling automatic garbage collection
+2026-12-03T17:55:11.3037102Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-03T17:55:11.3064016Z ##[endgroup]
+2026-12-03T17:55:11.3064472Z ##[group]Setting up auth
+2026-12-03T17:55:11.3068762Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-03T17:55:11.3094818Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-03T17:55:11.4327590Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-03T17:55:11.4356588Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-03T17:55:11.4588542Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-03T17:55:11.4617322Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-03T17:55:11.4846309Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-03T17:55:11.4880087Z ##[endgroup]
+2026-12-03T17:55:11.4880705Z ##[group]Fetching the repository
+2026-12-03T17:55:11.4887230Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2e70996859f63f041341213839dd08334b16319b:refs/remotes/origin/sim/ablation
+2026-12-03T17:55:11.9401075Z From https://github.com/bingsubandit/p3c-recolor
+2026-12-03T17:55:11.9401824Z  * [new ref]         2e70996859f63f041341213839dd08334b16319b -> origin/sim/ablation
+2026-12-03T17:55:11.9405069Z ##[endgroup]
+2026-12-03T17:55:11.9405690Z ##[group]Determining the checkout info
+2026-12-03T17:55:11.9407852Z ##[endgroup]
+2026-12-03T17:55:11.9414221Z [command]/usr/bin/git sparse-checkout disable
+2026-12-03T17:55:11.9459819Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-03T17:55:11.9485098Z ##[group]Checking out the ref
+2026-12-03T17:55:11.9488835Z [command]/usr/bin/git checkout --progress --force -B sim/ablation refs/remotes/origin/sim/ablation
+2026-12-03T17:55:11.9773792Z Switched to a new branch 'sim/ablation'
+2026-12-03T17:55:11.9778196Z branch 'sim/ablation' set up to track 'origin/sim/ablation'.
+2026-12-03T17:55:11.9801381Z ##[endgroup]
+2026-12-03T17:55:11.9831438Z [command]/usr/bin/git log -1 --format=%H
+2026-12-03T17:55:11.9854876Z 2e70996859f63f041341213839dd08334b16319b
+2026-12-03T17:55:12.0139691Z ##[group]Run actions/setup-node@v4
+2026-12-03T17:55:12.0140086Z with:
+2026-12-03T17:55:12.0140503Z   node-version: 22
+2026-12-03T17:55:12.0140676Z   cache: npm
+2026-12-03T17:55:12.0140877Z   cache-dependency-path: app/package-lock.json
+2026-12-03T17:55:12.0141133Z   always-auth: false
+2026-12-03T17:55:12.0141312Z   check-latest: false
+2026-12-03T17:55:12.0143346Z   token: ***
+2026-12-03T17:55:12.0143509Z ##[endgroup]
+2026-12-03T17:55:12.1580184Z Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+2026-12-03T17:55:12.1583856Z (node:2196) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T17:55:12.1584432Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T17:55:12.1586264Z ##[group]Environment details
+2026-12-03T17:55:17.0462233Z node: v22.23.5
+2026-12-03T17:55:17.0462558Z npm: 10.9.9
+2026-12-03T17:55:17.0462733Z yarn: 1.22.22
+2026-12-03T17:55:17.0463707Z ##[endgroup]
+2026-12-03T17:55:17.0492581Z [command]/opt/hostedtoolcache/node/22.23.5/x64/bin/npm config get cache
+2026-12-03T17:55:17.3855354Z /home/runner/.npm
+2026-12-03T17:55:17.6394534Z Cache hit for: node-cache-Linux-x64-npm-9035d9f0b1d2a2ae8c989db9bc1265d35b69b89a6eb54a19442cfb81019e9cfe
+2026-12-03T17:55:17.6477746Z (node:2196) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-03T17:55:18.9349025Z Received 12582912 of 89492928 (14.1%), 12.0 MBs/sec
+2026-12-03T17:55:19.4264397Z Received 89492928 of 89492928 (100.0%), 57.2 MBs/sec
+2026-12-03T17:55:19.4264905Z Cache Size: ~85 MB (89492928 B)
+2026-12-03T17:55:19.4286403Z [command]/usr/bin/tar -xf /home/runner/work/_temp/6f618232-f846-4571-94b6-5e59add84dc0/cache.tzst -P -C /home/runner/work/p3c-recolor/p3c-recolor --use-compress-program unzstd
+2026-12-03T17:55:19.5468338Z Cache restored successfully
+2026-12-03T17:55:19.5506199Z Cache restored from key: node-cache-Linux-x64-npm-9035d9f0b1d2a2ae8c989db9bc1265d35b69b89a6eb54a19442cfb81019e9cfe
+2026-12-03T17:55:19.5745206Z ##[group]Run npm ci
+2026-12-03T17:55:19.5745479Z [36;1mnpm ci[0m
+2026-12-03T17:55:19.5828057Z shell: /usr/bin/bash -e {0}
+2026-12-03T17:55:19.5828297Z ##[endgroup]
+2026-12-03T17:55:25.8711621Z 
+2026-12-03T17:55:25.8717812Z added 144 packages, and audited 145 packages in 6s
+2026-12-03T17:55:25.8718096Z 
+2026-12-03T17:55:25.8718244Z 23 packages are looking for funding
+2026-12-03T17:55:25.8718684Z   run `npm fund` for details
+2026-12-03T17:55:25.8718906Z 
+2026-12-03T17:55:25.8719010Z found 0 vulnerabilities
+2026-12-03T17:55:25.9350852Z ##[group]Run export SIM_OUT="$RUNNER_TEMP/sim-out"
+2026-12-03T17:55:25.9351225Z [36;1mexport SIM_OUT="$RUNNER_TEMP/sim-out"[0m
+2026-12-03T17:55:25.9351495Z [36;1mmkdir -p "$SIM_OUT"[0m
+2026-12-03T17:55:25.9351738Z [36;1mfor kv in $SIM_VARIANT; do export "$kv"; done[0m
+2026-12-03T17:55:25.9352005Z [36;1mecho "cores: $(nproc)"[0m
+2026-12-03T17:55:25.9352291Z [36;1mbash -c "$SIM_COMMAND" 2>&1 | tee "$SIM_OUT/console.log"[0m
+2026-12-03T17:55:25.9352592Z [36;1mexit "${PIPESTATUS[0]}"[0m
+2026-12-03T17:55:25.9381879Z shell: /usr/bin/bash -e {0}
+2026-12-03T17:55:25.9382138Z env:
+2026-12-03T17:55:25.9382317Z   SIM_VARIANT: GEO=tall
+2026-12-03T17:55:25.9382634Z   SIM_COMMAND: npx vitest run -c sims/vitest.sims.config.ts sims/plate_ident.sim.ts
+2026-12-03T17:55:25.9382973Z ##[endgroup]
+2026-12-03T17:55:25.9553805Z cores: 4
+2026-12-03T17:55:27.1783646Z 
+2026-12-03T17:55:27.1789585Z [1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/p3c-recolor/p3c-recolor/app[39m
+2026-12-03T17:55:27.1789940Z 
+2026-12-03T17:59:07.5823571Z [90mstdout[2m | sims/plate_ident.sim.ts[2m > [22m[2mplate identifiability tall
+2026-12-03T17:59:07.5824970Z [22m[39m== GEO tall: obs 164 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+2026-12-03T17:59:07.5825962Z tall all [164 obs]: bench abs med 2.95 | rel med 1.25 || design abs rms 3.07 | rel rms 1.58
+2026-12-03T17:59:07.5827232Z tall without wall [142 obs]: bench abs med 3.26 | rel med 1.21 || design abs rms 3.26 | rel rms 1.58
+2026-12-03T17:59:07.5828184Z tall without skinK [142 obs]: bench abs med 3.23 | rel med 1.51 || design abs rms 3.40 | rel rms 1.93
+2026-12-03T17:59:07.5829093Z tall without skinW [142 obs]: bench abs med 3.21 | rel med 1.14 || design abs rms 3.17 | rel rms 1.33
+2026-12-03T17:59:07.5830028Z tall without roofF [142 obs]: bench abs med 3.13 | rel med 1.12 || design abs rms 3.06 | rel rms 1.29
+2026-12-03T17:59:07.5831257Z tall without top [142 obs]: bench abs med 2.97 | rel med 1.73 || design abs rms 3.21 | rel rms 2.04
+2026-12-03T17:59:07.5832149Z tall without roofT [142 obs]: bench abs med 3.01 | rel med 1.62 || design abs rms 3.36 | rel rms 2.03
+2026-12-03T17:59:07.5833070Z tall without wedgeK [148 obs]: bench abs med 2.98 | rel med 1.34 || design abs rms 3.04 | rel rms 1.60
+2026-12-03T17:59:07.5834007Z tall without wedgeW [148 obs]: bench abs med 2.83 | rel med 1.44 || design abs rms 2.91 | rel rms 1.48
+2026-12-03T17:59:07.5834896Z tall only wall [22 obs]: bench abs med 4.53 | rel med 2.21 || design abs rms 6.47 | rel rms 3.33
+2026-12-03T17:59:07.5835767Z tall only skinK [22 obs]: bench abs med 7.51 | rel med 6.73 || design abs rms 7.31 | rel rms 5.46
+2026-12-03T17:59:07.5836632Z tall only skinW [22 obs]: bench abs med 7.25 | rel med 5.01 || design abs rms 9.99 | rel rms 5.63
+2026-12-03T17:59:07.5837528Z tall only roofF [22 obs]: bench abs med 6.09 | rel med 4.71 || design abs rms 8.23 | rel rms 4.62
+2026-12-03T17:59:07.5838360Z tall only top [22 obs]: bench abs med 6.77 | rel med 2.67 || design abs rms 10.88 | rel rms 3.18
+2026-12-03T17:59:07.5839170Z tall only roofT [22 obs]: bench abs med 6.43 | rel med 3.84 || design abs rms 10.26 | rel rms 3.54
+2026-12-03T17:59:07.5840016Z tall only wedgeK [16 obs]: bench abs med 15.89 | rel med 9.00 || design abs rms 19.49 | rel rms 11.15
+2026-12-03T17:59:07.5841072Z tall only wedgeW [16 obs]: bench abs med 13.13 | rel med 10.55 || design abs rms 18.68 | rel rms 11.84
+2026-12-03T17:59:07.5841963Z tall only F photo [88 obs]: bench abs med 3.19 | rel med 2.33 || design abs rms 3.59 | rel rms 2.54
+2026-12-03T17:59:07.5842866Z tall only T photo [76 obs]: bench abs med 4.17 | rel med 1.39 || design abs rms 6.17 | rel rms 1.67
+2026-12-03T17:59:07.5843806Z tall pure-recipe units only [74 obs]: bench abs med 9.11 | rel med 5.68 || design abs rms 10.93 | rel rms 6.98
+2026-12-03T17:59:07.5844825Z tall mix units only (+wedges) [122 obs]: bench abs med 3.27 | rel med 1.13 || design abs rms 3.25 | rel rms 1.37
+2026-12-03T17:59:07.5847391Z tall sd: mut:0:0 0.09 mut:0:1 0.04 mut:0:2 0.14 alb:0:0 0.20 alb:0:1 0.08 alb:0:2 0.26 mut:1:0 0.08 mut:1:1 0.04 mut:1:2 0.08 alb:1:0 0.14 alb:1:1 0.09 alb:1:2 0.26 mut:2:0 0.07 mut:2:1 0.06 mut:2:2 0.14 alb:2:0 1.28 alb:2:1 0.14 alb:2:2 0.15 mut:3:0 0.05 mut:3:1 0.04 mut:3:2 0.06 alb:3:0 0.17 alb:3:1 0.10 alb:3:2 0.24 mut:4:0 0.21 mut:4:1 0.21 mut:4:2 0.41 alb:4:0 0.22 alb:4:1 0.36 alb:4:2 0.49 ri 0.45
+2026-12-03T17:59:07.5848668Z 
+2026-12-03T17:59:07.5865095Z  [32m✓[39m sims/plate_ident.sim.ts [2m([22m[2m1 test[22m[2m)[22m[33m 219777[2mms[22m[39m
+2026-12-03T17:59:07.5865997Z    [33m[2m✓[22m[39m plate identifiability tall[33m 219776[2mms[22m[39m
+2026-12-03T17:59:07.5904731Z 
+2026-12-03T17:59:07.5907912Z [2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+2026-12-03T17:59:07.5909561Z [2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+2026-12-03T17:59:07.5910153Z [2m   Start at [22m 17:55:27
+2026-12-03T17:59:07.5914019Z [2m   Duration [22m 220.41s[2m (tests 100%)[22m
+2026-12-03T17:59:07.5922386Z 
+2026-12-03T17:59:07.6241958Z ##[group]Run echo "slug=$(echo "${V:-default}" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+2026-12-03T17:59:07.6242472Z [36;1mecho "slug=$(echo "${V:-default}" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"[0m
+2026-12-03T17:59:07.6273360Z shell: /usr/bin/bash -e {0}
+2026-12-03T17:59:07.6273578Z env:
+2026-12-03T17:59:07.6273744Z   V: GEO=tall
+2026-12-03T17:59:07.6274118Z ##[endgroup]
+2026-12-03T17:59:07.6421829Z ##[group]Run actions/upload-artifact@v4
+2026-12-03T17:59:07.6422076Z with:
+2026-12-03T17:59:07.6422265Z   name: plate-ident-GEO_tall_
+2026-12-03T17:59:07.6422492Z   path: /home/runner/work/_temp/sim-out
+2026-12-03T17:59:07.6422716Z   retention-days: 14
+2026-12-03T17:59:07.6422903Z   if-no-files-found: warn
+2026-12-03T17:59:07.6423104Z   compression-level: 6
+2026-12-03T17:59:07.6423300Z   overwrite: false
+2026-12-03T17:59:07.6423483Z   include-hidden-files: false
+2026-12-03T17:59:07.6423688Z ##[endgroup]
+2026-12-03T17:59:07.7846941Z (node:2426) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T17:59:07.7847588Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T17:59:07.7942672Z With the provided path, there will be 3 files uploaded
+2026-12-03T17:59:07.7943678Z Artifact name is valid!
+2026-12-03T17:59:07.7944215Z Root directory input is valid!
+2026-12-03T17:59:08.2507778Z Beginning upload of artifact content to blob storage
+2026-12-03T17:59:08.2834690Z (node:2426) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-03T17:59:08.7703706Z Uploaded bytes 191225
+2026-12-03T17:59:08.8502014Z Finished uploading artifact content to blob storage!
+2026-12-03T17:59:08.8503102Z SHA256 digest of uploaded artifact zip is 6d369d237ad9792f60b33b2df8b3ae6fec7f6935eb3e51f6e62a985c18dd0f36
+2026-12-03T17:59:08.8504289Z Finalizing artifact upload
+2026-12-03T17:59:09.2953213Z Artifact plate-ident-GEO_tall_.zip successfully finalized. Artifact ID 15755434457
+2026-12-03T17:59:09.2953936Z Artifact plate-ident-GEO_tall_ has been successfully uploaded! Final size is 191225 bytes. Artifact ID is 15755434457
+2026-12-03T17:59:09.2959632Z Artifact download URL: https://github.com/bingsubandit/p3c-recolor/actions/runs/47167836516/artifacts/15755434457
+2026-12-03T17:59:09.3133515Z Post job cleanup.
+2026-12-03T17:59:09.4195290Z (node:2439) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T17:59:09.4195981Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T17:59:09.4198185Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-9035d9f0b1d2a2ae8c989db9bc1265d35b69b89a6eb54a19442cfb81019e9cfe, not saving cache.
+2026-12-03T17:59:09.4316751Z Post job cleanup.
+2026-12-03T17:59:09.5013219Z [command]/usr/bin/git version
+2026-12-03T17:59:09.5054887Z git version 2.56.1
+2026-12-03T17:59:09.5088700Z Temporarily overriding HOME='/home/runner/work/_temp/971ced73-2461-453b-8067-4ea439ed72df' before making global git config changes
+2026-12-03T17:59:09.5089520Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-03T17:59:09.5093632Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/p3c-recolor/p3c-recolor
+2026-12-03T17:59:09.5131445Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-03T17:59:09.5163439Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-03T17:59:09.5500960Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-03T17:59:09.5528943Z http.https://github.com/.extraheader
+2026-12-03T17:59:09.5538085Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-03T17:59:09.5569802Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-03T17:59:09.5861021Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-03T17:59:09.5915555Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-03T17:59:09.6297963Z Cleaning up orphan processes
+2026-12-03T17:59:09.6581611Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,374 @@
+{
+  "generated": "2026-12-24",
+  "note": "Every number is read from the source named per job; null means not estimated. No colour values.",
+  "ceiling": {
+    "remaining": 10,
+    "lines": {
+      "Original set": 1,
+      "Alternative sets": 2,
+      "Tops": 1,
+      "Transparency": 2,
+      "Bambu": 2,
+      "Contingency": 2
+    },
+    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + J3C 1 + J5 2 + contingency 2 (one of them J-REAL) = 9. The second transparency job is free: it is the registered reprint of a failed 3C family. Only conditional J1C has no allotted line and would draw on contingency."
+  },
+  "jobs": [
+    {
+      "id": "J1",
+      "name": "2B job 1: evaluation plate (two cards, 32 cells)",
+      "stage_gate": "Stage 2 (select; 2B) then stage 6 accuracy claim",
+      "ceiling_line": "Original set",
+      "ceiling_count": 1,
+      "decision": "Which calibrated arm (coord, lmeb, lmmap) ships (lowest point E); benefit of calibration B; optimizer-chosen recipes end to end",
+      "status": "sliced (provisional 3MF) + owner-approved Dec 17 at 3 h 47 m",
+      "blocked_on": [
+        "S8 config-v1",
+        "30 calibrations",
+        "S10 freeze with final 4 optimizer recipes (recipes-v2.json)",
+        "final 3MF rebuilt and re-checked; time within approved +10 %",
+        "pre-registration of predictions before photos"
+      ],
+      "time_s": 13608,
+      "time_text": "3 h 46 m 48 s (owner approved '3 h 47 m')",
+      "grams_total": 41.37,
+      "grams_model": 30.5,
+      "purge_g": 10.87,
+      "grams_per_spool": {
+        "Snapmaker Cyan (S1)": {
+          "total": 4.81,
+          "model": 2.76,
+          "purge_derived": 2.05
+        },
+        "Snapmaker Magenta (S2)": {
+          "total": 5.48,
+          "model": 3.43,
+          "purge_derived": 2.05
+        },
+        "Snapmaker Yellow (S3)": {
+          "total": 3.72,
+          "model": 2.69,
+          "purge_derived": 1.03
+        },
+        "Overture black (S4)": {
+          "total": 14.76,
+          "model": 11.09,
+          "purge_derived": 3.67
+        },
+        "Bambu White (S5)": {
+          "total": 12.61,
+          "model": 10.52,
+          "purge_derived": 2.09
+        }
+      },
+      "cost_basis": "sliced (provisional recipes; real optimizer recipes at S10 change grams per spool)",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated (print, A/B marking, photos at MAX_PHOTOS per card; MAX_PHOTOS frozen in S8)",
+      "mde": "Not recomputed until S10 (final n). Design: planned power for coord vs lmeb 0.17-0.23 at m 0.27 (superseded rule); Amendment 2: arms separated at power 0.8 only about 0.9-1.2 dE00 apart",
+      "stop_rule": "Cancel/re-ask if final slice time exceeds approved + 10 %; check_3mf not OK; any job-1 photo or prediction before the Amendment 2 commit voids it; failed capture = reshoot, no rescoring",
+      "threemf": "project/test-prints/eval-2b-job1/p3c_eval2b_provisional.3mf",
+      "sources": [
+        "project/research/s9-part2-design-2026-12-16.md section 4.4 (sliced), section 5 (blocked)",
+        "project/decisions.md (Dec 17 approvals, Amendment 2)"
+      ]
+    },
+    {
+      "id": "J1S7",
+      "name": "S7 photos of the Dec 13 card (no print)",
+      "stage_gate": "Feeds J1 (capture set cloth1 beside pairA and pairB, k = 3)",
+      "ceiling_line": "none (nothing printed)",
+      "ceiling_count": 0,
+      "decision": "Capture set cloth1 did not count (11 of 16 cells); job 1 uses pairs A and B",
+      "status": "done: 5 photos taken Dec 23, read Dec 24; closed (Amendment 3)",
+      "blocked_on": [],
+      "time_s": 0,
+      "time_text": "no machine time",
+      "grams_total": 0,
+      "grams_model": 0,
+      "purge_g": 0,
+      "grams_per_spool": {},
+      "cost_basis": "none",
+      "owner_minutes": 0,
+      "owner_minutes_text": "none further",
+      "mde": "J1 detectable benefit 3.05 dE00 with two sets",
+      "stop_rule": "Refused photos or unread cells: job 1 runs with pairA and pairB; no more photos",
+      "threemf": "none (card printed Dec 13: project/test-prints/card-2026-12-13/p3c_calibration_card.3mf)",
+      "sources": [
+        "project/calibration/photo-session-2026-12/protocol.md",
+        "project/calibration/photo-session-2026-12/preregistration.md"
+      ]
+    },
+    {
+      "id": "J1C",
+      "name": "Conditional: new calibration card if the S7 leak rule fires",
+      "stage_gate": "Feeds J1 (printed and photographed before the evaluation plate)",
+      "ceiling_line": "no allotted line; draws on contingency",
+      "ceiling_count": 1,
+      "conditional": true,
+      "decision": "Same as J1; only exists if S7 outcome includes back skin and/or top cap",
+      "status": "not needed: S7 closed without a skin or cap (Dec 24)",
+      "blocked_on": [],
+      "time_s": 8400,
+      "time_text": "at least 2 h 20 m (lower bound, Dec 13 card slice 8386 s)",
+      "grams_total": 26.1,
+      "grams_model": 15.2,
+      "purge_g": 10.9,
+      "grams_per_spool": {},
+      "cost_basis": "estimate: lower bound from the Dec 13 card slice, plus skin or cap not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "Not printed unless S7 fires; if it fires, J1's 3MF is regenerated and re-sliced in the new design first",
+      "threemf": "not built",
+      "sources": [
+        "project/research/s9-part2-design-2026-12-16.md sections 3.4, 4.2"
+      ]
+    },
+    {
+      "id": "J3B",
+      "name": "3B flat tops (research print): 21 tiles let flush into a black plate",
+      "stage_gate": "Stage 3 gate (3B exit), then stage 6",
+      "ceiling_line": "Tops",
+      "ceiling_count": 1,
+      "decision": "F1 accuracy of the top recipe; F2 flat preview (AD or 10 degree entry); F3 does a user need a top print",
+      "status": "sliced; check_3mf OK; slice check done; predictions frozen Dec 23. Replaces the ramp print, withdrawn Dec 23 before any photo",
+      "blocked_on": [
+        "owner print and photos",
+        "readout code (pre-registration section 7) before scoring"
+      ],
+      "time_s": 4927,
+      "time_text": "1 h 22 m 7 s (model 1 h 14 m 53 s)",
+      "grams_total": 22.63,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {
+        "Snapmaker Cyan": {
+          "total": 1.52
+        },
+        "Snapmaker Magenta": {
+          "total": 1.75
+        },
+        "Snapmaker Yellow": {
+          "total": 1.31
+        },
+        "Overture black": {
+          "total": 10.16
+        },
+        "Bambu White": {
+          "total": 7.89
+        }
+      },
+      "cost_basis": "sliced (purge not separated)",
+      "owner_minutes": 30,
+      "owner_minutes_text": "about 30 (estimated: Studio check 10, handling 10, photos 5, marking 24 clicks 5)",
+      "mde": "Pooled 1.9 dE00 (n = 9 targets, k = 3 photos), from the T1 capture spread",
+      "stop_rule": "Before printing: check_3mf not OK or slice check fails. After: failed reference or window = reshoot, never substitute; score once",
+      "threemf": "project/test-prints/s3b-flat-tops/P3C test print flat tops.3mf (sha256 90baad93...)",
+      "sources": [
+        "project/test-prints/s3b-flat-tops/PREREGISTRATION-2026-12-23.md",
+        "project/test-prints/s3b-flat-tops/SLICE-CHECK-2026-12-23.md"
+      ]
+    },
+    {
+      "id": "J3C",
+      "name": "3C see-through test: one PLA plate (pure parts and mixtures, boards, mask)",
+      "stage_gate": "Stage 3 gate (3C exit)",
+      "ceiling_line": "Transparency",
+      "ceiling_count": 1,
+      "decision": "Which form (with or without a smooth surface) and which strengths predict see-through parts; whether pure parts and mixtures meet the tolerances",
+      "status": "sliced; check_3mf OK; slice check done; registration frozen Dec 24 with the unfitted predictions",
+      "blocked_on": [
+        "owner print and 9 photos",
+        "calibrated cyan and white from stage 2 before the mixtures are read"
+      ],
+      "time_s": 5748,
+      "time_text": "1 h 35 m 47 s",
+      "grams_total": 37.96,
+      "grams_model": 36.09,
+      "purge_g": 1.87,
+      "grams_per_spool": {
+        "Snapmaker Cyan": {
+          "total": 0.69
+        },
+        "SUNLU Clear Orange": {
+          "total": 1.11
+        },
+        "SUNLU Clear Blue": {
+          "total": 4.05
+        },
+        "Overture black": {
+          "total": 13.36
+        },
+        "Bambu White": {
+          "total": 9.24
+        },
+        "SUNLU Clear": {
+          "total": 9.5
+        }
+      },
+      "cost_basis": "sliced",
+      "owner_minutes": 25,
+      "owner_minutes_text": "about 25 (estimate: 9 photos; loading three spools not counted)",
+      "mde": "Noise floor f = 2.486 s from the replaced pieces; unverifiable if f > 5",
+      "stop_rule": "Retake a bad photo, never reprint; a failed family gets one bounded fix and one reprint",
+      "threemf": "project/test-prints/s3c-seethrough/P3C see-through test.3mf",
+      "sources": [
+        "project/research/s3c-prereg-2026-12-24.md",
+        "project/test-prints/s3c-seethrough/slice_check.json"
+      ]
+    },
+    {
+      "id": "J3A-1",
+      "name": "3A alternative set 1 (card plus held-out coupon)",
+      "stage_gate": "Stage 3 gate (3A exit)",
+      "ceiling_line": "Alternative sets",
+      "ceiling_count": 1,
+      "decision": "Generalisation to a non-CMYKW set",
+      "status": "not designed",
+      "blocked_on": [
+        "set choice by coverage of assumptions",
+        "stage 3A software audit follow-ups"
+      ],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "Cancel if every outcome leads to the same decision",
+      "threemf": "not built",
+      "sources": ["project/release-plan-v2.md section 3A, section 4"]
+    },
+    {
+      "id": "J3A-2",
+      "name": "3A alternative set 2 (missing black or white, similar colours or high transmission)",
+      "stage_gate": "Stage 3 gate (3A exit)",
+      "ceiling_line": "Alternative sets",
+      "ceiling_count": 1,
+      "decision": "Missing-role case end to end",
+      "status": "not designed",
+      "blocked_on": ["set choice", "set 1"],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "As 3A-1",
+      "threemf": "not built",
+      "sources": ["project/release-plan-v2.md section 3A"]
+    },
+    {
+      "id": "J5-A",
+      "name": "Bambu job A: ordinary customer card, five new Palette filaments",
+      "stage_gate": "Stage 5 (confirm)",
+      "ceiling_line": "Bambu",
+      "ceiling_count": 1,
+      "decision": "Frozen user workflow on a fresh CMYKW family",
+      "status": "not designed; blocked on the three capability gates and the frozen manifest",
+      "blocked_on": ["stage 3 gates pass", "frozen and hashed manifest"],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated (Dec 13 card slice 2 h 19 m 46 s, 26.1 g is a reference only)",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "Reshoot only on failed capture; no tuning on Bambu data; sealed sets stay unopened",
+      "threemf": "not built",
+      "sources": ["project/release-plan-v2.md section 5"]
+    },
+    {
+      "id": "J5-B",
+      "name": "Bambu job B: independent evaluation object",
+      "stage_gate": "Stage 5 (confirm)",
+      "ceiling_line": "Bambu",
+      "ceiling_count": 1,
+      "decision": "Frozen predictors scored on unseen recipes with matched surface regions",
+      "status": "not designed",
+      "blocked_on": [
+        "job A fit saved and hashed",
+        "predictions and recipes hashed"
+      ],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "As job A",
+      "threemf": "not built",
+      "sources": ["project/release-plan-v2.md section 5"]
+    },
+    {
+      "id": "J-REAL",
+      "name": "One real model: tops against walls, integration and release check in one print",
+      "stage_gate": "Stage 3 (3B exit), then stage 6",
+      "ceiling_line": "Contingency",
+      "ceiling_count": 1,
+      "decision": "Whether a top beside a wall prints as predicted (3B exit); integration gate; release check",
+      "status": "not designed; best a model the owner wants anyway",
+      "blocked_on": ["frozen methods"],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "Cancel if every outcome leads to the same decision",
+      "threemf": "not built",
+      "sources": [
+        "project/release-plan-v2.md section 4",
+        "project/evidence-index.md"
+      ]
+    },
+    {
+      "id": "JX-2",
+      "name": "Contingency 2",
+      "stage_gate": "Stage 6",
+      "ceiling_line": "Contingency",
+      "ceiling_count": 1,
+      "decision": "As contingency 1",
+      "status": "not designed (kept in reserve)",
+      "blocked_on": [],
+      "time_s": null,
+      "time_text": "not estimated",
+      "grams_total": null,
+      "grams_model": null,
+      "purge_g": null,
+      "grams_per_spool": {},
+      "cost_basis": "not estimated",
+      "owner_minutes": null,
+      "owner_minutes_text": "not estimated",
+      "mde": "not estimated",
+      "stop_rule": "As contingency 1",
+      "threemf": "not built",
+      "sources": ["project/release-plan-v2.md section 4"]
+    }
+  ],
+  "cumulative_designed": {
+    "basis": "J1, J3B, J3C (sliced); the S7 photos are done and not counted",
+    "machine_hours": 6.75,
+    "grams": 101.96,
+    "human_minutes_estimated": 55
+  }
+}

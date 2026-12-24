@@ -1,0 +1,448 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "manifest-v1",
+  "title": "Production scorecard manifest",
+  "type": "object",
+  "required": [
+    "schema",
+    "mode",
+    "commit",
+    "photons",
+    "conventions",
+    "conventionSensitivity",
+    "pieces",
+    "arms",
+    "slots",
+    "status",
+    "fitSearch",
+    "predictionConfig"
+  ],
+  "properties": {
+    "schema": {
+      "const": "manifest-v1"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "commit": {
+      "type": ["string", "null"]
+    },
+    "targetsInput": {
+      "type": ["string", "null"]
+    },
+    "photons": {
+      "type": "object",
+      "required": ["workers", "reference", "lowerBound"],
+      "properties": {
+        "workers": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reference": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lowerBound": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "conventions": {
+      "type": "object",
+      "required": ["primary", "sensitivity"]
+    },
+    "conventionSensitivity": {
+      "type": "object",
+      "required": ["primary", "sensitivity", "sensitive"],
+      "properties": {
+        "primary": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitivity": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitive": {
+          "enum": [true, false, "unknown"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pieceId", "route", "targetsSha256", "maskSha256"],
+        "properties": {
+          "pieceId": {
+            "type": "string"
+          },
+          "route": {
+            "enum": ["end-to-end", "component"]
+          },
+          "targetsSha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "maskSha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "arms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "arm",
+          "family",
+          "route",
+          "photons",
+          "workers",
+          "seed",
+          "executedOn",
+          "predictionsSha256",
+          "targetsSha256",
+          "maskSha256",
+          "purpose",
+          "roles",
+          "honesty",
+          "conventions",
+          "exclusions",
+          "predict"
+        ],
+        "properties": {
+          "arm": {
+            "type": "string",
+            "minLength": 1
+          },
+          "predict": {
+            "$ref": "#/definitions/predictRecord"
+          },
+          "family": {
+            "enum": ["estimate", "comparator", "calibrated"]
+          },
+          "route": {
+            "type": "string",
+            "minLength": 1
+          },
+          "photons": {
+            "type": ["integer", "null"]
+          },
+          "workers": {
+            "type": ["integer", "null"]
+          },
+          "seed": {
+            "type": ["integer", "null"]
+          },
+          "executedOn": {
+            "type": "string"
+          },
+          "predictionsSha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "targetsSha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "maskSha256": {
+            "$ref": "#/definitions/sha256"
+          },
+          "purpose": {
+            "enum": ["estimate", "calibrated"]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "honesty": {
+            "type": "string",
+            "minLength": 1
+          },
+          "conventions": {
+            "type": "object",
+            "required": ["primary", "sensitivity"],
+            "additionalProperties": {
+              "$ref": "#/definitions/conventionScore"
+            }
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["pieceId", "regionId", "kind", "reason"],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "status"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["value", "unknown"]
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "value"
+              }
+            },
+            "required": ["value"]
+          },
+          {
+            "properties": {
+              "status": {
+                "const": "unknown"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["reason"]
+          }
+        ]
+      }
+    },
+    "fitSearch": {
+      "type": ["string", "null"]
+    },
+    "predictionConfig": {
+      "description": "the prediction configuration the run was made under (config/prediction-config-v1.json, stage 2 S8); null only in a test fixture",
+      "type": ["object", "null"],
+      "required": ["schema", "file", "sha256", "items"],
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "items": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "calibratedRun": {
+      "type": ["object", "null"]
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "cardRole",
+        "arms",
+        "unknowns",
+        "counts",
+        "calibratedRunMerged"
+      ],
+      "properties": {
+        "cardRole": {
+          "type": "string"
+        },
+        "arms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "arm",
+              "family",
+              "honesty",
+              "all",
+              "dark",
+              "assignment"
+            ]
+          }
+        },
+        "unknowns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slot", "reason"]
+          }
+        },
+        "counts": {
+          "type": "object",
+          "required": ["arms", "slots", "values", "unknown"]
+        },
+        "calibratedRunMerged": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  },
+  "definitions": {
+    "predictRecord": {
+      "type": "object",
+      "required": ["api", "snapshotId", "correctionVersion", "routes"],
+      "properties": {
+        "api": {
+          "type": ["string", "null"]
+        },
+        "snapshotId": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correctionVersion": {
+          "type": ["string", "null"]
+        },
+        "note": {
+          "type": "string"
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["angles", "route", "photonKnob", "photons"],
+            "properties": {
+              "angles": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "route": {
+                "enum": ["v1-mc", "engine-kernel"]
+              },
+              "photonKnob": {
+                "type": "string",
+                "minLength": 1
+              },
+              "photons": {
+                "type": ["integer", "null"]
+              },
+              "targetSdDE00": {
+                "type": "number"
+              },
+              "maxPhotons": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "conventionScore": {
+      "type": "object",
+      "required": ["convention", "strata"],
+      "properties": {
+        "convention": {
+          "type": "object",
+          "required": ["id"]
+        },
+        "strata": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["stratum", "definition", "status", "n", "excluded"],
+            "properties": {
+              "status": {
+                "enum": ["scored", "unknown"]
+              }
+            },
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "scored"
+                  },
+                  "median": {
+                    "type": "number"
+                  },
+                  "p90": {
+                    "type": "number"
+                  },
+                  "p90Descriptive": {
+                    "type": "boolean"
+                  },
+                  "worst": {
+                    "type": "object"
+                  },
+                  "distinctRecipes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "independentPrints": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "photos": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "meanResidual": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "errors": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90",
+                  "p90Descriptive",
+                  "worst",
+                  "distinctRecipes",
+                  "independentPrints",
+                  "photos",
+                  "meanResidual",
+                  "errors"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "unknown"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["reason"]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

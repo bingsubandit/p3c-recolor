@@ -1,0 +1,3 @@
+holdout  bis100k+tdnone       seed7 7.65 / 18.14 / 9.52
+holdout  bis100k+legacy       seed7 9.34 / 18.14 / 9.78
+holdout  bis100k+stack_wl85   seed7 6.66 / 15.84 / 8.20

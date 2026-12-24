@@ -1,0 +1,2416 @@
+{
+  "schema": "pieces-v1",
+  "note": "Registry of physical pieces for the production scorecard (project/research/stage1-plan-2026-12-15.md). A value no file records is null and listed in that piece's `missing`; never defaulted. Entries with custody 'sealed' carry ids and hashes only, never a path.",
+  "pieces": [
+    {
+      "pieceId": "card-2026-12-13",
+      "route": "end-to-end",
+      "design": {
+        "file": "project/test-prints/card-2026-12-13/p3c_calibration_card.3mf",
+        "sha256": "b24ae41f5e3e3e8c1190e2c14b9e5cfb2bb4ee9ad7ac2c19769ebfed4bcbcdac",
+        "layoutFile": "project/test-prints/card-2026-12-13/layout.json",
+        "layoutSha256": "4c998aa216ca37a3282a9c6d612f7534576b5c5c1efa3d814c7c2bff52622754",
+        "generatorCommit": "7457c7f"
+      },
+      "printer": {
+        "model": "Bambu Lab P3C",
+        "profile": null,
+        "studioVersion": "2.9.2",
+        "nozzleMm": null,
+        "process": {
+          "layerMm": 0.2,
+          "wallLoops": 3,
+          "lineWidthMm": null,
+          "infillPercent": 5.0,
+          "sublayerMixing": null
+        }
+      },
+      "materials": [
+        {
+          "slot": 1,
+          "materialId": "Snapmaker CMYK PLA Cyan",
+          "brand": "Snapmaker",
+          "sku": null,
+          "hex": "#0097DA",
+          "td": null,
+          "tdSource": null,
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 2,
+          "materialId": "Snapmaker CMYK PLA Magenta",
+          "brand": "Snapmaker",
+          "sku": null,
+          "hex": "#D80B7B",
+          "td": null,
+          "tdSource": null,
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 3,
+          "materialId": "Snapmaker CMYK PLA Yellow",
+          "brand": "Snapmaker",
+          "sku": null,
+          "hex": "#F7E000",
+          "td": null,
+          "tdSource": null,
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 4,
+          "materialId": "Overture opaque black PLA",
+          "brand": "Overture",
+          "sku": null,
+          "hex": "#0d110e",
+          "td": 0.7,
+          "tdSource": "predictions-clean.json filaments",
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 5,
+          "materialId": "Bambu PLA Jade White",
+          "brand": "Bambu",
+          "sku": null,
+          "hex": "#ffffff",
+          "td": 5,
+          "tdSource": "predictions-clean.json filaments",
+          "lot": null,
+          "identitySource": "Maia, Dec 15"
+        },
+        {
+          "slot": 6,
+          "empty": true,
+          "identitySource": "Maia, Dec 15"
+        }
+      ],
+      "orientation": "upright, front face toward the camera",
+      "backing": {
+        "kind": "hollow",
+        "depthMm": 6,
+        "backSkin": false,
+        "note": "cells hollow, no back skin: back-lit in photos"
+      },
+      "regions": [
+        {
+          "regionId": "cell1",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [2],
+            "ratios": [1.0]
+          },
+          "recipeSliced": {
+            "comps": [2],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip0",
+            "w": "strip1"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell2",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [3],
+            "ratios": [1.0]
+          },
+          "recipeSliced": {
+            "comps": [3],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip2",
+            "w": "strip1"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell3",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4, 5],
+            "ratios": [0.15, 0.85]
+          },
+          "recipeSliced": {
+            "comps": [4, 5],
+            "ratios": [0.15, 0.85]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip2",
+            "w": "strip3"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell4",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [2, 3, 4],
+            "ratios": [0.35, 0.5, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [2, 3, 4],
+            "ratios": [0.35, 0.5, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip4",
+            "w": "strip3"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell5",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [2, 3, 5],
+            "ratios": [0.15, 0.15, 0.7]
+          },
+          "recipeSliced": {
+            "comps": [2, 3, 5],
+            "ratios": [0.15, 0.15, 0.7]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip4",
+            "w": "strip5"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell6",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [3, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [3, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip6",
+            "w": "strip5"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell7",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [2, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [2, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip6",
+            "w": "strip7"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell8",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4, 5],
+            "ratios": [0.45, 0.55]
+          },
+          "recipeSliced": {
+            "comps": [4, 5],
+            "ratios": [0.45, 0.55]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip8",
+            "w": "strip7"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell9",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1],
+            "ratios": [1.0]
+          },
+          "recipeSliced": {
+            "comps": [1],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip0",
+            "w": "strip1"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell10",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 3],
+            "ratios": [0.35, 0.35, 0.3]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.35, 0.35, 0.3]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip2",
+            "w": "strip1"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell11",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [1, 4],
+            "ratios": [0.85, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip2",
+            "w": "strip3"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell12",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.7, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.7, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip4",
+            "w": "strip3"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell13",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 3],
+            "ratios": [0.5, 0.35, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.5, 0.35, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip4",
+            "w": "strip5"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell14",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.2, 0.65]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.15, 0.2, 0.65]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip6",
+            "w": "strip5"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell15",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 5],
+            "ratios": [0.25, 0.35, 0.4]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 5],
+            "ratios": [0.25, 0.35, 0.4]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip6",
+            "w": "strip7"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "cell16",
+          "kind": "cell",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [1, 2, 3],
+            "ratios": [0.6, 0.25, 0.15]
+          },
+          "recipeSliced": {
+            "comps": [1, 2, 3],
+            "ratios": [0.6, 0.25, 0.15]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": {
+            "k": "strip8",
+            "w": "strip7"
+          },
+          "eligibility": {
+            "estimate": "development",
+            "calibrated": "fit"
+          }
+        },
+        {
+          "regionId": "strip0",
+          "kind": "refK",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip1",
+          "kind": "refW",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [5],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip2",
+          "kind": "refK",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip3",
+          "kind": "refW",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [5],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip4",
+          "kind": "refK",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip5",
+          "kind": "refW",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [5],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip6",
+          "kind": "refK",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip7",
+          "kind": "refW",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [5],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [5],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        },
+        {
+          "regionId": "strip8",
+          "kind": "refK",
+          "surface": "wall",
+          "angleDeg": 90,
+          "recipeIntended": {
+            "comps": [4],
+            "ratios": [1]
+          },
+          "recipeSliced": {
+            "comps": [4],
+            "ratios": [1.0]
+          },
+          "slicedSource": "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree",
+          "assignedRefs": null,
+          "eligibility": {
+            "estimate": "reference",
+            "calibrated": "reference"
+          }
+        }
+      ],
+      "photos": [
+        {
+          "name": "APC_0056.dng",
+          "storedSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+          "originalSha256": null,
+          "originalSha256Prefix": "ce889f26…0954",
+          "custody": "repo-lfs",
+          "view": null,
+          "settings": "iPhone 16, DNG (GPS, ImageUniqueID, MakerNotes, XMP removed in the stored copy)",
+          "detection": {
+            "status": "accepted",
+            "confidence": 0.5891424918878277,
+            "readableCells": 14,
+            "unreadable": [
+              [
+                5,
+                "the measuring spot straddles an edge (its own black or white strip)"
+              ],
+              [
+                6,
+                "the measuring spot straddles an edge (its own black or white strip)"
+              ]
+            ],
+            "reason": null,
+            "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
+          }
+        },
+        {
+          "name": "APC_0057.dng",
+          "storedSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+          "originalSha256": null,
+          "originalSha256Prefix": "3bbcc8bf…5962",
+          "custody": "repo-lfs",
+          "view": null,
+          "settings": "iPhone 16, DNG (GPS, ImageUniqueID, MakerNotes, XMP removed in the stored copy)",
+          "detection": {
+            "status": "accepted",
+            "confidence": 0.6851096098825518,
+            "readableCells": 16,
+            "unreadable": [],
+            "reason": null,
+            "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
+          }
+        },
+        {
+          "name": "APC_0058.dng",
+          "storedSha256": "ebdb4ddef687cbd07dac941c68d284b9cec96e1d206bab04228e2ab34e1a39ff",
+          "originalSha256": null,
+          "originalSha256Prefix": "892abf5a…2e5c",
+          "custody": "repo-lfs",
+          "view": "oblique, about 60 deg",
+          "settings": "iPhone 16, DNG (GPS, ImageUniqueID, MakerNotes, XMP removed in the stored copy)",
+          "detection": {
+            "status": "refused",
+            "confidence": 0,
+            "readableCells": null,
+            "unreadable": [],
+            "reason": "only 80 % of the strip edges were found",
+            "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
+          }
+        },
+        {
+          "name": "APC_0059.dng",
+          "storedSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+          "originalSha256": null,
+          "originalSha256Prefix": "647f96c1…ed53",
+          "custody": "repo-lfs",
+          "view": null,
+          "settings": "iPhone 16, DNG (GPS, ImageUniqueID, MakerNotes, XMP removed in the stored copy)",
+          "detection": {
+            "status": "accepted",
+            "confidence": 0.6699033376653712,
+            "readableCells": 16,
+            "unreadable": [],
+            "reason": null,
+            "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
+          }
+        },
+        {
+          "name": "APC_0060.dng",
+          "storedSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+          "originalSha256": null,
+          "originalSha256Prefix": "62baf17f…c038",
+          "custody": "repo-lfs",
+          "view": null,
+          "settings": "iPhone 16, DNG (GPS, ImageUniqueID, MakerNotes, XMP removed in the stored copy)",
+          "detection": {
+            "status": "accepted",
+            "confidence": 0.6514744791005217,
+            "readableCells": 16,
+            "unreadable": [],
+            "reason": null,
+            "source": "project/test-prints/card-2026-12-13/intake/intake-dll.json"
+          }
+        }
+      ],
+      "cost": {
+        "gramsMain": 15.214,
+        "gramsTotal": 26.087,
+        "printS": 8385.9,
+        "flushS": 1987.0,
+        "manualMin": null,
+        "source": "project/test-prints/card-2026-12-13/slice_result.json (headless slice; main_used_g and total_used_g summed over 5 slots)"
+      },
+      "honesty": {
+        "status": "development",
+        "usedFor": [
+          "E2c pre-registered and scored once (52bcc57)",
+          "back-lit detector selected on the geometry of these photos (colours sealed while it was built)",
+          "cells become fit data once used to calibrate"
+        ],
+        "source": "project/test-prints/card-2026-12-13/score/README.md"
+      },
+      "missing": [
+        {
+          "path": "printer.profile",
+          "reason": "process preset name is inside the 3MF (LFS, not pulled)"
+        },
+        {
+          "path": "printer.nozzleMm",
+          "reason": "not recorded outside the 3MF"
+        },
+        {
+          "path": "printer.process.lineWidthMm",
+          "reason": "inside the 3MF"
+        },
+        {
+          "path": "printer.process.sublayerMixing",
+          "reason": "inside the 3MF"
+        },
+        {
+          "path": "materials[*].sku",
+          "reason": "SKU and colour code per slot are with the owner (the sliced 3MF uses the generic id GFL99)"
+        },
+        {
+          "path": "materials[*].lot",
+          "reason": "not recorded by owner"
+        },
+        {
+          "path": "materials[*].td",
+          "reason": "no TD published or recorded for Snapmaker CMYK PLA"
+        },
+        {
+          "path": "materials[*].tdSource",
+          "reason": "no TD, so no source"
+        },
+        {
+          "path": "regions[*].assignedRefs",
+          "reason": "reference strips have no references of their own"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner; the 8+4 hex prefix is in originalSha256Prefix"
+        },
+        {
+          "path": "photos[*].view",
+          "reason": "per-photo view angle not recorded (APC_0058 only)"
+        },
+        {
+          "path": "photos[*].detection.reason",
+          "reason": "only refused photos have a reason"
+        },
+        {
+          "path": "photos[*].detection.readableCells",
+          "reason": "refused photo: no cells read"
+        },
+        {
+          "path": "cost.manualMin",
+          "reason": "manual minutes never recorded"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-01-p3c-low-dose-test-full-default-and-lowretract",
+      "route": "component",
+      "title": "P3C low-dose test (full, default and lowretract)",
+      "date": "2026-12-01",
+      "ledgerRows": 79,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-01-p3c-model-test-print",
+      "route": "component",
+      "title": "P3C model test print",
+      "date": "2026-12-01",
+      "ledgerRows": 117,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2743",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2744",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2745",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2747",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2748",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2749",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2751",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "retired",
+        "usedFor": [],
+        "source": "model test print retired (stage 1 plan, section 1)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-01-p3c-quick-low-dose-test-default-and-lowretract",
+      "route": "component",
+      "title": "P3C quick low-dose test (default and lowretract)",
+      "date": "2026-12-01",
+      "ledgerRows": 102,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2752",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2753",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2754",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2756",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2758",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-01-p3c-quick-slot-order-tests-swapped-and-normal-order-control",
+      "route": "component",
+      "title": "P3C quick slot-order tests (swapped and normal-order control)",
+      "date": "2026-12-01",
+      "ledgerRows": 84,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2759",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2763",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-02-p3c-calibration-check",
+      "route": "component",
+      "title": "P3C calibration check",
+      "date": "2026-12-02",
+      "ledgerRows": 148,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2774",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2775",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "spent",
+        "usedFor": [],
+        "source": "used for several model decisions (project/decisions.md; standing rules)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-02-p3c-quick-black-with-c-and-m",
+      "route": "component",
+      "title": "P3C quick black with C and M",
+      "date": "2026-12-02",
+      "ledgerRows": 6,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2768",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-02-p3c-quick-interior-test",
+      "route": "component",
+      "title": "P3C quick interior test",
+      "date": "2026-12-02",
+      "ledgerRows": 6,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-02-p3c-sub-layer-thickness-test",
+      "route": "component",
+      "title": "P3C sub-layer thickness test",
+      "date": "2026-12-02",
+      "ledgerRows": 16,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2784",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-02-p3c-translucent-black-test",
+      "route": "component",
+      "title": "P3C translucent black test",
+      "date": "2026-12-02",
+      "ledgerRows": 25,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [],
+      "cost": null,
+      "honesty": {
+        "status": "spent",
+        "usedFor": [],
+        "source": "translucent black prints influenced the black decisions (standing rules)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-03-p3c-top-down-translucency-wedge",
+      "route": "component",
+      "title": "P3C top-down translucency wedge",
+      "date": "2026-12-03",
+      "ledgerRows": 35,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-03-p3c-translucent-black-test-v2",
+      "route": "component",
+      "title": "P3C translucent black test v2",
+      "date": "2026-12-03",
+      "ledgerRows": 260,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2788",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2789",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2790",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2791",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2792",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2793",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2794",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2795",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2796",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2797",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2798",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "spent",
+        "usedFor": [],
+        "source": "same"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-04-lateral-bleed-coupon-a",
+      "route": "component",
+      "title": "Lateral-bleed coupon A",
+      "date": "2026-12-04",
+      "ledgerRows": 140,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0001",
+          "storedSha256": "cbcde58c3f2fbad5b3d97972e60a6d65b99fcf6f78515c349f049b18a600cb08",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0002",
+          "storedSha256": "b6b0caa5b4ad39fc5e28638586a3b4376915396c8b4332df95a9bf5b5dc85ed6",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0004",
+          "storedSha256": "9e44e2b01af5d9c437cde8358c9b25e18c43df5df620f9651ba30df0a5cfeb3c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0005",
+          "storedSha256": "ce8ee9575809046de5132a554577d176745e5fb7eb110ee26046de5106224769",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0006",
+          "storedSha256": "aec046944739c5859a8231b19e13c43525293a2d6218d90bed026fd0bf226095",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-04-lateral-bleed-coupon-a-exploratory",
+      "route": "component",
+      "title": "Lateral-bleed coupon A (exploratory)",
+      "date": "2026-12-04",
+      "ledgerRows": 220,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0001",
+          "storedSha256": "cbcde58c3f2fbad5b3d97972e60a6d65b99fcf6f78515c349f049b18a600cb08",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0002",
+          "storedSha256": "b6b0caa5b4ad39fc5e28638586a3b4376915396c8b4332df95a9bf5b5dc85ed6",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0004",
+          "storedSha256": "9e44e2b01af5d9c437cde8358c9b25e18c43df5df620f9651ba30df0a5cfeb3c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0005",
+          "storedSha256": "ce8ee9575809046de5132a554577d176745e5fb7eb110ee26046de5106224769",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0006",
+          "storedSha256": "aec046944739c5859a8231b19e13c43525293a2d6218d90bed026fd0bf226095",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "IMG_2800",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2801",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-06-plate-v3-a-geometry-a-fresh-test-set-pre-registered",
+      "route": "component",
+      "title": "Plate v3 A' (geometry A', fresh test set, pre-registered)",
+      "date": "2026-12-06",
+      "ledgerRows": 560,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0010",
+          "storedSha256": "e1324986eea49f14eaf318689d9db4967ebc1e29ffd7b969009d84820e64205c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0011",
+          "storedSha256": "d4fa275da150bc68125be9f9253da70bc04b9948d6b0445e576cc40cf80fc156",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0012",
+          "storedSha256": "2617258a8beefd38166d08bef68c10c3cef46255e1a373b2c713d825e6a4b553",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0014",
+          "storedSha256": "35e297717813c4caa0cd3c776828d1df9b3fb1dabf4bb944c76f26f2ddd8483c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0015",
+          "storedSha256": "c94bfc32b3cd11cf47700f10ec1bd5109c2d25e12d43570aeee287b5f16582ad",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0016",
+          "storedSha256": "b7db21c35237f77df55e25ab1f0c3be83ec467d84fc4017018b794df962623f7",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0017",
+          "storedSha256": "0f942ac51e6adc5317268a7e17943e74b11cec3e0aeb55898723f45844f2072d",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "scored-once",
+        "usedFor": [],
+        "source": "pre-registered and scored (stage 1 plan, section 1)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-08-print-v-piece-v1-black-physics-plan-5-2-photos",
+      "route": "component",
+      "title": "Print V piece V1 (black physics plan 5.2), photos",
+      "date": "2026-12-08",
+      "ledgerRows": 232,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0035",
+          "storedSha256": "57f7677b22b42e175c3189e2a519dc08260be5af240c400256f7025c04f48383",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0036",
+          "storedSha256": "490346ee057600f2ebefdcd45cf76415a6e1a1044ae30d1da85b8580cb86d24b",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0037",
+          "storedSha256": "1a0ac57617665fd24e3e1be1ada05dd042e387d4b4646a44ebb414ecfc87010f",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0043",
+          "storedSha256": "6df440084f71eb33a95d557de0c20893a731c8f1089ceb9de386c3f3db435540",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0044",
+          "storedSha256": "9e1cc7e640a357a3ed3469ef1c135899cf8cca12205253390f2cecba1202e115",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0045",
+          "storedSha256": "1e9ccb97972b2950baf24cbe6ec94f3cdc6c887ec93b0b48aee3649f71063adb",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0046",
+          "storedSha256": "a04a77af4e7dfb662cae84c372162146ad5abf51e6921056c5ed4b7a2cf97e7f",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-10-print-v-piece-v2-black-physics-plan-5-2-held-out-photos",
+      "route": "component",
+      "title": "Print V piece V2 (black physics plan 5.2), held-out photos",
+      "date": "2026-12-10",
+      "ledgerRows": 24,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0039",
+          "storedSha256": "722f7da6a5f3e7cc78ece0ec2eeba9b9afed6546a1b5a14c3680a96efa95ead9",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-11-stage-0-of-the-v2-fair-test-paper-cells-of-fold-photos",
+      "route": "component",
+      "title": "Stage 0 of the v2 fair test: paper cells of fold photos",
+      "date": "2026-12-11",
+      "ledgerRows": 40,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0039",
+          "storedSha256": "722f7da6a5f3e7cc78ece0ec2eeba9b9afed6546a1b5a14c3680a96efa95ead9",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0043",
+          "storedSha256": "6df440084f71eb33a95d557de0c20893a731c8f1089ceb9de386c3f3db435540",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0046",
+          "storedSha256": "a04a77af4e7dfb662cae84c372162146ad5abf51e6921056c5ed4b7a2cf97e7f",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-12-t1-as-printed-frozen-v1-check-release-plan-r7",
+      "route": "component",
+      "title": "T1 (as printed), frozen v1 check (release plan R7)",
+      "date": "2026-12-12",
+      "ledgerRows": 96,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0047",
+          "storedSha256": "9bf82f38b0e520eb88889130a853074cec4e5cfa7d82937b649a775b83b6a9e9",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0048",
+          "storedSha256": "367f3139cc06345539a7db7d8f85f18627ab69eb3bcae663e5399edf48bc198a",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0049",
+          "storedSha256": "ce48cc44da67f35cdee195a7cfbb00dfad381781ce3ca3ba36adc12ec087de47",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0050",
+          "storedSha256": "a5c6beef89a7179ef983b9f0d5ccf1439b48d8e93fb6a63802b9901c0f4d05a7",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0051",
+          "storedSha256": "c5b67a775a6ae392cba3fa94c27d65f88923b923be99846ce4db53668e8e9579",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0052",
+          "storedSha256": "cf7d515b321817b0b5bc12797a50c8e1e630977984639059c6a02fd7cdfc9c95",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-13-p3c-depth-ladder-v2-k-separators",
+      "route": "component",
+      "title": "P3C depth ladder (v2, K separators)",
+      "date": "2026-12-13",
+      "ledgerRows": 63,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0053",
+          "storedSha256": "2b0a0fe8ba36ed89d31d523ceeb770254755042814815fdce7ace5346bf2ee7f",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0054",
+          "storedSha256": "2d60d2567b11cc5c17440327792169dc08d8b2f63d3b7e2198059981f2efc68c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        },
+        {
+          "name": "APC_0055",
+          "storedSha256": "3b9e09738a387bcc2ef6d7be2b8f4f8dc9ddedfa44a3dbec2fea2e398280471c",
+          "originalSha256": null,
+          "custody": "repo-lfs"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": null,
+        "usedFor": [],
+        "source": null
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        },
+        {
+          "path": "honesty.status",
+          "reason": "status not recorded for this print"
+        },
+        {
+          "path": "honesty.source",
+          "reason": "same"
+        }
+      ]
+    }
+  ]
+}

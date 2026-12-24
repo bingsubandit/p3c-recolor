@@ -1,0 +1,3 @@
+C truth 71 seed 0: 1399 s, 2 iterations, 20 passes, 26076871147 photon steps, cost 18.7, held-out median 0.510 p90 0.941
+C truth 71 seed 1: 1494 s, 3 iterations, 22 passes, 25276562662 photon steps, cost 19.9, held-out median 0.889 p90 1.559
+C truth 71 seed 2: 1187 s, 3 iterations, 16 passes, 20545163179 photon steps, cost 21.0, held-out median 1.004 p90 1.557

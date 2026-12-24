@@ -1,0 +1,7 @@
+PHOTONS=40000 SEEDS=3: 128 observations, 120 held-out predictions (40 recipes off the plate x 90/30/top), 1891 off-plate grid recipes
+seed 0: 3177 s, 8 iterations, cost 20.4, held-out dE00 vs truth median 1.78 p90 4.09
+seed 1: 1432 s, 4 iterations, cost 17.1, held-out dE00 vs truth median 1.63 p90 3.71
+seed 2: 2705 s, 7 iterations, cost 17.3, held-out dE00 vs truth median 1.51 p90 4.08
+held-out dE00 vs truth: median per seed 1.78 / 1.63 / 1.51; sd of the median between seeds 0.132
+seed-to-seed dE00 between fitted held-out predictions: median 0.55, p90 1.62, max 2.15
+fit parameters (76): relative sd between seeds median 0.0026, p90 1.5680, max 2.2602

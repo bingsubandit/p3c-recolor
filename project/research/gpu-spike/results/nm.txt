@@ -1,0 +1,2 @@
+patch: materials per kernel input min 5 median 5 max 5; sub-layers per stack median 2 max 3; preds 140
+physical: materials per kernel input min 5 median 5 max 9; sub-layers per stack median 2 max 3; preds 140

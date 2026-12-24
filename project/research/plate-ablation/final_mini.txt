@@ -1,0 +1,6 @@
+observations 52 held out 9
+wall 452.9 s, workers 4, passes 16, photon steps 3.356e+9 (fit 2.335e+9), iterations 5, converged true, cost 39.8
+held-out wall dE00 median 1.72 [1.40 3.12 2.55 1.58 0.77 2.13 2.66 1.70 1.72]
+held-out posterior predictive sd (Lab) [9.47 10.12 6.91 16.60 10.18 11.77 12.02 10.67 10.44]
+mu_t within 2 posterior sd: 11/12 mut:3:2 z=2.0; fit residual median dE00 0.85, MC floor 0.50
+mu_t fit/truth (sd): 0:0 2.0/2.0 (0.3) 0:1 1.4/1.4 (0.2) 0:2 2.6/2.3 (0.8) 2:0 1.9/1.9 (0.2) 2:1 2.9/2.7 (0.5) 2:2 18.3/25.4 (11.8) 3:0 19.7/24.6 (5.0) 3:1 17.6/27.6 (9.3) 3:2 8.3/11.7 (1.6) 4:0 11.7/11.3 (4.8) 4:1 11.5/12.2 (9.6) 4:2 15.7/14.4 (16.2)

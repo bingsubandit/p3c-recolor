@@ -1,0 +1,267 @@
+{
+  "page": "gpu-benchmark-m1-queue",
+  "date": "2026-12-05T07:26:47.770Z",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "platform": "MacIntel",
+  "cpuThreads": 10,
+  "webgpu": {
+    "available": true,
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "isFallback": false,
+      "features": [
+        "depth32float-stencil8",
+        "rg11b10ufloat-renderable",
+        "bgra8unorm-storage",
+        "texture-formats-tier1",
+        "texture-compression-bc",
+        "dual-source-blending",
+        "core-features-and-limits",
+        "float32-filterable",
+        "indirect-first-instance",
+        "texture-compression-astc-sliced-3d",
+        "float32-blendable",
+        "atomic-vec2u-min-max",
+        "subgroup-size-control",
+        "texture-compression-unaligned",
+        "texture-compression-astc",
+        "texture-compression-etc2",
+        "depth-clip-control",
+        "texture-compression-bc-sliced-3d",
+        "shader-f16",
+        "texture-formats-tier2",
+        "timestamp-query",
+        "clip-distances",
+        "primitive-index",
+        "texture-component-swizzle",
+        "subgroups"
+      ],
+      "limits": {
+        "maxComputeInvocationsPerWorkgroup": 256,
+        "maxComputeWorkgroupSizeX": 256,
+        "maxComputeWorkgroupsPerDimension": 65535,
+        "maxStorageBufferBindingSize": 134217728,
+        "maxBufferSize": 268435456,
+        "maxComputeWorkgroupStorageSize": 16384
+      }
+    }
+  },
+  "photonsPerRun": 1141000,
+  "seedsPerCase": 4,
+  "cpu": {
+    "seconds": 18.318600000008942,
+    "photonsPerSecond": 2242311.0936414325,
+    "stepsPerSecond": 185054335.48406237
+  },
+  "cases": [
+    {
+      "name": "wall90_cavity",
+      "cpuMean": 0.11128675228918206,
+      "ref": 0.11124766710663545,
+      "zCpuVsRef": 0.10677047502962173,
+      "cpuMs": 2300.1749999970198,
+      "gpuMean": 0.11124814946728773,
+      "gpuMs": 23.900000002235174,
+      "zGpuVsCpu": -0.22039761011849998,
+      "zGpuVsRef": 0.0013177043854048396,
+      "queue": {
+        "mean": 0.11124814931516788,
+        "ms": 21.5,
+        "zVsCpu": -0.2203984787269472,
+        "zVsRef": 0.0013172888272145202
+      }
+    },
+    {
+      "name": "wall90_mirror",
+      "cpuMean": 0.11128675228918206,
+      "ref": 0.11122158549396462,
+      "zCpuVsRef": 0.1769068562467058,
+      "cpuMs": 2284.6249999962747,
+      "gpuMean": 0.11124814946728773,
+      "gpuMs": 21.199999999254942,
+      "zGpuVsCpu": -0.22039761011849998,
+      "zGpuVsRef": 0.07211379244232158,
+      "queue": {
+        "mean": 0.11124814934358587,
+        "ms": 21.399999998509884,
+        "zVsCpu": -0.22039831647194236,
+        "zVsRef": 0.07211345663320563
+      }
+    },
+    {
+      "name": "skin_over_K",
+      "cpuMean": 0.22128889716655467,
+      "ref": 0.2211875249263808,
+      "zCpuVsRef": 0.2337152695470946,
+      "cpuMs": 4540.850000005215,
+      "gpuMean": 0.22128610446137573,
+      "gpuMs": 71.05000000074506,
+      "zGpuVsCpu": -0.011955328462642132,
+      "zGpuVsRef": 0.22727685808448977,
+      "queue": {
+        "mean": 0.22128610466865986,
+        "ms": 72.375,
+        "zVsCpu": -0.01195444109237011,
+        "zVsRef": 0.22727733595478053
+      }
+    },
+    {
+      "name": "skin_over_W",
+      "cpuMean": 0.3500736382173597,
+      "ref": 0.3506976394986261,
+      "zCpuVsRef": -1.652331595124724,
+      "cpuMs": 15993.150000002235,
+      "gpuMean": 0.35006729064459974,
+      "gpuMs": 231.14999999850988,
+      "zGpuVsCpu": -0.027800290403101113,
+      "zGpuVsRef": -1.6691412088573496,
+      "queue": {
+        "mean": 0.3500672911059741,
+        "ms": 234.20000000298023,
+        "zVsCpu": -0.02779826973752884,
+        "zVsRef": -1.6691399872239698
+      }
+    },
+    {
+      "name": "roof45_psi30",
+      "cpuMean": 0.07088187923382415,
+      "ref": 0.07094871568479874,
+      "zCpuVsRef": -0.35660111412164663,
+      "cpuMs": 2193.85000000149,
+      "gpuMean": 0.07086372265388315,
+      "gpuMs": 50.42499999701977,
+      "zGpuVsCpu": -0.13300540230952396,
+      "zGpuVsRef": -0.4534873643684378,
+      "queue": {
+        "mean": 0.07086372252709564,
+        "ms": 52.17500000074506,
+        "zVsCpu": -0.13300633123904262,
+        "zVsRef": -0.45348804112858715
+      }
+    },
+    {
+      "name": "roof45_psi0_mirror",
+      "cpuMean": 0.05968776140054773,
+      "ref": 0.05984931270092051,
+      "zCpuVsRef": -0.7255571986363843,
+      "cpuMs": 1934.8999999985099,
+      "gpuMean": 0.05967615835672925,
+      "gpuMs": 19.550000000745058,
+      "zGpuVsCpu": -0.09525742568689086,
+      "zGpuVsRef": -0.777673427796694,
+      "queue": {
+        "mean": 0.059676158238878174,
+        "ms": 20.175000000745058,
+        "zVsCpu": -0.09525839323938633,
+        "zVsRef": -0.7776739571678634
+      }
+    },
+    {
+      "name": "top_cavity_1mm",
+      "cpuMean": 0.03050353417582614,
+      "ref": 0.03056289732957151,
+      "zCpuVsRef": -0.6166472452525908,
+      "cpuMs": 1298.5250000022352,
+      "gpuMean": 0.030503508566138413,
+      "gpuMs": 15.024999998509884,
+      "zGpuVsCpu": -0.0004399745651066052,
+      "zGpuVsRef": -0.6169132858334158,
+      "queue": {
+        "mean": 0.030503508595810136,
+        "ms": 15.25,
+        "zVsCpu": -0.0004394648045772737,
+        "zVsRef": -0.6169129775246018
+      }
+    },
+    {
+      "name": "top_psi45_lambert",
+      "cpuMean": 0.03620089010792468,
+      "ref": 0.03615194409134795,
+      "zCpuVsRef": 0.7427434836752033,
+      "cpuMs": 1214.7249999940395,
+      "gpuMean": 0.036200840586107674,
+      "gpuMs": 13.75,
+      "zGpuVsCpu": -0.0007808680827753013,
+      "zGpuVsRef": 0.741992147379549,
+      "queue": {
+        "mean": 0.03620084060439373,
+        "ms": 14.050000000745058,
+        "zVsCpu": -0.0007805797453680164,
+        "zVsRef": 0.741992424919277
+      }
+    },
+    {
+      "name": "top_transmit",
+      "cpuMean": 0.4751295230425415,
+      "ref": 0.4751737749774465,
+      "zCpuVsRef": -0.1072915278985808,
+      "cpuMs": 4665.47500000149,
+      "gpuMean": 0.47512768733888,
+      "gpuMs": 64.64999999850988,
+      "zGpuVsCpu": -0.00712766904593009,
+      "zGpuVsRef": -0.11174227607144971,
+      "queue": {
+        "mean": 0.47512768657660925,
+        "ms": 66.17500000074506,
+        "zVsCpu": -0.00713062877788,
+        "zVsRef": -0.1117441241671418
+      }
+    }
+  ],
+  "gpu": {
+    "thread": {
+      "seconds": 2.0427999999821185,
+      "photonsPerSecond": 20107695.320324827,
+      "stepsPerSecond": 1659667708.0623055,
+      "steps": 3390369194,
+      "laneUtilisation": 0.7348493584141537,
+      "modelledLaneUtilisation": 0.3356408630487474
+    },
+    "queue": {
+      "seconds": 2.069200000017881,
+      "photonsPerSecond": 19851150.202805452,
+      "stepsPerSecond": 1638492747.907743,
+      "steps": 3390369194,
+      "laneUtilisation": 0.7355734430101469,
+      "modelledLaneUtilisation": 0.9311000774505416
+    }
+  },
+  "gpuPeak": {
+    "thread": {
+      "photons": 73024000,
+      "seconds": 1.2387000000029802,
+      "photonsPerSecond": 58952127.23001882,
+      "stepsPerSecond": 1982156987.1591933,
+      "case": "wall90_mirror"
+    },
+    "queue": {
+      "photons": 18256000,
+      "seconds": 0.31529999999701974,
+      "photonsPerSecond": 57900412.30628785,
+      "stepsPerSecond": 1946609191.2648315,
+      "case": "wall90_mirror"
+    }
+  },
+  "parity": {
+    "rule": "every |z| < 4, z = (GPU mean - CPU mean) / combined standard error, same seeds",
+    "rmsZCpuVsReference": 0.7011537539620999,
+    "thread": {
+      "rmsZ": 0.11779550090807556,
+      "maxAbsZ": 0.22039761011849998,
+      "pass": true,
+      "rmsZGpuVsReference": 0.7146822694151118,
+      "maxAbsZGpuVsReference": 1.6691412088573496
+    },
+    "queue": {
+      "rmsZ": 0.11779598829430632,
+      "maxAbsZ": 0.2203984787269472,
+      "pass": true,
+      "rmsZGpuVsReference": 0.7146821117059036,
+      "maxAbsZGpuVsReference": 1.6691399872239698
+    }
+  },
+  "summary": "GPU speed test result\nBrowser: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36\nProcessor threads: 10\nGraphics card: apple metal-3\nProcessor speed: 2.24 million photons per second (all 10 threads).\nGraphics card, one photon per thread: 20.11 million photons per second (1659.67 million simulation steps per second), 9.0 times faster than the processor. Lanes busy, modelled from the measured step counts: 34 %; counted inside the kernel on this card: 73 %.\n  With one very large job: 58.95 million photons per second (26.3 times faster than the processor).\nGraphics card, shared queue: 19.85 million photons per second (1638.49 million simulation steps per second), 8.9 times faster than the processor. Lanes busy, modelled from the measured step counts: 93 %; counted inside the kernel on this card: 74 %.\n  With one very large job: 57.90 million photons per second (25.8 times faster than the processor).\nThe shared queue is 0.99 times the speed of one photon per thread.\nResults agree with the processor, one photon per thread: PASS (largest difference 0.2 standard errors; the limit is 4).\nResults agree with the processor, shared queue: PASS (largest difference 0.2 standard errors; the limit is 4).\nSample: 1141000 photons per run, 4 runs for each of 9 test cases."
+}

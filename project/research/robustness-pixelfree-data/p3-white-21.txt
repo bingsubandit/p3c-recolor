@@ -1,0 +1,1 @@
+p3 | P3->sRGB matrix | norm white | seed 21 | input dE00 med 1.89 p90 4.02 | pred dE00 wall med 3.32 p90 12.65 top med 0.81 p90 12.36 | max|dlogMut| 0.51 max|dAlb| 0.608 [641s]

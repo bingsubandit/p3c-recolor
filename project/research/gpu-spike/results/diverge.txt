@@ -1,0 +1,2 @@
+steps per photon over 140 plate predictions x 3 channels x 4096 photons: mean 186.0, median 37, p90 307, p99 2893, max 34238
+SIMT lane efficiency (useful steps / issued lane-steps), 32 lanes: naive one photon per lane 0.128; K=16: outer loop 0.128, flattened fixed queue 0.436, flattened shared queue 0.627; K=64: outer loop 0.128, flattened fixed queue 0.630, flattened shared queue 0.864; K=128: outer loop 0.128, flattened fixed queue 0.715, flattened shared queue 0.927

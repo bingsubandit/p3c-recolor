@@ -1,0 +1,25 @@
+F:skinW:0 seed 81 ch 0 AD 0.156184 cell 0.156161 abs 2.26e-5 rel 0.0145% gradErr 0.003% fwd 83 ms adj 86 ms it 30/32 ok
+F:skinW:0 seed 81 ch 1 AD 0.669179 cell 0.669182 abs 3.18e-6 rel 0.0005% gradErr 0.016% fwd 107 ms adj 160 ms it 35/38 ok
+F:skinW:0 seed 81 ch 2 AD 0.803985 cell 0.803987 abs 1.80e-6 rel 0.0002% gradErr 0.032% fwd 111 ms adj 144 ms it 31/33 ok
+F:skinW:0 seed 82 ch 0 AD 0.077108 cell 0.077083 abs 2.50e-5 rel 0.0324% gradErr 0.005% fwd 60 ms adj 115 ms it 23/25 ok
+F:skinW:0 seed 82 ch 1 AD 0.403079 cell 0.403069 abs 9.81e-6 rel 0.0024% gradErr 0.009% fwd 115 ms adj 167 ms it 38/40 ok
+F:skinW:0 seed 82 ch 2 AD 0.835421 cell 0.835422 abs 1.13e-6 rel 0.0001% gradErr 0.108% fwd 164 ms adj 170 ms it 36/37 ok
+F:skinW:0 seed 83 ch 0 AD 0.102549 cell 0.102521 abs 2.83e-5 rel 0.0276% gradErr 0.031% fwd 76 ms adj 129 ms it 28/30 ok
+F:skinW:0 seed 83 ch 1 AD 0.536871 cell 0.536869 abs 1.60e-6 rel 0.0003% gradErr 0.015% fwd 142 ms adj 215 ms it 40/42 ok
+F:skinW:0 seed 83 ch 2 AD 0.805893 cell 0.805895 abs 1.88e-6 rel 0.0002% gradErr 0.059% fwd 91 ms adj 160 ms it 29/31 ok
+F:skinW:0 seed 84 ch 0 AD 0.136904 cell 0.136882 abs 2.19e-5 rel 0.0160% gradErr 0.019% fwd 91 ms adj 144 ms it 32/34 ok
+F:skinW:0 seed 84 ch 1 AD 0.380942 cell 0.380935 abs 7.13e-6 rel 0.0019% gradErr 0.008% fwd 102 ms adj 151 ms it 28/30 ok
+F:skinW:0 seed 84 ch 2 AD 0.828365 cell 0.828366 abs 1.12e-6 rel 0.0001% gradErr 0.062% fwd 120 ms adj 172 ms it 36/38 ok
+F:skinW:0 seed 85 ch 0 AD 0.194489 cell 0.194472 abs 1.69e-5 rel 0.0087% gradErr 0.005% fwd 83 ms adj 139 ms it 32/34 ok
+F:skinW:0 seed 85 ch 1 AD 0.612022 cell 0.612024 abs 1.43e-6 rel 0.0002% gradErr 0.008% fwd 110 ms adj 162 ms it 40/42 ok
+F:skinW:0 seed 85 ch 2 AD 0.855688 cell 0.855690 abs 2.58e-6 rel 0.0003% gradErr 0.420% fwd 98 ms adj 154 ms it 31/33 ok
+F:skinW:0 seed 86 ch 0 AD 0.165678 cell 0.165640 abs 3.84e-5 rel 0.0232% gradErr 0.053% fwd 78 ms adj 122 ms it 28/29 ok
+F:skinW:0 seed 86 ch 1 AD 0.486067 cell 0.486061 abs 5.91e-6 rel 0.0012% gradErr 0.014% fwd 88 ms adj 142 ms it 30/31 ok
+F:skinW:0 seed 86 ch 2 AD 0.824123 cell 0.824125 abs 2.16e-6 rel 0.0003% gradErr 0.065% fwd 73 ms adj 123 ms it 28/30 ok
+F:skinW:0 seed 87 ch 0 AD 0.128366 cell 0.128342 abs 2.44e-5 rel 0.0190% gradErr 0.013% fwd 108 ms adj 115 ms it 28/30 ok
+F:skinW:0 seed 87 ch 1 AD 0.454565 cell 0.454562 abs 2.81e-6 rel 0.0006% gradErr 0.008% fwd 110 ms adj 131 ms it 34/36 ok
+F:skinW:0 seed 87 ch 2 AD 0.824356 cell 0.824357 abs 1.72e-6 rel 0.0002% gradErr 0.118% fwd 136 ms adj 258 ms it 37/38 ok
+F:skinW:0 seed 88 ch 0 AD 0.148185 cell 0.148165 abs 2.00e-5 rel 0.0135% gradErr 0.002% fwd 90 ms adj 113 ms it 29/31 ok
+F:skinW:0 seed 88 ch 1 AD 0.442583 cell 0.442578 abs 4.44e-6 rel 0.0010% gradErr 0.014% fwd 163 ms adj 171 ms it 31/33 ok
+F:skinW:0 seed 88 ch 2 AD 0.846495 cell 0.846497 abs 2.08e-6 rel 0.0002% gradErr 0.144% fwd 128 ms adj 186 ms it 34/36 ok
+G1 F:skinW:0 {"class":"F:skinW:0","verdict":"PASS","worstAbs":0.000038401180884772845,"worstRelPct":0.03237018209753248,"worstGradErrPct":0.42006831948972634,"msFwdMedian":106.59789899992757,"msFwdMax":163.5645820000209,"msAdjMedian":150.96024499996565,"msAdjMax":258.08393600001,"speedOk":true}

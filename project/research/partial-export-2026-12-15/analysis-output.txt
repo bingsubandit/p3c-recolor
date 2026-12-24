@@ -1,0 +1,14 @@
+cmykw_Y_to_JadeWhite colours 37 changed 30 median imp 1.28 p90 5.38 <1: 14 part s mean 6.7 full s 119 generic estimate of the built-in CMYKW s
+    [('painted_cube.3', 3, 3, 11, 3.6), ('textured_cube.', 4, 4, 74, 7.1), ('sphere_vertex_', 6, 5, 10, 3.7), ('synth4', 4, 4, 83, 7.6), ('synth8', 8, 6, 102, 8.8), ('synth12', 12, 8, 105, 9.5)]
+cmykw_W_to_SunriseOrange_td2.9 colours 37 changed 18 median imp 0.76 p90 1.43 <1: 13 part s mean 7.6 full s 101 generic estimate of the built-in CMYKW s
+    [('painted_cube.3', 3, 3, 5, 3.0), ('textured_cube.', 4, 3, 7, 4.3), ('sphere_vertex_', 6, 3, 8, 4.1), ('synth4', 4, 2, 13, 3.1), ('synth8', 8, 3, 31, 6.1), ('synth12', 12, 4, 176, 25.2)]
+cmykw_K_to_ArmyPurple_td0.2 colours 37 changed 20 median imp 0.52 p90 1.41 <1: 15 part s mean 4.6 full s 47 generic estimate of the built-in CMYKW s
+    [('painted_cube.3', 3, 2, 5, 3.1), ('textured_cube.', 4, 2, 6, 3.2), ('sphere_vertex_', 6, 3, 19, 4.2), ('synth4', 4, 2, 15, 3.6), ('synth8', 8, 5, 35, 6.1), ('synth12', 12, 6, 58, 7.4)]
+custom_R_G_B_P_W_midTD colours 37 changed 29 median imp 2.53 p90 5.20 <1: 8 part s mean 17.1 full s 142 quick estimate (linear mix of hex colour
+    [('painted_cube.3', 3, 2, 82, 8.3), ('textured_cube.', 4, 3, 152, 15.3), ('sphere_vertex_', 6, 6, 205, 18.7), ('synth4', 4, 3, 161, 18.9), ('synth8', 8, 6, 153, 15.5), ('synth12', 12, 9, 274, 25.9)]
+custom_highTD colours 37 changed 32 median imp 4.50 p90 10.66 <1: 3 part s mean 10.0 full s 254 quick estimate (linear mix of hex colour
+    [('painted_cube.3', 3, 3, 13, 5.0), ('textured_cube.', 4, 4, 7, 4.8), ('sphere_vertex_', 6, 4, 45, 11.5), ('synth4', 4, 3, 26, 6.6), ('synth8', 8, 8, 14, 6.4), ('synth12', 12, 10, 159, 26.0)]
+ALL colours 185 changed 129 imp median 1.66 p90 6.12 mean 2.60 min -3.56 max 15.08, share<1.0: 41% (53), share<2: 57%, negative(full worse): 18
+between median 6.41 p90 16.51
+exported recipes with TRUE dE > QUICK dE: 24 of 185 median excess among them 1.60 max 9.12 among changed only 24
+timing partial mean 9.215833333333334

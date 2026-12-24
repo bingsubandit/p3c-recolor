@@ -1,0 +1,12 @@
+90baad93aa2b093e357b9e2d5b18112c5122c841d22758aee76ae54fe9f90701  P3C test print flat tops.3mf
+621c538438fdff102776040246c230813b2542f2b40a5e4d6544feea979f066e  predictions.json
+bb6cc99a98deaac965abb29fc7fd503c1e0c12832dd68b38a532f96fca64162c  slice.json
+4f7cdc831f5520e507d20292ea836c109f7de5eda2dec9704dc750f78aeef271  PREREGISTRATION-2026-12-23.md
+5fedc07e79d677162384aa592a2e85652fc033a9ec154676559804561517f0e0  PREDICTIONS-FROZEN-2026-12-23.md
+dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa  ../../research/s3b-flat-tops/layout.json
+9114fe0d57966b6142a774b7ed913a49b451342da25c61b6074d0b300663dab7  ../../research/s3b-flat-tops/flat_targets.json
+470b7d70bf3466c4462e85c089d8619715d014c1fdaec18b63d438c831bf3b0e  ../../../app/sims/s3b_flat_tops.sim.ts
+a0f7cb1c4d4b74af9ce6e383a71fa527b0591ca7cc70b99c85f3d37c1944674f  ../../../app/src/lib/calibration/tops/flatReadout.ts
+64ad44ce322c82a2e19c7246f34c6bdab8209344f4b98676c5fcdcdca1c160be  ../../../app/src/lib/calibration/tops/flatOptics.ts
+dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa  ../../../app/src/lib/calibration/tops/flatLayout.json
+2aa9579c62d96b10a2bb99ac964e4349e4c6ff989f82a61937e317c78a2e4088  ../../../app/src/lib/calibration/tops/topsReadout.ts

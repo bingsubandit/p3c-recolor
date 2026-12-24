@@ -1,0 +1,134 @@
+{
+  "commit": "d32e9fb1b0cf87ca2453a80f7ebece270ad48a2d",
+  "runId": "49760518837",
+  "smoke": false,
+  "optimum": { "rss": 2664.345505393541, "nu": 291 },
+  "profile": [
+    {
+      "f": 4,
+      "c": 0,
+      "side": "lo",
+      "theta": -0.6074260920912855,
+      "rss": 6062.805879963817,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 1, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 111.84625186570115,
+        "post": 111.84625186570115,
+        "tol": 111.84625186570115,
+        "seeds": 8
+      },
+      "seconds": 207.658
+    },
+    {
+      "f": 4,
+      "c": 0,
+      "side": "hi",
+      "theta": 6.324045713508168,
+      "rss": 2691.879804878448,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 1, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 73.31779132934106,
+        "post": 73.31779132934106,
+        "tol": 73.31779132934106,
+        "seeds": 8
+      },
+      "seconds": 215.815
+    },
+    {
+      "f": 4,
+      "c": 1,
+      "side": "lo",
+      "theta": -0.6074260920912855,
+      "rss": 4929.447283066061,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 2, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 122.43623722784966,
+        "post": 129.77699684221395,
+        "tol": 122.43623722784966,
+        "seeds": 8
+      },
+      "seconds": 222.234
+    },
+    {
+      "f": 4,
+      "c": 1,
+      "side": "hi",
+      "theta": 6.324045713508168,
+      "rss": 2660.868215354615,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 3, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 57.16530631062001,
+        "post": 73.82097906362517,
+        "tol": 57.16530631062001,
+        "seeds": 8
+      },
+      "seconds": 257.795
+    },
+    {
+      "f": 4,
+      "c": 2,
+      "side": "lo",
+      "theta": -0.6074260920912855,
+      "rss": 3772.2006157360674,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 11, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 72.37340240792597,
+        "post": 53.917020437876474,
+        "tol": 72.37340240792597,
+        "seeds": 8
+      },
+      "seconds": 362.978
+    },
+    {
+      "f": 4,
+      "c": 2,
+      "side": "hi",
+      "theta": 6.324045713508168,
+      "rss": 2742.6528380977998,
+      "nu": 292,
+      "p": 71,
+      "rounds": [
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 4, "maxIter": 4, "stop": "cap" },
+        { "iterations": 2, "maxIter": 50, "stop": "tolerance" }
+      ],
+      "noise": {
+        "pre": 69.85202984715498,
+        "post": 68.19384556896551,
+        "tol": 69.85202984715498,
+        "seeds": 8
+      },
+      "seconds": 243.308
+    }
+  ]
+}

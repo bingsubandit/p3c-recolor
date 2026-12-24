@@ -1,0 +1,6 @@
+toe | -10 DN | norm kw1 | seed 11 | input dE00 med 2.61 p90 3.44 | pred dE00 wall med 1.29 p90 3.14 top med 1.13 p90 4.73 | max|dlogMut| 1.58 max|dAlb| 0.306 [902s]
+toe | -5 DN | norm kw1 | seed 11 | input dE00 med 1.28 p90 1.68 | pred dE00 wall med 0.90 p90 1.77 top med 0.74 p90 1.89 | max|dlogMut| 1.46 max|dAlb| 0.121 [1349s]
+toe | -2 DN | norm kw1 | seed 11 | input dE00 med 0.50 p90 0.66 | pred dE00 wall med 0.68 p90 1.35 top med 0.98 p90 2.40 | max|dlogMut| 0.25 max|dAlb| 0.011 [1798s]
+toe | 2 DN | norm kw1 | seed 11 | input dE00 med 0.50 p90 0.66 | pred dE00 wall med 1.38 p90 2.94 top med 2.01 p90 3.88 | max|dlogMut| 0.40 max|dAlb| 0.115 [2261s]
+toe | 5 DN | norm kw1 | seed 11 | input dE00 med 1.24 p90 1.64 | pred dE00 wall med 1.75 p90 2.87 top med 2.18 p90 4.89 | max|dlogMut| 0.79 max|dAlb| 0.095 [2722s]
+toe | 10 DN | norm kw1 | seed 11 | input dE00 med 2.47 p90 3.26 | pred dE00 wall med 1.82 p90 3.03 top med 2.50 p90 6.03 | max|dlogMut| 0.92 max|dAlb| 0.083 [3190s]

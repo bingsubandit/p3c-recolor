@@ -1,0 +1,30 @@
+{
+  "photons": 200000,
+  "seeds": [7, 13],
+  "res": [
+    {
+      "key": "B[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":45,\"depth\":8,\"layer\":0.2,\"backing\":{\"kind\":\"escape\"}}]",
+      "value": [0.020807687710995473, 0.02067586533905994, 0.024876072008537746]
+    },
+    {
+      "key": "B[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.15936199004532953, 0.1853961163715674, 0.24760600716880446]
+    },
+    {
+      "key": "b[{\"comps\":[0,1],\"ratios\":[0.25,0.75]},{\"mode\":\"face\",\"theta\":45,\"psi\":45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,1],\"ratios\":[0.25,0.75]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.24683650556754672, 0.09622983057284212, 0.24483829098435606]
+    },
+    {
+      "key": "b[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.4656964946732705, 0.08926954015096825, 0.2138644790538728]
+    },
+    {
+      "key": "b[{\"comps\":[3,4],\"ratios\":[0.4,0.6]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.4,0.6]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.17174322753038465, 0.16923772247820523, 0.22411971160363886]
+    },
+    {
+      "key": "b[{\"comps\":[1,4],\"ratios\":[0.05,0.95]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,4],\"ratios\":[0.05,0.95]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.7518562307164599, 0.5588995049720864, 0.7241150081541781]
+    }
+  ]
+}

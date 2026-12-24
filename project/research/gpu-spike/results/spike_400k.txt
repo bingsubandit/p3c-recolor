@@ -1,0 +1,17 @@
+adapter: google swiftshader; 400000 photons x 4 seeds; eps 0.00001
+case | gpu mean | ref | z | gpu sd/run (from kernel variance) | ms/run
+wall90_cavity | 0.11113 | 0.11125 | -0.29 | 4.18e-4 | 3773
+wall90_mirror | 0.11113 | 0.11122 | -0.22 | 4.18e-4 | 3615
+skin_over_K | 0.22179 | 0.22119 | 1.23 | 5.58e-4 | 11227
+skin_over_W | 0.35029 | 0.35070 | -0.94 | 5.46e-4 | 36989
+skin_zcore | not ported (window or z-core)
+roof45_psi30 | 0.07071 | 0.07095 | -1.03 | 3.26e-4 | 3072
+roof45_psi0_mirror | 0.05956 | 0.05985 | -1.14 | 2.91e-4 | 2516
+top_cavity_1mm | 0.03052 | 0.03056 | -0.42 | 1.39e-4 | 2027
+top_psi45_lambert | 0.03618 | 0.03615 | 0.31 | 1.51e-4 | 1705
+top_transmit | 0.47523 | 0.47517 | 0.13 | 6.15e-4 | 11214
+wedge_t0.2_K | not ported (window or z-core)
+wedge_t0.2_W | not ported (window or z-core)
+wedge_t1.6_K | not ported (window or z-core)
+wedge_t1.6_W | not ported (window or z-core)
+rms z 0.76, max |z| 1.23 over 9 cases

@@ -1,0 +1,18 @@
+fit point: 2 iterations at 4000 photons, cost 83.28
+POINT=fit PHOTONS=4000: n=76, m=461, cost at x 83.279, |d|=2.027, |d_mut|=0.052, |d_alb|=2.007
+cost by seed 83.279 / 106.978 / 113.249 (sd 15.807); g_a.g_b / g_a.g_a = 0.428, cos 0.282
+direction all: log-log slope of mean square vs h = 1.07
+  h 0.0001: mean sq 2.064e-3, quotient -261.8079 (sd over bases 371.2248) vs score g.d -8.6503, row mismatch 181.696
+  h 0.001: mean sq 2.321e-2, quotient -42.6523 (sd over bases 146.2625) vs score g.d -8.6503, row mismatch 58.227
+  h 0.01: mean sq 7.452e-1, quotient 19.1185 (sd over bases 84.1799) vs score g.d -8.6503, row mismatch 18.550
+  h 0.1: mean sq 2.448e+0, quotient 8.3465 (sd over bases 13.2337) vs score g.d -8.6503, row mismatch 5.727
+direction mut: log-log slope of mean square vs h = 1.17
+  h 0.0001: mean sq 1.097e-3, quotient -71.8469 (sd over bases 323.2841) vs score g.d -3.2931, row mismatch 225.566
+  h 0.001: mean sq 2.542e-2, quotient -48.5592 (sd over bases 151.8759) vs score g.d -3.2931, row mismatch 74.629
+  h 0.01: mean sq 8.583e-1, quotient 21.6546 (sd over bases 90.0801) vs score g.d -3.2931, row mismatch 23.464
+  h 0.1: mean sq 2.754e+0, quotient 11.9768 (sd over bases 11.4893) vs score g.d -3.2931, row mismatch 7.311
+direction alb: log-log slope of mean square vs h = 1.57
+  h 0.0001: mean sq 9.199e-8, quotient 1.0096 (sd over bases 2.8601) vs score g.d -2.7221, row mismatch 1.107
+  h 0.001: mean sq 8.122e-7, quotient -0.8115 (sd over bases 0.3920) vs score g.d -2.7221, row mismatch 0.764
+  h 0.01: mean sq 5.899e-5, quotient -0.6450 (sd over bases 0.4170) vs score g.d -2.7221, row mismatch 0.667
+  h 0.1: mean sq 3.725e-3, quotient -0.4787 (sd over bases 0.3786) vs score g.d -2.7221, row mismatch 0.662

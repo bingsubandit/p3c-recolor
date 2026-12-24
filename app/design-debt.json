@@ -1,0 +1,72 @@
+{
+  "src/App.css": {
+    "look": 183
+  },
+  "src/App.tsx": {
+    "control": 11
+  },
+  "src/components/Calibration.css": {
+    "look": 14
+  },
+  "src/components/DevPage.tsx": {
+    "control": 16
+  },
+  "src/components/EmptyState.tsx": {
+    "control": 4
+  },
+  "src/components/FilamentPicker.tsx": {
+    "control": 21
+  },
+  "src/components/FilamentStatus.tsx": {
+    "control": 1,
+    "look": 2
+  },
+  "src/components/FlatTops.tsx": {
+    "control": 5,
+    "look": 1
+  },
+  "src/components/MySetup.tsx": {
+    "control": 1
+  },
+  "src/components/PalettePanel.tsx": {
+    "control": 3
+  },
+  "src/components/PhotoMarker.tsx": {
+    "control": 5
+  },
+  "src/components/PlatePhotos.tsx": {
+    "control": 5
+  },
+  "src/components/RebakeBanner.tsx": {
+    "control": 1
+  },
+  "src/components/SetupGuide.tsx": {
+    "control": 6
+  },
+  "src/components/StorageNotice.tsx": {
+    "control": 1
+  },
+  "src/components/SwatchCalibration.tsx": {
+    "control": 12
+  },
+  "src/components/TopsEightPanel.tsx": {
+    "control": 3,
+    "look": 1
+  },
+  "src/components/V3PhotoMarker.tsx": {
+    "control": 16,
+    "look": 2
+  },
+  "src/index.css": {
+    "look": 1
+  },
+  "src/styles/empty.css": {
+    "look": 1
+  },
+  "src/styles/frame.css": {
+    "look": 12
+  },
+  "src/styles/workspace.css": {
+    "look": 11
+  }
+}

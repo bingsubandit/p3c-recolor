@@ -1,0 +1,738 @@
+// The job-1 scorer (stage 2 step S10, after the photos): turns the photos of the printed evaluation plate and the
+// frozen predictions into `errors[arm][recipe][set][seed]` (mean dE00 per recipe, per capture set, per calibration seed,
+// per arm), the input of `scripts/job1_analysis.ts analyse`.
+//
+// Pre-registration: project/research/s9-amend-lmmap-arm-2026-12-17.md section 3.1 and Amendment 2 (A2.2), and
+// s9-amend-2b-benefit-2026-12-17.md. The error of a calibration c on recipe r is "the dE00 between calibration c's frozen
+// prediction for r and the job-1 measurement, by the frozen scoring (1A M0-M5, D1-D6, targets-v2)" (section 3.1). That is
+// exactly the production scorecard, reused unchanged and not re-implemented here:
+//   - the photos are read by the card pipeline the app uses (`intakePhoto`: decode, `detectInPhoto`, `measureCard` with its
+//     guards G1-G6, per-nub K/W normalisation), one piece per card (A, B) built from the plan embedded in the printed 3MF;
+//   - the photos of a card are combined into targets-v2 (`buildTargetsV2`: the frozen centre rule, between-photo term);
+//   - each frozen prediction (the cell and the prediction's own K and W strips, `refK`, `refW`) is mapped into the
+//     reference-relative space and compared on the D1 primary convention (bW* 0.85, bK* 0.02) by `scoreArm`; the D1
+//     published-reference convention is carried along as a sensitivity.
+// Primary recipes: the 24 seeded unseen ones (indices 0-23). The 28 (24 + the 4 repeats) are the sensitivity and B's set.
+// The 4 optimizer-slot recipes (indices 28-31) are scored separately, descriptively (target-to-print error; section 5.2).
+//
+// What it refuses (it writes nothing then): a freeze whose manifest or any file hash does not verify; a rehearsal
+// manifest (unless `allowRehearsal`); a plate record that does not belong to the freeze's recipes-v2 or whose stop rule
+// failed; a photo it cannot attribute to card A or B; any cell of the 32 that no accepted photo reads ("a failed capture
+// means reshoot": nothing is substituted, nothing is dropped). The scoring is done once: the result file is written with
+// flag 'wx' and a run refuses when it exists; `runJob1Score` also requires the scorer, the freeze and the plate files to
+// be committed and unmodified. Node only. It writes errors and decisions, no colour value.
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { rebuildCardPlan, type CardPlan } from '../calibration/card';
+import { BUILTIN_SET } from '../filaments';
+import { type RGB } from '../color';
+import { ARMS, type Arm } from './job1Analysis';
+import { JOB1_FIT_SEEDS, JOB1_SEARCHES } from './calibratedArm';
+import { recipeIndexOf } from './evalPlate';
+import {
+  decodeDngPhoto,
+  intakePhoto,
+  type Decoder,
+  type IntakePiece,
+  type PhotoReading,
+} from './intake';
+import { sideOfReading, sidePlan } from './job1Side';
+import { memoryCache, sha256Hex } from './registrationCache';
+import type { Region } from './registry';
+import {
+  PREDICTIONS_SCHEMA,
+  scoreArm,
+  type PieceInput,
+  type PredictionSet,
+  type Purpose,
+} from './score';
+import { strataContextFor } from './arms';
+import { buildTargetsV2, type BuiltTargetsV2 } from './targetsV2';
+import { canonicalJson } from './targets';
+
+export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
+/** The scorer's own source files: a run requires them committed and unmodified (the void rule). */
+export const SCORER_FILES = [
+  'app/src/lib/benchmark/job1Score.ts',
+  'app/src/lib/benchmark/job1Side.ts',
+  'app/src/lib/calibration/cardSide.ts',
+  'app/sims/job1_score.sim.ts',
+];
+const N_FIXED = 28;
+const N_SEEDED = 24;
+
+// ---- the frozen inputs, verified --------------------------------------------------------------------------------------
+
+interface FreezeManifest {
+  schema: string;
+  rehearsal?: boolean;
+  recipesV2: { file: string; sha256: string };
+  captureSets: { id: string }[];
+  calibrations: {
+    arm: string;
+    set: string;
+    seed: number;
+    status: string;
+    file: string;
+    sha256: string;
+  }[];
+  references: { arm: string; file: string; sha256: string }[];
+  R: Record<Arm, number>;
+  darkRecipesPrimary24: number[];
+  darkRecipesOf28Sensitivity: number[];
+  darkSlotRecipes: number[];
+}
+interface RecipesV2 {
+  unseen: { c: number[]; r: number[] }[];
+  repeats: { c: number[]; r: number[] }[];
+  slots: { c: number[] | null; r: number[] | null; target: string }[];
+}
+interface FrozenPrediction {
+  keys: string[];
+  lin: RGB[];
+  refK: RGB;
+  refW: RGB;
+  arm: string;
+  recipesV2Sha256: string;
+}
+export interface VerifiedFreeze {
+  manifest: FreezeManifest;
+  manifestSha256: string;
+  recipesV2: RecipesV2;
+  recipesV2Sha256: string;
+  /** every frozen prediction file, parsed, by file name */
+  predictions: Map<string, FrozenPrediction>;
+}
+
+/** Reads and verifies every hash of a freeze folder. Throws on the first mismatch; nothing is repaired. */
+export function verifyFreeze(
+  read: (file: string) => string,
+  opts: { allowRehearsal?: boolean } = {},
+): VerifiedFreeze {
+  const manifestText = read('manifest.json');
+  const manifestSha256 = sha256Hex(manifestText);
+  const line = read('manifest.sha256').trim();
+  if (line !== `${manifestSha256}  manifest.json`)
+    throw new Error(
+      `manifest.json hashes to ${manifestSha256}, manifest.sha256 says "${line}": not scoring`,
+    );
+  const manifest = JSON.parse(manifestText) as FreezeManifest;
+  if (manifest.schema !== 'job1-freeze-manifest-v2')
+    throw new Error(`freeze manifest schema ${manifest.schema} is not v2`);
+  if (manifest.rehearsal && !opts.allowRehearsal)
+    throw new Error(
+      'the freeze is a REHEARSAL (smoke calibrations); the real scorer refuses it',
+    );
+  const recipesText = read(manifest.recipesV2.file);
+  if (sha256Hex(recipesText) !== manifest.recipesV2.sha256)
+    throw new Error('recipes-v2.json differs from the manifest hash');
+  const predictions = new Map<string, FrozenPrediction>();
+  for (const f of [...manifest.calibrations, ...manifest.references]) {
+    const text = read(f.file);
+    if (sha256Hex(text) !== f.sha256)
+      throw new Error(`${f.file}: hash differs from the manifest`);
+    const p = JSON.parse(text) as FrozenPrediction;
+    if (p.recipesV2Sha256 !== manifest.recipesV2.sha256)
+      throw new Error(`${f.file}: made for another recipes-v2.json`);
+    if (!p.refK || !p.refW)
+      throw new Error(
+        `${f.file}: no refK / refW (the frozen scoring needs the prediction's own K and W strips)`,
+      );
+    predictions.set(f.file, p);
+  }
+  const n = manifest.calibrations.length;
+  if (
+    n !==
+    JOB1_SEARCHES.length * manifest.captureSets.length * JOB1_FIT_SEEDS.length
+  )
+    throw new Error(`${n} calibrations in the manifest, expected a full grid`);
+  return {
+    manifest,
+    manifestSha256,
+    recipesV2: JSON.parse(recipesText) as RecipesV2,
+    recipesV2Sha256: manifest.recipesV2.sha256,
+    predictions,
+  };
+}
+
+// ---- the plate record (eval2b_final_plate.sim.ts) ---------------------------------------------------------------------
+
+export interface PlateRecord {
+  schema: string;
+  recipesV2Sha256: string;
+  threeMfSha256: string;
+  cards: { name: 'A' | 'B'; planFile: string; planSha256: string }[];
+  stopRule: { passed: boolean | null; reason: string };
+  check3mf: string;
+}
+export const PLATE_RECORD_SCHEMA = 'job1-final-plate-v1';
+
+export interface ScoreInput {
+  freeze: VerifiedFreeze;
+  plate: PlateRecord;
+  /** plan texts by card name (hash-checked against the plate record) */
+  planTexts: Record<'A' | 'B', string>;
+  photos: {
+    card: 'A' | 'B';
+    name: string;
+    bytes: Uint8Array;
+    /** whether the FRONT mark is visible, noted by a person who has seen no reading; read only when the side check cannot tell */
+    frontMark?: boolean;
+  }[];
+  decode?: Decoder;
+  allowRehearsal?: boolean;
+}
+
+/** The card of a photo from its file name: `A_...` or `B_...` (case-insensitive prefix). */
+export function cardOfName(name: string): 'A' | 'B' {
+  const m = /^([AB])[_-]/i.exec(name);
+  if (!m)
+    throw new Error(
+      `photo ${name}: not named A_<n>.dng or B_<n>.dng, so it cannot be attributed to a card`,
+    );
+  return m[1].toUpperCase() as 'A' | 'B';
+}
+
+export const CARD_SHEET_FILE = 'sheet.csv';
+
+/**
+ * The card of each photo from a sheet (the S7 intake's format, protocol.md "Or a sheet", with the card in place of
+ * session and condition): one line per photo, `file,card` (card A or B), an optional header line `file,card`, blank and
+ * `#` lines skipped. The phone's own file names stay as they are.
+ */
+export function parseCardSheet(csv: string): Map<string, 'A' | 'B'> {
+  const out = new Map<string, 'A' | 'B'>();
+  csv.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const [file, c] = t.split(',').map((x) => x.trim());
+    if (i === 0 && /^file$/i.test(file)) return;
+    const card = c?.toUpperCase();
+    if (!file || (card !== 'A' && card !== 'B'))
+      throw new Error(`sheet line ${i + 1}: expected file,card (A or B)`);
+    if (out.has(file))
+      throw new Error(`sheet line ${i + 1}: ${file} is listed twice`);
+    out.set(file, card);
+  });
+  return out;
+}
+
+/**
+ * The notes of the sheet's optional third column: is the FRONT mark visible in the photo (yes or no; empty: not noted).
+ * The person who notes it has seen no reading (preregistration Amendment 4).
+ */
+export function parseMarkNotes(csv: string): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  csv.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const [file, , mark] = t.split(',').map((x) => x.trim());
+    if (!mark || (i === 0 && /^file$/i.test(file))) return;
+    if (!/^(yes|no)$/i.test(mark))
+      throw new Error(`sheet line ${i + 1}: the third column is yes or no`);
+    out.set(file, mark.toLowerCase() === 'yes');
+  });
+  return out;
+}
+
+const cellId = (i: number) => `cell${i + 1}`;
+
+function pieceOf(
+  name: 'A' | 'B',
+  plan: CardPlan,
+  planSha256: string,
+): IntakePiece {
+  const regions: Region[] = plan.nubs.slice(0, plan.cells).map((n) => ({
+    regionId: cellId(n.index),
+    kind: 'cell',
+    surface: 'wall',
+    angleDeg: 90,
+    recipeIntended: {
+      comps: [...n.recipe.slots],
+      ratios: [...n.recipe.ratios],
+    },
+    recipeSliced: null,
+    slicedSource: null,
+    assignedRefs: null,
+    // a fresh print scored once: a confirmation set (the role only labels; every cell counts in the score)
+    eligibility: { estimate: 'confirmation', calibrated: 'confirmation' },
+  }));
+  return {
+    pieceId: `eval2b-job1-${name}`,
+    design: { file: `plan_${name}.json`, sha256: planSha256 },
+    regions,
+  };
+}
+
+export interface JobScore {
+  schema: string;
+  /** errors[arm][recipe 0..27][set][seed]: the calibrated arms' mean-ready dE00, D1 primary convention */
+  errors: Record<Arm, number[][][]>;
+  errorsSensitivity: Record<Arm, number[][][]>;
+  estimate: number[];
+  estimateSensitivity: number[];
+  /**
+   * the optimizer-slot recipes (28..31), descriptive, one entry per target in `slotTargets` order (the recipes-v2 slot
+   * order): per arm [slot][set][seed], and the estimate per slot. A blank slot (the list ran out; printed in the base
+   * filament, not measured) is null: it is in no error, no E and no dark slot recipe.
+   */
+  slotErrors: Record<Arm, (number[][] | null)[]>;
+  estimateSlots: (number | null)[];
+  slotTargets: { target: string; blank: boolean; label: string }[];
+  /** the scorecard comparators, estimate-nofloor and estimate-tdreg on the 28 (reported only) */
+  referenceErrors: Record<string, number[]>;
+  sets: string[];
+  seeds: readonly number[];
+  seeded24: number[];
+  dark: number[];
+  darkOf28Sensitivity: number[];
+  darkSlotRecipes: number[];
+  R: Record<Arm, number>;
+  cards: Record<
+    string,
+    {
+      planId: string;
+      targetsSha256: string;
+      maskSha256: string;
+      photos: {
+        name: string;
+        sha256: string;
+        status: string;
+        reasons: string[];
+      }[];
+      disagree: string[];
+      rejected: { photo: string; regionId: string | null; reason: string }[];
+    }
+  >;
+  /** the recipe index of every cell, per card, 1-based cell number */
+  cellRecipe: Record<string, number[]>;
+}
+
+/** Reads the photos, builds targets-v2 per card and scores every frozen prediction. Pure apart from the decode. */
+export function scoreJob1(input: ScoreInput): JobScore {
+  const { freeze, plate } = input;
+  if (plate.schema !== PLATE_RECORD_SCHEMA)
+    throw new Error(`plate record schema ${plate.schema}`);
+  if (plate.recipesV2Sha256 !== freeze.recipesV2Sha256)
+    throw new Error(
+      'the plate was built from another recipes-v2.json than the freeze: not scoring',
+    );
+  if (plate.stopRule.passed !== true)
+    throw new Error(
+      `the plate's stop rule did not pass (${plate.stopRule.reason}): it was not to be printed`,
+    );
+  if (plate.check3mf !== 'OK') throw new Error('check_3mf did not print OK');
+  const names = ['A', 'B'] as const;
+  const plans = {} as Record<'A' | 'B', CardPlan>;
+  const pieces = {} as Record<'A' | 'B', IntakePiece>;
+  const cellRecipe = {} as Record<'A' | 'B', number[]>;
+  for (const n of names) {
+    const rec = plate.cards.find((c) => c.name === n);
+    if (!rec) throw new Error(`plate record has no card ${n}`);
+    const text = input.planTexts[n];
+    if (sha256Hex(text) !== rec.planSha256)
+      throw new Error(`plan of card ${n} differs from the plate record`);
+    plans[n] = rebuildCardPlan(text);
+    pieces[n] = pieceOf(n, plans[n], rec.planSha256);
+    const k = plans[n].nubs.find((x) => x.kind === 'black');
+    const w = plans[n].nubs.find((x) => x.kind === 'white');
+    if (k?.recipe.slots.join() !== '4' || w?.recipe.slots.join() !== '5')
+      throw new Error(
+        `card ${n}: its K and W strips are not slot 4 and slot 5 (the freeze predicts those)`,
+      );
+    cellRecipe[n] = plans[n].nubs
+      .slice(0, plans[n].cells)
+      .map((c) =>
+        recipeIndexOf(freeze.recipesV2, {
+          slots: c.recipe.slots,
+          ratios: c.recipe.ratios,
+        }),
+      );
+  }
+  const nRecipes =
+    N_FIXED + freeze.recipesV2.slots.filter((s) => s.c && s.r).length;
+  const covered = [...cellRecipe.A, ...cellRecipe.B].sort((a, b) => a - b);
+  if (covered.length !== nRecipes || covered.some((v, i) => v !== i))
+    throw new Error(
+      `the 32 cells do not hold each of the ${nRecipes} recipes of recipes-v2 once`,
+    );
+
+  // 1. photos -> readings -> targets-v2 per card
+  const decode = input.decode ?? decodeDngPhoto;
+  const cache = memoryCache();
+  const readings: Record<'A' | 'B', PhotoReading[]> = { A: [], B: [] };
+  for (const p of input.photos) {
+    readings[p.card].push(
+      intakePhoto(
+        pieces[p.card],
+        { name: p.name, storedSha256: sha256Hex(p.bytes) },
+        p.bytes,
+        { plan: plans[p.card], cache, decode },
+      ),
+    );
+  }
+  // the card's other face (preregistration Amendment 4): judged from the estimate only; never flipped, never overruled
+  const estimateRef = freeze.manifest.references.find(
+    (r) => r.arm === 'estimate',
+  );
+  if (!estimateRef) throw new Error('the freeze has no estimate arm');
+  const estimatePrediction = freeze.predictions.get(estimateRef.file)!;
+  const sides = {} as Record<'A' | 'B', PhotoReading[]>;
+  for (const n of names) {
+    const expected = sidePlan(plans[n], cellRecipe[n], estimatePrediction);
+    const given = input.photos.filter((p) => p.card === n);
+    sides[n] = readings[n].map((r, k) => {
+      if (r.status !== 'accepted') return r;
+      const { side } = sideOfReading(r, expected);
+      if (side === 'front') return r;
+      const mark = given[k].frontMark;
+      if (side === 'unknown' && mark === undefined)
+        throw new Error(
+          `photo ${given[k].name}: the side check cannot tell; note in sheet.csv (third column, yes or no) whether the FRONT mark is visible, by a person who has seen no reading`,
+        );
+      if (side === 'unknown' && mark) return r;
+      return {
+        ...r,
+        status: 'refused',
+        reasons: [
+          side === 'back'
+            ? 'the back of the card (side check): retake, never flipped'
+            : 'the side check cannot tell and no FRONT mark is visible: retake',
+        ],
+        cells: [],
+        unreadable: [],
+      };
+    });
+  }
+
+  const built = {} as Record<'A' | 'B', BuiltTargetsV2>;
+  for (const n of names) {
+    if (!sides[n].length)
+      throw new Error(`card ${n}: no photo; nothing is scored`);
+    built[n] = buildTargetsV2(pieces[n], sides[n]);
+    const missing = built[n].targets.regions
+      .filter((r) => !r.combined)
+      .map((r) => r.regionId);
+    if (missing.length)
+      throw new Error(
+        `card ${n}: ${missing.length} cell(s) unreadable in every accepted photo (${missing.join(', ')}): reshoot, nothing is substituted`,
+      );
+  }
+
+  // 2. every frozen prediction against the targets, by the production scorer
+  const strata = strataContextFor(BUILTIN_SET, 0.2);
+  const pieceInputs = (pred: FrozenPrediction, arm: string): PieceInput[] =>
+    names.map((n) => {
+      const header = {
+        arm,
+        label: arm,
+        family: 'calibrated' as const,
+        pieceId: pieces[n].pieceId,
+        route: 'frozen job-1 prediction (job1Freeze)',
+        photons: null,
+        workers: null,
+        seed: null,
+        tableVersion: null,
+        executedOn: 'frozen file',
+        notes: [],
+      };
+      const set: PredictionSet = {
+        schema: PREDICTIONS_SCHEMA,
+        header,
+        regions: plans[n].nubs.slice(0, plans[n].cells).map((c) => ({
+          regionId: cellId(c.index),
+          cell: pred.lin[cellRecipe[n][c.index]],
+          refK: pred.refK,
+          refW: pred.refW,
+        })),
+      };
+      return {
+        piece: {
+          pieceId: pieces[n].pieceId,
+          regions: pieces[n].regions ?? null,
+        },
+        targets: built[n].targets as unknown as PieceInput['targets'],
+        mask: built[n].mask,
+        predictions: set,
+        strata,
+      };
+    });
+  /** the error of each recipe (index into recipes-v2), primary and sensitivity convention */
+  const errorsOf = (pred: FrozenPrediction, arm: string, purpose: Purpose) => {
+    const s = scoreArm(pieceInputs(pred, arm), purpose);
+    const out = {
+      primary: new Array<number>(nRecipes).fill(NaN),
+      sensitivity: new Array<number>(nRecipes).fill(NaN),
+    };
+    for (const [key, conv] of [
+      ['primary', s.conventions.primary],
+      ['sensitivity', s.conventions.sensitivity],
+    ] as const)
+      for (const row of conv.rows) {
+        const n = row.pieceId.endsWith('-A') ? 'A' : 'B';
+        const idx =
+          cellRecipe[n][Number(/^cell(\d+)$/.exec(row.regionId)![1]) - 1];
+        out[key][idx] = row.dE00;
+      }
+    for (const key of ['primary', 'sensitivity'] as const)
+      if (out[key].some((v) => !Number.isFinite(v)))
+        throw new Error(
+          `${arm}: a recipe has no error on the ${key} convention (degenerate references or an excluded cell)`,
+        );
+    return out;
+  };
+
+  const sets = freeze.manifest.captureSets.map((s) => s.id);
+  const empty = () =>
+    ({ coord: [], lmeb: [], lmmap: [] }) as unknown as Record<
+      Arm,
+      number[][][]
+    >;
+  const errors = empty();
+  const errorsSensitivity = empty();
+  const slotErrors = {
+    coord: [],
+    lmeb: [],
+    lmmap: [],
+  } as unknown as JobScore['slotErrors'];
+  // recipe index of each recipes-v2 slot (null for a blank); filled slots follow the 28 in slot order
+  let nextIdx = N_FIXED;
+  const slotIdx = freeze.recipesV2.slots.map((s) =>
+    s.c && s.r ? nextIdx++ : null,
+  );
+  const slotTargets = freeze.recipesV2.slots.map((s) => ({
+    target: s.target,
+    blank: !(s.c && s.r),
+    label: s.c && s.r ? s.target : `${s.target}: blank, not measured`,
+  }));
+  for (const a of ARMS) {
+    for (let r = 0; r < N_FIXED; r++) {
+      errors[a][r] = sets.map(() => []);
+      errorsSensitivity[a][r] = sets.map(() => []);
+    }
+    slotErrors[a] = slotIdx.map((i) =>
+      i === null ? null : sets.map(() => []),
+    ) as (number[][] | null)[];
+  }
+  for (const c of freeze.manifest.calibrations) {
+    const a = c.arm.replace(/^cal-/, '') as Arm;
+    const si = sets.indexOf(c.set);
+    const zi = JOB1_FIT_SEEDS.indexOf(c.seed);
+    if (si < 0 || zi < 0)
+      throw new Error(`calibration ${c.file}: unknown set or seed`);
+    const e = errorsOf(freeze.predictions.get(c.file)!, c.arm, 'calibrated');
+    for (let r = 0; r < N_FIXED; r++) {
+      errors[a][r][si][zi] = e.primary[r];
+      errorsSensitivity[a][r][si][zi] = e.sensitivity[r];
+    }
+    slotIdx.forEach((idx, j) => {
+      if (idx !== null)
+        (slotErrors[a][j] as number[][])[si][zi] = e.primary[idx];
+    });
+  }
+  const referenceErrors: Record<string, number[]> = {};
+  let estimate: number[] = [];
+  let estimateSensitivity: number[] = [];
+  let estimateSlots: (number | null)[] = [];
+  for (const ref of freeze.manifest.references) {
+    const e = errorsOf(freeze.predictions.get(ref.file)!, ref.arm, 'estimate');
+    referenceErrors[ref.arm] = e.primary.slice(0, N_FIXED);
+    if (ref.arm === 'estimate') {
+      estimate = e.primary.slice(0, N_FIXED);
+      estimateSensitivity = e.sensitivity.slice(0, N_FIXED);
+      estimateSlots = slotIdx.map((idx) =>
+        idx === null ? null : e.primary[idx],
+      );
+    }
+  }
+  if (!estimate.length) throw new Error('the freeze has no estimate arm');
+
+  const cards: JobScore['cards'] = {};
+  for (const n of names)
+    cards[n] = {
+      planId: plans[n].planId,
+      targetsSha256: built[n].targetsSha256,
+      maskSha256: built[n].maskSha256,
+      photos: sides[n].map((r) => ({
+        name: r.photo,
+        sha256: r.storedSha256,
+        status: r.status,
+        reasons: r.reasons,
+      })),
+      disagree: built[n].targets.regions
+        .filter((r) => r.status === 'disagree')
+        .map((r) => r.regionId),
+      rejected: built[n].targets.rejected,
+    };
+  return {
+    schema: JOB1_SCORE_SCHEMA,
+    errors,
+    errorsSensitivity,
+    estimate,
+    estimateSensitivity,
+    slotErrors,
+    estimateSlots,
+    slotTargets,
+    referenceErrors,
+    sets,
+    seeds: JOB1_FIT_SEEDS,
+    seeded24: Array.from({ length: N_SEEDED }, (_, i) => i),
+    dark: freeze.manifest.darkRecipesPrimary24,
+    darkOf28Sensitivity: freeze.manifest.darkRecipesOf28Sensitivity,
+    darkSlotRecipes: freeze.manifest.darkSlotRecipes,
+    R: freeze.manifest.R,
+    cards,
+    cellRecipe,
+  };
+}
+
+/** The `analyse` input of scripts/job1_analysis.ts from a score: the primary (dark of the 24) and the 28-dark sensitivity. */
+export function analyseInputs(s: JobScore) {
+  const base = {
+    errors: s.errors,
+    estimate: s.estimate,
+    seeded24: s.seeded24,
+    frozen: { R: s.R },
+  };
+  return {
+    primary: { ...base, dark: s.dark },
+    dark28Sensitivity: { ...base, dark: s.darkOf28Sensitivity },
+  };
+}
+
+// ---- the guarded, once-only run -----------------------------------------------------------------------------------------
+
+export interface RunScoreOptions {
+  /** the freeze folder (manifest.json, manifest.sha256, recipes-v2.json, freeze-*.json) */
+  freezeDir: string;
+  /** the plate folder: plate.json and plan_A.json, plan_B.json (eval2b_final_plate.sim.ts) */
+  plateDir: string;
+  /** the photo folder: A_*.dng and B_*.dng */
+  photoDir: string;
+  decode?: Decoder;
+  extensions?: readonly string[];
+  /** the repository root: the scorer, the freeze and the plate files must be committed and unmodified there. REQUIRED for a real run. */
+  repoRoot: string | null;
+  allowRehearsal?: boolean;
+}
+
+export interface RunScoreResult {
+  resultFile: string;
+  resultSha256: string;
+  analyseInputFile: string;
+  analyseInputDark28File: string;
+}
+
+/** The fixed result folder of a freeze: next to it, so a second run with another output path still finds it. */
+export const resultDirOf = (freezeDir: string) =>
+  join(dirname(resolve(freezeDir)), 'score');
+
+function gitCommittedAndClean(root: string, files: string[]) {
+  const git = (...a: string[]) =>
+    execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+  for (const f of files) {
+    if (!git('ls-files', '--', f))
+      throw new Error(`${f} is not committed: commit it first (the void rule)`);
+  }
+  const dirty = git('status', '--porcelain', '--', ...files);
+  if (dirty) throw new Error(`modified since the commit:\n${dirty}`);
+}
+
+export function runJob1Score(o: RunScoreOptions): RunScoreResult {
+  const outDir = resultDirOf(o.freezeDir);
+  const resultFile = join(outDir, 'job1_score.json');
+  // once: before anything is read or computed
+  if (existsSync(resultFile))
+    throw new Error(
+      `${resultFile} exists: the scoring is done once (no overwrite)`,
+    );
+  const read =
+    (dir: string) =>
+    (f: string) =>
+      readFileSync(join(dir, f), 'utf8');
+  const freeze = verifyFreeze(read(o.freezeDir), {
+    allowRehearsal: o.allowRehearsal,
+  });
+  if (o.repoRoot) {
+    const rel = (p: string) => {
+      const r = resolve(p).replace(`${resolve(o.repoRoot!)}/`, '');
+      if (r.startsWith('/') || r.startsWith('..'))
+        throw new Error(`${p} is outside the repository: cannot be committed`);
+      return r;
+    };
+    gitCommittedAndClean(o.repoRoot, [
+      ...SCORER_FILES,
+      rel(o.freezeDir),
+      rel(o.plateDir),
+    ]);
+  } else if (!o.allowRehearsal)
+    throw new Error('a real scoring needs repoRoot (committed-file check)');
+  const plate = JSON.parse(read(o.plateDir)('plate.json')) as PlateRecord;
+  const planTexts = {
+    A: read(o.plateDir)(plate.cards.find((c) => c.name === 'A')!.planFile),
+    B: read(o.plateDir)(plate.cards.find((c) => c.name === 'B')!.planFile),
+  };
+  const sheetPath = join(o.photoDir, CARD_SHEET_FILE);
+  const sheet = existsSync(sheetPath)
+    ? parseCardSheet(readFileSync(sheetPath, 'utf8'))
+    : null;
+  const exts = o.extensions ?? ['.dng'];
+  const files = readdirSync(o.photoDir)
+    .filter((f) => exts.includes(f.slice(f.lastIndexOf('.')).toLowerCase()))
+    .sort();
+  if (!files.length)
+    throw new Error(`no ${exts.join('/')} photo in ${o.photoDir}`);
+  if (sheet) {
+    const missing = [...sheet.keys()].filter((f) => !files.includes(f));
+    if (missing.length)
+      throw new Error(
+        `${CARD_SHEET_FILE} lists files that are not in the folder: ${missing.join(', ')}`,
+      );
+  }
+  const marks = sheet
+    ? parseMarkNotes(readFileSync(sheetPath, 'utf8'))
+    : new Map<string, boolean>();
+  const photos = files.map((name) => ({
+    frontMark: marks.get(name),
+    card: sheet?.get(name) ?? cardOfName(name),
+    name,
+    bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),
+  }));
+  const score = scoreJob1({
+    freeze,
+    plate,
+    planTexts,
+    photos,
+    decode: o.decode,
+    allowRehearsal: o.allowRehearsal,
+  });
+  mkdirSync(outDir, { recursive: true });
+  const ins = analyseInputs(score);
+  const text = canonicalJson({
+    ...score,
+    freezeManifestSha256: freeze.manifestSha256,
+    recipesV2Sha256: freeze.recipesV2Sha256,
+    plateSha256: sha256Hex(read(o.plateDir)('plate.json')),
+    rehearsal: !!freeze.manifest.rehearsal,
+  });
+  writeFileSync(resultFile, text, { flag: 'wx' });
+  const a1 = join(outDir, 'analyse_input.json');
+  const a2 = join(outDir, 'analyse_input_dark28.json');
+  writeFileSync(a1, `${JSON.stringify(ins.primary)}\n`, { flag: 'wx' });
+  writeFileSync(a2, `${JSON.stringify(ins.dark28Sensitivity)}\n`, {
+    flag: 'wx',
+  });
+  return {
+    resultFile,
+    resultSha256: sha256Hex(text),
+    analyseInputFile: a1,
+    analyseInputDark28File: a2,
+  };
+}

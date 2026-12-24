@@ -1,0 +1,452 @@
+{
+  "units": [
+    {
+      "unit": "cap M",
+      "n": 6,
+      "median": [0.47865037619270245, 0.06969825399315244, 0.24562342001222265],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 3.1282785517688185
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 3.9689326742058593
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 2.255345599031039
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 5.750563804404926
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 1.1236980760235027
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 1.7059317327286938
+        }
+      ],
+      "maxDE": 5.750563804404926,
+      "medianDE": 2.6918120753999286
+    },
+    {
+      "unit": "cap C",
+      "n": 6,
+      "median": [0.03620472179774897, 0.32986411900283735, 0.6966920474804223],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 3.5542100451876575
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 2.6485066436738856
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 2.8116424059777274
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 4.893015915591278
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 2.434997216191338
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 3.9889938046587075
+        }
+      ],
+      "maxDE": 4.893015915591278,
+      "medianDE": 3.1829262255826922
+    },
+    {
+      "unit": "cap Y30W70",
+      "n": 6,
+      "median": [0.838394101303528, 0.7973577456425605, 0.30899875819596834],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 3.041860767945629
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 0.329098056069265
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 2.389560523135443
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 1.3069730300934392
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 1.989701881275764
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 2.722035051450992
+        }
+      ],
+      "maxDE": 3.041860767945629,
+      "medianDE": 2.1896312022056037
+    },
+    {
+      "unit": "cap M cavity 6",
+      "n": 6,
+      "median": [0.4529818081661623, 0.06359363753447735, 0.22980180894109423],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 6.22025162476638
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 1.9908497098399163
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 0.6212814769493477
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 9.832254937580187
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 0.713246668539318
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 3.137284571458485
+        }
+      ],
+      "maxDE": 9.832254937580187,
+      "medianDE": 2.564067140649201
+    },
+    {
+      "unit": "cap M cavity 18",
+      "n": 6,
+      "median": [0.44651175395020504, 0.03635210627002709, 0.1870686980941072],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 2.2709668848252593
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 4.045640260645921
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 0.4369230989497464
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 2.1258633594717837
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 7.370990112147795
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 3.3553517541826987
+        }
+      ],
+      "maxDE": 7.370990112147795,
+      "medianDE": 2.813159319503979
+    },
+    {
+      "unit": "swap M cap over C",
+      "n": 6,
+      "median": [0.40257170324117775, 0.07489997085981284, 0.26316117448439025],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 2.9402000197498435
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 1.8590812304640143
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 1.6422450839352811
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 8.963272527648458
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 8.571765564444288
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 4.1443056562778615
+        }
+      ],
+      "maxDE": 8.963272527648458,
+      "medianDE": 3.5422528380138525
+    },
+    {
+      "unit": "tile M K",
+      "n": 6,
+      "median": [0.2515056961957082, 0.07796607391508328, 0.19821615153004704],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 8.566715729297721
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 5.354489568324916
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 2.144833928912015
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 3.483445781355053
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 4.165190951553283
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 6.548161227762944
+        }
+      ],
+      "maxDE": 8.566715729297721,
+      "medianDE": 4.7598402599391
+    },
+    {
+      "unit": "tile M W",
+      "n": 6,
+      "median": [0.6250830850710485, 0.07020719672419239, 0.2737878800819305],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 7.181488491874676
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 6.850491594695041
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 0.4252857684696194
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 2.3590425991383106
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 0.3643202615789452
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 7.060638546630502
+        }
+      ],
+      "maxDE": 7.181488491874676,
+      "medianDE": 4.604767096916675
+    },
+    {
+      "unit": "tile C K",
+      "n": 6,
+      "median": [0.04206771014827268, 0.17273309614931967, 0.3506724960048546],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 3.244994496172674
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 5.704457251160691
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 2.79535672830299
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 6.6859194280213465
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 4.038082511746759
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 3.404361623003519
+        }
+      ],
+      "maxDE": 6.6859194280213465,
+      "medianDE": 3.7212220673751393
+    },
+    {
+      "unit": "tile C W",
+      "n": 6,
+      "median": [0.028214714917492882, 0.40104228054031965, 0.8241949730550528],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 3.830760610643076
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 4.141663373264546
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 1.4539182571564653
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 4.7619155181969175
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 1.9935000628566342
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 4.474815257919002
+        }
+      ],
+      "maxDE": 4.7619155181969175,
+      "medianDE": 3.9862119919538106
+    },
+    {
+      "unit": "tile Y30W70 K",
+      "n": 6,
+      "median": [0.5915502122704732, 0.6322225056063504, 0.3155411606761944],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 2.3904897753312873
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 0.8860400233254663
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 0.8473467786267581
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 3.2474527796646373
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 2.644142462733735
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 2.0500446239042716
+        }
+      ],
+      "maxDE": 3.2474527796646373,
+      "medianDE": 2.2202671996177794
+    },
+    {
+      "unit": "tile Y30W70 W",
+      "n": 6,
+      "median": [0.8613161915481202, 0.7981120396473373, 0.2640427538332113],
+      "perPhoto": [
+        {
+          "photo": "T1_APC_0047",
+          "dE00": 2.049801692945041
+        },
+        {
+          "photo": "T1_APC_0048",
+          "dE00": 0.816902314194787
+        },
+        {
+          "photo": "T1_APC_0049",
+          "dE00": 0.7594563551158553
+        },
+        {
+          "photo": "T1_APC_0050",
+          "dE00": 1.6792983364671847
+        },
+        {
+          "photo": "T1_APC_0051",
+          "dE00": 3.5087178615880057
+        },
+        {
+          "photo": "T1_APC_0052",
+          "dE00": 1.1190161964997172
+        }
+      ],
+      "maxDE": 3.5087178615880057,
+      "medianDE": 1.399157266483451
+    }
+  ],
+  "photos": [
+    {
+      "photo": "T1_APC_0047",
+      "note": "Portrait photo taken obliquely from one side (oblique-overhead). The cap row with the tall column is the left column, the tall magenta column at the bottom. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 42.2 deg, fit 3.89 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 3.1866365239707464,
+      "maxDE": 8.566715729297721
+    },
+    {
+      "photo": "T1_APC_0048",
+      "note": "Portrait photo taken from above on white paper. The cap row with the tall column is the left column, the tall magenta column at the bottom, so the black blocks are at the top. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 6.3 deg, fit 1.98 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 3.3087196589398724,
+      "maxDE": 6.850491594695041
+    },
+    {
+      "photo": "T1_APC_0049",
+      "note": "Landscape photo, low oblique view from the front: the cap row with the tall column is the front row (near the camera), the tall column at the right, black blocks at the left. Tops are seen at a grazing angle. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 49.6 deg, fit 4.17 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 1.5480816705458733,
+      "maxDE": 2.8116424059777274
+    },
+    {
+      "photo": "T1_APC_0050",
+      "note": "Landscape photo from above, slightly tilted, on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 14.3 deg, fit 2.49 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 4.122680649775985,
+      "maxDE": 9.832254937580187
+    },
+    {
+      "photo": "T1_APC_0051",
+      "note": "Landscape photo from above on white paper. The cap row with the tall column is the lower row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 0.4 deg, fit 3.30 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 2.539569839462536,
+      "maxDE": 8.571765564444288
+    },
+    {
+      "photo": "T1_APC_0052",
+      "note": "Landscape photo, oblique view from the front above the table: the cap row with the tall column is the front row, the tall column at the right, black blocks at the left. The photo may be rotated: go by the colours and the rows, not by the position on screen. (tilt 46.7 deg, fit 3.96 px)",
+      "nUnits": 12,
+      "excluded": 0,
+      "medianDE": 3.379856688593109,
+      "maxDE": 7.060638546630502
+    }
+  ],
+  "medianOfMax": 6.218241616213136,
+  "medianOfMedian": 2.998042772543336
+}

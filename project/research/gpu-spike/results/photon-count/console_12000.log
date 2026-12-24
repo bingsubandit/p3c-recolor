@@ -1,0 +1,26 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/p3c-recolor/p3c-recolor/app[39m
+
+[90mstdout[2m | sims/photon_count_fit.sim.ts[2m > [22m[2mphoton count 12000
+[22m[39mPHOTONS=12000 SEEDS=3: 128 observations, 120 held-out predictions (40 recipes off the plate x 90/30/top), 1891 off-plate grid recipes
+
+[90mstdout[2m | sims/photon_count_fit.sim.ts[2m > [22m[2mphoton count 12000
+[22m[39mseed 0: 737 s, 8 iterations, cost 33.4, held-out dE00 vs truth median 0.81 p90 1.72
+
+[90mstdout[2m | sims/photon_count_fit.sim.ts[2m > [22m[2mphoton count 12000
+[22m[39mseed 1: 685 s, 8 iterations, cost 29.6, held-out dE00 vs truth median 1.74 p90 3.95
+
+[90mstdout[2m | sims/photon_count_fit.sim.ts[2m > [22m[2mphoton count 12000
+[22m[39mseed 2: 320 s, 5 iterations, cost 40.1, held-out dE00 vs truth median 2.33 p90 5.08
+held-out dE00 vs truth: median per seed 0.81 / 1.74 / 2.33; sd of the median between seeds 0.765
+seed-to-seed dE00 between fitted held-out predictions: median 1.75, p90 4.28, max 4.79
+fit parameters (76): relative sd between seeds median 0.0035, p90 1.1847, max 11.2146
+
+ [32m✓[39m sims/photon_count_fit.sim.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2214526[2mms[22m[39m
+   [33m[2m✓[22m[39m photon count 12000[33m 2214524[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 02:11:52
+[2m   Duration [22m 2215.30s[2m (tests 100%)[22m
+

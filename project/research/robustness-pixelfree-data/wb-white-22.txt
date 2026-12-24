@@ -1,0 +1,6 @@
+wb | -10 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [720s]
+wb | -5 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [1080s]
+wb | -1 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [1441s]
+wb | 1 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [1808s]
+wb | 5 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [2176s]
+wb | 10 deg | norm white | seed 22 | input dE00 med 0.00 p90 0.00 | pred dE00 wall med 0.00 p90 0.00 top med 0.00 p90 0.00 | max|dlogMut| 0.00 max|dAlb| 0.000 [2544s]

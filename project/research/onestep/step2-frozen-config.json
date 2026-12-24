@@ -1,0 +1,52 @@
+{
+  "version": 2,
+  "revision": "Dec 13 2026, after seeing seed A results: the owner chose hpminde-cam16-hull over the pre-declared order pick sclip-hull (hue preference; ramp gap 0.165). First freeze configSha256 ceb205c3edcaede20771b50e13ae926386cdbf2aa46348613d0b58d1e77c1ce4.",
+  "frozenOn": "seed set A only; seed set B has not been scored or looked at",
+  "note": "project/research/onestep/step2-seedA.md",
+  "pi": {
+    "name": "hpminde-cam16-hull",
+    "space": "cam16ucs",
+    "method": "hpminde",
+    "boundary": "hull",
+    "smgbdK": 8,
+    "boundaryPoints": "effLab90 predictions of the feasible recipes of the shipped table (candidateRecipes())",
+    "neutralRule": "zero chroma in the space: along the lightness axis, clamped to the gamut axis interval",
+    "focalPoint": "SCLIP focal point and SMGBD centre: axis point at the mean lightness of the predictions",
+    "selectionOrder": [
+      "ramp continuity (class 4, largest ΔE00 jump of Π(t)): best 1.316; remaining sclip-hull",
+      "mean ΔE00 to the original over all classes (mean over N = 4, 8, 16, 24 of the class means): best 8.849; remaining sclip-hull",
+      "class 2 chroma-weighted CAM16 hue error (degrees, mean over N): best 8.406; remaining sclip-hull"
+    ]
+  },
+  "solver": {
+    "clients": "unique model colours with area weights, after Π",
+    "facilities": "feasible recipes of the shipped table, predicted at walls (effLab90)",
+    "distance": "ΔE00(Π(t), predicted print colour)",
+    "alwaysOpenFree": "pure filaments (single-slot recipes)",
+    "greedy": "lazy greedy (Minoux)",
+    "swaps": "FasterPAM-style eager swaps from the greedy prefix of size N",
+    "lambda": 0,
+    "lambdaNote": "the per-component cost is opt-in (slider); no pre-declared criterion chooses a value",
+    "N": [4, 8, 16, 24],
+    "variants": [
+      "free (N counts free mixed recipes; primary)",
+      "all (N counts every palette entry)"
+    ],
+    "rowTarget": "weighted ΔE00 medoid of the original member colours"
+  },
+  "metrics": "area-weighted mean and P95 ΔE00 to the original t, split into mapping ΔE00(t, Π(t)) and quantisation ΔE00(Π(t), print); ΔH'00; chroma-weighted CAM16 hue error; ramp continuity; online lower-bound gap",
+  "sets": {
+    "A": "744aa3b9fbb2a8c3cb61f5140397ae65cdcde902bde56ed23a9f71baacf972e8",
+    "B": "e6b157544c918058b3c45204775eaf553f6622014a14e6889a0ffc83c2b6c68e",
+    "generatorVersion": 2
+  },
+  "tableSha256": "3ac1e9acd9191efe468faeb769f936cca1c7484c83a23830a9b44ae2130bac11",
+  "codeSha256": {
+    "src/lib/gamut.ts": "8fa561e3673945945ec3e7857b4cb1f725e983b700e1150cc9a17ae18b30fda3",
+    "src/lib/onestep/pmedian.ts": "f2bc0aa9aede099d25e3470e4ad5ca670769ddab3a50d5de688ff1ecdde79cd4",
+    "src/lib/onestep/medoid.ts": "36a16f69543cc2007caed8d2f8f655923efe320694bd467741d277938806ac68",
+    "src/lib/onestep/metrics.ts": "2a289db38bc691a12a68a0709e818b44f1f4aa0c47affa2c5668addcbb333b11"
+  },
+  "seedATablesSha256": "7f1fd1605988e489f76b843c959866b421dd88f137299fe765b3edb835e3648d",
+  "configSha256": "15399ac500d5a5c2925c7b797f048baa1f7a22158ef62d61a74825680e39776b"
+}

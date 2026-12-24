@@ -1,0 +1,153 @@
+// One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
+// record in the filament library, apply. The dialog only shows its progress and its outcome.
+import * as Sets from '../sets';
+import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
+import { printerKey } from '../printers';
+import type { CardPlan } from './card';
+import type { CardCoverage } from './cardCoverage';
+import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
+import type { DroppedReading } from './combine';
+import { fitAndBake, type FitSummary } from './fit';
+import { calibrationInputs, cleanStartModel } from './inputs';
+import type { MeasuredNub } from './measure';
+import { buildObservations } from './observations';
+import { draftReadings } from './readings';
+import {
+  applyCalibration,
+  currentCalibration,
+  currentModel,
+  currentTable,
+} from './store';
+
+export type CalibrationStage = 'coverage' | 'fit' | 'bake';
+
+export interface CalibrationInput {
+  /** the plan of the card that was photographed */
+  plan: CardPlan;
+  measured: readonly MeasuredNub[];
+  /** nub indices whose readings may be used (cardCells.acceptedSet) */
+  accepted: ReadonlySet<number>;
+  /** every photo's own readings and those the combination set aside, kept beside the fit */
+  cardPhotos: {
+    photos: MeasuredNub[][];
+    dropped: readonly DroppedReading[];
+  };
+  /** photons of every Monte Carlo step (`?calphotons`, a code-path test); null: planned from the noise target */
+  photons?: number;
+  workers: number;
+  signal: AbortSignal;
+  /** the stage that runs and how far it is (0..1; coverage reports no fraction) */
+  onProgress?: (stage: CalibrationStage, fraction: number) => void;
+  onCoverage?: (coverage: CardCoverage) => void;
+  /** the fit's agreement numbers, known before the fit is recorded and applied */
+  onSummary?: (summary: FitSummary) => void;
+}
+
+/**
+ * Calibrate the active set. `undetermined`: the accepted cells determine no filament, nothing was changed.
+ * Rejects with an AbortError when `signal` aborts and with `Sets.StaleResultError` when the set or printer changed
+ * during the run; the result belongs to the set and printer the run started in.
+ */
+export async function runCalibration({
+  plan,
+  measured,
+  accepted,
+  cardPhotos,
+  photons,
+  workers,
+  signal,
+  onProgress,
+  onCoverage,
+  onSummary,
+}: CalibrationInput): Promise<'applied' | 'undetermined'> {
+  const ticket = Sets.captureTicket();
+  const fitted = measured.filter((m) => accepted.has(m.index));
+  const obs = buildObservations(plan, fitted);
+  // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
+  // and marked calibrated; the others keep their estimate
+  onProgress?.('coverage', 0);
+  const cov = (
+    await runCoverage(
+      await cleanEstimate(Sets.activeSet(), signal),
+      plan,
+      accepted,
+      ['limited', 'accepted'],
+      signal,
+      { relSe: readingSes(fitted) },
+    )
+  ).accepted!;
+  onCoverage?.(cov);
+  // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
+  const pairs = cov.rule === 's5' ? cov.free : undefined;
+  const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
+  if (!free.length) return 'undetermined';
+  // the clean estimate, not the last fit: a second calibration is path independent
+  const start = await cleanStartModel(currentModel(), Sets.activeSet(), free, {
+    photons,
+    signal,
+  });
+  const fit = calibrationInputs(start, Sets.activeSet()).fitOptions(
+    free,
+    photons,
+    pairs,
+  );
+  const readings = draftReadings({
+    plan,
+    measured: fitted,
+    ...cardPhotos,
+    start,
+    options: fit,
+  });
+  let stage: CalibrationStage = 'fit';
+  const progress = (fraction: number) => onProgress?.(stage, fraction);
+  const res = await fitAndBake(start, obs, currentTable(), {
+    fit,
+    photons: photons ?? CALIBRATED_PHOTONS,
+    engine90: photons ? { photons } : {},
+    workers,
+    signal,
+    onStage: (s) => {
+      stage = s;
+      progress(0);
+    },
+    onFit: progress,
+    onBake: (d, t) => progress(d / t),
+  });
+  onSummary?.(res.summary);
+  // the filaments this fit moved become calibrated in the filament library
+  const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
+    free.includes(f),
+  );
+  const fittedAt = new Date().toISOString();
+  await Sets.recordFit(
+    res.fit.model,
+    moved,
+    undefined,
+    ticket,
+    { fittedAt },
+    readings,
+  );
+  const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
+  const applied = await applyCalibration(
+    {
+      model: res.fit.model,
+      table: res.table,
+      meta: {
+        identity: Sets.setIdentity(),
+        printer: printerKey(Sets.activePrinter()),
+        ...(allDone
+          ? {}
+          : { partial: true, calibratedKeys: Sets.calibratedKeys() }),
+        fittedAt,
+        before: res.summary.before,
+        after: res.summary.after,
+        nObservations: obs.length,
+      },
+      roofWeight: currentCalibration()?.roofWeight,
+    },
+    true,
+    ticket.cal,
+  );
+  if (!applied) throw new Sets.StaleResultError();
+  return 'applied';
+}

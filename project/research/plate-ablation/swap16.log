@@ -1,0 +1,13 @@
+== swap base 164 alt roofF-unitref 22, roofT-unitref 22, top-unitref 22, wall-unitref 22, top-oldref 22, roofT-oldref 22, top-gap13 22
+== GEO new: obs 318 params 71 photos F0,F1,T0,T1,T2; kinds {"mut":15,"alb":15,"ri":1,"gain":15,"offset":15,"sheen":9,"paper":1}
+new plate as built: bench abs med 2.87 rms 2.97 | rel med 1.93 rms 2.06 || design abs rms 3.13 | rel rms 2.09
+roofF refs unit-shaped (old F roof refs): bench abs med 2.39 rms 2.41 | rel med 1.26 rms 1.43 || design abs rms 2.62 | rel rms 1.44
+roofT refs unit-shaped: bench abs med 2.63 rms 2.63 | rel med 1.66 rms 1.77 || design abs rms 2.84 | rel rms 1.80
+roofT refs old style (K-on-paper / W column): bench abs med 2.73 rms 2.70 | rel med 1.30 rms 1.43 || design abs rms 2.82 | rel rms 1.47
+top refs unit-shaped: bench abs med 3.00 rms 3.29 | rel med 2.53 rms 2.63 || design abs rms 3.39 | rel rms 2.59
+top refs old style (K-on-paper / W column): bench abs med 2.83 rms 3.16 | rel med 1.90 rms 2.11 || design abs rms 3.24 | rel rms 2.11
+top cavity gap 13 (old height): bench abs med 2.88 rms 2.95 | rel med 1.78 rms 1.94 || design abs rms 3.09 | rel rms 1.96
+wall refs unit-shaped: bench abs med 2.90 rms 2.87 | rel med 1.80 rms 1.98 || design abs rms 3.05 | rel rms 2.00
+old-style refs: roofF unit, roofT+top old: bench abs med 2.15 rms 2.18 | rel med 1.02 rms 1.04 || design abs rms 2.28 | rel rms 1.02
+unit-shaped refs everywhere (roofF, roofT, top, wall): bench abs med 1.64 rms 1.90 | rel med 1.36 rms 1.27 || design abs rms 2.30 | rel rms 1.22
+unit-shaped roofF, roofT, top (pins kept for wall/skin): bench abs med 1.84 rms 2.01 | rel med 1.32 rms 1.35 || design abs rms 2.32 | rel rms 1.31

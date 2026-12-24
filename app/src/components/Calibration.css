@@ -1,0 +1,243 @@
+.dialog.cal {
+  width: min(900px, 96vw);
+}
+.cal-photo-side h4 {
+  margin: var(--s-4) 0 var(--s-2);
+}
+.card-status .quality ul {
+  margin: var(--s-2) 0;
+  padding: 0;
+  list-style: none;
+}
+.cal .tabs {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.cal .tabs button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cal canvas {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--border);
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+.cal .bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+  margin: 6px 0;
+}
+.cal .bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.cal select,
+.cal input[type="number"] {
+  font: inherit;
+  font-size: 13px;
+}
+.cal .legend td.num {
+  text-align: right;
+}
+.cal .good {
+  color: var(--ok);
+}
+.cal .bad {
+  color: var(--danger);
+}
+.cal canvas.loupe {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 160px;
+  max-width: 160px;
+  height: 160px;
+  border: 2px solid var(--danger);
+  background: var(--text);
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* photo, photo list, what the app read */
+.cal-photos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: var(--s-5);
+  align-items: start;
+}
+.cal-photo-main .actions {
+  margin-top: var(--s-3);
+}
+.cal .actions .ui-btn,
+.cal .actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.cal-photos.waiting {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cal-photo-side[hidden] {
+  display: none;
+}
+.cal-photo-list .ui-btn {
+  height: auto;
+  padding: var(--s-2);
+  gap: var(--s-3);
+}
+/* one message is usually one or two lines: keep that room, so what follows does not move */
+.card-status {
+  min-height: 2lh;
+}
+.cal .card-status .found {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--ok);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.cal .note.hint {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.cal-photo-list {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.cal-photo-list .thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--r-xs);
+  background: var(--bg);
+  color: var(--text-3);
+}
+.cal-photo-list .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cal-photo-list .meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.cal-photo-list .meta small {
+  color: var(--text-2);
+}
+.cal-photo-list .ok {
+  color: var(--ok);
+  display: inline-flex;
+}
+.cal-read {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.cal-read li {
+  aspect-ratio: 1;
+  border-radius: var(--r-xs);
+  box-shadow: inset 0 0 0 1px rgb(29 29 28 / 0.3);
+}
+/* agreement and checks */
+.cal-agree {
+  margin-bottom: var(--s-3);
+}
+.cal-agree .head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--fs-md);
+}
+.cal-agree small {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.cal-agree .track {
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 5px;
+  background: var(--border);
+  overflow: hidden;
+}
+.cal-agree .track i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--ok);
+}
+.cal-agree .track.mid i {
+  background: var(--warn);
+}
+.cal-agree .track.bad i {
+  background: var(--danger);
+}
+.cal-checks {
+  list-style: none;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.cal-check {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  font-size: var(--fs-md);
+}
+.cal-check small {
+  display: block;
+  color: var(--text-2);
+}
+.cal-check .ic {
+  display: inline-flex;
+  flex: none;
+  margin-top: 1px;
+}
+.cal-check.ok .ic {
+  color: var(--ok);
+}
+.cal-check.warn .ic {
+  color: var(--warn);
+}
+.cal-check.bad .ic {
+  color: var(--danger);
+}
+@media (max-width: 899px) {
+  .cal-photos {
+    grid-template-columns: 1fr;
+  }
+}
+/* a phone: the photo takes the dialog's full width (the negative margins are the dialogs' own padding) */
+@media (max-width: 719px) {
+  .dialog.cal .canvas-wrap {
+    margin-inline: calc(-1 * var(--s-4));
+  }
+  .ui-dialog.cal .canvas-wrap {
+    margin-inline: calc(-1 * var(--s-4));
+  }
+  .cal .canvas-wrap canvas {
+    border-inline: 0;
+    border-radius: 0;
+  }
+}

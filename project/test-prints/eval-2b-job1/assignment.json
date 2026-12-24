@@ -1,0 +1,191 @@
+{
+  "recipeListSha256": "45a24705f8329c55008a6f39cc6feecffe32618d7d44818cf934b4c75d0d25a6",
+  "seed": 20261218,
+  "splitSlot": 3,
+  "plan": "PROVISIONAL: 4 optimizer cells are placeholders",
+  "cardPlanIds": ["1c574332e8dafe", "0c407031f9d0e2"],
+  "cards": [
+    {
+      "name": "A",
+      "rows": [
+        [
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.3, 0.4, 0.3],
+            "stratum": "optimizer",
+            "placeholder": 1
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.3, 0.4, 0.3],
+            "stratum": "optimizer",
+            "placeholder": 3
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.2, 0.55, 0.25],
+            "stratum": "low-dose"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.2, 0.3, 0.5],
+            "stratum": "low-dose"
+          },
+          {
+            "slots": [1, 2],
+            "ratios": [0.3, 0.7],
+            "stratum": "ordinary-pair"
+          },
+          {
+            "slots": [2, 5],
+            "ratios": [0.3, 0.7],
+            "stratum": "pastel"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.3, 0.25, 0.45],
+            "stratum": "ordinary-triple"
+          },
+          {
+            "slots": [4, 5],
+            "ratios": [0.85, 0.15],
+            "stratum": "dark"
+          }
+        ],
+        [
+          {
+            "slots": [3, 5],
+            "ratios": [0.3, 0.7],
+            "stratum": "pastel"
+          },
+          {
+            "slots": [3, 4],
+            "ratios": [0.85, 0.15],
+            "stratum": "repeat"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.25, 0.2, 0.55],
+            "stratum": "low-dose"
+          },
+          {
+            "slots": [2, 3, 5],
+            "ratios": [0.4, 0.35, 0.25],
+            "stratum": "ordinary-triple"
+          },
+          {
+            "slots": [1, 3, 4],
+            "ratios": [0.3, 0.5, 0.2],
+            "stratum": "dark"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.25, 0.5, 0.25],
+            "stratum": "neutral"
+          },
+          {
+            "slots": [1, 3],
+            "ratios": [0.35, 0.65],
+            "stratum": "ordinary-pair"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.25, 0.3, 0.45],
+            "stratum": "neutral"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "B",
+      "rows": [
+        [
+          {
+            "slots": [1, 2],
+            "ratios": [0.4, 0.6],
+            "stratum": "ordinary-pair"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.25, 0.35, 0.4],
+            "stratum": "repeat"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.25, 0.25, 0.5],
+            "stratum": "pastel"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.4, 0.3, 0.3],
+            "stratum": "optimizer",
+            "placeholder": 2
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.4, 0.3, 0.3],
+            "stratum": "ordinary-triple"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.15, 0.2, 0.65],
+            "stratum": "low-dose"
+          },
+          {
+            "slots": [2, 4, 5],
+            "ratios": [0.15, 0.4, 0.45],
+            "stratum": "dark"
+          },
+          {
+            "slots": [1, 2, 5],
+            "ratios": [0.4, 0.3, 0.3],
+            "stratum": "optimizer",
+            "placeholder": 4
+          }
+        ],
+        [
+          {
+            "slots": [3, 5],
+            "ratios": [0.45, 0.55],
+            "stratum": "pastel"
+          },
+          {
+            "slots": [1, 3, 4],
+            "ratios": [0.35, 0.3, 0.35],
+            "stratum": "dark"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.35, 0.35, 0.3],
+            "stratum": "repeat"
+          },
+          {
+            "slots": [2, 3],
+            "ratios": [0.25, 0.75],
+            "stratum": "ordinary-pair"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.25, 0.4, 0.35],
+            "stratum": "neutral"
+          },
+          {
+            "slots": [1, 2, 3],
+            "ratios": [0.3, 0.45, 0.25],
+            "stratum": "neutral"
+          },
+          {
+            "slots": [1, 3, 5],
+            "ratios": [0.25, 0.45, 0.3],
+            "stratum": "ordinary-triple"
+          },
+          {
+            "slots": [2, 3, 5],
+            "ratios": [0.15, 0.15, 0.7],
+            "stratum": "repeat"
+          }
+        ]
+      ]
+    }
+  ]
+}

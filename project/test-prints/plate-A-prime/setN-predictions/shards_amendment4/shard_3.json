@@ -1,0 +1,38 @@
+{
+  "photons": 200000,
+  "seeds": [7, 13],
+  "res": [
+    {
+      "key": "Bg[{\"comps\":[0,3],\"ratios\":[0.95,0.05]},{\"mode\":\"face\",\"theta\":45,\"psi\":45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,3],\"ratios\":[0.95,0.05]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.03785796434263512, 0.08390079588016727, 0.15616242100077082]
+    },
+    {
+      "key": "Bg[{\"comps\":[1,2,4],\"ratios\":[0.4,0.1,0.5]},{\"mode\":\"face\",\"theta\":45,\"psi\":45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1,2,4],\"ratios\":[0.4,0.1,0.5]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.6477988339209945, 0.302805443318962, 0.3065517966244784]
+    },
+    {
+      "key": "Cg[{\"comps\":[3],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":10,\"psi\":0,\"depth\":1.2,\"layer\":0.2,\"backing\":{\"kind\":\"mirror\"}}]",
+      "value": [
+        0.020256679899270262,
+        0.020411008711887287,
+        0.023803613582221193
+      ]
+    },
+    {
+      "key": "Bg[{\"comps\":[1],\"ratios\":[1]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[1],\"ratios\":[1]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.4439043820405632, 0.07102904710419058, 0.23116449376379017]
+    },
+    {
+      "key": "Bg[{\"comps\":[3,4],\"ratios\":[0.1,0.9]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[3,4],\"ratios\":[0.1,0.9]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.29072139647546325, 0.3342117641772844, 0.4548273861007245]
+    },
+    {
+      "key": "Bg[{\"comps\":[0,2,4],\"ratios\":[0.25,0.25,0.5]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,2,4],\"ratios\":[0.25,0.25,0.5]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.3924327697635902, 0.628914038603182, 0.31350051804399637]
+    },
+    {
+      "key": "Bg[{\"comps\":[0,1,2],\"ratios\":[0.2,0.6,0.2]},{\"mode\":\"face\",\"theta\":45,\"psi\":-45,\"depth\":1.26,\"layer\":0.2,\"backing\":{\"kind\":\"cavity\",\"gap\":5.48,\"farWall\":{\"recipe\":{\"comps\":[0,1,2],\"ratios\":[0.2,0.6,0.2]},\"depth\":1.26},\"then\":{\"kind\":\"escape\"}}}]",
+      "value": [0.24969777890759012, 0.1101800741252196, 0.08568349724966572]
+    }
+  ]
+}

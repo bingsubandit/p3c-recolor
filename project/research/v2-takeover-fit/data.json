@@ -1,0 +1,68 @@
+{
+  "inputs": [
+    {
+      "file": "project/prototypes/samples.json",
+      "sha256": "efa978f9377ee41bd9daaf05be75ded1e0e892a7751da446cdcdc9b2110b1169"
+    },
+    {
+      "file": "project/calibration/wedge-results/p1_res.json",
+      "sha256": "df855aa9c31dd01883ed0d97daf6e53158f4512fdb3bb7261d78f56092933d19"
+    },
+    {
+      "file": "project/calibration/wedge-results/p2_res.json",
+      "sha256": "29fdc5aae1ba3de4078d02f3a19d7ad480624741d9af6c9d734ff41370cdf54f"
+    },
+    {
+      "file": "project/calibration/wedge-results/p3_res.json",
+      "sha256": "7d5db1040fa6437d9cbdf69ab3e13e60cbeae53778c53d85c357e19a35ba20a4"
+    },
+    {
+      "file": "project/test-prints/black-V/post-V1/measured-V1.json",
+      "sha256": "c387dc4c84b66dbf959222de3084ae8e3e9fe1590952d1c9aea7d69a0285e1d1"
+    },
+    {
+      "file": "project/test-prints/black-V/post-V1/measured-V2.json",
+      "sha256": "22a7da98df6912067a84e96defa6fa22e772a309637be4e05d412fc5f2bab84f"
+    },
+    {
+      "file": "project/test-prints/black-V/windows.json",
+      "sha256": "0b0cd6234afc712f9f54a8165fca61649757c4bc944f55f1d06d741075f8c50e"
+    },
+    {
+      "file": "project/test-prints/black-V/post-V1/predictions-G1.json",
+      "sha256": "2906ffd702345cb9f0a8b46744880a1687b60ee6afeef1fb08b937a58adc22e7"
+    },
+    {
+      "file": "app/sims/black_v_joint_refit.sim.ts",
+      "sha256": "8f3cf2a4506ac0378e292be16302de2c0c61904aa3c862cc01ff69c4ebce969d"
+    },
+    {
+      "file": "app/sims/globalRefitLib.ts",
+      "sha256": "59e23ec08d382bcaeb098dfe1f8dbcb03da0d4d0c5d8155a6131a4e8ce07b493"
+    }
+  ],
+  "used": [
+    "ledger wall swatches: the 32 print-1 walls of samples.json (r2_1..r2_12, r3_1..r3_12, r1_6..r1_13; recipes as in project/prototypes/photofit.py) plus the 3 white nubs r1_5, r2_13, r3_13 as W references (one photo per row)",
+    "wedge: p1,p2,p3_res.json (5 rows x 6 thicknesses x over-black/over-white, plus bare halves), treated as linear raw",
+    "print V V1 (F skins, pins; T tiles, bare halves) and V2 (T tiles, bare halves; the F frame was dropped)"
+  ],
+  "not_used": [
+    "IMG_2768 (not in the registration)",
+    "calibration check print",
+    "model test print",
+    "TK prints",
+    "Prusa holdout",
+    "plate A prime"
+  ],
+  "assumptions": [
+    "statRel 0.01 per window (no pixel statistics saved)",
+    "tile and bare windows as 1D stacks over their half base",
+    "print-1 wall geometry: 1.2 mm recipe wall, cavity far wall, gap 8 - 2 x 1.2 mm (print V unit depth)",
+    "sRGB 8-bit medians decoded to linear"
+  ],
+  "runs": {
+    "starts (g1, prior, lhs0, lhs1, lhs2, restart from F optimum, restart from G optimum with K frozen)": 48674875778,
+    "restarts from the best and from the second best": 48676511086
+  },
+  "sim_branch": "claude/grefit-joint3 (code also on main: app/sims/black_v_joint_refit.sim.ts)"
+}

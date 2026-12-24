@@ -1,0 +1,1 @@
+AD gating study (sim.yml run 47901150709, app/sims/ad_gate.sim.ts, ad.ts at 52f7fc8). summary.txt is the output of agg.py over the per-class JSONs. Prior draws use seeds 81..88; E2 truths 71..78 untouched.
