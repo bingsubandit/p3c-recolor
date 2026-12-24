@@ -83,9 +83,8 @@ describe('faces to stand on', () => {
   });
 
   it('a big model (sampled first) keeps its whole faces, a big sphere still has none', () => {
-    const cube = standingFaces(
-      soup(new BoxGeometry(20, 20, 20, 70, 70, 70)),
-    ).faces;
+    const cube = standingFaces(soup(new BoxGeometry(20, 20, 20, 70, 70, 70)))
+      .faces;
     expect(cube).toHaveLength(6);
     for (const f of cube)
       for (const v of f.tris)

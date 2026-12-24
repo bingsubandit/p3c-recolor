@@ -77,7 +77,11 @@ function RotateTools({ rotated, onTurn, onReset }: OrientProps) {
     <>
       {rotated && (
         <Toolbar name="Orientation" className="toolpanel rotatetools">
-          <Button icon="rotate-ccw" aria-label="Reset orientation" onClick={onReset}>
+          <Button
+            icon="rotate-ccw"
+            aria-label="Reset orientation"
+            onClick={onReset}
+          >
             Reset
           </Button>
         </Toolbar>

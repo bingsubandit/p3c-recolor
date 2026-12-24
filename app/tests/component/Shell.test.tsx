@@ -176,9 +176,7 @@ describe('stage tools', () => {
       ['z', 15],
     ]);
     view.rerender(<StageRail {...p} orient={{ ...on, rotated: true }} />);
-    await user.click(
-      screen.getByRole('button', { name: 'Reset orientation' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Reset orientation' }));
     expect(orient.onReset).toHaveBeenCalled();
   });
 });

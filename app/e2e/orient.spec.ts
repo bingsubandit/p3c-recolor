@@ -133,8 +133,7 @@ async function ringPoint(page: Page, axis: number) {
   return rings[axis];
 }
 
-const turnedDeg = (t: number[]) =>
-  (Math.atan2(t[1], t[0]) * 180) / Math.PI;
+const turnedDeg = (t: number[]) => (Math.atan2(t[1], t[0]) * 180) / Math.PI;
 
 test('drag a ring: the angle snaps to 15 degrees and shows at the ring, Shift frees it, one undo step a drag', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -163,7 +162,9 @@ test('drag a ring: the angle snaps to 15 degrees and shows at the ring, Shift fr
   const t = await exportAndRead(page);
   // a turn about the bed's vertical axis by exactly the angle shown, still flat on the bed
   expect(Math.abs(turnedDeg(t))).toBeCloseTo(Math.abs(shown), 4);
-  expect(t.slice(6, 9).map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0, 0, 1]);
+  expect(t.slice(6, 9).map((v) => Math.round(v * 1e6) / 1e6)).toEqual([
+    0, 0, 1,
+  ]);
   await page.keyboard.press('Escape');
   await undo.click();
   await expect(undo).toHaveAttribute('data-tip', /^Undo Open model/);

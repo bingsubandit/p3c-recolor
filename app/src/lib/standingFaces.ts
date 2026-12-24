@@ -66,7 +66,11 @@ interface HalfEdge {
   face: Face;
 }
 
-const edgesOf = (f: Face): HalfEdge[] => [f.edge, f.edge.next, f.edge.next.next];
+const edgesOf = (f: Face): HalfEdge[] => [
+  f.edge,
+  f.edge.next,
+  f.edge.next.next,
+];
 
 export function standingFaces(positions: Float32Array): Standing {
   let min = Infinity;
@@ -188,8 +192,7 @@ function facesOf(points: Vector3[], minTipDeg: number): StandingFace[] {
       }
     const sum: V = [0, 0, 0];
     for (const f of region)
-      for (let k = 0; k < 3; k++)
-        sum[k] += f.normal.getComponent(k) * f.area;
+      for (let k = 0; k < 3; k++) sum[k] += f.normal.getComponent(k) * f.area;
     const len = Math.hypot(...sum);
     const normal: V = [sum[0] / len, sum[1] / len, sum[2] / len];
     const height = dot(sub(at, com), normal);

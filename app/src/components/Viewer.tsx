@@ -584,9 +584,7 @@ export function Viewer({
       );
       el.dataset.faces = JSON.stringify(
         (overlay.current?.faces.centres ?? [])
-          .filter(
-            (f) => f.normal.dot(camera.position.clone().sub(f.at)) > 0,
-          )
+          .filter((f) => f.normal.dot(camera.position.clone().sub(f.at)) > 0)
           .map((f) => px(f.at)),
       );
     };

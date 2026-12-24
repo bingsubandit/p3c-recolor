@@ -10,7 +10,9 @@ const INSET = 0.06;
 export interface FaceOverlay {
   group: THREE.Group;
   /** the patch under the ray: its distance and outward normal (in the oriented model) */
-  pick(ray: THREE.Raycaster): {
+  pick(
+    ray: THREE.Raycaster,
+  ): {
     index: number;
     distance: number;
     normal: [number, number, number];

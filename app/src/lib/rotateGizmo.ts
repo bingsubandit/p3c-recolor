@@ -86,7 +86,9 @@ export function createRotateGizmo() {
     }
   };
 
-  const pick = (ray: THREE.Raycaster): { axis: Axis; point: THREE.Vector3 } | null => {
+  const pick = (
+    ray: THREE.Raycaster,
+  ): { axis: Axis; point: THREE.Vector3 } | null => {
     if (!group.visible) return null;
     group.updateMatrixWorld();
     const hit = ray.intersectObjects(pickers, false)[0];
@@ -113,7 +115,10 @@ export function createRotateGizmo() {
       const axis = UNIT[hit.axis];
       const centre = group.position.clone();
       const radius = group.scale.x;
-      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(axis, centre);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+        axis,
+        centre,
+      );
       const onPlane = (r: THREE.Ray): THREE.Vector3 | null => {
         const p = r.intersectPlane(plane, new THREE.Vector3());
         return p ? p.sub(centre) : null;
