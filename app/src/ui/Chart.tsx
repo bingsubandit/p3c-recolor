@@ -32,3 +32,37 @@ export function Sparkline({
     </div>
   );
 }
+
+/** One value on a continuous scale from zero, with a mark on the scale; rows of the same `max` compare by length. */
+export function ScaleBar({
+  label,
+  value,
+  max,
+  mark,
+  tone,
+  text,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  mark: number;
+  tone: 'good' | 'mid' | 'bad';
+  /** the value in words and digits, beside the label */
+  text: string;
+}) {
+  const at = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
+  return (
+    <div className="ui-scale">
+      <span>{label}</span>
+      <b>{text}</b>
+      <div
+        className={`ui-scale-track ${tone}`}
+        role="img"
+        aria-label={`${label}: ${text}`}
+      >
+        <i style={{ width: at(value) }} />
+        <u style={{ left: at(mark) }} />
+      </div>
+    </div>
+  );
+}

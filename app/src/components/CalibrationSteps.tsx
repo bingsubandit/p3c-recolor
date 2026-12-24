@@ -5,7 +5,8 @@ import {
   CARD_BACKING,
   FRONT_NOTE,
 } from '../lib/calibration/photoText';
-import { matchLevel } from '../lib/matchLevel';
+import { DIFFERENT_DE, matchLevel } from '../lib/matchLevel';
+import { ScaleBar } from '../ui';
 import { Icon, type IconName } from './Icon';
 
 export const CAL_STEPS = ['Print', 'Photo', 'Result'] as const;
@@ -58,6 +59,50 @@ export const PHOTO_WIDE: readonly Tip[] = [
     text: PHOTO_COUNT,
   },
 ];
+
+/**
+ * The error on the card's patches before and after the fit, to scale (median dE00, shorter is closer), with the level
+ * word of lib/matchLevel.ts and a mark where a colour starts to count as different.
+ */
+export function FitChange({
+  before,
+  after,
+}: {
+  before: number;
+  after: number;
+}) {
+  const max = Math.max(before, after, DIFFERENT_DE);
+  const rows = [
+    ['Before', before],
+    ['Now', after],
+  ] as const;
+  return (
+    <div className="ca-change" data-testid="fit-change">
+      {rows.map(([label, de]) => {
+        const m = matchLevel(de);
+        return (
+          <ScaleBar
+            key={label}
+            label={label}
+            value={de}
+            max={max}
+            mark={DIFFERENT_DE}
+            tone={m.bars >= 3 ? 'good' : m.bars === 2 ? 'mid' : 'bad'}
+            text={`ΔE00 ${de.toFixed(1)}, ${m.label.toLowerCase()}`}
+          />
+        );
+      })}
+      <p>
+        Colour error, shorter is closer. Right of the line (
+        {DIFFERENT_DE.toFixed(1)}) a colour counts as different.
+      </p>
+      <p>
+        These are the card’s own patches, which the fit was made to match. New
+        mixes can be further off.
+      </p>
+    </div>
+  );
+}
 
 /**
  * How well predicted colours agree with the print: the median dE00 shown as a horizontal bar filled by its match
