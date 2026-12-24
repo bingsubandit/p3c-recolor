@@ -206,20 +206,34 @@ export function intakePhoto(
       method: meas.method ?? null,
       guards: meas.guards,
     };
+  // a card that fell back to a one-point scale has no cell relative to both of its own strips: the photo is invalid
+  // and is listed with the reason (preregistration Amendment 4)
+  if (
+    meas.nubs.some(
+      (n) => n.index < plan.cells && !(n.rel && n.relSe && n.refK && n.refW),
+    )
+  )
+    return {
+      ...base,
+      status: 'refused',
+      reasons: [
+        `no usable white reference (${meas.reasons.join('; ') || meas.method})`,
+      ],
+      method: meas.method ?? null,
+      guards: meas.guards,
+    };
   const cells: CellReading[] = [];
   const lin: { regionId: string; lin: RGB }[] = [];
   for (const n of meas.nubs) {
     if (n.index >= plan.cells) continue; // the card's own K and W reference nubs are not targets
     const regionId = cellRegionId(n.index);
-    if (!n.rel || !n.relSe || !n.refK || !n.refW)
-      throw new Error(`${regionId}: measurement carries no rel`);
     cells.push({
       regionId,
       planIndex: n.index,
-      rel: n.rel,
-      relSe: n.relSe,
-      refK: n.refK,
-      refW: n.refW,
+      rel: n.rel!,
+      relSe: n.relSe!,
+      refK: n.refK!,
+      refW: n.refW!,
       stripK: n.stripK ?? null,
       stripW: n.stripW ?? null,
       norm: n.norm ?? meas.method ?? 'unknown',
