@@ -463,6 +463,53 @@ export function setCustomMix(
   };
 }
 
+/**
+ * Carry the kept mixes over to another list of filaments (identity keys in slot order). A kept mix refers to slots:
+ * it stays, under the new slot numbers, when all its filaments are still there, and is released otherwise (the
+ * next solve picks a new one).
+ */
+export function remapLocks(
+  state: PaletteState,
+  from: readonly string[],
+  to: readonly string[],
+): PaletteState {
+  if (!state.locked.length || from.join('\n') === to.join('\n')) return state;
+  const recipes = { ...state.recipes };
+  const released = new Set<number>();
+  for (const e of state.locked) {
+    const r = recipes[e];
+    if (!r) continue;
+    const taken = new Set<number>();
+    const parts = r.slots.map((slot, i) => {
+      const key = from[slot - 1];
+      // the same place first: two spools of one filament keep their own
+      const at =
+        to[slot - 1] === key && !taken.has(slot - 1)
+          ? slot - 1
+          : to.findIndex((k, j) => k === key && !taken.has(j));
+      taken.add(at);
+      return { slot: at + 1, ratio: r.ratios[i] };
+    });
+    if (parts.some((p) => p.slot === 0)) {
+      released.add(e);
+      delete recipes[e];
+      continue;
+    }
+    parts.sort((a, b) => a.slot - b.slot);
+    recipes[e] = {
+      slots: parts.map((p) => p.slot),
+      ratios: parts.map((p) => p.ratio),
+    };
+  }
+  const keep = (e: number) => !released.has(e);
+  return {
+    ...state,
+    recipes,
+    locked: state.locked.filter(keep),
+    ...(state.custom ? { custom: state.custom.filter(keep) } : {}),
+  };
+}
+
 /** "Reset to optimiser": the group is no longer custom or locked and loses its recipe, so the next solve picks one. */
 export function resetCustomMix(
   state: PaletteState,

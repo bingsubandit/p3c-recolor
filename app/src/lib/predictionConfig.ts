@@ -6,7 +6,7 @@
 // code uses (never typed again here), and its state: `frozen`, or `open` with the step that will settle it. The
 // manifest has a canonical serialisation and a sha256.
 //
-// Readers: `config/prediction-config-v0.json` (committed, written by `npm run config:write`, checked by
+// Readers: `config/prediction-config-v1.json` (committed, written by `npm run config:write`, checked by
 // `npm run config:check` and tools/check.sh), the app build (vite.config.ts embeds the committed hash,
 // scripts/check_bundle.mjs checks the dist), and the benchmark manifest (`predictionConfig`).
 //
@@ -140,8 +140,8 @@ import {
 } from './benchmark/photons';
 import { BUILTIN_PROVENANCE } from './publishedFilaments';
 
-export const PREDICTION_CONFIG_SCHEMA = 'prediction-config-v0';
-export const PREDICTION_CONFIG_FILE = 'config/prediction-config-v0.json';
+export const PREDICTION_CONFIG_SCHEMA = 'prediction-config-v1';
+export const PREDICTION_CONFIG_FILE = 'config/prediction-config-v1.json';
 export const PREDICTION_CONFIG_PLAN =
   'project/research/stage2-plan-2026-12-16.md';
 
@@ -171,18 +171,14 @@ const closed = (note: string): ItemMeta => ({
   settledBy: null,
   note,
 });
-const open = (settledBy: string, note?: string): ItemMeta => ({
-  state: 'open',
-  settledBy,
-  ...(note ? { note } : {}),
-});
 
-/** State of every item (plan section 1). The keys are the keys of `gatherValues()`; a test keeps the two equal. */
+/**
+ * State of every item (plan section 1). The keys are the keys of `gatherValues()`; a test keeps the two equal.
+ * Config v1 (stage 2 step S8, frozen Dec 24): every item is frozen. A change of a value is a new config version with
+ * its own decision, never a change in the middle of an evaluation job.
+ */
 export const ITEM_META: Record<string, ItemMeta> = {
-  'estimate.muPrior': {
-    ...FROZEN,
-    note: 'constants in production since Dec 3',
-  },
+  'estimate.muPrior': closed('constants in production since Dec 3'),
   'estimate.defaultTd': FROZEN,
   'estimate.darkFloor': FROZEN,
   'estimate.tdOverride': closed(
@@ -190,41 +186,52 @@ export const ITEM_META: Record<string, ItemMeta> = {
   ),
   'estimate.whiteLevel': FROZEN,
   'estimate.genericShared': FROZEN,
-  'estimate.albedoInversion': open(
-    'S8',
-    'S1 (Dec 16): engine kernel, photons planned per filament to BAKE_TARGET_DE00',
+  'estimate.albedoInversion': closed(
+    'S1 done (decisions.md, "S3 v2 run ... Fix 1", Dec 16): engine kernel, photons planned per filament to BAKE_TARGET_DE00',
   ),
-  'estimate.bakeKernel': open(
-    'S8',
-    'S1 (Dec 16): 90 degrees on the engine; the slope columns stay on v1 (fold bug, stage 3B)',
+  'estimate.bakeKernel': closed(
+    'S1 done (Dec 16): 90 degrees on the engine; slope columns stay on v1 (fold bug, stage 3B)',
   ),
-  'estimate.photons': open(
-    'S8',
-    'S1 (Dec 16): 90 degrees planned per entry, slopes fixed; no dependence on the device',
+  'estimate.photons': closed(
+    'S1 done (Dec 16): 90 degrees planned per entry, slopes fixed at ESTIMATE_SLOPE_PHOTONS; no dependence on the device. Known limit (rehearsals/mc-noise-2026-12-21.md): median entry sd 1.13 against the planned 1.1 on two fixtures, not tuned',
   ),
-  'estimate.inputs': open(
-    'lead: factual correction of input sources',
-    'the inputs of the owner set and where each value comes from; no step changes them',
+  'estimate.inputs': closed(
+    'record of the owner set inputs and their sources; no step changes them',
   ),
-  'calibrated.search': open('lmeb selection (L1), S8'),
-  'calibrated.start': open('R1 check of the dialog fit start (stage 1), S8'),
+  'calibrated.search': closed(
+    'Amendment 2 (decisions.md, "Job 1 (2B): Amendment 2", Dec 17): the arm with the lowest E_a in job 1 ships (tie: coord, lmeb, lmmap); all three arms are carried, coord the default until the job 1 analysis runs',
+  ),
+  'calibrated.start': closed(
+    'stage 2 plan section 1: the clean estimate; the dialog resets the filaments it fits to it (cleanStartModel, R1, Dec 21)',
+  ),
   'calibrated.priors': closed(
     'S3 closed without adoption (decisions.md, "S3 closed without adoption", Dec 16): sigma_p stays the ln 2 incumbent; alpha_c stays as declared for lmeb',
   ),
   'coverage.settings': closed(
     'S5/S6 closed (decisions.md, "S5 v2 / S6 close-out", Dec 16): S5 v2 failed S6 rules 1-3, not adopted; production keeps the legacy ratio rule; sigma_p ln 2 incumbent',
   ),
-  'photons.calibrated': FROZEN,
+  'photons.calibrated': closed(
+    'lead decision Dec 21 (decisions.md, "S8 draft"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget, not to MC_TARGET_DE00',
+  ),
   'photons.refine': FROZEN,
-  'calibrationInputs.cardDesign': open('S7, S8'),
-  'calibrationInputs.maxPhotos': open('owner, S7, S8'),
+  'calibrationInputs.cardDesign': closed(
+    'S8, Dec 24: the current card design, no back skin, no top cap (preregistration Amendment 3)',
+  ),
+  'calibrationInputs.maxPhotos': closed(
+    'S8, Dec 24: as coded, no hard cap, a warning after PHOTO_WARN_AFTER',
+  ),
   'calibrationInputs.combineRule': FROZEN,
   'calibrationInputs.guards': FROZEN,
-  'calibrationInputs.normalisation': FROZEN,
+  'calibrationInputs.normalisation': closed(
+    'S8, Dec 24: without the card clip fix (project/research/card-clip-second-test-2026-12.md); adopting it would be a new config version, not before job 1 is scored',
+  ),
   'calibrationInputs.referencePolicy': FROZEN,
   'predictInterface.version': FROZEN,
   'scoring.version': FROZEN,
 };
+
+/** The search arms job 1 compares (Amendment 2). */
+export const SEARCH_ARMS = ['coord', 'lmeb', 'lmmap'] as const;
 
 /**
  * The values of every item, read from the constants of the code. Nothing is typed twice: a number here is an import.
@@ -307,6 +314,8 @@ export function gatherValues(): Record<string, unknown> {
       rounds: FIT_ROUNDS,
       ...fit,
       lmebAlpha: fit.lmebAlpha,
+      arms: [...SEARCH_ARMS],
+      chosenBy: 'job 1 analysis, Amendment 2: lowest E_a',
     },
     'calibrated.start': {
       benchmark: 'clean estimate (benchmark/arms.ts calibratedStart)',
@@ -470,6 +479,30 @@ export function predictionConfigFile(
 /** Text of the committed file (pretty JSON, sorted keys, final newline). */
 export const serializePredictionConfig = (f: PredictionConfigFile): string =>
   `${JSON.stringify(JSON.parse(canonicalJson(f)), null, 2)}\n`;
+
+/** Structural validation of a committed config file. Returns the problems; empty when valid. */
+export function validatePredictionConfigFile(f: unknown): string[] {
+  const bad: string[] = [];
+  const o = f as Partial<PredictionConfigFile> & Record<string, unknown>;
+  if (!o || typeof o !== 'object') return ['not an object'];
+  if (o.schema !== PREDICTION_CONFIG_SCHEMA)
+    bad.push(`schema ${String(o.schema)}`);
+  if (typeof o.plan !== 'string') bad.push('plan');
+  if (!o.items || typeof o.items !== 'object') return [...bad, 'items'];
+  for (const [k, i] of Object.entries(o.items)) {
+    if (!i || typeof i !== 'object' || !('value' in i)) {
+      bad.push(`${k}: no value`);
+      continue;
+    }
+    if (i.state !== 'frozen' && i.state !== 'open') bad.push(`${k}: state`);
+    if (i.state === 'open' && !i.settledBy) bad.push(`${k}: open without step`);
+    if (i.state === 'frozen' && i.settledBy !== null)
+      bad.push(`${k}: frozen with a step`);
+  }
+  const { sha256, ...rest } = o as Record<string, unknown>;
+  if (sha256 !== predictionConfigHash(rest as never)) bad.push('sha256');
+  return bad;
+}
 
 /** What a benchmark manifest records of the configuration it ran under. */
 export function predictionConfigRecord() {

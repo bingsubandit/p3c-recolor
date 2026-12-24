@@ -175,6 +175,11 @@ export const activePrinter = (): PrinterProfile =>
   allPrinters().find((p) => p.id === state.printerId) ?? P3C_PROFILE;
 export const activeSet = (): FilamentSet =>
   allSets().find((s) => s.id === state.setId) ?? BUILTIN_SET;
+/** Identity of the filament in each slot of the set that is active in `s`. */
+export const slotKeys = (s: SetupState): string[] =>
+  setKeys(
+    [BUILTIN_SET, ...s.sets].find((x) => x.id === s.setId) ?? BUILTIN_SET,
+  );
 const calKey = (s: FilamentSet) =>
   s.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + s.id;
 
