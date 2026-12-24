@@ -69,6 +69,7 @@ vi.mock('../../src/lib/palette', async (orig) => {
   return { ...m, solve: solveSpy };
 });
 
+import { PICK_IDLE_MS } from '../../src/components/RowEditor';
 import App from '../../src/App';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
@@ -967,6 +968,39 @@ describe('selection, lock and undo', () => {
       'data-tip',
       'Redo Custom mix (Shift+Ctrl+Z)',
     );
+  });
+
+  it('a picker drag with rests in it is one undo step, and ends as typing its last colour does', async () => {
+    const { user, container } = await loadPainted();
+    await user.click(container.querySelector('.rowhead')!);
+    const hex = () =>
+      screen.getByLabelText<HTMLInputElement>('Colour to match, hex');
+    const mix = () =>
+      container
+        .querySelector('.inspector .how')!
+        .querySelector('[role="img"]')!
+        .getAttribute('aria-label');
+    const start = [hex().value, mix()];
+    await user.clear(hex());
+    await user.type(hex(), '#00AA33{Enter}');
+    const typed = [hex().value, mix()];
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect([hex().value, mix()]).toEqual(start);
+
+    const picker = screen.getByLabelText<HTMLInputElement>('Colour to match');
+    vi.useFakeTimers();
+    try {
+      for (const v of ['#224488', '#884422', '#00aa33']) {
+        fireEvent.input(picker, { target: { value: v } });
+        act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      }
+      act(() => void picker.dispatchEvent(new Event('change')));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect([hex().value, mix()]).toEqual(typed);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect([hex().value, mix()]).toEqual(start);
   });
 
   it('a slider drag is one undo step', async () => {

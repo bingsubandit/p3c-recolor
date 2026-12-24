@@ -32,6 +32,10 @@ interface Props {
   onPick: (id: number, recipe: Recipe) => void;
   onTarget: (id: number, hex: string) => void;
   onEditing: (open: boolean) => void;
+  /** a colour being dragged, not yet solved (null: the mix is up to date) */
+  onPreview?: (id: number, hex: string | null) => void;
+  /** a dragged colour waits for its mix: the mix shown is the previous one */
+  updating?: boolean;
   onResetTarget?: (id: number) => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
   /** more tooltip text for the meters (the prediction is less certain) */
@@ -46,6 +50,8 @@ export function RowEditor({
   onPick,
   onTarget,
   onEditing,
+  onPreview,
+  updating,
   onResetTarget,
   onCustomMix,
   uncertain,
@@ -65,12 +71,14 @@ export function RowEditor({
           row={row}
           onTarget={onTarget}
           onEditing={onEditing}
+          onPreview={onPreview}
           onResetTarget={onResetTarget}
         />
       </Disclosure>
       <Disclosure
         title="How it's printed"
         icon="layers"
+        aside={updating ? 'updating…' : undefined}
         defaultOpen
         className="rsec how"
       >
@@ -116,8 +124,12 @@ function WantedColour({
   row,
   onTarget,
   onEditing,
+  onPreview,
   onResetTarget,
-}: Pick<Props, 'row' | 'onTarget' | 'onEditing' | 'onResetTarget'>) {
+}: Pick<
+  Props,
+  'row' | 'onTarget' | 'onEditing' | 'onPreview' | 'onResetTarget'
+>) {
   const [text, setText] = useState<string | null>(null);
   const bad = text !== null && !parseHex(text);
   // Enter with text that is not a colour keeps the field (marked invalid) so it can be fixed; blur drops it
@@ -132,7 +144,9 @@ function WantedColour({
   return (
     <div className="wantrow">
       <TargetPicker
+        key={row.id}
         target={row.target}
+        onPreview={(hex) => onPreview?.(row.id, hex)}
         onPick={(hex) => onTarget(row.id, hex)}
         onOpen={onEditing}
       />
@@ -157,50 +171,85 @@ function WantedColour({
   );
 }
 
+/** A drag in the picker sends the colour on once the pointer rests this long (and always on release). */
+export const PICK_IDLE_MS = 150;
+
 /**
- * The target colour input. A picker fires `input` while the user drags and `change` when it closes. The pick
- * is held here as a draft while the picker is open, so a re-render never writes a derived value (a merged
- * row's mean, an upper-case copy) back into the open native picker; it is also sent on every `input`, so the
- * preview follows the drag. The draft is dropped on `change` or blur and the row's own target shows again.
+ * The native colour picker of the target. While it is open it holds its own value, so the app never writes a
+ * derived one (a merged row's mean, an upper-case copy) back into it. Every step of a drag only shows the
+ * colour (`onPreview`, at most once per frame); the colour is sent on (`onPick`, which solves the mix) when the
+ * drag rests and on release.
  */
 function TargetPicker({
   target,
   onPick,
   onOpen,
+  onPreview,
 }: {
   target: string;
   onPick: (hex: string) => void;
   onOpen: (open: boolean) => void;
+  onPreview: (hex: string | null) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frame = useRef(0);
+  const cb = useRef({ onPick, onPreview, onOpen });
+  cb.current = { onPick, onPreview, onOpen };
+  const flush = () => {
+    clearTimeout(timer.current);
+    const hex = pending.current;
+    pending.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    if (!hex) return;
+    cb.current.onPick(hex);
+    // the mix has landed: the model shows its predicted colour again
+    cb.current.onPreview(null);
+  };
   const end = () => {
+    flush();
     setDraft(null);
-    onOpen(false);
+    cb.current.onOpen(false);
   };
   const endRef = useRef(end);
   endRef.current = end;
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
     const onChange = () => endRef.current();
-    el.addEventListener('change', onChange);
-    return () => el.removeEventListener('change', onChange);
+    el?.addEventListener('change', onChange);
+    return () => {
+      el?.removeEventListener('change', onChange);
+      // closed mid-drag: the last colour still counts
+      flush();
+    };
   }, []);
   return (
     <ColorPicker
       ref={ref}
       size="lg"
-      color={target}
+      color={draft ?? target}
       aria-label="Colour to match"
       value={draft ?? target.toLowerCase()}
       onChange={(e) => {
         const hex = e.target.value.toLowerCase();
-        if (e.nativeEvent.type !== 'change') {
-          setDraft(hex);
-          onOpen(true);
+        if (e.nativeEvent.type === 'change') {
+          pending.current = hex.toUpperCase();
+          flush();
+          return;
         }
-        onPick(hex.toUpperCase());
+        setDraft(hex);
+        cb.current.onOpen(true);
+        pending.current = hex.toUpperCase();
+        clearTimeout(timer.current);
+        timer.current = setTimeout(flush, PICK_IDLE_MS);
+        if (!frame.current)
+          frame.current = requestAnimationFrame(() => {
+            frame.current = 0;
+            if (pending.current) cb.current.onPreview(pending.current);
+          });
       }}
       onBlur={end}
     />

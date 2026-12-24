@@ -99,6 +99,7 @@ import {
 } from './lib/setNotes';
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
+import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
 import type { SetupState } from './lib/sets';
 import { useMySetup } from './components/MySetup';
@@ -355,6 +356,10 @@ export default function App({
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
+  /** a colour being dragged in the picker: only the model's faces of that row follow it until its mix is solved */
+  const [preview, setPreview] = useState<{ id: number; hex: string } | null>(
+    null,
+  );
   // table swaps (calibration) re-render previews like corrections do
   const tableEpoch = useSyncExternalStore(subscribeTable, getTableEpoch);
   // active printer profile / filament set (changes swap the optimizer table)
@@ -1440,13 +1445,22 @@ export default function App({
     [groups, pal.targets, tableEpoch, stale, params.matchMode],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
-  const curve = useMemo(
+  const curve = useCallback(
     () =>
       model && !stale
         ? errorCurve(pal, areas, seeFn, params.matchMode ?? 'baseline')
         : [],
     [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );
+  const viewColors = useMemo(() => {
+    const g = preview && groups.find((x) => x.id === preview.id);
+    if (!g) return seeColors;
+    const rgb = hexToLin(preview.hex);
+    return {
+      ...seeColors,
+      ...Object.fromEntries(g.members.map((e) => [e, rgb])),
+    };
+  }, [preview, groups, seeColors]);
   const rowList: Row[] = useMemo(
     () =>
       (stale ? [] : groups).map((g) => {
@@ -2102,7 +2116,7 @@ export default function App({
                       </label>
                       <ErrorCurve
                         now={summary?.cost}
-                        curve={curve}
+                        compute={curve}
                         size={pal.size ?? null}
                         max={sizeMax}
                       />
@@ -2300,7 +2314,7 @@ export default function App({
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
-                seeThrough={seeColors}
+                seeThrough={viewColors}
                 topProcess={proc}
                 hidden={hiddenExtruders}
                 highlight={highlight}
@@ -2437,6 +2451,8 @@ export default function App({
                   });
               }}
               onEditing={setEditingTarget}
+              onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
+              updating={preview?.id === activeRow.id}
               onResetTarget={(id) => {
                 const g = groups.find((x) => x.id === id);
                 if (g)
