@@ -149,7 +149,9 @@ describe('CardMarker automatic detection', () => {
     // found corners need no re-picking; the hand mode stays reachable
     expect(screen.queryByText(/Drag a corner/)).toBeNull();
     await adjust(userEvent.setup());
-    expect(screen.getByText(/Drag a corner if the outline is off/)).toBeVisible();
+    expect(
+      screen.getByText(/Drag a corner if the outline is off/),
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: /Re-pick corner/ })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Place corners by hand' }),
