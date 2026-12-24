@@ -60,6 +60,8 @@ export interface Transparency {
   background?: 'white' | 'black' | 'backlit' | 'scene';
   /** clear or tinted filament slot (1-based) the user picked; absent = the first one of this kind in the set */
   slot?: number;
+  /** colour the user added to that filament: its slot (1-based) and share of every layer (0..1) */
+  mix?: { slot: number; share: number };
 }
 
 export type SetTransparencyResult =
@@ -264,10 +266,10 @@ function memberDe(
 }
 
 /**
- * Slot (1-based) a see-through setting prints in, or undefined when the set has no clear or tinted filament for
- * it. A group with a slot is not optimised: it takes that single slot and is left out of the cost.
+ * What a see-through setting prints in: a slot (1-based) or a clear-plus-colour recipe, or undefined when the set
+ * has no clear or tinted filament for it. Such a group is not optimised and is left out of the cost.
  */
-export type SeeThroughSlotFn = (t: Transparency) => number | undefined;
+export type SeeThroughSlotFn = (t: Transparency) => number | Recipe | undefined;
 
 export interface SolveOptions {
   /** Re-optimize every unlocked group, even ones that already have a consistent recipe. */
@@ -276,12 +278,12 @@ export interface SolveOptions {
   seeThroughSlot?: SeeThroughSlotFn;
 }
 
-/** Slot of a see-through group (every member shares the setting), or undefined for an opaque one. */
+/** Slot or recipe of a see-through group (every member shares the setting), or undefined for an opaque one. */
 export function groupSeeThroughSlot(
   state: PaletteState,
   g: Group,
   slotOf?: SeeThroughSlotFn,
-): number | undefined {
+): number | Recipe | undefined {
   const t = state.transparency?.[g.id];
   return t && slotOf ? slotOf(t) : undefined;
 }
@@ -313,7 +315,10 @@ export function solve(
   for (const g of groups) {
     const see = groupSeeThroughSlot(state, g, opts.seeThroughSlot);
     if (see !== undefined) {
-      chosen.set(g.id, { slots: [see], ratios: [1] });
+      chosen.set(
+        g.id,
+        typeof see === 'number' ? { slots: [see], ratios: [1] } : see,
+      );
       continue;
     }
     const have = g.members.map((e) => state.recipes[e]);
@@ -560,7 +565,14 @@ export function setTransparency(
       !(Number.isFinite(t.attenuationMm) && t.attenuationMm > 0)) ||
     (typeof t.thicknessMm === 'number' &&
       !(Number.isFinite(t.thicknessMm) && t.thicknessMm > 0)) ||
-    (t.slot !== undefined && !(Number.isInteger(t.slot) && t.slot > 0))
+    (t.slot !== undefined && !(Number.isInteger(t.slot) && t.slot > 0)) ||
+    (t.mix !== undefined &&
+      !(
+        Number.isInteger(t.mix.slot) &&
+        t.mix.slot > 0 &&
+        t.mix.share > 0 &&
+        t.mix.share < 1
+      ))
   )
     return { ok: false, reason: 'invalid' };
   const transparency = { ...state.transparency };

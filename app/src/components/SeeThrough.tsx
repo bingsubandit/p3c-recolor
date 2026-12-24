@@ -13,6 +13,8 @@ export function SeeThrough({
   const t = row.transparency;
   const info = row.seeThrough;
   const kind = t?.kind ?? 'opaque';
+  const added = info?.mixes?.find((m) => m.slot === info.mix?.slot);
+  const pct = (s: number) => Math.round(s * 100);
   return (
     <div className="seethrough">
       <div className="adjhead">
@@ -121,6 +123,55 @@ export function SeeThrough({
               </SelectField>
             </label>
           )}
+          {info?.mixes && info.mixes.length > 0 && (
+            <label className="attn">
+              Add colour
+              <SelectField
+                aria-label="See-through added colour"
+                value={added?.slot ?? ''}
+                onChange={(e) => {
+                  const m = info.mixes!.find((x) => x.slot === +e.target.value);
+                  onChange(row.id, {
+                    ...t,
+                    mix: m && {
+                      slot: m.slot,
+                      share:
+                        m.shares.find((s) => s === info.mix?.share) ??
+                        m.shares[0],
+                    },
+                  });
+                }}
+              >
+                <option value="">None</option>
+                {info.mixes.map((m) => (
+                  <option key={m.slot} value={m.slot}>
+                    {m.slot}: {m.name}
+                  </option>
+                ))}
+              </SelectField>
+            </label>
+          )}
+          {added && (
+            <label className="attn">
+              Amount
+              <SelectField
+                aria-label="See-through colour amount"
+                value={info!.mix!.share}
+                onChange={(e) =>
+                  onChange(row.id, {
+                    ...t,
+                    mix: { slot: added.slot, share: +e.target.value },
+                  })
+                }
+              >
+                {added.shares.map((s) => (
+                  <option key={s} value={s}>
+                    {pct(s)}%
+                  </option>
+                ))}
+              </SelectField>
+            </label>
+          )}
         </div>
       )}
       {t && info?.slot === undefined && (
@@ -137,13 +188,14 @@ export function SeeThrough({
         <p className="note">
           <Swatch color={info.hex} size="sm" /> Estimate, not calibrated: about{' '}
           {(info.thicknessMm ?? 0).toFixed(1)} mm{' '}
-          {info.auto ? '(measured on the model) ' : ''}of this filament over{' '}
+          {info.auto ? '(measured on the model) ' : ''}of{' '}
+          {added ? 'this mix' : 'this filament'} over{' '}
           {t.background === 'backlit' ? 'a lamp' : (t.background ?? 'white')}.
         </p>
       )}
       <p className="note">
         {t
-          ? 'Printed through its volume with 100% infill.'
+          ? `Printed through its volume with 100% infill.${added ? ' The two filaments share every layer; a layer lying on the print bed prints only in the one with the larger share.' : ''}`
           : 'Pick Clear or Tinted to print this part see-through.'}
       </p>
     </div>

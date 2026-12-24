@@ -148,7 +148,7 @@ import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
 import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
-import { resolveSeeThroughSlot } from './lib/seeThrough';
+import { resolveSeeThrough } from './lib/seeThrough';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
@@ -175,6 +175,7 @@ import {
   getTableEpoch,
   hasRecipe,
   mixesBlackWithColour,
+  recipeKey,
   setTopRecipe,
   subscribeTable,
   type MatchMode,
@@ -476,8 +477,7 @@ export default function App() {
     [fset, calActive, tableEpoch],
   );
   // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
-  const seeSlot: SeeThroughSlotFn = (t) =>
-    resolveSeeThroughSlot(t, fset.filaments);
+  const seeSlot: SeeThroughSlotFn = (t) => resolveSeeThrough(t, fset.filaments);
   const seeSlotRef = useRef(seeSlot);
   seeSlotRef.current = seeSlot;
   const seeFn: SeeThroughSlotFn = useCallback((t) => seeSlotRef.current(t), []);
@@ -1300,10 +1300,10 @@ export default function App() {
       const t = pal.transparency?.[g.id];
       const r = pal.recipes[g.id];
       if (!t || !r) return false;
-      const slot = seeFn(t);
+      const want = resolveSeeThrough(t, fset.filaments);
       const single = r.slots.length === 1 ? r.slots[0] : undefined;
-      return slot !== undefined
-        ? single !== slot
+      return want
+        ? recipeKey(r) !== recipeKey(want)
         : single !== undefined &&
             fset.filaments.some((f) => f.slot === single && f.transparency);
     });
@@ -1528,7 +1528,8 @@ export default function App() {
     const g = groups.find((x) => x.members.includes(id));
     const recipes = { ...r.state.recipes };
     const was = pal.transparency?.[id]?.kind;
-    if (g && (!t || !was || seeFn(t) !== seeFn(pal.transparency![id])))
+    const printsIn = (x: Transparency) => JSON.stringify(seeFn(x) ?? null);
+    if (g && (!t || !was || printsIn(t) !== printsIn(pal.transparency![id])))
       for (const e of g.members) delete recipes[e];
     edit('Change see-through', { ...r.state, recipes }, { solve: 'missing' });
   };

@@ -11,7 +11,6 @@ import {
   cardHomography,
   cardQuality,
   cardReadings,
-  cardStripsFailed,
   cellStrips,
   cellWin,
   project,

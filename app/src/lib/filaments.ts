@@ -205,6 +205,16 @@ export const mixFilaments = (set: FilamentSet): SetFilament[] =>
   set.filaments.filter((f) => !f.calibrationOnly);
 
 /**
+ * Slots of the colourless clear filaments that no opaque colour is given by itself; none when nothing else is
+ * left to mix (a set of clear filaments only).
+ */
+export function clearOnlyByHand(set: FilamentSet): number[] {
+  const usable = mixFilaments(set);
+  const clear = usable.filter((f) => f.transparency?.kind === 'clear');
+  return clear.length < usable.length ? clear.map((f) => f.slot) : [];
+}
+
+/**
  * 1-based slot that stands in for an unmapped colour in an export: the white role when it may be used in mixes, else
  * the usable filament nearest to the colour (`hex`, the part's own colour) by dE00, see-through ones only when there
  * is no other. Without a colour: the first of them.

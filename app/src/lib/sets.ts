@@ -42,6 +42,7 @@ import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
   buildSetTable,
+  clearOnlyByHand,
   mixFilaments,
   modelFromSet,
   normalizeSet,
@@ -667,6 +668,7 @@ async function activate(): Promise<void> {
   setActiveFilamentSet(s);
   setReservedSlots(
     s.filaments.filter((f) => f.calibrationOnly).map((f) => f.slot),
+    clearOnlyByHand(s),
   );
   if (s.builtin)
     await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>

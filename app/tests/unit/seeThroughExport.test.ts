@@ -126,6 +126,31 @@ describe('export of a see-through part', () => {
     expect(ms.split('<part')[0]).not.toContain('sparse_infill');
     if (hasPython()) expect(check3mf(bytes)).toMatch(/OK/);
   });
+  it('prints a part with an added colour in the mix of the two, solid; the neighbour stays as it is', async () => {
+    const m = await load(await touching());
+    const bytes = await exportP3C(
+      m,
+      [
+        assignmentFor(2, { slots: [1, 5], ratios: [0.2, 0.8] }),
+        assignmentFor(3, { slots: [2], ratios: [1] }),
+      ],
+      { seeThroughExtruders: [2] },
+    );
+    if (process.env.MIX_3MF) writeFileSync(process.env.MIX_3MF, bytes);
+    const z = await JSZip.loadAsync(bytes);
+    const [mixed, other] = partBlocks(
+      await z.file('Metadata/model_settings.config')!.async('string'),
+    );
+    expect(mixed).toContain('key="extruder" value="6"');
+    expect(mixed).toContain('key="sparse_infill_density" value="100%"');
+    expect(other).toContain('key="extruder" value="2"');
+    expect(other).not.toContain('sparse_infill');
+    const ps = JSON.parse(
+      await z.file('Metadata/project_settings.config')!.async('string'),
+    );
+    expect(ps.filament_mixed_components[5]).toBe('1,5');
+    expect(ps.filament_mixed_sublayer_ratios[5]).toBe('0.2000,0.8000');
+  });
   it('without see-through the model_settings carry no infill keys (as before)', async () => {
     const m = await load(await touching());
     const z = await JSZip.loadAsync(await exportP3C(m, assignments));
