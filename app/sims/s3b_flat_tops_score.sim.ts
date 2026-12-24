@@ -1,1 +1,0 @@
-app/sims/s3b_flat_tops_score.sim.ts content
