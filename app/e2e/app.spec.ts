@@ -50,12 +50,10 @@ async function exportAndUnzip(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      // Export opens the stepper (Summary, Match in Studio, Download); its last step saves the file
+      // Export opens one page; its download button saves the file
       await page.getByRole('button', { name: /^Export 3MF/ }).click();
-      await page.getByRole('button', { name: /^Next: settings/ }).click();
-      await page.getByRole('button', { name: /^Next: download/ }).click();
       await page
-        .getByRole('button', { name: /^Download .*_P3C\.3mf$/ })
+        .getByRole('button', { name: /^Download 3MF: .*_P3C\.3mf$/ })
         .click();
     })(),
   ]);
