@@ -4,13 +4,14 @@ Shared start sequence for every contributor: a person, or an AI agent from any p
 
 ## Start sequence (reading order)
 
-1. [`project/handoff.md`](project/handoff.md): the one current handoff (commit, last verified result, open work, next action, blocker, owner, stop condition).
-2. [`project/release-plan-v2.md`](project/release-plan-v2.md): plan of record (adopted Dec 15 2026). [`project/release-plan-v1.md`](project/release-plan-v1.md) and the dated `project/handoff-*.md` files are historical.
-3. [`project/decisions.md`](project/decisions.md): closed investigations and why. Optical model and solver research is closed; reopening needs a measured failure tied to a release gate and the owner's approval.
-4. [`docs/standing-rules.md`](docs/standing-rules.md): the owner's rules and their reasons.
-5. [`docs/workflows/README.md`](docs/workflows/README.md): plain-language playbooks (setup, checks, 3MF verification, card intake, predictions and scoring, benchmark replay, simulations, release verification) and [`docs/workflows/roles.md`](docs/workflows/roles.md) (task scopes, evidence, escalation, stop conditions).
-6. [`docs/testing.md`](docs/testing.md) before writing any test.
-7. For a change a user can see, read [`docs/design-principles.md`](docs/design-principles.md) (directions, use judgement) and [`docs/design-system.md`](docs/design-system.md) (shared parts).
+1. [`project/tracker.md`](project/tracker.md): which plan step is open and what finishes it. Every task names its step.
+2. [`project/handoff.md`](project/handoff.md): the one current handoff (commit, last verified result, open work, next action, blocker, owner, stop condition).
+3. [`project/release-plan-v2.md`](project/release-plan-v2.md): plan of record (adopted Dec 15 2026). [`project/release-plan-v1.md`](project/release-plan-v1.md) and the dated `project/handoff-*.md` files are historical.
+4. [`project/decisions.md`](project/decisions.md): closed investigations and why. Optical model and solver research is closed; reopening needs a measured failure tied to a release gate and the owner's approval.
+5. [`docs/standing-rules.md`](docs/standing-rules.md): the owner's rules and their reasons.
+6. [`docs/workflows/README.md`](docs/workflows/README.md): plain-language playbooks (setup, checks, 3MF verification, card intake, predictions and scoring, benchmark replay, simulations, release verification) and [`docs/workflows/roles.md`](docs/workflows/roles.md) (task scopes, evidence, escalation, stop conditions).
+7. [`docs/testing.md`](docs/testing.md) before writing any test.
+8. For a change a user can see, read [`docs/design-principles.md`](docs/design-principles.md) (directions, use judgement) and [`docs/design-system.md`](docs/design-system.md) (shared parts).
 
 The README ([`README.md`](README.md)) has installation and navigation for people. The quick gate is `bash tools/check.sh` (same as `cd app && npm run check`).
 
