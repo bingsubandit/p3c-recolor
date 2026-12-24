@@ -1,4 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { Button, Icon } from '../ui';
 
 /** Empty state: the drop zone with the example, then what is loaded. */
@@ -17,6 +18,8 @@ export function EmptyState({
   onFiles: (files: File[]) => void;
 }) {
   const [drag, setDrag] = useState(false);
+  // a touch screen has nothing to drag a file from
+  const touch = useMediaQuery('(pointer: coarse)');
   const drop = (e: DragEvent) => {
     e.preventDefault();
     setDrag(false);
@@ -37,7 +40,7 @@ export function EmptyState({
         <span className="badge-ic">
           <Icon name="upload" size={28} />
         </span>
-        <h2>{status ?? 'Drop a model to start'}</h2>
+        <h2>{status ?? (touch ? 'Open a model' : 'Drop a model to start')}</h2>
         <p>3MF · GLB · glTF · OBJ · PLY · FBX</p>
         <div className="btns">
           <Button variant="main" icon="folder-open" onClick={onOpen}>

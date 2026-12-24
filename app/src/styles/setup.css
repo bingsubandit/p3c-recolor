@@ -22,13 +22,13 @@
 .ppbody > * {
   flex: none;
 }
-.ppbody header {
+.ppbody > header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--s-2);
 }
-.ppbody .title {
+.ppbody > header .title {
   flex: 1 1 9rem;
   min-width: 0;
 }
@@ -36,7 +36,7 @@
 .title .statebtn {
   margin-left: calc(-1 * var(--s-3));
 }
-.ppbody h2 {
+.ppbody > header h2 {
   margin: 0;
   overflow-wrap: anywhere;
 }
