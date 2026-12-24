@@ -218,7 +218,7 @@ export async function buildFinalPlate(
     v2,
     v2.slots.map((s) => ({ c: s.c, r: s.r, target: s.target })),
   );
-  const built = await buildPlate(assignment);
+  const built = await buildPlate(assignment, undefined, { frontMark: true });
   mkdirSync(out, { recursive: true });
   const threeMfFile = join(out, 'p3c_eval2b_job1.3mf');
   writeFileSync(threeMfFile, built.bytes, { flag: 'wx' });

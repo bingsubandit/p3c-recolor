@@ -43,6 +43,7 @@ import {
   type IntakePiece,
   type PhotoReading,
 } from './intake';
+import { sideOfReading, sidePlan } from './job1Side';
 import { memoryCache, sha256Hex } from './registrationCache';
 import type { Region } from './registry';
 import {
@@ -60,6 +61,8 @@ export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
 /** The scorer's own source files: a run requires them committed and unmodified (the void rule). */
 export const SCORER_FILES = [
   'app/src/lib/benchmark/job1Score.ts',
+  'app/src/lib/benchmark/job1Side.ts',
+  'app/src/lib/calibration/cardSide.ts',
   'app/sims/job1_score.sim.ts',
 ];
 const N_FIXED = 28;
@@ -176,7 +179,13 @@ export interface ScoreInput {
   plate: PlateRecord;
   /** plan texts by card name (hash-checked against the plate record) */
   planTexts: Record<'A' | 'B', string>;
-  photos: { card: 'A' | 'B'; name: string; bytes: Uint8Array }[];
+  photos: {
+    card: 'A' | 'B';
+    name: string;
+    bytes: Uint8Array;
+    /** whether the FRONT mark is visible, noted by a person who has seen no reading; read only when the side check cannot tell */
+    frontMark?: boolean;
+  }[];
   decode?: Decoder;
   allowRehearsal?: boolean;
 }
@@ -211,6 +220,24 @@ export function parseCardSheet(csv: string): Map<string, 'A' | 'B'> {
     if (out.has(file))
       throw new Error(`sheet line ${i + 1}: ${file} is listed twice`);
     out.set(file, card);
+  });
+  return out;
+}
+
+/**
+ * The notes of the sheet's optional third column: is the FRONT mark visible in the photo (yes or no; empty: not noted).
+ * The person who notes it has seen no reading (preregistration Amendment 4).
+ */
+export function parseMarkNotes(csv: string): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  csv.split(/\r?\n/).forEach((line, i) => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const [file, , mark] = t.split(',').map((x) => x.trim());
+    if (!mark || (i === 0 && /^file$/i.test(file))) return;
+    if (!/^(yes|no)$/i.test(mark))
+      throw new Error(`sheet line ${i + 1}: the third column is yes or no`);
+    out.set(file, mark.toLowerCase() === 'yes');
   });
   return out;
 }
@@ -351,11 +378,45 @@ export function scoreJob1(input: ScoreInput): JobScore {
       ),
     );
   }
+  // the card's other face (preregistration Amendment 4): judged from the estimate only; never flipped, never overruled
+  const estimateRef = freeze.manifest.references.find(
+    (r) => r.arm === 'estimate',
+  );
+  if (!estimateRef) throw new Error('the freeze has no estimate arm');
+  const estimatePrediction = freeze.predictions.get(estimateRef.file)!;
+  const sides = {} as Record<'A' | 'B', PhotoReading[]>;
+  for (const n of names) {
+    const expected = sidePlan(plans[n], cellRecipe[n], estimatePrediction);
+    const given = input.photos.filter((p) => p.card === n);
+    sides[n] = readings[n].map((r, k) => {
+      if (r.status !== 'accepted') return r;
+      const { side } = sideOfReading(r, expected);
+      if (side === 'front') return r;
+      const mark = given[k].frontMark;
+      if (side === 'unknown' && mark === undefined)
+        throw new Error(
+          `photo ${given[k].name}: the side check cannot tell; note in sheet.csv (third column, yes or no) whether the FRONT mark is visible, by a person who has seen no reading`,
+        );
+      if (side === 'unknown' && mark) return r;
+      return {
+        ...r,
+        status: 'refused',
+        reasons: [
+          side === 'back'
+            ? 'the back of the card (side check): retake, never flipped'
+            : 'the side check cannot tell and no FRONT mark is visible: retake',
+        ],
+        cells: [],
+        unreadable: [],
+      };
+    });
+  }
+
   const built = {} as Record<'A' | 'B', BuiltTargetsV2>;
   for (const n of names) {
-    if (!readings[n].length)
+    if (!sides[n].length)
       throw new Error(`card ${n}: no photo; nothing is scored`);
-    built[n] = buildTargetsV2(pieces[n], readings[n]);
+    built[n] = buildTargetsV2(pieces[n], sides[n]);
     const missing = built[n].targets.regions
       .filter((r) => !r.combined)
       .map((r) => r.regionId);
@@ -499,7 +560,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
       planId: plans[n].planId,
       targetsSha256: built[n].targetsSha256,
       maskSha256: built[n].maskSha256,
-      photos: readings[n].map((r) => ({
+      photos: sides[n].map((r) => ({
         name: r.photo,
         sha256: r.storedSha256,
         status: r.status,
@@ -635,7 +696,11 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
         `${CARD_SHEET_FILE} lists files that are not in the folder: ${missing.join(', ')}`,
       );
   }
+  const marks = sheet
+    ? parseMarkNotes(readFileSync(sheetPath, 'utf8'))
+    : new Map<string, boolean>();
   const photos = files.map((name) => ({
+    frontMark: marks.get(name),
     card: sheet?.get(name) ?? cardOfName(name),
     name,
     bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),
