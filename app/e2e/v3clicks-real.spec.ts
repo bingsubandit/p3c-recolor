@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { openCalibrate } from './helpers';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DNG = join(ROOT, 'data', 'photos', 'APC_0011.dng');
@@ -26,11 +27,7 @@ test('real photo APC_0011 (piece A, T): snap versus the frozen set D clicks (inf
     }[]
   ).find((e) => e.key === 'D11_T_A')!.clicks;
   await page.goto('/?debug');
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await dlg.getByText(/Plate photos \(v3\)/).click();
   const slot = dlg.getByTestId('slot-A_T');
   await slot.getByLabel('Choose photo for A_T').setInputFiles(DNG);

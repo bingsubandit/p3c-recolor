@@ -14,12 +14,13 @@ import {
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
+const notRead = (name: string): string => `${name} could not be read`;
 const setupLoaded = (r: { printers: number; sets: number }) =>
   `Loaded ${plural(r.printers, 'printer', 'printers')} and ${plural(r.sets, 'filament set', 'filament sets')}.`;
 
 type Pending =
-  | { kind: 'state'; plan: ImportPlan }
-  | { kind: 'setup'; text: string; conflicts: string[] };
+  | { kind: 'state'; name: string; plan: ImportPlan }
+  | { kind: 'setup'; name: string; text: string; conflicts: string[] };
 
 /**
  * Save and load "my setup": the one file that holds the printers, filament sets, calibrations and corrections of this
@@ -27,7 +28,10 @@ type Pending =
  * calibration files are read too. `onMessage` receives what happened, in plain words.
  */
 export function useMySetup(
-  onMessage: (text: string, isError?: boolean) => void,
+  onMessage: (
+    text: string,
+    o?: { error?: boolean; detail?: string; sticky?: boolean },
+  ) => void,
 ): {
   save: () => Promise<void>;
   choose: () => void;
@@ -44,14 +48,14 @@ export function useMySetup(
         await exportUserStateText(),
         'application/json',
       );
-      onMessage(
-        r.note ??
-          `Saved ${r.filename}. It holds your printers, filament sets, calibrations and corrections; load it on another device or after clearing this browser to get them back.`,
-      );
+      onMessage(r.note ?? 'Setup saved', { sticky: !!r.note });
     } catch (e) {
       const er = e as { code?: string; message?: string };
       if (er.code !== 'declined')
-        onMessage(`Could not save your setup: ${er.message}`, true);
+        onMessage('Could not save your setup', {
+          error: true,
+          detail: er.message,
+        });
     }
   };
 
@@ -71,18 +75,20 @@ export function useMySetup(
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);
-        if (conflicts.length) setPending({ kind: 'setup', text, conflicts });
+        if (conflicts.length)
+          setPending({ kind: 'setup', name: f.name, text, conflicts });
         else {
           const r = Sets.importSetup(text);
           onMessage(setupLoaded(r));
         }
       } else {
         const plan = await planImport(readUserStateFile(text));
-        if (plan.conflicts.length) setPending({ kind: 'state', plan });
+        if (plan.conflicts.length)
+          setPending({ kind: 'state', name: f.name, plan });
         else onMessage(await applyImport(plan, false));
       }
     } catch (e) {
-      onMessage(`Could not load the file: ${(e as Error).message}`, true);
+      onMessage(notRead(f.name), { error: true, detail: (e as Error).message });
     }
   };
 
@@ -97,7 +103,7 @@ export function useMySetup(
         onMessage(setupLoaded(r));
       }
     } catch (e) {
-      onMessage(`Could not load the file: ${(e as Error).message}`, true);
+      onMessage(notRead(p.name), { error: true, detail: (e as Error).message });
     }
   };
 
@@ -125,7 +131,7 @@ export function useMySetup(
     ),
     prompt: pending && (
       <div
-        className="error stageerr"
+        className="message prompt"
         role="alertdialog"
         aria-label="Load my setup"
         data-testid="mysetup-prompt"

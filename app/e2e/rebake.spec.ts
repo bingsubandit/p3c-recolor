@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { openPrinter } from './helpers';
+import { openSetup } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -31,7 +31,7 @@ test('swapping a filament keeps unaffected predictions, shows progress, re-solve
   expect(before[2]).toContain('Cyan 55 percent, Magenta 45 percent');
 
   // swap the yellow for a pale green white
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: /^Slot 3:/ }).click();
   await page.getByLabel('Search filaments').fill('Jade White');
   await page
@@ -43,10 +43,10 @@ test('swapping a filament keeps unaffected predictions, shows progress, re-solve
   const after = await sig();
   expect(after[2]).toBe(before[2]);
   // progress with a cancel option is visible in the main view
-  const progress = page.locator('.stage').getByTestId('rebake-progress');
+  const progress = page.getByTestId('rebake-progress');
   await expect(progress).toBeVisible({ timeout: 20_000 });
-  await expect(progress).toContainText(/Updating colour predictions… \d+%/);
-  await expect(progress.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(progress).toContainText(/Updating colours \d+%/);
+  await expect(progress.getByRole('button', { name: 'Stop' })).toBeVisible();
   // mixes are named by colour, not by the "P" of "PLA Basic ..."
   expect((await sig())[1]).not.toMatch(/\bP \d+ percent/);
 

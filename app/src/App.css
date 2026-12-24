@@ -6,20 +6,6 @@
   flex-direction: column;
   height: 100vh;
 }
-.modelbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.modelname {
-  font-size: 13px;
-  color: var(--text-3);
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .stage {
   position: relative;
   min-height: 0;
@@ -330,7 +316,7 @@ button:not(.ui-btn):disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
+  z-index: 50;
 }
 .dialog {
   background: var(--surface);
@@ -836,31 +822,8 @@ button.linkbtn {
   text-decoration: underline;
   font-size: inherit;
 }
-.credits {
-  position: relative;
-  display: inline-block;
-}
-.credits .pop {
-  position: absolute;
-  bottom: 24px;
-  left: 0;
-  width: min(420px, 86vw);
-  max-height: 60vh;
-  overflow-y: auto;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 10px 12px;
-  box-shadow: 0 6px 20px rgb(29 29 28 / 0.15);
-  font-size: 12px;
-  line-height: 1.45;
-  z-index: 30;
-  color: var(--text);
-  text-align: left;
-}
-.credits .pop h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
+.dialog.credits {
+  font-size: var(--fs-md);
 }
 .credits pre {
   white-space: pre-wrap;
@@ -902,9 +865,9 @@ details.setupadv > summary {
   margin-bottom: 8px;
 }
 
-/* dialogs sit above the sticky top bar and the phone Export bar */
+/* dialogs sit above the top bar, the phone dock and the messages */
 .overlay {
-  z-index: 40;
+  z-index: 50;
 }
 .calstatus ul {
   margin: 6px 0 0;
@@ -999,19 +962,6 @@ details.setupadv > summary {
 }
 .cl-warn li.stop {
   background: var(--danger-soft);
-}
-
-.rebake {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.7rem;
-  margin-bottom: 0.5rem;
-  border: 1px solid var(--border, var(--border-strong));
-  border-radius: 6px;
-}
-.rebake progress {
-  flex: 1;
 }
 
 /* dev marking page: a plain scrolling document, not the app's panel grid */

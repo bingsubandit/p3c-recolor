@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openPrinter } from './helpers';
+import { openSetup, modelMenu, setupState } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -79,7 +79,7 @@ test('empty state', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
   // the new shell keeps Export in the toolbar, but it cannot be used without a model
-  await expect(page.getByRole('button', { name: 'Export 3MF' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Export 3MF' })).toHaveCount(0);
   expect(errs).toEqual([]);
 });
 
@@ -99,16 +99,14 @@ test('painted cube: colours listed, options work, export is a valid 3mf', async 
   await expect(page.getByText(/Max black in colours/)).toHaveCount(0);
 
   // view toggle
-  await page.getByRole('button', { name: 'Painted', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Predicted print', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
 
   // the strip dialog is gone: one project print, the swatch
   await expect(
     page.getByRole('button', { name: 'Print palette strip' }),
   ).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
+  await page.getByRole('button', { name: /^Model:/ }).click();
   await expect(
     page.getByRole('menuitem', { name: /Print a swatch of this model/ }),
   ).toBeVisible();
@@ -178,7 +176,7 @@ test('?debug has no black switch or slider either', async ({ page }) => {
   expect(errs).toEqual([]);
 });
 
-test('Export is in the toolbar and the trust chip in the status bar, visible at 1440x900 without scrolling', async ({ page }) => {
+test('Export and the setup chip are in the top bar, visible at 1440x900 without scrolling', async ({ page }) => {
   const errs = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -188,13 +186,10 @@ test('Export is in the toolbar and the trust chip in the status bar, visible at 
   await expect(exp).toBeInViewport();
   const box = await exp.boundingBox();
   expect(box!.y + box!.height).toBeLessThan(80);
-  const chip = page.getByTestId('trust-chip');
+  const chip = page.getByTestId('setup-chip');
   await expect(chip).toBeInViewport();
-  await expect(chip).toContainText('Estimate only');
-  await chip.getByRole('button').click();
-  await expect(
-    page.getByRole('dialog', { name: 'About the preview' }),
-  ).toBeVisible();
+  await expect(setupState(page)).toHaveText('Estimate');
+  await openSetup(page);
   expect(errs).toEqual([]);
 });
 
@@ -203,10 +198,7 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
-  await page
-    .getByRole('menuitem', { name: /Photograph a printed swatch/ })
-    .click();
+  await modelMenu(page, /Photograph a printed swatch/);
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
   await expect(dialog).toContainText('white paper must be in the frame');
@@ -238,10 +230,7 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page.getByRole('menuitem', { name: 'Calibrate' }).click();
-  await page
-    .getByRole('menuitem', { name: /Photograph a printed swatch/ })
-    .click();
+  await modelMenu(page, /Photograph a printed swatch/);
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
   // the card is found automatically (the four-click flow is covered by the calibration specs)
@@ -303,16 +292,16 @@ test('unsupported and corrupt files show an error and keep the app usable', asyn
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('not a zip'),
   });
-  await expect(page.getByText(/Could not load model/)).toBeVisible();
+  await expect(page.getByText(/could not be read/)).toBeVisible();
   await upload(page, ['painted_cube.3mf']);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await expect(page.getByText(/Could not load model/)).toHaveCount(0);
+  await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });
 
 test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
-  await page.getByRole('button', { name: 'Clear model' }).click();
+  await modelMenu(page, 'Close model');
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });
 
@@ -332,7 +321,7 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
 test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/?calphotons=100'); // the export waits for the set's estimate: keep it quick
-  const printer = await openPrinter(page);
+  const printer = await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
   await expect(
@@ -345,8 +334,8 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   await upload(page, ['painted_cube.3mf']);
   await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  // the footer assumption chip is gone (the walls note moved to the export checklist); the trust chip says it
-  await expect(page.getByTestId('trust-chip')).toContainText(/Estimate only/);
+  // the walls note is in the export checklist; the setup chip says how far the colours can be trusted
+  await expect(setupState(page)).toHaveText('Estimate');
   const { name, zip } = await exportAndUnzip(page);
   expect(name).toBe('painted_cube_P3C.3mf');
   const cfg = JSON.parse(

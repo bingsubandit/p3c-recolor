@@ -1,130 +1,187 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { EmptyState } from '../../src/components/EmptyState';
-import { StatusBar } from '../../src/components/StatusBar';
+import { StageRail, ViewSwitch } from '../../src/components/StageTools';
 import type { LandingStatus } from '../../src/lib/landingStatus';
-import { Toolbar } from '../../src/components/Toolbar';
-import { ViewToggle } from '../../src/components/ViewToggle';
+import { TopBar } from '../../src/components/TopBar';
 import './setup';
 
-describe('Toolbar', () => {
+describe('TopBar', () => {
   const props = () => ({
-    hasModel: true,
-    seeThrough: false,
-    onSeeThrough: vi.fn(),
-    printerLabel: 'P3C · 5 heads',
+    modelName: 'cube' as string | null,
+    modelMenu: [],
+    moreMenu: [],
+    chip: <button>chip</button>,
+    history: {
+      canUndo: false,
+      canRedo: false,
+      undoLabel: null as string | null,
+      redoLabel: null,
+      onUndo: vi.fn(),
+      onRedo: vi.fn(),
+    },
     onOpen: vi.fn(),
-    onPrinter: vi.fn(),
-    onCalibrate: vi.fn(),
-    onExport: vi.fn(),
-    exportDisabled: false,
-    exportTip: 'Save it',
+    exportButton: { disabled: false, tip: 'Save it', onExport: vi.fn() },
   });
 
-  it('every control fires its action; the see-through button reports its state', async () => {
+  it('names the model, and its controls fire their actions', async () => {
     const user = userEvent.setup();
     const p = props();
-    const { rerender } = render(<Toolbar {...p} />);
+    render(<TopBar {...p} />);
+    expect(
+      screen.getByRole('button', { name: 'Model: cube' }),
+    ).toHaveTextContent('cube');
+    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open model' }));
-    await user.click(screen.getByRole('button', { name: /^Printer: P3C/ }));
-    await user.click(screen.getByRole('button', { name: 'Calibrate' }));
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
+    expect(p.onOpen).toHaveBeenCalled();
+    expect(p.exportButton.onExport).toHaveBeenCalled();
+  });
+
+  it('undo and redo are disabled with nothing to step to, and fire and name the step otherwise', async () => {
+    const user = userEvent.setup();
+    const p = props();
+    const { rerender } = render(<TopBar {...p} />);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
+    const h = {
+      ...p.history,
+      canUndo: true,
+      canRedo: true,
+      undoLabel: 'merge',
+    };
+    rerender(<TopBar {...p} history={h} />);
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'data-tip',
+      'Undo merge (Ctrl+Z)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(h.onUndo).toHaveBeenCalledTimes(1);
+    expect(h.onRedo).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a model there is no model menu and no Export; a disabled Export does nothing', async () => {
+    const user = userEvent.setup();
+    const p = props();
+    const { rerender } = render(
+      <TopBar {...p} modelName={null} history={null} exportButton={null} />,
+    );
+    expect(screen.queryByRole('button', { name: /^Model:/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Export 3MF' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    rerender(
+      <TopBar {...p} exportButton={{ ...p.exportButton, disabled: true }} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
+    expect(p.exportButton.onExport).not.toHaveBeenCalled();
+  });
+});
+
+describe('stage tools', () => {
+  const rail = () => {
+    const orient = {
+      laying: false,
+      rotated: false,
+      onLay: vi.fn(),
+      onTip: vi.fn(),
+      onTurn: vi.fn(),
+      onReset: vi.fn(),
+    };
+    const p = {
+      onFit: vi.fn(),
+      light: 'colour-true' as const,
+      onLight: vi.fn(),
+      dir: { az: 0, el: 45 },
+      onDir: vi.fn(),
+      onDirReset: vi.fn(),
+      seeThrough: false,
+      onSeeThrough: vi.fn(),
+      orient,
+    };
+    return { p, orient, view: render(<StageRail {...p} />) };
+  };
+
+  it('fits the view and toggles see-through, which reports its state', async () => {
+    const user = userEvent.setup();
+    const { p, view } = rail();
+    await user.click(screen.getByRole('button', { name: 'Fit view' }));
+    expect(p.onFit).toHaveBeenCalledTimes(1);
     const see = screen.getByRole('button', { name: 'Show transparency' });
     expect(see).toHaveAttribute('aria-pressed', 'false');
     await user.click(see);
-    expect(p.onOpen).toHaveBeenCalled();
-    expect(p.onPrinter).toHaveBeenCalled();
-    expect(p.onCalibrate).toHaveBeenCalled();
-    expect(p.onExport).toHaveBeenCalled();
     expect(p.onSeeThrough).toHaveBeenCalledWith(true);
-    rerender(<Toolbar {...p} seeThrough />);
+    view.rerender(<StageRail {...p} seeThrough />);
     expect(see).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('without a model Export and see-through are disabled and do nothing', async () => {
+  it('the light panel lists all five, reports the chosen one and closes on Escape', async () => {
     const user = userEvent.setup();
-    const p = { ...props(), hasModel: false, exportDisabled: true };
-    render(<Toolbar {...p} />);
-    expect(screen.getByRole('button', { name: 'Export 3MF' })).toBeDisabled();
+    const { p } = rail();
+    await user.click(
+      screen.getByRole('button', { name: 'Lighting: Colour-true' }),
+    );
+    const panel = screen.getByRole('group', { name: 'Lighting' });
     expect(
-      screen.getByRole('button', { name: 'Show transparency' }),
-    ).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
-    expect(p.onExport).not.toHaveBeenCalled();
-    // opening a model stays possible
-    await user.click(screen.getByRole('button', { name: 'Open model' }));
-    expect(p.onOpen).toHaveBeenCalled();
+      within(panel)
+        .getAllByRole('radio')
+        .map((r) => r.closest('label')?.textContent),
+    ).toEqual(['Colour-true', 'Studio', 'Window', 'Overhead', 'Backlit']);
+    expect(
+      within(panel).getByRole('radio', { name: 'Colour-true' }),
+    ).toBeChecked();
+    await user.click(within(panel).getByRole('radio', { name: 'Overhead' }));
+    expect(p.onLight).toHaveBeenCalledWith('overhead');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Lighting' })).toBeNull();
   });
 
-  it('shows the tooltip text for icon buttons as data-tip (the CSS shows it after 400 ms)', () => {
-    render(<Toolbar {...props()} />);
-    expect(screen.getByRole('button', { name: 'Open model' })).toHaveAttribute(
-      'data-tip',
-      'Open model…',
-    );
+  it('the orientation panel tips and turns by the typed angle, and stays open on a click outside', async () => {
+    const user = userEvent.setup();
+    const { orient } = rail();
+    await user.click(screen.getByRole('button', { name: 'Orientation' }));
+    await user.click(screen.getByRole('button', { name: 'Lay a face down' }));
+    await user.click(screen.getByRole('button', { name: 'Tip forward' }));
+    await user.click(screen.getByRole('button', { name: 'Tip left' }));
+    const step = screen.getByRole('spinbutton', { name: 'Turn by degrees' });
+    await user.clear(step);
+    await user.type(step, '30');
+    await user.click(screen.getByRole('button', { name: 'Turn left' }));
+    await user.click(screen.getByRole('button', { name: 'Turn right' }));
+    expect(orient.onLay).toHaveBeenCalled();
+    expect(orient.onTip.mock.calls).toEqual([
+      ['x', 90],
+      ['y', -90],
+    ]);
+    expect(orient.onTurn.mock.calls).toEqual([[30], [-30]]);
+    expect(
+      screen.getByRole('button', { name: 'Reset orientation' }),
+    ).toBeDisabled();
+    await user.click(document.body);
+    expect(
+      screen.getByRole('group', { name: 'Print orientation' }),
+    ).toBeInTheDocument();
   });
 });
 
-describe('ViewToggle', () => {
-  it('marks the current view, switches it and resets the view', async () => {
+describe('ViewSwitch', () => {
+  it('marks the current view and switches it', async () => {
     const user = userEvent.setup();
     const onMode = vi.fn();
-    const onReset = vi.fn();
     const { rerender } = render(
-      <ViewToggle mode="predicted" onMode={onMode} onResetView={onReset} />,
+      <ViewSwitch mode="predicted" onMode={onMode} />,
     );
-    const painted = screen.getByRole('button', { name: 'Painted' });
-    const predicted = screen.getByRole('button', { name: 'Predicted print' });
-    expect(predicted).toHaveAttribute('aria-pressed', 'true');
-    expect(painted).toHaveAttribute('aria-pressed', 'false');
-    await user.click(painted);
+    const model = screen.getByRole('button', { name: 'Model' });
+    const print = screen.getByRole('button', { name: 'Print' });
+    expect(print).toHaveAttribute('aria-pressed', 'true');
+    expect(model).toHaveAttribute('aria-pressed', 'false');
+    await user.click(model);
     expect(onMode).toHaveBeenCalledWith('painted');
-    rerender(
-      <ViewToggle mode="painted" onMode={onMode} onResetView={onReset} />,
-    );
-    expect(painted).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Reset view' }));
-    expect(onReset).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('StatusBar', () => {
-  it('shows the trust slot, the summary, layer height and walls, and credits', () => {
-    render(
-      <StatusBar
-        trust={<span>Estimates</span>}
-        note="Assumes 3+ walls"
-        noteTip="Uncalibrated estimates from hex colours and TD"
-        layerHeight={0.2}
-        walls={3}
-        credits={<button>Credits</button>}
-      />,
-    );
-    const bar = screen.getByRole('contentinfo');
-    expect(bar).toHaveTextContent('Estimates');
-    // the short note is the text; the long sentence is its tooltip and accessible name
-    const note = screen.getByRole('note');
-    expect(note).toHaveTextContent('Assumes 3+ walls');
-    expect(note).toHaveAttribute(
-      'data-tip',
-      'Uncalibrated estimates from hex colours and TD',
-    );
-    expect(note).toHaveAccessibleName(
-      'Uncalibrated estimates from hex colours and TD',
-    );
-    expect(note).toHaveAttribute('tabindex', '0');
-    expect(screen.getByTestId('print-facts')).toHaveTextContent(
-      '0.20 mm · 3 walls',
-    );
-    expect(screen.getByRole('button', { name: 'Credits' })).toBeInTheDocument();
-  });
-
-  it('leaves out layer height and walls when the printer template has none', () => {
-    render(<StatusBar trust={null} note="x" noteTip="x" credits={null} />);
-    expect(screen.queryByTestId('print-facts')).toBeNull();
+    rerender(<ViewSwitch mode="painted" onMode={onMode} />);
+    expect(model).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

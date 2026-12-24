@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { importOwnerCalibration, openPrinter } from './helpers';
+import { importOwnerCalibration, openSetup } from './helpers';
 
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const calKey = 'p3c-recolor.calibration.v1';
@@ -23,7 +23,7 @@ async function setFilament(page: Page, slot: number, name: string) {
 test('switch to another set and back: fully calibrated again, same stored table, one undo step per action', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
-  await openPrinter(page);
+  await openSetup(page);
   const count = page.getByTestId('set-cal-count');
   await expect(count).toHaveText('5 of 5 calibrated');
   const before = await stored(page);
@@ -66,7 +66,7 @@ test('switch to another set and back: fully calibrated again, same stored table,
 test('editing twice leaves one custom set', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
-  await openPrinter(page);
+  await openSetup(page);
   await setFilament(page, 5, 'Frosty');
   await setFilament(page, 4, 'Jet');
   await page.getByRole('button', { name: 'Sets…' }).click();
@@ -81,7 +81,7 @@ test('editing twice leaves one custom set', async ({ page }) => {
 test('rename and delete in the Sets menu; deleting keeps the calibrations', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
-  await openPrinter(page);
+  await openSetup(page);
   await setFilament(page, 5, 'Frosty');
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('button', { name: /^Rename set/ }).click();

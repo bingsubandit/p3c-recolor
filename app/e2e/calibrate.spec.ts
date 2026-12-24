@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
+import { openCalibrate, setupState } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -42,11 +43,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(rows).toHaveCount(3);
   const before = await rows.evaluateAll((r) => r.map((e) => e.innerHTML));
 
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   // the card: one upright wall, one photo, no plate choice, no legacy note, no old-plate switch
   await expect(dlg.getByTestId('card-description')).toContainText(
     '16 colour patches in 2 rows',
@@ -89,7 +86,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect
     .poll(async () => rows.evaluateAll((r) => r.map((e) => e.innerHTML)))
     .not.toEqual(before);
-  expect(await page.getByTestId('trust-chip').innerText()).not.toBe('');
+  expect(await setupState(page).innerText()).not.toBe('');
   // the accepted readings are kept beside the fit, under the fit time of the applied calibration
   const readings = await page.evaluate(async () => {
     const text = await new Promise<string>((resolve, reject) => {
@@ -150,11 +147,7 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await toUpload(dlg);
   const mark = async (testid: string, file: string, label: string) => {
     const photo = dlg.getByTestId(testid);
@@ -203,11 +196,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  await page
-    .locator('.ui-toolbar')
-    .getByRole('button', { name: 'Calibrate' })
-    .click();
-  const dlg = page.getByRole('dialog', { name: 'Calibrate' });
+  const dlg = await openCalibrate(page);
   await toUpload(dlg);
   await dlg
     .getByLabel('Choose photo')
@@ -269,11 +258,8 @@ test.describe('phone', () => {
       .locator('.stage input[type=file]')
       .setInputFiles(join(FIX, 'painted_cube.3mf'));
     await expect(page.locator('.palette .row')).toHaveCount(3);
-    await page
-      .locator('.ui-toolbar')
-      .getByRole('button', { name: 'Calibrate' })
-      .click();
-    // the toolbar button is not shown on a phone: open first, then narrow the window
+    await openCalibrate(page);
+    // open first, then narrow the window
     await page.setViewportSize({ width: 390, height: 844 });
     const dlg = page.getByRole('dialog', { name: 'Calibrate' });
     await toUpload(dlg);

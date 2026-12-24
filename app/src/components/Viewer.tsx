@@ -188,7 +188,7 @@ export function Viewer({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping; // colour-true: no tone curve
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0xf1f0ec);
+    renderer.setClearColor(0xdadada);
     // the refraction buffer is blurred anyway (frosted FDM): half resolution costs little look, saves fill rate
     renderer.transmissionResolutionScale = 0.5;
     el.appendChild(renderer.domElement);

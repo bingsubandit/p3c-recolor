@@ -7,7 +7,6 @@ import {
   recipePlanFor,
 } from '../lib/filaments';
 import * as Sets from '../lib/sets';
-import { useMySetup } from './MySetup';
 import { CalibrationStatus } from './CalibrationStatus';
 import { FilamentList } from './FilamentList';
 import { PrinterCard } from './PrinterCard';
@@ -17,7 +16,7 @@ const workersNow = () => defaultWorkerCount();
 const fmtSeconds = (s: number) =>
   s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
 
-/** Printer card and filament list; the colour-table build and setup files sit under Advanced. */
+/** Printer card and filament list; the colour-table build sits under Advanced. */
 export function PrinterSetup({
   photons,
   onCalibrate,
@@ -36,7 +35,7 @@ export function PrinterSetup({
   );
 }
 
-/** Colour-table status and rebuild, calibration per filament, setup file save and load. */
+/** Colour-table status and rebuild, calibration per filament. */
 function Advanced({ photons: bakePhotons }: { photons?: number }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
@@ -48,7 +47,6 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
     frac: number;
   } | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const mySetup = useMySetup((text) => setMsg(text));
   const problems = Sets.setupProblems();
   const plan = recipePlanFor(set, printer.maxMixComponents);
   const workers = workersNow();
@@ -142,16 +140,6 @@ function Advanced({ photons: bakePhotons }: { photons?: number }) {
           )}
         </>
       )}
-      <div className="actions wrap">
-        <button className="ghost small" onClick={() => void mySetup.save()}>
-          Save my setup…
-        </button>
-        <button className="ghost small" onClick={mySetup.choose}>
-          Load my setup…
-        </button>
-        {mySetup.input}
-      </div>
-      {mySetup.prompt}
       {msg && (
         <p className="note" role="status">
           {msg}

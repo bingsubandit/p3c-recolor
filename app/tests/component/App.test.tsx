@@ -98,6 +98,20 @@ async function loadPainted(user = userEvent.setup()) {
   return { user, ...r };
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+/** Opens one of the two menus: the model's (its button names the model) or More. */
+async function openMenu(user: User, menu: RegExp | string) {
+  await user.click(screen.getByRole('button', { name: menu }));
+}
+const item = (name: RegExp | string) => screen.getByRole('menuitem', { name });
+async function closeModel(user: User) {
+  await openMenu(user, /^Model:/);
+  await user.click(item('Close model'));
+}
+/** The print summary sits behind the facts line on the stage. */
+const facts = () =>
+  screen.getByRole('button', { name: /^Print summary: about/ });
+
 /** Walks the Export 3MF stepper to its last step (Summary, Match in Studio, Download). */
 async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
@@ -137,9 +151,7 @@ describe('App shell', () => {
       screen.queryByRole('region', { name: /First time here/ }),
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Change…' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Printer and filaments' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
   });
 
   it('renders the empty state with a drop zone and example button', () => {
@@ -176,10 +188,12 @@ describe('App shell', () => {
     const { container } = render(<App />);
     await user.upload(fileInput(container), new File(['x'], 'model.stl'));
     expect(
-      await screen.findByText(/Unsupported file type/),
+      await screen.findByText(/model\.stl is not a model/),
     ).toBeInTheDocument();
     await user.upload(fileInput(container), new File(['not a zip'], 'bad.3mf'));
-    expect(await screen.findByText(/Could not load model/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('bad.3mf could not be read'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Palette' })).toBeNull();
   });
 
@@ -236,7 +250,9 @@ describe('painted 3mf', () => {
         ),
       );
     expect(levels).toHaveLength(3);
-    // with nothing selected the inspector is the print summary
+    // the facts line opens the print summary
+    expect(screen.queryByTestId('print-summary')).toBeNull();
+    fireEvent.click(facts());
     expect(screen.getByTestId('print-summary')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/% match/);
     expect(
@@ -249,12 +265,12 @@ describe('painted 3mf', () => {
 
   it('view toggle switches the viewer mode', async () => {
     const { user } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: /^Painted$/ }));
+    await user.click(screen.getByRole('button', { name: 'Model' }));
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
       'painted',
     );
-    await user.click(screen.getByRole('button', { name: /^Predicted print$/ }));
+    await user.click(screen.getByRole('button', { name: 'Print' }));
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
       'predicted',
@@ -270,82 +286,71 @@ describe('painted 3mf', () => {
     expect(screen.queryByText(/Colour table v?\d/)).toBeNull();
   });
 
-  it('shows Export in the toolbar and the estimate chip in the status bar', async () => {
+  it('shows Export and the setup chip with its state in the top bar', async () => {
     await loadPainted();
-    expect(screen.getByRole('group', { name: 'Toolbar' })).toContainElement(
+    const bar = document.querySelector<HTMLElement>('.topbar')!;
+    expect(bar).toContainElement(
       screen.getByRole('button', { name: 'Export 3MF' }),
     );
-    expect(screen.getByRole('contentinfo')).toContainElement(
-      screen.getByTestId('trust-chip'),
-    );
+    expect(bar).toContainElement(screen.getByTestId('setup-chip'));
+    expect(screen.getByTestId('setup-state')).toHaveTextContent('Estimate');
   });
 
-  it('the menu bar drives the app: View switches the mode, Help opens Credits, File exports', async () => {
+  it('the top bar and stage tools drive the app: view, see-through, Credits, Export by shortcut', async () => {
     const { user } = await loadPainted();
-    await user.click(screen.getByRole('menuitem', { name: 'View' }));
-    await user.click(
-      screen.getByRole('menuitemradio', { name: 'Show painted colours' }),
-    );
+    const model = screen.getByRole('button', { name: 'Model' });
+    await user.click(model);
     expect(screen.getByTestId('viewer')).toHaveAttribute(
       'data-mode',
       'painted',
     );
-    expect(screen.getByRole('button', { name: /^Painted$/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await user.click(screen.getByRole('menuitem', { name: 'View' }));
-    await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'See-through parts' }),
-    );
-    expect(
-      screen.getByRole('button', { name: 'Show transparency' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('menuitem', { name: 'Help' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Credits' }));
-    expect(screen.getByRole('dialog', { name: 'Credits' })).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: 'File' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Export 3MF…' }));
+    expect(model).toHaveAttribute('aria-pressed', 'true');
+    const see = screen.getByRole('button', { name: 'Show transparency' });
+    await user.click(see);
+    expect(see).toHaveAttribute('aria-pressed', 'true');
+    await openMenu(user, 'More');
+    await user.click(item('Credits and version'));
+    const credits = screen.getByRole('dialog', { name: 'Credits and version' });
+    await user.click(within(credits).getByRole('button', { name: 'Close' }));
+    await user.keyboard('{Control>}e{/Control}');
     expect(
       await screen.findByRole('dialog', { name: 'Export 3MF' }),
     ).toBeInTheDocument();
   });
 
-  it('the status bar has one trust chip with the calibration count inside it, and no assumption note', async () => {
+  it('the Setup panel holds the calibration count, and there is no assumption note', async () => {
     const { user } = await loadPainted();
-    const bar = screen.getByRole('contentinfo');
-    // one chip: the "N of M filaments calibrated" count is not a second chip beside it
-    expect(within(bar).queryByTestId('cal-count')).toBeNull();
-    expect(within(bar).getByTestId('trust-chip')).toBeInTheDocument();
+    // one chip: the "N of M filaments calibrated" count is not a second one beside it
+    expect(screen.queryByTestId('cal-count')).toBeNull();
     expect(
-      within(bar).getByTestId('trust-chip').querySelector('.caldots'),
-    ).not.toBeNull();
-    // the walls assumption is no longer a footer chip: it is an export checklist note (exportChecklist tests)
-    expect(within(bar).queryByRole('note')).toBeNull();
-    expect(bar).not.toHaveTextContent('Assumes 3+ walls');
-    await user.click(
-      within(bar).getByRole('button', { name: /estimate only/i }),
-    );
+      screen.getByTestId('setup-chip').querySelectorAll('.spool'),
+    ).toHaveLength(5);
+    // the walls assumption is no standing chip: it is an export checklist note (exportChecklist tests)
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.body).not.toHaveTextContent('Assumes 3+ walls');
+    await user.click(screen.getByTestId('setup-chip'));
     expect(
-      within(bar).getByRole('dialog', { name: 'About the preview' }),
-    ).toContainElement(within(bar).getByTestId('cal-count'));
+      within(screen.getByRole('dialog', { name: 'Setup' })).getByTestId(
+        'set-cal-count',
+      ),
+    ).toBeInTheDocument();
   });
 
-  it('print corrections live in the File and Edit menus: Import reads a file, Export saves it, Reset clears', async () => {
+  it('print corrections live in the More menu: Import reads a file, Export saves it, Reset clears', async () => {
     const { user, container } = await loadPainted();
-    const pick = async (menu: string, item: RegExp) => {
-      await user.click(screen.getByRole('menuitem', { name: menu }));
-      return screen.getByRole('menuitem', { name: item });
+    const pick = async (name: RegExp) => {
+      await openMenu(user, 'More');
+      return item(name);
     };
     try {
       Corr.clearAll();
       // nothing recorded: nothing to export or reset
-      expect(await pick('File', /Export print corrections/)).toHaveAttribute(
+      expect(await pick(/Export print corrections/)).toHaveAttribute(
         'aria-disabled',
         'true',
       );
       await user.keyboard('{Escape}');
-      expect(await pick('Edit', /Reset print corrections/)).toHaveAttribute(
+      expect(await pick(/Reset print corrections/)).toHaveAttribute(
         'aria-disabled',
         'true',
       );
@@ -363,24 +368,25 @@ describe('painted 3mf', () => {
         )!,
         new File([text], 'c.json', { type: 'application/json' }),
       );
-      await expectStatus('Imported 1 corrections.');
+      await expectStatus('Imported 1 corrections');
       expect(Corr.count()).toBe(1);
       // export
-      await user.click(await pick('File', /Export print corrections/));
+      await user.click(await pick(/Export print corrections/));
       await waitFor(() => expect(dl.saved).toHaveLength(1));
       expect(dl.saved[0].filename).toBe('painted_cube_corrections.json');
       // reset
-      await user.click(await pick('Edit', /Reset 1 print correction/));
+      await user.click(await pick(/Reset 1 print correction/));
       expect(Corr.count()).toBe(0);
-      await expectStatus('All print corrections reset.');
+      await expectStatus('All print corrections reset');
     } finally {
       Corr.clearAll();
     }
   });
 
-  it('the status bar shows the layer height and walls of the printer profile', async () => {
-    await loadPainted();
-    expect(screen.getByTestId('print-facts')).toHaveTextContent(
+  it('the print summary shows the layer height and walls of the printer profile', async () => {
+    const { user } = await loadPainted();
+    await user.click(facts());
+    expect(screen.getByTestId('estimate-layers')).toHaveTextContent(
       '0.20 mm · 3 walls',
     );
   });
@@ -606,12 +612,12 @@ describe('painted 3mf', () => {
     Corr.clearAll();
   });
 
-  it('Re-optimise all keeps the palette; Clear model returns to the drop zone', async () => {
+  it('Re-optimise all keeps the palette; Close model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
     await user.click(screen.getByRole('button', { name: 'Re-optimise all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
-    await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    await closeModel(user);
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
@@ -642,8 +648,8 @@ describe('painted 3mf', () => {
     expect(
       screen.queryByRole('button', { name: 'Print palette strip' }),
     ).toBeNull();
-    // the swatch actions live in the Calibrate menu, with the explanation as their tooltip
-    await user.click(screen.getByRole('menuitem', { name: 'Calibrate' }));
+    // the swatch actions live in the model's menu, with the explanation as their tooltip
+    await openMenu(user, /^Model:/);
     const print = screen.getByRole('menuitem', {
       name: /Print a swatch of this model/,
     });
@@ -716,7 +722,7 @@ describe('painted 3mf', () => {
 
   it('loading a second model replaces the first', async () => {
     const { user, container } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    await closeModel(user);
     await user.upload(fileInput(container), fixtureFile('unpainted_cube.3mf'));
     // the second model's name replaces the first (Export 3MF exists without a model too, so it cannot prove the load)
     expect(await screen.findByText('unpainted_cube')).toBeInTheDocument();
@@ -743,8 +749,8 @@ describe('selection, lock and undo', () => {
     await user.click(within(other as HTMLElement).getByRole('button'));
   }
 
-  // Maia asked for the "Really clear?" confirmation to go: Clear is immediate because it is undoable.
-  it('Clear model is immediate and undoable: Undo brings back the model, its palette and its selection', async () => {
+  // Maia asked for the "Really clear?" confirmation to go: closing is immediate because it is undoable.
+  it('Close model is immediate and undoable: Undo brings back the model, its palette and its selection', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
@@ -753,7 +759,7 @@ describe('selection, lock and undo', () => {
     await user.click(boxes[1]);
     expect(boxes[1].checked).toBe(true);
     const mixes = [0, 1, 2].map((i) => recipeOf(container, i));
-    await user.click(screen.getByRole('button', { name: 'Clear model' }));
+    await closeModel(user);
     expect(screen.queryByRole('button', { name: 'Really clear?' })).toBeNull();
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
@@ -774,10 +780,11 @@ describe('selection, lock and undo', () => {
 
   it('lay on face is one undo step: Undo restores the previous orientation, Redo the new one', async () => {
     const { user } = await loadPainted();
+    await user.click(screen.getByRole('button', { name: 'Orientation' }));
     const reset = () =>
       screen.getByRole('button', { name: 'Reset orientation' });
     expect(reset()).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Lay on face' }));
+    await user.click(screen.getByRole('button', { name: 'Lay a face down' }));
     await user.click(screen.getByRole('button', { name: 'click a face' }));
     expect(reset()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
@@ -809,6 +816,7 @@ describe('selection, lock and undo', () => {
   it('a click on the model selects its colour: the row is accented and the inspector shows it', async () => {
     const { user, container } = await loadPainted();
     expect(screen.queryByRole('heading', { name: 'Colour 2' })).toBeNull();
+    await user.click(facts());
     expect(screen.getByTestId('print-summary')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'pick region 2' }));
     expect(container.querySelector('.row.active')).toHaveAttribute(
@@ -819,9 +827,11 @@ describe('selection, lock and undo', () => {
       screen.getByRole('heading', { name: 'Colour 2' }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('print-summary')).toBeNull();
-    // closing returns to the summary
+    // closing gives the stage the room back
     await user.click(screen.getByRole('button', { name: 'Close inspector' }));
-    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('complementary', { name: 'Inspector' }),
+    ).toBeNull();
     expect(container.querySelector('.row.active')).toBeNull();
   });
 
@@ -831,7 +841,9 @@ describe('selection, lock and undo', () => {
     expect(container.querySelector('.row.active')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'click empty space' }));
     expect(container.querySelector('.row.active')).toBeNull();
-    expect(screen.getByTestId('print-summary')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('complementary', { name: 'Inspector' }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'pick region 2' }));
     expect(container.querySelector('.row.active')).not.toBeNull();
     await user.keyboard('{Escape}');
@@ -867,7 +879,7 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('Undo and Redo are in the toolbar and the Edit menu, disabled until there is something to do', async () => {
+  it('Undo and Redo are in the top bar and on the keyboard, disabled until there is something to do', async () => {
     const { user, container } = await loadPainted();
     // opening the model is the first step; nothing to redo
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
@@ -878,15 +890,7 @@ describe('selection, lock and undo', () => {
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    expect(screen.getByRole('menuitem', { name: /^Undo/ })).not.toHaveAttribute(
-      'aria-disabled',
-    );
-    expect(screen.getByRole('menuitem', { name: /^Redo/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await user.click(screen.getByRole('menuitem', { name: /^Undo/ }));
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'data-tip',
@@ -952,29 +956,17 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('the menu and the toolbar name the step to undo and redo', async () => {
+  it('Undo and Redo name the step they take', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    expect(
-      screen.getByRole('menuitem', { name: /^Undo Custom mix/ }),
-    ).not.toHaveAttribute('aria-disabled');
-    expect(screen.getByRole('menuitem', { name: /^Redo/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute('data-tip', 'Undo Custom mix (Ctrl+Z)');
+    await user.click(undo);
+    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
       'data-tip',
-      'Undo Custom mix (Ctrl+Z)',
+      'Redo Custom mix (Shift+Ctrl+Z)',
     );
-    await user.click(
-      screen.getByRole('menuitem', { name: /^Undo Custom mix/ }),
-    );
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    expect(
-      screen.getByRole('menuitem', { name: /^Redo Custom mix/ }),
-    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('a slider drag is one undo step', async () => {
@@ -1221,11 +1213,9 @@ describe('calibration state per filament in the app', () => {
 
   it('the shipped set has no fit of its own (0B-B): the one status chip says estimate only and the rows are marked', async () => {
     const { container, user } = await loadPainted();
-    await user.click(
-      within(screen.getByTestId('trust-chip')).getByRole('button'),
-    );
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '0 of 5 filaments calibrated',
+    await user.click(screen.getByTestId('setup-chip'));
+    expect(screen.getByTestId('set-cal-count')).toHaveTextContent(
+      '0 of 5 calibrated',
     );
     expect(
       container.querySelectorAll('.palette .calmark').length,
@@ -1246,34 +1236,28 @@ describe('calibration state per filament in the app', () => {
     const { container } = render(<App />);
     await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
     await screen.findByRole('heading', { name: 'Palette' });
-    await user.click(
-      within(screen.getByTestId('trust-chip')).getByRole('button'),
+    await user.click(screen.getByTestId('setup-chip'));
+    // the new set's colours may still be being worked out; either way no filament has a calibrated ring
+    expect(screen.getByTestId('setup-state')).toHaveTextContent(
+      /^(Estimate|Updating)/,
     );
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '0 of 3 filaments calibrated',
-    );
+    expect(
+      screen.getByTestId('setup-chip').querySelectorAll('.spool.dashed'),
+    ).toHaveLength(3);
     expect(
       container.querySelectorAll('.palette .calmark').length,
     ).toBeGreaterThan(0);
     expect(
       screen.getByText(/less certain: .* not calibrated/),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: 'Printer' }));
-    await user.click(
-      screen.getByRole('menuitem', { name: /Printer and filaments/ }),
-    );
-    const dlg = screen.getByRole('dialog', { name: 'Printer and filaments' });
+    const dlg = screen.getByRole('dialog', { name: 'Setup' });
     expect(within(dlg).getByTestId('set-cal-count')).toHaveTextContent(
       '0 of 3 calibrated',
     );
     for (const b of within(dlg).getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, estimate\./);
-    await user.click(
-      within(dlg).getByRole('button', { name: 'Hide printer and filaments' }),
-    );
-    expect(
-      screen.queryByRole('dialog', { name: 'Printer and filaments' }),
-    ).toBeNull();
+    await user.click(within(dlg).getByRole('button', { name: 'Close setup' }));
+    expect(screen.queryByRole('dialog', { name: 'Setup' })).toBeNull();
   });
 });
 

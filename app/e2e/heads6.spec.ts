@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
-import { openPrinter } from './helpers';
+import { openSetup } from './helpers';
 import { PNG } from 'pngjs';
 
 const FIX = join(
@@ -23,10 +23,10 @@ test('6 filaments on the P3C: no head count is asked, the export declares 6', as
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
   await expect(page.locator('.palette .row').first()).toBeVisible();
-  await openPrinter(page);
+  await openSetup(page);
   await expect(page.getByLabel('Print heads')).toHaveCount(0);
   await page.getByRole('button', { name: 'More filaments' }).click();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByTestId('above-shipped')).toContainText(
     'comes with 5 print heads',
   );
@@ -77,7 +77,7 @@ test('fit to view: a large sphere is fully in view; reset view restores it', asy
       const o = (y * png.width + x) * 4;
       return [png.data[o], png.data[o + 1], png.data[o + 2]];
     };
-    const bg = [0xf1, 0xf0, 0xec]; // the viewer's clear colour
+    const bg = [0xda, 0xda, 0xda]; // the viewer's clear colour
     const same = (x: number, y: number) =>
       px(x, y).every((c, k) => Math.abs(c - bg[k]) < 6);
     for (let x = 0; x < png.width; x++)
@@ -94,7 +94,7 @@ test('fit to view: a large sphere is fully in view; reset view restores it', asy
   await page.waitForTimeout(400);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'sphere-zoomed.png') });
   expect(await edgeIsBackground()).toBe(false);
-  await page.getByRole('button', { name: 'Reset view' }).click();
+  await page.getByRole('button', { name: 'Fit view' }).click();
   await page.waitForTimeout(400);
   expect(await edgeIsBackground()).toBe(true);
 });

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
+import { openSummary } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -23,7 +24,8 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(rows).toHaveCount(3);
 
   // select: clicking a layer marks it and opens it in the inspector with its alternatives
-  await expect(page.getByTestId('print-summary')).toBeVisible();
+  await openSummary(page);
+  await page.keyboard.press('Escape');
   await rows.nth(1).locator('.rowhead').click();
   await expect(rows.nth(1)).toHaveClass(/active/);
   await expect(page.locator('aside.right .alts')).toBeVisible();

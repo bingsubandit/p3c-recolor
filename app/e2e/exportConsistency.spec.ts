@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openPrinter } from './helpers';
+import { openSetup } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -38,7 +38,7 @@ async function openCmy(page: Page, force: boolean, hold: boolean) {
     { forceChange: force, holdIt: hold },
   );
   await page.goto('/?calphotons=100');
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: 'Sets…' }).click();
   await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
   await expect(
@@ -58,7 +58,7 @@ async function openCmyAndExport(page: Page, force: boolean) {
 }
 // a table change after the export: swap the yellow, its re-bake finishes later and re-solves the colours
 const swapYellow = async (page: Page) => {
-  await openPrinter(page);
+  await openSetup(page);
   await page.getByRole('button', { name: /^Slot 3:/ }).click();
   await page.getByLabel('Search filaments').fill('Jade White');
   await page
@@ -67,9 +67,7 @@ const swapYellow = async (page: Page) => {
     .click();
   // the panel would cover the notice
   await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('dialog', { name: 'Printer and filaments' }),
-  ).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Setup' })).toBeHidden();
 };
 const releaseEstimate = (page: Page) =>
   page.evaluate(() =>
@@ -99,7 +97,7 @@ test('a table change after the export is offered, Apply takes it and asks to exp
   await closeExport(page);
   await swapYellow(page);
   await expect(notice).toContainText(
-    /A finished estimate found a closer match for \d+ colours?\./,
+    /\d+ colours? (has|have) a better mix now/,
     { timeout: 90_000 },
   );
   // nothing changed on screen while the question is open
@@ -108,7 +106,7 @@ test('a table change after the export is offered, Apply takes it and asks to exp
   await page.waitForTimeout(500);
   expect(await colours(page)).toEqual(before);
   await notice
-    .getByRole('button', { name: /^Apply \(you'll need to export again\)/ })
+    .getByRole('button', { name: 'Update, then export again' })
     .click();
   await expect(notice).toHaveCount(0);
   expect(await colours(page)).not.toEqual(before);

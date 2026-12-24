@@ -10,6 +10,7 @@ import {
 } from 'react';
 import './App.css';
 import './styles/workspace.css';
+import './styles/frame.css';
 import {
   PalettePanel,
   PaletteTools,
@@ -32,7 +33,6 @@ import {
   rotated,
   type Rot,
 } from './lib/orientation';
-import { OrientBar } from './components/OrientBar';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import {
@@ -42,19 +42,21 @@ import {
 } from './components/SwatchPrint';
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './components/Popover';
+import { TopBar } from './components/TopBar';
+import { SetupChip } from './components/SetupChip';
+import { StageRail, ViewSwitch } from './components/StageTools';
+import { FactsLine } from './components/FactsLine';
+import { Message } from './components/Message';
+import { RefineStatus } from './components/RefineStatus';
+import type { MenuEntry } from './components/Menu';
+import { ringKey, setupStatus, type Ring } from './lib/setupStatus';
+import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
-import { TrustChip } from './components/TrustChip';
-import { MenuBar, type MenuDef } from './components/MenuBar';
-import { Toolbar } from './components/Toolbar';
-import { ViewToggle } from './components/ViewToggle';
-import { LightDial } from './components/LightPicker';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
-import { LIGHT_PRESETS, presetOf } from './lib/viewerLighting';
-import { StatusBar } from './components/StatusBar';
 import { EmptyState } from './components/EmptyState';
 import { SetupGuide } from './components/SetupGuide';
 import { landingStatus } from './lib/landingStatus';
@@ -202,6 +204,16 @@ const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
+/** how long a message that asks for nothing stays */
+const MESSAGE_MS = 6000;
+
+interface Problem {
+  text: string;
+  /** the raw reason, folded away */
+  detail?: string;
+  /** offer the file picker */
+  openAnother: boolean;
+}
 
 export default function App() {
   const [history] = useState(() =>
@@ -259,20 +271,40 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   /** stored project state applied by the next setLoaded (restore on load) */
   const restoreRef = useRef<ProjectState | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfoState] = useState<{
+    text: string;
+    sticky?: boolean;
+  } | null>(null);
+  const setInfo = useCallback(
+    (text: string | null, o?: { sticky?: boolean }) =>
+      setInfoState(text === null ? null : { text, sticky: o?.sticky }),
+    [],
+  );
+  // a message that asks for nothing goes by itself
+  useEffect(() => {
+    if (!info || info.sticky) return;
+    const t = setTimeout(() => setInfoState(null), MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [info]);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const fail = useCallback(
+    (text: string, detail?: string, openAnother = false) =>
+      setProblem({ text, detail, openAnother }),
+    [],
+  );
   const [order, setOrder] = useState<LayerOrder>('model');
   const [farOnly, setFarOnly] = useState(false);
   const corrVersion = useSyncExternalStore(Corr.subscribe, Corr.getVersion);
   const corrFile = useRef<HTMLInputElement>(null);
-  const mySetup = useMySetup((text, isError) =>
-    isError ? setError(text) : setInfo(text),
+  const mySetup = useMySetup((text, o) =>
+    o?.error ? fail(text, o.detail) : setInfo(text, o),
   );
   const [showCal, setShowCal] = useState(false);
   const [showSwatchCal, setShowSwatchCal] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
   // a new orientation (also by undo) makes an open export checklist out of date
   useEffect(() => setShowChecklist(false), [rot]);
-  // under 1024 px the inspector is a drawer: the summary button opens it with nothing selected
+  // the print summary, opened from the facts line
   const [summaryOpen, setSummaryOpen] = useState(false);
   useEffect(() => {
     if (active !== null) setSummaryOpen(false);
@@ -354,6 +386,37 @@ export default function App() {
       ),
     [fset, setupVersion, calActive, tableEpoch, printer],
   );
+  const rebake = useSyncExternalStore(Sets.subscribeRebake, Sets.getRebake);
+  const notStored = useSyncExternalStore(
+    subscribeStorageFailure,
+    storageNotice,
+  );
+  const lastRings = useRef<ReadonlyMap<string, Ring>>(undefined);
+  const updating = rebake
+    ? { progress: rebake.frac }
+    : estimateState === 'provisional'
+      ? { progress: null }
+      : null;
+  const setup = setupStatus({
+    setName: fset.builtin ? 'Starter set' : fset.name,
+    cal: calStates,
+    notSaved: !!notStored,
+    updating,
+    notInUse: !Sets.tableHoldsFits(),
+    rough: estimateState === 'simplified',
+    calibratedOn: calibratedOn && printerShortName(calibratedOn),
+    apart:
+      trust.kind === 'partial' &&
+      !calibratedOn &&
+      trust.estimatedSlots.length === 0,
+    lastRings: lastRings.current,
+  });
+  useEffect(() => {
+    if (!updating)
+      lastRings.current = new Map(
+        setup.spools.map((s) => [ringKey(s), s.ring]),
+      );
+  });
   // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
   const [guideOpen, setGuideOpen] = useState(guideStillOpen);
   const hasSetup =
@@ -406,7 +469,6 @@ export default function App() {
   );
   const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [tex, setTex] = useState<TexParams>({
     sizeMm: DEFAULT_CONVERT.sizeMm,
     paletteSize: DEFAULT_CONVERT.paletteSize,
@@ -504,7 +566,7 @@ export default function App() {
   const openBytes = useCallback(
     async (bytes: ArrayBuffer, n: string, seq = ++loadSeq.current) => {
       setBusy(true);
-      setError(null);
+      setProblem(null);
       try {
         const loaded = await load(bytes);
         if (seq !== loadSeq.current) return false;
@@ -522,13 +584,13 @@ export default function App() {
       } catch (e) {
         if (seq !== loadSeq.current) return false;
         restoreRef.current = null;
-        setError(`Could not load model: ${(e as Error).message}`);
+        fail(`${n} could not be read`, (e as Error).message, true);
         return false;
       } finally {
         if (seq === loadSeq.current) setBusy(false);
       }
     },
-    [setLoaded],
+    [setLoaded, fail],
   );
 
   /** Run palette reduction + painting for a textured source and (re)optimize colors. */
@@ -538,7 +600,7 @@ export default function App() {
       texStep.current.queued = false;
       texStep.current.running = true;
       setProcessing(true);
-      setError(null);
+      setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
         const r = convertSource(src, p, {
@@ -572,7 +634,7 @@ export default function App() {
           }
         }
       } catch (e) {
-        setError(`Could not process model: ${(e as Error).message}`);
+        fail('The model could not be processed', (e as Error).message);
       } finally {
         if (seq === texSeq.current) {
           setProcessing(false);
@@ -581,7 +643,7 @@ export default function App() {
         }
       }
     },
-    [setLoaded, history, seeFn],
+    [setLoaded, history, seeFn, fail],
   );
 
   const openFiles = useCallback(
@@ -589,8 +651,10 @@ export default function App() {
       const seq = ++loadSeq.current;
       const ok = files.filter((f) => isSupportedName(f.name));
       if (!ok.length) {
-        setError(
-          'Unsupported file type. Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images), .ply or .fbx.',
+        fail(
+          `${files[0]?.name ?? 'This file'} is not a model`,
+          'Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images), .ply or .fbx.',
+          true,
         );
         return;
       }
@@ -601,14 +665,16 @@ export default function App() {
       }
       const main = ok.find((f) => isTexturedName(f.name));
       if (!main) {
-        setError(
+        fail(
+          'Add the model file too',
           'Drop the model file (.glb, .gltf, .obj, .ply or .fbx) together with its texture files.',
+          true,
         );
         return;
       }
       setBusy(true);
       setProcessing(true);
-      setError(null);
+      setProblem(null);
       try {
         await tick();
         const inputs: InputFile[] = await Promise.all(
@@ -632,17 +698,17 @@ export default function App() {
         );
       } catch (e) {
         if (seq !== loadSeq.current) return;
-        setError(`Could not load model: ${(e as Error).message}`);
+        fail(`${main.name} could not be read`, (e as Error).message, true);
         setProcessing(false);
       } finally {
         if (seq === loadSeq.current) setBusy(false);
       }
     },
-    [openBytes, runTextured],
+    [openBytes, runTextured, fail],
   );
 
   const loadExample = useCallback(async () => {
-    setError(null);
+    setProblem(null);
     try {
       const res = await fetch(
         import.meta.env.BASE_URL + 'examples/painted_cube.3mf',
@@ -653,11 +719,13 @@ export default function App() {
         new File([await res.arrayBuffer()], 'painted_cube.3mf'),
       ]);
     } catch {
-      setError(
+      fail(
+        'The example is missing',
         'No bundled example found (public/examples/painted_cube.3mf). Drop your own .3mf instead.',
+        true,
       );
     }
-  }, [openFiles]);
+  }, [openFiles, fail]);
 
   // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
   // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
@@ -906,7 +974,7 @@ export default function App() {
     setKeptEdits(null);
     const seq = ++texSeq.current;
     setProcessing(true);
-    setError(null);
+    setProblem(null);
     await tick(); // let "Processing…" paint before the synchronous work
     try {
       const r = convertSource(m.source, m.tex, { mappingMode: v });
@@ -931,7 +999,7 @@ export default function App() {
         label,
       );
     } catch (e) {
-      setError(`Could not process model: ${(e as Error).message}`);
+      fail('The model could not be processed', (e as Error).message);
     } finally {
       if (seq === texSeq.current) setProcessing(false);
     }
@@ -1346,7 +1414,7 @@ export default function App() {
     setSummaryOpen(false);
     setHover(null);
     setProcessing(false);
-    setError(null);
+    setProblem(null);
     setInfo(null);
     history.commit(emptyDoc(params, history.state.setup), 'Clear model');
   };
@@ -1403,7 +1471,6 @@ export default function App() {
     return { note: r.note };
   };
 
-  const printerLabel = printer.name.replace(/^Bambu Lab /, '');
   const { layerHeight, wallLoops: walls } = printProcess;
   const activeRow = useMemo(
     () => rowList.find((r) => r.id === active) ?? null,
@@ -1464,9 +1531,9 @@ export default function App() {
         Corr.exportJSON(),
         'application/json',
       );
-      setInfo(r.note ?? `Saved ${r.filename}.`);
+      setInfo(r.note ?? `Saved ${r.filename}`, { sticky: !!r.note });
     } catch (e) {
-      setError(`Export failed: ${(e as Error).message}`);
+      fail('Could not save the file', (e as Error).message);
     }
   };
   const canExport = !!model && setupProblems.length === 0 && !stale;
@@ -1497,8 +1564,9 @@ export default function App() {
       reoptRef.current('Update colours for the finished estimate');
       setInfo(
         st === 'simplified'
-          ? 'The full colour estimate failed, so this export uses a simplified estimate (the published colours mixed linearly, no transparency).'
+          ? 'This export uses a rough estimate: no transparency'
           : null,
+        { sticky: true },
       );
     }
     setExported({
@@ -1508,246 +1576,150 @@ export default function App() {
     setLateEstimate(null);
     setShowChecklist(true);
   };
-  const menus: MenuDef[] = [
+  const openPicker = () => fileInput.current?.click();
+  const shortcuts = useRef({ open: openPicker, export: () => {} });
+  shortcuts.current = {
+    open: openPicker,
+    export: () => {
+      if (canExport && !document.querySelector('.overlay'))
+        void requestExport();
+    },
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'o' && k !== 'e') return;
+      e.preventDefault();
+      shortcuts.current[k === 'o' ? 'open' : 'export']();
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+  const swatchPhoto: MenuEntry = {
+    id: 'swatch-photo',
+    label: 'Photograph a printed swatch…',
+    icon: 'camera',
+    hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
+    disabled: !printedSwatch && (!swatch || stale),
+    onSelect: () => setShowSwatchCal(true),
+  };
+  const modelMenu: MenuEntry[] = [
     {
-      id: 'file',
-      label: 'File',
-      items: [
-        {
-          id: 'open',
-          label: 'Open model…',
-          icon: 'folder-open',
-          onSelect: () => fileInput.current?.click(),
-        },
-        {
-          id: 'export',
-          label: 'Export 3MF…',
-          icon: 'download',
-          disabled: !canExport,
-          onSelect: () => void requestExport(),
-        },
-        { kind: 'sep', id: 'f1' },
-        {
-          id: 'corr-export',
-          label: 'Export print corrections…',
-          icon: 'file-down',
-          disabled: !corrCount,
-          onSelect: () => void exportCorrections(),
-        },
-        {
-          id: 'corr-import',
-          label: 'Import print corrections…',
-          icon: 'upload',
-          onSelect: () => corrFile.current?.click(),
-        },
-        { kind: 'sep', id: 'f2' },
-        {
-          id: 'mysetup-save',
-          label: 'Save my setup…',
-          icon: 'file-down',
-          onSelect: () => void mySetup.save(),
-        },
-        {
-          id: 'mysetup-load',
-          label: 'Load my setup…',
-          icon: 'upload',
-          onSelect: mySetup.choose,
-        },
-      ],
+      id: 'open',
+      label: 'Open model…',
+      icon: 'folder-open',
+      shortcut: 'Ctrl+O',
+      onSelect: openPicker,
     },
     {
-      id: 'edit',
-      label: 'Edit',
-      items: [
-        {
-          id: 'undo',
-          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
-          icon: 'undo-2',
-          shortcut: 'Ctrl+Z',
-          disabled: !canUndo,
-          onSelect: undo,
-        },
-        {
-          id: 'redo',
-          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
-          icon: 'redo-2',
-          shortcut: 'Shift+Ctrl+Z',
-          disabled: !canRedo,
-          onSelect: redo,
-        },
-        { kind: 'sep', id: 'e1' },
-        {
-          id: 'reopt',
-          label: 'Re-optimise all colours',
-          icon: 'rotate-ccw',
-          disabled: !model,
-          onSelect: () => reoptimizeAll(),
-        },
-        {
-          id: 'corr-reset',
-          label: corrCount
-            ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
-            : 'Reset print corrections',
-          icon: 'x',
-          disabled: !corrCount,
-          onSelect: () => {
-            Corr.clearAll();
-            setInfo('All print corrections reset.');
-          },
-        },
-      ],
+      id: 'example',
+      label: 'Try the example',
+      icon: 'box',
+      onSelect: () => void loadExample(),
+    },
+    { id: 'close', label: 'Close model', icon: 'x', onSelect: clearModel },
+    { kind: 'sep', id: 'm1' },
+    {
+      id: 'swatch-print',
+      label: "Print a swatch of this model's colours",
+      icon: 'file-down',
+      hint: swatchHint(swatch),
+      disabled: !swatch || stale,
+      onSelect: () => {
+        if (swatch)
+          void saveSwatch(swatch, name).then((t) =>
+            setInfo(t, { sticky: true }),
+          );
+      },
+    },
+    swatchPhoto,
+  ];
+  const moreMenu: MenuEntry[] = [
+    // a swatch printed earlier can be photographed with no model open
+    ...(!model && printedSwatch
+      ? [swatchPhoto, { kind: 'sep' as const, id: 'w1' }]
+      : []),
+    {
+      id: 'corr-export',
+      label: 'Export print corrections…',
+      icon: 'file-down',
+      disabled: !corrCount,
+      onSelect: () => void exportCorrections(),
     },
     {
-      id: 'view',
-      label: 'View',
-      items: [
-        {
-          id: 'painted',
-          label: 'Show painted colours',
-          checked: mode === 'painted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('painted'),
-        },
-        {
-          id: 'predicted',
-          label: 'Show predicted print',
-          checked: mode === 'predicted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('predicted'),
-        },
-        { kind: 'sep', id: 's1' },
-        {
-          id: 'see',
-          label: 'See-through parts',
-          checked: transparency,
-          disabled: !model,
-          onSelect: () => setTransparencyPick(!transparency),
-        },
-        { kind: 'sep', id: 's2' },
-        ...LIGHT_PRESETS.map((p) => ({
-          id: `light-${p.id}`,
-          label: `Lighting: ${p.label}`,
-          checked: effLight.id === p.id,
-          radio: true,
-          disabled: !model,
-          onSelect: () => pickLight(p.id),
-        })),
-        { kind: 'sep', id: 's3' },
-        {
-          id: 'reset',
-          label: 'Reset view',
-          icon: 'maximize',
-          disabled: !model,
-          onSelect: () => setResetTick((t) => t + 1),
-        },
-      ],
+      id: 'corr-import',
+      label: 'Import print corrections…',
+      icon: 'upload',
+      onSelect: () => corrFile.current?.click(),
     },
     {
-      id: 'printer',
-      label: 'Printer',
-      items: [
-        {
-          id: 'setup',
-          label: 'Printer and filaments…',
-          icon: 'printer',
-          onSelect: () => setShowPrinter(true),
-        },
-      ],
+      id: 'corr-reset',
+      label: corrCount
+        ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
+        : 'Reset print corrections',
+      icon: 'x',
+      disabled: !corrCount,
+      onSelect: () => {
+        Corr.clearAll();
+        setInfo('All print corrections reset');
+      },
     },
+    { kind: 'sep', id: 'c1' },
     {
-      id: 'calibrate',
-      label: 'Calibrate',
-      items: [
-        {
-          id: 'cal',
-          label: 'Calibrate for my filaments…',
-          icon: 'aperture',
-          onSelect: () => setShowCal(true),
-        },
-        { kind: 'sep', id: 'c1' },
-        {
-          id: 'swatch-print',
-          label: "Print a swatch of this model's colours",
-          icon: 'file-down',
-          hint: swatchHint(swatch),
-          disabled: !swatch || stale,
-          onSelect: () => {
-            if (swatch) void saveSwatch(swatch, name).then(setInfo);
-          },
-        },
-        {
-          id: 'swatch-photo',
-          label: 'Photograph a printed swatch…',
-          icon: 'camera',
-          hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
-          disabled: !printedSwatch && (!swatch || stale),
-          onSelect: () => setShowSwatchCal(true),
-        },
-      ],
-    },
-    {
-      id: 'help',
-      label: 'Help',
-      items: [
-        {
-          id: 'credits',
-          label: 'Credits',
-          icon: 'info',
-          onSelect: () => setCreditsOpen(true),
-        },
-      ],
+      id: 'credits',
+      label: 'Credits and version',
+      icon: 'info',
+      onSelect: () => setCreditsOpen(true),
     },
   ];
+  const openSetupAction = (kind: 'stop' | 'retry' | 'save') => {
+    if (kind === 'stop') Sets.cancelRebake();
+    else if (kind === 'save') void mySetup.save();
+    else
+      void Sets.rebuildActiveTable().catch((e: Error) => {
+        if (e instanceof Sets.StaleResultError) return;
+        fail('Calibrate again, or load your setup file', e.message);
+      });
+  };
+  const hexes = new Map(fset.filaments.map((f) => [f.slot, f.hex]));
   return (
     <div className="app shell">
-      <MenuBar
-        menus={menus}
-        trailing={
-          <>
-            {model && (
-              <div className="ui-docname modelbar">
-                <span className="modelname" title={name}>
-                  {name}
-                </span>
-                <button
-                  className="ui-btn ghost"
-                  onClick={clearModel}
-                  title="Remove the model and its colours, locks and hidden rows. Printer setup and calibration are kept."
-                >
-                  Clear model
-                </button>
-              </div>
-            )}
-          </>
+      <TopBar
+        modelName={model ? name : null}
+        modelMenu={modelMenu}
+        moreMenu={moreMenu}
+        onOpen={openPicker}
+        history={
+          model || canUndo || canRedo
+            ? {
+                canUndo,
+                canRedo,
+                undoLabel,
+                redoLabel,
+                onUndo: undo,
+                onRedo: redo,
+              }
+            : null
         }
-      />
-      <Toolbar
-        hasModel={!!model}
-        seeThrough={transparency}
-        onSeeThrough={setTransparencyPick}
-        onSummary={() => {
-          setActive(null);
-          setSummaryOpen((o) => !o);
-        }}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        undoLabel={undoLabel}
-        redoLabel={redoLabel}
-        onUndo={undo}
-        onRedo={redo}
-        printerLabel={printerLabel}
-        onOpen={() => fileInput.current?.click()}
-        onPrinter={() => setShowPrinter(!showPrinter)}
-        onCalibrate={() => setShowCal(true)}
-        onExport={() => void requestExport()}
-        exportDisabled={!model || setupProblems.length > 0 || stale}
-        exportTip={
-          setupProblems[0] ??
-          (model
-            ? `Save ${name}${exportSuffix}.3mf for Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`
-            : 'Open a model first')
+        chip={
+          <SetupChip
+            status={setup}
+            hexes={hexes}
+            open={showPrinter}
+            onToggle={() => setShowPrinter((v) => !v)}
+          />
+        }
+        exportButton={
+          model
+            ? {
+                disabled: setupProblems.length > 0 || stale,
+                tip:
+                  setupProblems[0] ??
+                  `Save ${name}${exportSuffix}.3mf for Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`,
+                onExport: () => void requestExport(),
+              }
+            : null
         }
       />
       <input
@@ -1763,23 +1735,18 @@ export default function App() {
             const n = Corr.importJSON(await f.text());
             const skip = Corr.lastImportSkipped();
             setInfo(
-              `Imported ${n} corrections.` +
-                (skip
-                  ? ` ${skip} used filaments this set does not have and were skipped.`
-                  : ''),
+              `Imported ${n} corrections` +
+                (skip ? `, skipped ${skip} (other filaments)` : ''),
             );
           } catch (er) {
-            setError(`Could not import corrections: ${(er as Error).message}`);
+            fail(`${f.name} could not be read`, (er as Error).message);
           }
         }}
       />
       {mySetup.input}
-      {mySetup.prompt}
       <main
         className={model ? 'workspace has-model' : 'workspace'}
-        data-inspector={
-          (active !== null && activeRow) || summaryOpen ? 'open' : 'closed'
-        }
+        data-inspector={activeRow ? 'open' : 'closed'}
         data-sheet={sheetOpen ? 'open' : 'folded'}
         style={{ '--panel-w': `${panelWidth}px` } as CSSProperties}
       >
@@ -1917,11 +1884,19 @@ export default function App() {
                   <div className="segctl" role="radiogroup">
                     {(
                       [
-                        ['baseline', 'Keep hue'],
-                        ['none', 'Closest colour'],
+                        [
+                          'baseline',
+                          'Keep hue',
+                          'Colours that cannot be printed keep their hue and get lighter or weaker',
+                        ],
+                        [
+                          'none',
+                          'Closest colour',
+                          'The nearest printable colour, which can shift the hue',
+                        ],
                       ] as const
-                    ).map(([v, text]) => (
-                      <label key={v}>
+                    ).map(([v, text, tip]) => (
+                      <label key={v} title={tip}>
                         <input
                           type="radio"
                           name="matchMode"
@@ -1939,11 +1914,6 @@ export default function App() {
                       were not redone.
                     </p>
                   )}
-                  <p className="hint">
-                    Keep hue: colours the printer can&apos;t reach keep their
-                    hue and change lightness or strength. Closest colour: the
-                    nearest printable colour, which can shift the hue.
-                  </p>
                 </fieldset>
                 {source && (
                   <label className="sliderrow">
@@ -2043,13 +2013,6 @@ export default function App() {
           </aside>
         )}
         <section className="stage">
-          {error && (
-            <div className="error stageerr" role="alert">
-              {error}
-            </div>
-          )}
-          <StorageNotice />
-          <RebakeBanner />
           {model ? (
             <>
               <Viewer
@@ -2079,44 +2042,59 @@ export default function App() {
                 }}
               />
               {processing && <div className="processing">Processing…</div>}
-              <ViewToggle
+              <ViewSwitch
                 mode={mode}
                 onMode={setMode}
-                paintedLabel={
+                modelTip={
                   source
-                    ? `Painted (${model.sourcePalette.length} colours)`
-                    : 'Painted'
+                    ? `The colours of the model (${model.sourcePalette.length})`
+                    : undefined
                 }
-                onResetView={() => setResetTick((t) => t + 1)}
+              />
+              <StageRail
+                onFit={() => setResetTick((t) => t + 1)}
                 light={effLight.id}
                 onLight={pickLight}
-              />
-              <OrientBar
-                laying={laying}
-                rotated={!isIdentityRot(rot)}
-                onLay={() => setLaying((v) => !v)}
-                onTip={(axis, deg) =>
-                  orient('Tip model', rotated(rot, axis, deg))
+                dir={dirOf(effLight)}
+                onDir={(d) =>
+                  changeLight({
+                    ...effLight,
+                    dirs: { ...effLight.dirs, [effLight.id]: d },
+                  })
                 }
-                onTurn={(deg) => orient('Turn model', rotated(rot, 'z', deg))}
-                onReset={() => orient('Reset orientation', ROT_IDENT)}
+                onDirReset={() => {
+                  const dirs = { ...effLight.dirs };
+                  delete dirs[effLight.id];
+                  changeLight({ ...effLight, dirs });
+                }}
+                seeThrough={transparency}
+                onSeeThrough={setTransparencyPick}
+                orient={{
+                  laying,
+                  rotated: !isIdentityRot(rot),
+                  onLay: () => setLaying((v) => !v),
+                  onTip: (axis, deg) =>
+                    orient('Tip model', rotated(rot, axis, deg)),
+                  onTurn: (deg) => orient('Turn model', rotated(rot, 'z', deg)),
+                  onReset: () => orient('Reset orientation', ROT_IDENT),
+                }}
               />
-              {!presetOf(effLight.id).headlight && (
-                <LightDial
-                  dir={dirOf(effLight)}
-                  onChange={(d) =>
-                    changeLight({
-                      ...effLight,
-                      dirs: { ...effLight.dirs, [effLight.id]: d },
-                    })
-                  }
-                  onReset={() => {
-                    const dirs = { ...effLight.dirs };
-                    delete dirs[effLight.id];
-                    changeLight({ ...effLight, dirs });
-                  }}
+              <FactsLine
+                estimate={estimate}
+                open={summaryOpen}
+                onToggle={() => {
+                  setActive(null);
+                  setSummaryOpen((o) => !o);
+                }}
+              >
+                <PrintSummary
+                  estimate={estimate}
+                  rows={useRows}
+                  layerHeight={layerHeight}
+                  walls={walls}
+                  onClose={() => setSummaryOpen(false)}
                 />
-              )}
+              </FactsLine>
             </>
           ) : (
             <EmptyState
@@ -2146,20 +2124,115 @@ export default function App() {
             />
           )}
           {exportWaiting && <ExportWait onCancel={cancelExportWait} />}
-          {lateEstimate !== null && (
-            <div
-              className="stageinfo"
-              role="status"
-              data-testid="late-estimate"
-              style={{ top: 'calc(var(--s-2) + 3rem)' }}
-            >
-              <span>
-                A finished estimate found a closer match for {lateEstimate}{' '}
-                {lateEstimate === 1 ? 'colour' : 'colours'}.
-              </span>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPT}
+            multiple
+            hidden
+            onChange={(e) => {
+              const fs = [...(e.target.files ?? [])];
+              if (fs.length) void openFiles(fs);
+              e.target.value = '';
+            }}
+          />
+        </section>
+        {model && activeRow && (
+          <Splitter
+            value={panelWidth}
+            min={PANEL_MIN}
+            max={PANEL_MAX}
+            onChange={(w) => setPanelWidth(clampPanel(w))}
+            onReset={() => setPanelWidth(PANEL_DEFAULT)}
+          />
+        )}
+        {model && activeRow && (
+          <aside className="right" aria-label="Inspector">
+            <Inspector
+              row={activeRow}
+              rows={rowList}
+              params={params}
+              mixFilaments={fset.filaments}
+              calStates={calStates}
+              hidden={hidden.includes(activeRow.id)}
+              onClose={() => setActive(null)}
+              onLock={onLock}
+              onToggleHidden={toggleHidden}
+              onPick={(id, recipe) =>
+                edit('Pick mix', setRecipe(pal, groups, id, recipe))
+              }
+              onTarget={(id, hex) => {
+                const g = groups.find((x) => x.id === id);
+                if (g)
+                  edit('Change colour', editTarget(pal, g.members, hex), {
+                    solve: 'missing',
+                    key: `target:${id}`,
+                  });
+              }}
+              onEditing={setEditingTarget}
+              onResetTarget={(id) => {
+                const g = groups.find((x) => x.id === id);
+                if (g)
+                  edit(
+                    'Reset colour',
+                    restoreTargets(pal, g.members, modelTargets),
+                    { solve: 'missing' },
+                  );
+              }}
+              onCustomMix={(id, recipe) =>
+                edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
+                  key: `mix:${id}`,
+                })
+              }
+              onTransparency={onTransparency}
+              onUnmerge={(id) => {
+                edit('Unmerge colours', unmerge(pal, groups, id), {
+                  extra: { selected: [] },
+                });
+              }}
+            />
+          </aside>
+        )}
+      </main>
+      <div className="messages">
+        {problem && (
+          <Message
+            kind="error"
+            detail={problem.detail}
+            onClose={() => setProblem(null)}
+            actions={
+              problem.openAnother && (
+                <button type="button" className="linkbtn" onClick={openPicker}>
+                  Open another
+                </button>
+              )
+            }
+          >
+            {problem.text}
+          </Message>
+        )}
+        <StorageNotice onSave={() => void mySetup.save()} />
+        {mySetup.prompt}
+        <RebakeBanner />
+        <RefineStatus />
+        {lateEstimate !== null && (
+          <Message
+            kind="warn"
+            testId="late-estimate"
+            closeLabel="Keep what you exported"
+            onClose={() => {
+              // kept: the guard stays on for every later table, so no route changes these colours silently
+              setLateEstimate(null);
+              setExported({
+                hash: recipesHash(pal.recipes),
+                epoch: tableEpoch,
+              });
+            }}
+            actions={
               <button
                 type="button"
-                className="ui-btn"
+                className="linkbtn"
+                title="Export again after updating"
                 onClick={() => {
                   // the colours the notice counted: the same solve, applied
                   history.commit(
@@ -2174,198 +2247,97 @@ export default function App() {
                   setShowChecklist(false);
                 }}
               >
-                Apply (you&apos;ll need to export again)
+                Update, then export again
               </button>
-              <button
-                type="button"
-                className="ui-btn ghost"
-                onClick={() => {
-                  // kept: the guard stays on for every later table, so no route changes these colours silently
-                  setLateEstimate(null);
-                  setExported({
-                    hash: recipesHash(pal.recipes),
-                    epoch: tableEpoch,
-                  });
-                }}
-              >
-                Keep what you exported
-              </button>
-            </div>
-          )}
-          {corrHeld > 0 && (
-            <div
-              className="stageinfo"
-              role="status"
-              data-testid="corr-held"
-              style={{ top: 'calc(var(--s-2) + 3rem)' }}
-            >
-              <span>
-                {corrHeld} print correction{corrHeld === 1 ? '' : 's'} from an
-                earlier version {corrHeld === 1 ? 'is' : 'are'} on hold because
-                it is not known which filaments {corrHeld === 1 ? 'it' : 'they'}{' '}
-                {corrHeld === 1 ? 'was' : 'were'} recorded for.
-              </span>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() =>
-                  setInfo(
-                    `Attached ${Corr.attachQuarantine()} corrections to ${fset.name}.`,
-                  )
-                }
-              >
-                Use for {fset.name}
-              </button>
-              <button
-                type="button"
-                className="ui-btn ghost"
-                onClick={() => Corr.discardQuarantine()}
-              >
-                Discard
-              </button>
-            </div>
-          )}
-          {fitsHeld > 0 && (
-            <div
-              className="stageinfo"
-              role="status"
-              data-testid="fits-held"
-              style={{
-                top: `calc(var(--s-2) + ${corrHeld > 0 ? 6 : 3}rem)`,
-              }}
-            >
-              <span>
-                {fitsHeld} calibration fit{fitsHeld === 1 ? '' : 's'} from an
-                earlier version {fitsHeld === 1 ? 'is' : 'are'} on hold because
-                it is not known which filament set{' '}
-                {fitsHeld === 1 ? 'it' : 'they'}{' '}
-                {fitsHeld === 1 ? 'was' : 'were'} made for. Each filament set
-                now keeps its own calibration.
-              </span>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => {
-                  void Sets.attachQuarantinedFits().then(
-                    ({ attached: n, kept }) => {
-                      const keptNote = kept.length
-                        ? ` ${kept.join(', ')} ${kept.length === 1 ? 'was' : 'were'} not changed, because ${kept.length === 1 ? 'it is' : 'they are'} already calibrated in ${fset.name}; the older fit stays on hold.`
-                        : '';
-                      setInfo(
-                        (n
-                          ? `Attached ${n} calibration fit${n === 1 ? '' : 's'} to ${fset.name}.`
-                          : kept.length
-                            ? ''
-                            : `None of the held fits is for a filament in ${fset.name}.`) +
-                          keptNote,
-                      );
-                    },
-                  );
-                }}
-              >
-                Use for {fset.name}
-              </button>
-              <button
-                type="button"
-                className="ui-btn ghost"
-                onClick={() => Sets.discardQuarantinedFits()}
-              >
-                Discard
-              </button>
-            </div>
-          )}
-          {info && (
-            <div className="stageinfo" role="status">
-              <span>{info}</span>
-              <button
-                type="button"
-                className="iconbtn"
-                aria-label="Dismiss"
-                onClick={() => setInfo(null)}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept={ACCEPT}
-            multiple
-            hidden
-            onChange={(e) => {
-              const fs = [...(e.target.files ?? [])];
-              if (fs.length) void openFiles(fs);
-              e.target.value = '';
-            }}
-          />
-        </section>
-        {model && (
-          <Splitter
-            value={panelWidth}
-            min={PANEL_MIN}
-            max={PANEL_MAX}
-            onChange={(w) => setPanelWidth(clampPanel(w))}
-            onReset={() => setPanelWidth(PANEL_DEFAULT)}
-          />
+            }
+          >
+            {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'}{' '}
+            a better mix now
+          </Message>
         )}
-        {model && (
-          <aside className="right" aria-label="Inspector">
-            {activeRow ? (
-              <Inspector
-                row={activeRow}
-                rows={rowList}
-                params={params}
-                mixFilaments={fset.filaments}
-                calStates={calStates}
-                hidden={hidden.includes(activeRow.id)}
-                onClose={() => setActive(null)}
-                onLock={onLock}
-                onToggleHidden={toggleHidden}
-                onPick={(id, recipe) =>
-                  edit('Pick mix', setRecipe(pal, groups, id, recipe))
-                }
-                onTarget={(id, hex) => {
-                  const g = groups.find((x) => x.id === id);
-                  if (g)
-                    edit('Change colour', editTarget(pal, g.members, hex), {
-                      solve: 'missing',
-                      key: `target:${id}`,
-                    });
-                }}
-                onEditing={setEditingTarget}
-                onResetTarget={(id) => {
-                  const g = groups.find((x) => x.id === id);
-                  if (g)
-                    edit(
-                      'Reset colour',
-                      restoreTargets(pal, g.members, modelTargets),
-                      { solve: 'missing' },
+        {corrHeld > 0 && (
+          <Message
+            kind="warn"
+            testId="corr-held"
+            detail="From an earlier version: it is not known which filaments they were recorded for."
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="linkbtn"
+                  onClick={() =>
+                    setInfo(
+                      `Attached ${Corr.attachQuarantine()} corrections to ${fset.name}`,
+                    )
+                  }
+                >
+                  Use
+                </button>
+                <button
+                  type="button"
+                  className="linkbtn"
+                  onClick={() => Corr.discardQuarantine()}
+                >
+                  Discard
+                </button>
+              </>
+            }
+          >
+            {corrHeld} older correction{corrHeld === 1 ? '' : 's'}: use for{' '}
+            {fset.name}?
+          </Message>
+        )}
+        {fitsHeld > 0 && (
+          <Message
+            kind="warn"
+            testId="fits-held"
+            detail="From an earlier version: it is not known which filament set they were made for. Each filament set now keeps its own calibration."
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="linkbtn"
+                  onClick={() => {
+                    void Sets.attachQuarantinedFits().then(
+                      ({ attached: n, kept }) => {
+                        const keptNote = kept.length
+                          ? ` ${kept.join(', ')} kept the newer calibration.`
+                          : '';
+                        setInfo(
+                          (n
+                            ? `Added ${n} calibration${n === 1 ? '' : 's'} to ${fset.name}.`
+                            : kept.length
+                              ? ''
+                              : `No older calibration fits ${fset.name}.`) +
+                            keptNote,
+                          { sticky: true },
+                        );
+                      },
                     );
-                }}
-                onCustomMix={(id, recipe) =>
-                  edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
-                    key: `mix:${id}`,
-                  })
-                }
-                onTransparency={onTransparency}
-                onUnmerge={(id) => {
-                  edit('Unmerge colours', unmerge(pal, groups, id), {
-                    extra: { selected: [] },
-                  });
-                }}
-              />
-            ) : (
-              <PrintSummary
-                estimate={estimate}
-                rows={useRows}
-                layerHeight={layerHeight}
-                onClose={() => setSummaryOpen(false)}
-              />
-            )}
-          </aside>
+                  }}
+                >
+                  Use
+                </button>
+                <button
+                  type="button"
+                  className="linkbtn"
+                  onClick={() => Sets.discardQuarantinedFits()}
+                >
+                  Discard
+                </button>
+              </>
+            }
+          >
+            {fitsHeld} older calibration{fitsHeld === 1 ? '' : 's'}: use for{' '}
+            {fset.name}?
+          </Message>
         )}
-      </main>
+        {info && (
+          <Message kind="done" onClose={() => setInfo(null)}>
+            {info.text}
+          </Message>
+        )}
+      </div>
       {checklist && model && (
         <ExportDialog
           list={checklist}
@@ -2381,6 +2353,15 @@ export default function App() {
       {showPrinter && (
         <PrinterPanel
           cal={calStates}
+          status={setup}
+          trust={trust}
+          notes={notes}
+          blackMix={Object.values(pal.recipes).some(
+            (r) => hasRecipe(r) && mixesBlackWithColour(r),
+          )}
+          onAction={openSetupAction}
+          onSave={() => void mySetup.save()}
+          onLoad={mySetup.choose}
           onClose={() => setShowPrinter(false)}
           onCalibrate={() => {
             setShowPrinter(false);
@@ -2396,25 +2377,12 @@ export default function App() {
           onClose={() => setShowSwatchCal(false)}
         />
       )}
-      <StatusBar
-        trust={
-          <TrustChip
-            trust={trust}
-            notes={notes}
-            cal={calStates}
-            filaments={fset.filaments}
-            onCalibrate={() => setShowCal(true)}
-            blackMix={Object.values(pal.recipes).some(
-              (r) => hasRecipe(r) && mixesBlackWithColour(r),
-            )}
-          />
-        }
-        note={debug ? `Colour table ${TABLE_VERSION}` : undefined}
-        noteTip={debug ? `Colour table ${TABLE_VERSION}.` : undefined}
-        layerHeight={layerHeight}
-        walls={walls}
-        credits={<Credits open={creditsOpen} onOpenChange={setCreditsOpen} />}
-      />
+      {creditsOpen && (
+        <Credits
+          onClose={() => setCreditsOpen(false)}
+          note={debug ? `Colour table ${TABLE_VERSION}` : undefined}
+        />
+      )}
     </div>
   );
 }

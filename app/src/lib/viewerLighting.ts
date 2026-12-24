@@ -88,7 +88,7 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
     ground: AMBIENT_SHARE,
     lights: [{ az: 0, el: 0, k: 1 - AMBIENT_SHARE }],
     headlight: true,
-    background: 0xf1f0ec,
+    background: 0xdadada,
   },
   {
     id: 'studio',
@@ -102,7 +102,7 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
       { az: 45, el: 15, k: 0.25 },
       { az: 180, el: 45, k: 0.3 },
     ],
-    background: 0xf1f0ec,
+    background: 0xdadada,
   },
   {
     id: 'window',
@@ -112,7 +112,7 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
     sky: 0.35,
     ground: 0.12,
     lights: [{ az: -60, el: 30, k: 0.55 }],
-    background: 0xf1f0ec,
+    background: 0xdadada,
   },
   {
     id: 'overhead',
@@ -122,7 +122,7 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
     sky: 0.25,
     ground: 0.05,
     lights: [{ az: 0, el: 90, k: 0.65 }],
-    background: 0xf1f0ec,
+    background: 0xdadada,
   },
   {
     id: 'backlit',

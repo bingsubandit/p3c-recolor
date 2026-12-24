@@ -132,7 +132,7 @@ export const ROUTE_ESTIMATE =
 export const ROUTE_CALIBRATED =
   'Calibrated: you print a calibration card, photograph it and the app measures how these filaments look on your printer. The preview then follows that measurement.';
 export const ROUTE_HOW =
-  'To go from estimate to calibrated, press Calibrate and follow the steps.';
+  'To go from estimate to calibrated, press Calibrate in Setup and follow the steps.';
 
 /**
  * The route sentences the status detail does not already say. The detail of an estimate

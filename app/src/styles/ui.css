@@ -21,13 +21,13 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 14px;
   border-radius: var(--r-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
-  font: 500 var(--fs-md) / 1 var(--font);
+  font: 650 var(--fs-md) / 1 var(--font);
   cursor: pointer;
   position: relative;
   transition:
@@ -88,20 +88,15 @@
   background: transparent;
 }
 .ui-btn[aria-pressed="true"].ghost,
+.ui-btn[aria-expanded="true"].ui-ibtn,
 .ui-btn.selected {
-  background: var(--accent-soft);
-  color: var(--accent-hover);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .ui-ibtn {
-  width: 32px;
+  width: var(--tap);
+  height: var(--tap);
   padding: 0;
-  color: var(--text-2);
-}
-.ui-ibtn:hover {
-  color: var(--text);
-}
-.ui-ibtn[aria-pressed="true"] {
-  color: var(--accent);
 }
 
 /* tooltip: data-tip, shown after 400 ms of hover or on keyboard focus */
@@ -148,32 +143,6 @@
   translate: 0 0;
 }
 
-/* segmented control */
-.ui-seg {
-  display: inline-flex;
-  background: var(--bg);
-  border-radius: var(--r-sm);
-  padding: 2px;
-  gap: 2px;
-  border: 1px solid var(--border);
-}
-.ui-seg .ui-btn {
-  height: 26px;
-  border: 0;
-  background: transparent;
-  border-radius: var(--r-xs);
-  padding: 0 10px;
-  color: var(--text-2);
-}
-.ui-seg .ui-btn:hover {
-  background: var(--hover);
-}
-.ui-seg .ui-btn[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--e-1);
-}
-
 /* chips */
 .ui-chip {
   display: inline-flex;
@@ -206,64 +175,6 @@
   color: var(--text-2);
 }
 
-/* menu bar and menus */
-.ui-menubar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: var(--menubar-h);
-  padding: 0 var(--s-2);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-md);
-  position: relative;
-  z-index: 40;
-}
-.ui-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-weight: 600;
-  padding: 0 var(--s-3) 0 var(--s-1);
-  margin: 0;
-  font-size: var(--fs-md);
-  white-space: nowrap;
-}
-.ui-brand i {
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  background: conic-gradient(
-    var(--f-cyan) 0 25%,
-    var(--f-magenta) 0 50%,
-    var(--f-yellow) 0 75%,
-    var(--f-black) 0
-  );
-}
-.ui-menu {
-  position: relative;
-}
-.ui-menu > .top {
-  padding: 4px 10px;
-  height: 26px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out);
-}
-.ui-menu > .top:hover,
-.ui-menu > .top[aria-expanded="true"] {
-  background: var(--hover);
-}
-.ui-menu > .top[aria-expanded="true"] {
-  background: var(--pressed);
-}
-.ui-menu > .top:focus-visible {
-  box-shadow: var(--ring);
-}
 .ui-dd {
   position: absolute;
   top: calc(100% + 4px);
@@ -288,8 +199,10 @@
   align-items: center;
   gap: var(--s-2);
   width: 100%;
-  height: 30px;
-  padding: 6px 8px;
+  height: var(--tap);
+  padding: 0 12px;
+  white-space: nowrap;
+  font-weight: 600;
   border: 0;
   border-radius: var(--r-xs);
   background: transparent;
@@ -300,11 +213,6 @@
 }
 .ui-dd [role^="menuitem"] .ic {
   color: var(--text-2);
-}
-.ui-dd [role^="menuitem"] .chk {
-  width: 16px;
-  flex: none;
-  color: var(--accent);
 }
 .ui-dd [role^="menuitem"]:hover,
 .ui-dd [role^="menuitem"]:focus-visible {
@@ -326,136 +234,6 @@
   border-top: 1px solid var(--border);
   margin: 4px 0;
 }
-.ui-docname {
-  margin-left: auto;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding-right: var(--s-3);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ui-hamburger {
-  display: none;
-}
-
-/* toolbar */
-.ui-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  min-height: var(--toolbar-h);
-  padding: 0 var(--s-3);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 30;
-}
-.ui-toolbar .sep {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-  margin: 0 var(--s-2);
-}
-.ui-toolbar .grow {
-  flex: 1;
-}
-.ui-toolbar .right {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-.ui-toolbar [data-tip]::after {
-  top: calc(100% + 8px);
-}
-.ui-printer-btn {
-  border-color: transparent;
-  background: transparent;
-}
-
-/* floating controls over the viewport */
-.ui-float {
-  position: absolute;
-  top: var(--s-3);
-  left: var(--s-3);
-  z-index: 5;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  box-shadow: var(--e-1);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-}
-.ui-float.view-bar {
-  /* above the orientation bar below it, so the lighting menu is not covered by it */
-  z-index: 6;
-}
-
-.ui-float .sep {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  margin: 0 4px;
-}
-.ui-float .ui-btn.ghost {
-  height: 26px;
-  padding: 0 8px;
-  color: var(--text-2);
-}
-
-/* print orientation bar, under the view toggle */
-.ui-float.orient {
-  top: calc(var(--s-3) + 42px);
-}
-.ui-float.orient .orient-deg {
-  width: 3.4rem;
-  height: 26px;
-  padding: 0 4px;
-  text-align: right;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm, 4px);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-/* status bar */
-.ui-status {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-  min-height: var(--statusbar-h);
-  padding: 0 var(--s-3);
-  background: var(--bg);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  position: relative;
-  z-index: 20;
-}
-.ui-status .grow {
-  flex: 1;
-  min-width: 0;
-}
-.ui-status .facts {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-/* app shell */
-.shell {
-  background: var(--bg);
-}
-
 /* empty state */
 .ui-empty {
   position: absolute;
@@ -582,239 +360,11 @@
   margin: var(--s-3) 0 0;
 }
 
-/* breakpoints: 1280 narrower columns and icon-only toolbar, 1024 stacked, 720 phone */
-@media (max-width: 1279px) {
-  .ui-toolbar .lbl {
-    display: none;
-  }
-  .ui-toolbar .ui-btn:not(.ui-ibtn):not(.primary) {
-    padding: 0 8px;
-  }
-}
+/* phones: every button is a full target */
 @media (max-width: 719px) {
-  .ui-menubar .ui-menu,
-  .ui-menubar .ui-docname {
-    display: none;
-  }
-  .ui-menubar.open .ui-menu {
-    display: block;
-  }
-  .ui-menubar.open {
-    flex-wrap: wrap;
-    height: auto;
-    padding-bottom: var(--s-2);
-  }
-  .ui-hamburger {
-    display: inline-flex;
-    margin-left: auto;
-  }
-  .ui-menubar .ui-dd {
-    position: static;
-    box-shadow: none;
-    border: 0;
-    min-width: 0;
-    animation: none;
-  }
-  .ui-menubar.open .ui-menu {
-    flex: 1 1 100%;
-  }
   .ui-btn,
   .ui-ibtn {
     min-height: 44px;
     min-width: 44px;
-  }
-  .ui-ibtn {
-    width: 44px;
-  }
-  .ui-seg .ui-btn {
-    min-height: 36px;
-  }
-  .ui-status .statnote,
-  .ui-status .facts {
-    display: none;
-  }
-  .ui-toolbar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    top: auto;
-    z-index: 25;
-    border-top: 1px solid var(--border);
-    border-bottom: 0;
-    box-shadow: 0 -2px 8px rgb(29 29 28 / 0.1);
-    padding: 6px var(--s-3);
-  }
-  .ui-toolbar .ui-printer-btn,
-  .ui-toolbar .calibrate-btn {
-    display: none;
-  }
-  .ui-toolbar .primary {
-    flex: 1;
-  }
-  /* five icon buttons plus Export (the summary button is new): drop the divider so Export keeps its width */
-  .ui-toolbar .sep {
-    display: none;
-  }
-  .ui-toolbar [data-tip]::after {
-    top: auto;
-    bottom: calc(100% + 8px);
-  }
-  .shell {
-    padding-bottom: 56px;
-  }
-}
-
-/* trust chip (status bar): state shown by icon, colour and text */
-.trust {
-  position: relative;
-}
-.trust > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  border: 0;
-  background: var(--warn-soft);
-  color: var(--warn);
-  font: 500 var(--fs-sm) / 1 var(--font);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: filter var(--dur-fast) var(--ease-out);
-}
-.trust > button:hover {
-  filter: brightness(0.96);
-}
-.trust > button:focus-visible {
-  box-shadow: var(--ring);
-}
-.trust.calibrated > button {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-.trust.stale > button {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.trust .pop {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  width: 320px;
-  max-width: calc(100vw - 16px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: var(--s-3);
-  box-shadow: var(--e-2);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-ui);
-  color: var(--text);
-  z-index: 30;
-}
-.trust .pop p {
-  margin: 0 0 6px;
-}
-@media (max-width: 719px) {
-  .ui-status {
-    flex-wrap: wrap;
-    gap: var(--s-1) var(--s-3);
-    padding: var(--s-1) var(--s-3);
-  }
-  /* the chip takes the whole row, so its text and dots fit inside the pill */
-  .trust {
-    position: static;
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  .trust > button {
-    height: auto;
-    min-height: 20px;
-    max-width: 100%;
-    padding: 3px 8px;
-    white-space: normal;
-    text-align: left;
-    line-height: 1.25;
-  }
-  .trust > button .trustlabel {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .trust > button svg,
-  .trust > button .caldots {
-    flex: none;
-  }
-  .trust .pop {
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: none;
-  }
-}
-
-/* background refinement after a calibration (lib/calibration/refine.ts): a quiet note with a pulsing dot */
-.ui-status .refining {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  color: var(--text-2);
-}
-.ui-status .refdot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: ui-refine 1.4s ease-in-out infinite;
-}
-@keyframes ui-refine {
-  50% {
-    opacity: 0.25;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-status .refdot {
-    animation: none;
-  }
-}
-
-/* assumption note in the status bar: short text, the full sentence is the tooltip */
-.ui-status .statnote {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  white-space: nowrap;
-  cursor: help;
-}
-.ui-status .statnote:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.trust .caldots {
-  margin-left: 2px;
-}
-.trust .pop .calcount {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0 0 6px;
-}
-/* the dots inside the trust chip need no tooltips of their own (the chip opens the details, the dots keep
-   their accessible names); a nowrap tooltip below the status bar also made the page scroll sideways */
-.trust .caldot[data-tip]::after {
-  display: none;
-}
-@media (max-width: 719px) {
-  .ui-status .statnote {
-    display: none;
   }
 }

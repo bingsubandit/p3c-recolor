@@ -30,7 +30,7 @@ export function sparkBars(
 }
 
 /**
- * Inspector with nothing selected: what the print needs. Time, weight, layers and filament changes are estimates
+ * What the print needs, opened from the facts line. Time, weight, layers and filament changes are estimates
  * of Bambu Studio's figures from the export itself (lib/printEstimate.ts); time and weight are ranges because the
  * estimate differs from Studio's slice by up to about a fifth.
  */
@@ -38,12 +38,14 @@ export function PrintSummary({
   estimate,
   rows,
   layerHeight,
+  walls,
   onClose,
 }: {
   estimate: PrintEstimate | null;
   rows: FilamentRow[];
   layerHeight?: number;
-  /** closes the drawer under 1024 px (the button is hidden on wider screens) */
+  walls?: number;
+  /** closes the panel */
   onClose?: () => void;
 }) {
   const sw = estimate?.switches ?? null;
@@ -57,7 +59,7 @@ export function PrintSummary({
         {onClose && (
           <button
             type="button"
-            className="ui-btn ui-ibtn ghost narrow-only"
+            className="ui-btn ui-ibtn ghost"
             aria-label="Close summary"
             onClick={onClose}
           >
@@ -99,7 +101,8 @@ export function PrintSummary({
             {estimate ? estimate.layers.toLocaleString('en') : '–'}
           </span>
           <span className="ts">
-            {estimate && layerHeight ? `${layerHeight.toFixed(2)} mm each` : ''}
+            {layerHeight ? `${layerHeight.toFixed(2)} mm` : ''}
+            {walls !== undefined ? ` · ${walls} walls` : ''}
           </span>
         </div>
         <div className="tile" data-testid="switch-tile">
@@ -174,10 +177,6 @@ export function PrintSummary({
           </div>
         </>
       )}
-      <p className="sumhint">
-        <Icon name="sparkles" size={14} />
-        Click a colour in the list or on the model to edit it.
-      </p>
     </div>
   );
 }

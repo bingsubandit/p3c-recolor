@@ -3,7 +3,6 @@ import { defaultModel } from '../fixtures/historical/ownerFit';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RefineStatus } from '../../src/components/RefineStatus';
-import { StatusBar } from '../../src/components/StatusBar';
 import { cloneModel } from '../../src/lib/lightmodel/model';
 import { defaultTable } from '../../src/lib/optimizer';
 import {
@@ -46,7 +45,7 @@ describe('RefineStatus', () => {
         return new Promise<RGB[]>((r) => (release = r));
       },
     });
-    render(<StatusBar trust={<span />} note="n" noteTip="t" credits={null} />);
+    render(<RefineStatus />);
     await applyCalibration(
       {
         model: cloneModel(defaultModel),

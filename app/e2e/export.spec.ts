@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { openSummary } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CUBE = join(HERE, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
@@ -22,7 +23,8 @@ test('export flow: summary with estimates, settings and the estimate check, down
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
 
-  // the print summary of the inspector shows the estimates, never a bare number
+  // the print summary shows the estimates, never a bare number
+  await openSummary(page);
   const sum = page.getByTestId('print-summary');
   await expect(page.getByTestId('estimate-time')).toContainText('≈');
   await expect(page.getByTestId('estimate-time')).toContainText(
@@ -36,6 +38,7 @@ test('export flow: summary with estimates, settings and the estimate check, down
   await expect(sum.locator('.uselist li').first()).toContainText(/≈ [\d.]+ g/);
   if (SHOTS)
     await page.screenshot({ path: join(SHOTS, 'summary-with-estimates.png') });
+  await page.keyboard.press('Escape');
 
   // step 1: summary and the filaments by head
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
@@ -83,22 +86,17 @@ test('export flow: summary with estimates, settings and the estimate check, down
   await ctx.close();
 });
 
-test('under 1024 px a button opens the print summary drawer with nothing selected', async ({ page }) => {
+test('the facts line opens the print summary at any width, and it closes again', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
-  const drawer = page.locator('aside.right');
-  await expect(drawer).toBeHidden();
-  await page.getByRole('button', { name: 'Print summary' }).click();
-  await expect(drawer).toBeVisible();
-  await expect(page.getByTestId('print-summary')).toBeVisible();
-  await expect(page.getByTestId('estimate-time')).toContainText('≈');
-  await page.getByRole('button', { name: 'Close summary' }).click();
-  await expect(drawer).toBeHidden();
-  // on a wide screen the button is not there
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(
-    page.getByRole('button', { name: 'Print summary' }),
-  ).toBeHidden();
+  for (const width of [900, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.getByTestId('print-summary')).toHaveCount(0);
+    await openSummary(page);
+    await expect(page.getByTestId('estimate-time')).toContainText('≈');
+    await page.getByRole('button', { name: 'Close summary' }).click();
+    await expect(page.getByTestId('print-summary')).toHaveCount(0);
+  }
 });

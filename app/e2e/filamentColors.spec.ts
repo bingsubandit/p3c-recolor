@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openPrinter } from './helpers';
+import { openSetup } from './helpers';
 
 const fc = JSON.parse(readFileSync('public/filamentcolors.json', 'utf8'));
 const row = fc.attach.find(
@@ -13,7 +13,7 @@ test('a SUNLU entry without an OpenPrintTag TD gets the filamentcolors one, show
     if (r.url().includes('filamentcolors.json')) requests.push(r.url());
   });
   await page.goto('/');
-  await openPrinter(page);
+  await openSetup(page);
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
 

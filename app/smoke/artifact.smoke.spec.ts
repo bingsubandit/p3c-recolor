@@ -22,6 +22,14 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** The build id is under More, Credits and version. */
+async function expectBuild(page: Page, id: string) {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Credits and version' }).click();
+  await expect(page.getByTestId('build-id')).toHaveText(`Build ${id}`);
+  await page.keyboard.press('Escape');
+}
+
 test('built artifact: loads, matches its manifest, estimates and exports, reloads from cache', async ({ page, request }) => {
   const errors = watchErrors(page);
 
@@ -34,7 +42,7 @@ test('built artifact: loads, matches its manifest, estimates and exports, reload
   // the page loads and shows the manifest's build id
   await page.goto('/');
   await expect(page.locator('.stage input[type=file]')).toBeAttached();
-  await expect(page.getByText(`Build ${manifest.buildId}`)).toBeVisible();
+  await expectBuild(page, manifest.buildId);
 
   // estimate workflow (no calibration): load the model, export, the 3MF passes the checker
   await loadCube(page);
@@ -43,9 +51,9 @@ test('built artifact: loads, matches its manifest, estimates and exports, reload
   // cached reload: the same build id after a reload and after a second visit
   const again = await page.reload();
   expect([200, 304]).toContain(again!.status());
-  await expect(page.getByText(`Build ${manifest.buildId}`)).toBeVisible();
+  await expectBuild(page, manifest.buildId);
   await page.goto('/?again=1');
-  await expect(page.getByText(`Build ${manifest.buildId}`)).toBeVisible();
+  await expectBuild(page, manifest.buildId);
 
   expect(errors).toEqual([]);
 });

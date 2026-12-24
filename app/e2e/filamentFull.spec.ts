@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPrinter } from './helpers';
+import { openSetup } from './helpers';
 
 test('the full filament list is fetched when the picker opens, and a brand only it has can be picked', async ({ page }) => {
   const requests: string[] = [];
@@ -7,7 +7,7 @@ test('the full filament list is fetched when the picker opens, and a brand only 
     if (r.url().includes('openprinttag-full')) requests.push(r.url());
   });
   await page.goto('/');
-  await openPrinter(page);
+  await openSetup(page);
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
 
