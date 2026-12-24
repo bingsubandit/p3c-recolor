@@ -1493,3 +1493,34 @@ Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measuremen
 | APC_0065 | cell 11 | cell14    | Cyan 85% · Black 15%                 | unreadable (black band reads too bright: glare?)                                 |                      |
 | APC_0065 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (black band reads too bright: glare?)                                 |                      |
 | APC_0065 | cell 9  | cell16    | Cyan 100%                            | 0.0226 0.2675 0.6359                                                             | 0.0004 0.0014 0.0030 |
+
+## P3C flat tops print (stage 3B). Printed for the registration of Dec 23, nine photos Dec 24, scored once Dec 24
+
+- Files: `project/test-prints/s3b-flat-tops/` (registration, predictions, `READOUT-FREEZE.md`, `scores.json`); every window of every photo (tiles, white strips, black lines): `flat_tops/windows.json`.
+- Photos: nine RAW (APC_0066 to 0074, iPhone 16, daylight, white paper, the print turned between shots). Not in the repo; their SHA-256 are in the rows. Corners marked from the images (`READOUT-FREEZE.md`, AMENDMENT2 and 3). Cropped overlays without metadata: `project/measurements/overlays/flat_tops/`.
+- Normalisation: each window by its own black line and white strip only, on the bases of the prediction arm (`estimate`, `card`). Combined value per tile: mean of the passing photos (guards G3 to G5, reference tests, glare and back light across photos); set-aside photos and reasons are in the `combined` rows.
+- Rows in `measurements.json`: print `P3C flat tops print (stage 3B)`, one per photo and tile, plus one combined row per tile with the scored dE00. Written by `app/sims/s3b_flat_tops_ledger.sim.ts`, which checks that its combined values give the scored dE00.
+
+| Tile | Role | Recipe                               | Photos used (card) | lin, estimate bases  | lin, card bases      |
+| ---- | ---- | ------------------------------------ | ------------------ | -------------------- | -------------------- |
+| r1c1 | R    | Cyan 40% · Magenta 25% · Black 35%   | 7                  | 0.0234 0.0236 0.0261 | 0.0221 0.0220 0.0216 |
+| r1c2 | S    | Cyan 70% · Magenta 15% · Black 15%   | 8                  | 0.0274 0.0295 0.0366 | 0.0253 0.0273 0.0312 |
+| r1c3 | R    | Cyan 20% · Magenta 60% · Black 20%   | 8                  | 0.0271 0.0268 0.0330 | 0.0250 0.0245 0.0275 |
+| r1c4 | S    | Magenta 85% · Black 15%              | 9                  | 0.0291 0.0265 0.0339 | 0.0270 0.0243 0.0285 |
+| r2c1 | R    | Magenta 20% · Yellow 65% · Black 15% | 7                  | 0.0356 0.0359 0.0340 | 0.0335 0.0336 0.0285 |
+| r2c2 | S    | Yellow 85% · Black 15%               | 8                  | 0.0343 0.0356 0.0327 | 0.0322 0.0333 0.0272 |
+| r2c3 | R    | Cyan 20% · Magenta 15% · White 65%   | 9                  | 0.4390 0.4514 0.6778 | 0.4380 0.4503 0.6766 |
+| r2c4 | S    | Cyan 40% · Magenta 20% · White 40%   | 9                  | 0.2692 0.3247 0.5637 | 0.2677 0.3233 0.5618 |
+| r3c1 | R    | Cyan 15% · Magenta 50% · White 35%   | 9                  | 0.4116 0.2579 0.4699 | 0.4105 0.2563 0.4674 |
+| r3c2 | S    | Cyan 25% · Magenta 60% · White 15%   | 9                  | 0.2954 0.1803 0.3757 | 0.2940 0.1784 0.3725 |
+| r3c3 | R    | Cyan 15% · Yellow 15% · White 70%    | 9                  | 0.5152 0.6551 0.4150 | 0.5144 0.6546 0.4121 |
+| r3c4 | S    | Cyan 25% · Yellow 20% · White 55%    | 9                  | 0.4080 0.5823 0.3231 | 0.4069 0.5816 0.3195 |
+| r4c1 | R    | Cyan 35% · Magenta 35% · Yellow 30%  | 9                  | 0.1914 0.1578 0.0836 | 0.1897 0.1559 0.0785 |
+| r4c2 | S    | Cyan 55% · Magenta 30% · Yellow 15%  | 9                  | 0.1905 0.2109 0.1596 | 0.1888 0.2092 0.1550 |
+| r4c3 | R    | Cyan 20% · Magenta 80%               | 9                  | 0.2609 0.0959 0.2469 | 0.2594 0.0938 0.2429 |
+| r4c4 | S    | Cyan 30% · Magenta 70%               | 9                  | 0.1974 0.0926 0.2424 | 0.1958 0.0905 0.2384 |
+| r5c1 | R    | Cyan 20% · Yellow 80%                | 9                  | 0.2944 0.3734 0.0188 | 0.2930 0.3721 0.0133 |
+| r5c2 | S    | Cyan 35% · Yellow 65%                | 8                  | 0.1782 0.3067 0.0284 | 0.1765 0.3052 0.0229 |
+| r5c3 | solo | Cyan 100%                            | 8                  | 0.0462 0.2534 0.5009 | 0.0441 0.2518 0.4986 |
+| r5c4 | solo | Magenta 100%                         | 8                  | 0.3503 0.0661 0.2008 | 0.3490 0.0640 0.1964 |
+| r6c1 | solo | Yellow 100%                          | 7                  | 0.4612 0.4014 0.0015 | 0.4602 0.4001 0.0005 |

@@ -1,0 +1,805 @@
+{
+  "schema": "s3b-flat-tops-score-v1",
+  "rehearsal": false,
+  "complete": true,
+  "frozenSha256": {
+    "project/test-prints/s3b-flat-tops/P3C test print flat tops.3mf": "90baad93aa2b093e357b9e2d5b18112c5122c841d22758aee76ae54fe9f90701",
+    "project/test-prints/s3b-flat-tops/predictions.json": "621c538438fdff102776040246c230813b2542f2b40a5e4d6544feea979f066e",
+    "project/test-prints/s3b-flat-tops/slice.json": "bb6cc99a98deaac965abb29fc7fd503c1e0c12832dd68b38a532f96fca64162c",
+    "project/test-prints/s3b-flat-tops/PREREGISTRATION-2026-12-23.md": "4f7cdc831f5520e507d20292ea836c109f7de5eda2dec9704dc750f78aeef271",
+    "project/test-prints/s3b-flat-tops/PREDICTIONS-FROZEN-2026-12-23.md": "5fedc07e79d677162384aa592a2e85652fc033a9ec154676559804561517f0e0",
+    "project/research/s3b-flat-tops/layout.json": "dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa",
+    "project/research/s3b-flat-tops/flat_targets.json": "9114fe0d57966b6142a774b7ed913a49b451342da25c61b6074d0b300663dab7",
+    "app/sims/s3b_flat_tops.sim.ts": "470b7d70bf3466c4462e85c089d8619715d014c1fdaec18b63d438c831bf3b0e",
+    "app/src/lib/calibration/tops/flatReadout.ts": "a0f7cb1c4d4b74af9ce6e383a71fa527b0591ca7cc70b99c85f3d37c1944674f",
+    "app/src/lib/calibration/tops/flatOptics.ts": "64ad44ce322c82a2e19c7246f34c6bdab8209344f4b98676c5fcdcdca1c160be",
+    "app/src/lib/calibration/tops/flatLayout.json": "dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa",
+    "app/src/lib/calibration/tops/topsReadout.ts": "2aa9579c62d96b10a2bb99ac964e4349e4c6ff989f82a61937e317c78a2e4088",
+    "app/src/lib/calibration/tops/flatOrientation.ts": "48674e652d734b7f82c686c1144e34ffa08ef41858f3915ec32e9e46eeeddee3"
+  },
+  "manifestSha256": "98441cd32b840356ed12eb1284423b984f9238cfd005d505a22b27b8347249bc",
+  "commit": "a55a13a3b1c78c43f32ad3ff2d0c07e31d89c348",
+  "photos": [
+    {
+      "id": "APC_0066.dng",
+      "photoSha256": "5ea0792ec0243256e29de6a706a050780bc69ca2abc22be7b4d708f5fb844dfc",
+      "clicksSha256": "5ed6ce3a9d38b265ff671cee26b515380a9d0acccef47c9d8a4673c9501c107b",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {}
+    },
+    {
+      "id": "APC_0067.dng",
+      "photoSha256": "712be3d7477f18bc1c2249feba8968ba80643bb091bf5248633ddf6f455fd1eb",
+      "clicksSha256": "8ef3e658f146968c536a67034e9ac83bf3a72f773c6c27db47ab444dd555082b",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {}
+    },
+    {
+      "id": "APC_0068.dng",
+      "photoSha256": "30c25bd31f2931e42cbb27c6c5ae4efdbc914c206f0922262c687a8b4a192afb",
+      "clicksSha256": "161db9611306ea0d504e696a3a5fc3b5f8e92262374642c1ee03edaa46546eaf",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {}
+    },
+    {
+      "id": "APC_0069.dng",
+      "photoSha256": "2c6b757bbd0be0e74a306ec0626f1518475055065b88dbbeab6ee1d4be471e54",
+      "clicksSha256": "f61fbaadb8174d8a157408a1b915de3a4a740a77b5687012a5c7b41695dcedc2",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {}
+    },
+    {
+      "id": "APC_0070.dng",
+      "photoSha256": "b2751e019a371ae947f39cb100aae3a5b2fe05906ca8602dfa3cb6670b065a64",
+      "clicksSha256": "b1f159940464eb794fa7229bee50c9b70fd28b2f261a11925cd66db9e3aacd3c",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {
+        "r1c1": "white strip: G4: window not homogeneous (glare, shadow edge or straddle)",
+        "W1:r1": "G4: window not homogeneous (glare, shadow edge or straddle)"
+      }
+    },
+    {
+      "id": "APC_0071.dng",
+      "photoSha256": "b01dc6f81f2be757971649a31a7cba20ac2ee2714a91e52b1d913ea96d27cee4",
+      "clicksSha256": "687e25e8002af92220a9646ffd77ff1c7e89946ecff3957e9674ed9160894df7",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {
+        "r6c1": "G4: window not homogeneous (glare, shadow edge or straddle)",
+        "W1:r6": "G4: window not homogeneous (glare, shadow edge or straddle)"
+      }
+    },
+    {
+      "id": "APC_0072.dng",
+      "photoSha256": "7e2c7856c50bb44dd1af35653e405215093316000878f5ad1d4ca0f7834a46d7",
+      "clicksSha256": "65bc34d97966e8d61599b73e779d0d0fd78a7eee388bee5cc11f3e4381bde191",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {
+        "r5c4": "white strip: G4: window not homogeneous (glare, shadow edge or straddle)",
+        "W3:r5": "G4: window not homogeneous (glare, shadow edge or straddle)",
+        "r6c1": "white strip: G4: window not homogeneous (glare, shadow edge or straddle)",
+        "W1:r6": "G4: window not homogeneous (glare, shadow edge or straddle)"
+      }
+    },
+    {
+      "id": "APC_0073.dng",
+      "photoSha256": "c4e4a767a05246c38d0eb84395c5da42c7ac443b755ece718eb3b18f94899762",
+      "clicksSha256": "1dc3be36f75255a6c8ea879b3f67b262ebe1b8599d35d0236cecf007c56590ed",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {
+        "r5c2": "white strip: G4: window not homogeneous (glare, shadow edge or straddle)",
+        "W2:r5": "G4: window not homogeneous (glare, shadow edge or straddle)",
+        "r5c3": "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+      }
+    },
+    {
+      "id": "APC_0074.dng",
+      "photoSha256": "93661dfd27d44110f41c465fff5e946e4829a750b02603a08b24f116fbd06e8c",
+      "clicksSha256": "26f973349895ae5e3a165950a383dd436d766d58e3259653e3449f205e7b83f1",
+      "problems": [],
+      "orientation": {
+        "pass": true,
+        "clockwise": true,
+        "longSide": true,
+        "cells": [
+          {
+            "id": "r5c3",
+            "ok": true
+          },
+          {
+            "id": "r5c4",
+            "ok": true
+          },
+          {
+            "id": "r6c1",
+            "ok": true
+          }
+        ],
+        "darker": true
+      },
+      "reshoot": {}
+    }
+  ],
+  "tiles": {
+    "estimate": {
+      "r1c1": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r1c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r1c3": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r1c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r2c1": {
+        "ok": true,
+        "used": 7,
+        "setAside": ["glare", "glare"]
+      },
+      "r2c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r2c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r2c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c2": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c2": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r5c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r5c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r5c3": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r5c4": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r6c1": {
+        "ok": true,
+        "used": 7,
+        "setAside": [
+          "G4: window not homogeneous (glare, shadow edge or straddle)",
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      }
+    },
+    "card": {
+      "r1c1": {
+        "ok": true,
+        "used": 7,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)",
+          "glare"
+        ]
+      },
+      "r1c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r1c3": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r1c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r2c1": {
+        "ok": true,
+        "used": 7,
+        "setAside": ["glare", "glare"]
+      },
+      "r2c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": ["glare"]
+      },
+      "r2c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r2c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c2": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r3c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c2": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c3": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r4c4": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r5c1": {
+        "ok": true,
+        "used": 9,
+        "setAside": []
+      },
+      "r5c2": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r5c3": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r5c4": {
+        "ok": true,
+        "used": 8,
+        "setAside": [
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      },
+      "r6c1": {
+        "ok": true,
+        "used": 7,
+        "setAside": [
+          "G4: window not homogeneous (glare, shadow edge or straddle)",
+          "white strip: G4: window not homogeneous (glare, shadow edge or straddle)"
+        ]
+      }
+    }
+  },
+  "scores": {
+    "complete": true,
+    "missing": [],
+    "pooledMDE": 1.904042051122725,
+    "arms": {
+      "estimate": {
+        "tiles": {
+          "r1c1": {
+            "ad": 1.729891784912095,
+            "tenDeg": 2.544108119911075
+          },
+          "r1c2": {
+            "ad": 3.867701654816721,
+            "tenDeg": 9.519773790247832
+          },
+          "r1c3": {
+            "ad": 8.129943845672853,
+            "tenDeg": 4.366228106423094
+          },
+          "r1c4": {
+            "ad": 12.487316968926429,
+            "tenDeg": 9.82380137242211
+          },
+          "r2c1": {
+            "ad": 12.487950189358946,
+            "tenDeg": 14.471326816958918
+          },
+          "r2c2": {
+            "ad": 14.206620533842944,
+            "tenDeg": 15.729361789149053
+          },
+          "r2c3": {
+            "ad": 3.937403354089294,
+            "tenDeg": 8.2291358050893
+          },
+          "r2c4": {
+            "ad": 4.327711753813787,
+            "tenDeg": 8.347257124263177
+          },
+          "r3c1": {
+            "ad": 5.820350657470875,
+            "tenDeg": 7.852407592035144
+          },
+          "r3c2": {
+            "ad": 9.35096346935735,
+            "tenDeg": 10.658856616633228
+          },
+          "r3c3": {
+            "ad": 4.211389185571019,
+            "tenDeg": 9.0603087586627
+          },
+          "r3c4": {
+            "ad": 2.595829098617139,
+            "tenDeg": 7.578499054326078
+          },
+          "r4c1": {
+            "ad": 5.762764206872624,
+            "tenDeg": 6.985973432665599
+          },
+          "r4c2": {
+            "ad": 11.367435960592077,
+            "tenDeg": 11.913173272577064
+          },
+          "r4c3": {
+            "ad": 10.813950782962799,
+            "tenDeg": 11.402802943473617
+          },
+          "r4c4": {
+            "ad": 10.345513962118451,
+            "tenDeg": 11.140383825633258
+          },
+          "r5c1": {
+            "ad": 8.597953156756757,
+            "tenDeg": 1.7493834456365003
+          },
+          "r5c2": {
+            "ad": 10.59317061208254,
+            "tenDeg": 5.0344893820768695
+          },
+          "r5c3": {
+            "ad": 2.4772443601018272,
+            "tenDeg": 11.502318077055731
+          },
+          "r5c4": {
+            "ad": 9.078016593719882,
+            "tenDeg": 7.9894351749714545
+          },
+          "r6c1": {
+            "ad": 11.729574369633772,
+            "tenDeg": 1.5737119704945082
+          }
+        },
+        "wallSubstitute": {
+          "C40M25K35": 2.7127305729870166,
+          "C20M60K20": 1.2822598617691927,
+          "M20Y65K15": 0.07079409761394473,
+          "C20M15W65": 7.441028178661856,
+          "C15M50W35": 7.053518989724893,
+          "C15Y15W70": 3.1519714558106973,
+          "C35M35Y30": -3.0606681943987777,
+          "C20M80": 0.3455910146367689,
+          "C20Y80": -2.8710682156397915
+        },
+        "f1": {
+          "medianError": 10.345513962118451,
+          "pass": false
+        },
+        "f2": {
+          "ad": 5.820350657470875,
+          "tenDeg": 7.852407592035144,
+          "winner": "ad",
+          "tiedWithinMDE": false
+        }
+      },
+      "card": {
+        "tiles": {
+          "r1c1": {
+            "ad": 2.208214901018361,
+            "tenDeg": 1.60530636981481
+          },
+          "r1c2": {
+            "ad": 4.662178144577073,
+            "tenDeg": 10.438609704255143
+          },
+          "r1c3": {
+            "ad": 6.227213358309545,
+            "tenDeg": 3.2940863981382753
+          },
+          "r1c4": {
+            "ad": 9.917589552307923,
+            "tenDeg": 8.01155384753106
+          },
+          "r2c1": {
+            "ad": 13.000658709161181,
+            "tenDeg": 14.254322960836427
+          },
+          "r2c2": {
+            "ad": 13.896148421146481,
+            "tenDeg": 15.663784135567608
+          },
+          "r2c3": {
+            "ad": 2.9033385323968726,
+            "tenDeg": 12.366781950186192
+          },
+          "r2c4": {
+            "ad": 1.8631009255529916,
+            "tenDeg": 10.829697912449065
+          },
+          "r3c1": {
+            "ad": 2.907680511276444,
+            "tenDeg": 6.828609361121476
+          },
+          "r3c2": {
+            "ad": 4.25698226770706,
+            "tenDeg": 7.812270899067242
+          },
+          "r3c3": {
+            "ad": 5.9265673170490905,
+            "tenDeg": 9.575042364227503
+          },
+          "r3c4": {
+            "ad": 4.5281947280804244,
+            "tenDeg": 9.638421495881614
+          },
+          "r4c1": {
+            "ad": 11.247795307814618,
+            "tenDeg": 11.762041695950408
+          },
+          "r4c2": {
+            "ad": 13.920970644152266,
+            "tenDeg": 17.922702403540296
+          },
+          "r4c3": {
+            "ad": 3.5005901921182523,
+            "tenDeg": 3.9729695891583168
+          },
+          "r4c4": {
+            "ad": 3.6102196546530907,
+            "tenDeg": 3.5617153256742693
+          },
+          "r5c1": {
+            "ad": 8.430483949331144,
+            "tenDeg": 12.342555350747102
+          },
+          "r5c2": {
+            "ad": 12.505607369310557,
+            "tenDeg": 12.061226315355928
+          },
+          "r5c3": {
+            "ad": 8.057100757940727,
+            "tenDeg": 26.48600434331044
+          },
+          "r5c4": {
+            "ad": 7.522898080534234,
+            "tenDeg": 2.331291285902875
+          },
+          "r6c1": {
+            "ad": 12.116001460824034,
+            "tenDeg": 11.152671541626667
+          }
+        },
+        "wallSubstitute": {
+          "C40M25K35": 1.2440355973953316,
+          "C20M60K20": 1.2198925097290658,
+          "M20Y65K15": -0.2368517087176265,
+          "C20M15W65": 8.419450413411672,
+          "C15M50W35": 7.2413995568121425,
+          "C15Y15W70": 2.6123677267748313,
+          "C35M35Y30": -7.965323878312338,
+          "C20M80": 2.0094798331291504,
+          "C20Y80": -4.901753224419992
+        },
+        "f1": {
+          "medianError": 4.662178144577073,
+          "pass": true
+        },
+        "f2": {
+          "ad": 5.9265673170490905,
+          "tenDeg": 9.575042364227503,
+          "winner": "ad",
+          "tiedWithinMDE": false
+        }
+      }
+    },
+    "f3": {
+      "medianError": 5.294372730813082,
+      "errors": {
+        "r1c1": 2.208214901018361,
+        "r1c3": 6.227213358309545,
+        "r2c1": 13.000658709161181,
+        "r2c3": 2.9033385323968726,
+        "r3c1": 2.907680511276444,
+        "r3c3": 5.9265673170490905,
+        "r4c1": 11.247795307814618,
+        "r4c3": 3.5005901921182523,
+        "r5c1": 8.430483949331144,
+        "r1c2": 4.662178144577073,
+        "r1c4": 9.917589552307923,
+        "r2c2": 13.896148421146481,
+        "r2c4": 1.8631009255529916,
+        "r3c2": 4.25698226770706,
+        "r3c4": 4.5281947280804244,
+        "r4c2": 13.920970644152266,
+        "r4c4": 3.6102196546530907,
+        "r5c2": 12.505607369310557
+      },
+      "verdict": "not-cured",
+      "solved": {
+        "medianError": 4.360588599957206,
+        "errors": {
+          "r1c1": 2.3242590464403365,
+          "r1c3": 5.885182277165613,
+          "r2c1": 11.99863601581503,
+          "r2c3": 3.150323449572589,
+          "r3c1": 3.851327478182975,
+          "r3c3": 3.3675284798875276,
+          "r4c1": 10.599483669824254,
+          "r4c3": 4.091472114382276,
+          "r5c1": 4.629705085532135,
+          "r1c2": 3.1842281345448837,
+          "r1c4": 9.01276477585123,
+          "r2c2": 12.776230109532555,
+          "r2c4": 3.45125185135118,
+          "r3c2": 5.167109646249657,
+          "r3c4": 1.973097422818667,
+          "r4c2": 15.767444476695765,
+          "r4c4": 3.483177944561019,
+          "r5c2": 9.04707355794012
+        },
+        "gains": {
+          "C40M25K35": 0.6809529323051069,
+          "C20M60K20": 0.6234279288003131,
+          "M20Y65K15": 1.0609705024800382,
+          "C20M15W65": -0.9175679214869524,
+          "C15M50W35": -0.9268871727245642,
+          "C15Y15W70": 2.55706807121166,
+          "C35M35Y30": -0.5990810972765672,
+          "C20M80": -0.2319201060859759,
+          "C20Y80": 3.629656337584723
+        },
+        "p": 0.1796875
+      }
+    }
+  }
+}
