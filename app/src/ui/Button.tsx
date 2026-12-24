@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 
-export type ButtonVariant = 'main' | 'plain' | 'quiet' | 'danger';
+export type ButtonVariant =
+  'main' | 'plain' | 'quiet' | 'danger' | 'pill' | 'float';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 type Native = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -16,6 +17,8 @@ const VARIANT: Record<ButtonVariant, string> = {
   plain: '',
   quiet: 'ghost',
   danger: 'danger',
+  pill: 'pill',
+  float: 'float',
 };
 
 const classes = (...c: (string | false | undefined)[]) =>
@@ -23,7 +26,8 @@ const classes = (...c: (string | false | undefined)[]) =>
 
 /**
  * A button with words. `main` is the one thing the user came to do (one per layer), `plain` any other action,
- * `quiet` one inside a bar or list, `danger` one that removes something. `block` fills the width; `row` is a
+ * `quiet` one inside a bar or list, `danger` one that removes something, `pill` a tall rounded one with rich
+ * content (what is loaded), `float` one lying over the stage. `block` fills the width; `row` is a
  * full-width, left-aligned pressable row with any content (a list entry or card).
  */
 export function Button({
