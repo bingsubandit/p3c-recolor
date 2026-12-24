@@ -66,13 +66,7 @@ import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
 import { LIGHT_PRESETS } from './lib/viewerLighting';
 import { EmptyState } from './components/EmptyState';
-import { SetupGuide } from './components/SetupGuide';
-import { landingStatus } from './lib/landingStatus';
-import {
-  endGuide,
-  guideOpen as guideStillOpen,
-} from './lib/userState/firstVisit';
-import { filamentLine } from './lib/setSummary';
+import { SetupCard } from './components/SetupCard';
 import { filamentKey, identityOfLegacy } from './lib/userState/identity';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
@@ -433,34 +427,10 @@ export default function App() {
     if (!updating)
       lastRings.current = new Map(setup.spools.map((s) => [s.key, s.ring]));
   });
-  // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
-  const [guideOpen, setGuideOpen] = useState(guideStillOpen);
   const hasSetup =
     !fset.builtin ||
     !printer.builtin ||
     calStates.some((c) => c.state !== 'uncalibrated');
-  const showGuide = guideOpen && !hasSetup && !model;
-  useEffect(() => {
-    if (guideOpen && (hasSetup || model)) endGuide();
-  }, [guideOpen, hasSetup, model]);
-  const closeGuide = () => {
-    endGuide();
-    setGuideOpen(false);
-  };
-  const setLabel = fset.builtin ? 'Starter set' : fset.name;
-  const landing = useMemo(
-    () =>
-      landingStatus({
-        printer: printerComparable(printer)
-          ? printerShortName(printerKey(printer))
-          : printer.name,
-        setName: setLabel,
-        cal: calStates,
-        statuses: Sets.shownStatus(),
-        trust,
-      }),
-    [setLabel, printer, calStates, trust],
-  );
   const [mode, setMode] = useState<ViewMode>('predicted');
   const {
     light: effLight,
@@ -728,17 +698,17 @@ export default function App() {
     setProblem(null);
     try {
       const res = await fetch(
-        import.meta.env.BASE_URL + 'examples/painted_cube.3mf',
+        import.meta.env.BASE_URL + 'examples/lighthouse.3mf',
       );
       const ct = res.headers.get('content-type') ?? '';
       if (!res.ok || ct.includes('text/html')) throw new Error('not found');
       await openFiles([
-        new File([await res.arrayBuffer()], 'painted_cube.3mf'),
+        new File([await res.arrayBuffer()], 'lighthouse.3mf'),
       ]);
     } catch {
       fail(
         'The example is missing',
-        'No bundled example found (public/examples/painted_cube.3mf). Drop your own .3mf instead.',
+        'No bundled example found (public/examples/lighthouse.3mf). Drop your own .3mf instead.',
         true,
       );
     }
@@ -1647,7 +1617,7 @@ export default function App() {
         },
         {
           id: 'example',
-          label: 'Try the example',
+          label: 'Try the lighthouse',
           icon: 'box',
           onSelect: () => void loadExample(),
         },
@@ -2259,27 +2229,21 @@ export default function App() {
           ) : (
             <EmptyState
               status={processing ? 'Processing…' : busy ? 'Loading…' : null}
-              landing={landing}
-              guide={
-                showGuide ? (
-                  <SetupGuide
-                    printerName={printer.name}
-                    setName={setLabel}
-                    filaments={filamentLine(fset.filaments)}
-                    onChange={() => setShowPrinter(true)}
-                    onCalibrate={() => {
-                      closeGuide();
-                      setShowCal(true);
-                    }}
-                    onUseEstimates={closeGuide}
-                    onLoadSetup={mySetup.choose}
-                  />
-                ) : undefined
+              setup={
+                <SetupCard
+                  status={setup}
+                  printerName={
+                    printerComparable(printer)
+                      ? printerShortName(printerKey(printer))
+                      : printer.name
+                  }
+                  onChange={() => setShowPrinter(true)}
+                  onCalibrate={() => setShowCal(true)}
+                  onLoadSetup={hasSetup ? undefined : mySetup.choose}
+                />
               }
-              onChangeSet={() => setShowPrinter(true)}
               onOpen={() => fileInput.current?.click()}
               onExample={() => void loadExample()}
-              onCalibrate={() => setShowCal(true)}
               onFiles={(fs) => void openFiles(fs)}
             />
           )}

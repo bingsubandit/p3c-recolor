@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { SetFilament } from '../lib/filaments';
 import {
   loadFullOpenPrintTag,
@@ -21,6 +28,21 @@ import {
   fromForm,
   type FilamentForm,
 } from '../lib/filaments/slotEdit';
+import { ownFilaments, type OwnFilament } from '../lib/filaments/own';
+import { filamentKey, identityOfLegacy } from '../lib/userState/identity';
+import {
+  Button,
+  Checkbox,
+  Chip,
+  ColorPicker,
+  Dialog,
+  Field,
+  SelectField,
+  Spool,
+  Swatch,
+  TextField,
+} from '../ui';
+import '../styles/picker.css';
 
 const SHOWN = 60;
 
@@ -51,14 +73,14 @@ export function FilamentPicker({
   const [material, setMaterial] = useState('');
   const [brand, setBrand] = useState('');
   const [hasTd, setHasTd] = useState(false);
+  const [showTd, setShowTd] = useState(false);
+  const formId = useId();
   const search = useRef<HTMLInputElement>(null);
 
+  // after the dialog has taken the focus
   useEffect(() => {
     search.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
+  }, []);
 
   const [full, setFull] = useState<readonly OpenPrintTagEntry[]>();
   const [failed, setFailed] = useState(false);
@@ -138,6 +160,38 @@ export function FilamentPicker({
   }
 
   const pick = (e: OpenPrintTagEntry) => onApply(fromEntry(slot, e));
+  const own = useMemo(() => {
+    const now = filamentKey(identityOfLegacy(current));
+    return new Map<OpenPrintTagEntry, OwnFilament>(
+      ownFilaments()
+        .filter((o) => filamentKey(identityOfLegacy(o.filament)) !== now)
+        .map((o) => [
+          {
+            brand: o.filament.brand ?? '',
+            name: o.filament.name,
+            hex: o.filament.hex,
+            material: o.filament.material,
+            multiColor: false,
+            td: o.filament.td,
+            tdSource: o.filament.tdSource,
+            tdAtLeast: o.filament.tdAtLeast,
+          },
+          o,
+        ]),
+    );
+  }, [current]);
+  const matching = new Set(
+    searchFilaments(query, {
+      material: material || undefined,
+      entries: [...own.keys()],
+    }),
+  );
+  const yours = [...own].filter(
+    ([e]) =>
+      matching.has(e) &&
+      (!brand || e.brand === brand) &&
+      (!hasTd || e.td !== undefined),
+  );
   const edit = (which: 'current' | 'new') => {
     setEditing(which);
     setForm(which === 'current' ? formOf(current) : blankForm());
@@ -146,283 +200,304 @@ export function FilamentPicker({
   const problems = formProblems(form);
   const set = (patch: Partial<FilamentForm>) => setForm({ ...form, ...patch });
 
-  return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        className="dialog picker"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Filament for slot ${slot}`}
+  const tdLine = (e: OpenPrintTagEntry) =>
+    e.td === undefined
+      ? 'TD unknown'
+      : [tdText(e.td, e.tdAtLeast), tdSourceLabel(e.tdSource)]
+          .filter(Boolean)
+          .join(' · ');
+  const row = (
+    e: OpenPrintTagEntry,
+    key: string,
+    apply: () => void,
+    mine?: OwnFilament,
+  ) => (
+    <li key={key}>
+      <Button
+        variant="quiet"
+        row
+        className="filament"
+        aria-label={`${e.brand} ${e.name}${mine?.calibrated ? ', calibrated' : ''}`.trim()}
+        aria-describedby={showTd ? `${formId}-${key}` : undefined}
+        title={tdLine(e)}
+        onClick={apply}
       >
-        <div className="dhead">
-          <h3>Slot {slot} filament</h3>
-          <button className="ghost small" onClick={onClose}>
-            Close
-          </button>
-        </div>
-        {view === 'list' ? (
+        {mine ? (
+          <Spool
+            hex={mine.filament.hex}
+            ring={mine.calibrated ? 'solid' : 'dashed'}
+            size={32}
+          />
+        ) : (
+          <Swatch color={e.hex ?? 'transparent'} />
+        )}
+        <span className="who">
+          <b>{e.name}</b>
+          <small className="ui-field-hint">
+            {[e.brand, e.material].filter(Boolean).join(' · ')}
+            {e.multiColor ? ' · first colour shown' : ''}
+          </small>
+          {showTd && (
+            <small id={`${formId}-${key}`} className="ui-field-hint">
+              {tdLine(e)}
+            </small>
+          )}
+        </span>
+        {mine?.calibrated && <Chip tone="ok">Calibrated</Chip>}
+      </Button>
+    </li>
+  );
+
+  return (
+    <Dialog
+      title={`Filament for slot ${slot}`}
+      className="picker"
+      onClose={onClose}
+      footer={
+        view === 'list' ? (
           <>
-            <div className="curfil">
-              <span className="chip" style={{ background: current.hex }} />
-              <span>
-                <b>{current.name}</b>
-                <small>
-                  {[current.brand, current.material]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </span>
-              <button className="ghost small" onClick={() => edit('current')}>
-                Edit details
-              </button>
-            </div>
-            <input
-              ref={search}
-              type="search"
-              aria-label="Search filaments"
-              placeholder="Search brand, name or colour"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <div className="filters">
-              <select
-                aria-label="Brand"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-              >
-                <option value="">All brands</option>
-                {brands.map((b) => (
-                  <option key={b}>{b}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Material"
-                value={material}
-                onChange={(e) => setMaterial(e.target.value)}
-              >
-                <option value="">All materials</option>
-                {materials.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={hasTd}
-                  onChange={(e) => setHasTd(e.target.checked)}
-                />
-                Has TD
-              </label>
-            </div>
-            {failed && (
-              <p className="note warn" role="status">
-                Showing the short list. The full list couldn't be loaded.{' '}
-                <button
-                  type="button"
-                  className="ghost small"
-                  onClick={fetchFull}
-                >
-                  Try again
-                </button>
-              </p>
+            {canRemove && (
+              <Button className="footstart" icon="trash" onClick={onRemove}>
+                Remove this slot
+              </Button>
             )}
-            <p className="note" role="status">
-              {found.length} filament{found.length === 1 ? '' : 's'}
-              {found.length > SHOWN ? `, showing the first ${SHOWN}` : ''}. TD
-              is how far light travels through the filament; without it the
-              preview estimates it.
-            </p>
-            <ul className="results" aria-label="Matching filaments">
-              {found.slice(0, SHOWN).map((e, i) => (
-                <li key={`${e.brand}|${e.name}|${i}`}>
-                  <button
-                    className="result"
-                    onClick={() => pick(e)}
-                    aria-label={`${e.brand} ${e.name}`}
-                  >
-                    <span className="chip" style={{ background: e.hex }} />
-                    <span className="rtext">
-                      <b>{e.name}</b>
-                      <small>
-                        {[e.brand, e.material].filter(Boolean).join(' · ')}
-                        {e.multiColor ? ' · first colour shown' : ''}
-                      </small>
-                    </span>
-                    <span className={`td ${e.td === undefined ? 'unk' : ''}`}>
-                      {e.td === undefined
-                        ? 'TD unknown'
-                        : tdText(e.td, e.tdAtLeast)}
-                      {e.td !== undefined && tdSourceLabel(e.tdSource) && (
-                        <small className="tdsrc">
-                          {' · '}
-                          {tdSourceLabel(e.tdSource)}
-                        </small>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="actions wrap">
-              <button className="ghost" onClick={() => edit('new')}>
-                Custom filament…
-              </button>
-              {canRemove && (
-                <button className="ghost small" onClick={onRemove}>
-                  Remove this slot
-                </button>
-              )}
-            </div>
+            <Button onClick={() => edit('new')}>Custom filament…</Button>
           </>
         ) : (
-          <form
-            className="editor"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (problems.length) return;
-              onApply(
-                fromForm(
-                  slot,
-                  form,
-                  editing === 'current' ? current : undefined,
-                ),
-              );
-            }}
-          >
-            <label className="field">
-              Name
-              <input
-                aria-label="Filament name"
-                value={form.name}
-                onChange={(e) => set({ name: e.target.value })}
-                autoFocus
-              />
-            </label>
-            <div className="inline">
-              <label className="field grow">
-                Brand (optional)
-                <input
-                  aria-label="Filament brand"
-                  value={form.brand}
-                  onChange={(e) => set({ brand: e.target.value })}
-                />
-              </label>
-              <label className="field grow">
-                Material
-                <select
-                  aria-label="Filament material"
-                  value={form.material}
-                  onChange={(e) => set({ material: e.target.value })}
-                >
-                  {form.material &&
-                    !(MATERIALS as readonly string[]).includes(
-                      form.material,
-                    ) && <option>{form.material}</option>}
-                  {MATERIALS.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="inline">
-              <label className="field">
-                Colour
-                <span className="colourpair">
-                  <input
-                    type="color"
-                    aria-label="Filament colour picker"
-                    value={
-                      /^#[0-9a-f]{6}$/i.test(form.hex)
-                        ? form.hex.toLowerCase()
-                        : '#808080'
-                    }
-                    onChange={(e) => set({ hex: e.target.value })}
-                  />
-                  <input
-                    aria-label="Filament colour"
-                    value={form.hex}
-                    onChange={(e) => set({ hex: e.target.value })}
-                  />
-                </span>
-              </label>
-              <label className="field grow">
-                TD in mm (optional)
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0.05"
-                  aria-label="Filament TD"
-                  placeholder="unknown"
-                  value={form.td}
-                  onChange={(e) => set({ td: e.target.value })}
-                />
-              </label>
-            </div>
-            <p className="note">
-              TD (transmission distance) is on some spool labels or measured
-              with a TD-1 tester. Leave it empty to let the preview estimate it.
-            </p>
-            <div className="inline">
-              <label className="field grow">
-                See-through
-                <select
-                  aria-label="Filament see-through"
-                  value={form.see}
-                  onChange={(e) =>
-                    set({ see: e.target.value as FilamentForm['see'] })
-                  }
-                >
-                  <option value="opaque">Not see-through</option>
-                  <option value="clear">Clear</option>
-                  <option value="tinted">Tinted</option>
-                </select>
-              </label>
-              {form.see !== 'opaque' && (
-                <label className="field grow">
-                  Fades over (mm)
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    aria-label="Filament attenuation"
-                    placeholder="optional"
-                    value={form.attenuation}
-                    onChange={(e) => set({ attenuation: e.target.value })}
-                  />
-                </label>
-              )}
-            </div>
-            {form.see !== 'opaque' && (
-              <p className="note">
-                Saved with the filament. The preview does not use it yet; it
-                follows the colour and TD.
-              </p>
-            )}
-            {problems
-              .filter((p) => form.name !== '' || !/name/.test(p))
-              .map((p) => (
-                <div className="error" key={p} role="alert">
-                  {p}
-                </div>
+          <>
+            <Button className="footstart" onClick={() => setView('list')}>
+              Back to search
+            </Button>
+            <Button
+              variant="main"
+              type="submit"
+              form={formId}
+              disabled={problems.length > 0}
+            >
+              Use this filament
+            </Button>
+          </>
+        )
+      }
+    >
+      {view === 'list' ? (
+        <>
+          <div className="curfil">
+            <Swatch color={current.hex} />
+            <span className="who">
+              <b>{current.name}</b>
+              <small className="ui-field-hint">
+                {[current.brand, current.material].filter(Boolean).join(' · ')}
+              </small>
+            </span>
+            <Button variant="quiet" size="sm" onClick={() => edit('current')}>
+              Edit details
+            </Button>
+          </div>
+          <TextField
+            ref={search}
+            type="search"
+            aria-label="Search filaments"
+            placeholder="Colour, brand or name"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="filters">
+            <SelectField
+              aria-label="Brand"
+              value={brand}
+              onChange={(e) => setBrand(e.target.value)}
+            >
+              <option value="">All brands</option>
+              {brands.map((b) => (
+                <option key={b}>{b}</option>
               ))}
-            <div className="actions wrap">
-              <button type="submit" disabled={problems.length > 0}>
-                Use this filament
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => setView('list')}
+            </SelectField>
+            <SelectField
+              aria-label="Material"
+              value={material}
+              onChange={(e) => setMaterial(e.target.value)}
+            >
+              <option value="">All materials</option>
+              {materials.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </SelectField>
+            <Checkbox
+              checked={hasTd}
+              onChange={(e) => setHasTd(e.target.checked)}
+            >
+              Has TD
+            </Checkbox>
+            <Checkbox
+              checked={showTd}
+              onChange={(e) => setShowTd(e.target.checked)}
+              title="How far light travels through the filament (TD), and where the figure is from"
+            >
+              Show TD
+            </Checkbox>
+          </div>
+          {failed && (
+            <p className="note warn" role="status">
+              Showing the short list. The full list couldn&apos;t be loaded.{' '}
+              <Button variant="quiet" size="sm" onClick={fetchFull}>
+                Try again
+              </Button>
+            </p>
+          )}
+          {yours.length > 0 && (
+            <>
+              <h3>Yours</h3>
+              <ul className="filaments" aria-label="Your filaments">
+                {yours.map(([e, o], i) =>
+                  row(
+                    e,
+                    `own${i}`,
+                    () => onApply({ ...o.filament, slot }),
+                    o,
+                  ),
+                )}
+              </ul>
+              <h3>All filaments</h3>
+            </>
+          )}
+          <p className="ui-field-hint" role="status">
+            {found.length} filament{found.length === 1 ? '' : 's'}
+            {found.length > SHOWN ? `, showing the first ${SHOWN}` : ''}
+          </p>
+          <ul className="filaments" aria-label="Matching filaments">
+            {found
+              .slice(0, SHOWN)
+              .map((e, i) => row(e, `all${i}`, () => pick(e)))}
+          </ul>
+        </>
+      ) : (
+        <form
+          id={formId}
+          className="editor"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (problems.length) return;
+            onApply(
+              fromForm(
+                slot,
+                form,
+                editing === 'current' ? current : undefined,
+              ),
+            );
+          }}
+        >
+          <Field label="Name">
+            <TextField
+              aria-label="Filament name"
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+              autoFocus
+            />
+          </Field>
+          <div className="pair">
+            <Field label="Brand (optional)">
+              <TextField
+                aria-label="Filament brand"
+                value={form.brand}
+                onChange={(e) => set({ brand: e.target.value })}
+              />
+            </Field>
+            <Field label="Material">
+              <SelectField
+                aria-label="Filament material"
+                value={form.material}
+                onChange={(e) => set({ material: e.target.value })}
               >
-                Back to search
-              </button>
+                {form.material &&
+                  !(MATERIALS as readonly string[]).includes(form.material) && (
+                    <option>{form.material}</option>
+                  )}
+                {MATERIALS.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </SelectField>
+            </Field>
+          </div>
+          <div className="pair">
+            <div className="colourpair">
+              <ColorPicker
+                aria-label="Filament colour picker"
+                color={form.hex}
+                value={
+                  /^#[0-9a-f]{6}$/i.test(form.hex)
+                    ? form.hex.toLowerCase()
+                    : '#808080'
+                }
+                onChange={(e) => set({ hex: e.target.value })}
+              />
+              <Field label="Colour">
+                <TextField
+                  aria-label="Filament colour"
+                  value={form.hex}
+                  onChange={(e) => set({ hex: e.target.value })}
+                />
+              </Field>
             </div>
-          </form>
-        )}
-      </div>
-    </div>
+            <Field
+              label="TD in mm (optional)"
+              hint="On some spool labels, or measured with a TD-1. Empty: estimated."
+            >
+              <TextField
+                type="number"
+                step="0.05"
+                min="0.05"
+                aria-label="Filament TD"
+                placeholder="unknown"
+                value={form.td}
+                onChange={(e) => set({ td: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="pair">
+            <Field
+              label="See-through"
+              hint={
+                form.see === 'opaque'
+                  ? undefined
+                  : 'Saved with the filament. The preview does not use it yet; it follows the colour and TD.'
+              }
+            >
+              <SelectField
+                aria-label="Filament see-through"
+                value={form.see}
+                onChange={(e) =>
+                  set({ see: e.target.value as FilamentForm['see'] })
+                }
+              >
+                <option value="opaque">Not see-through</option>
+                <option value="clear">Clear</option>
+                <option value="tinted">Tinted</option>
+              </SelectField>
+            </Field>
+            {form.see !== 'opaque' && (
+              <Field label="Fades over (mm)">
+                <TextField
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  aria-label="Filament attenuation"
+                  placeholder="optional"
+                  value={form.attenuation}
+                  onChange={(e) => set({ attenuation: e.target.value })}
+                />
+              </Field>
+            )}
+          </div>
+          {problems
+            .filter((p) => form.name !== '' || !/name/.test(p))
+            .map((p) => (
+              <div className="ui-field-error" key={p} role="alert">
+                {p}
+              </div>
+            ))}
+        </form>
+      )}
+    </Dialog>
   );
 }

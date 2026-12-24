@@ -9,6 +9,7 @@ export function Panel({
   title,
   aside,
   floating,
+  card,
   onClose,
   closeLabel = 'Close',
   footer,
@@ -20,13 +21,15 @@ export function Panel({
   title?: string;
   aside?: ReactNode;
   floating?: boolean;
+  /** a bordered surface that stands by itself in a page */
+  card?: boolean;
   onClose?: () => void;
   closeLabel?: string;
   footer?: ReactNode;
 }) {
   return (
     <section
-      className={`ui-panel${floating ? ' floating' : ''} ${className}`.trim()}
+      className={`ui-panel${floating ? ' floating' : ''}${card ? ' card' : ''} ${className}`.trim()}
       role={floating ? 'dialog' : undefined}
       aria-label={title}
       {...rest}

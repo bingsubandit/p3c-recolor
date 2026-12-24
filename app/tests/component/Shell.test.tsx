@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EmptyState } from '../../src/components/EmptyState';
 import { StageRail, ViewSwitch } from '../../src/components/StageTools';
-import type { LandingStatus } from '../../src/lib/landingStatus';
 import { TopBar } from '../../src/components/TopBar';
 import './setup';
 
@@ -190,86 +188,23 @@ describe('ViewSwitch', () => {
 });
 
 describe('EmptyState', () => {
-  const landing = (over: Partial<LandingStatus> = {}): LandingStatus => ({
-    kind: 'estimate',
-    text: 'P3C · Starter set · colours are estimates, and you can print with them',
-    canCalibrate: true,
-    ...over,
-  });
-  const setup = (
-    l: LandingStatus,
-    guide?: ReactNode,
-  ): Record<'onOpen' | 'onExample' | 'onCalibrate' | 'onChangeSet', Mock> => {
-    const fns = {
-      onOpen: vi.fn(),
-      onExample: vi.fn(),
-      onCalibrate: vi.fn(),
-      onChangeSet: vi.fn(),
-    };
+  it('offers open and the example, and shows what is loaded below the drop zone', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const onExample = vi.fn();
     render(
       <EmptyState
         status={null}
-        landing={l}
-        guide={guide}
-        {...fns}
+        setup={<div data-testid="setup">setup</div>}
+        onOpen={onOpen}
+        onExample={onExample}
         onFiles={vi.fn()}
       />,
     );
-    return fns;
-  };
-
-  it('offers open and the example, and names the printer and filament set in one line with Calibrate and Change…', async () => {
-    const user = userEvent.setup();
-    const fns = setup(landing());
     await user.click(screen.getByRole('button', { name: 'Open model…' }));
-    await user.click(screen.getByRole('button', { name: 'Try the example' }));
-    await user.click(screen.getByRole('button', { name: 'Calibrate' }));
-    expect(fns.onOpen).toHaveBeenCalled();
-    expect(fns.onExample).toHaveBeenCalled();
-    expect(fns.onCalibrate).toHaveBeenCalled();
-    expect(screen.getByTestId('set-line')).toHaveTextContent(
-      'P3C · Starter set · colours are estimates, and you can print with them Calibrate Change…',
-    );
-    expect(screen.queryByRole('list', { name: 'Filament set' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Change…' }));
-    expect(fns.onChangeSet).toHaveBeenCalledTimes(1);
-  });
-
-  it('a calibrated setup has the line and Change… but no Calibrate', () => {
-    setup(
-      landing({
-        kind: 'calibrated',
-        text: 'P3C · Starter set · calibrated 2026-12-10',
-        canCalibrate: false,
-      }),
-    );
-    expect(screen.getByTestId('set-line')).toHaveTextContent(
-      'P3C · Starter set · calibrated 2026-12-10 Change…',
-    );
-    expect(screen.queryByRole('button', { name: 'Calibrate' })).toBeNull();
-  });
-
-  it('a partly calibrated setup says how many and offers Calibrate', () => {
-    setup(
-      landing({
-        kind: 'partial',
-        text: 'P3C · Starter set · 4 of 5 filaments calibrated',
-      }),
-    );
-    expect(screen.getByTestId('set-line')).toHaveTextContent(
-      '4 of 5 filaments calibrated',
-    );
-    expect(screen.getByRole('button', { name: 'Calibrate' })).toBeVisible();
-  });
-
-  it('the guide replaces the status line, and the drop zone keeps working next to it', async () => {
-    const user = userEvent.setup();
-    const fns = setup(landing(), <div data-testid="guide">guide</div>);
-    expect(screen.getByTestId('guide')).toBeInTheDocument();
-    expect(screen.queryByTestId('set-line')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Open model…' }));
-    await user.click(screen.getByRole('button', { name: 'Try the example' }));
-    expect(fns.onOpen).toHaveBeenCalled();
-    expect(fns.onExample).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Try the lighthouse' }));
+    expect(onOpen).toHaveBeenCalled();
+    expect(onExample).toHaveBeenCalled();
+    expect(screen.getByTestId('setup')).toBeInTheDocument();
   });
 });

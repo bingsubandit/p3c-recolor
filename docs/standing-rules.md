@@ -24,7 +24,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - The light simulation (Monte Carlo wall slice) is the colour model, chosen over per-channel Yule-Nielsen on a real print.
 - Faces steeper than 30 degrees are treated as walls (45 degree roofs look like walls). Two prints: a general calibration strip for first-time setup, and a project-specific palette print for by-eye adjustment.
 - Work autonomously through the plan; report results, do not block on her. Real-model test step skipped; slug print deferred, site first.
-- Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted cube.
+- Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted lighthouse (`project/design/lighthouse/`); the painted cube stays in `app/public/examples` for sims and tests.
 - Every sudsy bug gets a minimal repro in `project/sudsy-bugs/README.md`. Unit, component and e2e tests are all wanted.
 - One-step palette (Maia, Dec 12): choose the N printable mixes directly, minimising the area-weighted visible error over all model colours. Why: the two-step cluster-then-map picks clusters without knowing which mixes are printable, so error is lost between the steps. Design and pre-registered evaluation: `project/research/onestep-palette-2026-12.md`.
 - ΔE2000 throughout, for merging, mapping and the reported error (Maia, Dec 12). Why: one perceptual metric end to end; the old pipeline clustered in CIELAB Euclidean and reported ΔE00.

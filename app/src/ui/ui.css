@@ -612,6 +612,12 @@ details[open] > summary::before {
   display: flex;
   flex-direction: column;
 }
+.ui-panel.card {
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
 .ui-panel.floating {
   overflow: hidden;
   background: var(--surface);

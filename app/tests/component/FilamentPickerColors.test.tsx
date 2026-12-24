@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -63,6 +63,8 @@ const open = (onApply = vi.fn()) => {
       onClose={vi.fn()}
     />,
   );
+  // TD and its source are shown on demand
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Show TD' }));
   return onApply;
 };
 const list = () => screen.getByRole('list', { name: 'Matching filaments' });

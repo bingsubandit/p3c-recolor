@@ -11,61 +11,48 @@ const PAINTED = join(
   'painted_cube.3mf',
 );
 
-test('a clean browser shows the first-time guide until it is answered, then the status line instead', async ({ page }) => {
+const card = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Your setup' });
+
+test('a clean browser shows what is loaded without listing filaments, and offers to load a setup file', async ({ page }) => {
   await page.goto('/');
-  const guide = page.getByRole('region', { name: /First time here/ });
-  await expect(guide).toBeVisible();
-  await expect(guide.getByText('Is this what you have?')).toBeVisible();
-  await expect(guide.getByTestId('guide-card-cost')).toContainText('takes ≈', {
+  await expect(card(page)).toContainText('Starter set');
+  await expect(card(page)).toContainText('Estimate');
+  await expect(card(page)).not.toContainText(/cyan|magenta/i);
+  await expect(card(page).getByTestId('card-cost')).toContainText('≈', {
     timeout: 30_000,
   });
-  await expect(page.getByTestId('set-line')).toHaveCount(0);
-  // a reload that answers nothing still shows the guide, also after the app has written its own state
-  await page.waitForFunction(
-    () => localStorage.getItem('p3c-recolor.user-state.v1') !== null,
-  );
-  await page.reload();
-  await expect(guide).toBeVisible();
-  await expect(guide.getByTestId('guide-filaments')).toContainText(
-    'Snapmaker cyan, magenta, yellow',
-  );
-  // an answer ends it for good
-  await guide.getByRole('button', { name: 'Use estimates for now' }).click();
-  await page.reload();
-  await expect(page.getByText(/Drop a model to start/)).toBeVisible();
-  await expect(guide).toHaveCount(0);
-  await expect(page.getByTestId('set-line')).toContainText(
-    'colours are estimates',
-  );
+  await expect(card(page).getByRole('button', { name: 'Load setup file…' })).toBeVisible();
 });
 
-test('a model opens while the guide is showing', async ({ page }) => {
+test('the example is the lighthouse, with its eight colours', async ({ page }) => {
   await page.goto('/');
-  await expect(
-    page.getByRole('region', { name: /First time here/ }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Try the lighthouse' }).click();
+  await expect(page.locator('.palette .row')).toHaveCount(8);
+});
+
+test('a model opens from the start page', async ({ page }) => {
+  await page.goto('/');
+  await expect(card(page)).toBeVisible();
   await page
     .locator('input[type="file"]:not([accept*="json"])')
     .setInputFiles(PAINTED);
   await expect(page.locator('.palette .row')).toHaveCount(3);
 });
 
-test('the guide and the status line fit a phone and every control can be reached by keyboard', async ({ page }) => {
+test('the start page fits a phone and every control can be reached by keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const guide = page.getByRole('region', { name: /First time here/ });
-  await expect(guide).toBeVisible();
+  await expect(card(page)).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  const box = await guide.boundingBox();
+  const box = await card(page).boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-  await guide.getByRole('button', { name: 'Use estimates for now' }).focus();
+  await card(page).getByRole('button', { name: 'Change…' }).focus();
   await page.keyboard.press('Enter');
-  await expect(guide).toHaveCount(0);
-  await expect(page.getByTestId('set-line')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Setup' })).toBeVisible();
 });
 
 test('on a phone the setup chip stays on screen with its name and state inside, for the longest labels', async ({ page }) => {
@@ -114,28 +101,4 @@ test('on a phone the setup chip stays on screen with its name and state inside, 
       page: 0,
     });
   }
-});
-
-test('the status line keeps Calibrate and Change… together', async ({ page }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'p3c-recolor.setup.v1',
-      JSON.stringify({ printers: [], sets: [] }),
-    ),
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
-  const line = page.getByTestId('set-line');
-  await expect(line).toBeVisible();
-  const [text, actions] = await Promise.all([
-    line.locator('> span').first().boundingBox(),
-    line.locator('.setactions').boundingBox(),
-  ]);
-  // one line at desktop width: the actions sit on the text's row
-  expect(Math.abs(actions!.y - text!.y)).toBeLessThan(text!.height);
-  const buttons = line.getByRole('button');
-  const ys = await buttons.evaluateAll((bs) =>
-    bs.map((b) => b.getBoundingClientRect().top),
-  );
-  expect(new Set(ys).size).toBe(1);
 });

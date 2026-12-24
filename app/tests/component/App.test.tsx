@@ -73,7 +73,6 @@ import App from '../../src/App';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
-import { KEYS } from '../../src/lib/state/storage';
 import { getMappingMode } from '../../src/lib/onestep/solve';
 
 beforeAll(() => installNodeImageDecoder());
@@ -132,21 +131,12 @@ async function expectStatus(text: string) {
 }
 
 describe('App shell', () => {
-  it('the empty state of a returning visitor names the printer and filament set in one line; Change… opens the filament panel', async () => {
-    localStorage.setItem(
-      KEYS.setup,
-      JSON.stringify({ printers: [], sets: [] }),
-    );
+  it('the empty state names the set, the printer and its state; Change… opens the filament panel', async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByTestId('set-line')).toHaveTextContent(
-      /^P3C · Starter set · colours are estimates, and you can print with them Calibrate Change…$/,
-    );
-    expect(document.querySelector('.ui-empty .chips')).toBeNull();
-    expect(
-      screen.queryByRole('region', { name: /First time here/ }),
-    ).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Change…' }));
+    const card = screen.getByTestId('set-line');
+    expect(card).toHaveTextContent(/Starter set.*P3C.*Estimate/);
+    await user.click(within(card).getByRole('button', { name: 'Change…' }));
     expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
   });
 
@@ -160,7 +150,7 @@ describe('App shell', () => {
       screen.getByRole('button', { name: 'Open model…' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Try the example' }),
+      screen.getByRole('button', { name: 'Try the lighthouse' }),
     ).toBeInTheDocument();
     // without a model there is no palette and no inspector: the drop zone has the whole stage
     expect(screen.queryByRole('complementary', { name: 'Palette' })).toBeNull();
@@ -215,7 +205,7 @@ describe('App shell', () => {
       ),
     );
     render(<App />);
-    await user.click(screen.getByRole('button', { name: 'Try the example' }));
+    await user.click(screen.getByRole('button', { name: 'Try the lighthouse' }));
     expect(
       await screen.findByText(/No bundled example found/),
     ).toBeInTheDocument();
