@@ -4,6 +4,7 @@
 import type { SetFilament } from './filaments';
 import { joinNames } from './joinNames';
 import { materialOf } from './materials';
+import { typePreset } from './threemf/filamentTypes';
 import type { Transparency } from './palette';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
@@ -239,12 +240,17 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     'Check that filament 1, 2, 3… in Studio is the spool listed under that number above.',
     'Slice and look at the layer preview: mixed colours appear as thin stripes of their filaments in each layer.',
   ];
-  const other = inp.filaments.flatMap((f, i) =>
-    materialOf(f) === 'PLA' ? [] : [`${i + 1} (${materialOf(f)})`],
-  );
+  // the file has the settings of each spool's type where Studio has a Generic preset for it (threemf/filamentTypes.ts)
+  const other = inp.filaments.flatMap((f, i) => {
+    const type = materialOf(f);
+    return type === 'PLA' ||
+      typePreset(String(inp.settings.printer_model), type)
+      ? []
+      : [`${i + 1} (${type})`];
+  });
   if (other.length)
     studioSteps.push(
-      `The file sets every filament to PLA: choose the preset of its own type for filament ${joinNames(other)}.`,
+      `The file has PLA settings for filament ${joinNames(other)}: choose the preset of its own type.`,
     );
   if (printed.length)
     studioSteps.push(

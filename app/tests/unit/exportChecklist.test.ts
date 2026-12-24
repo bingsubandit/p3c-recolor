@@ -132,19 +132,17 @@ describe('export checklist', () => {
     expect(JSON.stringify(c.slots)).not.toMatch(/opaque black/);
   });
 
-  it('says to choose the preset of a filament that is not PLA', () => {
-    const fs = cmykw.map((f, i) => (i === 1 ? { ...f, material: 'PETG' } : f));
-    const c = buildChecklist({
-      ...base,
-      filaments: fs,
-      layers: [layer(1, [1])],
-    });
-    expect(c.studioSteps.join(' ')).toContain('filament 2 (PETG)');
-    expect(
-      buildChecklist({ ...base, layers: [layer(1, [1])] }).studioSteps.join(
-        ' ',
-      ),
-    ).not.toContain('preset of its own type');
+  it('says to choose a preset only for a type the file cannot set', () => {
+    const steps = (material: string) =>
+      buildChecklist({
+        ...base,
+        filaments: cmykw.map((f, i) => (i === 1 ? { ...f, material } : f)),
+        layers: [layer(1, [1])],
+      }).studioSteps.join(' ');
+    // PETG has a Generic preset: the file carries it
+    expect(steps('PETG')).not.toContain('preset of its own type');
+    expect(steps('PLA')).not.toContain('preset of its own type');
+    expect(steps('PCTG')).toContain('filament 2 (PCTG)');
   });
 
   it('never uses the word role', () => {
