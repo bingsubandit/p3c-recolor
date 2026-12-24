@@ -1,8 +1,0 @@
-D1 rows 121 filaments 24: mean d 0.045; bootstrap p95 0.570 -> FAIL
-   per-row seed-mean dE00: lmeb median 4.70 mean 5.52 p90 9.43; coord median 4.78 mean 5.48 p90 10.89
-D2 realisations 3,4,5,6,7,8: m_r -0.02 0.43 0.27 -0.11 0.04 0.46; mean 0.177 upper bound (t 2.015048, 5 df) 0.374 -> FAIL
-D3 lmeb fit-to-fit median raw 0.93 (limit 2.36) -> PASS; evaluation floor median 0.56, corrected sqrt(raw^2 - floor^2) 0.74
-   fit-to-fit: lmeb median 0.93 mean 1.07 p90 1.94; coord median 3.33 mean 3.94 p90 7.81
-   fit-to-truth: lmeb median 4.08 mean 4.96 p90 9.27; coord median 4.15 mean 4.78 p90 9.02
-D4 runner coord fold0/20011 88 s, dev 127.726 s, factor 1.458; lmeb fit median runner 54 s (B 183, C 46) -> dev 78 s (limit 90) -> PASS
-ANCHORED (descriptive): fit-to-fit median 1.35 mean 1.53 p90 2.92 vs lmeb median 0.93 mean 1.07 p90 1.94; fit-to-truth median 3.62 mean 4.49 p90 8.79; ESS last-round median over fits 0.869, last-round min 0.000, min over all rounds 0.000; fits 18, time median 61 s

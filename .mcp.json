@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "sudsy": {
-      "args": ["-y", "@sudsylint/sudsy@0.0.4", "mcp"],
-      "command": "npx"
-    }
-  }
-}

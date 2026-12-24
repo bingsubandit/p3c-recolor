@@ -1,4 +1,0 @@
-sha256 of the Actions artifact as downloaded (run 49711986069, locked_new_lmeb_prusa-fitting_0.json):
-2e613aa26fad4e3d88c25e43b8b3be11618a8fa20424130743a7e92c315a33b5
-sha256 of runA.json as committed (reformatted by sudsy, same content):
-ebdc23822e517181348be34eebec23edf1c133df9ddbd53e14d4841d3888bf13
