@@ -246,48 +246,6 @@ main.workspace.has-model[data-inspector="open"] {
   pointer-events: none;
 }
 
-/* ---- Setup panel ---- */
-.setupstate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-.setupstate .state {
-  flex: 1;
-  font-size: var(--fs-title);
-}
-.printerpanel
-  button:not(.ui-btn):not(.linkbtn):not(.iconbtn):not(.result):not(.slot):not(
-    .primary
-  ) {
-  background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-.about summary {
-  min-height: var(--tap);
-  align-content: center;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.about p {
-  margin: 0 0 var(--s-2);
-  color: var(--text-2);
-}
-.filerow {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-4);
-  background: var(--bg);
-  border-radius: 0 0 var(--r-md) var(--r-md);
-}
-.filerow span {
-  flex: 1;
-  font-weight: 650;
-}
-
 @media (max-width: 1100px) {
   .topbar {
     padding: 0 var(--s-3);
@@ -440,9 +398,5 @@ main.workspace.has-model[data-inspector="open"] {
   }
   .messages {
     bottom: calc(var(--dock-h) + var(--s-2));
-  }
-  .printerpanel {
-    top: 0;
-    max-height: none;
   }
 }

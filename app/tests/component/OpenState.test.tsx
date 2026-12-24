@@ -66,13 +66,13 @@ describe('open and closed state', () => {
       ).not.toBeNull();
   });
 
-  it('the filament set list, inside Setup, keeps Setup open', async () => {
+  it('a menu inside Setup keeps Setup open', async () => {
     const { user } = await loaded();
     await user.click(screen.getByRole('button', { name: /^Setup: / }));
-    const sets = screen.getByRole('button', { name: /^Sets/ });
-    expect(sets).toHaveAttribute('aria-expanded', 'false');
-    await user.click(sets);
-    expect(sets).toHaveAttribute('aria-expanded', 'true');
+    const manage = screen.getByRole('button', { name: /^Manage/ });
+    expect(manage).toHaveAttribute('aria-expanded', 'false');
+    await user.click(manage);
+    expect(manage).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
   });
 });

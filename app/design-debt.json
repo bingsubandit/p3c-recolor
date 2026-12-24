@@ -1,6 +1,6 @@
 {
   "src/App.css": {
-    "look": 268
+    "look": 243
   },
   "src/App.tsx": {
     "control": 15
@@ -35,9 +35,6 @@
   "src/components/ExportWait.tsx": {
     "control": 2
   },
-  "src/components/FilamentList.tsx": {
-    "control": 10
-  },
   "src/components/FilamentPicker.tsx": {
     "control": 21
   },
@@ -53,7 +50,7 @@
     "control": 4
   },
   "src/components/MySetup.tsx": {
-    "control": 5
+    "control": 1
   },
   "src/components/PalettePanel.tsx": {
     "control": 12
@@ -67,22 +64,10 @@
   "src/components/PrintSummary.tsx": {
     "control": 1
   },
-  "src/components/PrinterCard.tsx": {
-    "control": 3
-  },
-  "src/components/PrinterPanel.tsx": {
-    "control": 8
-  },
-  "src/components/PrinterSetup.tsx": {
-    "control": 2
-  },
   "src/components/RebakeBanner.tsx": {
     "control": 1
   },
   "src/components/RowEditor.tsx": {
-    "control": 9
-  },
-  "src/components/SavedSets.tsx": {
     "control": 9
   },
   "src/components/SeeThrough.tsx": {
@@ -112,7 +97,7 @@
     "look": 1
   },
   "src/styles/frame.css": {
-    "look": 13
+    "look": 12
   },
   "src/styles/workspace.css": {
     "look": 39

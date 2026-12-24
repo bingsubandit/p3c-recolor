@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup, pickMenu, setupState } from './helpers';
+import { openSetup, pickMenu, setupState, newSet, setOption } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -324,13 +324,12 @@ test('first palette-size change after load re-clusters', async ({ page }) => {
 test('switching to a CMY set: bake-free quick table, export uses mixed slots after the 5 physical ones', async ({ page }) => {
   const errs = watchErrors(page);
   await page.goto('/?calphotons=100'); // the export waits for the set's estimate: keep it quick
-  const printer = await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await openSetup(page);
+  await newSet(page, 'CMY');
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
-  await printer.getByText('Advanced', { exact: true }).click();
+  await setOption(page, 'Colour table');
   await expect(page.getByTestId('table-status')).toContainText(
     /instant estimate/,
   );

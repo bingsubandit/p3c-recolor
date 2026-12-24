@@ -7,6 +7,7 @@ import {
   openSetup,
   openOrientation,
   pickMenu,
+  newSet,
 } from './helpers';
 
 const mixOf = (page: Page, i: number) =>
@@ -166,8 +167,7 @@ const undoUntil = async (page: Page, tip: string) => {
 
 const chooseCmy = async (page: Page) => {
   await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await newSet(page, 'CMY');
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
