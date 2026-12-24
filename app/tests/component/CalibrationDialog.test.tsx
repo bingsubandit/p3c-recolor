@@ -244,7 +244,7 @@ describe('CalibrationDialog', () => {
     expect(md).toContain('four OUTER corners');
     expect(md).toContain('black strip on one side and a white strip');
   });
-  it('blocks fitting on a photo with a blocking quality issue until the user overrides it', async () => {
+  it('gives no readings for a photo that only one strip colour could scale: a new photo is asked, no override', async () => {
     // a flat grey photo: the black strips are as bright as the white ones (no real black)
     const W = 700,
       H = 360;
@@ -306,13 +306,19 @@ describe('CalibrationDialog', () => {
       within(issues).getAllByRole('button', { name: /Retake|take/i })[0],
     );
     expect(issues.textContent).toMatch(/black and white strips/);
-    const use = screen.getByRole('button', {
-      name: 'Use these colours',
-    }) as HTMLButtonElement;
-    expect(use.disabled).toBe(true);
-    const box = screen.queryByRole('checkbox', { name: /Use it anyway/ });
-    expect(box).toBeTruthy();
-    await user.click(box!);
+    // Lead decision, Dec 24 (release plan 3A): a reading on one strip colour only is not fitted, so there is
+    // nothing to use and no override for it
+    // the refusal is the one thing that asks for the new photo
+    expect(issues.textContent).toMatch(/Retake/);
+    expect(document.body.textContent).not.toMatch(/Colours not read/);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Use these colours',
+      }).disabled,
+    ).toBe(true);
+    expect(
+      screen.queryByRole('checkbox', { name: /Use it anyway/ }),
+    ).toBeNull();
     vi.unstubAllGlobals();
   });
 });

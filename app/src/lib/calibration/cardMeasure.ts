@@ -811,14 +811,18 @@ export const cardStripsFailed = (m: CardMeasurement, plan: CardPlan): boolean =>
   m.method !== 'kw';
 
 /**
- * The patch readings a calibration may use: none when the marked paper stood in for a failed strip. A reading that
- * rests on what is left of the card's strips is blocked (cardQuality) and only fitted if the user says so.
+ * The patch readings a calibration may use: none when they would rest on one strip colour only (a black or a white
+ * reference alone), or when the marked paper stood in for a failed strip. "Fit anyway" cannot bring them back: the
+ * photo has to be taken again (release plan 3A, no calibration after a failed reference).
  */
 export const cardReadings = (
   m: CardMeasurement,
   plan: CardPlan,
 ): CardMeasurement['nubs'] =>
-  m.noColour || (cardStripsFailed(m, plan) && m.method === 'paper')
+  m.noColour ||
+  cardStripsFailed(m, plan) ||
+  m.method === 'white' ||
+  m.method === 'black'
     ? []
     : m.nubs;
 

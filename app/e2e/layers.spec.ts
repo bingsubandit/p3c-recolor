@@ -115,7 +115,7 @@ const CLEAR_SETUP = JSON.stringify({
   setId: 'e2e-clear',
 });
 
-test('layers: a see-through part is exported with its own 100% infill in the clear filament', async ({ page }) => {
+test('layers: a see-through part with an added colour is exported solid in the mix of the two', async ({ page }) => {
   await page.addInitScript((setup) => {
     if (!localStorage.getItem('seeded')) {
       localStorage.setItem('seeded', '1');
@@ -131,6 +131,10 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
   await expect(page.getByText('see-through (estimate)')).toBeVisible();
   await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
+  // a colour added to the clear filament: the part prints in a mix of the two
+  await page.getByLabel('See-through added colour').selectOption('1');
+  await page.getByLabel('See-through colour amount').selectOption('0.2');
+  await expect(page.getByText(/this mix over white/)).toBeVisible();
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
@@ -151,7 +155,13 @@ test('layers: a see-through part is exported with its own 100% infill in the cle
   const ms = await zip.file('Metadata/model_settings.config')!.async('string');
   expect(ms).toContain('key="sparse_infill_density" value="100%"');
   expect(ms).toContain('key="sparse_infill_pattern" value="zig-zag"');
-  expect(ms).toContain('key="extruder" value="5"');
+  // the first mixed slot after the five physical ones: cyan under clear
+  expect(ms).toContain('key="extruder" value="6"');
+  const ps = JSON.parse(
+    await zip.file('Metadata/project_settings.config')!.async('string'),
+  );
+  expect(ps.filament_mixed_components[5]).toBe('1,5');
+  expect(ps.filament_mixed_sublayer_ratios[5]).toBe('0.2000,0.8000');
 });
 
 test('export checklist opens before export, lists slots and settings, and the download is a valid 3MF', async ({ page }) => {
