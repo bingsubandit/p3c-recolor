@@ -12,6 +12,7 @@ import './App.css';
 import './styles/workspace.css';
 import './styles/frame.css';
 import './styles/setup.css';
+import './styles/export.css';
 import {
   PalettePanel,
   PaletteTools,
@@ -1477,6 +1478,8 @@ export default function App() {
               recipe: r.recipe,
               de: r.de,
               transparency: r.transparency,
+              target: r.target,
+              preview: r.previewHex,
               seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,
@@ -2280,7 +2283,9 @@ export default function App() {
               onFiles={(fs) => void openFiles(fs)}
             />
           )}
-          {exportWaiting && <ExportWait onCancel={cancelExportWait} />}
+          {exportWaiting && (
+            <ExportWait name={name} onCancel={cancelExportWait} />
+          )}
           <input
             ref={fileInput}
             type="file"
@@ -2501,6 +2506,7 @@ export default function App() {
           estimate={estimate}
           rows={useRows}
           cal={calStates}
+          name={name}
           fileName={`${name}${exportSuffix}.3mf`}
           build={buildExport}
           save={saveExport}

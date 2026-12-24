@@ -112,15 +112,11 @@ async function closeModel(user: User) {
 const facts = () =>
   screen.getByRole('button', { name: /^Print summary: about/ });
 
-/** Walks the Export 3MF stepper to its last step (Summary, Match in Studio, Download). */
-async function toDownloadStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(
-    await screen.findByRole('button', { name: /^Next: settings/ }),
-  );
-  await user.click(screen.getByRole('button', { name: /^Next: download/ }));
-  // the file is built when the dialog opens; the button stays disabled until it is ready (slow on CI)
-  const btn = await screen.findByRole('button', { name: /^Download / });
+/** The export page's download button, once the file is built (slow on CI). */
+async function downloadButton() {
+  const btn = await screen.findByRole('button', { name: /^Download 3MF: / });
   await waitFor(() => expect(btn).toBeEnabled(), { timeout: 20000 });
+  return btn;
 }
 
 /** Some status line says `text` (the uncalibrated-colours note is a status too, so there can be several). */
@@ -675,12 +671,17 @@ describe('painted 3mf', () => {
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     // Export first opens the checklist; the download is its button
     expect(dl.saved).toHaveLength(0);
-    await toDownloadStep(user);
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Download painted_cube_P3C.3mf',
-      }),
-    );
+    const download = await downloadButton();
+    expect(download).toHaveAccessibleName('Download 3MF: painted_cube_P3C.3mf');
+    const shown = within(
+      screen.getByRole('list', { name: 'Filaments to load' }),
+    )
+      .getAllByRole('listitem')
+      .map((li) => ({
+        number: Number(li.querySelector('.xp-no')!.textContent),
+        hex: li.querySelector('.spoolbody')!.getAttribute('fill')!,
+      }));
+    await user.click(download);
     await waitFor(() => expect(dl.saved).toHaveLength(1));
     expect(dl.saved[0].filename).toBe('painted_cube_P3C.3mf');
     const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
@@ -689,6 +690,11 @@ describe('painted 3mf', () => {
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
     expect(cfg.filament_colour.length).toBeGreaterThanOrEqual(5);
+    // filament n in Studio is the spool shown under number n
+    for (const s of shown)
+      expect(cfg.filament_colour[s.number - 1].toLowerCase()).toBe(
+        s.hex.toLowerCase(),
+      );
   });
 
   it('Export opens the checklist with the slots and settings; Cancel exports nothing', async () => {
@@ -700,14 +706,13 @@ describe('painted 3mf', () => {
     expect(
       within(dlg).getByRole('list', { name: 'Filaments to load' }).children,
     ).toHaveLength(5);
-    // the step after it holds the settings to keep in Studio
+    // the detailed settings sit behind Studio settings
     await user.click(
-      within(dlg).getByRole('button', { name: /^Next: settings/ }),
+      within(dlg).getByRole('button', { name: 'Studio settings' }),
     );
     expect(within(dlg).getByText('Layer height')).toBeInTheDocument();
     expect(within(dlg).getByText('0.2 mm')).toBeInTheDocument();
-    await user.click(within(dlg).getByRole('button', { name: 'Back' }));
-    await user.click(within(dlg).getAllByRole('button', { name: 'Cancel' })[0]);
+    await user.click(within(dlg).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Export 3MF' })).toBeNull();
     expect(dl.saved).toHaveLength(0);
   });
@@ -1277,12 +1282,9 @@ describe('textured import', () => {
       expect(screen.getByText(/painted facets/)).toBeInTheDocument();
       expect(screen.getByLabelText(/Size \(longest side/)).toHaveValue(80);
       await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-      await toDownloadStep(user);
       // the file is built when the dialog opens; a large textured model takes a moment
-      const download = await screen.findByRole('button', {
-        name: /^Download .*_P3C\.3mf$/,
-      });
-      await waitFor(() => expect(download).toBeEnabled(), { timeout: 15000 });
+      const download = await downloadButton();
+      expect(download).toHaveAccessibleName(/_P3C\.3mf$/);
       await user.click(download);
       await waitFor(() => expect(dl.saved).toHaveLength(1));
       expect(dl.saved[0].filename).toMatch(/_P3C\.3mf$/);
@@ -1517,9 +1519,9 @@ describe('see-through parts', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    expect(await screen.findByTestId('cl-see-through-none')).toHaveTextContent(
-      'exported opaque',
-    );
+    const opaque = await screen.findByTestId('cl-see-through-none');
+    await user.click(within(opaque).getByRole('button'));
+    expect(opaque).toHaveTextContent('exported opaque');
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {
@@ -1544,12 +1546,11 @@ describe('see-through parts', () => {
     expect(
       await screen.findByTestId('cl-see-through', {}, { timeout: 60_000 }),
     ).toHaveTextContent('100% infill');
-    await toDownloadStep(user);
-    await user.click(
-      await screen.findByRole('button', {
-        name: /^Download unpainted_cube_P3C\.3mf$/,
-      }),
+    const download = await downloadButton();
+    expect(download).toHaveAccessibleName(
+      'Download 3MF: unpainted_cube_P3C.3mf',
     );
+    await user.click(download);
     await waitFor(() => expect(dl.saved.length).toBeGreaterThan(0));
     const z = await JSZip.loadAsync(
       await blobBytes(dl.saved[dl.saved.length - 1].blob),
