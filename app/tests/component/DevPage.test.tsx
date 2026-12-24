@@ -7,6 +7,7 @@ import { DevPage } from '../../src/components/DevPage';
 import type { V3 } from '../../src/lib/calibration/v3/types';
 import { T1_CHECK, T1_FIT, T1_UNIT_IDS } from '../../src/lib/devT1';
 import type { DevManifest } from '../../src/lib/devTasks';
+import { FLAT_LAYOUT } from '../../src/lib/calibration/tops/flatReadout';
 import { clicksFromFile } from '../../src/lib/calibration/tops/flatScore';
 import { decodeDngPhoto } from '../../src/lib/benchmark/intake';
 import { readFileSync } from 'node:fs';
@@ -422,16 +423,31 @@ describe('DevPage', () => {
   const flatW = 1000,
     flatH = 850,
     FLAT_SHOWN = 10;
-  /** a stand-in photo of one grey level (the decoder is stubbed), shown ten times larger */
-  function flatPhoto(level: number) {
+  /**
+   * A stand-in photo (the decoder is stubbed) of the plate at 10 px per mm, corner 1 at (90, 75): white strips, grey
+   * tiles and black elsewhere; `plain`: one grey level instead.
+   */
+  function flatPhoto(plain?: number) {
+    const data = new Uint8ClampedArray(flatW * flatH * 4).fill(plain ?? 10);
+    const paint = (
+      r: { x0: number; x1: number; y0: number; y1: number },
+      level: number,
+    ) => {
+      for (let y = 75 + (73 - r.y1) * 10; y < 75 + (73 - r.y0) * 10; y++)
+        data.fill(
+          level,
+          4 * (y * flatW + 90 + (r.x0 - 3) * 10),
+          4 * (y * flatW + 90 + (r.x1 - 3) * 10),
+        );
+    };
+    if (plain === undefined) {
+      for (const w of FLAT_LAYOUT.white) paint(w, 200);
+      for (const t of FLAT_LAYOUT.tiles) paint(t, 60);
+    }
     const ctx = document
       .createElement('canvas')
       .getContext('2d') as unknown as Record<string, unknown>;
-    ctx.getImageData = () => ({
-      width: flatW,
-      height: flatH,
-      data: new Uint8ClampedArray(flatW * flatH * 4).fill(level),
-    });
+    ctx.getImageData = () => ({ width: flatW, height: flatH, data });
     vi.stubGlobal('createImageBitmap', async () => ({
       width: flatW,
       height: flatH,
@@ -452,13 +468,14 @@ describe('DevPage', () => {
       toJSON: () => ({}),
     });
   }
-  /** the four outer corners of the white strips, 10 px per mm */
+  /** the four outer corners of the white strips, from the print's corner 1 */
   const flatCorners = [
     [90, 75],
     [910, 75],
     [910, 775],
     [90, 775],
   ];
+  const from = (k: number) => [0, 1, 2, 3].map((i) => flatCorners[(i + k) % 4]);
   async function openFlat(name: string) {
     render(<DevPage />);
     await screen.findByTestId('dev-tasks');
@@ -477,10 +494,7 @@ describe('DevPage', () => {
     };
     return { panel, press };
   }
-
-  it('flat tops: two rounds of 4 corners, undo, the outlines question, and a click file the scorer reads; no request', async () => {
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
-    flatPhoto(20);
+  function downloads() {
     const blobs: Blob[] = [];
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
@@ -493,25 +507,33 @@ describe('DevPage', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
       () => undefined,
     );
+    return blobs;
+  }
+
+  it('flat tops: two rounds of 4 corners, undo, "Good", and a click file the scorer reads; no request', async () => {
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    flatPhoto();
+    const blobs = downloads();
     const { panel, press } = await openFlat('IMG_7.jpg');
     fetchMock.mockClear();
     expect(panel).toHaveTextContent('Corner 1 of 4, round 1 of 2');
-    expect(panel).toHaveTextContent('0 of 8 clicks');
-    expect(panel).toHaveTextContent('Only a DNG photo can be scored.');
+    expect(panel).toHaveTextContent('A JPEG cannot be scored');
     expect(
       screen.getByLabelText(/Drawing of the print: the red dot is corner 1/),
     ).toBeTruthy();
     press([5, 5]);
     expect(panel).toHaveTextContent('Corner 2 of 4');
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Undo the last click' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(panel).toHaveTextContent('Corner 1 of 4');
     flatCorners.forEach(press);
     expect(panel).toHaveTextContent('Corner 1 of 4, round 2 of 2');
-    expect(panel).toHaveTextContent('Your first clicks are hidden.');
-    flatCorners.forEach(press);
-    expect(panel).toHaveTextContent('Do the yellow lines sit on the edges?');
+    expect(panel).toHaveTextContent('Again, at the red dot.');
+    expect(
+      screen.queryByRole('button', { name: 'Turn the drawing' }),
+    ).toBeNull();
+    // a second round one pixel off, as a hand is
+    flatCorners.map(([x, y]) => [x + 1, y]).forEach(press);
+    expect(panel.querySelector('h3')).toHaveTextContent('Good');
     await userEvent.click(screen.getByRole('button', { name: 'Looks right' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Saved flat_IMG_7.clicks.json',
@@ -519,24 +541,57 @@ describe('DevPage', () => {
     const file = JSON.parse(await blobs[0].text());
     expect(file.plate).toBe('Stage 3B flat tops print');
     expect(file.replaced).toEqual([{ point: 0, raw: [5, 5] }]);
+    expect(file).not.toHaveProperty('renumbered');
     const read = clicksFromFile(file);
     expect(read.problem).toBeUndefined();
     expect(read.clicks!.first[2]).toEqual({ x: 910, y: 775 });
-    expect(read.clicks!.repeat[3]).toEqual({ x: 90, y: 775 });
+    expect(read.clicks!.repeat[3]).toEqual({ x: 91, y: 775 });
     expect(fetchMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
-    expect(panel).toHaveTextContent('0 of 8 clicks');
+    expect(panel).toHaveAttribute('data-clicks', '0');
+  });
+  it('flat tops: a start at another corner is renumbered after four clicks, and undo still takes the last click', async () => {
+    flatPhoto();
+    const blobs = downloads();
+    const { panel, press } = await openFlat('IMG_10.jpg');
+    // clockwise from the print's corner 3
+    from(2).forEach(press);
+    expect(panel).toHaveTextContent('Corner 1 of 4, round 2 of 2');
+    // the last click was the print's corner 2
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(panel).toHaveTextContent('Corner 2 of 4, round 1 of 2');
+    press(flatCorners[1]);
+    expect(panel).toHaveTextContent('Corner 1 of 4, round 2 of 2');
+    flatCorners.forEach(press);
+    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }));
+    const file = JSON.parse(await blobs[0].text());
+    expect(file.renumbered).toBe(2);
+    const read = clicksFromFile(file);
+    expect(read.clicks!.first).toEqual(flatCorners.map(([x, y]) => ({ x, y })));
+  });
+  it('flat tops: a second round somewhere else says "Mark this photo again"', async () => {
+    flatPhoto();
+    const { panel, press } = await openFlat('IMG_11.jpg');
+    flatCorners.forEach(press);
+    [[140, 75], ...flatCorners.slice(1)].forEach(press);
+    expect(panel.querySelector('h3')).toHaveTextContent(
+      'Mark this photo again',
+    );
   });
   it('flat tops: black squares that are not black give "wrong start corner" and no file', async () => {
     flatPhoto(128);
     const { panel, press } = await openFlat('IMG_8.jpg');
-    [...flatCorners, ...flatCorners].forEach(press);
+    flatCorners.forEach(press);
+    expect(panel).toHaveTextContent('Turn the drawing to match the photo');
+    flatCorners.forEach(press);
     expect(panel).toHaveTextContent('Wrong start corner');
     expect(screen.queryByRole('button', { name: 'Looks right' })).toBeNull();
   });
   it('flat tops: the drawing turns by quarters, its corner numbers with it', async () => {
-    flatPhoto(20);
-    await openFlat('IMG_9.jpg');
+    flatPhoto(128);
+    const { press } = await openFlat('IMG_9.jpg');
+    // the button shows once the first round did not tell which corner is 1
+    flatCorners.forEach(press);
     const drawing = () =>
       screen.getByLabelText(/Drawing of the print/).getAttribute('viewBox');
     expect(drawing()).toBe('-5 -5 98 86');
@@ -577,6 +632,6 @@ describe('DevPage', () => {
     await waitFor(() => expect(canvas.width).toBeGreaterThan(0));
     const dec = decodeDngPhoto(dng).image;
     expect([canvas.width, canvas.height]).toEqual([dec.width, dec.height]);
-    expect(screen.queryByText('Only a DNG photo can be scored.')).toBeNull();
+    expect(screen.queryByText(/A JPEG cannot be scored/)).toBeNull();
   });
 });

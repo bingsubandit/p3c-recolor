@@ -21,6 +21,7 @@ import {
   clicksFromFile,
   loadFlatPhoto,
   runFlatScore,
+  verifyAmendment,
   verifyFlatSums,
   type FlatPredictionFile,
 } from '../../src/lib/calibration/tops/flatScore';
@@ -36,11 +37,14 @@ const sums = (files: string[]) =>
   files
     .map((f) => `${sha256(`${f} content`)}  ${relative(FLAT_DIR, f)}`)
     .join('\n') + '\n';
+const amendment = (files: string[]) =>
+  `# AMENDMENT1\n${files.map((f) => sha256(`${f} content`)).join('\n')}\n`;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'flatscore-'));
   for (const f of [...FLAT_GUARDED_FILES, ...FLAT_RUNNER_FILES])
     put(f, `${f} content`);
   put(`${FLAT_DIR}/SHA256SUMS`, sums(FLAT_FROZEN_FILES));
+  put(`${FLAT_DIR}/READOUT-FREEZE.md`, amendment(FLAT_FROZEN_FILES));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 const manifest = (extra = {}) => {
@@ -101,6 +105,32 @@ describe('flat runner guards', () => {
     expect(run()).toThrow(/modified since/);
     put(FLAT_SCORES, '{}');
     expect(run()).toThrow(/done once/);
+  });
+  it('a real run refuses hashes the amendment does not name', () => {
+    const commit = () => {
+      git('add', '-A');
+      git('commit', '-q', '-m', 'x');
+    };
+    git('init', '-q');
+    put(`${FLAT_DIR}/READOUT-FREEZE.md`, 'no amendment');
+    commit();
+    expect(run()).toThrow(/no AMENDMENT1/);
+    put(`${FLAT_DIR}/READOUT-FREEZE.md`, amendment(FLAT_FROZEN_FILES.slice(1)));
+    commit();
+    expect(run()).toThrow(/not the file AMENDMENT1 froze/);
+  });
+  it('the committed amendment names the committed hashes', () => {
+    const dir = join(ROOT, FLAT_DIR);
+    const hashes = Object.fromEntries(
+      readFileSync(join(dir, 'SHA256SUMS'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => {
+          const [hash, name] = l.split('  ');
+          return [relative(ROOT, resolve(dir, name)), hash];
+        }),
+    );
+    expect(() => verifyAmendment(ROOT, hashes)).not.toThrow();
   });
   it('a scratch run takes a rehearsal only and never writes the real folder', () => {
     const out = join(tmpdir(), 'flatscore-out-x');

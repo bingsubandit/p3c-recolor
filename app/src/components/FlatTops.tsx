@@ -1,12 +1,14 @@
 // `?dev`: mark a photo of the flat top print. The corners are clicked in two rounds, the outlines are confirmed and one
-// click file is downloaded. No value of the photo is shown.
-import { useCallback, useMemo, useRef, useState } from 'react';
+// click file is downloaded. The first round says which corner is 1. No value of the photo is shown.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FLAT_PLATE,
   FLAT_SLOT_DESC,
+  drawingTurn,
   flatCheck,
   flatClicksName,
   flatDrawing,
+  flatNumbering,
   type FlatDrawing,
 } from '../lib/devFlat';
 import {
@@ -82,6 +84,9 @@ function Marking({ file, onShown }: { file: File; onShown: () => void }) {
   const ctl = useRef<MarkerControl>(null);
   const [st, setSt] = useState<MarkerState | null>(null);
   const [turn, setTurn] = useState(0);
+  // the first round showed which corner is 1; `shift` is how far its clicks were renumbered
+  const [auto, setAuto] = useState<boolean | null>(null);
+  const shift = useRef(0);
   const shown = useRef(false);
   const onState = useCallback(
     (s: MarkerState) => {
@@ -100,6 +105,22 @@ function Marking({ file, onShown }: { file: File; onShown: () => void }) {
   const corner = cur % 4;
   const points = st?.points;
   const image = st?.image;
+  useEffect(() => {
+    if (!image || !points) return;
+    const four = points.slice(0, 4);
+    if (n === 0) shift.current = 0;
+    if (n < 4) setAuto(null);
+    if (n !== 4 || four.filter(Boolean).length !== 4) return;
+    const pts = four.map((p) => p!.pt);
+    const k = flatNumbering(image, pts);
+    setAuto(k !== null);
+    if (k === null) return;
+    setTurn(drawingTurn(pts[k], pts[(k + 1) % 4]));
+    if (k) {
+      shift.current = (shift.current + k) % 4;
+      ctl.current?.renumber(k, 4);
+    }
+  }, [image, points, n]);
   const check = useMemo(
     () =>
       done && image && points
@@ -110,39 +131,37 @@ function Marking({ file, onShown }: { file: File; onShown: () => void }) {
         : null,
     [done, image, points],
   );
+  const ok = !!check?.orientationOk;
+  const again = ok && !check!.geometryOk;
+  const lost = done ? !ok : auto === false;
   const [saved, setSaved] = useState<MarkerState['points'] | null>(null);
   const c = d.corners[corner];
+  const title = !st?.hasPhoto
+    ? 'Opening the photo...'
+    : done
+      ? !ok
+        ? 'Wrong start corner'
+        : again
+          ? 'Mark this photo again'
+          : 'Good'
+      : `Corner ${corner + 1} of 4, round ${cur < 4 ? 1 : 2} of 2`;
   return (
     <div className="devtask">
-      <section className="steppanel" data-testid="flat">
-        {!st?.hasPhoto && <p className="note">Opening the photo...</p>}
+      <section className="steppanel" data-testid="flat" data-clicks={n}>
         <div data-testid="step" aria-live="polite">
+          <h3>{title}</h3>
           {!done && (
-            <>
-              <h3>
-                Corner {corner + 1} of 4, round {cur < 4 ? 1 : 2} of 2
-              </h3>
-              <p className="stepText">
-                Click the corner of the print with the red dot: an outer corner
-                of an outer white strip.
-                {cur >= 4 && ' Your first clicks are hidden.'}
-              </p>
-            </>
+            <p className="stepText">
+              {cur < 4
+                ? 'Any outer corner of the white strips, then clockwise.'
+                : 'Again, at the red dot.'}
+            </p>
           )}
-          {done && check?.orientationOk && (
-            <>
-              <h3>Do the yellow lines sit on the edges?</h3>
-              <p>The three crosses must lie on the three black squares.</p>
-            </>
+          {ok && !again && (
+            <p>Yellow lines on the edges, crosses on the black squares?</p>
           )}
-          {done && !check?.orientationOk && (
-            <>
-              <h3>Wrong start corner</h3>
-              <p>
-                The crossed squares are not black in the photo. Turn the drawing
-                until it matches, then start again.
-              </p>
-            </>
+          {lost && (
+            <p>Turn the drawing to match the photo, then start again.</p>
           )}
         </div>
         <div className="eightpics">
@@ -161,36 +180,34 @@ function Marking({ file, onShown }: { file: File; onShown: () => void }) {
             />
           )}
         </div>
-        <button className="ghost small" onClick={() => setTurn(turn + 1)}>
-          Turn the drawing
-        </button>
-        <p className="note">
-          Turn it until the three black squares lie as in your photo. The
-          numbers belong to the print, not to the photo.
-        </p>
-        <p className="note" data-testid="flat-progress">
-          {n} of 8 clicks
-        </p>
         <div className="actions wrap">
+          {lost && (
+            <button className="ghost small" onClick={() => setTurn(turn + 1)}>
+              Turn the drawing
+            </button>
+          )}
           <button
             className="ghost small"
             disabled={!st?.canUndo}
             onClick={() => ctl.current?.undo()}
           >
-            Undo the last click
+            Undo
           </button>
           <button
-            className="ghost small"
+            className={again || (done && !ok) ? 'small' : 'ghost small'}
             disabled={!n}
             onClick={() => ctl.current?.clear()}
           >
             Start again
           </button>
-          {done && check?.orientationOk && (
+          {ok && (
             <button
-              className="small"
+              className={again ? 'ghost small' : 'small'}
               onClick={() => {
-                ctl.current?.exportClicks({ overlayConfirmed: true });
+                ctl.current?.exportClicks({
+                  overlayConfirmed: true,
+                  renumbered: shift.current,
+                });
                 setSaved(st!.points);
               }}
             >
@@ -200,11 +217,11 @@ function Marking({ file, onShown }: { file: File; onShown: () => void }) {
         </div>
         {saved && saved === st?.points && (
           <p className="note" role="status">
-            Saved {name}.clicks.json. Send it to Claude with the photo.
+            Saved {name}.clicks.json
           </p>
         )}
         {!/\.dng$/i.test(file.name) && (
-          <p className="note">Only a DNG photo can be scored.</p>
+          <p className="note">A JPEG cannot be scored: use the DNG.</p>
         )}
       </section>
       <div className="devphoto">
@@ -236,7 +253,7 @@ export function FlatTops() {
       <h2>Flat tops print</h2>
       <div className="photobar">
         <label>
-          Photo (DNG or JPEG){' '}
+          Photo (DNG){' '}
           <input
             type="file"
             accept="image/*,.dng,image/x-adobe-dng"
@@ -245,9 +262,6 @@ export function FlatTops() {
           />
         </label>
       </div>
-      <p className="note">
-        The photo stays on this device: nothing is uploaded.
-      </p>
       {file && (
         <Marking
           key={`${file.name}:${file.size}:${file.lastModified}`}

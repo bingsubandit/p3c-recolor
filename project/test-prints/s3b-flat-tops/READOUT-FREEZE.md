@@ -2,9 +2,9 @@
 
 The code section 7 of `PREREGISTRATION-2026-12-23.md` asks for, written before any photo or click file of this print existed in the project. None was opened, no sealed file was opened, and the Dec 13 card enters only through the frozen predictions.
 
-## Open before scoring (lead decision needed; do not run the real scoring first)
+## Open before scoring: resolved (2026-12-24, AMENDMENT1 below)
 
-**The registered orientation check does not catch a start at the opposite corner.** Section 5: "the three black cells must pass the black reference test". That test is a raw mean at most 0.1 (`MAX_NUB_BLACK`). With the print half turned the three cells land on the tiles r1c1, r1c2 and r1c3, which contain 15 to 35 % black and pass it too. In the rehearsal all 120 photos marked that way passed; the decisions then came out as if the print had failed (card arm F1 fail in 39 of 39 complete runs, median error 36.9). A quarter turn either way was refused in all 240 photos. Nothing was changed: the code runs the rule as registered. The second photo of section 4 is the half turn. A change of the rule needs a dated amendment here, with new hashes, before a click file is opened.
+The orientation check registered in section 5 did not catch a start at the opposite corner: its test is a raw mean at most 0.1 (`MAX_NUB_BLACK`), and with the print half turned the three free cells land on tiles with 15 to 35 % black, which pass it too. In the rehearsal of 2026-12-23 all 120 photos marked that way passed, and the card arm then came out as F1 fail in 39 of 39 complete runs (median error 36.9). The lead decided AMENDMENT1 before any photo or click file of this print existed.
 
 ## Frozen files (also in `SHA256SUMS`)
 
@@ -22,7 +22,10 @@ The runner (`app/src/lib/calibration/tops/flatScore.ts`, `topsScore.ts`, `app/si
 
 - A window's face, for G3 and the AMENDMENT1 inset, is its own patch: the tile, the white strip, the black line. Its corners are projections of the plate fit, and `u` is `windowCornerU` of that fit.
 - The two tiles beside one white strip in one row share that strip's window: 21 tile, 21 black and 16 white windows, 58 per photo. 58 is the window count of the multiple-test limits.
-- An orientation cell is its tile window (3 mm from every edge, AMENDMENT1 inset); only the black reference test is applied. A photo that fails gives no window.
+- An orientation window is a tile window (3 mm from every edge, AMENDMENT1 inset); only its mean is read, no guard. A photo that fails the orientation check gives no window.
+
+The lead confirmed these readings on 2026-12-24.
+
 - F3 needs the single-filament tiles only when the median error is above the gate. After the reshoots are stopped, a missing single filament therefore leaves "no top print" decidable and nothing else.
 
 ## Not built
@@ -42,7 +45,7 @@ On a real photo G4 is slow (its cost grows with the square of the pixel count): 
 
 ## Marking
 
-`?dev`, "Flat tops print": 4 corners in two rounds (the first round's marks are hidden in the second), the outlines, "Looks right", one `flat_<photo>.clicks.json`. A start a quarter turn off is refused there; a half turn is not (above), so the drawing has to be turned to match the photo before clicking.
+`?dev`, "Flat tops print": 4 corners in two rounds (the first round's marks are hidden in the second), the outlines, "Looks right", one `flat_<photo>.clicks.json`. See AMENDMENT1 for the start corner and the geometry guard.
 
 ## Rehearsal (synthetic renders)
 
@@ -63,3 +66,44 @@ On a real photo G4 is slow (its cost grows with the square of the pixel count): 
 | adding-doubling true, 3 px click noise                  | 2        | most runs: black lines narrow (reshoot)          |
 
 Incomplete runs at 1 px are nearly all a black line that misses G3 by the conversion of the inset to mm (the shortfall AMENDMENT4 describes; repeated clicks keep AMENDMENT1 as frozen): a reshoot. Plan for more than three photos.
+
+The orientation outcomes of the 2026-12-23 rehearsal are those of the old rule; see AMENDMENT1.
+
+# AMENDMENT1 (2026-12-24, decided by the lead before any photo or click file of this print existed)
+
+## Changes
+
+1. **Orientation check.** A photo passes when (a) the corners run clockwise in the photo, (b) each of the three free cells passes the registered black reference test, and (c) the raw mean linear light (mean of the three channels, in the window) summed over the three free cells is lower than the sum over the three places they would take under a half turn about the plate centre (tiles r1c3, r1c2, r1c1). (c) has no threshold. Reason: the free cells are black filament alone, the opposite tiles are the same black diluted with 65 to 85 % of lighter filaments, so with the print the right way round the free cells are the darker group; a start at the opposite corner swaps the groups. (a) was added by the implementer: a top view cannot be mirrored, and corners clicked the other way round mirror the plate, which (b) and (c) can miss.
+2. **Start corner.** After the first four clicks the marking page tests the four cyclic numberings with this check. If exactly one passes, it renumbers the clicks and turns the drawing, so any corner may be the start, going clockwise. Otherwise the drawing is turned by hand and the refusal stays. The click file records the final numbering (its points) and `renumbered`, the number of corners the clicks were moved on. The runner applies the check itself and ignores `renumbered`.
+3. **Geometry guard on the page.** After the eighth click the page computes from the clicks alone (no pixel) whether every window keeps area under the AMENDMENT1 inset and meets G3, with the code the runner uses, and says "Good" or "Mark this photo again". The repeated marking replaces the earlier click file of that photo; the choice depends on geometry alone, no colour and no prediction.
+4. **Runner.** A real run also requires every frozen file's verified hash to be named in this amendment.
+
+## Frozen files
+
+| File                                           | sha256                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `predictions.json`                             | `621c538438fdff102776040246c230813b2542f2b40a5e4d6544feea979f066e` |
+| `app/src/lib/calibration/tops/flatReadout.ts`  | `a0f7cb1c4d4b74af9ce6e383a71fa527b0591ca7cc70b99c85f3d37c1944674f` |
+| `app/src/lib/calibration/tops/flatOptics.ts`   | `64ad44ce322c82a2e19c7246f34c6bdab8209344f4b98676c5fcdcdca1c160be` |
+| `app/src/lib/calibration/tops/flatLayout.json` | `dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa` |
+| `app/src/lib/calibration/tops/topsReadout.ts`  | `2aa9579c62d96b10a2bb99ac964e4349e4c6ff989f82a61937e317c78a2e4088` |
+| `project/research/s3b-flat-tops/layout.json`   | `dbb750135fe736525a6521c642e15cc0ca8a3a83ab2a0ade876bf502f13e96aa` |
+
+## Rehearsal of the orientation check
+
+`app/sims/s3b_flat_tops_orientation.sim.ts`, `REPEATS=60`, 900 px renders, planted colours of both previews of both arms, print as drawn, half turned and quarter turned. Each cell: right markings refused (of 60) / wrong markings passed (of 420: the three other clockwise starts and four anticlockwise ones). The same at 1 and at 3 px click noise.
+
+| Light                                            | Right refused | Wrong passed         |
+| ------------------------------------------------ | ------------- | -------------------- |
+| even                                             | 0             | 0                    |
+| uniform sheen +0.03                              | 0             | 0                    |
+| uniform sheen +0.1                               | 60            | 0                    |
+| soft spot on the free cells, +0.01               | 0             | 0                    |
+| soft spot on the free cells, +0.03               | 60            | 60 (all half turned) |
+| soft spot on the free cells, +0.08               | 60            | 60 (all half turned) |
+| 26 % gradient along the plate, either direction  | 0             | 0                    |
+| 26 % gradient across the plate, either direction | 0             | 0                    |
+
+**What the check does not cover.** A sheen is in raw linear light (white strips about 0.7). Under a local sheen on the free cells of +0.03 or more, the group at the opposite places is the darker one: a right marking is refused and a half-turned one passes, and the page's renumbering after four clicks would then pick the half turn. The runner applies the same rule and does not see it either. What does show it is the page's confirmation step: the crosses of the free cells then lie on coloured tiles. Such a marking is to be rejected and the photo retaken.
+
+Geometry guard at the 2400 px both the page and the runner decode to, 200 markings each: asked to mark again 3 at 1 px click noise, 1 at 3 px, 93 at 6 px, 189 at 10 px. A window shrunk to exactly the needed margin can fail G3 by rounding in a perfectly head-on, square picture (seen with identical synthetic rounds); the frozen code is unchanged.

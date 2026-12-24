@@ -407,10 +407,7 @@ export function DevPage() {
     <main className="devpage">
       <h1>Marking tasks (dev)</h1>
       <p className="note">
-        Pick a task. The photo opens in the marker with the right plate. When
-        you are done, press Export clicks (or Looks right): that downloads a
-        JSON file. Send that file to Claude in the chat; nothing is uploaded
-        from here. Colour readings are not shown.
+        Send the downloaded file to Claude in the chat. Nothing is uploaded.
       </p>
       <FlatTops />
       {/* the published site has no prepared tasks (their photos are served by the dev server only) */}

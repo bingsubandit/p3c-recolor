@@ -108,7 +108,12 @@ export interface MarkerControl {
   undo(): void;
   /** take every corner off */
   clear(): void;
-  exportClicks(extra?: { overlayConfirmed: boolean }): void;
+  /** in every round of `size` corners, corner i becomes the one clicked as corner i + shift (undo follows) */
+  renumber(shift: number, size: number): void;
+  exportClicks(extra?: {
+    overlayConfirmed: boolean;
+    renumbered?: number;
+  }): void;
 }
 
 const LOUPE_SIZE_V3 = Math.max(LOUPE_SIZE, 200);
@@ -702,7 +707,10 @@ export function V3PhotoMarker({
     }
   };
 
-  const exportClicks = (extra?: { overlayConfirmed: boolean }) => {
+  const exportClicks = (extra?: {
+    overlayConfirmed: boolean;
+    renumbered?: number;
+  }) => {
     if (!photo || !targets) return;
     if (res && (!res.chosen || !confirmed)) return;
     const used = res?.chosen;
@@ -723,6 +731,7 @@ export function V3PhotoMarker({
       overlayConfirmed:
         extra?.overlayConfirmed ?? (res ? confirmed : undefined),
       replaced: simple ? replaced.current : undefined,
+      renumbered: extra?.renumbered,
       checkWorlds,
       checks: pts.slice(nFit),
       camera,
@@ -846,6 +855,25 @@ export function V3PhotoMarker({
         pts.forEach((p, i) => noteReplaced(i, p));
         setHistory((h) => [...h, pts]);
         setPts([]);
+        setActive(null);
+      },
+      renumber: (shift, size) => {
+        const from = (i: number) =>
+          i - (i % size) + (((i % size) + shift) % size);
+        const move = (a: Pts) => {
+          const out: Pts = [];
+          for (let i = 0; i < nAll; i++) if (a[from(i)]) out[i] = a[from(i)];
+          return out;
+        };
+        replaced.current = replaced.current.map((r) => ({
+          ...r,
+          point:
+            r.point -
+            (r.point % size) +
+            (((r.point % size) + size - shift) % size),
+        }));
+        setHistory((h) => h.map(move));
+        setPts(move(pts));
         setActive(null);
       },
       exportClicks,

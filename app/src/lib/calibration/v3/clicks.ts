@@ -744,6 +744,8 @@ export interface ClicksFile {
   shadowed?: string[];
   /** 8-corner tops marking: positions clicked and then taken back or moved */
   replaced?: { point: number; raw: [number, number] }[];
+  /** flat tops marking: the first corner clicked was moved on by this many corners to make it corner 1 */
+  renumbered?: number;
 }
 
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
@@ -811,6 +813,7 @@ export function buildClicksFile(a: {
   overlayConfirmed?: boolean;
   shadowed?: string[];
   replaced?: { point: number; raw: [number, number] }[];
+  renumbered?: number;
 }): ClicksFile {
   const checkClicks = clicksOf(a.checkWorlds, a.checks);
   const prec = a.camera
@@ -875,6 +878,7 @@ export function buildClicksFile(a: {
       : {}),
     ...(a.shadowed ? { shadowed: a.shadowed } : {}),
     ...(a.replaced?.length ? { replaced: a.replaced } : {}),
+    ...(a.renumbered ? { renumbered: a.renumbered } : {}),
   };
 }
 

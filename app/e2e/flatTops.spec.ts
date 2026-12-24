@@ -22,13 +22,23 @@ const layout = JSON.parse(
   }[];
   white: { x0: number; x1: number; y0: number; y1: number }[];
 };
-const S = 16,
-  W = 1600,
-  H = 1400;
-/** photo pixel of a plate point, the print turned half way round */
+const S = 24,
+  W = 2400,
+  H = 2100;
+// A little shear, as any hand-held photo has some: in a perfectly head-on, square picture a window shrunk to exactly
+// the guard's margin passes or fails by rounding alone.
+const SHEAR = 0.03;
+/** plate mm to photo pixel, the print turned half way round: x = a X + c Y + e, y = d Y + f */
+const M = {
+  a: -S,
+  c: SHEAR * S,
+  e: W / 2 + (layout.size[0] / 2) * S - SHEAR * (layout.size[1] / 2) * S,
+  d: S,
+  f: H / 2 - (layout.size[1] / 2) * S,
+};
 const px = (x: number, y: number) => ({
-  x: W / 2 - (x - layout.size[0] / 2) * S,
-  y: H / 2 + (y - layout.size[1] / 2) * S,
+  x: M.a * x + M.c * y + M.e,
+  y: M.d * y + M.f,
 });
 /** the print's corners 1 to 4: corner 1 lies at the bottom right of this photo */
 const corners = layout.clicks.map(([x, y]) => px(x, y));
@@ -38,7 +48,7 @@ async function picture(page: Page): Promise<Buffer> {
   const rect = (
     r: { x0: number; x1: number; y0: number; y1: number },
     fill: string,
-  ) => ({ fill, a: px(r.x0, r.y0), b: px(r.x1, r.y1) });
+  ) => ({ fill, ...r });
   const mix = (recipe: [number, number][]) => {
     const c = [1, 3, 5].map((i) =>
       Math.round(
@@ -56,7 +66,7 @@ async function picture(page: Page): Promise<Buffer> {
     ...layout.tiles.map((t) => rect(t, mix(t.recipe))),
   ];
   const url = await page.evaluate(
-    ({ rects, W, H }) => {
+    ({ rects, W, H, M }) => {
       const c = document.createElement('canvas');
       c.width = W;
       c.height = H;
@@ -65,11 +75,12 @@ async function picture(page: Page): Promise<Buffer> {
       g.fillRect(0, 0, W, H);
       for (const r of rects) {
         g.fillStyle = r.fill;
-        g.fillRect(r.a.x, r.a.y, r.b.x - r.a.x, r.b.y - r.a.y);
+        g.setTransform(M.a, 0, M.c, M.d, M.e, M.f);
+        g.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
       }
       return c.toDataURL('image/png');
     },
-    { rects, W, H },
+    { rects, W, H, M },
   );
   return Buffer.from(url.split(',')[1], 'base64');
 }
@@ -100,7 +111,7 @@ async function click(page: Page, p: { x: number; y: number }, n: number) {
     box.x + (p.x * box.width) / W,
     box.y + (p.y * box.height) / H,
   );
-  await expect(page.getByTestId('flat')).toContainText(`${n} of 8 clicks`);
+  await expect(page.getByTestId('flat')).toHaveAttribute('data-clicks', `${n}`);
 }
 
 const shot = async (page: Page, name: string) => {
@@ -118,15 +129,14 @@ for (const size of [
   test(`?dev: flat tops, two rounds of 4 corners, the outlines, one click file (${size.name})`, async ({ page }) => {
     await page.setViewportSize(size.viewport);
     const { panel } = await open(page);
-    await page.getByRole('button', { name: 'Turn the drawing' }).click();
-    await page.getByRole('button', { name: 'Turn the drawing' }).click();
     await expect(panel).toContainText('Corner 1 of 4, round 1 of 2');
-    const all = [...corners, ...corners];
+    // the first round starts at the print's corner 3: the page renumbers and turns the drawing
+    const all = [...corners.slice(2), ...corners.slice(0, 2), ...corners];
     for (let i = 0; i < all.length; i++) {
       await click(page, all[i], i + 1);
-      if (i === 1) await shot(page, `mark-${size.name}`);
+      if (i === 5) await shot(page, `mark-${size.name}`);
     }
-    await expect(panel).toContainText('Do the yellow lines sit on the edges?');
+    await expect(panel.locator('h3')).toHaveText('Good');
     await shot(page, `mark-check-${size.name}`);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Looks right' }).click();
@@ -135,13 +145,14 @@ for (const size of [
     const j = JSON.parse(readFileSync(await saved.path(), 'utf8'));
     expect(j.overlayConfirmed).toBe(true);
     expect(j.points).toHaveLength(8);
+    expect(j.renumbered).toBe(2);
     await expect(panel).toContainText('Saved flat_IMG_0001.clicks.json');
   });
 
-test('?dev: flat tops, a start a quarter turn off is refused at marking time', async ({ page }) => {
+test('?dev: flat tops, clicks going the wrong way round are refused', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { panel } = await open(page);
-  const off = [...corners.slice(1), corners[0]];
+  const off = [corners[0], corners[3], corners[2], corners[1]];
   const all = [...off, ...off];
   for (let i = 0; i < all.length; i++) await click(page, all[i], i + 1);
   await expect(panel).toContainText('Wrong start corner');

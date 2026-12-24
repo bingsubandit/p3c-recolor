@@ -65,6 +65,26 @@ export const FLAT_GUARDED_FILES = [
   `${FLAT_DIR}/PREREGISTRATION-2026-12-23.md`,
 ];
 
+/** The amendment whose hashes a real run must match. */
+export const FLAT_AMENDMENT = '# AMENDMENT1';
+
+/** A real run only: every frozen file's verified hash is one the amendment in READOUT-FREEZE.md names. */
+export function verifyAmendment(
+  repoRoot: string,
+  hashes: Record<string, string>,
+): void {
+  const notes = readFileSync(
+    join(repoRoot, FLAT_DIR, 'READOUT-FREEZE.md'),
+    'utf8',
+  );
+  const at = notes.indexOf(FLAT_AMENDMENT);
+  if (at < 0) throw new Error('READOUT-FREEZE.md has no AMENDMENT1');
+  const amendment = notes.slice(at);
+  for (const f of FLAT_FROZEN_FILES)
+    if (!amendment.includes(hashes[f]))
+      throw new Error(`${f} is not the file AMENDMENT1 froze`);
+}
+
 export function verifyFlatSums(repoRoot: string): Record<string, string> {
   const dir = join(repoRoot, FLAT_DIR);
   const ok: Record<string, string> = {};
@@ -126,6 +146,8 @@ interface ClicksJson {
   points: { world: number[]; raw: [number, number] }[];
   overlayConfirmed?: boolean;
 }
+// `renumbered` in the file is a record only: the points are already in the final numbering, and the runner applies the
+// orientation check itself.
 
 /** The two rounds of one click file, or why the photo gives nothing. */
 export function clicksFromFile(j: ClicksJson): {
@@ -255,11 +277,13 @@ export function runFlatScore(o: FlatScoreOptions): FlatScoreResult {
   if (!real && !manifest.rehearsal)
     throw new Error('a scratch run takes a rehearsal manifest only');
   const hashes = verifyFlatSums(o.repoRoot);
-  if (real)
+  if (real) {
     gitCommittedAndClean(o.repoRoot, [
       ...FLAT_GUARDED_FILES,
       ...FLAT_RUNNER_FILES,
     ]);
+    verifyAmendment(o.repoRoot, hashes);
+  }
   const preds = JSON.parse(
     readFileSync(join(o.repoRoot, FLAT_DIR, 'predictions.json'), 'utf8'),
   ) as FlatPredictionFile;

@@ -8,6 +8,8 @@ import {
   cellPatches,
   checkOrientation,
   flatPatches,
+  narrowWindows,
+  oppositePatches,
   normaliseFlat,
   patchFit,
   plateFit,
@@ -23,6 +25,7 @@ import {
 } from '../../src/lib/calibration/tops/flatScore';
 import {
   clickFlat,
+  cornersPx,
   flatCamera,
   renderFlat,
   type FlatScene,
@@ -34,6 +37,8 @@ import { flatUnder } from '../../src/lib/calibration/tops/flatReadout';
 import type { WindowMeasure } from '../../src/lib/calibration/tops/topsReadout';
 import { K_TRANSPORT_MM } from '../../src/lib/calibration/tops/topsGeometry';
 import { cloneModelV2 } from '../../src/lib/lightmodel/v2/model';
+
+import { drawingTurn, flatNumbering } from '../../src/lib/devFlat';
 
 const ROOT = resolve(__dirname, '../../..');
 const DIR = 'project/test-prints/s3b-flat-tops';
@@ -192,23 +197,72 @@ describe('flat print readout of synthetic plates', () => {
     expect(r.windows.every((w) => !w.ok)).toBe(true);
     expect(r.reshoot.r1c1).toMatch(/wrong way round/);
   });
-  it('a quarter-turned start corner is caught by the orientation check', () => {
-    for (const start of [1, 3]) {
-      const s = shoot({}, 0, start);
-      expect(checkOrientation(s.image, s.clicks).pass).toBe(false);
-    }
+  it('accepts the print corner 1 as start and refuses the other three, in every pose', () => {
+    for (const turn of [0, 180, 90])
+      for (const start of [0, 1, 2, 3]) {
+        const s = shoot({}, turn, start);
+        expect([turn, start, checkOrientation(s.image, s.clicks).pass]).toEqual(
+          [turn, start, start === 0],
+        );
+      }
   });
-  // KNOWN LIMIT of the registered rule, reported to the lead (READOUT-FREEZE.md): the three tiles at the half-turned
-  // places of the free cells are dark enough to pass the black reference test.
-  it('the registered black test does not see a start at the opposite corner (half turn)', () => {
+  it('a half turn is refused by the comparison, although every swapped cell passes the black test', () => {
     const s = shoot({}, 0, 2);
-    expect(checkOrientation(s.image, s.clicks).pass).toBe(true);
-    const bright = shoot(
-      { tile: (id) => (id === 'r1c1' ? [0.3, 0.3, 0.3] : toRaw(truth(id))) },
-      0,
-      2,
+    const o = checkOrientation(s.image, s.clicks);
+    expect(o.cells.every((c) => c.ok)).toBe(true);
+    expect(o.darker).toBe(false);
+    expect(o.pass).toBe(false);
+  });
+  it('the opposite places of the free cells are the half-turned ones', () => {
+    const at = oppositePatches().map((p) => [p.face.u0, p.face.v0]);
+    const tile = (id: string) => {
+      const t = L.tiles.find((x) => x.id === id)!;
+      return toPlate(L, t.x0, t.y1);
+    };
+    expect(at).toEqual(['r1c3', 'r1c2', 'r1c1'].map(tile));
+  });
+  it('a uniform sheen changes nothing: both groups get the same light', () => {
+    const lit = shoot({ sheen: () => 0.03 });
+    expect(checkOrientation(lit.image, lit.clicks).pass).toBe(true);
+  });
+  it('the first round gives the numbering from any corner going clockwise, none going the other way', () => {
+    const s = shoot({}, 90);
+    const tru = cornersPx(s.cam);
+    for (const start of [0, 1, 2, 3]) {
+      const four = [0, 1, 2, 3].map((i) => tru[(i + start) % 4]);
+      expect(flatNumbering(s.image, four)).toBe((4 - start) % 4);
+      expect(
+        flatNumbering(
+          s.image,
+          [0, 1, 2, 3].map((i) => tru[(start + 4 - i) % 4]),
+        ),
+      ).toBeNull();
+    }
+    expect(drawingTurn(tru[0], tru[1])).toBe(
+      drawingTurn(
+        { x: 0, y: 0 },
+        { x: tru[1].x - tru[0].x, y: tru[1].y - tru[0].y },
+      ),
     );
-    expect(checkOrientation(bright.image, bright.clicks).pass).toBe(false);
+    expect(
+      [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ].map(([x, y]) => drawingTurn({ x: 0, y: 0 }, { x, y })),
+    ).toEqual([0, 1, 2, 3]);
+  });
+  it('the geometry guard of a marking names no window when the rounds agree, and the narrow ones when not', () => {
+    const s = shoot();
+    expect(narrowWindows(s.clicks)).toEqual([]);
+    const off = {
+      first: s.clicks.first,
+      repeat: s.clicks.repeat.map((p, i) =>
+        i ? p : { x: p.x + 25, y: p.y },
+      ) as typeof s.clicks.repeat,
+    };
+    expect(narrowWindows(off)).toContain('K:r1c1');
   });
 });
 

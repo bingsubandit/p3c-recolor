@@ -10,6 +10,7 @@ import {
   FLAT_SLOT,
   checkOrientation,
   flatClickWorlds,
+  narrowWindows,
   orientationCells,
   plateFit,
   roundsOf,
@@ -101,12 +102,33 @@ export function flatDrawing(turn: number): FlatDrawing {
   };
 }
 
+// ---- after the fourth click ----------------------------------------------------------------------------------------
+
+/**
+ * Which of the four cyclic numberings of one round passes the orientation check: the shift that makes its first corner
+ * corner 1, or null when none or several do. The person may then start at any corner and go clockwise.
+ */
+export function flatNumbering(image: ImageLike, four: Pt[]): number | null {
+  const passing = [0, 1, 2, 3].filter((k) => {
+    const p = [0, 1, 2, 3].map((i) => four[(i + k) % 4]);
+    return checkOrientation(image, roundsOf([...p, ...p])).pass;
+  });
+  return passing.length === 1 ? passing[0] : null;
+}
+
+/** The quarter turns of the drawing that match the photo: the direction there from corner 1 to corner 2. */
+export const drawingTurn = (one: Pt, two: Pt) =>
+  (Math.round(Math.atan2(two.y - one.y, two.x - one.x) / (Math.PI / 2)) + 4) %
+  4;
+
 // ---- after the eighth click ----------------------------------------------------------------------------------------
 
 export interface FlatCheck {
   /** yellow outlines on the photo: tiles, white strips, and a cross on each black square */
   outlines: Pt[][];
   orientationOk: boolean;
+  /** every window keeps area and meets G3 with these clicks */
+  geometryOk: boolean;
 }
 
 export function flatCheck(image: ImageLike, clicks: Pt[]): FlatCheck | null {
@@ -130,5 +152,6 @@ export function flatCheck(image: ImageLike, clicks: Pt[]): FlatCheck | null {
       }),
     ],
     orientationOk: checkOrientation(image, rounds).pass,
+    geometryOk: narrowWindows(rounds).length === 0,
   };
 }

@@ -6,7 +6,7 @@
 //  - a window's "face" (G3 and the AMENDMENT1 inset) is its own patch: the tile, the white strip, the black line;
 //  - the two tiles beside one white strip in one row share that strip's window;
 //  - the window count of the multiple-test limits is the number of distinct windows read per photo;
-//  - an orientation cell passes when the raw mean of its tile window passes the black reference test (no other guard).
+//  - an orientation window is a tile window (3 mm from every edge, AMENDMENT1 inset); only its mean is read, no guard.
 import { deltaE00, linToLab, type RGB } from '../../color';
 import { GUARD_ALPHA, containmentZ } from '../guards';
 import { project, type Corners } from '../cardMeasure';
@@ -28,6 +28,7 @@ import {
   repeatability,
   wilcoxonOneSided,
   windowCornerU,
+  windowG3,
   windowQuad,
   type CaptureReading,
   type FaceClicks,
@@ -294,14 +295,40 @@ function readPatch(
   return r;
 }
 
+/**
+ * The places the free cells take under a half turn (point symmetry about the plate centre): tiles, when the print is
+ * marked the right way round.
+ */
+export const oppositePatches = (l: FlatLayout = FLAT_LAYOUT): Patch[] =>
+  orientationCells(l).map((c) => {
+    const [w, h] = l.size;
+    const r = { x0: w - c.x1, x1: w - c.x0, y0: h - c.y1, y1: h - c.y0 };
+    return patch(
+      l,
+      `opposite:r${c.row}c${c.col}`,
+      'cell',
+      r,
+      inset(r, FLAT_INSET_MM),
+    );
+  });
+
 export interface Orientation {
   pass: boolean;
+  /** the corners run clockwise in the photo */
+  clockwise: boolean;
+  /** `ok`: the free cell passes the black reference test */
   cells: { id: string; ok: boolean }[];
+  /** the free cells are darker together than the places opposite to them */
+  darker: boolean;
 }
 
 /**
- * The orientation check: the free cells must pass the black reference test. The window is the tile window with the
- * AMENDMENT1 inset; only its mean is read (cheap enough for the marking page). No value leaves this function.
+ * The orientation check (READOUT-FREEZE.md, AMENDMENT1): the corners run clockwise in the photo (a top view cannot be
+ * mirrored, and corners clicked the other way mirror the plate, which the two tests below can miss), every free cell passes the black reference test, and the raw
+ * mean linear light summed over the free cells is lower than that over the opposite places. The free cells are black
+ * filament alone; the opposite tiles hold the same black diluted with 65 to 85 % of lighter filaments, so with the
+ * print the right way round the free cells are the darker group, and a start at the opposite corner swaps the groups.
+ * A comparison, no threshold. Only means are read (cheap enough for the marking page); no value leaves this function.
  */
 export function checkOrientation(
   image: ImageLike,
@@ -310,22 +337,57 @@ export function checkOrientation(
 ): Orientation {
   const z = containmentZ(flatPatches(l).length);
   const plate = plateFit(l, clicks);
-  const cells = cellPatches(l).map((p) => {
-    let ok = false;
-    if (plate) {
+  /** mean over the three channels; NaN when the window cannot be read */
+  const level = (p: Patch): number => {
+    if (!plate) return NaN;
+    const f = patchFit(plate, p);
+    const w = amendWindow(f, p.window, patchU(plate, p, clicks), z);
+    if (!w) return NaN;
+    const px = quadPixels(image, windowQuad(f, w));
+    if (!px.n) return NaN;
+    const [r, g, b] = meanLin(px).mean;
+    return (r + g + b) / 3;
+  };
+  // shoelace sum, positive for clockwise on screen (y down)
+  const clockwise =
+    !!plate &&
+    plate.mean.reduce((s, a, i) => {
+      const b = plate.mean[(i + 1) % 4];
+      return s + a.x * b.y - b.x * a.y;
+    }, 0) > 0;
+  const free = cellPatches(l).map((p) => ({ id: p.id, value: level(p) }));
+  const sum = (x: number[]) => x.reduce((s, v) => s + v, 0);
+  const darker =
+    sum(free.map((c) => c.value)) < sum(oppositePatches(l).map(level));
+  const cells = free.map((c) => ({ id: c.id, ok: c.value <= MAX_NUB_BLACK }));
+  return {
+    pass: clockwise && cells.length > 0 && cells.every((c) => c.ok) && darker,
+    clockwise,
+    cells,
+    darker,
+  };
+}
+
+/**
+ * The geometry guard of one marking, from the clicks alone (no pixel is read): the windows with no area left under
+ * AMENDMENT1 or short of G3. The marking page asks for the photo to be marked again when there is one.
+ */
+export function narrowWindows(
+  clicks: FaceClicks,
+  l: FlatLayout = FLAT_LAYOUT,
+): string[] {
+  const patches = flatPatches(l);
+  const z = containmentZ(patches.length);
+  const plate = plateFit(l, clicks);
+  return patches
+    .filter((p) => {
+      if (!plate) return true;
       const f = patchFit(plate, p);
-      const w = amendWindow(f, p.window, patchU(plate, p, clicks), z);
-      if (w) {
-        const px = quadPixels(image, windowQuad(f, w));
-        if (px.n) {
-          const [r, g, b] = meanLin(px).mean;
-          ok = (r + g + b) / 3 <= MAX_NUB_BLACK;
-        }
-      }
-    }
-    return { id: p.id, ok };
-  });
-  return { pass: cells.length > 0 && cells.every((c) => c.ok), cells };
+      const uOf = patchU(plate, p, clicks);
+      const w = amendWindow(f, p.window, uOf, z);
+      return !w || !windowG3(f, w, uOf, z).pass;
+    })
+    .map((p) => p.id);
 }
 
 export interface Bases {
@@ -380,7 +442,7 @@ export function normaliseFlat(
     for (const r of reads.values()) {
       r.ok = false;
       r.reasons.unshift(
-        'orientation: the free cells are not black (marked the wrong way round; mark again)',
+        'orientation: corners not clockwise, or the free cells not black and darker than the opposite places (marked the wrong way round; mark again)',
       );
     }
   const windows = [...reads.values()];
