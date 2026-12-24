@@ -12,6 +12,8 @@ import {
   type FilamentRow,
 } from '../lib/printSummary';
 import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
+import type { AppWarning, WarningAction } from '../lib/warnings';
+import { WarningList } from './Warnings';
 import {
   Button,
   Dialog,
@@ -233,6 +235,8 @@ export function ExportDialog({
   estimate,
   rows,
   cal,
+  warnings,
+  onWarning,
   name,
   fileName,
   build,
@@ -244,6 +248,9 @@ export function ExportDialog({
   rows: FilamentRow[];
   /** calibration state per filament of the set, in set order (the order of `list.slots`) */
   cal: readonly FilamentCal[];
+  /** the same list as the chip in the top bar (lib/warnings.ts) */
+  warnings: readonly AppWarning[];
+  onWarning: (action: WarningAction) => void;
   /** the model's name */
   name: string;
   fileName: string;
@@ -419,6 +426,7 @@ export function ExportDialog({
               {built.message}
             </Message>
           )}
+          <WarningList warnings={warnings} onAction={onWarning} />
           <h3>Load</h3>
           <ol
             className={`xp-spools${places > 5 ? ' many' : ''}`}

@@ -37,6 +37,7 @@ import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
 import { createEstimateScheduler } from './estimateScheduler';
 import { ESTIMATE_SPEC, genericShared } from './genericOptics';
+import { materialTypes } from './materials';
 import { setPrintProcess, setReservedSlots, type Table } from './optimizer';
 import {
   BUILTIN_SET,
@@ -1088,6 +1089,8 @@ export function estimateKey(
       f.transparency ?? null,
       f.optics ?? null,
     ]),
+    // a mixed-type set's estimate from before every filament could be mixed lacks mixes: bake it again
+    ...(materialTypes(filled.filaments).length > 1 ? { allMixed: true } : {}),
   });
 }
 

@@ -497,3 +497,11 @@ See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/stan
 ## Dec 24: a reading on one strip colour is not fitted (lead decision)
 
 A card reading that rests on the black strips alone or the white strips alone gives no patch readings. "Fit anyway" does not apply to it; the user is asked for a new photo. Reason: release plan 3A (no calibration after a failed reference), and real photos of Dec 24 had exactly this fault (overexposed white). This also covers a set whose card has one strip colour only and no paper marked.
+
+## Dec 24: mixed filament types, and one visible list of warnings (Maia)
+
+Her words: "Wrong. We should mix with whatever the user provides, and give a generic warning about mixed filament types. Hiding warnings in the filaments dropdown causes them to be missed, shouldn't we show them more globally somewhere?"
+
+- The one-material rule (Dec 5, plan 3A.2's fit filter included) is gone. The first card design (`CARD_DESIGN_SLOT_V1`) keeps its old filter: it only describes cards already printed. A set with one filament type gives the same tables, cards and files as before. A calibrated table of a mixed set made before today lacks the cross-type mixes until it is fitted or rebuilt.
+- Warnings in the list: mixed filament types; only one filament left to mix; no white to mix with; see-through part that will print opaque. Kept where they are: white paper needed and no solid black (calibration's "check the set"), photo and storage problems, errors, export instructions (walls, orientation, far colours), calibration status (the setup chip says it). Removed from the setup panel: its set notes, the see-through hint included.
+- Export of a mixed or PETG set still writes PLA settings for every filament (as since Dec 5); the export page says to choose the filament's own preset in Studio. Writing per-type presets is open.

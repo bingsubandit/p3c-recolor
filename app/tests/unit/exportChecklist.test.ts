@@ -22,7 +22,6 @@ const base = {
   filaments: cmykw,
   printerName: 'Bambu Lab P3C',
   settings: p3c as Record<string, unknown>,
-  notes: [],
   trust: calibrated,
 };
 const layer = (id: number, slots: number[], de = 1) => ({
@@ -85,7 +84,7 @@ describe('export checklist', () => {
     expect(few[0]!.text).toContain('set to 2 walls');
   });
 
-  it('warns about estimates, far colours and a see-through layer without a clear filament (exported opaque)', () => {
+  it('warns about estimates and far colours; an opaque see-through layer adds no Studio step', () => {
     const c = buildChecklist({
       ...base,
       trust: estimate,
@@ -96,17 +95,8 @@ describe('export checklist', () => {
       ],
     });
     const ids = c.warnings.map((w) => w.id);
-    expect(ids).toEqual([
-      'trust',
-      'far',
-      'see-through-none',
-      'orientation',
-      'walls',
-    ]);
+    expect(ids).toEqual(['trust', 'far', 'orientation', 'walls']);
     expect(c.warnings.find((w) => w.id === 'far')!.text).toContain('#2');
-    const t = c.warnings.find((w) => w.id === 'see-through-none')!.text;
-    expect(t).toContain('exported opaque');
-    expect(t).toContain('Add a clear or tinted filament');
     expect(c.studioSteps.join(' ')).not.toContain('see-through');
   });
 
@@ -127,7 +117,6 @@ describe('export checklist', () => {
     expect(w.text).toContain('Check the infill in Studio');
     expect(w.text).toContain('estimate, not calibrated');
     expect(w.text).not.toContain('preview setting only');
-    expect(c.warnings.find((x) => x.id === 'see-through-none')).toBeUndefined();
     expect(c.studioSteps.join(' ')).toContain('100%');
   });
 
@@ -141,6 +130,21 @@ describe('export checklist', () => {
     expect(c.warnings.find((x) => x.id === 'blocked')).toBeUndefined();
     expect(c.warnings.some((x) => x.level === 'stop')).toBe(false);
     expect(JSON.stringify(c.slots)).not.toMatch(/opaque black/);
+  });
+
+  it('says to choose the preset of a filament that is not PLA', () => {
+    const fs = cmykw.map((f, i) => (i === 1 ? { ...f, material: 'PETG' } : f));
+    const c = buildChecklist({
+      ...base,
+      filaments: fs,
+      layers: [layer(1, [1])],
+    });
+    expect(c.studioSteps.join(' ')).toContain('filament 2 (PETG)');
+    expect(
+      buildChecklist({ ...base, layers: [layer(1, [1])] }).studioSteps.join(
+        ' ',
+      ),
+    ).not.toContain('preset of its own type');
   });
 
   it('never uses the word role', () => {
@@ -191,11 +195,6 @@ describe('export checklist', () => {
       ...base,
       filaments: fs,
       trust: estimate,
-      notes: [
-        { id: 'no-black', text: 'long' },
-        { id: 'see-through', text: 'long' },
-        { id: 'material', text: 'long' },
-      ],
       settings: { wall_loops: '2' },
       layers: [
         { ...layer(2, [2], 9), target: '#ff0000', preview: '#cc3333' },
@@ -205,10 +204,7 @@ describe('export checklist', () => {
     const short = Object.fromEntries(c.warnings.map((w) => [w.id, w.short]));
     expect(short['trust']).toBe('Estimate only');
     expect(short['far']).toBe('1 colour will look different');
-    expect(short['note-no-black']).toBe('No solid black: less exact');
-    expect(short['note-material']).toContain('not PLA');
     expect(short['walls']).toBe('This file has 2: set 3 or more');
-    expect(short['see-through-none']).toContain('needs a clear spool');
     expect(c.warnings.every((w) => w.short.length <= 80)).toBe(true);
     expect(c.warnings.find((w) => w.id === 'far')!.pairs).toEqual([
       { id: 2, model: '#ff0000', print: '#cc3333' },
@@ -224,40 +220,15 @@ describe('export checklist', () => {
     expect(c.unusedNumbers).toEqual([cmykw.length + 1, cmykw.length + 2]);
   });
 
-  it('says what the export does with filaments kept for calibration only', () => {
-    const fs = cmykw.map((f) =>
-      f.hex.toLowerCase() === cmykw.at(-1)!.hex.toLowerCase()
-        ? { ...f, calibrationOnly: true }
-        : f,
+  it('marks a filament kept for calibration only in the slots', () => {
+    const fs = cmykw.map((f, i) =>
+      i === cmykw.length - 1 ? { ...f, calibrationOnly: true } : f,
     );
     const c = buildChecklist({
       ...base,
       filaments: fs,
       layers: [layer(1, [1])],
     });
-    expect(c.warnings.find((w) => w.id === 'no-white')!.short).toBe(
-      'No white: unmatched parts take the closest filament',
-    );
     expect(c.slots.at(-1)!.calibrationOnly).toBe(true);
-  });
-
-  it('says when the only clear filament is kept for calibration', () => {
-    const c = buildChecklist({
-      ...base,
-      filaments: [
-        ...cmykw,
-        {
-          slot: 6,
-          name: 'Clear',
-          hex: '#eeeeee',
-          transparency: { kind: 'clear' },
-          calibrationOnly: true,
-        },
-      ],
-      layers: [{ ...layer(1, [1]), transparency: { kind: 'clear' } }],
-    });
-    const w = c.warnings.find((x) => x.id === 'see-through-none')!;
-    expect(w.short).toContain('for calibration only');
-    expect(w.text).toContain('Use it in mixes (Setup)');
   });
 });

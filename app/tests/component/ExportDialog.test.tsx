@@ -74,6 +74,8 @@ function setup(over: Partial<React.ComponentProps<typeof ExportDialog>> = {}) {
     estimate,
     rows,
     cal,
+    warnings: [],
+    onWarning: vi.fn(),
     name: 'owl',
     fileName: 'owl_P3C.3mf',
     build: vi.fn(async () => FILE),

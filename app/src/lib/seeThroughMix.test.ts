@@ -46,7 +46,7 @@ async function use(s: FilamentSet) {
 }
 
 describe('colours added to a see-through part', () => {
-  it('offers the other usable filaments of the same material, in shares the printer can lay', async () => {
+  it('offers the other usable filaments, whatever their type, in shares the printer can lay', async () => {
     await use(set);
     const o = seeThroughMixOptions(6, set.filaments);
     expect(o.map((x) => x.name)).toEqual([
@@ -65,7 +65,7 @@ describe('colours added to a see-through part', () => {
           f.slot === 1 ? { ...f, material: 'PETG' } : f,
         ),
       ).map((x) => x.slot),
-    ).not.toContain(1);
+    ).toContain(1);
   });
 
   it('prints in the clear filament and the colour, higher slot on top; alone when the colour cannot be used', async () => {

@@ -19,6 +19,7 @@ const joined = (menus: MenuDef[]): MenuEntry[] =>
 export function TopBar({
   modelName,
   menus,
+  warnings,
   chip,
   history,
   onOpen,
@@ -27,6 +28,8 @@ export function TopBar({
   /** name of the open model; null on the landing page */
   modelName: string | null;
   menus: MenuDef[];
+  /** the warning chip, beside the setup chip */
+  warnings?: ReactNode;
   chip: ReactNode;
   /** undo and redo; null while there is nothing to step through */
   history: {
@@ -91,6 +94,7 @@ export function TopBar({
         )}
       </div>
       <span className="grow" />
+      {warnings}
       {chip}
       {exportButton && (
         <Button

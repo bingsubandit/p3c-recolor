@@ -428,3 +428,61 @@ main.workspace.has-model[data-inspector="open"] {
     padding-bottom: calc(var(--s-7) * 2);
   }
 }
+
+/* ---- warnings: the chip beside the setup chip, and their list ---- */
+.topbar .warnchip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.warnchip .popface {
+  max-width: 280px;
+  border-color: var(--warn);
+}
+.warnchip .words {
+  white-space: normal;
+  line-height: var(--lh-tight);
+  font-size: var(--fs-sm);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-align: left;
+}
+.warnchip .popmenu {
+  width: max-content;
+  max-width: min(420px, calc(100vw - var(--s-4)));
+}
+.warnlist {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.warnlist li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 719px) {
+  /* no room for both beside the chips: the warning stays, the file's name goes */
+  .topbar:has(.warnchip) .modeltitle {
+    display: none;
+  }
+  .warnchip .popmenu {
+    position: fixed;
+    top: var(--bar-h);
+    right: var(--s-2);
+    left: var(--s-2);
+    width: auto;
+    max-width: none;
+  }
+  .warnlist li {
+    grid-template-columns: auto 1fr;
+  }
+  .warnlist li .ui-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
