@@ -9,8 +9,10 @@ import {
   autoThickness,
   cachedSeeThroughColor,
   partLightModel,
+  resolveSeeThroughSlot,
   seeThroughColor,
   seeThroughFilaments,
+  seeThroughMixOptions,
 } from '../lib/seeThrough';
 import type { LoadedModel } from '../lib/types';
 
@@ -58,7 +60,7 @@ export function useSeeThrough(i: SeeThroughInput): {
     for (const g of groups) {
       const t = transparency?.[g.id];
       if (!t) continue;
-      const slot = seeFn(t);
+      const slot = resolveSeeThroughSlot(t, fset.filaments);
       if (slot === undefined) {
         out.set(g.id, { candidates });
         continue;
@@ -68,11 +70,20 @@ export function useSeeThrough(i: SeeThroughInput): {
         ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
         : (t.thicknessMm as number);
       const fil = fset.filaments.find((f) => f.slot === slot);
-      const c = cachedSeeThroughColor(t, mm, fil, lightModel);
-      if (!c) pending.push(() => void seeThroughColor(t, mm, fil, lightModel));
+      const recipe = seeFn(t);
+      const mixed =
+        typeof recipe === 'object' && recipe.slots.length > 1
+          ? recipe
+          : undefined;
+      const mix = mixed && { recipe: mixed, filaments: fset.filaments };
+      const c = cachedSeeThroughColor(t, mm, fil, lightModel, mix);
+      if (!c)
+        pending.push(() => void seeThroughColor(t, mm, fil, lightModel, mix));
       out.set(g.id, {
         candidates,
         slot,
+        mixes: seeThroughMixOptions(slot, fset.filaments),
+        mix: mixed && t.mix,
         thicknessMm: mm,
         auto,
         hex: c?.hex,

@@ -51,6 +51,10 @@ export interface SeeInfo {
   candidates: { slot: number; name: string }[];
   /** slot the part prints in; undefined = the set has no clear or tinted filament, so the part stays opaque */
   slot?: number;
+  /** filaments that can be added as colour to that one, each with the shares the printer can lay */
+  mixes?: { slot: number; name: string; shares: number[] }[];
+  /** the colour added now (absent = the filament alone) */
+  mix?: { slot: number; share: number };
   /** thickness used for the estimate, mm, and whether it was measured from the mesh ('auto') */
   thicknessMm?: number;
   auto?: boolean;

@@ -11,7 +11,6 @@ import {
   cardHomography,
   cardQuality,
   cardReadings,
-  cardStripsFailed,
   cellStrips,
   cellWin,
   project,
@@ -778,7 +777,7 @@ export function CardMarker({
             <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
           )}
           <div className="rowinfo">
-            {back || (ok && !read.length && cardStripsFailed(ok, plan)) ? (
+            {back || (ok && !read.length) ? (
               <span className="bad">Colours not read: take a new photo.</span>
             ) : ok ? (
               <span>

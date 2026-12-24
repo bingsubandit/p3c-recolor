@@ -176,17 +176,26 @@ const feasibleCache = new WeakMap<Entry, [number, boolean, boolean]>();
 let reserved = new Set<number>();
 const usesReserved = (r: Recipe): boolean =>
   r.slots.some((s) => reserved.has(s));
+/** Slots of colourless clear filaments: in a model only by the user's hand, never by automatic choice. */
+let handOnly = new Set<number>();
+const notAutomatic = (r: Recipe): boolean =>
+  usesReserved(r) || r.slots.some((s) => handOnly.has(s));
 /**
  * Set those slots. The table keeps every recipe (the calibration card's own mixes are looked up in it); only the
- * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are told, as for a table.
+ * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are not told here: the
+ * set's activation, the only caller, tells them once its table is in effect.
  */
-export function setReservedSlots(slots: readonly number[]): void {
-  if (slots.length === reserved.size && slots.every((s) => reserved.has(s)))
-    return;
+export function setReservedSlots(
+  slots: readonly number[],
+  clear: readonly number[] = [],
+): void {
+  const same = (a: ReadonlySet<number>, b: readonly number[]) =>
+    b.length === a.size && b.every((s) => a.has(s));
+  if (same(reserved, slots) && same(handOnly, clear)) return;
   reserved = new Set(slots);
+  handOnly = new Set(clear);
   topChoices.clear();
   tableEpoch++;
-  for (const l of tableListeners) l();
 }
 
 /** Entry passes the minimum sub-layer rule in the current process (cached per layer height and mode). */
@@ -374,7 +383,7 @@ export function candidateRecipes(
 ): { recipe: Recipe; lab: Lab }[] {
   void params;
   return entries
-    .filter((e) => feasible(e) && !usesReserved(e.recipe))
+    .filter((e) => feasible(e) && !notAutomatic(e.recipe))
     .map((e) => ({ recipe: e.recipe, lab: effLab90(e) }));
 }
 
@@ -542,7 +551,7 @@ function chooseTop(e: Entry): TopChoice | undefined {
     if (
       c === e ||
       !feasible(c) ||
-      usesReserved(c.recipe) ||
+      notAutomatic(c.recipe) ||
       !c.recipe.slots.every((s) => allowed.has(s))
     )
       continue;
@@ -618,7 +627,7 @@ export interface OptimizeResult {
 
 function rankedEntries(targetHex: string, simplicityPenalty: number) {
   const target = hexToLab(targetHex);
-  const usable = entries.filter((e) => feasible(e) && !usesReserved(e.recipe));
+  const usable = entries.filter((e) => feasible(e) && !notAutomatic(e.recipe));
   const scored = usable.map((e) => {
     const de = deltaE00(target, effLab90(e));
     const cost = de + simplicityPenalty * (e.recipe.slots.length - 1);
