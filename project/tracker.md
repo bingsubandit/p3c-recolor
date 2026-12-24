@@ -9,7 +9,7 @@ Updated: Dec 24 2026.
 | Lane      | Open step                           | Next action                                                                                          | Who    |
 | --------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
 | Main path | **2.4** Job 1: the evaluation print | Printed (about 3 h 56 m), 3 photos of each card, scored once                                         | Maia   |
-| Main path | **3B.1** Flat tops photos           | Nine photos in; corners marked from the images (AMENDMENT2 of the freeze); lead checks overlays      | Agents |
+| Main path | **3B.1** Flat tops photos           | Nine photos in; five were numbered a half turn off; marking again under AMENDMENT3, then lead check  | Agents |
 | Main path | **3C.2** See-through print          | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
 | App       | **U.2, U.3** Redesign               | Setup panel with Clear; colours, menus, palette                                                      | Agents |
 

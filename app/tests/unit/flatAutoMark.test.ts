@@ -1,7 +1,8 @@
 // The automatic marking of the flat top print (READOUT-FREEZE.md, AMENDMENT2) on synthetic photos with known corners.
 // The full validation is app/sims/s3b_flat_tops_automark.sim.ts.
 import { describe, expect, it } from 'vitest';
-import { flatNumbering } from '../../src/lib/devFlat';
+import { hexToLin, type RGB } from '../../src/lib/color';
+import { BUILTIN_SET } from '../../src/lib/filaments';
 import type { Corners } from '../../src/lib/calibration/cardMeasure';
 import { autoMark, fitLine } from '../../src/lib/calibration/tops/flatAutoMark';
 import {
@@ -9,11 +10,41 @@ import {
   randomScene,
   renderAuto,
 } from '../../src/lib/calibration/tops/flatAutoSynth';
-import { markFlatPhoto } from '../../src/lib/calibration/tops/flatAutoRun';
+import {
+  markFlatPhoto,
+  yellowMark,
+} from '../../src/lib/calibration/tops/flatAutoRun';
 import { clicksFromFile } from '../../src/lib/calibration/tops/flatScore';
-import { checkOrientation } from '../../src/lib/calibration/tops/flatReadout';
+import { FLAT_LAYOUT } from '../../src/lib/calibration/tops/flatReadout';
+import {
+  cornersPx,
+  flatCamera,
+  renderFlat,
+} from '../../src/lib/calibration/tops/flatSynth';
 import { clickSigma } from '../../src/lib/calibration/tops/topsReadout';
 import { rng } from '../../src/lib/calibration/tops/topsSynth';
+
+/** a plate in the filaments' published colours */
+function render(seed: number) {
+  const cam = flatCamera(FLAT_LAYOUT, { turn: 130 });
+  cam.f *= 0.75;
+  const tile = (id: string) =>
+    FLAT_LAYOUT.tiles
+      .find((t) => t.id === id)!
+      .recipe.reduce(
+        (sum, [slot, r]) => {
+          const c = hexToLin(BUILTIN_SET.filaments[slot - 1].hex);
+          return sum.map((v, i) => v + r * c[i]) as RGB;
+        },
+        [0, 0, 0] as RGB,
+      );
+  const image = renderFlat(
+    cam,
+    { tile, white: [0.7, 0.7, 0.7], black: [0.02, 0.02, 0.02] },
+    rng(seed),
+  );
+  return { image, corners: cornersPx(cam) };
+}
 
 describe('fitLine', () => {
   it('fits any direction and ignores outliers', () => {
@@ -49,36 +80,29 @@ describe('autoMark', () => {
           first: mark.rounds[0] as Corners,
           repeat: mark.rounds[1] as Corners,
         }).sigmaMean ** 2;
-      // the start corner of AMENDMENT1 is found, and only one numbering passes
-      const shift = flatNumbering(shot.image, mark.rounds[0]);
-      expect(shift).not.toBeNull();
-      const turned = [0, 1, 2, 3].map(
-        (i) => mark.rounds[0][(i + shift!) % 4],
-      ) as Corners;
-      expect(
-        checkOrientation(shot.image, { first: turned, repeat: turned }).pass,
-      ).toBe(true);
-      expect(
-        Math.hypot(
-          turned[0].x - shot.corners[0].x,
-          turned[0].y - shot.corners[0].y,
-        ),
-      ).toBeLessThan(2);
     }
     expect(Math.sqrt(made / said)).toBeLessThan(1.2);
   });
 
   it('writes a click file the runner reads, confirmed only when told so', () => {
-    const rnd = rng(41);
-    const shot = renderAuto(randomScene(rnd, 1), rnd);
+    const shot = render(41);
     const photo = { name: 'a.dng', sha256: 'x' };
-    const m = markFlatPhoto(shot.image, shot.lens, photo, 'test', true);
+    const m = markFlatPhoto(shot.image, undefined, photo, 'test', true);
     const read = clicksFromFile(m.file as never);
     expect(read.problem).toBeUndefined();
     expect(read.clicks!.first[0].x).toBeCloseTo(m.clicks.first[0].x, 2);
     expect(m.report.orientation).toBe(true);
+    expect(m.report.oneNumberingPasses).toBe(true);
+    // whatever corner the marking started from, the numbering ends on corner 1
+    expect(
+      Math.hypot(
+        m.clicks.first[0].x - shot.corners[0].x,
+        m.clicks.first[0].y - shot.corners[0].y,
+      ),
+    ).toBeLessThan(2);
     expect(m.outlines.length).toBeGreaterThan(0);
-    const not = markFlatPhoto(shot.image, shot.lens, photo, 'test', false);
+    expect(yellowMark(m.clicks)).toHaveLength(3);
+    const not = markFlatPhoto(shot.image, undefined, photo, 'test', false);
     expect(clicksFromFile(not.file as never).problem).toBe(
       'the outlines were not confirmed',
     );
