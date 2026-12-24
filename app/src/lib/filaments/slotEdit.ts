@@ -122,6 +122,7 @@ export function fromForm(
     ...(td !== undefined && prev?.td === td && prev.tdAtLeast
       ? { tdAtLeast: true }
       : {}),
+    ...(prev?.calibrationOnly ? { calibrationOnly: true } : {}),
     ...(same && prev?.id ? { id: prev.id } : {}),
     ...(same && prev?.abbr ? { abbr: prev.abbr } : {}),
     ...(same && prev?.optics ? { optics: prev.optics } : {}),

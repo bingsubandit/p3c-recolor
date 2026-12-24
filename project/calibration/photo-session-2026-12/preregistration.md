@@ -168,3 +168,12 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 | Fall above 3.9 | The solids read darker in this setup. Cloth, front light and camera position are not separated | Nothing changes |
 | Between        | Not distinguishable from the scatter between photos. Not evidence that there is no leak        | Nothing changes |
 | Rise above 3.9 | The change of light or position outweighs any leak                                             | Nothing changes |
+
+## Amendment 4, Dec 24 2026: job 1 photos (before any job 1 card or photo exists)
+
+**Known when this was written.** The intake of `cloth1` (Amendment 3) had stopped with an error on photos without a usable white reference, and all five of those photos had shown the card's other face, which the intake cannot tell. No job 1 card is printed; 30 calibrations are running or queued and none has been scored.
+
+1. **Photos per card: 3.** A clarification: the job 1 design says "MAX_PHOTOS photos per card", and MAX_PHOTOS was 3 when registered (the app's cap was removed later).
+2. **No usable white reference.** A photo in which a cell has no reading relative to both of its own strips is an invalid photo: the intake lists it as refused with the reason, and the other photos of the card are combined. It no longer stops with an error. A card with a cell that no accepted photo reads is photographed again.
+3. **The other face.** A card photographed from the back is refused and must be retaken; it is never mirrored in software. The check is the likelihood of the cells as laid out against mirrored, predicted from the estimate only, the same for all arms, so it cannot favour one. "Cannot tell" counts as front only if the front mark is visible in the photo, noted by a person who has not seen any reading. Its false alarm rate on synthetic cards is stated here, in a further dated line, before the first job 1 photo. **No job 1 photo is taken or read before this check is in the scorer.**
+4. **Order.** The predictions are frozen first. The front mark is added afterwards in the plate build, in the front edge of the foot, without changing any card design value; the plate's print time stays within 4 h 09 m 42 s.
