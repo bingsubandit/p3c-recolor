@@ -10,6 +10,10 @@ import {
   openSetup,
   openCalibrate,
   setupState,
+  setRow,
+  openPrinterRow,
+  spools,
+  removeSpool,
 } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -103,17 +107,16 @@ async function makeSetB(page: Page) {
     await page.getByLabel('Filament TD').fill(td);
     await page.getByRole('button', { name: 'Use this filament' }).click();
   }
-  await page.getByRole('button', { name: 'Fewer filaments' }).click();
-  await page.getByRole('button', { name: 'Fewer filaments' }).click();
-  await expect(page.getByTestId('filament-count')).toHaveText('3');
+  await removeSpool(page, 5);
+  await removeSpool(page, 4);
+  await expect(spools(page)).toHaveCount(3);
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(dlg).toBeHidden();
 }
 
 async function useStarter(page: Page) {
   const dlg = await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
+  await setRow(page, 'Starter set').click();
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(dlg).toBeHidden();
 }
@@ -171,7 +174,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await makeSetB(page);
   await expect(setupState(page)).toHaveText('Estimate');
   await openSetup(page);
-  await expect(page.getByTestId('set-name')).toContainText('Your set');
+  await expect(page.getByTestId('set-name')).not.toHaveText('Starter set');
   for (const i of [1, 2, 3])
     await expect(
       page.getByRole('button', { name: new RegExp(`^Slot ${i}:.*estimate`) }),
@@ -196,13 +199,13 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await page.reload();
   await expect(setupState(page)).toHaveText('Estimate');
   await openSetup(page);
-  await expect(page.getByTestId('filament-count')).toHaveText('3');
+  await expect(spools(page)).toHaveCount(3);
   await page.getByRole('button', { name: 'Close setup' }).click();
 
   await useStarter(page);
   await expect(setupState(page)).toHaveText('Calibrated');
   await openSetup(page);
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(spools(page)).toHaveCount(5);
 });
 
 // Calibrations follow the filament (Maia, Dec 21): Reset in a set removes the fits of its filaments in every set that holds
@@ -401,6 +404,7 @@ test('profile change: a calibration made on the P3C is flagged on another printe
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
   await openSetup(page);
+  await openPrinterRow(page);
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
   await expect(setupState(page)).toHaveText('Calibrated on a P3C');
   await page.getByLabel('Printer model').selectOption('bambu-p3c');

@@ -24,9 +24,50 @@ export async function openSetup(page: Page) {
   return dlg;
 }
 
-/** The full trust sentence, under "About this status" in Setup. */
+/** Start a set of your own from a starting point (the Setup panel must be open). */
+export async function newSet(page: Page, name: string) {
+  await page.getByRole('button', { name: 'New set' }).click();
+  await page
+    .getByRole('list', { name: 'Start from' })
+    .getByRole('button', { name, exact: true })
+    .click();
+}
+
+/** The row that loads another set (the Setup panel must be open). */
+export const setRow = (page: Page, name: string) =>
+  page.locator('.setrow button.use').filter({
+    has: page.getByText(name, { exact: true }),
+  });
+
+/** Pick an item of the loaded set's menu (the Setup panel must be open). */
+export async function setOption(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Manage set' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Unfold the printer row of the open Setup panel. */
+export async function openPrinterRow(page: Page) {
+  const row = page.getByRole('button', { name: /^Printer:/ });
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+}
+
+/** The spools of the loaded set in the open Setup panel. */
+export const spools = (page: Page) => page.getByTestId('spool');
+
+/** Remove the spool of a slot in its picker. */
+export async function removeSpool(page: Page, slot: number) {
+  await page
+    .getByRole('button', { name: new RegExp(`^Slot ${slot}:`) })
+    .click();
+  await page.getByRole('button', { name: 'Remove this slot' }).click();
+}
+
+/** The full trust sentence, under the state in Setup. */
 export async function expectTrust(page: Page, text: string) {
   const setup = await openSetup(page);
+  const state = setup.getByTestId('setup-status');
+  if ((await state.getAttribute('aria-expanded')) !== 'true')
+    await state.click();
   await expect(setup.getByTestId('trust-detail')).toContainText(text);
   await setup.getByRole('button', { name: 'Close setup' }).click();
 }
@@ -40,18 +81,21 @@ export async function openCalibrate(page: Page) {
   return dlg;
 }
 
-/** Pick an item of a menu of the menu bar. */
+/** Pick an item of a menu of the menu bar; a phone has all of them behind one Menu button. */
 export async function pickMenu(
   page: Page,
   menu: 'File' | 'Edit' | 'View' | 'Calibrate' | 'Help',
   item: string | RegExp,
 ) {
+  const phone = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await phone.isVisible()) await phone.click();
+  else
+    await page
+      .getByRole('menubar')
+      .getByRole('menuitem', { name: menu, exact: true })
+      .click();
   await page
-    .getByRole('menubar')
-    .getByRole('menuitem', { name: menu, exact: true })
-    .click();
-  await page
-    .getByRole('menu', { name: menu })
+    .getByRole('menu', { name: (await phone.isVisible()) ? 'Menu' : menu })
     .getByRole('menuitem', { name: item })
     .click();
 }

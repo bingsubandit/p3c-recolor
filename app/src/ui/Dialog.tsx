@@ -13,6 +13,7 @@ export function Dialog({
   closeOnScrim = true,
   alert,
   className = '',
+  testId,
   children,
 }: {
   title: string;
@@ -24,6 +25,7 @@ export function Dialog({
   /** a question that interrupts (`alertdialog`) */
   alert?: boolean;
   className?: string;
+  testId?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -40,6 +42,7 @@ export function Dialog({
         role={alert ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-label={title}
+        data-testid={testId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {

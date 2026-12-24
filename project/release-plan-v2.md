@@ -326,6 +326,7 @@ Start design and fixture work concurrently once the stage 0 interfaces are stabl
 
 - First inspect sliced layers for identical target colours on walls, 45° slopes, shallow slopes and flat tops. Verify backing, deposited order, shell thickness and available depth. Changing a preview shader alone cannot deliver a top construction.
 - Compare current mixing, a dedicated top recipe over controlled backing, and a depth-controlled stack where the export can express it. Evaluate feasibility and predicted disagreement before printing. Place matched regions on the same coupon and keep target, wall geometry and finish comparable.
+  - Amended Dec 24 (Maia): walls and tops may be on separate pieces, each with its own references; see `project/decisions.md`.
 - Measure per-face prediction error and wall-to-top colour difference for a common target. Also check visible banding, seams, detail preservation, purge and time. Verify that the selected recipe survives slicing and does not alter unrelated geometry. Include thin roofs where the requested depth cannot fit.
 - Deliver one working, automatically exported top method with a documented fallback for infeasible geometry. Escalate to custom toolpaths only if the slicer-compatible options fail a recorded requirement.
 

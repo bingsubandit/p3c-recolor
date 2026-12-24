@@ -318,7 +318,7 @@ describe('painted 3mf', () => {
     ).toBeInTheDocument();
   });
 
-  it('the Setup panel holds the calibration count, and there is no assumption note', async () => {
+  it('the Setup panel says the calibration state once, and there is no assumption note', async () => {
     const { user } = await loadPainted();
     // one chip: the "N of M filaments calibrated" count is not a second one beside it
     expect(screen.queryByTestId('cal-count')).toBeNull();
@@ -331,9 +331,9 @@ describe('painted 3mf', () => {
     await user.click(screen.getByTestId('setup-chip'));
     expect(
       within(screen.getByRole('dialog', { name: 'Setup' })).getByTestId(
-        'set-cal-count',
+        'setup-status',
       ),
-    ).toBeInTheDocument();
+    ).toHaveTextContent('Estimate');
   });
 
   it('print corrections live in the File and Edit menus: Import reads a file, Export saves it, Reset clears', async () => {
@@ -1220,9 +1220,9 @@ describe('calibration state per filament in the app', () => {
   it('the shipped set has no fit of its own (0B-B): the one status chip says estimate only and no row repeats it', async () => {
     const { container, user } = await loadPainted();
     await user.click(screen.getByTestId('setup-chip'));
-    expect(screen.getByTestId('set-cal-count')).toHaveTextContent(
-      '0 of 5 calibrated',
-    );
+    const panel = screen.getByRole('dialog', { name: 'Setup' });
+    for (const b of within(panel).getAllByRole('button', { name: /^Slot \d:/ }))
+      expect(b).toHaveAccessibleName(/, estimate\./);
     expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
   });
 
@@ -1251,9 +1251,6 @@ describe('calibration state per filament in the app', () => {
     expect(container.querySelectorAll('.palette .calmark')).toHaveLength(0);
     expect(screen.queryByText(/less certain: .* not calibrated/)).toBeNull();
     const dlg = screen.getByRole('dialog', { name: 'Setup' });
-    expect(within(dlg).getByTestId('set-cal-count')).toHaveTextContent(
-      '0 of 3 calibrated',
-    );
     for (const b of within(dlg).getAllByRole('button', { name: /^Slot \d:/ }))
       expect(b).toHaveAccessibleName(/, estimate\./);
     await user.click(within(dlg).getByRole('button', { name: 'Close setup' }));
