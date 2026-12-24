@@ -406,6 +406,20 @@ export function mappedGroups(
   return out;
 }
 
+/**
+ * ΔE00 from each group's target to the nearest mix the app may choose (allowed shares and filaments), on the
+ * scale matching uses: how far the colour is from what this set can print.
+ */
+export function reachGroups(groups: readonly Group[]): Record<number, number> {
+  const cands = candidateRecipes();
+  const out: Record<number, number> = {};
+  for (const g of groups) {
+    const t = hexToLab(g.target);
+    out[g.id] = cands.reduce((m, c) => Math.min(m, deltaE00(t, c.lab)), 1e9);
+  }
+  return out;
+}
+
 /** Cost / mix-count summary of the current recipes (used by the UI and by solve). */
 export function summarize(
   state: PaletteState,

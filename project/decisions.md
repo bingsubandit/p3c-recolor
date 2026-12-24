@@ -521,3 +521,9 @@ Consequences:
 - Light greys now show a larger, truer difference (#E6E6E6: 1.0 before, 4.0 now): the old grey white stood in for them. They, sand and amber are limited by the smallest share (parked).
 - The four optimiser-chosen recipes of the frozen evaluation print were picked by the old matcher. They stay valid tests of prediction.
 - 0.85 is plausible, not measured. A change of 0.05 in the level moves estimated mixes by a median 0.8 dE00, close to noise. The reason to compute it from the model later is consistency (readings call white 0.85, the model reaches 0.80), not accuracy. No accuracy gain is claimed here.
+
+Added after review, same day (owner: "We can't put hacky workarounds in there"):
+
+- Model and Print now start on the same light, Colour-true (Model started on Studio). The picker still offers the others.
+- The flat top of 100 % white is predicted much darker and bluer than the wall (linear 0.50 / 0.50 / 0.57 against 0.80 / 0.80 / 0.82; dE00 13 from white). It is shown as predicted: a model question for step 3B, not a display one.
+- The out-of-reach mark measures the nearest allowed mix on the display scale and shows only when that is at or beyond the print tolerance.

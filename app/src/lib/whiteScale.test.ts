@@ -5,7 +5,8 @@ import { deltaE00, hexToLab, hexToLin, linToHex } from './color';
 import { BUILTIN_SET, quickTable, type FilamentSet } from './filaments';
 import { pinOwnerTable } from '../../tests/helpers/ownerTable';
 import { shownSeeThrough } from '../hooks/useSeeThrough';
-import { matchLevel as matchWord } from './matchLevel';
+import { PRINT_TOLERANCE_DE, matchLevel as matchWord } from './matchLevel';
+import { reachGroups } from './palette';
 import {
   DEFAULT_PARAMS,
   deltaToHex,
@@ -20,6 +21,7 @@ import {
   setTable,
   recipeText,
   toDisplayHex,
+  toDisplayLin,
 } from './optimizer';
 import { displayWhiteLevel, WHITE_LEVEL } from './whiteLevel';
 
@@ -88,6 +90,37 @@ it('a see-through colour is scaled over a background, not when backlit', () => {
   for (const bg of [undefined, 'white', 'black', 'scene'] as const)
     expect(shownSeeThrough(c, bg).hex).toBe(toDisplayHex(c.lin));
   expect(shownSeeThrough(c, 'white').hex).not.toBe(c.hex);
+});
+
+it('every face angle the viewer paints is on the display scale', () => {
+  for (const a of [10, 20, 30, 60, 90]) {
+    const shown = toDisplayLin(predictedLin(WHITE, a));
+    predictedLin(WHITE, a).forEach((v, i) =>
+      expect(shown[i]).toBeCloseTo(Math.min(1, v / displayWhiteLevel()), 12),
+    );
+  }
+});
+
+it('marks a colour out of reach only when no allowed mix is within the print tolerance', () => {
+  const group = (target: string) => ({
+    id: 1,
+    members: [1],
+    target,
+    area: 1,
+    locked: false,
+    custom: false,
+  });
+  const white = reachGroups([group('#FFFFFF')])[1];
+  expect(matchWord(white).label).toBe('Very close');
+  expect(white).toBeLessThan(PRINT_TOLERANCE_DE);
+  expect(reachGroups([group('#00FF00')])[1]).toBeGreaterThan(
+    PRINT_TOLERANCE_DE,
+  );
+  // never farther than the mix matching picks
+  for (const t of ['#FFFFFF', '#C08060', '#3050A0'])
+    expect(reachGroups([group(t)])[1]).toBeLessThanOrEqual(
+      optimizeColor(t, { simplicityPenalty: 0 }).best.de + 1e-9,
+    );
 });
 
 // the values of golden.default.json before this change, on its table (kept last: the pin replaces the default table)

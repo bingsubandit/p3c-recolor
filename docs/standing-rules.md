@@ -6,6 +6,10 @@ Folded in from the old project memory (Dec 3 2026). Current state of the work: `
 
 Never base a design decision, or a result told to Maia, on data measured off-protocol: references other than the assigned black and white patches, card-wide or fallback normalisation, clipped or hot-spot regions, or a substitute pipeline. If the assigned references are unusable, report the measurement as failed and ask for a re-shoot or re-print; do not fill in with other areas. State the data source and its flaws next to every result. Why: the depth-ladder analysis normalised the shallow cells with fallback references, because they sat in a hot spot with clipped white strips. The lead reported "shallow cells are brighter, matches the box model", and that would have permanently set the card depth. A permanent wrong direction costs far more than extra prints or photos. Brief every research, measurement and implementation agent with this rule.
 
+## Colours on screen (owner, Dec 24)
+
+"We do need to ensure that the colors shown in the app are as close as possible to the colors in the actual print. We can't put hacky workarounds in there." So the screen shows the prediction through one documented chain and one neutral light (`docs/generic-optics.md`, "From prediction to pixel"), with no per-colour or per-face correction; a wrong-looking colour that comes from the prediction stays visible and is fixed in the model.
+
 ## Project goal
 
 Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolors multicolour 3MF and textured models with mixed filaments, calibrates by eye from a photo, and exports a 3MF for Bambu Studio. Full text: `docs/goals.md`.

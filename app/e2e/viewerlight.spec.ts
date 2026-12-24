@@ -156,11 +156,9 @@ test('lighting presets: Colour-true is the default and exact; Overhead darkens a
   });
   await expect(page.locator('canvas').first()).toBeVisible();
   const menu = page.getByRole('button', { name: /^Lighting:/ });
-  // before any pick: the predicted view starts on Colour-true, the painted view on Studio (shape reads)
+  // before any pick both views are on Colour-true
   await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
   await page.getByRole('button', { name: 'Model', exact: true }).click();
-  await expect(menu).toHaveAccessibleName('Lighting: Studio');
-  await pickLight(page, 'Colour-true');
   await expect(menu).toHaveAccessibleName('Lighting: Colour-true');
   await expect(
     page.getByRole('slider', { name: 'Light direction' }),

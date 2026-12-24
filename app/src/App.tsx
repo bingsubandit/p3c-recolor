@@ -119,7 +119,7 @@ import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
 import {
   buildGroups,
   errorCurve,
-  mappedGroups,
+  reachGroups,
   groupDe,
   mergeMany,
   setTransparency,
@@ -139,7 +139,8 @@ import {
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
 import { ErrorCurve } from './components/ErrorCurve';
-import { LAMBDA_MAX, MAPPED_DE00, setMappingMode } from './lib/onestep/solve';
+import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
+import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import { resolveSeeThrough } from './lib/seeThrough';
 import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
@@ -452,7 +453,7 @@ export default function App({
     light: effLight,
     change: changeLight,
     pick: pickLight,
-  } = useViewerLight(mode);
+  } = useViewerLight();
   // transparency preview: the light-model optics (calibrated or the published estimate when there is one, else the
   // cheap TD/hex quick optics; never the Monte Carlo fallback of currentModel(), which composeModel computes
   // synchronously), on by default when a filament of the set is clearly see-through; the user's choice overrides that
@@ -1434,10 +1435,10 @@ export default function App({
     });
   }, [seeMismatch]);
 
-  // how far the gamut map moves each row's target (the colour is outside what the set can print)
-  const mapDe = useMemo(
-    () => (stale ? {} : mappedGroups(groups, params.matchMode ?? 'baseline')),
-    [groups, pal.targets, tableEpoch, stale, params.matchMode],
+  // how far each row's target is from the nearest mix this set can print
+  const reach = useMemo(
+    () => (stale ? {} : reachGroups(groups)),
+    [groups, pal.targets, corrVersion, tableEpoch, stale],
   );
   const sizeMax = maxPaletteColors(Sets.activePrinter().physicalSlots);
   const curve = useMemo(
@@ -1470,8 +1471,9 @@ export default function App({
           previewHex: printed && see.hex ? see.hex : displayHex(recipe),
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
-          ...(!printed && mapDe[g.id] > MAPPED_DE00
-            ? { mapped: mapDe[g.id] }
+          // out of reach: no mix is within the print tolerance (so never beside "Very close")
+          ...(!printed && reach[g.id] >= PRINT_TOLERANCE_DE
+            ? { mapped: reach[g.id] }
             : {}),
         };
       }),
@@ -1485,7 +1487,7 @@ export default function App({
       model,
       seeInfo,
       modelTargets,
-      mapDe,
+      reach,
     ],
   );
   const assignments: ColorAssignment[] = useMemo(
