@@ -4,6 +4,7 @@ import { hexToLin } from '../lib/color';
 import {
   predictedLin,
   predictedLinRegular,
+  toDisplayLin,
   topRecipeEnabled,
 } from '../lib/optimizer';
 import {
@@ -533,12 +534,12 @@ export function Viewer({
       } else if (mode === 'predicted' && a) {
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++)
-          t.set(predictedLin(a.recipe, 10 + k), k * 3);
+          t.set(toDisplayLin(predictedLin(a.recipe, 10 + k)), k * 3);
         lut.set(e, t);
         if (topMask) {
           const r = new Float32Array(LUT_STEPS * 3);
           for (let k = 0; k < LUT_STEPS; k++)
-            r.set(predictedLinRegular(a.recipe, 10 + k), k * 3);
+            r.set(toDisplayLin(predictedLinRegular(a.recipe, 10 + k)), k * 3);
           lutRegular.set(e, r);
         }
       }

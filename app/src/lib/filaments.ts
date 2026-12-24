@@ -28,6 +28,7 @@ import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import { filamentOpaque } from './lightmodel/v2/opacity';
 import { transparentOptics } from './lightmodel/v2/transparent';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
+import { displayWhiteLevel, WHITE_LEVEL } from './whiteLevel';
 import { type Roles, type Table, type TableRecipe } from './optimizer';
 
 export interface FilamentTransparency {
@@ -117,8 +118,7 @@ export const ALBEDO_INIT = 0.9;
 /** Defaults of `modelFromSet` when the caller gives none: photons and bisection iterations of the albedo inversion. */
 export const ESTIMATE_INVERT_PHOTONS = 3000;
 export const ESTIMATE_INVERT_ITERS = 14;
-/** Hex colors are white-normalised to this linear level. See docs/generic-optics.md. */
-export const WHITE_LEVEL = 0.85;
+export { WHITE_LEVEL };
 /** The mixed-slot/recipe limits we support: Bambu Studio mixes up to this many components per slot. */
 export const MAX_COMPONENTS = 3;
 export const DARK_L_MAX = 25;
@@ -708,17 +708,20 @@ export function recipePlanFor(
 /**
  * Instant stand-in table: linear mixing of the hex colors (no light transport), same recipe grid.
  * Good enough to preview and pick colors right away; "Rebuild color table" replaces it.
+ * The values are on the predictions' scale (white = `level`), like a baked table; the benchmark's comparator
+ * arms pass 1 and keep the plain linear mix.
  */
 export function quickTable(
   set: FilamentSet,
   maxComponents = MAX_COMPONENTS,
+  level = displayWhiteLevel(),
 ): Table {
   const plan = recipePlanFor(set, maxComponents);
   const lins = set.filaments.map((f) => hexToLin(f.hex));
   const recipes: TableRecipe[] = plan.specs.map((s) => {
     const lin: number[] = [0, 0, 0];
     s.comps.forEach((c, i) => {
-      for (let k = 0; k < 3; k++) lin[k] += s.ratios[i] * lins[c][k];
+      for (let k = 0; k < 3; k++) lin[k] += s.ratios[i] * lins[c][k] * level;
     });
     return {
       c: s.comps.map((x) => x + 1),
