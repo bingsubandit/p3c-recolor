@@ -12,8 +12,10 @@ import './setup';
 describe('TopBar', () => {
   const props = () => ({
     modelName: 'cube' as string | null,
-    modelMenu: [],
-    moreMenu: [],
+    menus: [
+      { id: 'file', label: 'File', items: [] },
+      { id: 'help', label: 'Help', items: [] },
+    ],
     chip: <button>chip</button>,
     history: {
       canUndo: false,
@@ -31,10 +33,12 @@ describe('TopBar', () => {
     const user = userEvent.setup();
     const p = props();
     render(<TopBar {...p} />);
+    expect(screen.getByTestId('model-name')).toHaveTextContent('cube');
     expect(
-      screen.getByRole('button', { name: 'Model: cube' }),
-    ).toHaveTextContent('cube');
-    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
+      within(screen.getByRole('menubar', { name: 'Menu' }))
+        .getAllByRole('menuitem')
+        .map((b) => b.textContent),
+    ).toEqual(['File', 'Help']);
     await user.click(screen.getByRole('button', { name: 'Open model' }));
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
     expect(p.onOpen).toHaveBeenCalled();
@@ -64,13 +68,13 @@ describe('TopBar', () => {
     expect(h.onRedo).toHaveBeenCalledTimes(1);
   });
 
-  it('without a model there is no model menu and no Export; a disabled Export does nothing', async () => {
+  it('without a model there is no model name and no Export; a disabled Export does nothing', async () => {
     const user = userEvent.setup();
     const p = props();
     const { rerender } = render(
       <TopBar {...p} modelName={null} history={null} exportButton={null} />,
     );
-    expect(screen.queryByRole('button', { name: /^Model:/ })).toBeNull();
+    expect(screen.queryByTestId('model-name')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export 3MF' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     rerender(

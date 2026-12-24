@@ -225,13 +225,13 @@ aside.right {
 .rowtext {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--s-1);
   min-width: 0;
 }
 .rowname {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-2);
   min-width: 0;
 }
 .rowname .name {
@@ -311,7 +311,7 @@ aside.right {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: var(--s-1) var(--s-2);
   align-items: center;
   color: var(--text-2);
   font-size: var(--fs-sm);
@@ -327,7 +327,7 @@ aside.right {
   flex-wrap: wrap;
   justify-content: flex-end;
   width: 64px;
-  gap: 4px;
+  gap: var(--s-1);
 }
 .lockbanner {
   display: flex;
@@ -403,7 +403,7 @@ aside.right {
   grid-template-columns: 12px 84px minmax(0, 1fr) 38px;
   gap: var(--s-2);
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: var(--s-2);
 }
 .inspector .mixrow .mixname {
   white-space: nowrap;
@@ -464,7 +464,7 @@ aside.right {
 }
 .tile .tl {
   display: flex;
-  gap: 6px;
+  gap: var(--s-2);
   align-items: center;
   font-size: var(--fs-sm);
   color: var(--text-2);
@@ -505,7 +505,7 @@ aside.right {
   grid-template-columns: 12px 1fr auto 44px;
   gap: var(--s-2);
   align-items: center;
-  padding: 6px 0;
+  padding: var(--s-2) 0;
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-md);
 }
@@ -538,7 +538,7 @@ aside.right {
 .sparkcap {
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
+  margin-top: var(--s-1);
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
@@ -603,9 +603,9 @@ aside.right {
 .calsum {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-2);
   height: 20px;
-  padding: 0 8px;
+  padding: 0 var(--s-2);
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -633,9 +633,9 @@ aside.right {
 }
 .calbadge {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--s-2);
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px var(--s-2);
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
 }
@@ -663,7 +663,7 @@ aside.right {
   .rowcaps,
   .palette .rowhead {
     grid-template-columns: 48px minmax(0, 1fr) 14px 28px 50px;
-    gap: 4px;
+    gap: var(--s-1);
   }
   .palette .rowbtns .iconbtn:not(.ui-btn) {
     width: 25px;
@@ -780,7 +780,7 @@ button.sechead:not(.ui-btn) {
   padding: var(--s-2) 0;
 }
 button.altbtn:not(.ui-btn) {
-  padding: 5px 6px;
+  padding: var(--s-1) var(--s-2);
 }
 button.iconbtn:not(.ui-btn):focus-visible,
 button.sechead:not(.ui-btn):focus-visible,
@@ -967,7 +967,7 @@ button.sheethandle:not(.ui-btn) {
 }
 .xd-check th,
 .xd-check td {
-  padding: 4px 6px 4px 0;
+  padding: var(--s-1) var(--s-2) var(--s-1) 0;
   text-align: left;
   font-weight: 400;
   vertical-align: middle;
@@ -1218,4 +1218,23 @@ button.sheethandle:not(.ui-btn) {
 .matchmode .hint {
   margin: var(--s-1) 0 0;
   color: var(--text-3);
+}
+
+/* the palette's popovers hang under its head and keep within the panel's width */
+.palrow {
+  position: relative;
+}
+.palrow .popwrap {
+  position: static;
+}
+.palrow .popmenu.end {
+  right: 0;
+  max-width: 100%;
+}
+.palrow .setpop {
+  width: min(264px, 100%);
+}
+
+.inspector .mixbar {
+  margin-bottom: var(--s-3);
 }

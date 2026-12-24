@@ -18,9 +18,13 @@ The sections below are the required handoff fields; each names where the current
 
 ## Open work and artifacts
 
+Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
+
 State per stage and open items: "State per stage" and "Open work and artifacts" in the current state file.
 
 ## Next executable action
+
+Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
 
 "Next executable action" in the current state file.
 
@@ -29,6 +33,8 @@ State per stage and open items: "State per stage" and "Open work and artifacts" 
 "Expected output" in the current state file: a release-readiness report with the file that proves each fact, and the fixture result.
 
 ## Blocker
+
+Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
 
 "Blocker" in the current state file, including what waits on Maia.
 

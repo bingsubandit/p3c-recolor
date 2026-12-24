@@ -1089,3 +1089,129 @@ button.linkbtn:not(.ui-btn):disabled {
     font-size: var(--fs-md);
   }
 }
+
+/* ---- menu bar and the phone's menu button ---- */
+.menubar {
+  display: flex;
+  gap: var(--s-1);
+}
+.menubar .ui-btn {
+  padding: 0 var(--s-3);
+}
+.allmenus > .ui-btn {
+  gap: var(--s-1);
+  padding: 0 var(--s-1);
+}
+.allmenus > .ui-dd {
+  position: fixed;
+  top: var(--bar-h);
+  left: var(--s-2);
+  max-height: calc(100dvh - var(--bar-h) - var(--s-2));
+  overflow-y: auto;
+}
+@media (max-width: 1100px) {
+  .menubar {
+    gap: 0;
+  }
+  .menubar .ui-btn {
+    padding: 0 var(--s-2);
+  }
+}
+
+/* ---- pill and floating buttons ---- */
+.ui-btn.pill {
+  justify-content: flex-start;
+  gap: var(--s-3);
+  min-width: 0;
+  height: auto;
+  min-height: var(--h-lg);
+  padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
+  border-color: var(--accent-line);
+  border-radius: var(--r-pill);
+  font-weight: var(--fw-medium);
+  text-align: left;
+}
+.ui-btn.float {
+  gap: var(--s-2);
+  border-color: transparent;
+  border-radius: var(--r-md);
+  padding: 0 var(--s-4);
+  box-shadow: var(--e-1);
+  font-weight: var(--fw-medium);
+}
+@media (max-width: 719px) {
+  .ui-btn.pill {
+    gap: var(--s-2);
+    padding: var(--s-1) var(--s-2);
+  }
+}
+
+/* ---- the view toggle on the stage: neutral, colours are judged beside it ---- */
+.ui-toggle {
+  display: flex;
+  padding: var(--s-1);
+  border-radius: var(--r-md);
+  background: var(--track);
+}
+.ui-toggle button {
+  position: relative;
+  min-width: 88px;
+  height: var(--h-sm);
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: var(--fw-strong) var(--fs-md) / 1 var(--font);
+  cursor: pointer;
+}
+.ui-toggle button[aria-pressed="true"] {
+  background: var(--raised);
+  box-shadow: var(--e-1);
+}
+.ui-toggle button:focus-visible {
+  box-shadow: var(--ring);
+}
+
+/* ---- floating tool groups ---- */
+.ui-toolbar {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--e-2);
+}
+.ui-toolbar.column {
+  gap: var(--s-1);
+  padding: var(--s-1);
+  box-shadow: var(--e-1);
+}
+
+/* ---- pictured choices ---- */
+.ui-seg.pictured {
+  background: transparent;
+  padding: 0;
+  justify-content: center;
+}
+.ui-seg.pictured label {
+  flex: 0 1 auto;
+}
+.ui-seg.pictured span {
+  min-width: 72px;
+  font-size: var(--fs-sm);
+}
+.ui-seg.pictured input:checked + span {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.ui-seg.pictured input:focus-visible + span {
+  box-shadow: var(--ring);
+}
+
+/* number field with a unit, in a toolbar */
+.ui-toolbar .ui-input {
+  width: 64px;
+  text-align: right;
+}
