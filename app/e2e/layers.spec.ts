@@ -138,7 +138,7 @@ test('layers: a see-through part with an added colour is exported solid in the m
   // a colour added to the clear filament: the part prints in a mix of the two
   await page.getByLabel('See-through added colour').selectOption('1');
   await page.getByLabel('See-through colour amount').selectOption('0.2');
-  await expect(page.getByText(/this mix over white/)).toBeVisible();
+  await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
