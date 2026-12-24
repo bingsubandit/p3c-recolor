@@ -1,19 +1,12 @@
-// The result tables of the calibration dialog and its handling of saved calibration files.
-import { useRef } from 'react';
+// The result tables of the calibration dialog, and the saved calibration that fits no filament of the set.
 import type { CardPlan } from '../lib/calibration/card';
 import type { CardCoverage } from '../lib/calibration/cardCoverage';
 import type { FitSummary } from '../lib/calibration/fit';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import {
-  currentCalibration,
-  parseCalibration,
-  toFile,
-} from '../lib/calibration/store';
 import { deltaE00, linToHex, linToLab } from '../lib/color';
-import { isDebug } from '../lib/debug';
-import { saveFile } from '../lib/download';
 import { predictedLin, slotName } from '../lib/optimizer';
 import * as Sets from '../lib/sets';
+import { Button } from '../ui';
 import { CheckRow } from './CalibrationSteps';
 import { failureText } from './calibrationShared';
 
@@ -138,121 +131,22 @@ export function MeasuredTable({
   );
 }
 
-interface FileProps {
-  busy: boolean;
-  onMessage: (message: string) => void;
-}
-
-/**
- * Reading a calibration file into the active set. `input` is rendered by the dialog on every step, `choose` opens it.
- */
-export function useCalibrationImport(onMessage: (message: string) => void) {
-  const importIn = useRef<HTMLInputElement>(null);
-  const importCal = async (f: File | undefined) => {
-    if (!f) return;
-    try {
-      const c = parseCalibration(await f.text());
-      const r = await Sets.importCalibration(c);
-      onMessage(
-        `${
-          r.tableApplied
-            ? 'Calibration imported and applied.'
-            : `Calibration imported: ${r.matched} of ${Sets.activeSet().filaments.length} filaments of this set are in the file. The recipe table is baked again for this set from their calibration.`
-        }${r.unknownFits ? ' The file is a partial calibration that does not say which filaments it measured, so none of its filaments were marked calibrated.' : ''}`,
-      );
-    } catch (e) {
-      onMessage(`Could not import: ${(e as Error).message}`);
-    }
-  };
-  const input = (
-    <input
-      ref={importIn}
-      type="file"
-      accept=".json,application/json"
-      hidden
-      onChange={(e) => {
-        void importCal(e.target.files?.[0]);
-        e.target.value = '';
-      }}
-    />
-  );
-  return { input, choose: () => importIn.current?.click() };
-}
-
-/** The calibration in effect: export it, import one, or reset to the default. */
-export function ActiveCalibration({
+/** A saved calibration that was made for other filaments than these, with the choice to use it. */
+export function UnmatchedCalibration({
   busy,
   onMessage,
-  onImport,
-}: FileProps & { onImport: () => void }) {
-  const cal = currentCalibration();
-  const exportCal = async () => {
-    if (!cal) return;
-    try {
-      const r = await saveFile(
-        'p3c_calibration.json',
-        JSON.stringify(toFile(cal)),
-        'application/json',
-      );
-      onMessage(r.note ?? `Saved ${r.filename}.`);
-    } catch (e) {
-      onMessage(failureText(e));
-    }
-  };
-  return (
-    <>
-      <h4>Active calibration</h4>
-      <p className="note">
-        {cal
-          ? `${isDebug() && cal.roofWeight ? `Roof weight ${cal.roofWeight.toFixed(2)}. ` : ''}Custom calibration from ${cal.meta.fittedAt.slice(0, 10)}${cal.meta.after !== undefined ? ` (median dE00 ${cal.meta.before?.toFixed(1)} → ${cal.meta.after.toFixed(1)})` : ''}.`
-          : 'Using the default calibration.'}
-      </p>
-      <div className="actions wrap">
-        <button
-          className="ui-btn"
-          disabled={!cal || busy}
-          onClick={() => void exportCal()}
-        >
-          Export calibration
-        </button>
-        <button
-          className="ui-btn"
-          disabled={busy}
-          onClick={onImport}
-        >
-          Import calibration
-        </button>
-        <button
-          className="ui-btn"
-          disabled={!cal || busy}
-          onClick={() =>
-            void Sets.resetActiveCalibration().then((others) =>
-              onMessage(
-                others.length
-                  ? `Reset to the default calibration. These filaments are in ${others.join(', ')} too, so those sets lost their calibration as well.`
-                  : 'Reset to the default calibration.',
-              ),
-            )
-          }
-        >
-          Reset to default calibration
-        </button>
-      </div>
-    </>
-  );
-}
-
-/** A saved calibration that was made for other filaments than these, with the choice to use it. */
-export function UnmatchedCalibration({ busy, onMessage }: FileProps) {
+}: {
+  busy: boolean;
+  onMessage: (message: string) => void;
+}) {
   const unmatched = Sets.unmatchedCalibration();
   if (!unmatched) return null;
   return (
-    <p className="note" role="status">
+    <p role="status">
       A saved calibration from{' '}
       {new Date(unmatched.fittedAt).toLocaleDateString()} doesn't match these
       filaments.{' '}
-      <button
-        className="ui-btn"
+      <Button
         disabled={busy}
         onClick={() =>
           void Sets.useUnmatchedCalibration()
@@ -261,7 +155,7 @@ export function UnmatchedCalibration({ busy, onMessage }: FileProps) {
         }
       >
         Use it anyway
-      </button>
+      </Button>
     </p>
   );
 }

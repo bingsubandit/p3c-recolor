@@ -91,26 +91,21 @@ const block: QualityIssue = {
 };
 
 /**
- * The results step. Half of the cells flagged leaves too few to confirm the card, so the blocking issue gets here
+ * The photo step. Half of the cells flagged leaves too few to confirm the card, so the blocking issue gets here
  * the way it can in the dialog: from a further photo that is read after the card was confirmed.
  */
-async function toResults(issues: QualityIssue[]) {
+async function toPhoto(issues: QualityIssue[]) {
   const user = userEvent.setup();
   render(<CalibrationDialog onClose={() => {}} />);
-  for (const name of [
-    /Next: take photos/,
-    /Next: upload photos/,
-    'Confirm the card, read colours',
-  ])
-    await user.click(screen.getByRole('button', { name }));
+  await user.click(screen.getByRole('button', { name: 'Already printed' }));
   if (issues.length) act(() => report(issues));
   return user;
 }
 const fitButton = () =>
   screen.getByRole<HTMLButtonElement>('button', {
-    name: 'Fit and rebuild table',
+    name: 'Use these colours',
   });
-const box = () => screen.getByRole('checkbox', { name: /Fit anyway/ });
+const box = () => screen.getByRole('checkbox', { name: /Use it anyway/ });
 
 async function expectFitOn(cells: number[]) {
   await screen.findByText(/Calibration applied/);
@@ -121,14 +116,14 @@ async function expectFitOn(cells: number[]) {
 
 describe('CalibrationDialog: the cells that reach the fit', () => {
   it('box ticked: the flagged cells are fitted and saved with the calibration', async () => {
-    const user = await toResults([block]);
+    const user = await toPhoto([block]);
     await user.click(box());
     await user.click(fitButton());
     await expectFitOn(ALL);
   });
 
   it('box ticked then unticked: nothing is fitted', async () => {
-    const user = await toResults([block]);
+    const user = await toPhoto([block]);
     await user.click(box());
     await user.click(box());
     expect(fitButton().disabled).toBe(true);
@@ -137,12 +132,12 @@ describe('CalibrationDialog: the cells that reach the fit', () => {
   });
 
   it('no tick: a blocked photo cannot be fitted', async () => {
-    await toResults([block]);
+    await toPhoto([block]);
     expect(fitButton().disabled).toBe(true);
   });
 
   it('no tick: a good photo is fitted on every cell', async () => {
-    const user = await toResults([]);
+    const user = await toPhoto([]);
     await user.click(fitButton());
     await expectFitOn(ALL);
   });

@@ -2537,7 +2537,16 @@ export default function App() {
           />
         </Nested>
       )}
-      {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
+      {showCal && (
+        <CalibrationDialog
+          onClose={() => setShowCal(false)}
+          onOpenSetup={() => {
+            setShowCal(false);
+            setShowPrinter(true);
+          }}
+          onSaveSetup={() => void mySetup.save()}
+        />
+      )}
       {showSwatchCal && (
         <CalibrationDialog
           swatch={stale ? null : swatch}

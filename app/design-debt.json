@@ -6,22 +6,7 @@
     "control": 11
   },
   "src/components/Calibration.css": {
-    "look": 20
-  },
-  "src/components/CalibrationDialog.tsx": {
-    "control": 19
-  },
-  "src/components/CalibrationPanes.tsx": {
-    "control": 7
-  },
-  "src/components/CalibrationResults.tsx": {
-    "control": 5
-  },
-  "src/components/CardMarker.tsx": {
-    "control": 9
-  },
-  "src/components/CardPhotos.tsx": {
-    "control": 2
+    "look": 16
   },
   "src/components/DevPage.tsx": {
     "control": 16
