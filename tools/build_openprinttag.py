@@ -38,6 +38,8 @@ PRIORITY_BRANDS = [
     "hatchbox", "printedsolid", "creality", "eryone", "anycubic", "colorfabb",
     "fiberlogy", "extrudr", "3djake", "amolen",
 ]  # fmt: skip
+# the database's see-through tags (data/tags in the checkout); a material with both counts as transparent
+SEE_THROUGH_TAGS = {"transparent": 1, "translucent": 2}
 MATERIALS = {"PLA", "PETG", "ABS", "ASA", "TPU", "PCTG", "PC", "PA6", "HIPS", "PVA"}
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -70,6 +72,14 @@ def load(db: Path):
                 "material": d.get("type") or None,
                 "hex": hx,
                 "multi": bool(sec),
+                "see": next(
+                    (
+                        v
+                        for t, v in SEE_THROUGH_TAGS.items()
+                        if t in (d.get("tags") or [])
+                    ),
+                    0,
+                ),
                 "td": d.get("transmission_distance"),
                 "density": (d.get("properties") or {}).get("density"),
             }
@@ -90,7 +100,7 @@ def encode(entries):
                 e["hex"][1:] if e["hex"] else "",
                 e["td"],
                 e["density"],
-                1 if e["multi"] else 0,
+                (1 if e["multi"] else 0) + 2 * e["see"],
             ]
         )
     return brands, mats, rows
@@ -103,7 +113,7 @@ def build(sel, head, total):
         "meta": {
             "source": SOURCE, "commit": head, "licence": LICENCE, "copyright": COPYRIGHT,
             "sourceTotalFff": total, "schema": 1,
-            "columns": ["brand", "material", "name", "hex", "td", "density", "multi"],
+            "columns": ["brand", "material", "name", "hex", "td", "density", "flags"],
         },
         "brands": brands, "materials": mats, "entries": rows,
     }  # fmt: skip
@@ -165,6 +175,10 @@ def main():
     print(
         f"wrote {a.out} ({len(text.encode())} bytes): {len(sel)} of {total} FFF entries"
     )
+    for label, es in (("full", full), ("bundled", sel)):
+        print(
+            f"  {label}: transparent {sum(e['see'] == 1 for e in es)}, translucent {sum(e['see'] == 2 for e in es)}"
+        )
     print(
         f"  with TD {sum(e['td'] is not None for e in sel)}, with hex {sum(bool(e['hex']) for e in sel)}"
     )

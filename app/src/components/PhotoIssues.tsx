@@ -3,7 +3,8 @@ import {
   hasBlocking,
   type QualityIssue,
 } from '../lib/calibration/photoQuality';
-import { Disclosure } from '../ui';
+import { Disclosure, Tile } from '../ui';
+import { NoGlare } from './PhotoPictures';
 
 export function PhotoIssues({
   issues,
@@ -24,9 +25,13 @@ export function PhotoIssues({
     i.nubs.length
       ? `Affected: ${noun}${i.nubs.length > 1 ? (noun === 'patch' ? 'es' : 's') : ''} ${i.nubs.map((n) => n + 1 + labelOffset).join(', ')}.`
       : '';
-  // the back of the card: its message already says what to do, and says why
+  // one short sentence; for the back of the card its message already is one
   const what = (i: QualityIssue) =>
-    i.code === 'back-of-card' ? i.message : i.retake;
+    i.code === 'back-of-card'
+      ? i.message
+      : i.code === 'clipped-highlights'
+        ? 'The white is too bright: take it again, darker.'
+        : i.retake;
   if (short)
     return (
       <div className="quality" role="group" aria-label="Photo quality">
@@ -38,9 +43,15 @@ export function PhotoIssues({
                 title={what(i)}
               >
                 <p>
-                  {what(i) === i.retake ? i.message : i.retake} {affected(i)}
+                  {what(i) !== i.message && i.message}{' '}
+                  {what(i) !== i.retake && i.retake} {affected(i)}
                 </p>
               </Disclosure>
+              {i.code === 'clipped-highlights' && i.severity === 'block' && (
+                <Tile picture={<NoGlare />}>
+                  Hold on white, then darken until no glare
+                </Tile>
+              )}
             </li>
           ))}
         </ul>

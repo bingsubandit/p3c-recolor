@@ -41,7 +41,7 @@ describe('openprinttag full list file', () => {
       'hex',
       'td',
       'density',
-      'multi',
+      'flags',
     ]); // fmt: skip
   });
   it('counts match the file and the source total', () => {

@@ -83,6 +83,7 @@ export function fromEntry(slot: number, e: OpenPrintTagEntry): SetFilament {
     ...(d.td !== undefined && d.tdSource ? { tdSource: d.tdSource } : {}),
     ...(d.td !== undefined && d.tdAtLeast ? { tdAtLeast: true } : {}),
     ...(d.material ? { material: d.material } : {}),
+    ...(d.seeThrough ? { transparency: { kind: d.seeThrough } } : {}),
   };
 }
 

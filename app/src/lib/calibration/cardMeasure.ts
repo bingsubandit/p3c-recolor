@@ -148,6 +148,15 @@ function pixelLin(img: ImageLike, x: number, y: number): RGB {
   ];
 }
 
+/** Whether a pixel holds no colour at all, in the decoded values (before any conversion that could round). */
+function isGrey(img: ImageLike, x: number, y: number): boolean {
+  const px = Math.min(img.width - 1, Math.max(0, Math.round(x)));
+  const py = Math.min(img.height - 1, Math.max(0, Math.round(y)));
+  const i = (py * img.width + px) * 4;
+  const d = (img.linear && img.dataF32) || img.data;
+  return d[i] === d[i + 1] && d[i] === d[i + 2];
+}
+
 /** What a card window reads: its median colour, and what guards G4 and G5 need. */
 export interface WinRead {
   med: RGB;
@@ -160,6 +169,8 @@ export interface WinRead {
   pxPerSample: number;
   /** quantisation step of the luma (linear units): one 8-bit level at the window's brightness; 0 for float data */
   lumaLsb: number;
+  /** every sampled pixel has R = G = B as decoded */
+  grey: boolean;
 }
 
 /** Read the photo pixels of a card window (a grid of points through the homography; about 1.5 px apart). */
@@ -180,12 +191,14 @@ export function readWin(img: ImageLike, H: Homography, w: Win): WinRead {
   const ch: number[][] = [[], [], []];
   const luma: WindowSample[] = [];
   let clip = 0;
+  let grey = true;
   for (let j = 0; j < nv; j++)
     for (let i = 0; i < nu; i++) {
       const u = w.u0 + ((i + 0.5) / nu) * (w.u1 - w.u0),
         v = w.v0 + ((j + 0.5) / nv) * (w.v1 - w.v0);
       const p = project(H, u, v);
       const l = pixelLin(img, p.x, p.y);
+      grey &&= isGrey(img, p.x, p.y);
       for (let k = 0; k < 3; k++) ch[k].push(l[k]);
       if (l.some((x) => x >= CLIP_LIN)) clip++;
       luma.push({
@@ -216,6 +229,7 @@ export function readWin(img: ImageLike, H: Homography, w: Win): WinRead {
     clipFrac: clip / n,
     areaPx,
     pxPerSample: Math.max(1, areaPx / n),
+    grey,
   };
 }
 
@@ -308,6 +322,8 @@ export interface CardMeasurement extends RowMeasurement {
   cutOff: boolean;
   /** the strips planned as black read brighter than those planned as white */
   stripsSwapped: boolean;
+  /** no sampled pixel of any patch holds colour: a black-and-white photo */
+  noColour: boolean;
   /** white strips read at or above the clip level (indices of plan.strips) */
   clippedStrips: number[];
   /** the guards of this photo: windows tested, and where the corners' covariance came from */
@@ -722,6 +738,9 @@ export function measureCard(
     stripPx: Number.isFinite(stripPx) ? stripPx : 0,
     cutOff: !shot.corners.every(inFrame),
     stripsSwapped,
+    noColour: plan.nubs
+      .filter((n) => n.kind === 'recipe')
+      .every((n) => readWin(img, H, cellWin(n)).grey),
     clippedStrips,
     guards: {
       windows: nW,
@@ -800,9 +819,15 @@ export const cardReadings = (
   m: CardMeasurement,
   plan: CardPlan,
 ): CardMeasurement['nubs'] =>
-  cardStripsFailed(m, plan) || m.method === 'white' || m.method === 'black'
+  m.noColour ||
+  cardStripsFailed(m, plan) ||
+  m.method === 'white' ||
+  m.method === 'black'
     ? []
     : m.nubs;
+
+export const NO_COLOUR_TEXT =
+  'This photo is black and white. Turn the filter off and take it again.';
 
 const STRIPS_RETAKE =
   'Retake with the whole card in frame and every strip uncovered, lit like the patches and without glare.';
@@ -828,6 +853,17 @@ export function cardQuality(
     });
     return issues;
   }
+  // nothing else about such a photo matters
+  if (m.noColour)
+    return [
+      {
+        code: 'no-colour',
+        severity: 'block',
+        nubs: [],
+        message: 'No patch in this photo holds any colour.',
+        retake: NO_COLOUR_TEXT,
+      },
+    ];
   if (m.cutOff)
     issues.push({
       code: 'cut-off',

@@ -22,6 +22,16 @@
   align-items: center;
   gap: var(--s-2);
 }
+.card-status .ui-tile {
+  max-width: 240px;
+}
+.ca-change {
+  display: grid;
+  gap: var(--s-3);
+}
+.ca-change p {
+  margin: 0;
+}
 .ca-card {
   display: flex;
   justify-content: center;
@@ -72,18 +82,6 @@
 .ca-working progress {
   width: 100%;
 }
-.ca-beforeafter {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--s-6);
-}
-.ca-beforeafter div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s-2);
-}
 @media (max-width: 719px) {
   .ui-dialog.ca {
     width: 100%;
@@ -91,4 +89,7 @@
   .ca-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.ui-dialog.cal .canvas-wrap {
+  margin-top: var(--s-3);
 }

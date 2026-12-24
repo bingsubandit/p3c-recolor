@@ -56,7 +56,12 @@ import {
   MeasuredTable,
   UnmatchedCalibration,
 } from './CalibrationResults';
-import { AgreementBar, CAL_STEPS, CheckRow } from './CalibrationSteps';
+import {
+  AgreementBar,
+  CAL_STEPS,
+  CheckRow,
+  FitChange,
+} from './CalibrationSteps';
 import { failureText, useBases, usePhotoOverride } from './calibrationShared';
 import { CardPhotos } from './CardPhotos';
 import { PlatePhotos } from './PlatePhotos';
@@ -67,11 +72,9 @@ import {
   Dialog,
   Disclosure,
   Divider,
-  Icon,
   LinkButton,
   Message,
   type MessageKind,
-  Meter,
   Stepper,
   StatusSymbol,
 } from '../ui';
@@ -444,37 +447,41 @@ function CardCalibration({
             onQuality={setWallIssues}
             canvasLabel="Photo of the card"
             aside={
-              <>
-                <h4>What the app read</h4>
-                {readCells.length > 0 && (
-                  <ul className="cal-read" aria-label="What the app read">
-                    {readCells.map((m) => (
-                      <li
-                        key={m.index}
-                        style={{ background: linToHex(m.lin) }}
-                        data-tip={`Patch ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
-                        aria-label={`Patch ${m.index + 1}, ${linToHex(m.lin)}`}
-                      />
-                    ))}
-                  </ul>
-                )}
-                <p role="status">
-                  {readCells.length
-                    ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
-                    : `Choose a photo; at least ${minCells} patches must be read.`}
-                </p>
-                {spreadMedian !== null && (
-                  <p>
-                    <StatusSymbol
-                      kind={
-                        spreadMedian <= PRINT_TOLERANCE_DE ? 'done' : 'warn'
-                      }
-                      tone={spreadMedian <= PRINT_TOLERANCE_DE ? 'ok' : 'warn'}
-                    />{' '}
-                    Photos agree: median spread ΔE00 {spreadMedian.toFixed(1)}
+              blocked && !photoOk && !readCells.length ? null : (
+                <>
+                  <h4>What the app read</h4>
+                  {readCells.length > 0 && (
+                    <ul className="cal-read" aria-label="What the app read">
+                      {readCells.map((m) => (
+                        <li
+                          key={m.index}
+                          style={{ background: linToHex(m.lin) }}
+                          data-tip={`Patch ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
+                          aria-label={`Patch ${m.index + 1}, ${linToHex(m.lin)}`}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                  <p role="status">
+                    {readCells.length
+                      ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
+                      : `Choose a photo; at least ${minCells} patches must be read.`}
                   </p>
-                )}
-              </>
+                  {spreadMedian !== null && (
+                    <p>
+                      <StatusSymbol
+                        kind={
+                          spreadMedian <= PRINT_TOLERANCE_DE ? 'done' : 'warn'
+                        }
+                        tone={
+                          spreadMedian <= PRINT_TOLERANCE_DE ? 'ok' : 'warn'
+                        }
+                      />{' '}
+                      Photos agree: median spread ΔE00 {spreadMedian.toFixed(1)}
+                    </p>
+                  )}
+                </>
+              )
             }
           />
         )}
@@ -522,17 +529,7 @@ function CardCalibration({
             </h3>
           )}
           {applied && summary && (
-            <div className="ca-beforeafter">
-              <div>
-                <span>Before</span>
-                <Meter de={summary.before} withLabel />
-              </div>
-              <Icon name="arrow-right" />
-              <div>
-                <span>Now</span>
-                <Meter de={summary.after} withLabel />
-              </div>
-            </div>
+            <FitChange before={summary.before} after={summary.after} />
           )}
           {applied && (
             <>

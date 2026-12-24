@@ -70,6 +70,8 @@ export function CardPhotos({
     [nubsBy, asked],
   );
   const issues = useMemo(() => issuesBy.flat(), [issuesBy]);
+  // the refused photo says so itself
+  const refused = issuesBy[shown]?.some((i) => i.severity === 'block');
   const refs = useRef({ onMeasured, onQuality, onSpread, onPhotos });
   refs.current = { onMeasured, onQuality, onSpread, onPhotos };
   useEffect(() => {
@@ -177,7 +179,7 @@ export function CardPhotos({
             {t}
           </p>
         ))}
-        {combined.unreadable.length > 0 && (
+        {combined.unreadable.length > 0 && !refused && (
           <p className="note bad" role="status">
             {combined.unreadable.length} patch
             {combined.unreadable.length === 1 ? '' : 'es'} could not be read.{' '}
