@@ -1,7 +1,9 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 interface Props {
-  /** width of the panel on the right, px */
+  /** which side of the handle the panel it sizes is on (default right) */
+  side?: 'left' | 'right';
+  /** width of that panel, px */
   value: number;
   min: number;
   max: number;
@@ -13,8 +15,9 @@ interface Props {
 
 const STEP = 16;
 
-/** Vertical drag handle between the viewer and the side panel (panel on the right). */
+/** Vertical drag handle between the viewer and a side panel. */
 export function Splitter({
+  side = 'right',
   value,
   min,
   max,
@@ -23,17 +26,19 @@ export function Splitter({
   label = 'Resize side panel',
 }: Props) {
   const [drag, setDrag] = useState(false);
-  const right = useRef(0);
+  // the panel's outer edge: the workspace's own left or right edge
+  const edge = useRef(0);
+  const sign = side === 'left' ? 1 : -1;
   const clamp = (w: number) => Math.min(max, Math.max(min, Math.round(w)));
   const down = (e: PointerEvent<HTMLDivElement>) => {
     const main = e.currentTarget.parentElement!.getBoundingClientRect();
-    right.current = main.right;
+    edge.current = side === 'left' ? main.left : main.right;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag(true);
     e.preventDefault();
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag) onChange(clamp(right.current - e.clientX));
+    if (drag) onChange(clamp(sign * (e.clientX - edge.current)));
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId))
@@ -43,8 +48,8 @@ export function Splitter({
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     const k = e.key;
     const delta = e.shiftKey ? STEP * 4 : STEP;
-    if (k === 'ArrowLeft') onChange(clamp(value + delta));
-    else if (k === 'ArrowRight') onChange(clamp(value - delta));
+    if (k === 'ArrowLeft') onChange(clamp(value - sign * delta));
+    else if (k === 'ArrowRight') onChange(clamp(value + sign * delta));
     else if (k === 'Home') onChange(min);
     else if (k === 'End') onChange(max);
     else if (k === 'Enter') onReset();
@@ -53,7 +58,7 @@ export function Splitter({
   };
   return (
     <div
-      className={`splitter ${drag ? 'drag' : ''}`}
+      className={`splitter ${side} ${drag ? 'drag' : ''}`}
       role="separator"
       aria-orientation="vertical"
       aria-label={label}

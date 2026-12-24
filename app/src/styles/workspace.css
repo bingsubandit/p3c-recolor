@@ -28,6 +28,7 @@ aside.left {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 aside.right {
   border-left: 1px solid var(--border);
@@ -229,7 +230,7 @@ aside.right {
   main.workspace.has-model {
     grid-template-columns: 288px minmax(0, 1fr);
   }
-  main.workspace .splitter {
+  main.workspace .splitter.right {
     display: none;
   }
   main.workspace aside.right {
@@ -257,6 +258,10 @@ aside.right {
 @media (max-width: 719px) {
   main.workspace.has-model {
     grid-template-columns: 1fr;
+  }
+  /* the panels stack: no handle */
+  main.workspace .splitter.left {
+    display: none;
   }
   main.workspace aside.left {
     position: absolute;
@@ -779,6 +784,26 @@ button.iconbtn:not(.ui-btn):focus-visible {
   }
   .palrow h2 {
     flex: 1;
+  }
+}
+/* the same when the panel was dragged narrow in a wide window */
+@container (max-width: 300px) {
+  .palrow .palcount {
+    display: none;
+  }
+  .palrow h2 {
+    flex: 1;
+  }
+  .rowcaps,
+  .palette .rowhead {
+    grid-template-columns: 48px minmax(0, 1fr) 14px 28px 50px;
+    gap: var(--s-1);
+  }
+  .palette .rowbtns .iconbtn:not(.ui-btn) {
+    width: 25px;
+  }
+  .sw-pair {
+    width: 48px;
   }
 }
 @media (max-width: 719px) {

@@ -48,7 +48,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
   // the inspector and its splitter are there while a colour is selected
   await rows.nth(1).locator('.rowhead').click();
   const w0 = await panelWidth(page);
-  await page.getByRole('separator').focus();
+  await page.getByRole('separator', { name: 'Resize side panel' }).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
   expect(await panelWidth(page)).toBe(w0 + 48);
   await saved(
@@ -122,7 +122,7 @@ test('splitter: drag resizes the inspector within limits, double-click resets', 
   await page.goto('/');
   await upload(page, 'painted_cube.3mf');
   await page.locator('.palette .row .rowhead').first().click();
-  const sep = page.getByRole('separator');
+  const sep = page.getByRole('separator', { name: 'Resize side panel' });
   const box = (await sep.boundingBox())!;
   const w0 = await panelWidth(page);
   await page.mouse.move(box.x + 3, box.y + 200);

@@ -36,6 +36,7 @@ import {
   type FlatReading,
   type FlatScores,
 } from './flatReadout';
+import { checkFlatOrientation } from './flatOrientation';
 import { K_CAPTURES, type FaceClicks, type WindowMeasure } from './topsReadout';
 import { decodeLinF32, gitCommittedAndClean, sha256 } from './topsScore';
 
@@ -54,6 +55,7 @@ export const FLAT_FROZEN_FILES = [
   `${TOPS}/flatReadout.ts`,
   `${TOPS}/flatOptics.ts`,
   `${TOPS}/flatLayout.json`,
+  `${TOPS}/flatOrientation.ts`,
   `${TOPS}/topsReadout.ts`,
   'project/research/s3b-flat-tops/layout.json',
   `${FLAT_DIR}/predictions.json`,
@@ -298,9 +300,15 @@ export function runFlatScore(o: FlatScoreOptions): FlatScoreResult {
   }
   const readings = {} as Record<ArmName, FlatReading[]>;
   const measures = {} as Record<ArmName, Record<string, WindowMeasure>>;
+  // AMENDMENT3: the orientation check of flatOrientation.ts in place of the readout's own; nothing else changes
   const reads = loaded.flatMap((p) =>
     p.clicks
-      ? [readFlatWindows({ id: p.id, image: p.image, clicks: p.clicks })]
+      ? [
+          {
+            ...readFlatWindows({ id: p.id, image: p.image, clicks: p.clicks }),
+            orientation: checkFlatOrientation(p.image, p.clicks),
+          },
+        ]
       : [],
   );
   for (const a of ARMS) {

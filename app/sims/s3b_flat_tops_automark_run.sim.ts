@@ -12,6 +12,7 @@ import {
   markFlatPhoto,
   plateOutline,
   windowOutlines,
+  yellowMark,
 } from '../src/lib/calibration/tops/flatAutoRun';
 import { FLAT_MANIFEST_SCHEMA } from '../src/lib/calibration/tops/flatScore';
 import { sha256 } from '../src/lib/calibration/tops/topsScore';
@@ -75,6 +76,17 @@ it.skipIf(!process.env.PHOTO_DIR)(
       for (const q of m.outlines) draw(rgba, w, h, q, [255, 230, 0]);
       for (const q of windowOutlines(m.clicks))
         draw(rgba, w, h, q.quad, q.ok ? [0, 230, 255] : [255, 0, 0]);
+      // the letter, several pixels wide, its top towards the plate's back edge
+      for (const [a, b] of yellowMark(m.clicks))
+        for (let dx = -3; dx <= 3; dx++)
+          for (let dy = -3; dy <= 3; dy++)
+            draw(
+              rgba,
+              w,
+              h,
+              [a, b].map((p) => ({ x: p.x + dx, y: p.y + dy })),
+              [255, 0, 255],
+            );
       const ppm = Buffer.alloc(3 * w * h);
       for (let i = 0; i < w * h; i++)
         for (let c = 0; c < 3; c++) ppm[3 * i + c] = rgba[4 * i + c];
