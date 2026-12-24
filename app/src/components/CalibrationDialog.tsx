@@ -33,11 +33,16 @@ import {
   type CalibrationStage,
 } from '../lib/calibration/runCalibration';
 import type { SwatchPlan } from '../lib/calibration/swatch';
-import { deltaE00, linToHex, linToLab } from '../lib/color';
+import { deltaE00, linToLab } from '../lib/color';
 import { calPhotonsOverride, isDebug } from '../lib/debug';
 import { saveFile } from '../lib/download';
 import { PRINT_TOLERANCE_DE } from '../lib/matchLevel';
-import { getTableEpoch, predictedLin, subscribeTable } from '../lib/optimizer';
+import {
+  getTableEpoch,
+  predictedLin,
+  subscribeTable,
+  toDisplayHex,
+} from '../lib/optimizer';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { SINGLE_FILAMENT_MESSAGE } from '../lib/setNotes';
 import * as Sets from '../lib/sets';
@@ -455,9 +460,9 @@ function CardCalibration({
                       {readCells.map((m) => (
                         <li
                           key={m.index}
-                          style={{ background: linToHex(m.lin) }}
-                          data-tip={`Patch ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${linToHex(m.lin)}`}
-                          aria-label={`Patch ${m.index + 1}, ${linToHex(m.lin)}`}
+                          style={{ background: toDisplayHex(m.lin) }}
+                          data-tip={`Patch ${m.index + 1}: ${plan.nubs[m.index].label}, read as ${toDisplayHex(m.lin)}`}
+                          aria-label={`Patch ${m.index + 1}, ${toDisplayHex(m.lin)}`}
                         />
                       ))}
                     </ul>

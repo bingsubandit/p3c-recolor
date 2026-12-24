@@ -141,7 +141,7 @@ let candCache: Lab[] | null = null;
 export function shippedCandidateLabs(): Lab[] {
   if (!isDefaultTable())
     throw new Error('test sets are defined on the shipped table');
-  return (candCache ??= candidateRecipes().map((c) => c.lab));
+  return (candCache ??= candidateRecipes({}, true).map((c) => c.lab));
 }
 const reachOf = (lab: Lab, cands: readonly Lab[]): number => {
   let m = Infinity;

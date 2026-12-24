@@ -3,8 +3,8 @@ import type { CardPlan } from '../lib/calibration/card';
 import type { CardCoverage } from '../lib/calibration/cardCoverage';
 import type { FitSummary } from '../lib/calibration/fit';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import { deltaE00, linToHex, linToLab } from '../lib/color';
-import { predictedLin, slotName } from '../lib/optimizer';
+import { deltaE00, linToLab } from '../lib/color';
+import { predictedLin, slotName, toDisplayHex } from '../lib/optimizer';
 import * as Sets from '../lib/sets';
 import { Button } from '../ui';
 import { CheckRow } from './CalibrationSteps';
@@ -108,16 +108,16 @@ export function MeasuredTable({
               <td>
                 <span
                   className="sw"
-                  style={{ background: linToHex(m.lin) }}
+                  style={{ background: toDisplayHex(m.lin) }}
                 />{' '}
-                {linToHex(m.lin)}
+                {toDisplayHex(m.lin)}
               </td>
               <td>
                 <span
                   className="sw"
-                  style={{ background: linToHex(pred) }}
+                  style={{ background: toDisplayHex(pred) }}
                 />{' '}
-                {linToHex(pred)}
+                {toDisplayHex(pred)}
               </td>
               <td className={de > 8 ? 'bad' : ''}>{de.toFixed(1)}</td>
               {spread.size > 0 && (
