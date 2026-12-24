@@ -24,6 +24,8 @@ export interface SetupAction {
 }
 
 export interface SetupSpool {
+  /** which filament this is, whatever slot it is in */
+  key: string;
   slot: number;
   name: string;
   ring: Ring;
@@ -42,6 +44,8 @@ export interface SetupStatus {
 export interface SetupInput {
   setName: string;
   cal: readonly FilamentCal[];
+  /** one per entry of `cal`: which filament it is, whatever slot it is in */
+  keys: readonly string[];
   /** the browser could not store something */
   notSaved: boolean;
   /** colours are being worked out; `progress` 0 to 1 when known */
@@ -52,25 +56,23 @@ export interface SetupInput {
   rough: boolean;
   /** short name of the other printer the calibrations were made on */
   calibratedOn?: string;
-  /** every filament has a calibration, but this set was never calibrated as a whole */
+  /** every filament has a calibration, but never measured together */
   apart: boolean;
-  /** rings of the last state that was not updating, by `ringKey` */
+  /** rings of the last state that was not updating, by filament key */
   lastRings?: ReadonlyMap<string, Ring>;
 }
-
-export const ringKey = (s: { slot: number; name: string }): string =>
-  `${s.slot}:${s.name}`;
 
 export function setupStatus(input: SetupInput): SetupStatus {
   const { cal, updating } = input;
   const missing = cal.filter((c) => c.state === 'uncalibrated');
   const done = cal.length - missing.length;
-  const spools = cal.map((c): SetupSpool => {
+  const spools = cal.map((c, i): SetupSpool => {
+    const key = input.keys[i];
     const now: Ring = c.state === 'uncalibrated' ? 'dashed' : 'solid';
     const ring = updating
-      ? (input.lastRings?.get(ringKey(c)) ?? (input.lastRings ? 'dashed' : now))
+      ? (input.lastRings?.get(key) ?? (input.lastRings ? 'dashed' : now))
       : now;
-    return { slot: c.slot, name: c.name, ring };
+    return { key, slot: c.slot, name: c.name, ring };
   });
   const calibrate = (label: string): SetupAction => ({
     kind: 'calibrate',

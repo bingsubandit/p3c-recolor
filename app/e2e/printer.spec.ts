@@ -6,6 +6,10 @@ import {
   openSetup,
   setupState,
   moreMenu,
+  setRow,
+  openPrinterRow,
+  spools,
+  removeSpool,
 } from './helpers';
 
 const CUBE = join(
@@ -21,8 +25,9 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
   await page.goto('/');
   await importOwnerCalibration(page); // a P3C calibration, so the other printer can be told apart
   await openSetup(page);
+  await openPrinterRow(page);
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
-  await expect(page.getByTestId('switch-note')).toContainText('own print head');
+  await expect(page.getByTestId('switch-note')).toHaveCount(0);
   await page.getByLabel('Printer model').selectOption('bambu-x1-carbon');
   await expect(page.getByTestId('switch-note')).toContainText(
     'One nozzle prints every colour',
@@ -31,7 +36,7 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
     '238 × 256 mm',
   );
   // the set is unchanged and no printer is labelled as tested or untested
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(spools(page)).toHaveCount(5);
   await expect(setupState(page)).toHaveText('Calibrated on a P3C');
   await expect(page.getByRole('dialog', { name: 'Setup' })).not.toContainText(
     /verified|tested/i,
@@ -41,20 +46,20 @@ test('choosing a printer shows its bed and a plain-language switch note', async 
 test('changing the filament count: bounded by the model, with a note above the shipped heads', async ({ page }) => {
   await page.goto('/');
   await openSetup(page);
-  const more = page.getByRole('button', { name: 'More filaments' });
+  const more = page.getByRole('button', { name: 'Add filament' });
   await more.click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByTestId('filament-count')).toHaveText('6');
+  await expect(spools(page)).toHaveCount(6);
   await expect(page.getByTestId('above-shipped')).toContainText(
     'comes with 5 print heads',
   );
   await more.click();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByTestId('filament-count')).toHaveText('7');
+  await expect(spools(page)).toHaveCount(7);
   await expect(more).toBeDisabled();
-  await page.getByRole('button', { name: 'Fewer filaments' }).click();
-  await page.getByRole('button', { name: 'Fewer filaments' }).click();
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await removeSpool(page, 7);
+  await removeSpool(page, 6);
+  await expect(spools(page)).toHaveCount(5);
   await expect(page.getByTestId('above-shipped')).toHaveCount(0);
 });
 
@@ -97,7 +102,7 @@ test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   const slot5 = page.getByRole('button', { name: /^Slot 5: Frosty/ });
   await expect(slot5).toContainText('Me · PETG');
   await expect(slot5).toContainText('estimate');
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(spools(page)).toHaveCount(5);
 });
 
 test('trust chip: editing the calibrated set never claims calibration for the edited slot', async ({ page }) => {
@@ -120,8 +125,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
     page.getByRole('button', { name: /^Slot 1:.*calibrated/ }),
   ).toBeVisible();
   // back to the calibrated set: green again
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
+  await setRow(page, 'Starter set').click();
   await expect(setupState(page)).toHaveText('Calibrated');
 });
 
@@ -161,8 +165,9 @@ test('a saved 6-head setup loads as the P3C, with no head count asked or shown',
   });
   await page.goto('/');
   await openSetup(page);
+  await openPrinterRow(page);
   await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
   await expect(page.getByLabel('Print heads')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('6 heads');
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(spools(page)).toHaveCount(5);
 });

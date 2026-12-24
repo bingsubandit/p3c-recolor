@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { importOwnerCalibration, loadCube, openSetup } from './helpers';
+import {
+  importOwnerCalibration,
+  loadCube,
+  newSet,
+  openSetup,
+  setRow,
+} from './helpers';
 
-// the built-in set is a row too
-const savedRows = (page: Page) => page.locator('.setmenu .savedset');
-const openSets = async (page: Page) => {
-  await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-};
-/** Close the sets menu and the printer panel, so that the keyboard reaches the app. */
+// every set but the loaded one is a row
+const savedRows = (page: Page) => page.locator('.setrow');
+/** Close the Setup panel, so that the keyboard reaches the app. */
 const closePanels = async (page: Page) => {
   const panel = page.getByRole('dialog', { name: 'Setup' });
   while (await panel.isVisible()) await page.keyboard.press('Escape');
@@ -30,11 +32,10 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   ).toBeVisible();
 
   // A adds a set of its own; B's menu shows it without a reload and B keeps its own active set
-  await openSets(a);
-  await a.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
-  await expect(a.getByTestId('set-name')).toContainText('Your set');
-  await b.getByRole('button', { name: 'Sets…' }).click();
-  await expect(savedRows(b)).toHaveCount(3);
+  await openSetup(a);
+  await newSet(a, 'CMY');
+  await expect(a.getByTestId('set-name')).toHaveText('CMY');
+  await expect(savedRows(b)).toHaveCount(2);
   await expect(
     b.getByRole('button', { name: /^Slot 1: Tab B blue/ }),
   ).toBeVisible();
@@ -42,18 +43,18 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   // B's undo takes back B's set only
   await closePanels(b);
   await b.keyboard.press('Control+z');
-  await openSets(b);
+  await openSetup(b);
   await expect(savedRows(b)).toHaveCount(2);
-  await openSets(a);
-  await expect(savedRows(a)).toHaveCount(2);
+  await openSetup(a);
+  await expect(savedRows(a)).toHaveCount(1);
   await closePanels(b);
   await b.keyboard.press('Control+Shift+z');
-  await openSets(b);
-  await expect(savedRows(b)).toHaveCount(3);
+  await openSetup(b);
+  await expect(savedRows(b)).toHaveCount(2);
 
   await a.reload();
-  await openSets(a);
-  await expect(savedRows(a)).toHaveCount(3);
-  await a.getByRole('menuitem', { name: /^CMYKW starter set/ }).click();
-  await expect(a.getByTestId('set-cal-count')).toHaveText('5 of 5 calibrated');
+  await openSetup(a);
+  await expect(savedRows(a)).toHaveCount(2);
+  await setRow(a, 'Starter set').click();
+  await expect(a.getByTestId('setup-status')).toContainText('Calibrated');
 });

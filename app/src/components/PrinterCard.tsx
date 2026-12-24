@@ -10,7 +10,7 @@ import * as Sets from '../lib/sets';
 
 const OTHER = '__other';
 
-/** Printer card: pick a Bambu model (default P3C) or use your own project as the printer. */
+/** Pick a Bambu model (default P3C) or use your own project as the printer. */
 export function PrinterCard() {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   const printer = Sets.activePrinter();
@@ -59,8 +59,7 @@ export function PrinterCard() {
 
   const [w, d] = model ? usableSize(model) : [0, 0];
   return (
-    <section className="panel printercard" aria-label="Printer">
-      <h2>Printer</h2>
+    <div className="printercard">
       <label className="field">
         Printer model
         <select
@@ -101,9 +100,11 @@ export function PrinterCard() {
                 : `${model.nozzleDiameters[0]} mm`}
             </dd>
           </dl>
-          <p className="note" data-testid="switch-note">
-            {switchNote(model)}
-          </p>
+          {model.architecture !== 'tool-changer' && (
+            <p className="note" data-testid="switch-note">
+              {switchNote(model)}
+            </p>
+          )}
         </>
       )}
       {printer.template && !upload && (
@@ -144,6 +145,6 @@ export function PrinterCard() {
           {msg}
         </p>
       )}
-    </section>
+    </div>
   );
 }

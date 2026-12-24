@@ -5,12 +5,14 @@ import * as Sets from '../lib/sets';
 import {
   USER_STATE_FILE,
   applyImport,
-  describeConflicts,
   exportUserStateText,
   planImport,
   readUserStateFile,
   type ImportPlan,
 } from '../lib/userState/file';
+import { conflictRows, type ConflictRow } from '../lib/userState/conflicts';
+import { markSaved } from '../lib/userState/fileStatus';
+import { LoadChoice } from './LoadChoice';
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -19,8 +21,8 @@ const setupLoaded = (r: { printers: number; sets: number }) =>
   `Loaded ${plural(r.printers, 'printer', 'printers')} and ${plural(r.sets, 'filament set', 'filament sets')}.`;
 
 type Pending =
-  | { kind: 'state'; name: string; plan: ImportPlan }
-  | { kind: 'setup'; name: string; text: string; conflicts: string[] };
+  | { kind: 'state'; name: string; plan: ImportPlan; rows: ConflictRow[] }
+  | { kind: 'setup'; name: string; text: string; rows: ConflictRow[] };
 
 /**
  * Save and load "my setup": the one file that holds the printers, filament sets, calibrations and corrections of this
@@ -43,11 +45,9 @@ export function useMySetup(
 
   const save = async () => {
     try {
-      const r = await saveFile(
-        USER_STATE_FILE,
-        await exportUserStateText(),
-        'application/json',
-      );
+      const text = await exportUserStateText();
+      const r = await saveFile(USER_STATE_FILE, text, 'application/json');
+      markSaved(readUserStateFile(text));
       onMessage(r.note ?? 'Setup saved', { sticky: !!r.note });
     } catch (e) {
       const er = e as { code?: string; message?: string };
@@ -76,7 +76,17 @@ export function useMySetup(
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);
         if (conflicts.length)
-          setPending({ kind: 'setup', name: f.name, text, conflicts });
+          setPending({
+            kind: 'setup',
+            name: f.name,
+            text,
+            rows: conflicts.map((name) => ({
+              id: name,
+              title: name,
+              mine: { name },
+              file: { name },
+            })),
+          });
         else {
           const r = Sets.importSetup(text);
           onMessage(setupLoaded(r));
@@ -84,7 +94,12 @@ export function useMySetup(
       } else {
         const plan = await planImport(readUserStateFile(text));
         if (plan.conflicts.length)
-          setPending({ kind: 'state', name: f.name, plan });
+          setPending({
+            kind: 'state',
+            name: f.name,
+            plan,
+            rows: await conflictRows(plan),
+          });
         else onMessage(await applyImport(plan, false));
       }
     } catch (e) {
@@ -107,10 +122,6 @@ export function useMySetup(
     }
   };
 
-  const names =
-    pending?.kind === 'state'
-      ? describeConflicts(pending.plan.conflicts)
-      : pending?.conflicts.join(', ');
   return {
     save,
     choose: () => fileIn.current?.click(),
@@ -130,28 +141,12 @@ export function useMySetup(
       />
     ),
     prompt: pending && (
-      <div
-        className="message prompt"
-        role="alertdialog"
-        aria-label="Load my setup"
-        data-testid="mysetup-prompt"
-      >
-        <p>
-          The file has different versions of things already on this device:{' '}
-          {names}. Keep the ones on this device, or use the file&apos;s?
-        </p>
-        <div className="actions wrap">
-          <button className="ui-btn" onClick={() => void finish(false)}>
-            Keep mine
-          </button>
-          <button className="ui-btn" onClick={() => void finish(true)}>
-            Use the file&apos;s
-          </button>
-          <button className="ui-btn" onClick={() => setPending(null)}>
-            Cancel
-          </button>
-        </div>
-      </div>
+      <LoadChoice
+        rows={pending.rows}
+        onKeep={() => void finish(false)}
+        onUseFile={() => void finish(true)}
+        onCancel={() => setPending(null)}
+      />
     ),
   };
 }

@@ -29,6 +29,8 @@ export const KEYS = {
   viewerLight: 'p3c.viewerLight',
   /** the unified user state: filaments, printers, loadouts, calibrations (userState/, global) */
   userState: 'p3c-recolor.user-state.v1',
+  /** when the setup file was last saved and what it held (userState/fileStatus.ts, device-local) */
+  savedFile: 'p3c-recolor.setup-file.v1',
   /** whether the first-time guide is still to be shown: `open` or `done` (userState/firstVisit.ts, device-local) */
   guide: 'p3c-recolor.guide.v1',
 } as const;

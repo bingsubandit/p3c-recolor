@@ -509,134 +509,11 @@ aside.left > .panel {
 .printercard .facts dd {
   margin: 0;
 }
-.listhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.listhead h2 {
-  margin: 0;
-}
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.stepper output {
-  min-width: 18px;
-  text-align: center;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.stepper button {
-  width: 28px;
-  padding: 3px 0;
-  line-height: 1.1;
-}
-.stepper button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.setline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-.setline .setname {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.setmenu {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 8px;
-  margin-top: 6px;
-  background: var(--surface-2);
-}
-.setmenu h4 {
-  margin: 4px 0;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-3);
-}
-.setmenu ul {
-  list-style: none;
-  margin: 0 0 6px;
-  padding: 0;
-}
-.setmenu li {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.setmenu li {
-  flex-wrap: wrap;
-}
-.setmenu li.savedset,
-.setmenu li.startset {
-  margin-bottom: 4px;
-}
-.setmenu li button:first-child {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-.setmenu .setstatus {
-  flex-basis: 100%;
-  order: 1;
-  padding: 0 8px 4px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.setmenu .confirmset,
-.setmenu .renameset {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  order: 2;
-  font-size: 13px;
-}
-.setmenu .renameset input {
-  flex: 1 1 8em;
-  min-width: 0;
-}
-.setmenu button.on {
-  background: var(--accent-soft);
-}
 .note.warn {
   color: var(--warn);
   background: var(--warn-soft);
   border-radius: 6px;
   padding: 6px 8px;
-}
-ol.slots {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-button.slot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  background: var(--surface);
-  color: inherit;
-  border: 1px solid var(--border);
-  padding: 6px 8px;
-}
-button.slot:hover {
-  background: var(--surface-2);
-  filter: none;
 }
 .slotno {
   width: 14px;
@@ -855,16 +732,6 @@ button.linkbtn {
     padding-bottom: 14px;
   }
 }
-details.setupadv {
-  margin-top: 10px;
-}
-details.setupadv > summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-
 /* dialogs sit above the top bar, the phone dock and the messages */
 .overlay {
   z-index: 50;

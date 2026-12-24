@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup } from './helpers';
+import { newSet, openSetup, setRow, spools } from './helpers';
 
 /** Save the setup file from Setup's footer. */
 async function saveSetup(page: Page) {
@@ -12,8 +12,7 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   await page.goto('/');
   // a set of my own: the CMY starting point, which makes a copy that is mine
   await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await page.getByRole('menuitem', { name: /^CMY \(3\)/ }).click();
+  await newSet(page, 'CMY');
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
@@ -43,7 +42,7 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   await page.goto('about:blank');
   await page.goto('/');
   await openSetup(page);
-  await expect(page.getByTestId('filament-count')).toHaveText('5');
+  await expect(spools(page)).toHaveCount(5);
   await page.getByRole('button', { name: 'Close setup' }).click();
 
   // load: nothing here differs, so there is no question and the set is back
@@ -58,8 +57,5 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   ).toBeVisible();
   await expect(page.getByTestId('mysetup-prompt')).toHaveCount(0);
   await openSetup(page);
-  await page.getByRole('button', { name: 'Sets…' }).click();
-  await expect(
-    page.getByRole('menuitem', { name: /^CMY \(3\)/ }).first(),
-  ).toBeVisible();
+  await expect(setRow(page, 'CMY')).toBeVisible();
 });

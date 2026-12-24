@@ -327,6 +327,7 @@ describe('calibration state per filament', () => {
     const status = setupStatus({
       setName: 'Starter set',
       cal: CAL,
+      keys: CAL.map((c) => c.name),
       notSaved: false,
       updating: null,
       notInUse: false,

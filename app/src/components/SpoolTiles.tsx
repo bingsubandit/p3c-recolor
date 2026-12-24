@@ -1,0 +1,140 @@
+import { useState, useSyncExternalStore } from 'react';
+import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
+import type { SetFilament } from '../lib/filaments';
+import { findPrinterModel } from '../lib/printers/catalogue';
+import {
+  MAX_PHYSICAL_FILAMENTS,
+  aboveShippedNote,
+  maxFilaments,
+} from '../lib/printers/slots';
+import * as Sets from '../lib/sets';
+import type { Ring } from '../lib/setupStatus';
+import { shortDate } from '../lib/userState/fileStatus';
+import { FilamentPicker } from './FilamentPicker';
+import { Icon } from './Icon';
+import { Spool } from './Spool';
+import { StatusSymbol } from './StatusSymbol';
+
+/**
+ * The spools of the active set in head order. A spool opens the picker, where it is changed or removed; the last
+ * tile adds one.
+ */
+export function SpoolTiles({ rings }: { rings: readonly Ring[] }) {
+  useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  const printer = Sets.activePrinter();
+  const set = Sets.activeSet();
+  const [open, setOpen] = useState<number | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const status = Sets.shownStatus(set);
+  const n = set.filaments.length;
+  const model = printer.template
+    ? undefined
+    : findPrinterModel(printer.modelId ?? 'bambu-p3c');
+  const max = model ? maxFilaments(model) : MAX_PHYSICAL_FILAMENTS;
+  const note = model ? aboveShippedNote(model, n) : null;
+
+  const fail = (e: unknown) => setMsg(String((e as Error).message ?? e));
+  const add = () => {
+    setMsg(null);
+    Sets.setFilamentCount(n + 1).then(() => setOpen(n), fail);
+  };
+  const apply = (i: number, f: SetFilament) => {
+    setOpen(null);
+    Sets.editActiveSet((fs) => fs.map((x, k) => (k === i ? f : x))).catch(fail);
+  };
+  const remove = (i: number) => {
+    setOpen(null);
+    Sets.setupStep('Remove filament', () =>
+      Sets.editActiveSet((fs) => fs.filter((_, k) => k !== i)),
+    ).catch(fail);
+  };
+
+  return (
+    <section aria-label="Filaments">
+      <ol className="tiles">
+        {set.filaments.map((f, i) => {
+          const ring = rings[i] ?? 'dashed';
+          const state = ring === 'solid' ? 'calibrated' : 'estimate';
+          const fitted = status[i]?.fittedAt;
+          const when = !fitted
+            ? ''
+            : fitted === 'built-in'
+              ? ' (shipped fit)'
+              : ` ${shortDate(fitted)}`;
+          const td =
+            f.td !== undefined && tdSourceLabel(f.tdSource)
+              ? `${tdText(f.td, f.tdAtLeast)} · ${tdSourceLabel(f.tdSource)}`
+              : null;
+          return (
+            <li key={i} data-testid="spool">
+              <button
+                type="button"
+                className="tile"
+                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}. Change filament`}
+                data-tip={[
+                  state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
+                  f.material,
+                  td,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onClick={() => setOpen(i)}
+              >
+                <Spool hex={f.hex} ring={ring} size={56} />
+                <b>{f.name}</b>
+                <small>{f.brand || f.material || ' '}</small>
+              </button>
+              {td && (
+                <span className="vh" data-testid={`slot-td-${i + 1}`}>
+                  {td}
+                </span>
+              )}
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            className="tile add"
+            aria-label="Add filament"
+            disabled={n >= max}
+            onClick={add}
+          >
+            <span className="plus">
+              <Icon name="plus" size={20} />
+            </span>
+            <b>Add</b>
+          </button>
+        </li>
+      </ol>
+      {n === 1 && <p className="ppnote">Add a second spool to mix.</p>}
+      {note && (
+        <p className="ppnote" role="note" data-testid="above-shipped">
+          <StatusSymbol kind="warn" tone="warn" />
+          <span>{note}</span>
+        </p>
+      )}
+      {Sets.setupProblems().map((p) => (
+        <p className="ppnote" key={p} role="alert">
+          <StatusSymbol kind="stop" tone="bad" />
+          <span>{p}</span>
+        </p>
+      ))}
+      {msg && (
+        <p className="ppnote" role="status">
+          {msg}
+        </p>
+      )}
+      {open !== null && set.filaments[open] && (
+        <FilamentPicker
+          slot={open + 1}
+          current={set.filaments[open]}
+          canRemove={n > 1}
+          onApply={(f) => apply(open, f)}
+          onRemove={() => remove(open)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </section>
+  );
+}
