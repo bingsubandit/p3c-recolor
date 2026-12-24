@@ -63,37 +63,6 @@ export const shippedFilaments = (m: PrinterModel): number | null =>
 export const physicalSlotsFor = (m: PrinterModel, n: number): number =>
   Math.max(n, shippedFilaments(m) ?? 0, 1);
 
-/** What changing filament costs on this printer, no jargon. */
-export function switchNote(m: PrinterModel): string {
-  switch (m.architecture) {
-    case 'tool-changer':
-      return 'Every filament has its own print head, so changing colour is quick and wastes almost no filament.';
-    case 'nozzle-rack':
-      return 'Nozzles wait hot in a rack, so changing colour is quicker than purging a single nozzle, but each change still takes time.';
-    case 'dual-nozzle':
-      return 'Two filaments are ready at once. Using more colours means swapping filament in one of the two nozzles, which costs time and filament.';
-    default:
-      return 'One nozzle prints every colour. Each colour change purges the nozzle, which costs print time and filament, so fewer layer-by-layer colour changes print faster.';
-  }
-}
-
-/** A note when the count goes above what the printer ships with (or one swap unit); null otherwise. */
-export function aboveShippedNote(m: PrinterModel, n: number): string | null {
-  const shipped = shippedFilaments(m);
-  if (shipped !== null) {
-    return n > shipped
-      ? `The ${m.name.replace(/^Bambu Lab /, '')} comes with ${shipped} print heads. More than ${shipped} filaments only works if you have fitted extra heads.`
-      : null;
-  }
-  if (!holdsToolsInMachine(m) && m.swapSlots?.length) {
-    const unit = m.swapSlots[0].slotsPerUnit;
-    return n > unit
-      ? `More than ${unit} filaments needs more than one filament unit (AMS) connected.`
-      : null;
-  }
-  return null;
-}
-
 /** Profile for a catalogue model with `n` filaments; the unchanged P3C is the built-in profile. */
 export function profileForModel(
   m: PrinterModel,

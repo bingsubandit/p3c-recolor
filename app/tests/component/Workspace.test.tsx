@@ -228,7 +228,9 @@ describe('palette rows and calibration state', () => {
       }),
     ]);
     expect(container.querySelector('.meter')).toBeNull();
-    expect(screen.getByText('see-through')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'see-through' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -375,11 +377,11 @@ describe('PrintSummary', () => {
     { head: 3, name: 'Yellow', hex: '#f4ee2a', grams: 9, share: 0.45 },
     { head: 4, name: 'Black', hex: '#000000', grams: 1, share: 0.05 },
   ];
-  it('shows time and weight as ranges with ≈, layers, switches, filament use with grams and per-layer bars', () => {
+  it('shows time and weight as one value with ≈, layers, switches, filament use with grams and per-layer bars', () => {
     render(<PrintSummary estimate={estimate} rows={rows} layerHeight={0.2} />);
     const sum = screen.getByTestId('print-summary');
-    expect(screen.getByTestId('estimate-time')).toHaveTextContent('≈ 2–4 h');
-    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 16–24 g');
+    expect(screen.getByTestId('estimate-time')).toHaveTextContent('≈ 3 h');
+    expect(screen.getByTestId('estimate-grams')).toHaveTextContent('≈ 20 g');
     expect(screen.getByTestId('estimate-grams')).toHaveTextContent('3 spools');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('5');
     expect(screen.getByTestId('estimate-layers')).toHaveTextContent('0.20 mm');
@@ -439,7 +441,7 @@ describe('Inspector', () => {
   it('has the three sections; the first two are open, After printing is folded until asked', async () => {
     const user = userEvent.setup();
     inspector(row());
-    const t = screen.getByRole('button', { name: /Target colour/ });
+    const t = screen.getByRole('button', { name: /Colour to match/ });
     const h = screen.getByRole('button', { name: /How it's printed/ });
     const a = screen.getByRole('button', { name: /^After printing/ });
     expect([t, h, a].map((b) => b.getAttribute('aria-expanded'))).toEqual([
@@ -447,12 +449,12 @@ describe('Inspector', () => {
       'true',
       'false',
     ]);
-    expect(screen.getByLabelText('Target colour hex')).toBeInTheDocument();
+    expect(screen.getByLabelText('Colour to match, hex')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lighter' })).toBeNull();
     await user.click(a);
     expect(screen.getByRole('button', { name: 'Lighter' })).toBeInTheDocument();
     await user.click(t);
-    expect(screen.queryByLabelText('Target colour hex')).toBeNull();
+    expect(screen.queryByLabelText('Colour to match, hex')).toBeNull();
     expect(
       screen.getByRole('slider', { name: 'Mix Cyan' }),
     ).toBeInTheDocument();
@@ -484,17 +486,12 @@ describe('Inspector', () => {
     expect(onLock).toHaveBeenCalledWith(1);
   });
 
-  it('shows the Mix kept banner only for a locked colour', () => {
+  it('shows the mix kept mark only for a locked colour', () => {
     const { unmount } = inspector(row());
-    expect(
-      screen.queryByText('Mix kept. Click the lock for automatic.'),
-    ).toBeNull();
+    expect(screen.queryByText('mix kept')).toBeNull();
     unmount();
     inspector(row({ locked: true }));
-    expect(document.querySelector('.lockbanner')!).toHaveAttribute(
-      'role',
-      'status',
-    );
+    expect(screen.getByText('mix kept')).toBeInTheDocument();
   });
 
   it('an uncalibrated filament in the mix is marked in the header, in the meter tooltip and on the options that use it', () => {

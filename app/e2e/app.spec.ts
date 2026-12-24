@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup, pickMenu, setupState, newSet, setOption } from './helpers';
+import { openSetup, pickMenu, setupState, newSet } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -134,9 +134,7 @@ test('painted cube: colours listed, options work, export is a valid 3mf', async 
       .first()
       .getByRole('button', { name: 'Keep this mix' }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await expect(
-    page.getByText('Mix kept. Click the lock for automatic.'),
-  ).toBeVisible();
+  await expect(page.getByText('mix kept')).toBeVisible();
   const mix: string[] = [];
   const slots: number[] = [];
   let total = 0;
@@ -260,7 +258,7 @@ for (const [kind, files] of Object.entries(TEXTURED)) {
     await expect
       .poll(() => page.locator('.palette .row').count())
       .toBeGreaterThanOrEqual(3);
-    await expect(page.getByText(/painted facets/)).toBeVisible();
+    await expect(page.getByText('Textured model')).toBeVisible();
     const { zip } = await exportAndUnzip(page);
     expect(zip.file('3D/3dmodel.model')).toBeTruthy();
     expect(zip.file('Metadata/project_settings.config')).toBeTruthy();
@@ -325,10 +323,6 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   await expect(
     page.getByRole('button', { name: /^Slot 3: Yellow/ }),
   ).toBeVisible();
-  await setOption(page, 'Colour table');
-  await expect(page.getByTestId('table-status')).toContainText(
-    /instant estimate/,
-  );
   await upload(page, ['painted_cube.3mf']);
   await expect(page.getByRole('heading', { name: 'Palette' })).toBeVisible();
   await expect(page.locator('.palette .row')).toHaveCount(3);
@@ -355,17 +349,17 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   expect(errs).toEqual([]);
 });
 
-test('the switch slider re-solves by itself, without Re-optimise all', async ({ page }) => {
+test('the switch slider re-solves by itself, without Choose all mixes again', async ({ page }) => {
   await page.goto('/');
   await upload(page, TEXTURED.glb);
   await expect(page.locator('.palette .row')).toHaveCount(4, {
     timeout: 30_000,
   });
   await page.getByRole('button', { name: 'Palette settings' }).click();
-  const cost = page.locator('.note.cost b');
+  const cost = page.getByTestId('error-curve').locator('figcaption b');
   await expect(cost).toBeVisible();
   const before = await cost.textContent();
   await page.getByLabel(/Simpler mixes or closer colour/).fill('0');
-  // never pressing "Re-optimise all": the summary follows the slider
+  // never pressing "Choose all mixes again": the summary follows the slider
   await expect(cost).not.toHaveText(before!, { timeout: 15_000 });
 });

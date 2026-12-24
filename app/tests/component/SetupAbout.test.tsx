@@ -62,31 +62,15 @@ describe('Setup: black-mix note', () => {
 describe('Setup: about this status', () => {
   const estimateDetail =
     'The preview is guessed from each filament’s published colour and transparency (TD). It is a good first look.';
-  it('names both routes once and how to calibrate when estimated', () => {
+  it('says what the estimate rests on once, and offers Calibrate', () => {
     const est: Trust = { ...trust, detail: estimateDetail };
     open(est);
     const pop =
       screen
         .getByRole('dialog', { name: 'Setup' })
         .querySelector('.about')?.textContent ?? '';
-    const t = screen.getByTestId('trust-routes').textContent ?? '';
-    expect(t).toMatch(/^Calibrated:/);
-    expect(t).toContain('press Calibrate');
-    expect(pop).toContain('published colour');
     expect(pop.split('published colour')).toHaveLength(2);
-    expect(pop).toContain('Calibrated:');
     expect(pop).not.toMatch(/role/i);
-  });
-  it('names the estimate route beside the calibrated detail', () => {
-    const cal: Trust = {
-      ...trust,
-      kind: 'calibrated',
-      label: 'Calibrated',
-      detail: 'Every filament has optics measured from a photo.',
-    };
-    open(cal);
-    const t = screen.getByTestId('trust-routes').textContent ?? '';
-    expect(t).toMatch(/^Estimate:/);
-    expect(t).not.toContain('Calibrated:');
+    expect(screen.getByTestId('setup-calibrate')).toBeTruthy();
   });
 });

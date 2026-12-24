@@ -5,7 +5,6 @@ import {
   usableSize,
 } from '../lib/printers/catalogue';
 import { P3C_ID, parseTemplate3mf, profileFromTemplate } from '../lib/printers';
-import { switchNote } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import { Button, Field, FileButton, SelectField } from '../ui';
 
@@ -100,23 +99,12 @@ export function PrinterCard() {
                 : `${model.nozzleDiameters[0]} mm`}
             </dd>
           </dl>
-          {model.architecture !== 'tool-changer' && (
-            <p className="note" data-testid="switch-note">
-              {switchNote(model)}
-            </p>
-          )}
         </>
       )}
       {printer.template && !upload && (
         <>
           {printer.info && (
-            <p className="note">
-              Your project: {printer.info.printerName}
-              {printer.info.inherits
-                ? ` (from ${printer.info.inherits})`
-                : ''}, {printer.info.application}, {printer.info.filamentCount}{' '}
-              filaments in the project. Its settings are used for the export.
-            </p>
+            <p className="note">Your project: {printer.info.printerName}</p>
           )}
           <Button
             size="sm"

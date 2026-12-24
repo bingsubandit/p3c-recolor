@@ -410,8 +410,8 @@ export const FIT: EstimateConstants = {
 
 /**
  * Error of the estimates against the Studio CLI, leave-one-model-out over the 16 slices (median, 90th percentile,
- * worst): time 6.6, 17, 26 %; grams 2.1, 16, 17 %. The 90th percentile, rounded up to 5 %, is the half-width of the
- * range the app shows, so most slices fall inside it.
+ * worst): time 6.6, 17, 26 %; grams 2.1, 16, 17 %. The 90th percentile, rounded up to 5 %, is what a figure typed
+ * from Studio may differ by before the app calls it unusual. The app shows one value (docs/print-estimates.md).
  */
 export const ESTIMATE_ERROR = { time: 0.2, grams: 0.2 } as const;
 

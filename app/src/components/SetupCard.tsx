@@ -1,5 +1,5 @@
 import { useCardEstimate } from '../hooks/useCardEstimate';
-import { gramsRangeText, timeRangeText } from '../lib/printSummary';
+import { totalGramsText, timeText } from '../lib/printSummary';
 import type { SetupStatus } from '../lib/setupStatus';
 import { Button, Chip, Icon, Panel, StatusSymbol } from '../ui';
 
@@ -41,10 +41,10 @@ export function SetupCard({
         <p className="ui-field-hint cost" data-testid="card-cost">
           Calibration card
           <span>
-            <Icon name="clock" /> {timeRangeText(card.seconds)}
+            <Icon name="clock" /> {timeText(card.seconds)}
           </span>
           <span>
-            <Icon name="weight" /> {gramsRangeText(card.grams)}
+            <Icon name="weight" /> {totalGramsText(card.grams)}
           </span>
         </p>
       )}

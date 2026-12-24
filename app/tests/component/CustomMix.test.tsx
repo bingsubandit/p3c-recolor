@@ -84,7 +84,7 @@ function Harness({ onState }: { onState?: (s: PaletteState) => void }) {
           }))
         }
       >
-        Re-optimise all
+        Choose all mixes again
       </button>
     </>
   );
@@ -146,11 +146,9 @@ describe('custom mix editor', () => {
     expect(lock()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(slider('White'), { target: { value: '60' } });
     expect(lock()).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getByText('Mix kept. Click the lock for automatic.'),
-    ).toBeTruthy();
+    expect(screen.getByText('mix kept')).toBeTruthy();
     const before = slider('White').value;
-    await userEvent.click(screen.getByText('Re-optimise all'));
+    await userEvent.click(screen.getByText('Choose all mixes again'));
     expect(slider('White').value).toBe(before);
     expect(lock()).toHaveAttribute('aria-pressed', 'true');
   });

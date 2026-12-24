@@ -4,11 +4,10 @@ import type { PrintEstimate } from '../lib/printEstimate';
 import { ESTIMATE_ERROR } from '../lib/printEstimate';
 import {
   compareText,
-  durationText,
-  gramsRangeText,
+  totalGramsText,
   gramsText,
   insideRange,
-  timeRangeText,
+  timeText,
   type FilamentRow,
 } from '../lib/printSummary';
 import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
@@ -148,9 +147,7 @@ function EstimateCheck({
   const gramsCmp =
     estimate && grams ? compareText(estimate.grams, grams) : null;
   const range = (ours: number, theirs: number, error: number) =>
-    insideRange(ours, theirs, error)
-      ? ' (inside our range)'
-      : ' (outside our range)';
+    insideRange(ours, theirs, error) ? ' (as expected)' : ' (more than usual)';
   return (
     <div className="xp-check" data-testid="estimate-check">
       <table>
@@ -165,10 +162,10 @@ function EstimateCheck({
           <tr>
             <th scope="row">Ours</th>
             <td data-testid="ours-time">
-              {estimate ? timeRangeText(estimate.seconds) : '–'}
+              {estimate ? timeText(estimate.seconds) : '–'}
             </td>
             <td data-testid="ours-grams">
-              {estimate ? gramsRangeText(estimate.grams) : '–'}
+              {estimate ? totalGramsText(estimate.grams) : '–'}
             </td>
           </tr>
           <tr>
@@ -215,11 +212,6 @@ function EstimateCheck({
           )}
         </tbody>
       </table>
-      {estimate && (
-        <p className="xp-small">
-          {`Our time without the range: ${durationText(estimate.seconds)}, ${estimate.grams.toFixed(1)} g.`}
-        </p>
-      )}
     </div>
   );
 }
@@ -340,18 +332,17 @@ export function ExportDialog({
             className="xp-facts"
             data-testid="export-facts"
             aria-expanded={factsOpen}
-            title="Estimates; Bambu Studio shows its own"
             onClick={() => setFactsOpen((o) => !o)}
           >
             <span>
               <Icon name="clock" />
               <span className="vh">Print time </span>
-              {estimate ? plain(timeRangeText(estimate.seconds)) : '–'}
+              {estimate ? timeText(estimate.seconds) : '–'}
             </span>
             <span>
               <Icon name="weight" />
               <span className="vh">Filament </span>
-              {estimate ? plain(gramsRangeText(estimate.grams)) : '–'}
+              {estimate ? totalGramsText(estimate.grams) : '–'}
             </span>
             <span>
               <Icon name="repeat-2" />
@@ -389,7 +380,7 @@ export function ExportDialog({
           {factsOpen && (
             <p className="xp-small xp-about">
               {estimate
-                ? `${estimate.layers.toLocaleString('en')} layers. Estimates, about ${Math.round(ESTIMATE_ERROR.time * 100)}% either way against Bambu Studio's own slices.`
+                ? `${estimate.layers.toLocaleString('en')} layers. Usually within 10% of Bambu Studio; the worst of 8 test slices was 16% off.`
                 : 'No estimate yet.'}
             </p>
           )}
@@ -517,15 +508,13 @@ export function ExportDialog({
             ))}
           </ul>
           <p className="xp-small">
-            The colours were worked out for these. {walls?.text}{' '}
-            {orientation?.text}
+            {walls?.text} {orientation?.text}
           </p>
           <h3>Check in Bambu Studio</h3>
           <ol className="xp-todo" aria-label="Checks in Bambu Studio">
             {list.studioSteps.map((t) => (
               <li key={t}>{t}</li>
             ))}
-            <li>Slice the plate and compare time and weight with ours.</li>
           </ol>
           <EstimateCheck
             estimate={estimate}

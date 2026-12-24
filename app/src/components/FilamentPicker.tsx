@@ -455,7 +455,7 @@ export function FilamentPicker({
             </div>
             <Field
               label="TD in mm (optional)"
-              hint="On some spool labels, or measured with a TD-1. Empty: estimated."
+              hint="On some spool labels. Empty: estimated."
             >
               <TextField
                 type="number"
@@ -474,7 +474,7 @@ export function FilamentPicker({
               hint={
                 form.see === 'opaque'
                   ? undefined
-                  : 'Saved with the filament. The preview does not use it yet; it follows the colour and TD.'
+                  : 'The preview does not use this yet.'
               }
             >
               <SelectField

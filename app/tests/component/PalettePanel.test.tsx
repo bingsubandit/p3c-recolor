@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { type Row } from '../../src/components/PalettePanel';
+import { PICK_IDLE_MS } from '../../src/components/RowEditor';
 import { Workspace as PalettePanel } from './workspace';
 import * as C from '../../src/lib/corrections';
 import { DEFAULT_PARAMS, recipeKey } from '../../src/lib/optimizer';
@@ -77,14 +78,14 @@ describe('PalettePanel', () => {
       expect.stringContaining('ΔE00 7.5'),
     );
     expect(
-      screen.getByRole('button', { name: '1 colour is far from the target' }),
+      screen.getByRole('button', { name: '1 colour cannot be matched well' }),
     ).toBeInTheDocument();
     // a row is the same fixed block whatever it holds: no editor, no options, no slider
     expect(container.querySelector('.inspector')).toBeNull();
     expect(container.querySelector('ul.alts')).toBeNull();
     expect(screen.queryByRole('slider')).toBeNull();
     expect(
-      screen.getAllByRole('img', { name: /^Target colour #/ }),
+      screen.getAllByRole('img', { name: /^Colour to match #/ }),
     ).toHaveLength(3);
     expect(screen.getAllByRole('img', { name: /^Will print #/ })).toHaveLength(
       3,
@@ -95,7 +96,7 @@ describe('PalettePanel', () => {
     setup([row({ id: 1, mapped: 6.4 }), row({ id: 2, members: [2] })]);
     const marks = screen.getAllByTestId('mapped-mark');
     expect(marks).toHaveLength(1);
-    expect(marks[0]).toHaveAccessibleName(/Outside what this set can print/);
+    expect(marks[0]).toHaveAccessibleName(/Your filaments cannot print this/);
     expect(marks[0]).toHaveAccessibleName(/6\.4/);
   });
 
@@ -137,11 +138,11 @@ describe('PalettePanel', () => {
     const user = userEvent.setup();
     const { h, container } = setup([row()]);
     await user.click(container.querySelector('.rowhead')!);
-    fireEvent.change(screen.getByLabelText('Target colour picker'), {
+    fireEvent.change(screen.getByLabelText('Colour to match'), {
       target: { value: '#ff8800' },
     });
     expect(h.onTarget).toHaveBeenLastCalledWith(1, '#FF8800');
-    const hex = screen.getByLabelText('Target colour hex');
+    const hex = screen.getByLabelText('Colour to match, hex');
     await user.clear(hex);
     await user.type(hex, 'zz12{Enter}');
     expect(hex).toHaveAttribute('aria-invalid', 'true');
@@ -254,9 +255,7 @@ describe('PalettePanel', () => {
     expect(container.querySelector('.badge.corr')).toBeNull();
     await userEvent.setup().click(container.querySelector('.rowhead')!);
     const head = container.querySelector('.inshead') as HTMLElement;
-    expect(
-      within(head).getByText('print correction applied'),
-    ).toBeInTheDocument();
+    expect(within(head).getByText('matched to your print')).toBeInTheDocument();
     expect(within(head).queryByText('corrected')).toBeNull();
   });
 
@@ -339,8 +338,7 @@ describe('PalettePanel', () => {
       { onTransparency, active: 1 },
     );
     expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
-    expect(screen.getByText(/Pick Clear or Tinted/)).toBeInTheDocument();
-    expect(screen.queryByText(/Preview only for now/)).toBeNull();
+    expect(screen.getByLabelText('See-through')).toHaveValue('opaque');
     expect(screen.getByText('solid part')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
     expect(onTransparency).toHaveBeenCalledWith(
@@ -387,9 +385,7 @@ describe('PalettePanel', () => {
       ],
       { onTransparency: vi.fn(), active: 1 },
     );
-    expect(screen.getByText(/Estimate, not calibrated/)).toHaveTextContent(
-      '12.3 mm (measured on the model)',
-    );
+    expect(screen.getByText(/Estimate, not calibrated/)).toBeInTheDocument();
     expect(
       screen.getByLabelText('See-through thickness in mm'),
     ).toHaveAttribute('placeholder', 'auto (12.3)');
@@ -500,7 +496,7 @@ describe('PalettePanel', () => {
     expect(ids()).toEqual(['3', '2', '1']);
     // the far filter lists only the colours the set cannot reach, and toggles back
     const far = screen.getByRole('button', {
-      name: '1 colour is far from the target',
+      name: '1 colour cannot be matched well',
     });
     expect(far).toHaveAttribute('aria-pressed', 'false');
     await user.click(far);
@@ -649,7 +645,7 @@ describe('colour pickers: a pick must stay picked', () => {
       />,
     );
     fireEvent.click(container.querySelector('.rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
+    const el = screen.getByLabelText<HTMLInputElement>('Colour to match');
     dragPicker(el, ['#0010f0'], false);
     // the parent re-derives the row's target as a mean of its members
     rerender(
@@ -690,7 +686,7 @@ describe('colour pickers: a pick must stay picked', () => {
       );
     expect(order()).toEqual(['2', '1']);
     fireEvent.click(container.querySelector('.row[data-layer="2"] .rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
+    const el = screen.getByLabelText<HTMLInputElement>('Colour to match');
     dragPicker(el, ['#101010'], false);
     rerender(<PalettePanel rows={mk(9)} {...props} />);
     expect(order()).toEqual(['2', '1']);
@@ -698,7 +694,7 @@ describe('colour pickers: a pick must stay picked', () => {
     expect(order()).toEqual(['1', '2']);
   });
 
-  it('target picker: every input event and the change reach onTarget; the swatch follows the row', () => {
+  it('target picker: a drag sends nothing until it rests or ends, then the newest colour; the swatches follow', () => {
     const seen: string[] = [];
     // a parent that keeps the target in state, like App
     function Host() {
@@ -721,19 +717,33 @@ describe('colour pickers: a pick must stay picked', () => {
     }
     const { container } = render(<Host />);
     fireEvent.click(container.querySelector('.rowhead')!);
-    const el = screen.getByLabelText<HTMLInputElement>('Target colour picker');
-    dragPicker(el);
-    // the closing `change` may repeat the last value (harmless: the same target)
-    expect([...new Set(seen)]).toEqual([
-      '#101010',
-      '#406080',
-      '#8040C0',
-      '#12AB34',
-    ]);
+    const el = screen.getByLabelText<HTMLInputElement>('Colour to match');
+    const swatch = () =>
+      el.closest<HTMLElement>('.ui-swatch')!.style.background;
+    vi.useFakeTimers();
+    try {
+      // moving: only the picker's own swatch follows, nothing is solved
+      fireEvent.input(el, { target: { value: '#101010' } });
+      fireEvent.input(el, { target: { value: '#406080' } });
+      expect(seen).toEqual([]);
+      expect(swatch()).toBe('rgb(64, 96, 128)');
+      // the pointer rests: the newest colour is sent once
+      act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      expect(seen).toEqual(['#406080']);
+      // released: the last colour goes at once
+      fireEvent.input(el, { target: { value: '#8040c0' } });
+      fireEvent.input(el, { target: { value: '#12ab34' } });
+      act(() => void el.dispatchEvent(new Event('change')));
+      expect(seen).toEqual(['#406080', '#12AB34']);
+      act(() => vi.advanceTimersByTime(PICK_IDLE_MS));
+      expect(seen).toEqual(['#406080', '#12AB34']);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(el.value).toBe('#12ab34');
     // the row swatch, the inspector swatch and the picker's own swatch follow the row
     for (const sw of screen.getAllByRole('img', {
-      name: 'Target colour #12AB34',
+      name: 'Colour to match #12AB34',
     }))
       expect(sw.style.background).toBe('rgb(18, 171, 52)');
     expect(el.closest<HTMLElement>('.ui-swatch')!.style.background).toBe(

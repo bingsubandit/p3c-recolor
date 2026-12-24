@@ -119,13 +119,8 @@ function SwatchPhotos({
       {!recorded && (
         <div data-testid="swatch-unsaved">
           <p className="note">
-            The app does not know which swatch you printed. You may have
-            downloaded it earlier or on another device.
-          </p>
-          <p className="note">
-            It will read your photo as the mixes below, taken from your palette
-            as it is now. Check them against the legend you printed, or load
-            that legend or 3MF above.
+            Check this list against the legend of the swatch you printed, or
+            load its legend or 3MF above.
           </p>
           <table className="legend" aria-label="Mixes assumed on the swatch">
             <thead>
@@ -231,11 +226,7 @@ function SwatchPhotos({
         </table>
       )}
       <h4>3. Apply to the palette</h4>
-      <p className="note">
-        The app saves each colour as your print shows it, then picks new mixes
-        for the palette colours you have not locked. Your filament calibration
-        stays as it is.
-      </p>
+      <p className="note">Colours you have not kept get new mixes.</p>
       {blocked && (
         <div className="note bad" role="alert">
           <p>
@@ -401,11 +392,6 @@ export function SwatchCalibration({
                 <li>
                   Print it standing up, with the same filaments as your model
                   and at least 3 walls.
-                </li>
-                <li>Photograph each card below.</li>
-                <li>
-                  The app compares your print with its preview and can correct
-                  the preview. Even one measured mix helps.
                 </li>
               </ol>
               {swatch.dropped.length > 0 && (

@@ -15,7 +15,7 @@ export function RebakeBanner() {
         <button
           type="button"
           className="linkbtn"
-          onClick={() => Sets.cancelRebake()}
+          onClick={() => Sets.stopRebake()}
         >
           Stop
         </button>
