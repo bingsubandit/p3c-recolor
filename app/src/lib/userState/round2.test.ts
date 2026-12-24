@@ -86,7 +86,25 @@ const foreign: [string, () => void][] = [
       throw new Error('transient');
     },
   ],
+  // the same write by a tab of this version: it joins the tabs first, so it waits for a change under way
+  [
+    'locked write',
+    () => {
+      locked = navigator.locks.request(
+        'p3c-recolor.tab',
+        { mode: 'shared' },
+        () => foreign[0][1](),
+      );
+    },
+  ],
 ];
+let locked: Promise<unknown> | null = null;
+// A tab on the version before the tab lock writes without it. localStorage has no compare-and-swap, so at the one step
+// where that write lands between the last comparison of a record and its removal or replacement, it is lost.
+const UNLOCKED_LOSSES: Record<string, string[]> = {
+  clear: ['step 14 ok/none: NEWFIT'],
+  restore: ['step 15 ok/none: NEWFIT', 'step 25 ok/none: NEWFIT'],
+};
 describe.each(foreign)('one %s at any step', (kind, doIt) => {
   it.each(['clear', 'restore'])(
     '%s loses nothing',
@@ -107,6 +125,7 @@ describe.each(foreign)('one %s at any step', (kind, doIt) => {
         }
         n = 0;
         at = i;
+        locked = null;
         act = () => {
           act = null;
           doIt();
@@ -121,7 +140,8 @@ describe.each(foreign)('one %s at any step', (kind, doIt) => {
         const ran = act === null;
         if (!ran) steps = i;
         at = -1;
-        if (kind === 'write' && ran) need.push('NEWFIT');
+        await locked;
+        if (kind !== 'error' && ran) need.push('NEWFIT');
         C = await load();
         const rep = await C.recover();
         const have = await reach(C);
@@ -137,7 +157,7 @@ describe.each(foreign)('one %s at any step', (kind, doIt) => {
         bad.length,
         bad.slice(0, 40),
       );
-      expect(bad).toEqual([]);
+      expect(bad).toEqual(kind === 'write' ? UNLOCKED_LOSSES[op] : []);
     },
     120000,
   );
