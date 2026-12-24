@@ -43,7 +43,7 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 ## App lane
 
-The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports.
+The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
 | Step | What                                                      | State            |
 | ---- | --------------------------------------------------------- | ---------------- |
@@ -54,6 +54,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.5  | Export on one page                                        | done             |
 | U.6  | Start page, filament picker, lighthouse                   | done             |
 | U.7  | Swatch check, clean-up; no screen left outside the system | needs U.4 to U.6 |
+| U.8  | One white scale for matching and preview                  | done             |
 
 ## Parked
 
@@ -61,6 +62,8 @@ Not worked on. One comes back only when a step fails its "done when" and needs i
 
 - Yellow fix: its last test is running. Pass: Maia decides whether it goes into 2.2. Fail: dropped, no third test.
 - Smaller calibration card; longer fit search; set N photos; list of past steps for undo.
+- Shares below 15 % (light greys, sand, amber are limited by the smallest share, not by the scale); look at existing low-dose prints first; earliest after 2.5.
+- White level computed by the model from a fixed reference white (option M) instead of the typed-in 0.85: config v2, after 2.5. Criteria registered before: white shows as white, nothing clips at the reference TD, error on a fresh print no worse within noise; the level is not chosen on the evaluation print.
 
 ## Dropped
 

@@ -12,7 +12,7 @@ import {
   TextField,
   type IconName,
 } from '../ui';
-import { hexToLin, linToHex } from '../lib/color';
+import { hexToLin } from '../lib/color';
 import * as C from '../lib/corrections';
 import { moveRecipe, minMixShare } from '../lib/customMix';
 import { MAX_COMPONENTS } from '../lib/filaments';
@@ -20,6 +20,9 @@ import { materialOf } from '../lib/materials';
 import {
   optimizeColor,
   predictedLin,
+  fromDisplayLin,
+  toDisplayHex,
+  toDisplayLin,
   recipeKey,
   type OptimizerParams,
 } from '../lib/optimizer';
@@ -400,14 +403,17 @@ function AfterPrinting({ recipe }: { recipe: Recipe }) {
   const key = recipeKey(recipe);
   const corrected = C.isCorrected(key);
   const lin = C.getObserved(key) ?? predictedLin(recipe, 90);
-  const set = (kind: C.Nudge) => C.setObserved(key, C.nudgeLin(lin, kind));
+  // picked and nudged as shown on screen, stored on the predictions' scale
+  const nudged = (kind: C.Nudge) =>
+    fromDisplayLin(C.nudgeLin(toDisplayLin(lin), kind));
+  const set = (kind: C.Nudge) => C.setObserved(key, nudged(kind));
   return (
     <div className="afterprint">
       <ObservedPicker recipeKey={key} lin={lin} />
       <div className="nudges" role="group" aria-label="Nudge the print colour">
         {NUDGES.map(([k, label]) => (
           <Button key={k} size="sm" onClick={() => set(k)}>
-            <Swatch color={linToHex(C.nudgeLin(lin, k))} size="sm" />
+            <Swatch color={toDisplayHex(nudged(k))} size="sm" />
             {label}
           </Button>
         ))}
@@ -438,7 +444,7 @@ function ObservedPicker({
   const pickerRef = useRef<HTMLInputElement>(null);
   const commit = (hex: string | null) => {
     setDraft(null);
-    if (hex) C.setObserved(key, hexToLin(hex));
+    if (hex) C.setObserved(key, fromDisplayLin(hexToLin(hex)));
   };
   const commitRef = useRef(commit);
   commitRef.current = commit;
@@ -454,10 +460,10 @@ function ObservedPicker({
       <ColorPicker
         ref={pickerRef}
         size="lg"
-        color={linToHex(lin)}
+        color={toDisplayHex(lin)}
         title="Pick the colour you actually see on the printed swatch"
         aria-label="Colour on my print"
-        value={draft ?? linToHex(lin).toLowerCase()}
+        value={draft ?? toDisplayHex(lin).toLowerCase()}
         onInput={(e) => setDraft(e.currentTarget.value)}
         onChange={() => {}}
         onBlur={() => commit(draft)}

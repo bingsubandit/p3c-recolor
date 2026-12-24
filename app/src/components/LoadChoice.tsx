@@ -1,5 +1,5 @@
 import { shortDate } from '../lib/userState/fileStatus';
-import { linToHex } from '../lib/color';
+import { toDisplayHex } from '../lib/optimizer';
 import type { ConflictRow, Version } from '../lib/userState/conflicts';
 import { Button, Dialog, Panel, Swatch } from '../ui';
 import { Spool } from '../ui/Spool';
@@ -20,7 +20,7 @@ function Card({ from, v }: { from: 'This browser' | 'File'; v: Version }) {
             ))}
           </span>
         )}
-        {v.lin && <Swatch color={linToHex(v.lin)} size="lg" />}
+        {v.lin && <Swatch color={toDisplayHex(v.lin)} size="lg" />}
         <b>{v.name}</b>
         {v.calibratedAt && (
           <small>calibrated {shortDate(v.calibratedAt)}</small>
