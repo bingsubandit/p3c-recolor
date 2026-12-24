@@ -40,21 +40,23 @@ test('export flow: summary with estimates, settings and the estimate check, down
     await page.screenshot({ path: join(SHOTS, 'summary-with-estimates.png') });
   await page.keyboard.press('Escape');
 
-  // step 1: summary and the filaments by head
+  // one page: the spools by number, what to keep, the facts
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await expect(dlg.getByTestId('export-tiles')).toContainText('≈');
+  await expect(dlg.getByTestId('export-facts')).toContainText('h');
   await expect(
     dlg.getByRole('list', { name: 'Filaments to load' }).locator('li'),
   ).toHaveCount(5);
-  await expect(
-    dlg.getByRole('button', { name: /^Next: settings/ }),
-  ).toBeEnabled();
-  if (SHOTS)
-    await page.screenshot({ path: join(SHOTS, 'export-1-summary.png') });
+  await expect(dlg.getByTestId('cl-orientation')).toContainText('This side up');
+  await expect(dlg.getByTestId('cl-walls')).toContainText('3+ walls');
+  const button = dlg.getByRole('button', {
+    name: 'Download 3MF: painted_cube_P3C.3mf',
+  });
+  await expect(button).toBeEnabled();
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'export-1-page.png') });
 
-  // step 2: settings to keep, then the estimate check against what Studio shows
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
+  // Studio settings: what to keep, then the estimate check against what Studio shows
+  await dlg.getByRole('button', { name: 'Studio settings' }).click();
   await expect(dlg.getByLabel('Print settings')).toContainText('Layer height');
   await dlg.getByLabel('Studio print time').fill('1h 10m');
   await dlg.getByLabel('Studio weight in grams').fill('14');
@@ -63,25 +65,23 @@ test('export flow: summary with estimates, settings and the estimate check, down
   );
   if (SHOTS)
     await page.screenshot({ path: join(SHOTS, 'export-2-settings.png') });
+  await dlg.getByRole('button', { name: 'Back' }).click();
 
-  // step 3: the download is the file that was built
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
-  await expect(dlg.getByTestId('export-filename')).toHaveText(
-    'painted_cube_P3C.3mf',
-  );
-  await expect(dlg.getByText(/MB/)).toBeVisible();
-  if (SHOTS)
-    await page.screenshot({ path: join(SHOTS, 'export-3-download.png') });
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dlg.getByRole('button', { name: 'Download painted_cube_P3C.3mf' }).click(),
+    button.click(),
   ]);
   expect(download.suggestedFilename()).toBe('painted_cube_P3C.3mf');
   const out = execFileSync('python3', [CHECK, (await download.path())!], {
     encoding: 'utf8',
   });
   expect(out).toContain('OK');
-  // a plain save needs no further reading: the dialog closes
+  // then how to open it in Studio
+  await expect(dlg.getByTestId('export-filename')).toHaveText(
+    'painted_cube_P3C.3mf',
+  );
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'export-3-done.png') });
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(dlg).toBeHidden();
   await ctx.close();
 });

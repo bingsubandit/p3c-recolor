@@ -166,4 +166,61 @@ describe('export checklist', () => {
     expect(six.studioSteps[1]).toContain(`number ${n} is not used`);
     expect(six.studioSteps.join(' ')).not.toContain('spools');
   });
+
+  it('orientation and walls are on every export, whatever else applies', () => {
+    for (const extra of [
+      {},
+      { trust: estimate },
+      { settings: {} },
+      { settings: { wall_loops: '2' } },
+      { layers: [] },
+    ]) {
+      const ids = buildChecklist({
+        ...base,
+        layers: [layer(1, [1])],
+        ...extra,
+      }).warnings.map((w) => w.id);
+      expect(ids).toContain('orientation');
+      expect(ids).toContain('walls');
+    }
+  });
+
+  it('gives every note a few words, and far colours their pairs', () => {
+    const fs = cmykw.map((f, i) => (i === 0 ? { ...f, material: 'PETG' } : f));
+    const c = buildChecklist({
+      ...base,
+      filaments: fs,
+      trust: estimate,
+      notes: [
+        { id: 'no-black', text: 'long' },
+        { id: 'see-through', text: 'long' },
+        { id: 'material', text: 'long' },
+      ],
+      settings: { wall_loops: '2' },
+      layers: [
+        { ...layer(2, [2], 9), target: '#ff0000', preview: '#cc3333' },
+        { ...layer(3, [3]), transparency: { kind: 'clear' as const } },
+      ],
+    });
+    const short = Object.fromEntries(c.warnings.map((w) => [w.id, w.short]));
+    expect(short['trust']).toBe('Estimate only');
+    expect(short['far']).toBe('1 colour will look different');
+    expect(short['note-no-black']).toBe('No solid black: less exact');
+    expect(short['note-material']).toContain('not PLA');
+    expect(short['walls']).toBe('This file has 2: set 3 or more');
+    expect(short['see-through-none']).toContain('needs a clear spool');
+    expect(c.warnings.every((w) => w.short.length <= 80)).toBe(true);
+    expect(c.warnings.find((w) => w.id === 'far')!.pairs).toEqual([
+      { id: 2, model: '#ff0000', print: '#cc3333' },
+    ]);
+  });
+
+  it('names the filament numbers that Studio lists without a spool', () => {
+    const c = buildChecklist({
+      ...base,
+      physicalSlots: cmykw.length + 2,
+      layers: [layer(1, [1])],
+    });
+    expect(c.unusedNumbers).toEqual([cmykw.length + 1, cmykw.length + 2]);
+  });
 });

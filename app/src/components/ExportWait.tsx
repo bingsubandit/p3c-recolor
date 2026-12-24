@@ -1,8 +1,15 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import * as Sets from '../lib/sets';
+import { StatusSymbol } from './StatusSymbol';
 
-/** What an export shows while it waits for the full colour estimate: plain-language progress and a cancel. */
-export function ExportWait({ onCancel }: { onCancel: () => void }) {
+/** What an export shows while it waits for the full colour estimate: progress and a cancel. */
+export function ExportWait({
+  name,
+  onCancel,
+}: {
+  name: string;
+  onCancel: () => void;
+}) {
   const p = useSyncExternalStore(Sets.subscribeRebake, Sets.getRebake);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
@@ -14,33 +21,33 @@ export function ExportWait({ onCancel }: { onCancel: () => void }) {
   return (
     <div className="overlay xd-overlay">
       <div
-        className="dialog xd"
+        className="dialog xd xp xp-wait"
         role="dialog"
         aria-modal="true"
         aria-label="Finishing the colour estimate"
         data-testid="export-wait"
       >
-        <header className="xd-head">
-          <h2>Export 3MF</h2>
+        <header className="xp-head">
+          <h2>Export {name}</h2>
         </header>
-        <div className="xd-body">
-          <p role="status">
-            Finishing the colour estimate for your filaments: {pct} %
+        <div className="xp-body">
+          <p className="xp-working" role="status">
+            <StatusSymbol kind="working" size={20} />
+            Finishing your colours: {pct}%
           </p>
           <progress
             value={frac}
             max={1}
             aria-label="Finishing the colour estimate"
           />
-          <p>
-            The export uses the finished estimate, so the colours you export are
-            the ones it predicts. This takes a few minutes the first time for a
-            new set of filaments.
-          </p>
-          <button className="ui-btn" onClick={onCancel}>
+          <p className="xp-small">A few minutes for new filaments, once.</p>
+        </div>
+        <footer className="xp-foot">
+          <span className="grow" />
+          <button type="button" className="ui-btn" onClick={onCancel}>
             Cancel export
           </button>
-        </div>
+        </footer>
       </div>
     </div>
   );

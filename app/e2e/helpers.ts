@@ -117,18 +117,16 @@ export async function loadCube(page: Page, url = '/?calphotons=100') {
 export async function exportOk(page: Page) {
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await expect(
-    dlg.getByRole('button', { name: /^Next: settings/ }),
-  ).toBeEnabled({ timeout: 120_000 });
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
+  const button = dlg.getByRole('button', { name: /^Download 3MF/ });
+  await expect(button).toBeEnabled({ timeout: 120_000 });
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dlg.getByRole('button', { name: /^Download / }).click(),
+    button.click(),
   ]);
   const path = (await download.path())!;
   const out = execFileSync('python3', [CHECK, path], { encoding: 'utf8' });
   expect(out).toContain('OK');
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await expect(dlg).toBeHidden();
   return { out, path };
 }

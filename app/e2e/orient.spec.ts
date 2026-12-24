@@ -10,19 +10,18 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CUBE = join(HERE, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
 const CHECK = join(HERE, '..', '..', 'tools', 'check_3mf.py');
 const SHOTS = process.env.SHOTS;
-const NOTE =
-  'Print in this orientation. Turning it on the bed is fine; tipping it onto another side changes how colours print.';
+const NOTE = 'Turning is fine; tipping changes colours';
 
 async function exportAndRead(page: Page) {
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   const note = dlg.getByTestId('cl-orientation');
-  await expect(note).toHaveText(NOTE);
-  await dlg.getByRole('button', { name: /^Next: settings/ }).click();
-  await dlg.getByRole('button', { name: /^Next: download/ }).click();
+  await expect(note).toContainText(NOTE);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dlg.getByRole('button', { name: 'Download painted_cube_P3C.3mf' }).click(),
+    dlg
+      .getByRole('button', { name: 'Download 3MF: painted_cube_P3C.3mf' })
+      .click(),
   ]);
   const path = (await download.path())!;
   expect(
@@ -58,7 +57,7 @@ test('tip the painted cube onto its side: the checklist says so and the export c
     page
       .getByRole('dialog', { name: 'Export 3MF' })
       .getByTestId('cl-orientation'),
-  ).toHaveText(NOTE);
+  ).toContainText(NOTE);
   await page.keyboard.press('Escape');
   await bar.getByRole('button', { name: 'Tip forward' }).click();
   await expect(
