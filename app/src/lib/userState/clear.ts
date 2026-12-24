@@ -269,7 +269,8 @@ async function writeMeta(m: Meta): Promise<boolean> {
 }
 
 /** A slot nothing points at. */
-const spare = (m: Meta): Slot => SLOTS.find((s) => s !== m.slot && s !== m.also)!;
+const spare = (m: Meta): Slot =>
+  SLOTS.find((s) => s !== m.slot && s !== m.also)!;
 
 /** Whether a slot definitely holds no copy (a failed read throws). */
 const absent = async (s: Slot) => (await idbRead(slotKey(s))) === undefined;
@@ -489,7 +490,9 @@ export async function readiness(): Promise<Readiness> {
   try {
     return await alone(async () => {
       const meta = await readMeta();
-      return (await writeSlot(spare(meta), await snapshot())) ? 'ok' : 'no-copy';
+      return (await writeSlot(spare(meta), await snapshot()))
+        ? 'ok'
+        : 'no-copy';
     });
   } catch (e) {
     return e instanceof ClearError && e.reason === 'tabs' ? 'tabs' : 'no-copy';

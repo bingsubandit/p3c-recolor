@@ -1058,15 +1058,18 @@ export default function App({
   const solvedRef = useRef(solved);
   solvedRef.current = solved;
   /** A kept mix whose filament the new set does not have is solved again: say so. */
-  const sayReleased = useCallback((before: PaletteState, after: PaletteState) => {
-    const n = before.locked.filter((e) => !after.locked.includes(e)).length;
-    if (n)
-      setInfo(
-        n === 1
-          ? '1 kept mix was released: its filament is not in this set'
-          : `${n} kept mixes were released: their filaments are not in this set`,
-      );
-  }, []);
+  const sayReleased = useCallback(
+    (before: PaletteState, after: PaletteState) => {
+      const n = before.locked.filter((e) => !after.locked.includes(e)).length;
+      if (n)
+        setInfo(
+          n === 1
+            ? '1 kept mix was released: its filament is not in this set'
+            : `${n} kept mixes were released: their filaments are not in this set`,
+        );
+    },
+    [],
+  );
   /**
    * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
    * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.

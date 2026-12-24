@@ -22,7 +22,7 @@ blocked or full storage means "nothing stored").
 | `p3c.viewerLight`                                                                                         | `viewerLightPrefs.ts`          | device  | viewer lighting preset and key directions   |
 | `p3c-recolor.user-state.v1`                                                                               | `userState/store.ts`           | global  | unified user state (mirror and file)        |
 | `p3c-recolor.setup-file.v1`                                                                               | `userState/fileStatus.ts`      | global  | when and what was last saved to a file      |
-| `p3c-recolor.cleared-setup.v1`, `.a`, `.b`, `.c` (IndexedDB `kv`)                                               | `userState/clear.ts`           | global  | marker and copies of a cleared setup        |
+| `p3c-recolor.cleared-setup.v1`, `.a`, `.b`, `.c` (IndexedDB `kv`)                                         | `userState/clear.ts`           | global  | marker and copies of a cleared setup        |
 
 All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. The pre-existing keys and formats were
 kept as they were, so saved calibrations, setups and corrections load unchanged (they have their own
