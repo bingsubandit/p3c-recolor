@@ -1623,33 +1623,47 @@ export function detectCard(
   const se = Math.hypot(below.se, above.se);
   const sure = Math.abs(above.mean - below.mean) > 3 * se;
   const darkAbove = above.mean < below.mean;
-  // symmetric strips: the foot chooses between the two orientations; otherwise the strips have chosen, and a foot
-  // that clearly says the opposite means the fit is wrong
-  const flip = symmetric && darkAbove;
+  // the strips read on the card as fitted (symmetric strips read the same set in both orientations)
+  const stripMeans = (corners: Quad) => {
+    const Hs = quadHomography(layout.width, layout.height, corners)!;
+    const ks: number[] = [],
+      ws: number[] = [];
+    for (const s of layout.strips) {
+      const m = (s.u1 - s.u0) / 4;
+      const r = readRect(
+        luma,
+        Hs,
+        s.u0 + m,
+        s.u1 - m,
+        layout.height * 0.2,
+        layout.height * 0.8,
+      );
+      (s.kind === 'black' ? ks : ws).push(r.mean);
+    }
+    return { ks, ws };
+  };
+  // Which end is the foot. The foot test needs the background beyond the top to be lighter than the foot; a dark cloth
+  // behind the card (the photo instruction) can be darker, and the test then turns the card. So when BOTH end bands
+  // are nearer the black strips than the white ones (nearest reference, no tuned level), neither brightness is
+  // evidence, and the card stands as it does in the upright photo: its first corner above its last. Only where the
+  // card's sides are nearer vertical than horizontal in the photo (nearest quarter turn); else the foot decides.
+  const own = vecToCorners(best.vec);
+  const { ks: k0, ws: w0 } = stripMeans(own);
+  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+  const mid = k0.length && w0.length ? (mean(k0) + mean(w0)) / 2 : -Infinity;
+  const downX = own[3].x - own[0].x;
+  const downY = own[3].y - own[0].y;
+  const byGeometry =
+    below.mean < mid && above.mean < mid && Math.abs(downY) > Math.abs(downX);
+  // symmetric strips: the foot (or the upright photo) chooses between the two orientations; otherwise the strips have
+  // chosen, and a foot that clearly says the opposite means the fit is wrong
+  const flip = symmetric && (byGeometry ? downY < 0 : darkAbove);
   if (!symmetric && darkAbove && sure)
     reasons.push('the dark foot is on the wrong side for these strips');
   const turn = (c: Quad): Quad => (flip ? [c[2], c[3], c[0], c[1]] : c);
   const out = turn(q);
   // strips read black and white in order, on the corners that are returned
-  const Hout = quadHomography(
-    layout.width,
-    layout.height,
-    turn(vecToCorners(best.vec)),
-  )!;
-  const ks: number[] = [],
-    ws: number[] = [];
-  for (const s of layout.strips) {
-    const m = (s.u1 - s.u0) / 4;
-    const r = readRect(
-      luma,
-      Hout,
-      s.u0 + m,
-      s.u1 - m,
-      layout.height * 0.2,
-      layout.height * 0.8,
-    );
-    (s.kind === 'black' ? ks : ws).push(r.mean);
-  }
+  const { ks, ws } = stripMeans(turn(own));
   if (ks.length && ws.length && !(Math.max(...ks) < Math.min(...ws)))
     reasons.push('the strips do not read black and white in order');
   // covariance in photo px^2, in the order of `out`
@@ -1678,7 +1692,7 @@ export function detectCard(
     homography: quadHomography(layout.width, layout.height, out)!,
     confidence:
       best.found * flat * Math.max(0, 1 - best.res / DETECT_TOLERANCE_MM),
-    reasons: sure
+    reasons: sure || (symmetric && byGeometry)
       ? []
       : ['card orientation not certain (no dark foot seen under the face)'],
     found: best.found,
