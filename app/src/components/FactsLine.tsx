@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { gramsRangeText, timeRangeText } from '../lib/printSummary';
+import { Button } from '../ui/Button';
+import { Panel } from '../ui/Panel';
 import { Icon } from './Icon';
 
 const plain = (s: string) => s.replace('≈ ', '');
@@ -38,9 +40,9 @@ export function FactsLine({
   }, [open, onToggle]);
   return (
     <>
-      <button
+      <Button
         ref={button}
-        type="button"
+        variant="float"
         className="factsline"
         aria-label={`Print summary: about ${time}, ${grams}, ${changes} filament changes`}
         aria-haspopup="dialog"
@@ -54,16 +56,12 @@ export function FactsLine({
         <b>{grams}</b>
         <Icon name="repeat-2" />
         <b>{changes}</b>
-        <Icon name="chevron-down" />
-      </button>
+        <Icon name="chevron-down" className="flip up" />
+      </Button>
       {open && (
-        <div
-          className="factspanel"
-          role="dialog"
-          aria-label="Print summary"
-        >
+        <Panel floating aria-label="Print summary" className="factspanel">
           {children}
-        </div>
+        </Panel>
       )}
     </>
   );

@@ -6,7 +6,7 @@ import {
   loadCube,
   openSetup,
   openOrientation,
-  modelMenu,
+  pickMenu,
 } from './helpers';
 
 const mixOf = (page: Page, i: number) =>
@@ -81,7 +81,7 @@ test('Ctrl+Z inside a text field is left to the field', async ({ page }) => {
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'true');
 });
 
-const clear = (page: Page) => modelMenu(page, 'Close model');
+const clear = (page: Page) => pickMenu(page, 'File', /^Close model/);
 
 test('Clear is immediate (no confirmation) and Undo brings the model back with its colours, also after a reload', async ({ page }) => {
   await loadCube(page);

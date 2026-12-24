@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { modelMenu } from './helpers';
+import { pickMenu } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -80,7 +80,7 @@ test('state survives a reload; clearing the model survives a reload too', async 
   expect(await panelWidth(page)).toBe(w0 + 48);
 
   // clear the model: gone after a reload, the panel width (a global pref) stays
-  await modelMenu(page, 'Close model');
+  await pickMenu(page, 'File', /^Close model/);
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
   await saved(page, (s) => s.project === null);
   await page.reload();

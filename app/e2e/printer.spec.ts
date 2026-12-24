@@ -5,7 +5,7 @@ import {
   importOwnerCalibration,
   openSetup,
   setupState,
-  moreMenu,
+  pickMenu,
 } from './helpers';
 
 const CUBE = join(
@@ -127,7 +127,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
 
 test('Credits and version carries the OpenPrintTag attribution', async ({ page }) => {
   await page.goto('/');
-  await moreMenu(page, 'Credits and version');
+  await pickMenu(page, 'Help', 'Credits and version');
   await expect(page.getByTestId('credits-line')).toContainText(
     'Copyright 2025 PRUSA RESEARCH A.S., MIT licence',
   );

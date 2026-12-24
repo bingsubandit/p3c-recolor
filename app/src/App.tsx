@@ -49,7 +49,8 @@ import { StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
 import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
-import type { MenuEntry } from './ui/Menu';
+import type { MenuDef, MenuEntry } from './ui/Menu';
+import { Nested, useExclusive } from './hooks/useExclusive';
 import { ringKey, setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
 import { Splitter } from './components/Splitter';
@@ -58,6 +59,7 @@ import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
+import { LIGHT_PRESETS } from './lib/viewerLighting';
 import { EmptyState } from './components/EmptyState';
 import { SetupGuide } from './components/SetupGuide';
 import { landingStatus } from './lib/landingStatus';
@@ -323,6 +325,11 @@ export default function App() {
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
+  useExclusive(showPrinter, () => setShowPrinter(false));
+  useExclusive(summaryOpen, () => setSummaryOpen(false));
+  useEffect(() => {
+    if (active !== null) setShowPrinter(false);
+  }, [active]);
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
@@ -1597,81 +1604,216 @@ export default function App() {
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
-  const swatchPhoto: MenuEntry = {
-    id: 'swatch-photo',
-    label: 'Photograph a printed swatch…',
-    icon: 'camera',
-    hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
-    disabled: !printedSwatch && (!swatch || stale),
-    onSelect: () => setShowSwatchCal(true),
-  };
-  const modelMenu: MenuEntry[] = [
+  const sep = (id: string): MenuEntry => ({ kind: 'sep', id });
+  const menus: MenuDef[] = [
     {
-      id: 'open',
-      label: 'Open model…',
-      icon: 'folder-open',
-      shortcut: 'Ctrl+O',
-      onSelect: openPicker,
+      id: 'file',
+      label: 'File',
+      items: [
+        {
+          id: 'open',
+          label: 'Open model…',
+          icon: 'folder-open',
+          shortcut: 'Ctrl+O',
+          onSelect: openPicker,
+        },
+        {
+          id: 'example',
+          label: 'Try the example',
+          icon: 'box',
+          onSelect: () => void loadExample(),
+        },
+        {
+          id: 'close',
+          label: 'Close model',
+          icon: 'x',
+          disabled: !model,
+          onSelect: clearModel,
+        },
+        {
+          id: 'export',
+          label: 'Export 3MF…',
+          icon: 'download',
+          shortcut: 'Ctrl+E',
+          disabled: !canExport,
+          onSelect: () => void requestExport(),
+        },
+        sep('f1'),
+        {
+          id: 'setup-save',
+          label: 'Save my setup…',
+          icon: 'file-down',
+          onSelect: () => void mySetup.save(),
+        },
+        {
+          id: 'setup-load',
+          label: 'Load my setup…',
+          icon: 'upload',
+          onSelect: mySetup.choose,
+        },
+        sep('f2'),
+        {
+          id: 'corr-export',
+          label: 'Export print corrections…',
+          icon: 'file-text',
+          disabled: !corrCount,
+          onSelect: () => void exportCorrections(),
+        },
+        {
+          id: 'corr-import',
+          label: 'Import print corrections…',
+          icon: 'arrow-down-to-line',
+          onSelect: () => corrFile.current?.click(),
+        },
+      ],
     },
     {
-      id: 'example',
-      label: 'Try the example',
-      icon: 'box',
-      onSelect: () => void loadExample(),
+      id: 'edit',
+      label: 'Edit',
+      items: [
+        {
+          id: 'undo',
+          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
+          icon: 'undo-2',
+          shortcut: 'Ctrl+Z',
+          disabled: !canUndo,
+          onSelect: undo,
+        },
+        {
+          id: 'redo',
+          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
+          icon: 'redo-2',
+          shortcut: 'Shift+Ctrl+Z',
+          disabled: !canRedo,
+          onSelect: redo,
+        },
+        sep('e1'),
+        {
+          id: 'reopt',
+          label: 'Re-optimise all colours',
+          icon: 'sparkles',
+          disabled: !model,
+          onSelect: () => reoptimizeAll(),
+        },
+        {
+          id: 'orient-reset',
+          label: 'Reset orientation',
+          icon: 'rotate-3d',
+          disabled: !model || isIdentityRot(rot),
+          onSelect: () => orient('Reset orientation', ROT_IDENT),
+        },
+        {
+          id: 'corr-reset',
+          label: corrCount
+            ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
+            : 'Reset print corrections',
+          icon: 'rotate-ccw',
+          disabled: !corrCount,
+          onSelect: () => {
+            Corr.clearAll();
+            setInfo('All print corrections reset');
+          },
+        },
+      ],
     },
-    { id: 'close', label: 'Close model', icon: 'x', onSelect: clearModel },
-    { kind: 'sep', id: 'm1' },
     {
-      id: 'swatch-print',
-      label: "Print a swatch of this model's colours",
-      icon: 'file-down',
-      hint: swatchHint(swatch),
-      disabled: !swatch || stale,
-      onSelect: () => {
-        if (swatch)
-          void saveSwatch(swatch, name).then((t) =>
-            setInfo(t, { sticky: true }),
-          );
-      },
+      id: 'view',
+      label: 'View',
+      items: [
+        {
+          id: 'painted',
+          label: 'Model colours',
+          checked: mode === 'painted',
+          radio: true,
+          disabled: !model,
+          onSelect: () => setMode('painted'),
+        },
+        {
+          id: 'predicted',
+          label: 'Predicted print',
+          checked: mode === 'predicted',
+          radio: true,
+          disabled: !model,
+          onSelect: () => setMode('predicted'),
+        },
+        {
+          id: 'see',
+          label: 'See-through parts',
+          checked: transparency,
+          disabled: !model,
+          onSelect: () => setTransparencyPick(!transparency),
+        },
+        sep('v1'),
+        { kind: 'heading', id: 'v-light', label: 'Lighting' },
+        ...LIGHT_PRESETS.map((p) => ({
+          id: `light-${p.id}`,
+          label: p.label,
+          checked: effLight.id === p.id,
+          radio: true,
+          disabled: !model,
+          onSelect: () => pickLight(p.id),
+        })),
+        sep('v2'),
+        {
+          id: 'fit',
+          label: 'Fit view',
+          icon: 'maximize',
+          disabled: !model,
+          onSelect: () => setResetTick((t) => t + 1),
+        },
+      ],
     },
-    swatchPhoto,
-  ];
-  const moreMenu: MenuEntry[] = [
-    // a swatch printed earlier can be photographed with no model open
-    ...(!model && printedSwatch
-      ? [swatchPhoto, { kind: 'sep' as const, id: 'w1' }]
-      : []),
     {
-      id: 'corr-export',
-      label: 'Export print corrections…',
-      icon: 'file-down',
-      disabled: !corrCount,
-      onSelect: () => void exportCorrections(),
+      id: 'calibrate',
+      label: 'Calibrate',
+      items: [
+        {
+          id: 'setup',
+          label: 'Printer and filaments…',
+          icon: 'printer',
+          onSelect: () => setShowPrinter(true),
+        },
+        {
+          id: 'cal',
+          label: 'Calibrate my filaments…',
+          icon: 'target',
+          onSelect: () => setShowCal(true),
+        },
+        sep('c1'),
+        {
+          id: 'swatch-print',
+          label: "Print a swatch of this model's colours",
+          icon: 'file-down',
+          hint: swatchHint(swatch),
+          disabled: !swatch || stale,
+          onSelect: () => {
+            if (swatch)
+              void saveSwatch(swatch, name).then((t) =>
+                setInfo(t, { sticky: true }),
+              );
+          },
+        },
+        {
+          id: 'swatch-photo',
+          label: 'Photograph a printed swatch…',
+          icon: 'camera',
+          hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
+          disabled: !printedSwatch && (!swatch || stale),
+          onSelect: () => setShowSwatchCal(true),
+        },
+      ],
     },
     {
-      id: 'corr-import',
-      label: 'Import print corrections…',
-      icon: 'upload',
-      onSelect: () => corrFile.current?.click(),
-    },
-    {
-      id: 'corr-reset',
-      label: corrCount
-        ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
-        : 'Reset print corrections',
-      icon: 'x',
-      disabled: !corrCount,
-      onSelect: () => {
-        Corr.clearAll();
-        setInfo('All print corrections reset');
-      },
-    },
-    { kind: 'sep', id: 'c1' },
-    {
-      id: 'credits',
-      label: 'Credits and version',
-      icon: 'info',
-      onSelect: () => setCreditsOpen(true),
+      id: 'help',
+      label: 'Help',
+      items: [
+        {
+          id: 'credits',
+          label: 'Credits and version',
+          icon: 'info',
+          onSelect: () => setCreditsOpen(true),
+        },
+      ],
     },
   ];
   const openSetupAction = (kind: 'stop' | 'retry' | 'save') => {
@@ -1688,8 +1830,7 @@ export default function App() {
     <div className="app shell">
       <TopBar
         modelName={model ? name : null}
-        modelMenu={modelMenu}
-        moreMenu={moreMenu}
+        menus={menus}
         onOpen={openPicker}
         history={
           model || canUndo || canRedo
@@ -2349,23 +2490,25 @@ export default function App() {
         />
       )}
       {showPrinter && (
-        <PrinterPanel
-          cal={calStates}
-          status={setup}
-          trust={trust}
-          notes={notes}
-          blackMix={Object.values(pal.recipes).some(
-            (r) => hasRecipe(r) && mixesBlackWithColour(r),
-          )}
-          onAction={openSetupAction}
-          onSave={() => void mySetup.save()}
-          onLoad={mySetup.choose}
-          onClose={() => setShowPrinter(false)}
-          onCalibrate={() => {
-            setShowPrinter(false);
-            setShowCal(true);
-          }}
-        />
+        <Nested value>
+          <PrinterPanel
+            cal={calStates}
+            status={setup}
+            trust={trust}
+            notes={notes}
+            blackMix={Object.values(pal.recipes).some(
+              (r) => hasRecipe(r) && mixesBlackWithColour(r),
+            )}
+            onAction={openSetupAction}
+            onSave={() => void mySetup.save()}
+            onLoad={mySetup.choose}
+            onClose={() => setShowPrinter(false)}
+            onCalibrate={() => {
+              setShowPrinter(false);
+              setShowCal(true);
+            }}
+          />
+        </Nested>
       )}
       {showCal && <CalibrationDialog onClose={() => setShowCal(false)} />}
       {showSwatchCal && (

@@ -99,14 +99,14 @@ async function loadPainted(user = userEvent.setup()) {
 }
 
 type User = ReturnType<typeof userEvent.setup>;
-/** Opens one of the two menus: the model's (its button names the model) or More. */
-async function openMenu(user: User, menu: RegExp | string) {
-  await user.click(screen.getByRole('button', { name: menu }));
+/** Opens a menu of the menu bar. */
+async function openMenu(user: User, menu: string) {
+  await user.click(screen.getByRole('menuitem', { name: menu }));
 }
 const item = (name: RegExp | string) => screen.getByRole('menuitem', { name });
 async function closeModel(user: User) {
-  await openMenu(user, /^Model:/);
-  await user.click(item('Close model'));
+  await openMenu(user, 'File');
+  await user.click(item(/^Close model/));
 }
 /** The print summary sits behind the facts line on the stage. */
 const facts = () =>
@@ -308,7 +308,7 @@ describe('painted 3mf', () => {
     const see = screen.getByRole('button', { name: 'Show transparency' });
     await user.click(see);
     expect(see).toHaveAttribute('aria-pressed', 'true');
-    await openMenu(user, 'More');
+    await openMenu(user, 'Help');
     await user.click(item('Credits and version'));
     const credits = screen.getByRole('dialog', { name: 'Credits and version' });
     await user.click(within(credits).getByRole('button', { name: 'Close' }));
@@ -336,10 +336,10 @@ describe('painted 3mf', () => {
     ).toBeInTheDocument();
   });
 
-  it('print corrections live in the More menu: Import reads a file, Export saves it, Reset clears', async () => {
+  it('print corrections live in the File and Edit menus: Import reads a file, Export saves it, Reset clears', async () => {
     const { user, container } = await loadPainted();
     const pick = async (name: RegExp) => {
-      await openMenu(user, 'More');
+      await openMenu(user, /Reset/.test(name.source) ? 'Edit' : 'File');
       return item(name);
     };
     try {
@@ -648,8 +648,8 @@ describe('painted 3mf', () => {
     expect(
       screen.queryByRole('button', { name: 'Print palette strip' }),
     ).toBeNull();
-    // the swatch actions live in the model's menu, with the explanation as their tooltip
-    await openMenu(user, /^Model:/);
+    // the swatch actions live in the Calibrate menu, with the explanation as their tooltip
+    await openMenu(user, 'Calibrate');
     const print = screen.getByRole('menuitem', {
       name: /Print a swatch of this model/,
     });
