@@ -380,3 +380,30 @@ button.use:not(.ui-btn):hover {
     grid-template-columns: 1fr;
   }
 }
+.restore {
+  width: 100%;
+}
+.gone {
+  list-style: none;
+  margin: 0 0 var(--s-4);
+  padding: 0;
+}
+.gone li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.gone .mark-col {
+  display: flex;
+  gap: var(--s-1);
+  width: 8rem;
+  flex: none;
+}
+.mbody h3 {
+  margin: var(--s-2) 0 var(--s-1);
+  color: var(--text-2);
+  font-size: var(--fs-md);
+}

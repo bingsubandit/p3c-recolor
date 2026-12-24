@@ -35,7 +35,8 @@ export function useMySetup(
     o?: { error?: boolean; detail?: string; sticky?: boolean },
   ) => void,
 ): {
-  save: () => Promise<void>;
+  /** whether the browser took the file */
+  save: () => Promise<boolean>;
   choose: () => void;
   input: ReactNode;
   prompt: ReactNode;
@@ -49,6 +50,7 @@ export function useMySetup(
       const r = await saveFile(USER_STATE_FILE, text, 'application/json');
       markSaved(readUserStateFile(text));
       onMessage(r.note ?? 'Setup saved', { sticky: !!r.note });
+      return true;
     } catch (e) {
       const er = e as { code?: string; message?: string };
       if (er.code !== 'declined')
@@ -56,6 +58,7 @@ export function useMySetup(
           error: true,
           detail: er.message,
         });
+      return false;
     }
   };
 

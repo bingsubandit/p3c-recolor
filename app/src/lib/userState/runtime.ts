@@ -4,8 +4,11 @@ import * as Cal from '../calibration/store';
 import * as Corr from '../corrections';
 import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
-import { subscribeSetup, syncFromOtherTab } from '../sets';
-import { KEYS } from '../state/storage';
+import { dropPendingReadings } from '../calibration/readings';
+import { reloadStoredSetup, subscribeSetup, syncFromOtherTab } from '../sets';
+import { KEYS, lsWriteJSON } from '../state/storage';
+import * as File from './fileStatus';
+import { withDataLock } from './lock';
 import { applyImport, planImport } from './file';
 import type { UserState } from './schema';
 import {
@@ -30,9 +33,23 @@ const withoutTables = ({
 });
 
 /** Write the current user state to its own key. */
-export async function writeUserState(): Promise<boolean> {
-  const { state } = await buildUserStateFromLegacy();
-  return saveUserState(withoutTables(state));
+export const writeUserState = (): Promise<boolean> =>
+  withDataLock(async () => {
+    const { state } = await buildUserStateFromLegacy();
+    return saveUserState(withoutTables(state));
+  });
+
+/**
+ * Read everything again after the records were cleared or put back. With `here` it was this tab that did it, and it
+ * takes the stored active printer and set; other tabs are told to do the same, keeping their own choice.
+ */
+export async function reloadStores(here: boolean): Promise<void> {
+  dropPendingReadings();
+  Corr.loadPersisted();
+  Corr.syncFromOtherTab(null);
+  File.changed();
+  if (here) lsWriteJSON(KEYS.clearedAt, `${Date.now()} ${Math.random()}`);
+  await reloadStoredSetup(here);
 }
 
 /**
@@ -64,8 +81,12 @@ export function startUserStateMirror(delayMs = 1500): () => void {
  * Show what other tabs of the app store (the browser's `storage` event, which a tab does not get for its own writes).
  * Returns the function that stops it.
  */
-export function followOtherTabs(): () => void {
+export function followOtherTabs(onReloaded?: () => void): () => void {
   const on = (e: StorageEvent) => {
+    if (e.key === KEYS.clearedAt) {
+      void reloadStores(false).then(onReloaded);
+      return;
+    }
     Corr.syncFromOtherTab(e.key);
     void syncFromOtherTab(e.key, e.newValue);
   };

@@ -21,6 +21,8 @@ import {
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
 import { SetupPanel } from './components/SetupPanel';
+import { useClearSetup } from './components/ClearSetup';
+import { recover } from './lib/userState/clear';
 import { Icon } from './components/Icon';
 import { Section } from './components/Section';
 import { ExportDialog } from './components/ExportDialog';
@@ -101,6 +103,7 @@ import { useMySetup } from './components/MySetup';
 import {
   followOtherTabs,
   hydrateFromStoredUserState,
+  reloadStores,
   startUserStateMirror,
 } from './lib/userState/runtime';
 import {
@@ -207,6 +210,8 @@ const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 /** how long a message that asks for nothing stays */
+/** how long "Setup cleared, Undo" stays; Ctrl+Z undoes it until something else is done */
+const UNDO_CLEAR_MS = 20_000;
 const MESSAGE_MS = 6000;
 
 interface Problem {
@@ -761,6 +766,8 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     void (async () => {
+      // a clear or restore that a closed tab left half done, before anything reads the records
+      if (await recover().catch(() => false)) await reloadStores(true);
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
       // the stored setup is the first state of the timeline, not a step
@@ -1066,14 +1073,78 @@ export default function App() {
     });
     return () => Sets.setSetupRebaseListener(null);
   }, [history]);
-  useEffect(followOtherTabs, []);
+  useEffect(() => followOtherTabs(() => takeReloadedRef.current()), []);
   // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
   const restoreSetup = (from: SetupState | null) => {
     const s = history.state.setup;
     if (s && from && s !== from) void Sets.restoreSetupState(s, from);
   };
+  // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
+  // with the mixes it had before a clear that is taken back, else solved again
+  const takeReloaded = (mixes?: PaletteState['recipes']) => {
+    const d = history.state;
+    history.replace({
+      ...d,
+      setup: Sets.getSetupState(),
+      ...(model
+        ? {
+            pal: {
+              ...d.pal,
+              recipes: mixes ?? solveAgainRef.current(false),
+            },
+          }
+        : {}),
+    });
+    installed.current = history.state;
+  };
+  const takeReloadedRef = useRef(takeReloaded);
+  takeReloadedRef.current = takeReloaded;
+  // a clear can be undone like a step while nothing has been done since
+  const [cleared, setCleared] = useState<{
+    step: number;
+    model: typeof model;
+    mixes: PaletteState['recipes'];
+    shown: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!cleared?.shown) return;
+    const t = setTimeout(
+      () => setCleared((c) => c && { ...c, shown: false }),
+      UNDO_CLEAR_MS,
+    );
+    return () => clearTimeout(t);
+  }, [cleared?.shown]);
+  const clearUndoable = !!cleared && history.token().step === cleared.step;
+  const setupClear = useClearSetup({
+    modelName: model ? name : null,
+    onSave: () => mySetup.save(),
+    onCleared: () => {
+      const mixes = history.state.pal.recipes;
+      takeReloadedRef.current();
+      setCleared({
+        step: history.token().step,
+        model,
+        mixes,
+        shown: true,
+      });
+      setInfo(null);
+    },
+    onRestored: (undo) => {
+      takeReloadedRef.current(
+        undo && cleared?.model === model ? cleared.mixes : undefined,
+      );
+      setCleared(null);
+      setInfo('Setup restored');
+    },
+    onError: fail,
+  });
   const stepBack = {
     undo: () => {
+      if (clearUndoable) {
+        setCleared(null);
+        setupClear.undo();
+        return true;
+      }
       cancelPending();
       const from = history.state.setup;
       const ok = history.undo();
@@ -1690,11 +1761,11 @@ export default function App() {
         moreMenu={moreMenu}
         onOpen={openPicker}
         history={
-          model || canUndo || canRedo
+          model || canUndo || canRedo || clearUndoable
             ? {
-                canUndo,
+                canUndo: canUndo || clearUndoable,
                 canRedo,
-                undoLabel,
+                undoLabel: clearUndoable ? 'Clear setup' : undoLabel,
                 redoLabel,
                 onUndo: undo,
                 onRedo: redo,
@@ -2194,6 +2265,7 @@ export default function App() {
         )}
       </main>
       {mySetup.prompt}
+      {setupClear.dialogs}
       <div className="messages">
         {problem && (
           <Message
@@ -2212,6 +2284,27 @@ export default function App() {
           </Message>
         )}
         <StorageNotice onSave={() => void mySetup.save()} />
+        {cleared?.shown && (
+          <Message
+            kind="done"
+            testId="setup-cleared"
+            onClose={() => setCleared((c) => c && { ...c, shown: false })}
+            actions={
+              <button
+                type="button"
+                className="linkbtn"
+                onClick={() => {
+                  setCleared(null);
+                  setupClear.undo();
+                }}
+              >
+                Undo
+              </button>
+            }
+          >
+            Setup cleared
+          </Message>
+        )}
         <RebakeBanner />
         <RefineStatus />
         {lateEstimate !== null && (
@@ -2361,6 +2454,8 @@ export default function App() {
           onAction={openSetupAction}
           onSave={() => void mySetup.save()}
           onLoad={mySetup.choose}
+          onClear={setupClear.ask}
+          onRestore={setupClear.restore}
           onMessage={(text, o) =>
             o?.error ? fail(text, o.detail) : setInfo(text)
           }

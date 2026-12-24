@@ -355,6 +355,36 @@ export async function syncFromOtherTab(
   else if (key === KEYS.library) notify();
 }
 
+/**
+ * Take in records that were replaced as a whole (the setup cleared or put back, here or in another tab) and make the
+ * active set's table again. With `adoptChoice` the stored active printer and set are taken too.
+ */
+export async function reloadStoredSetup(adoptChoice: boolean): Promise<void> {
+  cancelRebake();
+  seedTables.clear();
+  dirtySlots.clear();
+  const stored = storedSetup();
+  const next = takeIn(
+    stored ?? {
+      printers: [],
+      sets: [],
+      printerId: P3C_PROFILE.id,
+      setId: DEFAULT_SET_ID,
+    },
+  );
+  state = fitPrinter(
+    adoptChoice
+      ? {
+          ...next,
+          printerId: stored?.printerId ?? P3C_PROFILE.id,
+          setId: stored?.setId ?? DEFAULT_SET_ID,
+        }
+      : next,
+  );
+  known = state;
+  await applyActive();
+}
+
 // ---- undo hook ----------------------------------------------------------------------------------------
 //
 // The setup (printers, filament sets, the active choice) is one immutable value that is replaced, never edited:
