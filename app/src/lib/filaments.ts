@@ -140,12 +140,17 @@ export interface FilamentRole {
 }
 
 /**
- * Index of the opaque dark filament (the darkest one, L* < 25, and opaque by the opacity key of
- * lightmodel/v2/opacity.ts), or -1 when the set has none. A direct property check, not a user-set role.
+ * Index of the opaque dark filament (the darkest neutral one, L* < 25, and opaque by the opacity key of
+ * lightmodel/v2/opacity.ts), or -1 when the set has none. A direct property check, not a user-set role. A reference
+ * has to be neutral in every channel, so the chroma bound of the white role applies to it too: a saturated dark blue
+ * is not a black.
  */
 export function opaqueDarkIndex(fs: readonly SetFilament[]): number {
   if (fs.length < 2) return -1;
-  const Ls = fs.map((f) => hexToLab(f.hex)[0]);
+  const Ls = fs.map((f) => {
+    const [L, a, b] = hexToLab(f.hex);
+    return Math.hypot(a, b) <= WHITE_C_MAX ? L : Infinity;
+  });
   const i = Ls.indexOf(Math.min(...Ls));
   return Ls[i] < DARK_L_MAX && filamentOpaque(fs[i]) ? i : -1;
 }
