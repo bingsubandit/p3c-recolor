@@ -1,4 +1,9 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import * as Cal from '../lib/calibration/store';
 import * as Corr from '../lib/corrections';
 import * as Sets from '../lib/sets';

@@ -1,12 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import {
-  openSetup,
-  openSummary,
-  loadCube,
-  openPrinterRow,
-} from './helpers';
+import { openSetup, openSummary, loadCube, openPrinterRow } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),

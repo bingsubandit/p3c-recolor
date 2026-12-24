@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { newSet, openSetup, setRow, spools } from './helpers';
+import { newSet, openSetup, spools } from './helpers';
 
 /** Save the setup file from Setup's footer. */
 async function saveSetup(page: Page) {
@@ -57,5 +57,6 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   ).toBeVisible();
   await expect(page.getByTestId('mysetup-prompt')).toHaveCount(0);
   await openSetup(page);
-  await expect(setRow(page, 'CMY')).toBeVisible();
+  // the file's active set is the one loaded again
+  await expect(page.getByTestId('set-name')).toHaveText('CMY');
 });

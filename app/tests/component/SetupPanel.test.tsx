@@ -45,7 +45,7 @@ const removeSlot = async (user: User, slot: number) => {
 
 /** Pick an item of the loaded set's menu. */
 const setOption = async (user: User, name: RegExp | string) => {
-  await user.click(screen.getByRole('button', { name: 'Set options' }));
+  await user.click(screen.getByRole('button', { name: 'Manage set' }));
   await user.click(screen.getByRole('menuitem', { name }));
 };
 

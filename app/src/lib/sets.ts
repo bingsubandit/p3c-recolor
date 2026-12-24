@@ -1503,8 +1503,7 @@ export function setsSharingCalibration(): string[] {
   return allSets()
     .filter(
       (s) =>
-        s.id !== activeSet().id &&
-        calibratedKeys(s).some((k) => keys.has(k)),
+        s.id !== activeSet().id && calibratedKeys(s).some((k) => keys.has(k)),
     )
     .map((s) => (s.builtin ? 'Starter set' : s.name));
 }

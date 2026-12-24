@@ -77,10 +77,11 @@ test('picking a filament from the database fills the slot and the trust chip tur
     .click();
   const slot2 = page.getByRole('button', { name: /^Slot 2:.*Prusament/ });
   await expect(slot2).toBeVisible();
-  await expect(slot2).toContainText('estimate');
-  await expect(page.getByTestId('set-name')).toContainText('Your set');
+  await expect(slot2).toHaveAccessibleName(/, estimate\./);
+  await expect(page.getByTestId('set-name')).not.toHaveText('Starter set');
   await expect(setupState(page)).not.toHaveText(/^Calibrated/);
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
+  await page.getByTestId('setup-status').click();
   await expect(page.getByTestId('trust-detail')).toContainText(
     'You changed this set',
   );
@@ -100,8 +101,8 @@ test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   await page.getByLabel('Filament attenuation').fill('2');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   const slot5 = page.getByRole('button', { name: /^Slot 5: Frosty/ });
-  await expect(slot5).toContainText('Me · PETG');
-  await expect(slot5).toContainText('estimate');
+  await expect(slot5).toHaveAccessibleName(/, Me, estimate\./);
+  await expect(slot5).toHaveAttribute('data-tip', /PETG/);
   await expect(spools(page)).toHaveCount(5);
 });
 

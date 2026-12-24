@@ -29,7 +29,7 @@ const rename =
     fs.map((f) => (f.slot === slot ? { ...f, name } : f));
 type User = ReturnType<typeof userEvent.setup>;
 const options = (user: User) =>
-  user.click(screen.getByRole('button', { name: 'Set options' }));
+  user.click(screen.getByRole('button', { name: 'Manage set' }));
 const setOption = async (user: User, name: string) => {
   await options(user);
   await user.click(screen.getByRole('menuitem', { name }));

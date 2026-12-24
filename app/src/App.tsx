@@ -11,6 +11,7 @@ import {
 import './App.css';
 import './styles/workspace.css';
 import './styles/frame.css';
+import './styles/setup.css';
 import {
   PalettePanel,
   PaletteTools,
@@ -413,9 +414,7 @@ export default function App() {
   });
   useEffect(() => {
     if (!updating)
-      lastRings.current = new Map(
-        setup.spools.map((s) => [s.key, s.ring]),
-      );
+      lastRings.current = new Map(setup.spools.map((s) => [s.key, s.ring]));
   });
   // the first-time guide: shown to a new browser until the user completes or dismisses it, opens a model or has a setup
   const [guideOpen, setGuideOpen] = useState(guideStillOpen);
@@ -2194,6 +2193,7 @@ export default function App() {
           </aside>
         )}
       </main>
+      {mySetup.prompt}
       <div className="messages">
         {problem && (
           <Message
@@ -2212,7 +2212,6 @@ export default function App() {
           </Message>
         )}
         <StorageNotice onSave={() => void mySetup.save()} />
-        {mySetup.prompt}
         <RebakeBanner />
         <RefineStatus />
         {lateEstimate !== null && (

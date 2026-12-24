@@ -6,7 +6,10 @@ import { filamentCalStates } from '../../src/lib/filamentStatus';
 import * as Sets from '../../src/lib/sets';
 import { setupStatus } from '../../src/lib/setupStatus';
 import { trustState } from '../../src/lib/trust';
-import { filamentKey, identityOfLegacy } from '../../src/lib/userState/identity';
+import {
+  filamentKey,
+  identityOfLegacy,
+} from '../../src/lib/userState/identity';
 
 /** The Setup panel over the real stores, with the setup file wired as the app does it. */
 export function Panel({

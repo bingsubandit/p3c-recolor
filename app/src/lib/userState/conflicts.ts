@@ -56,16 +56,16 @@ export async function conflictRows(plan: ImportPlan): Promise<ConflictRow[]> {
     if (c.kind === 'loadout')
       return loadoutVersion(state, c.id) ?? { name: c.name };
     if (c.kind === 'printer')
-      return { name: state.printers.find((p) => p.id === c.id)?.name ?? c.name };
+      return {
+        name: state.printers.find((p) => p.id === c.id)?.name ?? c.name,
+      };
     const lin = state.corrections?.find((x) => x.id === c.id)?.lin;
     return { name: c.name, ...(lin ? { lin } : {}) };
   };
   return plan.conflicts.map((c) => ({
     id: `${c.kind}:${c.id}`,
     title:
-      c.kind === 'correction'
-        ? 'a colour correction'
-        : versionIn(mine, c).name,
+      c.kind === 'correction' ? 'a colour correction' : versionIn(mine, c).name,
     mine: versionIn(mine, c),
     file: versionIn(file, c),
   }));

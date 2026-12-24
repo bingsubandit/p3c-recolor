@@ -13,7 +13,13 @@ import { ForgetDialog } from './ForgetDialog';
 import { Icon } from './Icon';
 import { Menu, type MenuEntry } from './Menu';
 import { PrinterCard } from './PrinterCard';
-import { SetForm, SetList, setMenuItems, setName, type SetEdit } from './SetList';
+import {
+  SetForm,
+  SetList,
+  setMenuItems,
+  setName,
+  type SetEdit,
+} from './SetList';
 import { SpoolTiles } from './SpoolTiles';
 import { StatusSymbol } from './StatusSymbol';
 
@@ -64,7 +70,11 @@ export function SetupPanel({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       // a dialog above the panel takes Escape for itself
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.overlay'))
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('.overlay')
+      )
         onClose();
     };
     document.addEventListener('keydown', key);
@@ -139,6 +149,7 @@ export function SetupPanel({
               {status.words}
               {when}
               <span className="vh">, what this means</span>
+              <Icon name="chevron-down" className="turn" />
             </button>
           </div>
           <div className="headactions">
@@ -159,8 +170,9 @@ export function SetupPanel({
             >
               {action?.kind === 'calibrate' ? action.label : 'Calibrate'}
             </button>
-            <Menu label="Set options" className="setmore" items={menu}>
-              <Icon name="ellipsis" size={20} />
+            <Menu label="Manage set" items={menu}>
+              Manage
+              <Icon name="chevron-down" className="turn" />
             </Menu>
             <button
               type="button"
@@ -222,7 +234,7 @@ export function SetupPanel({
           >
             <Icon name="printer" size={20} />
             <b>{printer.name.replace(/^Bambu Lab /, '')}</b>
-            <Icon name="chevron-down" />
+            <Icon name="chevron-down" className="turn" />
           </button>
           {printerOpen && <PrinterCard />}
         </div>

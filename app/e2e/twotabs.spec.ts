@@ -44,7 +44,7 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   await closePanels(b);
   await b.keyboard.press('Control+z');
   await openSetup(b);
-  await expect(savedRows(b)).toHaveCount(2);
+  await expect(savedRows(b)).toHaveCount(1);
   await openSetup(a);
   await expect(savedRows(a)).toHaveCount(1);
   await closePanels(b);

@@ -1,10 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  openSetup,
-  newSet,
-} from './helpers';
+import { openSetup, newSet } from './helpers';
 
 test.setTimeout(180_000);
 

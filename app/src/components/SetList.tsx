@@ -201,11 +201,11 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                     </span>
                   </button>
                   <Menu
-                    label={`Options for ${setName(s)}`}
-                    className="rowmenu"
+                    label={`Edit ${setName(s)}`}
                     items={setMenuItems(s, setEdit, onError)}
                   >
-                    <Icon name="ellipsis" />
+                    Edit
+                    <Icon name="chevron-down" className="turn" />
                   </Menu>
                 </div>
               )}
@@ -221,6 +221,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
       >
         <Icon name="plus" size={20} />
         New set
+        <Icon name="chevron-down" className="turn" />
       </button>
       {adding && (
         <ul className="starts" aria-label="Start from">

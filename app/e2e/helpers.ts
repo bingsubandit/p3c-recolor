@@ -41,7 +41,7 @@ export const setRow = (page: Page, name: string) =>
 
 /** Pick an item of the loaded set's menu (the Setup panel must be open). */
 export async function setOption(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Set options' }).click();
+  await page.getByRole('button', { name: 'Manage set' }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
 
@@ -56,7 +56,9 @@ export const spools = (page: Page) => page.getByTestId('spool');
 
 /** Remove the spool of a slot in its picker. */
 export async function removeSpool(page: Page, slot: number) {
-  await page.getByRole('button', { name: new RegExp(`^Slot ${slot}:`) }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^Slot ${slot}:`) })
+    .click();
   await page.getByRole('button', { name: 'Remove this slot' }).click();
 }
 
