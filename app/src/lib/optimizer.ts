@@ -420,14 +420,21 @@ function matchLab(e: Entry): Lab {
   return linToLab(toModelScale(lin));
 }
 
-/** All table recipes allowed under the black rules, with their effective Lab. */
+/**
+ * All table recipes allowed under the black rules, with their effective Lab. `unscaled` keeps the predictions' own
+ * scale, for the registered test sets, which were drawn on it.
+ */
 export function candidateRecipes(
   params: Partial<OptimizerParams> = {},
+  unscaled = false,
 ): { recipe: Recipe; lab: Lab }[] {
   void params;
   return entries
     .filter((e) => feasible(e) && !notAutomatic(e.recipe))
-    .map((e) => ({ recipe: e.recipe, lab: matchLab(e) }));
+    .map((e) => ({
+      recipe: e.recipe,
+      lab: unscaled ? effLab90(e) : matchLab(e),
+    }));
 }
 
 /** Predicted linear-light sRGB of a recipe at a surface angle (deg from horizontal, clamped to [10,90]). */

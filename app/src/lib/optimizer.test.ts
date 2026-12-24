@@ -16,6 +16,7 @@ import {
   type Table,
   snapRatios,
   table,
+  toDisplayHex,
 } from './optimizer';
 
 describe('optimizer', () => {
@@ -27,7 +28,7 @@ describe('optimizer', () => {
         !r.c.includes(4) &&
         recipeFeasible({ slots: r.c, ratios: r.r }),
     )!;
-    const hex = linToHex(t.lin[0] as [number, number, number]);
+    const hex = toDisplayHex(t.lin[0] as [number, number, number]);
     const res = optimizeColor(hex, { simplicityPenalty: 0 });
     expect(res.best.de).toBeLessThan(0.5);
     expect(res.best.previewHex).toBe(hex);
