@@ -12,10 +12,18 @@ import {
   type FilamentRow,
 } from '../lib/printSummary';
 import { CAL_LABEL, type FilamentCal } from '../lib/filamentStatus';
-import { Icon } from './Icon';
+import {
+  Button,
+  Dialog,
+  Disclosure,
+  Icon,
+  Message,
+  Spool,
+  SplitSwatch,
+  StatusSymbol,
+  TextField,
+} from '../ui';
 import { Layers, SideUp, Walls } from './PrintSymbols';
-import { Spool } from './Spool';
-import { StatusSymbol } from './StatusSymbol';
 
 /** "89", "1h 29m", "1:29" or "1 h 29 min" as minutes; null when it is not a time. */
 export function parseStudioMinutes(text: string): number | null {
@@ -44,39 +52,35 @@ type Built =
 
 type Studio = { time: string; grams: string };
 
-function Mark({ mark }: { mark: ChecklistWarning['mark'] }) {
-  if (mark === 'info') return <Icon name="info" />;
-  if (mark === 'see-through') return <Icon name="droplets" />;
-  return <StatusSymbol kind={mark} />;
+function Mark({ w }: { w: ChecklistWarning }) {
+  if (w.mark === 'info') return <Icon name="info" />;
+  if (w.mark === 'see-through') return <Icon name="droplets" />;
+  return (
+    <StatusSymbol kind={w.mark} tone={w.level === 'stop' ? 'bad' : 'warn'} />
+  );
 }
 
-/** One note: its few words, and the whole note on demand. */
+/** One note: its few words, its colour pairs, and the whole note on demand. */
 function Note({ w }: { w: ChecklistWarning }) {
   return (
-    <li>
-      <details className={`xp-note ${w.level}`} data-testid={`cl-${w.id}`}>
-        <summary>
-          <Mark mark={w.mark} />
-          <span className="xp-short">{w.short}</span>
-          {!!w.pairs?.length && (
-            <span className="xp-pairs">
-              {w.pairs.map((p) => (
-                <span
-                  key={p.id}
-                  className="xp-pair"
-                  role="img"
-                  aria-label={`Colour ${p.id}: model ${p.model}, print ${p.print}`}
-                >
-                  <i style={{ background: p.model }} />
-                  <i style={{ background: p.print }} />
-                </span>
-              ))}
-            </span>
-          )}
-          <Icon name="chevron-down" className="xp-more" />
-        </summary>
-        <p>{w.text}</p>
-      </details>
+    <li data-testid={`cl-${w.id}`}>
+      <Disclosure
+        title={
+          <>
+            <Mark w={w} />
+            <span>{w.short}</span>
+          </>
+        }
+      >
+        <p className="xp-small">{w.text}</p>
+      </Disclosure>
+      {!!w.pairs?.length && (
+        <div className="xp-pairs">
+          {w.pairs.map((p) => (
+            <SplitSwatch key={p.id} model={p.model} print={p.print} />
+          ))}
+        </div>
+      )}
     </li>
   );
 }
@@ -110,13 +114,13 @@ function Keep({
   warn?: boolean;
 }) {
   return (
-    <li className={warn ? 'warn' : ''} data-testid={testId}>
+    <li data-testid={testId}>
       {picture}
       <span>
         <b>{title}</b>
         {note && (
           <small>
-            {warn && <StatusSymbol kind="warn" size={14} />}
+            {warn && <StatusSymbol kind="warn" tone="warn" size={14} />}
             {note}
           </small>
         )}
@@ -168,7 +172,8 @@ function EstimateCheck({
           <tr>
             <th scope="row">Studio</th>
             <td>
-              <input
+              <TextField
+                className="xp-input"
                 aria-label="Studio print time"
                 placeholder="min"
                 inputMode="text"
@@ -177,7 +182,8 @@ function EstimateCheck({
               />
             </td>
             <td>
-              <input
+              <TextField
+                className="xp-input"
                 aria-label="Studio weight in grams"
                 placeholder="g"
                 inputMode="decimal"
@@ -253,7 +259,7 @@ export function ExportDialog({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [factsOpen, setFactsOpen] = useState(false);
   const [studio, setStudio] = useState<Studio>({ time: '', grams: '' });
-  const dlg = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLButtonElement>(null);
   const run = useRef(0);
 
   useEffect(() => {
@@ -269,34 +275,24 @@ export function ExportDialog({
     );
     // the file is built once per opening
   }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
-
   const stage = saved ? 'done' : 'page';
   const view = settingsOpen ? 'settings' : stage;
-  // the main control of the view takes the focus, unless the user has moved it elsewhere in the dialog
+  // the main button takes the focus from the dialog itself once it can be pressed
   useEffect(() => {
-    const d = dlg.current;
-    if (!d) return;
     const at = document.activeElement;
-    if (at && at !== d && d.contains(at)) return;
-    const main = d.querySelector<HTMLButtonElement>('[data-primary]');
-    (main && !main.disabled ? main : d).focus({ preventScroll: true });
+    if (at?.getAttribute('role') === 'dialog' || at === document.body)
+      main.current?.focus({ preventScroll: true });
   }, [view, built.status]);
 
   const settingsToggle = (
-    <button
-      type="button"
-      className="ui-btn xp-toggle"
+    <Button
+      size="lg"
       aria-expanded={settingsOpen}
       onClick={() => setSettingsOpen((o) => !o)}
     >
       Studio settings
-      <Icon name="chevron-down" />
-    </button>
+      <Icon name="chevron-down" className="flip" />
+    </Button>
   );
   const stopped = list.warnings.some((w) => w.level === 'stop');
   const doSave = async () => {
@@ -328,284 +324,251 @@ export function ExportDialog({
   const unused = list.unusedNumbers;
   const places = spools.length + (unused.length ? 1 : 0);
 
-  return (
-    <div
-      className="overlay xd-overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        ref={dlg}
-        tabIndex={-1}
-        className="dialog xd xp"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Export 3MF"
-      >
-        <header className="xp-head">
-          <h2>Export {name}</h2>
-          <button
-            type="button"
-            className="ui-btn ghost ui-ibtn"
-            aria-label="Close"
-            onClick={onClose}
+  const footer = (
+    <div className={`xp-foot ${stage}`}>
+      {stage === 'page' ? (
+        <>
+          <Button
+            variant="quiet"
+            className="xp-facts"
+            data-testid="export-facts"
+            aria-expanded={factsOpen}
+            title="Estimates; Bambu Studio shows its own"
+            onClick={() => setFactsOpen((o) => !o)}
           >
-            <Icon name="x" />
-          </button>
-        </header>
-
-        {view === 'page' && (
-          <div className="xp-body">
-            {built.status === 'error' && (
-              <p className="xp-refused" data-testid="cl-refused" role="alert">
-                <StatusSymbol kind="stop" />
-                {built.message}
-              </p>
+            <span>
+              <Icon name="clock" />
+              <span className="vh">Print time </span>
+              {estimate ? plain(timeRangeText(estimate.seconds)) : '–'}
+            </span>
+            <span>
+              <Icon name="weight" />
+              <span className="vh">Filament </span>
+              {estimate ? plain(gramsRangeText(estimate.grams)) : '–'}
+            </span>
+            <span>
+              <Icon name="repeat-2" />
+              <span className="vh">Filament changes </span>
+              {estimate?.switches.total.toLocaleString('en') ?? '–'}
+            </span>
+            <Icon name="chevron-down" className="flip" />
+          </Button>
+          <span className="grow" />
+          {settingsToggle}
+          <Button
+            ref={main}
+            variant="main"
+            size="lg"
+            aria-label={
+              built.status === 'building'
+                ? undefined
+                : `Download 3MF: ${fileName}`
+            }
+            disabled={built.status !== 'ready' || stopped}
+            onClick={() => void doSave()}
+          >
+            {built.status === 'building' ? (
+              <>
+                <StatusSymbol kind="working" />
+                Preparing the file…
+              </>
+            ) : (
+              <>
+                <Icon name="download" />
+                Download 3MF
+              </>
             )}
-            <h3>Load</h3>
-            <ol
-              className={`xp-spools${places > 5 ? ' many' : ''}`}
-              style={{ '--n': places } as React.CSSProperties}
-              aria-label="Filaments to load"
-            >
-              {spools.map((s) => {
-                const grams = gramsOf(s.slot);
-                const state = s.cal?.state ?? 'uncalibrated';
-                return (
-                  <li key={s.slot}>
-                    <b className="xp-no">{s.slot}</b>
-                    <Spool
-                      hex={s.hex}
-                      ring={state === 'uncalibrated' ? 'dashed' : 'solid'}
-                      size={56}
-                      label={`${s.name}, ${CAL_LABEL[state].toLowerCase()}`}
-                    />
-                    <b>{s.name}</b>
-                    {s.brand && <small>{s.brand}</small>}
-                    <small>
-                      {!s.usedBy
-                        ? 'not used'
-                        : grams === undefined
-                          ? ''
-                          : plain(gramsText(grams))}
-                    </small>
-                  </li>
-                );
-              })}
-              {!!unused.length && (
-                <li className="unused">
-                  <b className="xp-no">
-                    {unused.length === 1
-                      ? unused[0]
-                      : `${unused[0]}–${unused[unused.length - 1]}`}
-                  </b>
-                  <span className="xp-empty" aria-hidden="true" />
-                  <small>not used, leave as is</small>
-                </li>
-              )}
-            </ol>
-            <Notes
-              list={notes.filter((w) => w.about === 'load')}
-              label="About these filaments"
-            />
-
-            <h3>Keep</h3>
-            <ul className="xp-keep" aria-label="Keep in Bambu Studio">
-              <Keep
-                picture={<SideUp />}
-                title="This side up"
-                note={orientation?.short}
-                testId="cl-orientation"
-              />
-              <Keep
-                picture={<Walls />}
-                title="3+ walls"
-                note={walls?.short}
-                testId="cl-walls"
-                warn={walls?.level === 'warn'}
-              />
-              {layerHeight && (
-                <Keep
-                  picture={<Layers />}
-                  title={`${layerHeight.value} layers`}
-                />
-              )}
-            </ul>
-            <Notes
-              list={notes.filter((w) => w.about === 'print')}
-              label="About this print"
-            />
-          </div>
-        )}
-
-        {view === 'settings' && (
-          <div className="xp-body">
-            <h3>Keep these</h3>
-            <ul className="xp-settings" aria-label="Print settings">
-              {list.settings.map((s) => (
-                <li key={s.label}>
-                  <span>{s.label}</span>
-                  <b>{s.value}</b>
-                </li>
-              ))}
-            </ul>
-            <p className="xp-small">
-              The colours were worked out for these. {walls?.text}{' '}
-              {orientation?.text}
+          </Button>
+          {factsOpen && (
+            <p className="xp-small xp-about">
+              {estimate
+                ? `${estimate.layers.toLocaleString('en')} layers. Estimates, about ${Math.round(ESTIMATE_ERROR.time * 100)}% either way against Bambu Studio's own slices.`
+                : 'No estimate yet.'}
             </p>
-            <h3>Check in Bambu Studio</h3>
-            <ol className="xp-todo" aria-label="Checks in Bambu Studio">
-              {list.studioSteps.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-              <li>Slice the plate and compare time and weight with ours.</li>
-            </ol>
+          )}
+          {saveError && (
+            <p className="xp-small xp-about" role="status">
+              {saveError}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          {settingsToggle}
+          <span className="grow" />
+          <Button ref={main} variant="main" size="lg" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <Dialog
+      title="Export 3MF"
+      head={<h2>Export {name}</h2>}
+      className="xp"
+      onClose={onClose}
+      footer={footer}
+    >
+      {view === 'page' && (
+        <div>
+          {built.status === 'error' && (
+            <Message kind="error" testId="cl-refused">
+              {built.message}
+            </Message>
+          )}
+          <h3>Load</h3>
+          <ol
+            className={`xp-spools${places > 5 ? ' many' : ''}`}
+            style={{ '--n': places } as React.CSSProperties}
+            aria-label="Filaments to load"
+          >
+            {spools.map((s) => {
+              const grams = gramsOf(s.slot);
+              const state = s.cal?.state ?? 'uncalibrated';
+              return (
+                <li key={s.slot}>
+                  <b className="xp-no">{s.slot}</b>
+                  <Spool
+                    hex={s.hex}
+                    ring={state === 'uncalibrated' ? 'dashed' : 'solid'}
+                    size={56}
+                    label={`${s.name}, ${CAL_LABEL[state].toLowerCase()}`}
+                  />
+                  <b>{s.name}</b>
+                  {s.brand && <small>{s.brand}</small>}
+                  <small>
+                    {!s.usedBy
+                      ? 'not used'
+                      : grams === undefined
+                        ? ''
+                        : plain(gramsText(grams))}
+                  </small>
+                </li>
+              );
+            })}
+            {!!unused.length && (
+              <li className="unused">
+                <b className="xp-no">
+                  {unused.length === 1
+                    ? unused[0]
+                    : `${unused[0]}–${unused[unused.length - 1]}`}
+                </b>
+                <span className="xp-empty" aria-hidden="true" />
+                <small>not used, leave as is</small>
+              </li>
+            )}
+          </ol>
+          <Notes
+            list={notes.filter((w) => w.about === 'load')}
+            label="About these filaments"
+          />
+
+          <h3>Keep</h3>
+          <ul className="xp-keep" aria-label="Keep in Bambu Studio">
+            <Keep
+              picture={<SideUp />}
+              title="This side up"
+              note={orientation?.short}
+              testId="cl-orientation"
+            />
+            <Keep
+              picture={<Walls />}
+              title="3+ walls"
+              note={walls?.short}
+              testId="cl-walls"
+              warn={walls?.level === 'warn'}
+            />
+            {layerHeight && (
+              <Keep
+                picture={<Layers />}
+                title={`${layerHeight.value} layers`}
+              />
+            )}
+          </ul>
+          <Notes
+            list={notes.filter((w) => w.about === 'print')}
+            label="About this print"
+          />
+        </div>
+      )}
+
+      {view === 'settings' && (
+        <div>
+          <h3>Keep these</h3>
+          <ul className="xp-settings" aria-label="Print settings">
+            {list.settings.map((s) => (
+              <li key={s.label}>
+                <span>{s.label}</span>
+                <b>{s.value}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="xp-small">
+            The colours were worked out for these. {walls?.text}{' '}
+            {orientation?.text}
+          </p>
+          <h3>Check in Bambu Studio</h3>
+          <ol className="xp-todo" aria-label="Checks in Bambu Studio">
+            {list.studioSteps.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+            <li>Slice the plate and compare time and weight with ours.</li>
+          </ol>
+          <EstimateCheck
+            estimate={estimate}
+            studio={studio}
+            setStudio={setStudio}
+          />
+        </div>
+      )}
+
+      {view === 'done' && (
+        <div>
+          <Message kind="done">
+            <b data-testid="export-filename">{fileName}</b>
+          </Message>
+          {saved?.note && <Message kind="warn">{saved.note}</Message>}
+          <h3>In Bambu Studio</h3>
+          <ol className="xp-steps" aria-label="In Bambu Studio">
+            <li title={printer}>
+              <span className="xp-pic">
+                <Icon name="folder-open" size={28} />
+              </span>
+              <b>Open the file</b>
+            </li>
+            <li>
+              <span className="xp-pic">
+                {spools.map((s) => (
+                  <Spool key={s.slot} hex={s.hex} ring="solid" size={24} />
+                ))}
+              </span>
+              <b>Same spools, same order</b>
+            </li>
+            <li>
+              <span className="xp-pic">
+                <Walls />
+              </span>
+              <b>Leave the settings</b>
+            </li>
+          </ol>
+          {printed && (
+            <p className="xp-line">
+              <Icon name="droplets" />
+              {printed.short}. Check it in Studio.
+            </p>
+          )}
+          <Disclosure title="Compare Studio's time and weight">
             <EstimateCheck
               estimate={estimate}
               studio={studio}
               setStudio={setStudio}
             />
-          </div>
-        )}
-
-        {view === 'done' && (
-          <div className="xp-body">
-            <p className="xp-file" role="status">
-              <StatusSymbol kind="done" tone="ok" size={24} />
-              <b data-testid="export-filename">{fileName}</b>
-            </p>
-            {saved?.note && (
-              <p className="xp-savenote" role="status">
-                <StatusSymbol kind="warn" />
-                {saved.note}
-              </p>
-            )}
-            <h3>In Bambu Studio</h3>
-            <ol className="xp-steps" aria-label="In Bambu Studio">
-              <li title={printer}>
-                <span className="xp-pic">
-                  <Icon name="folder-open" size={28} />
-                </span>
-                <b>Open the file</b>
-              </li>
-              <li>
-                <span className="xp-pic">
-                  {spools.map((s) => (
-                    <Spool key={s.slot} hex={s.hex} ring="solid" size={24} />
-                  ))}
-                </span>
-                <b>Same spools, same order</b>
-              </li>
-              <li>
-                <span className="xp-pic">
-                  <Walls />
-                </span>
-                <b>Leave the settings</b>
-              </li>
-            </ol>
-            {printed && (
-              <p className="xp-savenote">
-                <Icon name="droplets" />
-                {printed.short}. Check it in Studio.
-              </p>
-            )}
-            <details className="xp-compare">
-              <summary>
-                Compare Studio&apos;s time and weight
-                <Icon name="chevron-down" />
-              </summary>
-              <EstimateCheck
-                estimate={estimate}
-                studio={studio}
-                setStudio={setStudio}
-              />
-            </details>
-          </div>
-        )}
-
-        <footer className={`xp-foot ${stage}`}>
-          {stage === 'page' && (
-            <>
-              <button
-                type="button"
-                className="xp-facts"
-                data-testid="export-facts"
-                aria-expanded={factsOpen}
-                title="Estimates; Bambu Studio shows its own"
-                onClick={() => setFactsOpen((o) => !o)}
-              >
-                <span>
-                  <Icon name="clock" />
-                  <span className="vh">Print time </span>
-                  {estimate ? plain(timeRangeText(estimate.seconds)) : '–'}
-                </span>
-                <span>
-                  <Icon name="weight" />
-                  <span className="vh">Filament </span>
-                  {estimate ? plain(gramsRangeText(estimate.grams)) : '–'}
-                </span>
-                <span>
-                  <Icon name="repeat-2" />
-                  <span className="vh">Filament changes </span>
-                  {estimate?.switches.total.toLocaleString('en') ?? '–'}
-                </span>
-                <Icon name="chevron-down" />
-              </button>
-              <span className="grow" />
-              {settingsToggle}
-              <button
-                type="button"
-                className="ui-btn primary"
-                data-primary
-                aria-label={
-                  built.status === 'building'
-                    ? undefined
-                    : `Download 3MF: ${fileName}`
-                }
-                disabled={built.status !== 'ready' || stopped}
-                onClick={() => void doSave()}
-              >
-                {built.status === 'building' ? (
-                  <>
-                    <StatusSymbol kind="working" />
-                    Preparing the file…
-                  </>
-                ) : (
-                  <>
-                    <Icon name="download" />
-                    Download 3MF
-                  </>
-                )}
-              </button>
-              {factsOpen && (
-                <p className="xp-small xp-about">
-                  {estimate
-                    ? `${estimate.layers.toLocaleString('en')} layers. Estimates, about ${Math.round(ESTIMATE_ERROR.time * 100)}% either way against Bambu Studio's own slices.`
-                    : 'No estimate yet.'}
-                </p>
-              )}
-              {saveError && (
-                <p className="xp-small xp-about" role="status">
-                  {saveError}
-                </p>
-              )}
-            </>
-          )}
-          {stage === 'done' && (
-            <>
-              {settingsToggle}
-              <span className="grow" />
-              <button
-                type="button"
-                className="ui-btn primary"
-                data-primary
-                onClick={onClose}
-              >
-                Done
-              </button>
-            </>
-          )}
-        </footer>
-      </div>
-    </div>
+          </Disclosure>
+        </div>
+      )}
+    </Dialog>
   );
 }

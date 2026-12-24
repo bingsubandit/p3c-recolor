@@ -29,6 +29,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: The base the design system list is compared with (the commit before this push)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$base" in ''|0000000000000000000000000000000000000000) base=main ;; esac
+          git fetch --no-tags --depth=1 origin "$base"
+          echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run check
 
@@ -50,6 +56,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: The base the design system list is compared with (the commit before this push)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$base" in ''|0000000000000000000000000000000000000000) base=main ;; esac
+          git fetch --no-tags --depth=1 origin "$base"
+          echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run typecheck
       - name: Unit and component tests with coverage

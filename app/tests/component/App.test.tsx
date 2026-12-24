@@ -1522,9 +1522,9 @@ describe('see-through parts', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    expect(await screen.findByTestId('cl-see-through-none')).toHaveTextContent(
-      'exported opaque',
-    );
+    const opaque = await screen.findByTestId('cl-see-through-none');
+    await user.click(within(opaque).getByRole('button'));
+    expect(opaque).toHaveTextContent('exported opaque');
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {

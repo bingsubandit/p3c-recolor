@@ -115,10 +115,6 @@ button.setupchip:not(.ui-btn):hover {
 button.setupchip:not(.ui-btn)[aria-expanded="true"] {
   border-color: var(--accent);
 }
-.spools {
-  display: inline-flex;
-  gap: 3px;
-}
 .who {
   display: grid;
   gap: 1px;
@@ -149,66 +145,6 @@ button.setupchip:not(.ui-btn)[aria-expanded="true"] {
 }
 .state.mute {
   color: var(--text-2);
-}
-.spool {
-  flex: none;
-}
-.spoolring {
-  fill: none;
-  stroke: var(--ok);
-  stroke-width: 2.8;
-}
-.spool.dashed .spoolring {
-  stroke: var(--warn);
-  stroke-dasharray: 5.2 4.14;
-}
-.spoolbody {
-  stroke: rgb(0 0 0 / 0.32);
-}
-.spoolwind {
-  fill: none;
-  stroke: rgb(0 0 0 / 0.13);
-  stroke-width: 1.4;
-}
-.spoolhub {
-  fill: #ffffff;
-  stroke: rgb(0 0 0 / 0.32);
-}
-.sym {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-}
-.sym .knock {
-  fill: none;
-  stroke: var(--surface);
-}
-.sym.ok {
-  color: var(--ok);
-}
-.sym.warn {
-  color: var(--warn);
-}
-.sym.bad {
-  color: var(--danger);
-}
-.sym.mute {
-  color: var(--text-2);
-}
-.sym.working {
-  animation: sym-turn 1s linear infinite;
-}
-@keyframes sym-turn {
-  to {
-    rotate: 1turn;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sym.working {
-    animation: none;
-  }
 }
 
 /* ---- workspace grid: the inspector takes room only while a colour is selected ---- */
@@ -422,62 +358,6 @@ button.factsline:not(.ui-btn):focus-visible {
   gap: var(--s-2);
   pointer-events: none;
 }
-.message {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-1) var(--s-3);
-  max-width: min(720px, 100%);
-  min-height: 48px;
-  padding: var(--s-1) var(--s-4);
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: var(--e-2);
-  color: var(--text);
-  font-weight: 650;
-  pointer-events: auto;
-}
-.message:has(.mclose) {
-  padding-right: var(--s-1);
-}
-.message .mtext {
-  flex: 1 1 0;
-  min-width: 12ch;
-  width: max-content;
-  overflow-wrap: anywhere;
-}
-.message details {
-  flex-basis: 100%;
-  max-width: 60ch;
-  font-weight: 500;
-}
-.message details summary {
-  min-height: var(--tap);
-  align-content: center;
-  text-align: center;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.message details p {
-  margin: 0 0 var(--s-2);
-}
-.message .linkbtn,
-.message button.linkbtn:not(.ui-btn) {
-  min-height: var(--tap);
-  font-weight: 700;
-}
-.message.prompt p {
-  flex-basis: 100%;
-  max-width: 56ch;
-  margin: var(--s-2) 0 0;
-  font-weight: 500;
-}
-button.linkbtn:not(.ui-btn):disabled {
-  color: var(--text-3);
-  background: none;
-  border: 0;
-}
 
 /* ---- Setup panel ---- */
 .setupstate {
@@ -564,7 +444,7 @@ button.linkbtn:not(.ui-btn):disabled {
     gap: 0;
   }
   .setupchip .spool + .spool {
-    margin-left: -9px;
+    margin-left: calc(-1 * var(--s-2));
   }
   .who b {
     max-width: 110px;

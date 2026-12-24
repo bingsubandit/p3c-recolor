@@ -154,8 +154,8 @@ describe('Export page', () => {
     expect(spools.children[3]).toHaveTextContent('4–6not used, leave as is');
   });
 
-  it('every note shows its few words and holds the whole text; far colours show as pairs', () => {
-    setup({
+  it('every note shows its few words and opens to the whole text; far colours show as pairs', async () => {
+    const { user } = setup({
       list: {
         ...list,
         warnings: [
@@ -172,12 +172,17 @@ describe('Export page', () => {
     });
     for (const id of ['trust', 'far']) {
       expect(screen.getByTestId(`cl-${id}`)).toHaveTextContent(`${id} short`);
+      const head = within(screen.getByTestId(`cl-${id}`)).getByRole('button');
+      expect(head).toHaveAttribute('aria-expanded', 'false');
+      await user.click(head);
+      expect(head).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByTestId(`cl-${id}`)).toHaveTextContent(`${id} in full`);
     }
     expect(
-      screen.getByRole('img', {
-        name: 'Colour 2: model #ff0000, print #cc3333',
-      }),
+      screen.getByRole('img', { name: 'Target colour #FF0000' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Will print #CC3333' }),
     ).toBeInTheDocument();
   });
 
@@ -289,7 +294,7 @@ describe('Export page', () => {
   });
 
   it('a stop note (nothing to export) blocks the download', async () => {
-    setup({
+    const { user } = setup({
       list: {
         ...list,
         warnings: [
@@ -302,7 +307,9 @@ describe('Export page', () => {
         ],
       },
     });
-    expect(screen.getByTestId('cl-empty')).toHaveTextContent('no colours');
+    const stop = screen.getByTestId('cl-empty');
+    await user.click(within(stop).getByRole('button'));
+    expect(stop).toHaveTextContent('no colours');
     expect(await download()).toBeDisabled();
   });
 

@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Menu, type MenuEntry } from '../../src/components/Menu';
+import { Menu, type MenuEntry } from '../../src/ui/Menu';
 import './setup';
 
 function setup() {

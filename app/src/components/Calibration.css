@@ -92,17 +92,6 @@
 .calx .xd-foot .ui-btn:last-child {
   margin-left: 0;
 }
-.calx .xd-step-link {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.calx .xd-step-link:hover {
-  text-decoration: underline;
-}
 .calx h4 {
   margin: var(--s-4) 0 var(--s-2);
   font-size: var(--fs-sm);

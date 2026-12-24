@@ -1,63 +1,46 @@
-/* The export page (components/ExportDialog, ExportWait): the dialog shell of workspace.css with its own body. */
-.dialog.xd.xp {
-  width: min(760px, 94vw);
-  max-height: min(92vh, 860px);
+/* Layout of the export page (components/ExportDialog, ExportWait). The look comes from src/ui. */
+.ui-dialog.xp {
+  width: min(760px, calc(100vw - 2 * var(--s-4)));
 }
-.dialog.xd.xp:focus {
-  box-shadow: var(--e-3);
-  outline: none;
+.ui-dialog.xp-wait {
+  width: min(520px, calc(100vw - 2 * var(--s-4)));
 }
-.dialog.xd.xp-wait {
-  width: min(520px, 94vw);
+.xp .ui-dialog-foot {
+  display: block;
 }
-.xp-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-5) var(--s-5) var(--s-2);
-}
-.xp-head h2 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.xp-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 var(--s-5) var(--s-5);
-}
-.xp-body h3 {
-  margin: var(--s-4) 0 var(--s-2);
+.xp h3 {
+  margin: var(--s-5) 0 var(--s-2);
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: var(--fw-strong);
   color: var(--text-2);
+}
+.xp h3:first-child {
+  margin-top: 0;
+}
+.xp progress {
+  width: 100%;
+  accent-color: var(--accent);
 }
 
 .xp-spools {
   list-style: none;
   margin: 0;
-  padding: var(--s-4) var(--s-2);
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   gap: var(--s-4) var(--s-2);
-  border-radius: var(--r-md);
-  background: var(--bg);
 }
 .xp-spools li {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 2px;
+  gap: var(--s-1);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .xp-spools .spool {
   flex: none;
-  margin: 2px 0 var(--s-1);
 }
 .xp-spools small {
   font-size: var(--fs-sm);
@@ -67,104 +50,21 @@
 .xp-empty {
   width: 56px;
   height: 56px;
-  margin: 2px 0 var(--s-1);
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  background: linear-gradient(
-    45deg,
-    transparent 48%,
-    var(--border-strong) 48% 52%,
-    transparent 52%
-  );
+  border: 1px dotted var(--border-strong);
 }
 
 .xp-notes {
   list-style: none;
-  margin: var(--s-2) 0 0;
+  margin: var(--s-4) 0 0;
   padding: 0;
   display: grid;
-  gap: var(--s-2);
-}
-.xp-note {
-  border-radius: var(--r-sm);
-  font-size: var(--fs-md);
-}
-.xp-note summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  min-height: var(--tap);
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
-}
-.xp-note summary::-webkit-details-marker {
-  display: none;
-}
-.xp-note summary > svg {
-  flex: none;
-}
-.xp-short {
-  flex: 1;
-  min-width: 140px;
-}
-.xp-more {
-  color: var(--text-2);
-}
-.xp-note.warn .xp-more {
-  color: var(--warn-ink);
-}
-.xp-note[open] .xp-more,
-.xp-compare[open] summary .ic,
-.xp [aria-expanded="true"] > .ic:last-child {
-  rotate: 180deg;
-}
-.xp-foot .xp-toggle[aria-expanded="true"] {
-  background: var(--accent-soft);
-}
-.xp-note p {
-  margin: 0;
-  padding: 0 var(--s-3) var(--s-3);
-  color: var(--text-2);
-}
-.xp-note.info {
-  background: var(--bg);
-}
-.xp-note.warn {
-  background: var(--warn-soft);
-  color: var(--warn-ink);
-}
-.xp-note.warn p {
-  color: var(--warn-ink);
-}
-.xp-note.warn summary .sym {
-  color: var(--warn-mark);
-}
-.xp-note.stop {
-  background: var(--danger-soft);
-}
-.xp-note.stop summary .sym {
-  color: var(--danger);
+  gap: var(--s-1);
 }
 .xp-pairs {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--s-2);
-}
-.xp-pair {
-  display: flex;
-  width: 52px;
-  height: 28px;
-  overflow: hidden;
-  border-radius: var(--r-xs);
-  border: 1px solid var(--border-strong);
-}
-.xp-pair i {
-  flex: 1;
 }
 
 .xp-keep {
@@ -173,20 +73,18 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
-.xp-keep li {
+.xp-keep li,
+.xp-line {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: var(--s-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
 }
 .xp-keep li > span {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s-1);
 }
 .xp-keep small {
   font-size: var(--fs-sm);
@@ -195,15 +93,6 @@
 .xp-keep small .sym {
   vertical-align: -2px;
   margin-right: var(--s-1);
-}
-.xp-keep li.warn {
-  background: var(--warn-soft);
-  border-color: var(--warn-mark);
-  color: var(--warn-ink);
-}
-.xp-keep li.warn small {
-  color: var(--warn-ink);
-  font-weight: 600;
 }
 .printsym {
   flex: none;
@@ -227,34 +116,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-3);
-  padding: var(--s-4) var(--s-5);
-  border-top: 1px solid var(--border);
 }
-.xp-foot .ui-btn {
-  height: 44px;
-}
-button.xp-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-1) var(--s-4);
-  min-height: var(--tap);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: 650 var(--fs-md) / 1.2 var(--font);
+.xp-facts {
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-button.xp-facts:focus-visible {
-  box-shadow: var(--ring);
 }
 .xp-facts > span {
   display: flex;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  gap: var(--s-2);
 }
 .xp-about {
   order: 1;
@@ -266,63 +135,24 @@ button.xp-facts:focus-visible {
   color: var(--text-2);
 }
 
-.xp-refused,
-.xp-savenote {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-2);
-  margin: var(--s-3) 0 0;
-  padding: var(--s-3);
-  border-radius: var(--r-sm);
-  background: var(--warn-soft);
-  color: var(--warn-ink);
-  font-weight: 600;
-}
-.xp-savenote .sym {
-  flex: none;
-  color: var(--warn-mark);
-}
-.xp-refused {
-  background: var(--danger-soft);
-  color: var(--text);
-}
-.xp-refused .sym {
-  flex: none;
-  color: var(--danger);
-}
-.xp-file {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: var(--s-2) 0 0;
-  font-size: var(--fs-title);
-  color: var(--ok);
-  overflow-wrap: anywhere;
-}
-.xp-file .sym {
-  flex: none;
-}
 .xp-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-3);
+  gap: var(--s-4);
   counter-reset: step;
 }
 .xp-steps li {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
   counter-increment: step;
 }
 .xp-steps li::before {
   content: counter(step);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   color: var(--text-3);
 }
 .xp-pic {
@@ -331,45 +161,25 @@ button.xp-facts:focus-visible {
   gap: var(--s-1);
   min-height: 56px;
 }
-.xp-compare {
-  margin-top: var(--s-4);
-}
-.xp-compare summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: var(--tap);
-  font-weight: 650;
-  text-decoration: underline;
-  cursor: pointer;
-  list-style: none;
-}
-.xp-compare summary::-webkit-details-marker {
-  display: none;
-}
 
 .xp-settings {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
 }
 .xp-settings li {
   display: flex;
   justify-content: space-between;
   gap: var(--s-3);
-  padding: var(--s-2) var(--s-3);
-}
-.xp-settings li + li {
-  border-top: 1px solid var(--border);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--border);
 }
 .xp-settings b {
   text-align: right;
 }
 .xp-todo {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--s-5);
   display: grid;
   gap: var(--s-2);
 }
@@ -384,47 +194,25 @@ button.xp-facts:focus-visible {
 .xp-check td {
   padding: var(--s-1) var(--s-2) var(--s-1) 0;
   text-align: left;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 .xp-check th {
   color: var(--text-2);
 }
 .xp-check td {
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
 }
-.xp-check input {
+.xp-input {
   width: 100%;
-  height: var(--tap);
-  padding: 0 var(--s-2);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-.xp-working {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-weight: 600;
-}
-.xp progress {
-  width: 100%;
-  accent-color: var(--accent);
 }
 
 @media (max-width: 719px) {
-  .dialog.xd.xp {
+  .ui-dialog.xp {
     width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
-  }
-  .xp-head {
-    padding: var(--s-4) var(--s-4) var(--s-2);
-  }
-  .xp-body {
-    padding: 0 var(--s-4) var(--s-4);
+    border-radius: 0;
   }
   .xp-keep,
   .xp-steps {
@@ -447,18 +235,14 @@ button.xp-facts:focus-visible {
   .xp-foot {
     flex-direction: column;
     align-items: stretch;
-    padding: var(--s-3) var(--s-4) var(--s-4);
   }
   .xp-foot .grow {
     display: none;
   }
-  button.xp-facts {
-    justify-content: center;
-  }
   .xp-foot.page .ui-btn.primary {
     order: 1;
   }
-  .xp-foot.page .ui-btn:not(.primary) {
+  .xp-foot.page .ui-btn[aria-expanded]:not(.xp-facts) {
     order: 2;
   }
   .xp-about {

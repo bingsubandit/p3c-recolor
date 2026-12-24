@@ -5,7 +5,7 @@ import { recipeKey, type OptimizerParams } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
 import { Icon } from './Icon';
-import { Meter } from './Meter';
+import { Meter } from '../ui/Meter';
 import { fmtPct, rowName, type MixFilament, type Row } from './PalettePanel';
 import { RowEditor } from './RowEditor';
 import { SeeThrough } from './SeeThrough';
