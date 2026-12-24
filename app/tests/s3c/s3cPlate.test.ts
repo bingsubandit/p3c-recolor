@@ -1,4 +1,4 @@
-// The see-through test's forward model and plate layout (the photo rehearsal is s3cPlateRehearsal.slow.test.ts).
+// The see-through test's forward model and plate layout (the photo rehearsal is s3cPlateRehearsal.test.ts).
 import { describe, expect, it } from 'vitest';
 import {
   defaultRig,
@@ -14,6 +14,12 @@ import {
   WINDOWS,
   boardPlacement,
 } from '../../src/lib/benchmark/s3cPlate';
+import {
+  boardPlate,
+  boxMesh,
+  maskPlate,
+  type Mesh,
+} from '../../src/lib/benchmark/s3cPlateMesh';
 import { adValue } from '../../src/lib/lightmodel/v2/ad';
 import { runKernel } from '../../src/lib/lightmodel/v2/kernel';
 import type { RGB } from '../../src/lib/color';
@@ -87,5 +93,46 @@ describe('see-through forward model', () => {
       expect(new Set(spots).size).toBe(spots.length);
     }
     expect(WINDOWS).toHaveLength(12);
+  });
+});
+
+/** Volume of a mesh that is closed and outward wound: every edge used once in each direction. */
+function closedVolume(m: Mesh): number {
+  const edges = new Set<string>();
+  let v = 0;
+  for (const t of m.t) {
+    for (let i = 0; i < 3; i++) {
+      const e = `${t[i]},${t[(i + 1) % 3]}`;
+      expect(edges.has(e)).toBe(false);
+      edges.add(e);
+    }
+    const [a, b, c] = t.map((i) => m.v[i]);
+    v +=
+      (a[0] * (b[1] * c[2] - b[2] * c[1]) -
+        a[1] * (b[0] * c[2] - b[2] * c[0]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0])) /
+      6;
+  }
+  for (const e of edges)
+    expect(edges.has(e.split(',').reverse().join(','))).toBe(true);
+  return v;
+}
+
+describe('see-through plate meshes', () => {
+  it('boards and mask are closed, and body plus inlay fill the plate without overlap', () => {
+    for (const [plate, t] of [
+      [boardPlate(1, 0.8), 0.8],
+      [boardPlate(7, 1.2), 1.2],
+    ] as const)
+      expect(closedVolume(plate.body) + closedVolume(plate.inlay)).toBeCloseTo(
+        100 * 60 * t,
+        6,
+      );
+    const mask = maskPlate(0.8);
+    expect(closedVolume(mask.body) + closedVolume(mask.inlay)).toBeCloseTo(
+      (112 * 84 - 12 * 12 * 12) * 0.8,
+      6,
+    );
+    expect(closedVolume(boxMesh(20, 20, 0.2, 2.2))).toBeCloseTo(800, 6);
   });
 });
