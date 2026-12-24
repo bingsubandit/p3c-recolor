@@ -350,12 +350,7 @@ export function FilamentPicker({
               <h3>Yours</h3>
               <ul className="filaments" aria-label="Your filaments">
                 {yours.map(([e, o], i) =>
-                  row(
-                    e,
-                    `own${i}`,
-                    () => onApply({ ...o.filament, slot }),
-                    o,
-                  ),
+                  row(e, `own${i}`, () => onApply({ ...o.filament, slot }), o),
                 )}
               </ul>
               <h3>All filaments</h3>
@@ -379,11 +374,7 @@ export function FilamentPicker({
             e.preventDefault();
             if (problems.length) return;
             onApply(
-              fromForm(
-                slot,
-                form,
-                editing === 'current' ? current : undefined,
-              ),
+              fromForm(slot, form, editing === 'current' ? current : undefined),
             );
           }}
         >

@@ -202,7 +202,9 @@ describe('EmptyState', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Open model…' }));
-    await user.click(screen.getByRole('button', { name: 'Try the lighthouse' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Try the lighthouse' }),
+    );
     expect(onOpen).toHaveBeenCalled();
     expect(onExample).toHaveBeenCalled();
     expect(screen.getByTestId('setup')).toBeInTheDocument();

@@ -11,7 +11,8 @@ const PAINTED = join(
   'painted_cube.3mf',
 );
 
-const card = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Your setup' });
+const card = (page: import('@playwright/test').Page) =>
+  page.getByRole('region', { name: 'Your setup' });
 
 test('a clean browser shows what is loaded without listing filaments, and offers to load a setup file', async ({ page }) => {
   await page.goto('/');
@@ -21,7 +22,9 @@ test('a clean browser shows what is loaded without listing filaments, and offers
   await expect(card(page).getByTestId('card-cost')).toContainText('≈', {
     timeout: 30_000,
   });
-  await expect(card(page).getByRole('button', { name: 'Load setup file…' })).toBeVisible();
+  await expect(
+    card(page).getByRole('button', { name: 'Load setup file…' }),
+  ).toBeVisible();
 });
 
 test('the example is the lighthouse, with its eight colours', async ({ page }) => {

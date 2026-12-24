@@ -702,9 +702,7 @@ export default function App() {
       );
       const ct = res.headers.get('content-type') ?? '';
       if (!res.ok || ct.includes('text/html')) throw new Error('not found');
-      await openFiles([
-        new File([await res.arrayBuffer()], 'lighthouse.3mf'),
-      ]);
+      await openFiles([new File([await res.arrayBuffer()], 'lighthouse.3mf')]);
     } catch {
       fail(
         'The example is missing',

@@ -19,7 +19,7 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `LinkButton`                               | An action inside a line of text                                                                                                 |
 | `Menu`, `MenuBar`                          | Commands under a name                                                                                                           |
 | `Popover`                                  | A small panel under an icon button                                                                                              |
-| `Panel`                                    | A surface with a head; `card` stands in a page, `floating` is a non-modal dialog over it                                                          |
+| `Panel`                                    | A surface with a head; `card` stands in a page, `floating` is a non-modal dialog over it                                        |
 | `Dialog`                                   | The one modal shell                                                                                                             |
 | `Disclosure`, `Fold`, `Section`            | Folding: a headed section, longer text, a side-panel block                                                                      |
 | `Segmented`                                | One of a few choices, all in view; with pictures, tiles                                                                         |
