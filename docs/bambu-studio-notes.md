@@ -228,3 +228,7 @@ Derived from the slicer's mechanics and confirmed by headless slicing (bambu-stu
 - **Strips (headless, top painted):** 6.0, 6.4, 6.6 and 7.0 mm wide strips inset about 0.8 mm per side per layer; the 4th layer below the top first appears between 6.4 and 6.6 mm (6.4 mm: 3 painted layers below the top, 6.6 mm: 4). Predicted full-cap width 2 ((N-1) delta + r_o) = 6.59 mm.
 - **What is no edge:** only real outline edges of the union of everything printed in a layer count. A step up into a taller part (the neighbour is solid in the layer below) and a paint split between parts are no edges, so a ledge next to a taller part has no inset band on that side.
 - **In the app:** `lib/threemf/capDepth.ts` computes this per point (information only: `TopFaceReport.capCounts`; it does not yet choose which tops get the recipe). The thin-roof rule (`lib/topFaceRule.ts`) needs N layer midplanes between a roof's underside and its top face. Both read N, h and w_o from the project settings.
+
+## Filament types in an exported project (Dec 24 2026)
+
+The template is PLA. A slot written as another type needs the whole preset (type, nozzle and plate temperatures, cooling, flow, `filament_settings_id`, `filament_ids`, empty `inherits_group` and `different_settings_to_system` entries): Studio slices a spool left at PLA values without any warning. Changing `filament_type` alone changes no temperature. See `app/src/lib/threemf/filamentTypes.ts`.

@@ -41,6 +41,7 @@ import {
   SEE_THROUGH_SHELL_LAYERS,
 } from '../seeThrough';
 
+import { applyFilamentTypes } from './filamentTypes';
 export { TEMPLATE_APPLICATION };
 
 /**
@@ -306,6 +307,11 @@ export function buildProjectSettings(
     (out.filament_colour as string[])[j] = a.previewHex;
     (out.filament_multi_colour as string[])[j] = a.previewHex;
   });
+  if (set)
+    applyFilamentTypes(out, set.filaments, [
+      ...Array.from({ length: P }, (_, i) => i),
+      ...plan.mixed.map((a) => Math.min(...a.recipe.slots) - 1),
+    ]);
   return out;
 }
 

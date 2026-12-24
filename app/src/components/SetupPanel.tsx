@@ -3,7 +3,8 @@ import * as Cal from '../lib/calibration/store';
 import { saveFile } from '../lib/download';
 import type { FilamentCal } from '../lib/filamentStatus';
 import * as Sets from '../lib/sets';
-import { BLACK_MIX_MESSAGE, type SetNote } from '../lib/setNotes';
+import { BLACK_MIX_MESSAGE } from '../lib/setNotes';
+import type { AppWarning, WarningAction } from '../lib/warnings';
 import type { SetupAction, SetupStatus } from '../lib/setupStatus';
 import { latestFit, routeNote, type Trust } from '../lib/trust';
 import { shortDate } from '../lib/userState/fileStatus';
@@ -37,7 +38,8 @@ export function SetupPanel({
   cal,
   status,
   trust,
-  notes = [],
+  warnings,
+  request,
   blackMix = false,
   onClose,
   onCalibrate,
@@ -51,7 +53,9 @@ export function SetupPanel({
   cal: FilamentCal[];
   status: SetupStatus;
   trust: Trust;
-  notes?: SetNote[];
+  warnings?: readonly AppWarning[];
+  /** a warning's action, for the spools */
+  request?: WarningAction | null;
   /** a recipe in the palette mixes black with a colour */
   blackMix?: boolean;
   onClose: () => void;
@@ -238,19 +242,11 @@ export function SetupPanel({
               )}
             </div>
           )}
-          <SpoolTiles rings={status.spools.map((s) => s.ring)} />
-          {notes
-            .filter((n) => n.id !== 'printer')
-            .map((n) => (
-              <p
-                key={n.id}
-                className="note ppnote"
-                data-testid={`trust-note-${n.id}`}
-              >
-                <StatusSymbol kind="warn" tone={n.bad ? 'bad' : 'warn'} />
-                <span>{n.text}</span>
-              </p>
-            ))}
+          <SpoolTiles
+            rings={status.spools.map((s) => s.ring)}
+            warnings={warnings}
+            request={request}
+          />
           <div className="printerrow">
             <Button
               variant="quiet"
