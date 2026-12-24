@@ -23,11 +23,13 @@ export interface CardPhotoOpts {
   /**
    * a black occluder in the photo (card mm; the card fills the photo's width, 1 mm is about 8 px):
    * 'behind' = a card behind it, 15 mm wider on both sides, its top edge flush with the card's top edge
-   * (a dark band above the card flips the detector's foot test, see the photo-session protocol),
-   * 'above' = the failure case: a 6 mm dark band above the card (the detector then reads the card upside down),
+   * (a dark band above the card turned the detector before Dec 24),
+   * 'above' = a 6 mm dark band above the card (darker than the foot; read upright since Dec 24),
    * 'top' = the edge of a thin sheet lying on the top face, seen as a 1 mm dark line above the card
    */
   occluder?: 'behind' | 'top' | 'above';
+  /** a plain background instead of paper: its linear reflectance as a multiple of the dark foot's */
+  background?: number;
 }
 
 function inv3(m: number[]): number[] {
@@ -124,7 +126,11 @@ export function renderCardPhoto(
           v < 0)
       )
         lin = hexToLin('#0c0c0c');
-      else lin = paper;
+      else
+        lin =
+          opts.background === undefined
+            ? paper
+            : foot.map((c) => c * opts.background!);
       const g = 0.82 * (1 + gx * (x / W - 0.5) - gy * (y / H - 0.5)); // exposure kept below the clip level
       const hex = linToHex(
         lin.map((c) => Math.min(1, c * g)) as [number, number, number],

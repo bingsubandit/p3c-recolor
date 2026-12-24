@@ -2,7 +2,7 @@
 // settings the file carries, what to look at in Bambu Studio, and warnings (estimated colours, colours the
 // set cannot reach, settings the print ignores). Pure: no UI and no light model, so it is cheap to test.
 import {
-  fallbackSlot,
+  mixFilaments,
   setRoles,
   type FilamentSet,
   type SetFilament,
@@ -175,20 +175,19 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   for (const n of inp.notes)
     if (n.id === 'no-black' || n.id === 'see-through' || n.id === 'material')
       warnings.push({ id: 'note-' + n.id, text: n.text, level: 'info' });
-  // colours the file cannot map go to the white filament; without one a different filament takes their place
+  // colours the file cannot map go to the white filament; without one to print with, to the nearest filament
   const set: FilamentSet = {
     id: 'checklist',
     name: 'checklist',
     filaments: [...inp.filaments],
   };
-  if (inp.filaments.length && setRoles(set).white === undefined) {
-    const sub = inp.filaments.find((f) => f.slot === fallbackSlot(set));
+  const white = setRoles(set).white;
+  if (inp.filaments.length && !mixFilaments(set).some((f) => f.slot === white))
     warnings.push({
       id: 'no-white',
-      text: `This set has no white filament, so any part the preview cannot match is printed in ${sub?.name ?? 'the first filament'} instead of white. Check those parts in Bambu Studio, or add a white filament.`,
+      text: 'This set has no white filament to print with, so any part the preview cannot match is printed in your filament closest to its own colour instead of white. Check those parts in Bambu Studio, or add a white filament.',
       level: 'warn',
     });
-  }
   warnings.push({
     id: 'orientation',
     text: ORIENTATION_NOTE,

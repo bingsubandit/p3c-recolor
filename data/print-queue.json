@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18",
+  "generated": "2026-12-24",
   "note": "Every number is read from the source named per job; null means not estimated. No colour values.",
   "ceiling": {
     "remaining": 10,
@@ -11,7 +11,7 @@
       "Bambu": 2,
       "Contingency": 2
     },
-    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + J3C 1 + J5 2 + contingency 2 = 9. The second transparency job is free: it is the registered reprint of a failed 3C family. Only conditional J1C has no allotted line and would draw on contingency."
+    "counted_against_ceiling": "J1 1 + J3A 2 + J3B 1 + J3C 1 + J5 2 + contingency 2 (one of them J-REAL) = 9. The second transparency job is free: it is the registered reprint of a failed 3C family. Only conditional J1C has no allotted line and would draw on contingency."
   },
   "jobs": [
     {
@@ -23,9 +23,9 @@
       "decision": "Which calibrated arm (coord, lmeb, lmmap) ships (lowest point E); benefit of calibration B; optimizer-chosen recipes end to end",
       "status": "sliced (provisional 3MF) + owner-approved Dec 17 at 3 h 47 m",
       "blocked_on": [
-        "S7 photo session and leak rule",
+        "S7 intake (cloth1)",
         "S8 config-v1",
-        "40 calibrations",
+        "45 calibrations",
         "S10 freeze with final 4 optimizer recipes (recipes-v2.json)",
         "final 3MF rebuilt and re-checked; time within approved +10 %",
         "pre-registration of predictions before photos"
@@ -75,13 +75,13 @@
     },
     {
       "id": "J1S7",
-      "name": "S7 photo session of the Dec 13 card (no print)",
-      "stage_gate": "Feeds J1 (S7 rule, k = 4 capture sets)",
+      "name": "S7 photos of the Dec 13 card (no print)",
+      "stage_gate": "Feeds J1 (capture set cloth1 beside pairA and pairB, k = 3)",
       "ceiling_line": "none (nothing printed)",
       "ceiling_count": 0,
-      "decision": "Whether back skin and/or top cap is added to the calibration and evaluation cards; supplies the 4 capture sets",
-      "status": "designed (protocol and preregistration committed); owner photos pending",
-      "blocked_on": ["owner photos (4 sessions x 8 photos, protocol.md)"],
+      "decision": "Capture set cloth1 for job 1; the leak question is closed by instruction (dark cloth behind the card), without a measurement",
+      "status": "done: 5 photos taken Dec 23; closed (preregistration Amendment 3)",
+      "blocked_on": ["intake of the photos"],
       "time_s": 0,
       "time_text": "no machine time",
       "grams_total": 0,
@@ -89,10 +89,10 @@
       "purge_g": 0,
       "grams_per_spool": {},
       "cost_basis": "none",
-      "owner_minutes": 45,
-      "owner_minutes_text": "about 45 min, 32 photos (protocol.md)",
-      "mde": "Leak threshold m_L = 0.27 dE00 (preregistration Amendment, Dec 17)",
-      "stop_rule": "Inconclusive verdict = undecided: reshoot or redesign the occluder",
+      "owner_minutes": 0,
+      "owner_minutes_text": "none further",
+      "mde": "J1 detectable benefit 2.84 dE00 with three sets, 3.05 with two",
+      "stop_rule": "Refused photos or unread cells: job 1 runs with pairA and pairB; no more photos",
       "threemf": "none (card printed Dec 13: project/test-prints/card-2026-12-13/p3c_calibration_card.3mf)",
       "sources": [
         "project/calibration/photo-session-2026-12/protocol.md",
@@ -107,8 +107,8 @@
       "ceiling_count": 1,
       "conditional": true,
       "decision": "Same as J1; only exists if S7 outcome includes back skin and/or top cap",
-      "status": "blocked-on S7 outcome; not designed (skin or cap volume not estimated)",
-      "blocked_on": ["S7 rule"],
+      "status": "not needed: S7 closed without a skin or cap (Dec 24)",
+      "blocked_on": [],
       "time_s": 8400,
       "time_text": "at least 2 h 20 m (lower bound, Dec 13 card slice 8386 s)",
       "grams_total": 26.1,
@@ -317,13 +317,13 @@
       "sources": ["project/release-plan-v2.md section 5"]
     },
     {
-      "id": "JX-1",
-      "name": "Contingency 1 (integration confirmation or documented unresolved failure)",
-      "stage_gate": "Stage 6",
+      "id": "J-REAL",
+      "name": "One real model: tops against walls, integration and release check in one print",
+      "stage_gate": "Stage 3 (3B exit), then stage 6",
       "ceiling_line": "Contingency",
       "ceiling_count": 1,
-      "decision": "Untouched integration confirmation after methods are frozen",
-      "status": "not designed (kept in reserve)",
+      "decision": "Whether a top beside a wall prints as predicted (3B exit); integration gate; release check",
+      "status": "not designed; best a model the owner wants anyway",
       "blocked_on": ["frozen methods"],
       "time_s": null,
       "time_text": "not estimated",
@@ -337,7 +337,10 @@
       "mde": "not estimated",
       "stop_rule": "Cancel if every outcome leads to the same decision",
       "threemf": "not built",
-      "sources": ["project/release-plan-v2.md section 4"]
+      "sources": [
+        "project/release-plan-v2.md section 4",
+        "project/evidence-index.md"
+      ]
     },
     {
       "id": "JX-2",
@@ -364,9 +367,9 @@
     }
   ],
   "cumulative_designed": {
-    "basis": "J1, J3B, J3C (sliced); human minutes also include the S7 photo session (45)",
+    "basis": "J1, J3B, J3C (sliced); the S7 photos are done and not counted",
     "machine_hours": 6.75,
     "grams": 101.96,
-    "human_minutes_estimated": 100
+    "human_minutes_estimated": 55
   }
 }

@@ -36,7 +36,7 @@ Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each re
 | S4b  | done: decisions entry "S4b done: continuous dark-lightness transition of the extinction prior (Dec 16)"       |
 | S5   | closed, not adopted: decisions entry "S5 v2 / S6 close-out (Dec 16, lead)"                                    |
 | S6   | result committed: project/research/s6-results-2026-12-16.md                                                   |
-| S7   | pending: no project/calibration/photo-session-2026-12/rel.json (owner photos, intake)                         |
+| S7   | pending: no project/calibration/photo-session-2026-12/cloth1.json (intake of the five photos)                 |
 | S8   | pending: no config/prediction-config-v1.json                                                                  |
 | S9   | recipe list frozen (data/benchmark/production/eval-2b/recipes-v1.json); print file p3c_eval2b_provisional.3mf |
 | S10  | pending: no job 1 freeze manifest v2 at data/benchmark/production/eval-2b/freeze/manifest.json                |
@@ -129,7 +129,7 @@ Open technical items:
 
 Waiting on Maia:
 
-- the job 1 photo session of the Dec 13 card, S7 (32 photos, about 45 minutes, calibration/photo-session-2026-12/protocol.md; print-queue.md row 0);
+- nothing for the Dec 13 card: S7 is closed (Dec 24, decisions.md); no photo of it is asked for;
 - the tops print and its photos (the file was sent on Dec 18; the readout is frozen in test-prints/s3b-tops/READOUT-FREEZE.md);
 - the 3C answers (research/s3c-prereg-draft-2026-12-18.md, "For Maia"): the hex for SUNLU Transparent Mist Black PLA or that she has none, which filament the W board is printed in, and whether she has a grey card;
 - the names of the transparent PLAs she ordered on Dec 18 (the lead checks them against the sealed Bambu PLA Palette set on arrival);

@@ -60,6 +60,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 
 ## Print design rules
 
+- **Read `project/evidence-index.md` before proposing a print or photos**, and name the rows you checked and why each does not suffice.
 - Every test or calibration print is split into pieces of at most 130 mm, each on its own base with its own white and black references. Never one long row. Why: close-up photos give pixels per patch, and the lighting gradient along a long row (up to 26%) hurts accuracy. Brief every design or generator agent with the checklist in `docs/bambu-studio-notes.md` ("Test-print design checklist") and check the result against it.
 - Test prints are minimal: only new variants, no repeats, plain rounded-rectangle base fitted to the pieces.
 - Two kinds of print, two aims (Maia, Dec 23). **Research prints** (including research top prints) exist to answer our questions and may take the time that needs; still no repeats that decide nothing. **User calibration prints** are designed for minimal printing time: the fewest tiles, layers and filament changes that calibrate well enough, and no print at all where the evidence says none is needed. Never judge one by the other's aim. Why: every user prints the calibration, we print a research plate once.

@@ -615,10 +615,15 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     throw new Error(
       `Bambu Studio takes at most ${MAX_STUDIO_TOTAL} filaments in total (physical plus mixed), this export needs ${plan.total}.`,
     );
-  // unmapped colors fall back to the white filament (else the first non-see-through filament)
-  const WHITE_SLOT =
-    getRoles().white ?? fallbackSlot(ctx?.set ?? getActiveFilamentSet());
-  const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? WHITE_SLOT));
+  // unmapped colors fall back to the white filament; without one to print with, to the filament nearest to the
+  // source colour (the checklist says so)
+  const set = ctx?.set ?? getActiveFilamentSet();
+  const white = getRoles().white;
+  const standIn = (s: number): number =>
+    white !== undefined && !set?.filaments[white - 1]?.calibrationOnly
+      ? white
+      : fallbackSlot(set, model.sourcePalette[s - 1]);
+  const slotOf = (s: number) => (s === 0 ? 0 : (plan.map.get(s) ?? standIn(s)));
   const gen = (z: JSZip) =>
     z.generateAsync({
       type: 'uint8array',
@@ -629,7 +634,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   if (textured) {
     const zip = buildTexturedPackage(
       model.raw as TexturedRaw,
-      (s) => slotOf(s) || WHITE_SLOT,
+      (s) => slotOf(s) || standIn(1),
       application,
     );
     await writeProject(
@@ -703,7 +708,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     // see-through parts: their own 100% infill (source extruder numbers, so before the remap)
     if (ctx?.seeThroughExtruders?.length)
       ms = markSeeThroughParts(ms, new Set(ctx.seeThroughExtruders)).text;
-    ms = remapExtruderMetadata(ms, (v) => slotOf(v) || WHITE_SLOT);
+    ms = remapExtruderMetadata(ms, (v) => slotOf(v) || standIn(1));
     // objects without an object-level extruder default to extruder 1 in the source
     const missing = scanConfigObjects(ms)
       .filter(
@@ -717,7 +722,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       )
       .reverse();
     for (const o of missing) {
-      const ins = `\n    <metadata key="extruder" value="${slotOf(1) || WHITE_SLOT}"/>`;
+      const ins = `\n    <metadata key="extruder" value="${slotOf(1) || standIn(1)}"/>`;
       ms = ms.slice(0, o.openEnd) + ins + ms.slice(o.openEnd);
     }
     zip.file('Metadata/model_settings.config', ms);
@@ -728,7 +733,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     const ids = [
       ...new Set([...build.matchAll(/objectid="([^"]*)"/g)].map((x) => x[1])),
     ];
-    const slot = slotOf(1) || WHITE_SLOT;
+    const slot = slotOf(1) || standIn(1);
     // written with source extruder 1, marked, then remapped like the file path above
     let text = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${ids
       .map(

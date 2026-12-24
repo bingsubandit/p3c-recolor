@@ -332,7 +332,9 @@ function MixEditor({
   const mat = materialOf(
     filaments.find((f) => f.slot === row.recipe.slots[0]) ?? {},
   );
-  const list = filaments.filter((f) => materialOf(f) === mat);
+  const list = filaments.filter(
+    (f) => materialOf(f) === mat && !f.calibrationOnly,
+  );
   const slots = list.map((f) => f.slot);
   const share = (slot: number) => {
     const k = row.recipe.slots.indexOf(slot);
