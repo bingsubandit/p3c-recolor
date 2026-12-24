@@ -61,3 +61,7 @@ Explain a rule: `sudsy rules <id>`. Silence one line: `sudsy-disable-next-line <
 The MCP server `sudsy` (`.mcp.json`) offers the same as tools, and `search`: find code by its syntax (`console.log($$$ARGS)`), a grep that ignores spacing, comments and strings.
 
 <!-- sudsy:end -->
+
+## Prints and photos
+
+Read `project/evidence-index.md` before proposing a print or photos.
