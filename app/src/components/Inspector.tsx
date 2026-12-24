@@ -98,16 +98,17 @@ export function Inspector({
           {!row.seeThrough && (
             <div className="insmatch">
               <Meter de={row.de} extra={uncertain(row.recipe)} withLabel />
-              {unc.length > 0 && (
-                <span
-                  className="calmark"
-                  role="img"
-                  aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
-                  data-tip={uncertain(row.recipe)}
-                >
-                  <Icon name="circle-alert" size={16} />
-                </span>
-              )}
+              {unc.length > 0 &&
+                calStates.some((c) => c.state !== 'uncalibrated') && (
+                  <span
+                    className="calmark"
+                    role="img"
+                    aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
+                    data-tip={uncertain(row.recipe)}
+                  >
+                    <Icon name="circle-alert" size={16} />
+                  </span>
+                )}
             </div>
           )}
         </div>
