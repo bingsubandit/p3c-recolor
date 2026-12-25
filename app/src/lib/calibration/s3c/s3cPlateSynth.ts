@@ -14,6 +14,7 @@ import {
   WINDOW_MM,
   boardPlacement,
 } from '../../benchmark/s3cPlate';
+import { boardInlay, maskInlay } from '../../benchmark/s3cPlateMesh';
 import type { ImageLike } from '../measure';
 import { Scene, SYNTH_DEFAULTS, type SynthOptions } from './s3cSynth';
 import {
@@ -100,6 +101,21 @@ export function plateSession(
   };
   const ppm = 4;
   const scene = () => new Scene(230 * ppm + 120, 170 * ppm + 80, ppm, rnd, so);
+  // the printed marks of the boards and the mask (layout frame, y up); seen only where the face is lit from above
+  const [inkK, inkW, inkMask] = [boardInlay(1), boardInlay(7), maskInlay()];
+  const marked = (
+    ink: { x0: number; y0: number; x1: number; y1: number }[],
+    face: Rect,
+    x: number,
+    y: number,
+  ) =>
+    ink.some(
+      (b) =>
+        x - face.x0 > b.x0 &&
+        x - face.x0 < b.x1 &&
+        face.y1 - y > b.y0 &&
+        face.y1 - y < b.y1,
+    );
   const images = new Map<string, ImageLike>();
   const photos: Photo[] = [];
   const whole = (x: number, y: number, w: number, h: number): Rect => ({
@@ -163,13 +179,17 @@ export function plateSession(
           const light = lightAt(x);
           const t = tiles.find((q) => inside(q.rect, x, y));
           if (t) return times(truth.refl(t.id, t.over), light);
-          if (inside(boardK, x, y)) return grey(BACK_K * light);
-          if (inside(boardW, x, y)) return grey(BACK_W * light);
+          if (inside(boardK, x, y))
+            return grey((marked(inkK, boardK, x, y) ? BACK_W : BACK_K) * light);
+          if (inside(boardW, x, y))
+            return grey((marked(inkW, boardW, x, y) ? BACK_K : BACK_W) * light);
           if (inside(greyR, x, y)) return grey(R_GREY * light);
           if (s.kind === 'rd' && winRects.some((r) => inside(r, x, y)))
             return times(truth.rd, light);
           if (s.kind === 'rd' && inside(mask, x, y))
-            return grey(BACK_K * light);
+            return grey(
+              (marked(inkMask, mask, x, y) ? BACK_W : BACK_K) * light,
+            );
           return grey(0.3 * light);
         }),
       );
