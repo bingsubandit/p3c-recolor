@@ -382,6 +382,15 @@ details[open] > summary::before {
   }
 }
 
+/* the row shows the focus of its own button */
+.ui-listrow {
+  position: relative;
+}
+.ui-listrow:has(> .ui-rowopen:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 /* ---- button sizes and variants ---- */
 .ui-btn.sm {
   height: var(--h-sm);

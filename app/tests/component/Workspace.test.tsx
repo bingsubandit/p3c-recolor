@@ -186,7 +186,14 @@ describe('palette rows and calibration state', () => {
         [...r.querySelectorAll('.rowhead > *')].map(
           (e) => e.className.split(' ')[0],
         ),
-      ).toEqual(['ui-split', 'rowtext', 'calslot', 'meterslot', 'rowbtns']);
+      ).toEqual([
+        'ui-rowopen',
+        'ui-split',
+        'rowtext',
+        'calslot',
+        'meterslot',
+        'rowbtns',
+      ]);
   });
 
   it('a locked row has a filled lock, a lock badge on the swatch pair and the hatch class; an automatic row has none', () => {
@@ -216,7 +223,9 @@ describe('palette rows and calibration state', () => {
     const [a, b] = container.querySelectorAll('.row');
     expect(a).not.toHaveClass('active');
     expect(b).toHaveClass('active');
-    expect(b.querySelector('.rowhead')).toHaveAttribute('aria-current', 'true');
+    expect(
+      within(b as HTMLElement).getByRole('button', { name: 'Colour 2' }),
+    ).toHaveAttribute('aria-current', 'true');
   });
 
   it('a see-through part shows its badge instead of a meter', () => {
