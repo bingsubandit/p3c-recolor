@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
 import './setup';
+import { installFakeIdb, removeFakeIdb } from '../helpers/fakeIdb';
 import { TEXTURED_FILES } from './helpers';
 
 vi.mock('../../src/components/Viewer', () => ({
@@ -102,6 +103,72 @@ describe('Match colours on a textured model', () => {
     // undo takes the mode back and the line goes with it
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByText(NOTE)).toBeNull();
+  }, 60_000);
+
+  it('a model opened after Closest colour is converted and solved with Keep hue, so the switch still changes it', async () => {
+    const { user, container } = await openPly();
+    const keepHue = targets(container);
+    await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
+    await waitFor(() => expect(targets(container)).not.toEqual(keepHue));
+    const closest = targets(container);
+    await waitFor(() => expect(converted.modes).toEqual(['baseline', 'none']));
+    await user.upload(
+      container.querySelector(
+        'input[type="file"]:not([accept*="json"])',
+      ) as HTMLInputElement,
+      TEXTURED_FILES.ply(),
+    );
+    await waitFor(() => expect(converted.modes).toHaveLength(3));
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Keep hue' })).toBeChecked(),
+    );
+    await waitFor(() => expect(targets(container)).toEqual(keepHue));
+    expect(converted.modes[2]).toBe('baseline');
+    await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
+    await waitFor(() => expect(targets(container)).toEqual(closest));
+  }, 60_000);
+
+  it('a reload converts the texture with the saved mode, so the colours can still be redone', async () => {
+    installFakeIdb();
+    try {
+      const first = await openPly();
+      const keepHue = targets(first.container);
+      await first.user.click(
+        screen.getByRole('radio', { name: 'Closest colour' }),
+      );
+      await waitFor(() =>
+        expect(targets(first.container)).not.toEqual(keepHue),
+      );
+      const closest = targets(first.container);
+      await waitFor(
+        () =>
+          expect(localStorage.getItem('p3c-recolor.session')).toContain(
+            '"none"',
+          ),
+        { timeout: 5000 },
+      );
+      first.unmount();
+      converted.modes = [];
+      const { container } = render(<App />);
+      await waitFor(() => expect(targets(container)).toEqual(closest), {
+        timeout: 20_000,
+      });
+      expect(converted.modes).toEqual(['none']);
+      await first.user.click(screen.getByRole('radio', { name: 'Keep hue' }));
+      expect(screen.queryByText(NOTE)).toBeNull();
+      await waitFor(() => expect(targets(container)).toEqual(keepHue));
+    } finally {
+      removeFakeIdb();
+    }
+  }, 60_000);
+
+  it('a switch that leaves every mix as it was says so', async () => {
+    const { user, container } = await openPly();
+    for (const b of container.querySelectorAll('.palette .row .lockbtn'))
+      await user.click(b as HTMLElement);
+    expect(screen.queryByText('No mix changed.')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
+    expect(await screen.findByText('No mix changed.')).toBeInTheDocument();
   }, 60_000);
 
   it('a model that is not a texture has no line and no conversion', async () => {

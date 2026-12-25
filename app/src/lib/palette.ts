@@ -303,7 +303,8 @@ export function solve(
   opts: SolveOptions = {},
 ): Solution {
   const p = { ...DEFAULT_PARAMS, ...params };
-  if (p.matchMode) setMappingMode(p.matchMode);
+  // the solver's mode comes from the document alone: no mode means the default, whatever ran before
+  setMappingMode(p.matchMode ?? 'baseline');
   const groups = buildGroups(state, areas);
   const size =
     state.size === null || state.size === undefined
