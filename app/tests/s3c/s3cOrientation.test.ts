@@ -16,10 +16,8 @@ import {
 } from '../../src/lib/calibration/s3c/s3cOrientation';
 import type { PlateManifest } from '../../src/lib/calibration/s3c/s3cPlateReadout';
 import { plateSession } from '../../src/lib/calibration/s3c/s3cPlateSynth';
-import type {
-  Corners,
-  FaceClicks,
-} from '../../src/lib/calibration/tops/topsReadout';
+import type { Corners } from '../../src/lib/calibration/cardMeasure';
+import type { FaceClicks } from '../../src/lib/calibration/tops/topsReadout';
 import type { RGB } from '../../src/lib/color';
 import { estimate } from '../../sims/lib/s3cPlateSteps';
 

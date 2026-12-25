@@ -23,10 +23,10 @@ import {
   numberWidth,
   type Box2,
 } from '../../benchmark/s3cPlateMesh';
-import { project } from '../cardMeasure';
+import { project, type Corners } from '../cardMeasure';
 import type { ImageLike } from '../measure';
 import { GUARD_ALPHA, normalUpper } from '../guards';
-import { fitFace, type Corners, type FaceClicks } from '../tops/topsReadout';
+import { fitFace, type FaceClicks } from '../tops/topsReadout';
 import { readFaceWindows } from './s3cIntake';
 import type { PlateManifest } from './s3cPlateReadout';
 
@@ -195,11 +195,6 @@ export function checkBlueWindow(
     b.t - r.t - normalUpper(GUARD_ALPHA) * Math.sqrt(r.var + b.var);
   return { pass: margin > 0, margin };
 }
-
-const centre = (c: Corners) => ({
-  x: c.reduce((s, p) => s + p.x, 0) / 4,
-  y: c.reduce((s, p) => s + p.y, 0) / 4,
-});
 
 /** Each corner lies nearer the same corner of the reference than any other one. */
 export function sameCorners(a: FaceClicks, ref: FaceClicks): boolean {
