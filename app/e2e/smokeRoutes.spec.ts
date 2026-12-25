@@ -124,7 +124,7 @@ test('see-through part: preview renders and the export carries the clear part se
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
-  await expect(page.getByText('see-through (estimate)')).toBeVisible();
+  await expect(page.getByText('see-through')).toBeVisible();
   await expect(page.locator('.stage canvas')).toBeVisible();
   const { path } = await exportOk(page);
   const zip = await JSZip.loadAsync(readFileSync(path));

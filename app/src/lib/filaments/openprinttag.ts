@@ -1,6 +1,7 @@
 // Typed loader and search for the bundled OpenPrintTag snapshot (assets/openprinttag.json, built by
 // tools/build_openprinttag.py; see docs/openprinttag.md) and the full list the picker fetches from
 // public/openprinttag-full.json. Data: MIT, Copyright 2025 PRUSA RESEARCH A.S.
+import { hexToLab } from '../color';
 import raw from '../../assets/openprinttag.json';
 
 export interface OpenPrintTagMeta {
@@ -22,7 +23,7 @@ export interface OpenPrintTagEntry {
   hex?: string;
   /** more than one colour (silk dual colour, rainbow...): `hex` is only the first colour */
   multiColor: boolean;
-  /** see-through as the database tags it: `transparent` is 'clear', `translucent` is 'tinted' */
+  /** see-through: `transparent` without a colour is 'clear'; coloured or `translucent` is 'tinted' */
   seeThrough?: 'clear' | 'tinted';
   /** transmission distance in mm, when the database has it */
   td?: number;
@@ -62,6 +63,17 @@ interface Snapshot {
   entries: Row[];
 }
 
+/**
+ * A `transparent` filament that has a colour is tinted, not clear. Coloured: CIELAB chroma over 20 or lightness
+ * under 80. In the database's transparent entries the colourless and "natural" ones have chroma up to 14 and
+ * lightness from 87; the dyed ones chroma from 38, the grey and smoke ones lightness up to 67.
+ */
+function isColoured(hex: string | null): boolean {
+  if (!hex) return false;
+  const [l, a, b] = hexToLab(`#${hex}`);
+  return Math.hypot(a, b) > 20 || l < 80;
+}
+
 export function expand(snap: Snapshot): OpenPrintTagEntry[] {
   return snap.entries.map(([b, m, name, hex, td, density, flags]) => ({
     brand: snap.brands[b],
@@ -72,7 +84,9 @@ export function expand(snap: Snapshot): OpenPrintTagEntry[] {
     ...(flags >> 1
       ? {
           seeThrough:
-            flags >> 1 === 1 ? ('clear' as const) : ('tinted' as const),
+            flags >> 1 === 1 && !isColoured(hex)
+              ? ('clear' as const)
+              : ('tinted' as const),
         }
       : {}),
     td: td ?? undefined,

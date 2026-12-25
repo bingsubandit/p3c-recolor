@@ -1497,10 +1497,8 @@ describe('see-through parts', () => {
     // the estimate is calculated after the paint: first a status, then the colour
     await waitFor(() => expect(colour()).toMatch(/^\{"1":\[/));
     const white = colour();
-    expect(
-      await screen.findByText(/Estimate, not calibrated/),
-    ).toBeInTheDocument();
-    expect(screen.getByText('see-through (estimate)')).toBeInTheDocument();
+    expect(await screen.findByTestId('see-estimate')).toBeInTheDocument();
+    expect(screen.getByText('see-through')).toBeInTheDocument();
     // the cube is 20 mm: its thickness is measured from the mesh
     expect(
       screen.getByLabelText('See-through thickness in mm'),
@@ -1538,9 +1536,7 @@ describe('see-through parts', () => {
     const { user } = await openCube();
     await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
     expect(
-      screen.getByText(
-        'Add a clear or tinted filament to print this see-through.',
-      ),
+      screen.getByText('Needs a clear or tinted spool'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));

@@ -671,16 +671,19 @@ button.iconbtn:not(.ui-btn):focus-visible {
 .seethrough .lab {
   font-weight: var(--fw-strong);
 }
-.seethrough .attn {
+.seethrough .lab {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
-.seethrough .attn .ui-input[type="number"] {
+.seethrough .ui-input[type="number"] {
   width: 80px;
 }
 .seethrough .note {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 .rsec {
   padding: var(--s-2) var(--s-4) var(--s-4);

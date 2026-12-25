@@ -144,6 +144,21 @@ describe('see-through tags', () => {
     expect(picked('PLA Clear').transparency).toEqual({ kind: 'clear' });
     expect(picked('PLA Plus Clear').transparency).toEqual({ kind: 'tinted' });
   });
+  it('counts a coloured filament tagged `transparent` as tinted', () => {
+    const [clear, red, smoke] = expand({
+      meta: {} as never,
+      brands: ['B'],
+      materials: ['PLA'],
+      entries: [
+        [0, 0, 'Clear', 'e4e7e5', null, null, 2],
+        [0, 0, 'Red', 'e02a25', null, null, 2],
+        [0, 0, 'Smoke', '313132', null, null, 2],
+      ],
+    });
+    expect(clear.seeThrough).toBe('clear');
+    expect(red.seeThrough).toBe('tinted');
+    expect(smoke.seeThrough).toBe('tinted');
+  });
   it('guesses nothing from the name of an untagged entry', () => {
     expect(picked('PC Clear Black').transparency).toBeUndefined();
   });

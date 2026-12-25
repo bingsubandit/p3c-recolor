@@ -1,6 +1,14 @@
 import type { Transparency } from '../lib/palette';
 import type { Row } from './PalettePanel';
-import { ColorPicker, SelectField, Swatch, TextField } from '../ui';
+import { Icon } from './Icon';
+import {
+  ColorPicker,
+  Field,
+  SelectField,
+  StatusSymbol,
+  Swatch,
+  TextField,
+} from '../ui';
 
 /** See-through setting of a solid part: filament, thickness and what it is seen over. */
 export function SeeThrough({
@@ -18,7 +26,9 @@ export function SeeThrough({
   return (
     <div className="seethrough">
       <div className="adjhead">
-        <span className="lab">See-through</span>
+        <span className="lab">
+          <Icon name="droplets" /> See-through
+        </span>
         <SelectField
           aria-label="See-through"
           value={kind}
@@ -48,8 +58,7 @@ export function SeeThrough({
           />
         )}
         {t && (
-          <label className="attn">
-            Light passes about
+          <Field inline label="Light reaches">
             <TextField
               type="number"
               unit="mm"
@@ -62,13 +71,12 @@ export function SeeThrough({
                 if (v > 0) onChange(row.id, { ...t, attenuationMm: v });
               }}
             />
-          </label>
+          </Field>
         )}
       </div>
       {t && (
         <div className="adjhead">
-          <label className="attn">
-            Thickness
+          <Field inline label="Thickness">
             <TextField
               type="number"
               unit="mm"
@@ -87,9 +95,8 @@ export function SeeThrough({
                   onChange(row.id, { ...t, thicknessMm: v });
               }}
             />
-          </label>
-          <label className="attn">
-            Seen over
+          </Field>
+          <Field inline label="Behind">
             <SelectField
               aria-label="See-through background"
               value={t.background ?? 'white'}
@@ -104,10 +111,9 @@ export function SeeThrough({
               <option value="black">Black</option>
               <option value="backlit">Backlit</option>
             </SelectField>
-          </label>
+          </Field>
           {info && info.candidates.length > 1 && (
-            <label className="attn">
-              Print in
+            <Field inline label="Filament">
               <SelectField
                 aria-label="See-through filament"
                 value={info.slot ?? ''}
@@ -121,11 +127,10 @@ export function SeeThrough({
                   </option>
                 ))}
               </SelectField>
-            </label>
+            </Field>
           )}
           {info?.mixes && info.mixes.length > 0 && (
-            <label className="attn">
-              Add colour
+            <Field inline label="Add colour">
               <SelectField
                 aria-label="See-through added colour"
                 value={added?.slot ?? ''}
@@ -149,11 +154,10 @@ export function SeeThrough({
                   </option>
                 ))}
               </SelectField>
-            </label>
+            </Field>
           )}
           {added && (
-            <label className="attn">
-              Amount
+            <Field inline label="Amount">
               <SelectField
                 aria-label="See-through colour amount"
                 value={info!.mix!.share}
@@ -170,23 +174,24 @@ export function SeeThrough({
                   </option>
                 ))}
               </SelectField>
-            </label>
+            </Field>
           )}
         </div>
       )}
       {t && info?.slot === undefined && (
         <p className="note warn" role="status">
-          Add a clear or tinted filament to print this see-through.
+          <StatusSymbol kind="warn" /> Needs a clear or tinted spool
         </p>
       )}
       {t && info?.slot !== undefined && !info.hex && (
         <p className="note" role="status">
-          Calculating the estimate…
+          <StatusSymbol kind="working" /> Working…
         </p>
       )}
       {t && info?.slot !== undefined && info.hex && (
-        <p className="note">
-          <Swatch color={info.hex} size="sm" /> Estimate, not calibrated
+        <p className="note" data-testid="see-estimate">
+          <Swatch color={info.hex} size="sm" />
+          <StatusSymbol kind="estimate" /> Estimate
         </p>
       )}
     </div>

@@ -79,10 +79,8 @@ test('layers: a see-through part without a clear filament says what to add and e
   await rows.first().locator('.rowhead').click();
   await expect(page.getByText('solid part')).toBeVisible();
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
-  await expect(page.getByText('see-through (no filament)')).toBeVisible();
-  await expect(
-    page.getByText('Add a clear or tinted filament to print this see-through.'),
-  ).toBeVisible();
+  await expect(page.getByText('see-through')).toBeVisible();
+  await expect(page.getByText('Needs a clear or tinted spool')).toBeVisible();
   // the export checklist warns that the print stays opaque
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   await expect(
@@ -133,12 +131,12 @@ test('layers: a see-through part with an added colour is exported solid in the m
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
   await page.getByLabel('See-through', { exact: true }).selectOption('clear');
-  await expect(page.getByText('see-through (estimate)')).toBeVisible();
-  await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
+  await expect(page.getByText('see-through')).toBeVisible();
+  await expect(page.getByTestId('see-estimate')).toBeVisible();
   // a colour added to the clear filament: the part prints in a mix of the two
   await page.getByLabel('See-through added colour').selectOption('1');
   await page.getByLabel('See-through colour amount').selectOption('0.2');
-  await expect(page.getByText(/Estimate, not calibrated/)).toBeVisible();
+  await expect(page.getByTestId('see-estimate')).toBeVisible();
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');

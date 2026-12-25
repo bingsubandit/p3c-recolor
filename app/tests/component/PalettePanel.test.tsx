@@ -378,7 +378,7 @@ describe('PalettePanel', () => {
       ],
       { onTransparency, active: 1 },
     );
-    expect(screen.getByText('see-through (estimate)')).toBeInTheDocument();
+    expect(screen.getByText('see-through')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
     expect(onTransparency).toHaveBeenCalledWith(1, undefined);
   });
@@ -394,7 +394,7 @@ describe('PalettePanel', () => {
       ],
       { onTransparency: vi.fn(), active: 1 },
     );
-    expect(screen.getByText(/Estimate, not calibrated/)).toBeInTheDocument();
+    expect(screen.getByTestId('see-estimate')).toBeInTheDocument();
     expect(
       screen.getByLabelText('See-through thickness in mm'),
     ).toHaveAttribute('placeholder', 'auto (12.3)');
@@ -455,12 +455,10 @@ describe('PalettePanel', () => {
       { onTransparency: vi.fn(), active: 1 },
     );
     expect(
-      screen.getByText(
-        'Add a clear or tinted filament to print this see-through.',
-      ),
+      screen.getByText('Needs a clear or tinted spool'),
     ).toBeInTheDocument();
-    expect(screen.getByText('see-through (no filament)')).toBeInTheDocument();
-    expect(screen.queryByText(/Estimate, not calibrated/)).toBeNull();
+    expect(screen.getByText('see-through')).toBeInTheDocument();
+    expect(screen.queryByTestId('see-estimate')).toBeNull();
   });
 
   it('a region picked in the viewer (active) shows its colour in the inspector', () => {

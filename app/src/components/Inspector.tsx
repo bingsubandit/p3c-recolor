@@ -78,9 +78,7 @@ export function Inspector({
             {row.kind === 'part' && <Chip>solid part</Chip>}
             {row.transparency && (
               <Chip>
-                {row.seeThrough?.slot !== undefined
-                  ? 'see-through (estimate)'
-                  : 'see-through (no filament)'}
+                <Icon name="droplets" /> see-through
               </Chip>
             )}
             {corrected && <Chip>matched to your print</Chip>}
