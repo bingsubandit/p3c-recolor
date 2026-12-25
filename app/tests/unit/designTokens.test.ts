@@ -73,26 +73,14 @@ const PAIRS: [fore: string, back: string, min: number][] = [
 
 describe('design tokens', () => {
   const light: Record<string, string> = block(':root');
-  const dark: Record<string, string> = {
-    ...light,
-    ...block('[data-theme="dark"]'),
-  };
   // the declared accent, and two others it may be swapped for in the one line
   const accents = [light['--accent-base'], '#0f7480', '#6a47d1'];
 
   it.each(accents)('text and outlines meet WCAG AA with accent %s', (base) => {
-    for (const [name, theme] of [
-      ['light', light],
-      ['dark', dark],
-    ] as const) {
-      const vars: Record<string, string> = {
-        ...theme,
-        '--accent-base': base,
-      };
-      for (const [fore, back, min] of PAIRS) {
-        const c = contrast(colour(vars[fore], vars), colour(vars[back], vars));
-        expect(c, `${name} ${fore} on ${back}`).toBeGreaterThanOrEqual(min);
-      }
+    const vars: Record<string, string> = { ...light, '--accent-base': base };
+    for (const [fore, back, min] of PAIRS) {
+      const c = contrast(colour(vars[fore], vars), colour(vars[back], vars));
+      expect(c, `${fore} on ${back}`).toBeGreaterThanOrEqual(min);
     }
   });
 });

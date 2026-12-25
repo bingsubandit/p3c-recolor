@@ -4,7 +4,7 @@ Principles: docs/design-principles.md. Every control and every look in the app c
 
 ## Three layers, one direction
 
-1. **Values**: `app/src/styles/tokens.css` is the only place with raw colours, sizes, radii, shadows, type and motion. One accent (`--accent-base`); hover, pressed, soft, tints and the dark variants are derived from it, so a new accent is a one-line change. `tests/unit/designTokens.test.ts` checks the contrast of the derived pairs, for the declared accent and two others.
+1. **Values**: `app/src/styles/tokens.css` is the only place with raw colours, sizes, radii, shadows, type and motion. One accent (`--accent-base`); hover, pressed, soft and tints are derived from it, so a new accent is a one-line change. `tests/unit/designTokens.test.ts` checks the contrast of the derived pairs, for the declared accent and two others. There is one theme, light.
 2. **Components**: `app/src/ui/`, styled by `ui/ui.css` from tokens only. They own their states (hover, focus, open, selected, disabled).
 3. **Screens**: everything else composes components and only lays them out (grid, flex, size of a region, position), with spacing tokens.
 
