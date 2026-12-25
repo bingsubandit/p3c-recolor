@@ -10,6 +10,7 @@ import { flatTopColour } from './flatTopColour';
 import { slopePair, type SlopeJob } from './slopePair';
 import { loadSlopes, saveSlopes, slopeFingerprint } from './slopeStore';
 import * as Cal from './calibration/store';
+import * as Sets from './sets';
 import { calPhotonsOverride } from './debug';
 import {
   computedSlopes,
@@ -47,9 +48,53 @@ export { shippedTopColumn, type TopColumnAsset };
 /** Values by model object, so a re-baked table of the same calibration computes nothing again. */
 const cache = new WeakMap<object, Map<string, RGB | null>>();
 
+/**
+ * Resolves when no estimate is being baked. A running one is about to replace the table, and computing colours
+ * beside it only slows it (the workers have no priority), so none of the computation here starts meanwhile.
+ */
+function estimateIdle(): Promise<void> {
+  if (!Sets.getRebake()) return Promise.resolve();
+  return new Promise((done) => {
+    const off = Sets.subscribeRebake(() => {
+      if (Sets.getRebake()) return;
+      off();
+      done();
+    });
+  });
+}
+
+/**
+ * Run `job` for the active table, not beside an estimate: one that starts stops the job, which runs again when the
+ * estimate has ended without replacing the table. False when the table was replaced (the request for the new table
+ * computes what is missing).
+ */
+async function whileWanted(
+  job: (signal: AbortSignal) => Promise<void>,
+): Promise<boolean> {
+  const t = table;
+  for (;;) {
+    await estimateIdle();
+    if (table !== t) return false;
+    const stop = new AbortController();
+    const check = () => {
+      if (table !== t || Sets.getRebake()) stop.abort();
+    };
+    const offs = [subscribeTable(check), Sets.subscribeRebake(check)];
+    try {
+      await job(stop.signal);
+      if (!stop.signal.aborted) return true;
+    } catch (e) {
+      if (!stop.signal.aborted) throw e;
+    } finally {
+      for (const off of offs) off();
+    }
+  }
+}
+
 async function compute(
   model: ModelV2,
   recipes: Recipe[],
+  signal: AbortSignal,
 ): Promise<(RGB | null)[]> {
   if (typeof Worker === 'undefined')
     return recipes.map((r) => flatTopColour(model, r) ?? null);
@@ -57,10 +102,11 @@ async function compute(
   // striped, so that every worker gets recipes of every component count
   const parts = await Promise.all(
     Array.from({ length: n }, (_, k) =>
-      runWorkerOnce<(RGB | null)[]>(new TopWorker(), {
-        model,
-        recipes: recipes.filter((_, i) => i % n === k),
-      }),
+      runWorkerOnce<(RGB | null)[]>(
+        new TopWorker(),
+        { model, recipes: recipes.filter((_, i) => i % n === k) },
+        { signal },
+      ),
     ),
   );
   return recipes.map((_, i) => parts[i % n][Math.floor(i / n)]);
@@ -81,14 +127,15 @@ async function fillTop(recipes: readonly Recipe[]): Promise<void> {
   if (!wanted.size) return;
   const todo = [...wanted].filter(([k]) => !known.has(k));
   if (todo.length) {
-    const t = table;
-    const values = await compute(
-      m.model(),
-      todo.map(([, r]) => r),
-    );
-    todo.forEach(([k], i) => known.set(k, values[i]));
-    // another table took over meanwhile: its own request fills it
-    if (table !== t) return;
+    const done = await whileWanted(async (signal) => {
+      const values = await compute(
+        m.model(),
+        todo.map(([, r]) => r),
+        signal,
+      );
+      todo.forEach(([k], i) => known.set(k, values[i]));
+    });
+    if (!done) return;
   }
   setTopColumn(new Map(known));
 }
@@ -173,30 +220,27 @@ async function fillMid(recipes: readonly Recipe[]): Promise<void> {
   if (!total) return;
   let done = 0;
   setProgress(0, true);
-  // a long bake of a table that another one replaces stops, so that it does not slow the new table's own bake
-  const stop = new AbortController();
-  const unsubscribe = subscribeTable(() => {
-    if (table !== t) stop.abort();
-  });
   try {
     for (const jobs of colours) {
       const todo = jobs.filter((j) => !pairs.has(key(j)));
       if (!todo.length) continue;
-      const values = await computePairs(
-        m.model(),
-        todo,
-        () => setProgress(++done / total, true),
-        stop.signal,
-      );
-      todo.forEach((j, i) => pairs.set(key(j), values[i]));
+      const before = done;
+      const wanted = await whileWanted(async (signal) => {
+        done = before;
+        const values = await computePairs(
+          m.model(),
+          todo,
+          () => setProgress(++done / total, true),
+          signal,
+        );
+        todo.forEach((j, i) => pairs.set(key(j), values[i]));
+      });
+      if (!wanted) return;
       await saveSlopes(known.slot, known.fingerprint, pairs);
       if (table !== t) return;
       setMidColumn(midColumnOf(pairs));
     }
-  } catch (e) {
-    if (!stop.signal.aborted) throw e;
   } finally {
-    unsubscribe();
     setProgress(0, false);
   }
 }
@@ -278,9 +322,16 @@ async function fillSlopes(recipes: readonly Recipe[]): Promise<void> {
     if (s) want(s, 'top');
   }
   if (!wanted.size) return;
-  const values = await computePairs(m.model(), [...wanted.values()]);
-  [...wanted.keys()].forEach((k, i) => known.set(k, values[i]));
-  topValuesChanged();
+  const done = await whileWanted(async (signal) => {
+    const values = await computePairs(
+      m.model(),
+      [...wanted.values()],
+      undefined,
+      signal,
+    );
+    [...wanted.keys()].forEach((k, i) => known.set(k, values[i]));
+  });
+  if (done) topValuesChanged();
 }
 
 /** The preview's values at 30 and 60 degrees of `recipes` and their top recipes. */
