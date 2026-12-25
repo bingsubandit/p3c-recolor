@@ -83,8 +83,8 @@ test('Closest colour on a textured model re-solves the palette; a locked mix sur
   await closest.check({ force: true });
   await expect(closest).toBeChecked();
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-    'data-tip',
-    /^Undo Match colours: Closest colour/,
+    'data-step',
+    /^Match colours: Closest colour/,
   );
   const near = await mixes(page);
   expect(near[0]).toBe(baseline[0]);

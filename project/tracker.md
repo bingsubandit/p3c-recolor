@@ -55,6 +55,8 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.6  | Start page, filament picker, lighthouse                   | done  |
 | U.7  | Swatch check, clean-up; no screen left outside the system | done  |
 | U.8  | One white scale for matching and preview                  | done  |
+| U.9  | Owner feedback Dec 25                                     | done  |
+| U.10 | No freezing, build plate                                  | open  |
 | U.11 | Several objects on one plate                              | open  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). Proposed, not yet decided: steps 1 to 5 before the sealed-test freeze (steps 2 and 3 held until after its scoring if not stable), 6 and 7 after 1.0; 1.0 does not wait.

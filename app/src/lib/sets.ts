@@ -899,11 +899,19 @@ async function editActiveSetInner(
         ...edited,
         id: newId('set'),
         builtin: undefined,
-        name: 'My filaments (from CMYKW)',
+        name: freeName('My filaments (from CMYKW)'),
       }
     : edited;
   await saveSet(next, true, cur.builtin ? cur : undefined);
   return activeSet();
+}
+
+/** `name`, or with the next number after it that no set has: two sets made by the app can be told apart. */
+function freeName(name: string): string {
+  const taken = new Set(allSets().map((s) => s.name));
+  let free = name;
+  for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
+  return free;
 }
 
 /** Give a saved set a new name (the built-in set keeps its own). */
@@ -1178,7 +1186,7 @@ async function copySetInner(
     ...src,
     id: newId('set'),
     builtin: undefined,
-    name: name ?? (src.builtin ? `${src.name} (copy)` : src.name),
+    name: freeName(name ?? (src.builtin ? `${src.name} (copy)` : src.name)),
     filaments: src.filaments.map((f) => ({ ...f })),
   });
   await saveSet(copy, true, src);

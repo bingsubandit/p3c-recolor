@@ -423,12 +423,8 @@ button.iconbtn:not(.ui-btn):focus-visible {
   gap: var(--s-1);
 }
 /* the popovers hang under the head and keep within the panel */
-.palrow .popwrap {
-  position: static;
-}
-.palrow .popmenu.end {
-  right: 0;
-  max-width: 100%;
+.palrow .popmenu {
+  max-width: calc(100vw - var(--s-4));
 }
 .palctl {
   display: flex;

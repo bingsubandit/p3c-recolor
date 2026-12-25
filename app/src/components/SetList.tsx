@@ -10,6 +10,17 @@ import { StatusSymbol } from './StatusSymbol';
 export const setName = (s: FilamentSet): string =>
   s.builtin ? 'Starter set' : s.name;
 
+/** For sets of the same name: the filaments of this one that not all of them have. */
+function apart(s: FilamentSet, all: readonly FilamentSet[]): string {
+  const named = (f: FilamentSet['filaments'][number]) =>
+    [f.brand, f.name].filter(Boolean).join(' ');
+  const twins = all.filter((x) => setName(x) === setName(s));
+  return s.filaments
+    .map(named)
+    .filter((n) => !twins.every((t) => t.filaments.some((f) => named(f) === n)))
+    .join(', ');
+}
+
 /** A set being renamed or about to be deleted. */
 export interface SetEdit {
   id: string;
@@ -31,15 +42,14 @@ export function setMenuItems(
   onError: (text: string) => void,
 ): MenuEntry[] {
   return [
-    ...(s.builtin
-      ? []
-      : [
-          {
-            id: 'rename',
-            label: 'Rename',
-            onSelect: () => edit({ id: s.id, kind: 'rename' }),
-          },
-        ]),
+    {
+      id: 'rename',
+      label: 'Rename',
+      // the starter set is the app's own: it keeps its name
+      disabled: !!s.builtin,
+      ...(s.builtin ? { hint: 'Duplicate the starter set to name it' } : {}),
+      onSelect: () => edit({ id: s.id, kind: 'rename' }),
+    },
     {
       id: 'duplicate',
       label: 'Duplicate',
@@ -56,6 +66,7 @@ export function setMenuItems(
           {
             id: 'delete',
             label: 'Delete set',
+            danger: true,
             onSelect: () => edit({ id: s.id, kind: 'delete' }),
           },
         ]),
@@ -176,7 +187,14 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                         />
                       ))}
                     </span>
-                    <span className="name">{setName(s)}</span>
+                    <span className="name">
+                      {setName(s)}
+                      {apart(s, Sets.allSets()) && (
+                        <small className="ui-field-hint">
+                          {apart(s, Sets.allSets())}
+                        </small>
+                      )}
+                    </span>
                     <span
                       className="setstatus"
                       data-testid={`set-status-${s.id}`}
@@ -197,6 +215,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                     </span>
                   </Button>
                   <Menu
+                    align="end"
                     label={`Edit ${setName(s)}`}
                     items={setMenuItems(s, setEdit, onError)}
                   >

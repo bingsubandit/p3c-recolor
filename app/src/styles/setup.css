@@ -48,11 +48,6 @@
   gap: var(--s-1);
   margin-left: auto;
 }
-.headactions .menu .ui-dd,
-.setrow .ui-dd {
-  right: 0;
-  left: auto;
-}
 .about {
   display: flex;
   flex-direction: column;
@@ -101,6 +96,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the mark is read whole: the symbol, then its words over two lines if they need them */
+.tile.only small {
+  white-space: normal;
+}
 .tile .plus {
   display: grid;
   place-items: center;
@@ -131,7 +130,25 @@
 }
 .setrow .use {
   flex: 1;
+  flex-wrap: wrap;
   min-width: 0;
+}
+/* a set's name is shown whole, on a line of its own where the spools leave it too little */
+.setrow .use .name {
+  display: flex;
+  flex: 1 1 10em;
+  flex-direction: column;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 719px) {
+  .setrow .use .name {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .setrow .use .setstatus {
+    margin-left: auto;
+  }
 }
 .setrow .spools,
 .starts .spools {

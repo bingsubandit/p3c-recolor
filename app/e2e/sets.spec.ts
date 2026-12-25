@@ -41,27 +41,18 @@ test('switch to another set and back: fully calibrated again, same stored table,
   await expect(page.getByTestId('set-status-cmykw')).toContainText(
     /^calibrated \d{4}-\d{2}-\d{2}$/,
   );
-  await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Copy filament set/,
-  );
+  await expect(undo(page)).toHaveAttribute('data-step', /^Copy filament set/);
 
   await setRow(page, 'Starter set').click();
   await expect(page.getByTestId('set-name')).toHaveText('Starter set');
   await expect(state).toContainText('Calibrated');
   expect(await stored(page)).toBe(before);
-  await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Change filament set/,
-  );
+  await expect(undo(page)).toHaveAttribute('data-step', /^Change filament set/);
 
   // each of the two actions is one step: two undos reach the state before the first
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('CMY');
-  await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Copy filament set/,
-  );
+  await expect(undo(page)).toHaveAttribute('data-step', /^Copy filament set/);
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('Starter set');
   await expect(state).toContainText('Calibrated');
@@ -91,10 +82,7 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await page.getByLabel(/^New name of/).fill('Winter');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByTestId('set-name')).toHaveText('Winter');
-  await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Rename filament set/,
-  );
+  await expect(undo(page)).toHaveAttribute('data-step', /^Rename filament set/);
   await setOption(page, 'Delete set');
   await expect(
     page.getByRole('alert').filter({ hasText: 'stay calibrated' }),
@@ -102,10 +90,7 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByTestId('set-name')).toHaveText('Starter set');
   await expect(page.getByTestId('setup-status')).toContainText('Calibrated');
-  await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Delete filament set/,
-  );
+  await expect(undo(page)).toHaveAttribute('data-step', /^Delete filament set/);
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('Winter');
 });
