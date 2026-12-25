@@ -499,6 +499,8 @@ The owner asked "why switch instead of interpolate?". The earlier reason, that m
 
 Evidence: simulation and development data only; confidence moderate. What would reverse it ([research](research/s3b-bands-2026-12-25.md)): set N shows R's roofs within about 5 dE00 of its walls near the normal; a print of 45 degree slopes in R, M and S, predictions registered first, finds M no nearer than R; or after calibration the errors are above 7 dE00 or their shared part is well under 0.5.
 
+For custom and calibrated sets, no approximation chooses M (lead, same day): a screening shortcut to 20 candidates failed its preset pass rule (p99 loss 0.89 against at most 0.8 dE00 on the calibrated set), so every candidate is searched behind the preview, saved per set and model, and the export waits for it ([research](research/s3b-bands-2026-12-25.md)).
+
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.
