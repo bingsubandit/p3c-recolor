@@ -1,6 +1,6 @@
 // The top recipe on every kind of table (lib/topRecipe.ts) and in the export plan, preview plan and print estimate.
 import JSZip from 'jszip';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Cal from '../../src/lib/calibration/store';
 import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
@@ -10,8 +10,8 @@ import {
   defaultTable,
   installedMidColumn,
   installedTopColumn,
-  MID_SHORTLIST,
   midRecipeFor,
+  midMissing,
   recipeKey,
   setMidColumn,
   resetTable,
@@ -32,7 +32,11 @@ import { flatTopModel } from '../../src/lib/topColumnBake';
 import { topFaceDecision } from '../../src/lib/topFaceRule';
 import { ensureTopRecipes } from '../../src/lib/topRecipe';
 import type { Recipe } from '../../src/lib/types';
+import { installFakeIdb, removeFakeIdb } from '../helpers/fakeIdb';
+import { slopePair } from '../helpers/quickSlopes';
 import { fixtureBytes } from '../helpers';
+
+vi.mock('../../src/lib/slopePair', () => import('../helpers/quickSlopes'));
 
 const R: Recipe = { slots: [1, 2, 4], ratios: [0.4, 0.25, 0.35] };
 const estimate = modelFromSet(BUILTIN_SET, {
@@ -80,9 +84,8 @@ describe('top recipes by table', () => {
     );
     const m = midRecipeFor(R)!;
     expect(m.de).toBeLessThanOrEqual(m.deR);
-    // the screen: the engine ran for the shortlist (and R) only, and M is chosen among those
-    expect(installedMidColumn()!.size).toBeLessThanOrEqual(MID_SHORTLIST + 1);
-    expect(installedMidColumn()!.has(recipeKey(R))).toBe(true);
+    // every candidate has its value: none is left out of the search
+    expect(midMissing(R)).toEqual([]);
     expect(installedMidColumn()!.has(recipeKey(m.recipe))).toBe(true);
     // only the candidates of the recipes asked for are computed
     expect(col.size).toBeLessThan(defaultTable.recipes.length);
@@ -100,6 +103,37 @@ describe('top recipes by table', () => {
     expect(topRecipeFor(R)).toEqual(s);
     expect(midRecipeFor(R)).toEqual(m);
   }, 120_000);
+
+  it('saved values are restored for the same model and computed again for another', async () => {
+    installFakeIdb();
+    try {
+      const apply = (model: typeof estimate) =>
+        Cal.applyCalibration(
+          { model, table: other(), meta: { fittedAt: '2026-12-25' } },
+          false,
+        );
+      const bake = async (model: typeof estimate) => {
+        await apply(model);
+        slopePair.mockClear();
+        await ensureTopRecipes([R]);
+        return {
+          m: midRecipeFor(R),
+          // the face-up jobs of the candidates, without the preview's two of R itself and S
+          runs: slopePair.mock.calls.length,
+        };
+      };
+      const first = await bake({ ...estimate });
+      expect(first.runs).toBeGreaterThan(3);
+      // a new model object of the same content, as after a reload: nothing is computed
+      const again = await bake({ ...estimate });
+      expect(again).toEqual({ m: first.m, runs: 0 });
+      // other optics
+      const other_ = await bake({ ...estimate, ri: estimate.ri + 0.01 });
+      expect(other_.runs).toBe(first.runs);
+    } finally {
+      removeFakeIdb();
+    }
+  });
 
   it('a table with no model behind it keeps R everywhere and exports', async () => {
     setTable(other());

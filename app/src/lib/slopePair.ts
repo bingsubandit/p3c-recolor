@@ -10,6 +10,9 @@ export interface SlopeJob {
   side: FlatSide;
 }
 
+/** Version of the values `slopePair` gives: saved ones of another version are computed again (slopeStore.test). */
+export const SLOPE_VERSION = 1;
+
 export const slopePair = (model: ModelV2, j: SlopeJob): SlopePair => [
   slopeColour(model, j.recipe, j.side, SLOPE_ANGLES[0]),
   slopeColour(model, j.recipe, j.side, SLOPE_ANGLES[1]),

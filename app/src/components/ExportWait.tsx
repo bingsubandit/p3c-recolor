@@ -35,11 +35,7 @@ export function ExportWait({
         {estimate ? 'Finishing your colours' : label}: {Math.round(frac * 100)}%
       </p>
       <progress value={frac} max={1} aria-label={label} />
-      <p className="xp-small">
-        {estimate
-          ? 'A few minutes for new filaments, once.'
-          : 'About a minute for new filaments, once.'}
-      </p>
+      <p className="xp-small">A few minutes for new filaments, once.</p>
     </Dialog>
   );
 }

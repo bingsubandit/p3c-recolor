@@ -1717,8 +1717,9 @@ export default function App({
   useEffect(() => {
     if (!stale) {
       const used = Object.values(pal.recipes).filter((r) => hasRecipe(r));
-      // the slope colours follow the top recipes; the preview shows what it has until they are there
-      void ensureTopRecipes(used).then(() => ensureSlopes(used));
+      // the preview shows what it has until the values are there; M's long bake does not hold up the slope colours
+      void ensureSlopes(used);
+      void ensureTopRecipes(used);
     }
   }, [pal.recipes, stale, tableEpoch, calActive]);
   const { proc, topMask } = useTopMask(
