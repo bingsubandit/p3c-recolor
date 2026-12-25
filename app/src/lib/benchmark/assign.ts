@@ -23,6 +23,7 @@ import {
   DEFAULT_PARAMS,
   defaultTable,
   recipeKey,
+  setMatchLevel,
   setTable,
   type OptimizerParams,
 } from '../optimizer';
@@ -173,6 +174,8 @@ export async function assignArms(
   const out: Awaited<ReturnType<typeof assignArms>> = [];
   for (const def of arms) {
     resetOptimizerState();
+    // the registered gamut and assignment errors compare targets with unscaled predictions
+    setMatchLevel(1);
     try {
       const table = await def.build();
       setTable(table);

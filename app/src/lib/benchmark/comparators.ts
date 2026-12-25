@@ -134,6 +134,7 @@ export function comparatorArms(
     predict: noPredict(
       'hex-only formula: the light model is not run, no predict route',
     ),
+    matchLevel: 1,
     build: async () => get().tables[m],
   }));
 }

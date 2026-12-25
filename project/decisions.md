@@ -513,7 +513,7 @@ Her words: "Wrong. We should mix with whatever the user provides, and give a gen
 
 What was wrong: predictions have white at `WHITE_LEVEL` = 0.85 linear and model colours have white at 1, and the two were compared and shown directly. A white model printed in 100 % white filament was shown grey, as "Noticeable difference" (dE00 5.0 on the shipped estimate).
 
-Choice: predictions are divided by the white level for matching and display only, one factor for every set and channel, from one function (`displayWhiteLevel`, `app/src/lib/whiteLevel.ts`). Tables, predictions, exports (`previewHex`), calibration and the benchmarks (match level 1) are unchanged. Stored by-eye corrections keep their format and are not migrated.
+Choice: predictions are divided by the white level for matching and display only, one factor for every set and channel, from one function (`displayWhiteLevel`, `app/src/lib/whiteLevel.ts`). Tables, predictions, exports (`previewHex`), calibration and the registered benchmark metrics are unchanged. Stored by-eye corrections keep their format and are not migrated.
 
 Rejected: black point compensation; a white per set or per channel (it would hide a cream or cloudy white filament); a new constant such as the predicted wall of the shipped white (about 0.80); changing `WHITE_LEVEL` in the model.
 
@@ -528,3 +528,4 @@ Added after review, same day (owner: "We can't put hacky workarounds in there"):
 - Model and Print now start on the same light, Colour-true (Model started on Studio). The picker still offers the others.
 - The flat top of 100 % white is predicted much darker and bluer than the wall (linear 0.50 / 0.50 / 0.57 against 0.80 / 0.80 / 0.82; dE00 13 from white). It is shown as predicted: a model question for step 3B, not a display one.
 - The out-of-reach mark measures the nearest allowed mix on the display scale and shows only when that is at or beyond the print tolerance.
+- Benchmarks (after CI caught the browser parity): the production export uses the app's own matching, so its cube mixes can differ from those recorded in `data/benchmark/production/latest` (a past run, not rewritten). The scorecard's gamut and assignment errors and the eval-2b picks keep unscaled predictions, set explicitly; predictions and scores are unaffected.

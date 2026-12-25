@@ -34,6 +34,7 @@ import {
   setTable,
   type Table,
 } from '../optimizer';
+import { displayWhiteLevel } from '../whiteLevel';
 import {
   LOWER_BOUND_PHOTONS,
   REFERENCE_PHOTONS,
@@ -59,8 +60,7 @@ export { LOWER_BOUND_PHOTONS, REFERENCE_PHOTONS, REFERENCE_WORKERS };
 
 /**
  * Put the optimizer's module-global state back to the app's defaults: the built-in table (and its roles), 0.2 mm
- * layers with sub-layer mixing, no correction hook, roof weight 0, and match level 1 (the registered runs compare
- * predictions with targets unscaled). Benchmarks only: no app path may call it. Risk R3: without it one arm's table, process or
+ * layers with sub-layer mixing, no correction hook, roof weight 0, the app's match level. Risk R3: without it one arm's table, process or
  * corrections would change the next arm's predictions.
  */
 export function resetOptimizerState(): void {
@@ -68,7 +68,7 @@ export function resetOptimizerState(): void {
   setPrintProcess(DEFAULT_LAYER_HEIGHT_MM, true);
   setLabDeltaHook(null);
   setRoofWeight(0);
-  setMatchLevel(1);
+  setMatchLevel(displayWhiteLevel());
 }
 
 // ---- strata metadata from the set ---------------------------------------------------------------------------
@@ -230,6 +230,8 @@ export interface ArmDef {
   notes?: string[];
   /** the predict route of an arm whose table is not baked by `build` (a table lookup, a hex mix); else the table's */
   predict?: PredictRecord;
+  /** white of the arm's table where it is not on the light model's scale (a plain hex mix has white at 1) */
+  matchLevel?: number;
   build: () => Promise<Table>;
 }
 
@@ -329,6 +331,7 @@ export function quickArm(set: FilamentSet): ArmDef {
     workers: null,
     seed: null,
     predict: noPredict('linear mix of the hexes: the light model is not run'),
+    matchLevel: 1,
     build: async () => quickTable(set, undefined, 1),
   };
 }

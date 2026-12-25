@@ -10,7 +10,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FilamentSet } from '../filaments';
 import { changedColours, recipesHash } from '../exportGuard';
-import { assignmentFor, recipeKey, setTable } from '../optimizer';
+import {
+  assignmentFor,
+  recipeKey,
+  setMatchLevel,
+  setTable,
+} from '../optimizer';
 import { solve as paletteSolve } from '../palette';
 import { load } from '../threemf/load';
 import { exportP3C } from '../threemf/export';
@@ -95,6 +100,8 @@ export async function exportCube(
   };
   resetOptimizerState();
   try {
+    // the app's matching; a table with white at 1 (hex mixes) says so itself
+    if (def.matchLevel !== undefined) setMatchLevel(def.matchLevel);
     const table = await def.build();
     attempt.predict = predictRecordOf(def, table);
     setTable(table);

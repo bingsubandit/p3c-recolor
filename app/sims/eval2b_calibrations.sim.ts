@@ -54,6 +54,7 @@ import {
   DEFAULT_PARAMS,
   defaultTable,
   optimizeColor,
+  setMatchLevel,
   predictedLin,
   setTable,
   type Table,
@@ -208,6 +209,8 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
         },
         { photons: SMOKE || undefined },
       );
+      // the registered picks were made on unscaled predictions
+      setMatchLevel(1);
       const picks = list.reservedTargets.map((t) => {
         const best = optimizeColor(t).best.recipe;
         return {
