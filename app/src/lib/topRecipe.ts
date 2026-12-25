@@ -164,8 +164,7 @@ async function working<T>(job: () => Promise<T>): Promise<T> {
   try {
     return await job();
   } finally {
-    if (!--clients)
-      for (const hand of spare.splice(0)) hand.worker.terminate();
+    if (!--clients) for (const hand of spare.splice(0)) hand.worker.terminate();
   }
 }
 

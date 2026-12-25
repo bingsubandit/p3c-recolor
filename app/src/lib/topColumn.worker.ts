@@ -17,8 +17,6 @@ self.onmessage = (
   model = e.data.model ?? model;
   const { recipe, slope } = e.data;
   self.postMessage(
-    slope
-      ? slopePair(model, slope)
-      : (flatTopColour(model, recipe!) ?? null),
+    slope ? slopePair(model, slope) : (flatTopColour(model, recipe!) ?? null),
   );
 };
