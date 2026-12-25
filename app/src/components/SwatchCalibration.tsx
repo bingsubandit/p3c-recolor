@@ -7,12 +7,6 @@ import {
 } from '../lib/calibration/cardPlanStore';
 import './Calibration.css';
 import type { MeasuredNub } from '../lib/calibration/measure';
-import {
-  PHOTO_COUNT,
-  PHOTO_STEPS,
-  EXPOSURE_NOTE,
-  FRONT_NOTE,
-} from '../lib/calibration/photoText';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import {
   buildSwatchPrint,
@@ -31,6 +25,16 @@ import { saveFile } from '../lib/download';
 import { getTableEpoch, slotName, subscribeTable } from '../lib/optimizer';
 import * as Sets from '../lib/sets';
 import { CardExample } from './CardMarker';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Field,
+  FileButton,
+  LinkButton,
+  SelectField,
+} from '../ui';
+import { PhotoGuide, PhotoHelp } from './CalibrationPanes';
 import { CardPhotos } from './CardPhotos';
 import {
   failureText,
@@ -118,10 +122,7 @@ function SwatchPhotos({
     <>
       {!recorded && (
         <div data-testid="swatch-unsaved">
-          <p className="note">
-            Check this list against the legend of the swatch you printed, or
-            load its legend or 3MF above.
-          </p>
+          <p className="note">Check this list against your swatch's legend.</p>
           <table className="legend" aria-label="Mixes assumed on the swatch">
             <thead>
               <tr>
@@ -142,26 +143,8 @@ function SwatchPhotos({
           </table>
         </div>
       )}
-      <div className="note" data-testid="card-photo-help">
-        <ol>
-          <li>{PHOTO_COUNT}</li>
-          <li>
-            Hold the camera level with the card and square to it, so the card
-            fills most of the frame.
-          </li>
-          {PHOTO_STEPS.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-          <li>{FRONT_NOTE}</li>
-          <li>{EXPOSURE_NOTE}</li>
-          <li>No lamp may show as a reflection on the card.</li>
-          <li>
-            The app finds the card. If the outline is off, drag a corner, or
-            click the four OUTER corners of the card yourself: top left, top
-            right, bottom right, bottom left. Use the card itself, not its foot.
-          </li>
-        </ol>
-      </div>
+      {pieces[0] && <PhotoGuide plan={pieces[0].plan} />}
+      <PhotoHelp />
       {pieces.map((pc, k) => (
         <div key={`card-${k}`}>
           {pieces.length > 1 && (
@@ -187,13 +170,12 @@ function SwatchPhotos({
         <table className="legend" aria-label="Swatch measurements">
           <thead>
             <tr>
-              <th>Palette colour</th>
+              <th>Colour</th>
               <th>Mix</th>
               <th>Preview</th>
               <th>Your print</th>
-              <th>Difference (dE00)</th>
-              <th>Change (L, a, b)</th>
-              {spread.size > 0 && <th>Spread between photos (dE00)</th>}
+              <th>Difference</th>
+              {spread.size > 0 && <th>Between photos</th>}
             </tr>
           </thead>
           <tbody>
@@ -216,7 +198,6 @@ function SwatchPhotos({
                   {r.measuredHex}
                 </td>
                 <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
-                <td>{r.delta.map((x) => x.toFixed(1)).join(', ')}</td>
                 {spread.size > 0 && (
                   <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
                 )}
@@ -225,43 +206,36 @@ function SwatchPhotos({
           </tbody>
         </table>
       )}
-      <h4>3. Apply to the palette</h4>
-      <p className="note">Colours you have not kept get new mixes.</p>
       {blocked && (
         <div className="note bad" role="alert">
-          <p>
-            The photo has a problem (see the list under it). Take it again, or
-            apply anyway.
-          </p>
-          <label>
-            <input
-              type="checkbox"
-              checked={photoOk}
-              onChange={(e) => setOverride(e.target.checked)}
-            />{' '}
-            Apply anyway, I know the photo has problems
-          </label>
+          <p>The photo has a problem. Take it again if you can.</p>
+          <Checkbox
+            checked={photoOk}
+            onChange={(e) => setOverride(e.target.checked)}
+          >
+            Use it anyway
+          </Checkbox>
         </div>
       )}
       {!recorded && (
-        <label>
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />{' '}
-          The list of mixes above matches the legend of the swatch I printed
-        </label>
+        <Checkbox
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+        >
+          This list matches the legend of my swatch
+        </Checkbox>
       )}
+      <p className="note">Colours you have not kept get new mixes.</p>
       <div className="actions wrap">
-        <button
+        <Button
+          variant="main"
           disabled={
             swatchRows.length === 0 || !photoOk || !(recorded || confirmed)
           }
           onClick={applySwatch}
         >
           Apply measured colours
-        </button>
+        </Button>
       </div>
       {msg && <p className="note">{msg}</p>}
     </>
@@ -358,154 +332,130 @@ export function SwatchCalibration({
   };
 
   return (
-    <div className="overlay" onClick={busy ? undefined : onClose}>
-      <div
-        className="dialog cal"
-        role="dialog"
-        aria-label="Calibrate"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="dhead">
-          <h3>Check and refine with a swatch</h3>
-          <button className="ghost small" disabled={busy} onClick={onClose}>
-            Close
-          </button>
-        </div>
-        <h4>1. Print the swatch of this model's colours</h4>
-        <SetNotes />
-        {swatch ? (
-          <>
-            <div className="note" data-testid="swatch-description">
-              <p>
-                {mixes(swatch.entries.length)} from your palette, one colour
-                patch each, on {swatch.cards.length} upright card
-                {swatch.cards.length === 1 ? '' : 's'} (
-                {swatch.cards
-                  .map(
-                    (c) =>
-                      `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm, ${c.plan.cells} patches`,
-                  )
-                  .join('; ')}
-                ).
-              </p>
-              <ol>
-                <li>
-                  Print it standing up, with the same filaments as your model
-                  and at least 3 walls.
-                </li>
-              </ol>
-              {swatch.dropped.length > 0 && (
-                <p>
-                  Only {swatch.capacity} mixes fit on one print, so{' '}
-                  {swatch.dropped.length} smaller colour(s) are left out.
-                </p>
-              )}
-            </div>
-            <div className="actions wrap">
-              <button disabled={busy} onClick={() => void get3mf()}>
-                Download card .3mf
-              </button>
-              <button className="ghost" onClick={() => void getMd()}>
-                Download legend .md
-              </button>
-            </div>
-          </>
-        ) : (
-          <p className="note" data-testid="swatch-none">
-            Your palette has no mixes to print right now.
-          </p>
-        )}
-        <h4>2. Photograph your print</h4>
-        <div className="note" data-testid="swatch-source">
-          {record ? (
+    <Dialog
+      title="Calibrate"
+      head={<h2>Swatch check</h2>}
+      className="ca cal"
+      closeOnScrim={!busy}
+      onClose={busy ? () => {} : onClose}
+    >
+      <h4>1. Print</h4>
+      <SetNotes />
+      {swatch ? (
+        <>
+          <div className="note" data-testid="swatch-description">
             <p>
-              Your photo is compared with the swatch with{' '}
-              {mixes(record.plan.entries.length)}, {whenText(record)}.
+              {mixes(swatch.entries.length)} on {swatch.cards.length} upright
+              card{swatch.cards.length === 1 ? '' : 's'} (
+              {swatch.cards
+                .map(
+                  (c) =>
+                    `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm`,
+                )
+                .join(', ')}
+              ). Same filaments, at least 3 walls.
             </p>
-          ) : null}
-          {records.length > 0 && (
-            <label>
-              Printed swatch{' '}
-              <select
-                value={shownId ?? ''}
-                onChange={(e) =>
-                  setChosen(
-                    e.target.value === currentId ? undefined : e.target.value,
-                  )
-                }
-              >
-                {!shown && <option value="">Choose one</option>}
-                {records.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {mixes(r.plan.entries.length)}, {whenText(r)}
-                    {changedSlots(r.plan, set).length
-                      ? ' (other filaments)'
-                      : ''}
-                  </option>
-                ))}
-                {current && !records.some((r) => r.id === currentId) && (
-                  <option value={currentId}>
-                    Another one: use my palette as it is now
-                  </option>
-                )}
-              </select>
-            </label>
-          )}
-          <div className="actions wrap">
-            <label className="ui-btn">
-              Load a legend or 3MF
-              <input
-                type="file"
-                accept=".md,.3mf,text/markdown"
-                data-testid="swatch-import"
-                hidden
-                onChange={(e) => {
-                  void load(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            {swatch.dropped.length > 0 && (
+              <p>
+                The {swatch.dropped.length} smallest colour
+                {swatch.dropped.length === 1 ? ' does' : 's do'} not fit.
+              </p>
+            )}
           </div>
-          {single && !record && (
-            <label>
-              <input
-                type="checkbox"
-                checked={oneCell}
-                onChange={(e) => {
-                  setOneCell(e.target.checked);
-                  setChosen(undefined);
-                }}
-              />{' '}
-              My printed card has only one patch (an older download)
-            </label>
-          )}
+          <div className="actions wrap">
+            <Button disabled={busy} onClick={() => void get3mf()}>
+              Download card .3mf
+            </Button>
+            <LinkButton onClick={() => void getMd()}>
+              Download legend .md
+            </LinkButton>
+          </div>
+        </>
+      ) : (
+        <p className="note" data-testid="swatch-none">
+          Your palette has no mixes to print right now.
+        </p>
+      )}
+      <h4>2. Photograph</h4>
+      <div className="note" data-testid="swatch-source">
+        {record ? (
+          <p>
+            Swatch with {mixes(record.plan.entries.length)}, {whenText(record)}.
+          </p>
+        ) : null}
+        {records.length > 0 && (
+          <Field inline label="Printed swatch">
+            <SelectField
+              value={shownId ?? ''}
+              onChange={(e) =>
+                setChosen(
+                  e.target.value === currentId ? undefined : e.target.value,
+                )
+              }
+            >
+              {!shown && <option value="">Choose one</option>}
+              {records.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {mixes(r.plan.entries.length)}, {whenText(r)}
+                  {changedSlots(r.plan, set).length ? ' (other filaments)' : ''}
+                </option>
+              ))}
+              {current && !records.some((r) => r.id === currentId) && (
+                <option value={currentId}>
+                  Another one: use my palette as it is now
+                </option>
+              )}
+            </SelectField>
+          </Field>
+        )}
+        <div className="actions wrap">
+          <FileButton
+            accept=".md,.3mf,text/markdown"
+            data-testid="swatch-import"
+            onChange={(e) => {
+              void load(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          >
+            Load a legend or 3MF
+          </FileButton>
         </div>
-        {msg && <p className="note">{msg}</p>}
-        {shown && changed.length > 0 && (
-          <p className="note bad" role="alert" data-testid="swatch-other-set">
-            This swatch was printed with other filaments than your slots hold
-            now (slot{changed.length === 1 ? '' : 's'}{' '}
-            {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}), so
-            nothing can be recorded from it. Set up the filaments it was printed
-            with, or pick another swatch.
-          </p>
-        )}
-        {shown && !changed.length && !readable && (
-          <p className="note bad" role="alert">
-            Your printer and filament settings cannot make every mix on this
-            swatch, so it cannot be read now.
-          </p>
-        )}
-        {shown && readable && (
-          <SwatchPhotos
-            key={swatchId(shown)}
-            swatch={shown}
-            recorded={!!record}
-            target={swatchTarget}
-            onApplied={onApplied}
-          />
+        {single && !record && (
+          <Checkbox
+            checked={oneCell}
+            onChange={(e) => {
+              setOneCell(e.target.checked);
+              setChosen(undefined);
+            }}
+          >
+            My printed card has only one patch (an older download)
+          </Checkbox>
         )}
       </div>
-    </div>
+      {msg && <p className="note">{msg}</p>}
+      {shown && changed.length > 0 && (
+        <p className="note bad" role="alert" data-testid="swatch-other-set">
+          Printed with other filaments than your slots hold now (slot
+          {changed.length === 1 ? '' : 's'}{' '}
+          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Set up
+          those filaments, or pick another swatch.
+        </p>
+      )}
+      {shown && !changed.length && !readable && (
+        <p className="note bad" role="alert">
+          Your printer and filament settings cannot make every mix on this
+          swatch, so it cannot be read now.
+        </p>
+      )}
+      {shown && readable && (
+        <SwatchPhotos
+          key={swatchId(shown)}
+          swatch={shown}
+          recorded={!!record}
+          target={swatchTarget}
+          onApplied={onApplied}
+        />
+      )}
+    </Dialog>
   );
 }

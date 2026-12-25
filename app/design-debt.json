@@ -37,9 +37,6 @@
   "src/components/StorageNotice.tsx": {
     "control": 1
   },
-  "src/components/SwatchCalibration.tsx": {
-    "control": 12
-  },
   "src/components/TopsEightPanel.tsx": {
     "control": 3,
     "look": 1

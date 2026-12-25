@@ -538,7 +538,7 @@ function CardCalibration({
           )}
           {applied && (
             <>
-              <p role="status">Calibration applied. The preview uses it now.</p>
+              <p role="status">Calibration applied.</p>
               <CalSpools quiet />
             </>
           )}

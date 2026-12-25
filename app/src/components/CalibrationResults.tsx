@@ -24,10 +24,7 @@ export function CoverageList({ coverage }: { coverage: CardCoverage }) {
           detail={m.reshoot}
         >
           {m.name}:{' '}
-          {m.state === 'calibrated'
-            ? 'determined by the card'
-            : 'estimated (the card does not determine it)'}
-          {` (${m.pure} solo, ${m.mixtures} mixture patch${m.mixtures === 1 ? '' : 'es'})`}
+          {m.state === 'calibrated' ? 'measured' : 'still an estimate'}
         </CheckRow>
       ))}
     </ul>
@@ -47,8 +44,8 @@ export function FitSummaryTable({
         <tr>
           <th>Filament</th>
           <th>Patches</th>
-          <th>Median dE00 before</th>
-          <th>after</th>
+          <th>Difference before</th>
+          <th>After</th>
         </tr>
       </thead>
       <tbody>
@@ -89,11 +86,11 @@ export function MeasuredTable({
       <thead>
         <tr>
           <th>#</th>
-          <th>Recipe</th>
+          <th>Mix</th>
           <th>Measured</th>
           <th>Predicted</th>
-          <th>dE00</th>
-          {spread.size > 0 && <th>Spread between photos (dE00)</th>}
+          <th>Difference</th>
+          {spread.size > 0 && <th>Between photos</th>}
         </tr>
       </thead>
       <tbody>

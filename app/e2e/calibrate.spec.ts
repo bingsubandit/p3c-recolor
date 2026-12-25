@@ -178,7 +178,7 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
   );
   await expect(dlg.getByText(/Photos agree: median spread/)).toBeVisible();
   await fitAndOpenNumbers(dlg);
-  await expect(dlg.getByText('Spread between photos (dE00)')).toBeVisible();
+  await expect(dlg.getByText('Between photos')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
