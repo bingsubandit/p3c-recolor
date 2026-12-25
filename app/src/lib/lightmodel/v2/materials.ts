@@ -136,7 +136,9 @@ export function composeMaterials(
     }
     r = depositRatios(m, comps, r, layer);
     // v1 stack(): ascending slot at the bottom, zend = cumulative ratio * layer
-    const o = comps.map((_, i) => i).sort((a, b) => comps[a] - comps[b]);
+    // the kernel reads the last sub-layer as the outer face, so a face seen from below takes the reverse order
+    const up = recipe.fromBelow ? -1 : 1;
+    const o = comps.map((_, i) => i).sort((a, b) => up * (comps[a] - comps[b]));
     const zend: number[] = [];
     let acc = 0;
     for (const i of o) {
