@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { exportOk, loadCube, turnByKeys } from './helpers';
 
-// Browser smoke tests of two release-plan stage 6 routes: the top recipe (`?toprecipe`) and a see-through part.
+// Browser smoke tests of two release-plan stage 6 routes: the top recipe of upward faces and a see-through part.
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -59,24 +59,18 @@ async function cubeExport(page: Page, url: string, tip: boolean) {
   return readTriangles(path);
 }
 
-/** Indices of the triangles the top recipe repainted (paint differs from the plain export). */
-const changed = (top: Tri[], plain: Tri[]) =>
-  top.flatMap((t, i) => (t.paint !== plain[i].paint ? [i] : []));
-
-test('top recipe: only upward faces are repainted, and tipping the cube changes which', async ({ page }) => {
+test('top recipe: the paint follows the faces that look up', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const plain = await cubeExport(page, '/?calphotons=100', false);
-  const top = await cubeExport(page, '/?calphotons=100&toprecipe', false);
-  const topTipped = await cubeExport(page, '/?calphotons=100&toprecipe', true);
-  const plainTipped = await cubeExport(page, '/?calphotons=100', true);
-  expect(top).toHaveLength(plain.length);
-  const up = changed(top, plain);
-  expect(up.length).toBeGreaterThan(0);
-  for (const i of up) expect(top[i].nz).toBeGreaterThan(0);
-  const upTipped = changed(topTipped, plainTipped);
-  expect(upTipped.length).toBeGreaterThan(0);
-  for (const i of upTipped) expect(topTipped[i].nz).toBeGreaterThan(0);
-  expect(upTipped).not.toEqual(up);
+  const upright = await cubeExport(page, '/?calphotons=100', false);
+  const tipped = await cubeExport(page, '/?calphotons=100', true);
+  expect(tipped).toHaveLength(upright.length);
+  const changed = upright.flatMap((t, i) =>
+    t.paint !== tipped[i].paint ? [i] : [],
+  );
+  expect(changed.length).toBeGreaterThan(0);
+  // only a face that looks up in one of the two orientations can be painted differently
+  for (const i of changed)
+    expect(Math.max(upright[i].nz, tipped[i].nz)).toBeGreaterThan(0);
 });
 
 const CLEAR_SETUP = JSON.stringify({

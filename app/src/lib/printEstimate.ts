@@ -2,6 +2,7 @@
 // mesh, the recipes and the printer template's process settings. Method and every constant: docs/print-estimates.md.
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
+import { TOP_PAINT } from './topFaceRule';
 import { recipeKey } from './optimizer';
 import type { Recipe } from './types';
 
@@ -136,7 +137,13 @@ export interface LayerGeometry {
   present: Map<number, Uint8Array>;
   /** places where the outline changes from one colour to another, per layer, by extruder pair `a * JUNCTION_BASE + b` (a < b) */
   junctions: Map<number, Uint16Array>;
+  /** the faces that may print in a top recipe (topFaceRule.ts), per source extruder: the layers their top colour
+   * takes (not in `present`) and its volume, mm3 */
+  tops: Map<number, { layers: Uint8Array; volume: number }>;
 }
+
+/** `LayerFilaments` key of the top recipe of a source extruder. */
+const TOP_KEY = 1 << 20;
 
 export const JUNCTION_BASE = 65536;
 
@@ -151,6 +158,7 @@ export function sliceGeometry(
   states: ArrayLike<number>,
   fallback: number,
   p: Process,
+  topMask?: ArrayLike<number>,
 ): LayerGeometry {
   const n = states.length;
   let zmin = Infinity,
@@ -181,6 +189,7 @@ export function sliceGeometry(
   const perimeter = new Map<number, Float64Array>();
   const ownArea = new Map<number, Float64Array>();
   const present = new Map<number, Uint8Array>();
+  const tops: LayerGeometry['tops'] = new Map();
   const get = <T>(m: Map<number, T>, e: number, make: () => T): T => {
     let a = m.get(e);
     if (!a) m.set(e, (a = make()));
@@ -202,10 +211,20 @@ export function sliceGeometry(
     const pres = get(present, e, () => new Uint8Array(layers));
     if (Math.abs(nz) / len >= flat) {
       const l0 = layerAt(lo);
-      if (nz > 0)
+      if (nz > 0) {
+        let into = pres;
+        if (topMask?.[t] === TOP_PAINT) {
+          const top = get(tops, e, () => ({
+            layers: new Uint8Array(layers),
+            volume: 0,
+          }));
+          // the projected area, N layers deep
+          top.volume += (nz / 2) * p.topColourLayers * p.layerHeight;
+          into = top.layers;
+        }
         for (let l = Math.max(0, l0 - p.topColourLayers); l <= l0; l++)
-          pres[l] = 1;
-      else
+          into[l] = 1;
+      } else
         for (
           let l = l0;
           l <= Math.min(layers - 1, l0 + p.bottomColourLayers);
@@ -254,6 +273,7 @@ export function sliceGeometry(
     perimeter,
     ownArea,
     present,
+    tops,
     junctions: junctionCounts(positions, states, fallback, z, layers, layerAt),
   };
 }
@@ -280,6 +300,28 @@ export interface LayerFilaments {
 }
 
 /**
+ * Layers each recipe shows in: by source extruder, and by TOP_KEY + extruder for its top recipe. Faces without a
+ * top recipe of their own show in the wall recipe.
+ */
+function shownIn(
+  g: LayerGeometry,
+  topRecipes: Record<number, Recipe>,
+): Map<number, Uint8Array> {
+  const out = new Map(g.present);
+  for (const [e, { layers }] of g.tops) {
+    const s = topRecipes[e];
+    const own = out.get(e)!;
+    if (s) out.set(TOP_KEY + e, layers);
+    else
+      out.set(
+        e,
+        own.map((v, l) => v | layers[l]),
+      );
+  }
+  return out;
+}
+
+/**
  * Physical filaments (slots) that print in each layer: the components of the recipe of every colour that shows.
  * With sub-layers a mixed colour prints its components bottom to top in ascending slot order, which fixes the
  * order of those filaments within the layer (see `switchesOf`).
@@ -288,16 +330,20 @@ export function layerSlots(
   g: LayerGeometry,
   recipes: Record<number, Recipe>,
   subLayers = true,
+  topRecipes: Record<number, Recipe> = {},
 ): LayerFilaments[] {
   const out: LayerFilaments[] = [];
-  const cols = [...g.present].filter(([e]) => recipes[e]);
+  const cols = [...shownIn(g, topRecipes)].flatMap(([k, pres]) => {
+    const r = k >= TOP_KEY ? topRecipes[k - TOP_KEY] : recipes[k];
+    return r ? [[r, pres] as const] : [];
+  });
   for (let l = 0; l < g.layers; l++) {
     const slots = new Set<number>();
     const notFirst = new Set<number>();
     const notLast = new Set<number>();
-    for (const [e, pres] of cols) {
+    for (const [r, pres] of cols) {
       if (!pres[l]) continue;
-      const comp = [...recipes[e].slots].sort((a, b) => a - b);
+      const comp = [...r.slots].sort((a, b) => a - b);
       comp.forEach((c, i) => {
         slots.add(c);
         if (subLayers && i > 0) notFirst.add(c);
@@ -451,6 +497,10 @@ export interface EstimateInput {
   fallback: number;
   /** mix per source extruder, slots of the filament set */
   recipes: Record<number, Recipe>;
+  /** the top recipe of the extruders whose top faces are repainted (threemf/export.ts `topRecipesOf`) */
+  topRecipes?: Record<number, Recipe>;
+  /** `topFaceDecision` of `positions`; needed with `topRecipes` */
+  topMask?: ArrayLike<number>;
   /** 'part' extruders are closed volumes of their own; the rest share the interior by their outline */
   groupKinds?: Record<number, 'part' | 'paint'>;
   process: Process;
@@ -460,7 +510,13 @@ export interface EstimateInput {
 /** Estimates grams per filament, layers, filament changes and print time of a model with these mixes. */
 export function estimatePrint(inp: EstimateInput): PrintEstimate {
   return estimateFromGeometry(
-    sliceGeometry(inp.positions, inp.states, inp.fallback, inp.process),
+    sliceGeometry(
+      inp.positions,
+      inp.states,
+      inp.fallback,
+      inp.process,
+      inp.topMask,
+    ),
     inp,
   );
 }
@@ -471,12 +527,24 @@ export function estimatePrint(inp: EstimateInput): PrintEstimate {
  */
 export function estimateFromGeometry(
   g: LayerGeometry,
-  inp: Pick<EstimateInput, 'recipes' | 'groupKinds' | 'process' | 'constants'>,
+  inp: Pick<
+    EstimateInput,
+    'recipes' | 'topRecipes' | 'groupKinds' | 'process' | 'constants'
+  >,
 ): PrintEstimate {
   const p = inp.process;
   const c = inp.constants ?? FIT;
   const n = g.layers;
-  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers));
+  const topRecipes = inp.topRecipes ?? {};
+  // a top recipe equal to the wall recipe repaints nothing
+  const repainted = Object.fromEntries(
+    Object.entries(topRecipes).filter(([e, s]) => {
+      const r = inp.recipes[+e];
+      return r && recipeKey(s) !== recipeKey(r);
+    }),
+  );
+  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers, repainted));
+  const shown = shownIn(g, repainted);
   const sOut = lineSpacing(p.outerWidth, p.layerHeight);
   const sIn = lineSpacing(p.innerWidth, p.layerHeight);
   const wallT = sOut + Math.max(0, p.wallLoops - 1) * sIn;
@@ -614,9 +682,10 @@ export function estimateFromGeometry(
         }
     }
     layerSeconds[l] = t;
-    for (const e of exts)
-      if (g.present.get(e)![l] && inp.recipes[e])
-        layerPasses[l] += first ? 1 : inp.recipes[e].slots.length;
+    for (const [k, pres] of shown) {
+      const r = k >= TOP_KEY ? repainted[k - TOP_KEY] : inp.recipes[k];
+      if (pres[l] && r) layerPasses[l] += first ? 1 : r.slots.length;
+    }
     tExtrude += t;
     tLayerSum += Math.max(c.extrudeScale * t, minLayer);
     passTotal += layerPasses[l];
@@ -625,9 +694,16 @@ export function estimateFromGeometry(
   const grams = new Map<number, number>();
   const dens = (slot: number) => p.density[slot - 1] ?? p.density[0] ?? 1.24;
   const flowOf = (slot: number) => p.flowRatio[slot - 1] ?? p.flowRatio[0] ?? 1;
+  const portions: [Recipe, number][] = [];
   for (const [e, v] of vol) {
     const r = inp.recipes[e];
     if (!r) continue;
+    const s = repainted[e];
+    const top = s ? Math.min(v, g.tops.get(e)?.volume ?? 0) : 0;
+    portions.push([r, v - top]);
+    if (top > 0) portions.push([s, top]);
+  }
+  for (const [r, v] of portions) {
     r.slots.forEach((slot, i) => {
       grams.set(
         slot,

@@ -1,54 +1,87 @@
-// Stage 3B (flag `?toprecipe`, off by default): installs the flat-top column into the optimizer.
-// The shipped table carries no `top_lin`. The column of the built-in set's generic table is pre-baked
+// The flat-top values S is chosen from (optimizer.topRecipeFor). The shipped table's column is pre-baked
 // (`assets/generic_top_lin.json`, generator and drift test in `tests/unit/topColumn.test.ts`, bake in
-// `topColumnBake.ts`) so that adding-doubling stays out of the bundle. A table that carries its own `top_lin` (v2 bake)
-// needs nothing. Any other table without `top_lin` gets no top recipe: the flag then changes nothing for it.
-import column from '../assets/generic_top_lin.json';
+// `topColumnBake.ts`). Any other table with a model behind it (a calibration, or a custom set's estimate) gets the
+// values of the candidates of the recipes asked for, computed from that model in workers and kept per model, so stored
+// projects and tables need no new data. A table with no model gets no top recipe: its faces keep the wall recipe.
 import type { RGB } from './color';
+import { flatTopColour } from './flatTopColour';
+import {
+  shippedTopColumn,
+  tableFlatModel,
+  type TopColumnAsset,
+} from './flatTopPreview';
 import {
   isDefaultTable,
   recipeKey,
-  defaultTable,
+  installedTopColumn,
   setTopColumn,
-  subscribeTable,
-  topColumnReady,
-  topRecipeEnabled,
+  table,
+  topMissing,
 } from './optimizer';
+import TopWorker from './topColumn.worker?worker&inline';
+import type { ModelV2 } from './lightmodel/v2/types';
+import type { Recipe } from './types';
+import { defaultWorkerCount, runWorkerOnce } from './workers';
 
-export interface TopColumnAsset {
-  /** version string of the table the column belongs to */
-  table: string;
-  /** how the column was made */
-  model: string;
-  /** `top_lin` per recipe of that table, in table order */
-  top_lin: number[][];
-}
+export { shippedTopColumn, type TopColumnAsset };
 
-/** The pre-baked column of the shipped generic table, keyed like the optimizer (`recipeKey`). */
-export function shippedTopColumn(): Map<string, RGB> | null {
-  const a = column as TopColumnAsset;
-  const rs = defaultTable.recipes;
-  if (a.table !== defaultTable.version || a.top_lin.length !== rs.length)
-    return null;
-  return new Map(
-    rs.map((r, i) => [
-      recipeKey({ slots: r.c, ratios: r.r }),
-      a.top_lin[i] as RGB,
-    ]),
+/** Values by model object, so a re-baked table of the same calibration computes nothing again. */
+const cache = new WeakMap<object, Map<string, RGB | null>>();
+
+async function compute(
+  model: ModelV2,
+  recipes: Recipe[],
+): Promise<(RGB | null)[]> {
+  if (typeof Worker === 'undefined')
+    return recipes.map((r) => flatTopColour(model, r) ?? null);
+  const n = Math.min(defaultWorkerCount(), recipes.length);
+  // striped, so that every worker gets recipes of every component count
+  const parts = await Promise.all(
+    Array.from({ length: n }, (_, k) =>
+      runWorkerOnce<(RGB | null)[]>(new TopWorker(), {
+        model,
+        recipes: recipes.filter((_, i) => i % n === k),
+      }),
+    ),
   );
+  return recipes.map((_, i) => parts[i % n][Math.floor(i / n)]);
 }
 
+async function fill(recipes: readonly Recipe[]): Promise<void> {
+  if (isDefaultTable()) {
+    if (!installedTopColumn()) setTopColumn(shippedTopColumn());
+    return;
+  }
+  const m = tableFlatModel();
+  if (!m) return;
+  let known = cache.get(m.source);
+  if (!known) cache.set(m.source, (known = new Map()));
+  const wanted = new Map<string, Recipe>();
+  for (const r of recipes)
+    for (const c of topMissing(r)) wanted.set(recipeKey(c), c);
+  if (!wanted.size) return;
+  const todo = [...wanted].filter(([k]) => !known.has(k));
+  if (todo.length) {
+    const t = table;
+    const values = await compute(
+      m.model(),
+      todo.map(([, r]) => r),
+    );
+    todo.forEach(([k], i) => known.set(k, values[i]));
+    // another table took over meanwhile: its own request fills it
+    if (table !== t) return;
+  }
+  setTopColumn(new Map(known));
+}
+
+let queue: Promise<void> = Promise.resolve();
 /**
- * Keep the optimizer's flat-top column current while the flag is on: whenever the table changes and has no flat-top
- * values, the shipped column is installed if the table is the shipped one. Returns the unsubscribe function.
+ * Resolves once S of each of `recipes` can be chosen on the active table (or cannot be at all). Calls run one after
+ * another, so each value is computed once; a failed computation leaves faces in the wall recipe.
  */
-export function installTopRecipe(): () => void {
-  const fill = () => {
-    if (!topRecipeEnabled() || topColumnReady() || !isDefaultTable()) return;
-    const col = shippedTopColumn();
-    if (col) setTopColumn(col);
-  };
-  const off = subscribeTable(fill);
-  fill();
-  return off;
+export function ensureTopRecipes(recipes: readonly Recipe[]): Promise<void> {
+  queue = queue
+    .then(() => fill(recipes))
+    .catch((e) => console.warn('top recipes not available', e));
+  return queue;
 }

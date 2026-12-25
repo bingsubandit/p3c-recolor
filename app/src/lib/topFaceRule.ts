@@ -1,4 +1,4 @@
-// The one decision "this triangle gets the top recipe" of the `?toprecipe` flag, shared by the preview (Viewer) and the
+// The one decision "this triangle gets the top recipe", shared by the preview (Viewer) and the
 // export (threemf/topFaces.ts), so the preview shows what the export prints.
 //
 // A triangle is painted in the top recipe when (a) it faces up and is flatter than TOP_FACE_DEG (a downward face never
@@ -9,7 +9,15 @@
 //
 // A triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a triangle that is only
 // partly over a too-shallow cavity keeps the regular recipe.
-import { TOP_FACE_DEG } from './optimizer';
+/** Faces flatter than this (deg from horizontal) are tops (the wall rule, docs/standing-rules.md). */
+export const TOP_FACE_DEG = 30;
+
+/**
+ * The angle rule, in one place: whether an upward face `angleDeg` from horizontal prints in the top recipe. The
+ * tolerance keeps a face of exactly TOP_FACE_DEG a wall under rounding.
+ */
+export const takesTopRecipe = (angleDeg: number): boolean =>
+  angleDeg < TOP_FACE_DEG - 1e-9;
 
 /** What the rule needs of the print process (printEstimate.Process has these fields). */
 export interface TopRuleProcess {
@@ -71,7 +79,6 @@ export function topFaceDecision(
 ): Uint8Array {
   const n = Math.floor(soup.length / 9);
   const out = new Uint8Array(n);
-  const cosLim = Math.cos((TOP_FACE_DEG * Math.PI) / 180);
   let scene: Scene | undefined;
   for (let t = 0; t < n; t++) {
     const o = t * 9;
@@ -85,7 +92,11 @@ export function topFaceDecision(
     const ny = e1z * e2x - e1x * e2z;
     const nz = e1x * e2y - e1y * e2x;
     const len = Math.hypot(nx, ny, nz);
-    if (!(len > 0) || nz / len <= cosLim) continue;
+    if (
+      !(len > 0) ||
+      !takesTopRecipe((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI)
+    )
+      continue;
     scene ??= buildScene(soup);
     out[t] = isThin(scene, soup, o, proc) ? TOP_THIN : TOP_PAINT;
   }

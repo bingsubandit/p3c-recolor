@@ -95,8 +95,9 @@ import {
 } from './lib/filamentStatus';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
-import { isDebug, topRecipeFlag } from './lib/debug';
-import { installTopRecipe } from './lib/topRecipe';
+import { isDebug } from './lib/debug';
+import { ensureTopRecipes } from './lib/topRecipe';
+import { topRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -176,7 +177,8 @@ import {
   hasRecipe,
   mixesBlackWithColour,
   recipeKey,
-  setTopRecipe,
+  getTopEpoch,
+  subscribeTop,
   subscribeTable,
   type MatchMode,
   type OptimizerParams,
@@ -338,16 +340,6 @@ export default function App({
   }, [active]);
   // flat tops of the preview: the layer model of the recipe printed there (the export is not affected)
   useEffect(() => installFlatTop(), []);
-  // stage 3B (`?toprecipe`, off by default): the flat-top column and the top recipe of every colour
-  useEffect(() => {
-    if (!topRecipeFlag()) return;
-    setTopRecipe(true);
-    const off = installTopRecipe();
-    return () => {
-      off();
-      setTopRecipe(false);
-    };
-  }, []);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
@@ -1662,11 +1654,15 @@ export default function App({
     [showChecklist, fset, printer, printProcess.settings, rowList, trust],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
-  const buildExport = () =>
-    exportP3C(model!, assignments, {
+  const buildExport = async () => {
+    // the same top recipes as the preview, also when asked for before they were computed
+    await ensureTopRecipes(assignments.map((a) => a.recipe));
+    return exportP3C(model!, assignments, {
       seeThroughExtruders: seeExtruders,
+      topRecipe: true,
       onTopReport: (r) => console.info('top recipe export', r),
     });
+  };
   const saveExport = async (bytes: Uint8Array) => {
     const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');
     return { note: r.note };
@@ -1712,15 +1708,31 @@ export default function App({
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
     [rowList, calStates],
   );
+  // the top recipe of every colour (lib/topRecipe.ts computes its values where the table has none)
+  const topEpoch = useSyncExternalStore(subscribeTop, getTopEpoch);
+  useEffect(() => {
+    if (!stale)
+      void ensureTopRecipes(
+        Object.values(pal.recipes).filter((r) => hasRecipe(r)),
+      );
+  }, [pal.recipes, stale, tableEpoch, calActive]);
+  const { tops, keepR } = useMemo(
+    () =>
+      model
+        ? topRecipesOf(model, assignments, seeExtruders)
+        : { tops: {}, keepR: new Set<number>() },
+    [model, assignments, seeExtruders, topEpoch, tableEpoch, printer],
+  );
   const {
-    proc,
     estimate,
     rows: useRows,
+    topMask,
   } = usePrintEstimate({
     model,
     stale,
     templateSettings: printProcess.settings,
     recipes: pal.recipes,
+    topRecipes: tops,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();
@@ -2366,7 +2378,9 @@ export default function App({
                 optics={optics}
                 transparency={transparency}
                 seeThrough={viewColors}
-                topProcess={proc}
+                topMask={topMask}
+                tops={tops}
+                keepR={keepR}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}

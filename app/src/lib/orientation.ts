@@ -5,7 +5,7 @@
 // the bed (min z = 0) and kept centred on its old footprint. `orientTransform` turns `rot` and the loaded
 // positions into the 12-number 3MF transform T; the preview geometry (`orientModel`) and the exported build items
 // (threemf/orient.ts: item transform = item . T) use that same T, so what the preview classifies as wall or top
-// (the 30 degree rule, the roof prediction, the `?toprecipe` top faces) is what Bambu Studio opens.
+// (the 30 degree rule, the roof prediction, the top recipe faces) is what Bambu Studio opens.
 //
 // Rotating about the vertical axis changes no face's angle to the bed, so it changes no colour.
 import type { LoadedModel } from './types';

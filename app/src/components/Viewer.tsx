@@ -6,13 +6,8 @@ import {
   predictedLinRegular,
   predictedLinUnder,
   toDisplayLin,
-  topRecipeEnabled,
 } from '../lib/optimizer';
-import {
-  TOP_PAINT,
-  topFaceDecision,
-  type TopRuleProcess,
-} from '../lib/topFaceRule';
+import { TOP_PAINT } from '../lib/topFaceRule';
 import {
   previewOptics,
   transmissiveParams,
@@ -40,7 +35,7 @@ import {
 import type { Surface } from '../lib/standingFaces';
 import { loadStanding } from '../lib/standingFacesRun';
 import { smoothNormals } from '../lib/smoothNormals';
-import type { ColorAssignment, LoadedModel } from '../lib/types';
+import type { ColorAssignment, LoadedModel, Recipe } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
 
@@ -86,8 +81,12 @@ interface Props {
   base?: LoadedModel;
   /** increase to refit the camera to the model (Reset view) */
   resetTick?: number;
-  /** print process (layer grid, top colour depth): with `?toprecipe` on, which faces get the top recipe is decided as the export does */
-  topProcess?: TopRuleProcess;
+  /** the export's own decision per triangle (lib/topFaceRule.ts); without one no face is in a top recipe */
+  topMask?: Uint8Array;
+  /** `topRecipesOf`: the repainted top recipes (the colours follow them) */
+  tops?: Record<number, Recipe>;
+  /** extruders whose tops the export keeps in the wall recipe */
+  keepR?: ReadonlySet<number>;
   /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
   light?: { id: LightId; dir?: LightDir };
 }
@@ -169,7 +168,9 @@ export function Viewer({
   base = model,
   resetTick = 0,
   light = DEFAULT_VIEWER_LIGHT,
-  topProcess,
+  topMask,
+  tops,
+  keepR,
 }: Props) {
   const lightRef = useRef(light);
   lightRef.current = light;
@@ -203,17 +204,6 @@ export function Viewer({
   } | null>(null);
   // crease-aware smoothed vertex normals: shading and the angle-dependent colour vary smoothly over curved surfaces
   const smooth = useMemo(() => smoothNormals(model.positions), [model]);
-  // `?toprecipe`: the export's own decision per triangle (lib/topFaceRule.ts); a triangle that is not painted in the
-  // top recipe there (downward face, thin roof) is shown in the regular recipe
-  const topOn = topRecipeEnabled();
-  const topMask = useMemo(
-    () =>
-      topOn && topProcess
-        ? topFaceDecision(model.positions, topProcess)
-        : undefined,
-    [topOn, topProcess, model],
-  );
-
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -854,7 +844,7 @@ export function Viewer({
       for (let k = 0; k < LUT_STEPS; k++)
         u.set(toDisplayLin(predictedLinUnder(a.recipe, 10 + k)), k * 3);
       lutUnder.set(e, u);
-      if (topMask) {
+      {
         const r = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++)
           r.set(toDisplayLin(predictedLinRegular(a.recipe, 10 + k)), k * 3);
@@ -862,7 +852,7 @@ export function Viewer({
       }
     }
     return { lut, lutRegular, lutUnder };
-  }, [model, mode, assignments, topMask]);
+  }, [model, mode, assignments, tops]);
 
   useEffect(() => {
     const ca = colorAttr.current;
@@ -887,8 +877,9 @@ export function Viewer({
     const dim = highlight && highlight.length ? new Set(highlight) : null;
     for (let i = 0; i < states.length; i++) {
       const e = states[i] || fallback;
+      // a downward face, a thin roof or a colour without a top recipe shows the wall recipe
       const t =
-        topMask && topMask[i] !== TOP_PAINT
+        topMask?.[i] !== TOP_PAINT || keepR?.has(e)
           ? (lutRegular.get(e) ?? lut.get(e))
           : lut.get(e);
       const o = i * 9;

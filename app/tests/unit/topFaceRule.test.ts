@@ -1,4 +1,4 @@
-// The shared decision of the `?toprecipe` flag: the preview (Viewer) and the export read the same function.
+// The shared decision of the top recipe: the preview (Viewer) and the export read the same function.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import {
@@ -7,7 +7,6 @@ import {
   predictedLinRegular,
   resetTable,
   setTopColumn,
-  setTopRecipe,
 } from '../../src/lib/optimizer';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
 import {
@@ -16,6 +15,7 @@ import {
   TOP_PAINT,
   TOP_THIN,
   topFaceDecision,
+  takesTopRecipe,
 } from '../../src/lib/topFaceRule';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
@@ -27,7 +27,6 @@ const R: Recipe = { slots: [1, 2, 4], ratios: [0.4, 0.25, 0.35] };
 
 beforeAll(() => setTopColumn(shippedTopColumn()));
 afterAll(() => {
-  setTopRecipe(false);
   setTopColumn(null);
   resetTable();
 });
@@ -74,7 +73,6 @@ describe('topFaceDecision', () => {
   });
 
   it('the same decision is what the export paints (preview = export)', async () => {
-    setTopRecipe(true);
     for (const z of [1, 0.03, 0.05, 0.04]) {
       const m = await cubeWorld(z);
       const d = topFaceDecision(m.positions, PROC);
@@ -86,7 +84,6 @@ describe('topFaceDecision', () => {
       expect(rep!.repainted).toBe([...d].filter((v) => v === TOP_PAINT).length);
       expect(rep!.thin).toBe([...d].filter((v) => v === TOP_THIN).length);
     }
-    setTopRecipe(false);
   });
 
   it('a model turned upside down: the old bottom is the top, the old top faces down', async () => {
@@ -100,18 +97,22 @@ describe('topFaceDecision', () => {
 });
 
 describe('preview colour of a face the export keeps in the regular recipe', () => {
-  it('with the flag on, the regular prediction differs from the top one on a flat face; flag off they agree', () => {
-    setTopRecipe(false);
-    expect(predictedLinRegular(R, 10)).toEqual(predictedLin(R, 10));
-    setTopRecipe(true);
-    const top = predictedLin(R, 10);
-    const reg = predictedLinRegular(R, 10);
-    setTopRecipe(false);
-    expect(reg).toEqual(predictedLin(R, 10));
-    expect(top).not.toEqual(reg);
-    // a wall is the same either way
-    setTopRecipe(true);
+  it('differs from the top one on a flat face; a wall is the same either way', () => {
+    setTopColumn(null);
+    const before = predictedLin(R, 10);
+    expect(predictedLinRegular(R, 10)).toEqual(before);
+    setTopColumn(shippedTopColumn());
+    expect(predictedLinRegular(R, 10)).toEqual(before);
+    expect(predictedLin(R, 10)).not.toEqual(before);
     expect(predictedLinRegular(R, 90)).toEqual(predictedLin(R, 90));
-    setTopRecipe(false);
+  });
+});
+
+describe('the angle rule', () => {
+  it('faces under 30 degrees take the top recipe, 30 and steeper do not', () => {
+    expect(takesTopRecipe(0)).toBe(true);
+    expect(takesTopRecipe(29.9)).toBe(true);
+    expect(takesTopRecipe(30)).toBe(false);
+    expect(takesTopRecipe(90)).toBe(false);
   });
 });

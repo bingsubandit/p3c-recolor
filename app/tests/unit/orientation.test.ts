@@ -17,7 +17,6 @@ import {
   assignmentFor,
   resetTable,
   setTopColumn,
-  setTopRecipe,
   TOP_FACE_DEG,
 } from '../../src/lib/optimizer';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
@@ -197,7 +196,6 @@ describe('export', () => {
 describe('top-recipe faces follow the orientation', () => {
   beforeAll(() => setTopColumn(shippedTopColumn()));
   afterAll(() => {
-    setTopRecipe(false);
     setTopColumn(null);
     resetTable();
   });
@@ -207,13 +205,12 @@ describe('top-recipe faces follow the orientation', () => {
       .map((m, i) => (/paint_color=/.test(m[0]) ? i : -1))
       .filter((i) => i >= 0);
   const run = async (bytes: Uint8Array, rot: number[]) => {
-    setTopRecipe(true);
     let rep: TopExportReport | undefined;
     const m = orientModel(await load(bytes), rot);
     const out = await exportP3C(m, [assignmentFor(1, R)], {
+      topRecipe: true,
       onTopReport: (r) => (rep = r),
     });
-    setTopRecipe(false);
     const xml = await (
       await JSZip.loadAsync(out)
     )

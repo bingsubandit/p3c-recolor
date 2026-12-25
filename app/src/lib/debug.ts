@@ -17,12 +17,3 @@ export const calPhotonsOverride = (): number | undefined => {
   const v = Number(new URLSearchParams(location.search).get('calphotons'));
   return Number.isFinite(v) && v >= 10 ? Math.round(v) : undefined;
 };
-
-/**
- * `?toprecipe` in the URL turns on the stage 3B top method (off by default): faces flatter than 30 degrees are
- * predicted with the flat-top column and exported in a dedicated top recipe. Debug only until the tops job is scored
- * (`project/research/s3b-tops-design-2026-12-17.md`).
- */
-export const topRecipeFlag = (): boolean =>
-  typeof location !== 'undefined' &&
-  new URLSearchParams(location.search).has('toprecipe');

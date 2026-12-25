@@ -1,4 +1,5 @@
 // the pre-baked generic estimate of the built-in CMYKW set (genericOptics.ts, scripts in tests/unit/genericTableGen.slow.test.ts)
+import { TOP_FACE_DEG, takesTopRecipe } from './topFaceRule';
 import tableJson from '../assets/generic_table.json';
 import {
   deltaE00,
@@ -142,6 +143,7 @@ export function setPrintProcess(
   if (h === layerHeightMm && sublayer === sublayerMixing) return;
   layerHeightMm = h;
   sublayerMixing = sublayer;
+  topChoices.clear();
   tableEpoch++;
   if (notify) for (const l of tableListeners) l();
 }
@@ -500,8 +502,8 @@ export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
 }
 
 /**
- * predictedLin without the top recipe: the prediction of a face the `?toprecipe` export keeps in the regular recipe
- * (a downward face, a thin roof). Equal to predictedLin when the flag is off.
+ * predictedLin without the top recipe: the prediction of a face the export keeps in the regular recipe (a downward
+ * face, a thin roof, a colour with no top recipe).
  */
 export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
@@ -577,89 +579,107 @@ export function setRoofWeight(w: number): void {
   for (const l of tableListeners) l();
 }
 
-// ---- top recipe (behind a flag, off by default) -------------------------------------------------
+// ---- top recipe -----------------------------------------------------------------------------------------------
 // project/research/s3b-tops-design-2026-12-17.md: a flat top printed in the wall recipe R is a different colour from R's
-// wall (adding-doubling: median 10 dE00). With the flag on, faces flatter than 30 deg are printed in a dedicated top
-// recipe S (painted on those faces by the exporter) and predicted with the flat-top column `top_lin` of S.
+// wall (adding-doubling: median 10 dE00). Faces that `takesTopRecipe` are printed in a dedicated top recipe S (painted
+// on those faces by the exporter) and predicted with the flat-top column `top_lin` of S.
 //   S = argmin dE00(top_lin(S), wall of R) over the feasible table recipes whose filaments are R's plus white.
-// The restriction is fixed before any data (spec section 4). With the flag off nothing here is reached.
-let topRecipeOn = false;
-export const topRecipeEnabled = (): boolean => topRecipeOn;
-/** Turn the top-recipe method on or off (default off); notifies the same subscribers as setTable. */
-export function setTopRecipe(on: boolean): void {
-  if (on === topRecipeOn) return;
-  topRecipeOn = on;
-  topChoices.clear();
-  tableEpoch++;
-  for (const l of tableListeners) l();
-}
+// The restriction is fixed before any data (spec section 4). S exists only once every candidate has a flat-top value
+// (the table's own `top_lin`, or the column of topRecipe.ts); until then, and for a table with no model, faces keep R.
 
-/** Flat-top linear RGB by recipe key for the ACTIVE table, for tables that carry no `top_lin` (see topRecipe.ts). */
-let topColumn: { table: Table; col: ReadonlyMap<string, RGB> } | null = null;
+/** Flat-top linear RGB by recipe key; null: computed, but adding-doubling is not exact for that stack. */
+export type TopColumn = ReadonlyMap<string, RGB | null>;
+let topColumn: { table: Table; col: TopColumn } | null = null;
+let topEpoch = 0;
+const topListeners = new Set<() => void>();
+/** A change of the column is not a table change: walls, matching and exports of walls are unaffected. */
+export const getTopEpoch = (): number => topEpoch;
+export function subscribeTop(fn: () => void): () => void {
+  topListeners.add(fn);
+  return () => topListeners.delete(fn);
+}
 /** Supply the flat-top column of the active table (null removes it); a column made for another table is ignored. */
-export function setTopColumn(col: ReadonlyMap<string, RGB> | null): void {
+export function setTopColumn(col: TopColumn | null): void {
   topColumn = col ? { table, col } : null;
   topChoices.clear();
-  if (!topRecipeOn) return;
-  tableEpoch++;
-  for (const l of tableListeners) l();
+  topEpoch++;
+  for (const l of topListeners) l();
 }
 /** True when every recipe of the active table has a flat-top value (own `top_lin` or the column). */
 export const topColumnReady = (): boolean =>
   entries.length > 0 && entries.every((e) => flatTopOf(e) !== undefined);
 
-function flatTopOf(e: Entry): RGB | undefined {
-  if (e.linTop) return e.linTop[0];
-  return topColumn && topColumn.table === table
-    ? topColumn.col.get(e.key)
-    : undefined;
+/** The recipes S of `recipe` is chosen from (R first) that still have no flat-top value, computed or not exact. */
+export function topMissing(recipe: Recipe): Recipe[] {
+  const e = find(recipe);
+  if (!e) return [];
+  return topCandidates(e)
+    .filter(
+      (c) =>
+        !c.linTop && !(topColumn?.table === table && topColumn.col.has(c.key)),
+    )
+    .map((c) => c.recipe);
 }
 
-/** Faces flatter than this (deg from horizontal) are tops; the wall rule of effectiveAngle. */
-export const TOP_FACE_DEG = 30;
+/** The column installed for the active table. */
+export const installedTopColumn = (): TopColumn | undefined =>
+  topColumn && topColumn.table === table ? topColumn.col : undefined;
+
+function topCandidates(e: Entry): Entry[] {
+  const allowed = new Set(e.recipe.slots);
+  if (roles.white !== undefined) allowed.add(roles.white);
+  return [
+    e,
+    ...entries.filter(
+      (c) =>
+        c !== e &&
+        feasible(c) &&
+        !notAutomatic(c.recipe) &&
+        c.recipe.slots.every((s) => allowed.has(s)),
+    ),
+  ];
+}
+
+function flatTopOf(e: Entry): RGB | undefined {
+  if (e.linTop) return e.linTop[0];
+  return installedTopColumn()?.get(e.key) ?? undefined;
+}
+
+export { TOP_FACE_DEG };
 
 export interface TopChoice {
   /** the top recipe S (equal to R when no restricted recipe does better) */
   recipe: Recipe;
   /** dE00 between the predicted flat top of S and the wall of R */
   de: number;
-  /** the same for R itself (today's behaviour) */
+  /** the same for R itself */
   deR: number;
 }
-const topChoices = new Map<string, TopChoice | null>();
+const topChoices = new Map<string, TopChoice>();
 
 /**
- * The top recipe of R, or undefined when the flag is off, R is not in the table or the table has no flat-top value for R.
+ * The top recipe of R, or undefined when R is not in the table or a candidate has no flat-top value yet.
  * Candidates: feasible recipes using only R's filaments and the white role filament. Ties go to R, then to fewer
  * components, then to the table order.
  */
 export function topRecipeFor(recipe: Recipe): TopChoice | undefined {
-  if (!topRecipeOn) return undefined;
   const e = find(recipe);
   if (!e) return undefined;
   const hit = topChoices.get(e.key);
-  if (hit !== undefined) return hit ?? undefined;
+  if (hit) return hit;
   const choice = chooseTop(e);
-  topChoices.set(e.key, choice ?? null);
+  if (choice) topChoices.set(e.key, choice);
   return choice;
 }
 
 function chooseTop(e: Entry): TopChoice | undefined {
   const own = flatTopOf(e);
-  if (!own) return undefined;
+  if (!own || topMissing(e.recipe).length) return undefined;
   const wall = effLab90(e);
-  const allowed = new Set(e.recipe.slots);
-  if (roles.white !== undefined) allowed.add(roles.white);
   const deR = deltaE00(wall, linToLab(own));
   let best: { e: Entry; de: number } = { e, de: deR };
-  for (const c of entries) {
-    if (
-      c === e ||
-      !feasible(c) ||
-      notAutomatic(c.recipe) ||
-      !c.recipe.slots.every((s) => allowed.has(s))
-    )
-      continue;
+  for (const c of topCandidates(e)) {
+    if (c === e) continue;
     const t = flatTopOf(c);
     if (!t) continue;
     const de = deltaE00(wall, linToLab(t));
@@ -674,12 +694,12 @@ function chooseTop(e: Entry): TopChoice | undefined {
   return { recipe: best.e.recipe, de: best.de, deR };
 }
 
-/** Prediction of a face flatter than 30 deg when the flag is on: the flat top of the top recipe. */
+/** Prediction of a face that takes the top recipe: the flat top of S. */
 function topRecipeFace(
   e: Entry,
   angleDeg: number,
 ): { entry: Entry; lin: RGB } | undefined {
-  if (!topRecipeOn || !(angleDeg < TOP_FACE_DEG)) return undefined;
+  if (!takesTopRecipe(angleDeg)) return undefined;
   const c = topRecipeFor(e.recipe);
   const s = c && find(c.recipe);
   const lin = s && flatTopOf(s);

@@ -7,11 +7,11 @@ import {
   recipeKey,
   resetTable,
   setTopColumn,
-  setTopRecipe,
   topColumnReady,
+  topMissing,
   topRecipeFor,
 } from './optimizer';
-import { installTopRecipe, shippedTopColumn } from './topRecipe';
+import { ensureTopRecipes, shippedTopColumn } from './topRecipe';
 import type { Recipe } from './types';
 
 const R = (parts: [number, number][]): Recipe => ({
@@ -82,25 +82,33 @@ const TARGETS: [string, Recipe, Recipe, number, number][] = [
 ];
 
 afterEach(() => {
-  setTopRecipe(false);
   setTopColumn(null);
   resetTable();
 });
 
-describe('top recipe, flag off (default)', () => {
+describe('top recipe without flat-top values', () => {
   it('chooses nothing and leaves every prediction as it was', () => {
     const [, r] = TARGETS[0];
     const before = [10, 20, 29.9, 30, 60, 90].map((a) => predictedLin(r, a));
     expect(topRecipeFor(r)).toBeUndefined();
-    // a column alone changes nothing while the flag is off
     setTopColumn(new Map());
+    expect(topRecipeFor(r)).toBeUndefined();
     const after = [10, 20, 29.9, 30, 60, 90].map((a) => predictedLin(r, a));
     expect(after).toEqual(before);
     expect(topColumnReady()).toBe(false);
   });
+
+  it('chooses nothing until every candidate has a value', () => {
+    const [, r] = TARGETS[0];
+    const col = shippedTopColumn()!;
+    const some = new Map([...col].filter(([k]) => k === recipeKey(r)));
+    setTopColumn(some);
+    expect(topMissing(r).length).toBeGreaterThan(0);
+    expect(topRecipeFor(r)).toBeUndefined();
+  });
 });
 
-describe('top recipe, flag on', () => {
+describe('top recipe', () => {
   let col: ReadonlyMap<string, [number, number, number]>;
   beforeAll(() => {
     col = shippedTopColumn() as typeof col;
@@ -108,7 +116,6 @@ describe('top recipe, flag on', () => {
 
   it('reproduces the predicted AD tops of the design note and picks its S', () => {
     setTopColumn(col);
-    setTopRecipe(true);
     expect(topColumnReady()).toBe(true);
     for (const [label, r, s, deR, deS] of TARGETS) {
       const c = topRecipeFor(r)!;
@@ -121,7 +128,6 @@ describe('top recipe, flag on', () => {
 
   it('S uses only the filaments of R plus white', () => {
     setTopColumn(col);
-    setTopRecipe(true);
     for (const [, r] of TARGETS) {
       const allowed = new Set([...r.slots, 5]);
       expect(topRecipeFor(r)!.recipe.slots.every((s) => allowed.has(s))).toBe(
@@ -135,7 +141,6 @@ describe('top recipe, flag on', () => {
     const off = [30, 45, 60, 90].map((a) => predictedLin(r, a));
     const offFlat = predictedLin(r, 10);
     setTopColumn(col);
-    setTopRecipe(true);
     expect([30, 45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
     const on = predictedLin(r, 10);
     expect(on).not.toEqual(offFlat);
@@ -144,12 +149,9 @@ describe('top recipe, flag on', () => {
     expect(basePredictedLin(r, 10)).toEqual(on);
   });
 
-  it('installTopRecipe fills the column of the shipped table and only while the flag is on', () => {
-    const off = installTopRecipe();
-    expect(topColumnReady()).toBe(false);
-    setTopRecipe(true);
+  it('ensureTopRecipes installs the column of the shipped table', async () => {
+    await ensureTopRecipes([TARGETS[0][1]]);
     expect(topColumnReady()).toBe(true);
     expect(topRecipeFor(TARGETS[0][1])).toBeDefined();
-    off();
   });
 });

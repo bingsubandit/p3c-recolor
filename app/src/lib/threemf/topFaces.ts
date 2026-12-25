@@ -1,4 +1,4 @@
-// Stage 3B export (flag `?toprecipe`, off by default): paint the faces flatter than 30 degrees in the top recipe.
+// Stage 3B export: paint the faces flatter than 30 degrees in the top recipe.
 // Design and slice facts: project/research/s3b-tops-design-2026-12-17.md (sections 2, 3 row B, 7 items 4 and 5).
 //   - Bambu carries painted colour down `top_color_penetration_layers` (5 layers = 1.0 mm), so a paint_color on the
 //     triangles of a top gives the top recipe the visible top layers; the walls and the faces steeper than 30 degrees
@@ -34,7 +34,8 @@ export interface TopFaceReport {
   thin: number;
   /** candidates of meshes placed more than once with different rotation or extruder (left alone) */
   shared: number;
-  /** repainted triangles by cap depth k (index k, 1..N): the layers of the top recipe under their centroid; information only */
+  /** repainted triangles by cap depth k (index k, 1..N): the layers of the top recipe under their centroid;
+   * information only, and empty unless asked for (it slices and rasters the whole model once per top layer) */
   capCounts: number[];
 }
 
@@ -58,6 +59,7 @@ export async function paintTopFaces(
   zip: JSZip,
   topOf: ReadonlyMap<number, number>,
   proc: TopProcess,
+  withCapCounts = false,
 ): Promise<TopFaceReport> {
   const report: TopFaceReport = {
     repainted: 0,
@@ -207,6 +209,7 @@ export async function paintTopFaces(
       if (enc === (ps ?? '')) continue;
       tri.set(t, enc);
       report.repainted += g.length;
+      if (!withCapCounts) continue;
       const o = (offs[pi] + t) * 9;
       capXY.push(
         (soup[o] + soup[o + 3] + soup[o + 6]) / 3,
@@ -230,7 +233,7 @@ export async function paintTopFaces(
     else byLayer.set(l, [i]);
   });
   const nCap = Math.max(1, Math.round(proc.topColourLayers));
-  report.capCounts = new Array<number>(nCap + 1).fill(0);
+  if (withCapCounts) report.capCounts = new Array<number>(nCap + 1).fill(0);
   for (const idx of byLayer.values()) {
     const xy = idx.flatMap((i) => [capXY[i * 2], capXY[i * 2 + 1]]);
     const k = capDepthAt(soup, xy, capZ[idx[0]], proc);

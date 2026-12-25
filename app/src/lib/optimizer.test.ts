@@ -9,6 +9,7 @@ import {
   mixesBlackWithColour,
   optimizeColor,
   predictedLin,
+  predictedLinRegular,
   recipeFeasible,
   resetTable,
   setPrintProcess,
@@ -108,11 +109,13 @@ describe('top_lin', () => {
     expect(predictedLin(r, 5)).not.toEqual(legacyTop);
     expect(predictedLin(r, 90)).toEqual(wall);
     expect(predictedLin(r, 30)).toEqual(wall);
-    // 10..30 deg: straight from top_lin to the wall, without the 30 and 60 deg entries
-    predictedLin(r, 20).forEach((v, c) =>
+    // a face under 30 deg takes the top recipe (here R itself: every recipe has the same top_lin)
+    expect(predictedLin(r, 20)).toEqual(top);
+    // kept in the wall recipe (thin roof): 10..30 deg straight from top_lin to the wall, without the 30 and 60 deg entries
+    predictedLinRegular(r, 20).forEach((v, c) =>
       expect(v).toBeCloseTo((top[c] + wall[c]) / 2, 12),
     );
-    expect(predictedLin(r, 11)).not.toEqual(legacy11);
+    expect(predictedLinRegular(r, 11)).not.toEqual(legacy11);
   });
 });
 

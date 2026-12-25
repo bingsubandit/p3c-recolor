@@ -19,6 +19,7 @@ import {
 import { solve as paletteSolve } from '../palette';
 import { load } from '../threemf/load';
 import { exportP3C } from '../threemf/export';
+import { ensureTopRecipes } from '../topRecipe';
 import type { ColorAssignment } from '../types';
 import { predictRecordOf, resetOptimizerState, type ArmDef } from './arms';
 import type { PredictRecord } from '../lightmodel/predictApi';
@@ -113,7 +114,12 @@ export async function exportCube(
     attempt.recipesHash = recipesHash(a.recipes);
     for (const e of model.usedExtruders)
       attempt.assignments[e] = recipeKey(a.recipes[e]);
-    const bytes = await exportP3C(model, assignments, { set });
+    // as the app exports: the top recipes on
+    await ensureTopRecipes(assignments.map((x) => x.recipe));
+    const bytes = await exportP3C(model, assignments, {
+      set,
+      topRecipe: true,
+    });
     mkdirSync(outDir, { recursive: true });
     const file = resolve(outDir, `painted_cube-${def.id}.3mf`);
     writeFileSync(file, bytes);

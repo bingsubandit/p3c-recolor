@@ -1,5 +1,5 @@
-// Stage 3B export: the faces flatter than 30 degrees take the top recipe, nothing else changes. The flag is on only
-// through `ctx.topRecipe` and `setTopRecipe` in this file; the default export is byte-identical (see "flag off").
+// Stage 3B export: the faces flatter than 30 degrees take the top recipe, nothing else changes. The app's model export
+// asks for it (`ctx.topRecipe`); an export that does not (calibration and test prints) is byte-identical without it.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,6 @@ import {
   recipeKey,
   resetTable,
   setTopColumn,
-  setTopRecipe,
   topRecipeFor,
 } from '../../src/lib/optimizer';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
@@ -113,7 +112,8 @@ const run = async (
   const m = await load(bytes);
   report = undefined;
   return exportP3C(m, [assignmentFor(1, recipe)], {
-    topRecipe,
+    topRecipe: topRecipe ?? true,
+    topCapCounts: true,
     projectOverrides,
     onTopReport: (r) => (report = r),
   });
@@ -123,13 +123,12 @@ beforeAll(() => {
   setTopColumn(shippedTopColumn());
 });
 afterAll(() => {
-  setTopRecipe(false);
   setTopColumn(null);
   resetTable();
 });
 
 describe('top-recipe export', () => {
-  it('flag off: the export is byte-identical with and without the option', async () => {
+  it('not asked for: the export is byte-identical with and without the option', async () => {
     const b = await cube();
     const plain = await files(
       await exportP3C(await load(b), [assignmentFor(1, R)]),
@@ -139,12 +138,10 @@ describe('top-recipe export', () => {
     expect(report).toBeUndefined();
   });
 
-  it('flag on: the top faces carry the top recipe, the walls keep R, check_3mf is OK', async () => {
-    setTopRecipe(true);
+  it('asked for: the top faces carry the top recipe, the walls keep R, check_3mf is OK', async () => {
     const S = topRecipeFor(R)!.recipe;
     expect(recipeKey(S)).not.toBe(recipeKey(R));
     const bytes = await run(await cube(), undefined);
-    setTopRecipe(false);
     expect(report).toMatchObject({
       candidates: 2,
       repainted: 2,
@@ -171,13 +168,11 @@ describe('top-recipe export', () => {
   });
 
   it('applies the item transform: a cube lying on its side has two side faces up of 90 deg only', async () => {
-    setTopRecipe(true);
     // rotated 90 deg about x: the old top face is a wall, no face is flatter than 30 deg except the new top (old +y)
     const bytes = await run(
       await cube('1 0 0 0 0 1 0 -1 0 100 100 20'),
       undefined,
     );
-    setTopRecipe(false);
     const ps = paints((await files(bytes))['3D/3dmodel.model']);
     // old +y face (triangles 8, 9) is now the top
     expect(report).toMatchObject({ candidates: 2, repainted: 2 });
@@ -187,13 +182,11 @@ describe('top-recipe export', () => {
   });
 
   it('keeps R on a thin roof (less than the top shell under the face)', async () => {
-    setTopRecipe(true);
     // 20 x 20 x 0.6 mm plate
     const bytes = await run(
       await cube('1 0 0 0 1 0 0 0 0.03 100 100 0'),
       undefined,
     );
-    setTopRecipe(false);
     expect(report).toMatchObject({
       candidates: 2,
       thin: 2,
@@ -207,7 +200,6 @@ describe('top-recipe export', () => {
   it('thin roof: the depth is top_color_penetration_layers layer midplanes, from the project settings', async () => {
     // 20 x 20 x 0.8 mm plate: layers of 0.2 mm, midplanes at 0.1, 0.3, 0.5, 0.7 -> 4 layers under the top
     const plate = await cube('1 0 0 0 1 0 0 0 0.04 100 100 0');
-    setTopRecipe(true);
     await run(plate, undefined);
     expect(report).toMatchObject({ candidates: 2, thin: 2, repainted: 0 });
     // N = 3 from the settings: the same plate is deep enough
@@ -215,50 +207,41 @@ describe('top-recipe export', () => {
     expect(report).toMatchObject({ candidates: 2, thin: 0, repainted: 2 });
     // a finer layer height: 0.8 mm is 7 layers (first 0.2, then 0.1 mm), N = 5 is met
     await run(plate, undefined, R, { layer_height: '0.1' });
-    setTopRecipe(false);
     expect(report).toMatchObject({ thin: 0, repainted: 2 });
   });
 
   it('a plate of exactly N layers is painted (not thin), N - 1 layers is thin', async () => {
-    setTopRecipe(true);
     await run(await cube('1 0 0 0 1 0 0 0 0.05 100 100 0'), undefined); // 1.0 mm = 5 layers
     expect(report).toMatchObject({ thin: 0, repainted: 2 });
-    setTopRecipe(false);
   });
 
   it('a triangle straddling a cavity with a thin lid keeps the regular recipe (judged at more than its centroid)', async () => {
     const lid = (ceiling: number) => cubeWithCavity(ceiling);
-    setTopRecipe(true);
     // lid of 0.6 mm (3 layers) over a small cavity under the diagonal's midpoint; both top triangles touch it
     await run(await lid(9.4), undefined);
     // (the cavity floor also faces up and is deep enough: it is painted)
     expect(report).toMatchObject({ candidates: 4, thin: 2, repainted: 2 });
     // lid of 1.2 mm (6 layers): painted, the cap depth is the full N (information)
     const bytes = await run(await lid(8.8), undefined);
-    setTopRecipe(false);
     expect(report).toMatchObject({ candidates: 4, thin: 0, repainted: 4 });
     expect(report!.capCounts.reduce((a, b) => a + b, 0)).toBe(4);
     expect(hasPython() ? check3mf(bytes) : 'OK').toMatch(/OK/);
   });
 
   it('leaves faces steeper than 30 deg alone (tilted 35 deg: no top)', async () => {
-    setTopRecipe(true);
     const c = Math.cos((35 * Math.PI) / 180),
       s = Math.sin((35 * Math.PI) / 180);
     await run(
       await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
       undefined,
     );
-    setTopRecipe(false);
     expect(report).toMatchObject({ candidates: 0, repainted: 0 });
-    setTopRecipe(true);
     const c2 = Math.cos((25 * Math.PI) / 180),
       s2 = Math.sin((25 * Math.PI) / 180);
     await run(
       await cube(`1 0 0 0 ${c2} ${s2} 0 ${-s2} ${c2} 100 100 20`),
       undefined,
     );
-    setTopRecipe(false);
     expect(report).toMatchObject({ candidates: 2, repainted: 2 });
   });
 });
@@ -305,10 +288,8 @@ describe.skipIf(!hasStudio)('slice of the top-recipe export', () => {
     return extrusion(readFileSync(join(dir, 'plate_1.gcode'), 'utf8'));
   };
   it('the top surface prints in the top recipe, the outer wall in R', async () => {
-    setTopRecipe(true);
     const S = topRecipeFor(R)!.recipe;
     const on = slice(await run(await cube(), undefined));
-    setTopRecipe(false);
     const off = slice(await run(await cube(), false));
     // tools of the physical slots 1, 2, 4 are T0, T1, T3
     const tools = R.slots.map((s) => s - 1);

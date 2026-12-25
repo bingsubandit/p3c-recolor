@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { ColorAssignment, ExportFn } from '../types';
+import type { ColorAssignment, ExportFn, LoadedModel, Recipe } from '../types';
 import {
   configMetadata,
   extruderOf,
@@ -8,12 +8,7 @@ import {
   type RawModel,
 } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
-import {
-  previewHex,
-  recipeKey,
-  topRecipeEnabled,
-  topRecipeFor,
-} from '../optimizer';
+import { previewHex, recipeKey, topRecipeFor } from '../optimizer';
 import { processOf } from '../printEstimate';
 import { paintTopFaces, type TopFaceReport } from './topFaces';
 import { applyOrientation } from './orient';
@@ -347,10 +342,13 @@ export interface ExportContext {
    */
   seeThroughExtruders?: readonly number[];
   /**
-   * Stage 3B: paint the faces flatter than 30 degrees in a dedicated top recipe (`optimizer.topRecipeFor`). Default:
-   * the optimizer's flag (`?toprecipe`, off). Not for textured models.
+   * Paint the faces that take the top recipe (topFaceRule.ts) in it (`optimizer.topRecipeFor`; `ensureTopRecipes`
+   * first). The app's export of a model turns it on; calibration and test prints print exactly the recipes they are
+   * given, so it is off unless asked for. Not for textured models.
    */
   topRecipe?: boolean;
+  /** fill `TopFaceReport.capCounts` (slow on large models) */
+  topCapCounts?: boolean;
   /** Called with what the top-recipe export did (faces painted, thin roofs kept, recipes that did not fit the slot budget). */
   onTopReport?: (r: TopExportReport) => void;
 }
@@ -370,6 +368,7 @@ export interface TopExportReport extends TopFaceReport {
 export function planTopSlots(
   plan: SlotPlan,
   assignments: readonly ColorAssignment[],
+  seeThrough: ReadonlySet<number> = new Set(),
 ): { plan: SlotPlan; topOf: Map<number, number>; overBudget: number } {
   const mixed = [...plan.mixed];
   const slotOfKey = new Map<string, number>();
@@ -379,7 +378,13 @@ export function planTopSlots(
   const wall = new Map<number, ColorAssignment>();
   for (const a of assignments) {
     const slot = plan.map.get(a.sourceExtruder);
-    if (slot !== undefined && !wall.has(slot)) wall.set(slot, a);
+    // a see-through part keeps its recipe: a top mix chosen by colour would cover what shows through it
+    if (
+      slot !== undefined &&
+      !wall.has(slot) &&
+      !seeThrough.has(a.sourceExtruder)
+    )
+      wall.set(slot, a);
   }
   const wanted = [...wall]
     .map(([slot, a]) => ({ slot, a, c: topRecipeFor(a.recipe) }))
@@ -418,6 +423,44 @@ export function planTopSlots(
     topOf,
     overBudget,
   };
+}
+
+/**
+ * The top recipes of a model export, for the preview and the print estimate: `tops` maps a source extruder to its S
+ * where faces are repainted; `keepR` lists the extruders whose tops stay in the wall recipe (textured model,
+ * see-through, no slot left within Studio's limits). The same plan as `exportP3C` with `topRecipe`.
+ */
+export function topRecipesOf(
+  model: Pick<LoadedModel, 'raw' | 'usedExtruders'>,
+  assignments: readonly ColorAssignment[],
+  seeThroughExtruders: Iterable<number> = [],
+  printer: PrinterProfile = getActivePrinter(),
+): { tops: Record<number, Recipe>; keepR: Set<number> } {
+  const tops: Record<number, Recipe> = {};
+  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured')
+    return {
+      tops,
+      keepR: new Set(assignments.map((a) => a.sourceExtruder)),
+    };
+  const seeThrough = new Set(seeThroughExtruders);
+  const base = planSlots(
+    [...assignments],
+    printer.physicalSlots,
+    model.usedExtruders,
+  );
+  const { plan, topOf } = planTopSlots(base, assignments, seeThrough);
+  const keepR = new Set(seeThrough);
+  for (const a of assignments) {
+    const slot = base.map.get(a.sourceExtruder);
+    const to = slot === undefined ? undefined : topOf.get(slot);
+    const s = topRecipeFor(a.recipe)?.recipe;
+    if (!s || seeThrough.has(a.sourceExtruder)) continue;
+    if (to !== undefined)
+      tops[a.sourceExtruder] =
+        to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
+    else if (recipeKey(s) !== recipeKey(a.recipe)) keepR.add(a.sourceExtruder);
+  }
+  return { tops, keepR };
 }
 
 /**
@@ -610,8 +653,10 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     model.usedExtruders,
   );
   const textured = (model.raw as { kind?: string }).kind === 'textured';
-  const topOn = !textured && (ctx?.topRecipe ?? topRecipeEnabled());
-  const tops = topOn ? planTopSlots(basePlan, assignments) : undefined;
+  const topOn = !textured && ctx?.topRecipe === true;
+  const tops = topOn
+    ? planTopSlots(basePlan, assignments, new Set(ctx?.seeThroughExtruders))
+    : undefined;
   const plan = tops?.plan ?? basePlan;
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
@@ -784,6 +829,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
             projSettings,
             (model.raw as { settings?: Record<string, string> }).settings,
           ),
+          ctx?.topCapCounts,
         )
       : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
     ctx?.onTopReport?.({
