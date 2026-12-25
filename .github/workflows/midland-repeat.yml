@@ -16,9 +16,9 @@ jobs:
         browser: [chromium, webkit]
         include:
           - side: branch
-            ref: 2d241380a2ade4a081f8bf3d8e720d0ec81e57c8
+            ref: b4ae3e2d710548803ac0e7fadda5d708575fe57f
           - side: main
-            ref: 467345434f626f8b0e0219e821f8618d659e33e1
+            ref: 50fa8eecd9c2badfc0fad362623ed2eb01ad2b02
     defaults:
       run:
         working-directory: app
