@@ -12,15 +12,31 @@ import { filamentRows, type FilamentRow } from '../lib/printSummary';
 import type { Settings } from '../lib/printers';
 import type { LoadedModel, Recipe } from '../lib/types';
 
+export interface PrintEstimateInput {
+  /** the model as it lies on the bed; null with none open */
+  model: LoadedModel | null;
+  /** the palette's recipes belong to another table: nothing is estimated */
+  stale: boolean;
+  /** the printer template's project settings */
+  templateSettings: Settings;
+  recipes: Record<number, Recipe>;
+  /** `topRecipesOf(...).tops` */
+  topRecipes: Record<number, Recipe>;
+  filaments: Parameters<typeof filamentRows>[1];
+}
+
 /**
- * The process of the open model and the export's decision per triangle on it (lib/topFaceRule.ts), which the preview,
- * the estimate and the choice of the mixes read; the decision is undefined with no model.
+ * The print estimate of the open model: the slicing of the mesh (slow) does not depend on the mixes, so it is
+ * kept per model and process; the estimate itself follows every recipe change.
  */
-export function useTopMask(
-  model: LoadedModel | null,
-  templateSettings: Settings,
-  recipes: Record<number, Recipe>,
-): { proc: Process; topMask: Uint8Array | undefined } {
+export function usePrintEstimate(i: PrintEstimateInput): {
+  proc: Process;
+  estimate: PrintEstimate | null;
+  rows: FilamentRow[];
+  /** the export's decision per triangle (lib/topFaceRule.ts); undefined with no model */
+  topMask: Uint8Array | undefined;
+} {
+  const { model, stale, templateSettings, recipes, topRecipes, filaments } = i;
   const objectSettings = (
     model?.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
@@ -49,43 +65,6 @@ export function useTopMask(
         : undefined,
     [model, decision, repeatMixes],
   );
-  return { proc, topMask };
-}
-
-export interface PrintEstimateInput {
-  /** the model as it lies on the bed; null with none open */
-  model: LoadedModel | null;
-  /** the palette's recipes belong to another table: nothing is estimated */
-  stale: boolean;
-  /** `useTopMask` of the model */
-  proc: Process;
-  topMask: Uint8Array | undefined;
-  recipes: Record<number, Recipe>;
-  /** `topRecipesOf(...).tops` */
-  topRecipes: Record<number, Recipe>;
-  /** `topRecipesOf(...).mids` */
-  midRecipes: Record<number, Recipe>;
-  filaments: Parameters<typeof filamentRows>[1];
-}
-
-/**
- * The print estimate of the open model: the slicing of the mesh (slow) does not depend on the mixes, so it is
- * kept per model and process; the estimate itself follows every recipe change.
- */
-export function usePrintEstimate(i: PrintEstimateInput): {
-  estimate: PrintEstimate | null;
-  rows: FilamentRow[];
-} {
-  const {
-    model,
-    stale,
-    proc,
-    topMask,
-    recipes,
-    topRecipes,
-    midRecipes,
-    filaments,
-  } = i;
   const geometry = useMemo(
     () =>
       model && !stale
@@ -106,16 +85,15 @@ export function usePrintEstimate(i: PrintEstimateInput): {
         ? estimateFromGeometry(geometry, {
             recipes,
             topRecipes,
-            midRecipes,
             groupKinds,
             process: proc,
           })
         : null,
-    [geometry, stale, recipes, topRecipes, midRecipes, groupKinds, proc],
+    [geometry, stale, recipes, topRecipes, groupKinds, proc],
   );
   const rows = useMemo(
     () => (estimate ? filamentRows(estimate, filaments) : []),
     [estimate, filaments],
   );
-  return { estimate, rows };
+  return { proc, estimate, rows, topMask };
 }

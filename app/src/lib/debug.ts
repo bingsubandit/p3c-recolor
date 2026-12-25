@@ -9,7 +9,7 @@ export const isDev = (): boolean =>
   new URLSearchParams(location.search).has('dev');
 
 /**
- * `?calphotons=N` in the URL runs the calibration fit, the rebake and the sloped faces' colours with N photons instead of the accuracy
+ * `?calphotons=N` in the URL runs the calibration fit and rebake with N photons instead of the accuracy
  * defaults (for the end-to-end test of the code path; the result is noisy, never use it for a real fit).
  */
 export const calPhotonsOverride = (): number | undefined => {

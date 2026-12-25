@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { hexToLin } from '../lib/color';
 import {
-  predictedLinMid,
   predictedLinRegular,
   predictedLinTop,
   predictedLinUnder,
   toDisplayLin,
 } from '../lib/optimizer';
-import { TOP_MID, TOP_PAINT } from '../lib/topFaceRule';
+import { TOP_PAINT } from '../lib/topFaceRule';
 import {
   previewOptics,
   transmissiveParams,
@@ -88,9 +87,6 @@ interface Props {
   tops?: Record<number, Recipe>;
   /** extruders whose tops the export keeps in the wall recipe */
   keepR?: ReadonlySet<number>;
-  /** `tops` and `keepR` for the middle mix */
-  mids?: Record<number, Recipe>;
-  keepMidR?: ReadonlySet<number>;
   /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
   light?: { id: LightId; dir?: LightDir };
 }
@@ -175,8 +171,6 @@ export function Viewer({
   topMask,
   tops,
   keepR,
-  mids,
-  keepMidR,
 }: Props) {
   const lightRef = useRef(light);
   lightRef.current = light;
@@ -834,10 +828,9 @@ export function Viewer({
   // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
   const mixLuts = useMemo(() => {
     const lut = new Map<number, Float32Array>();
-    const lutMid = new Map<number, Float32Array>();
     const lutRegular = new Map<number, Float32Array>();
     const lutUnder = new Map<number, Float32Array>();
-    if (mode !== 'predicted') return { lut, lutMid, lutRegular, lutUnder };
+    if (mode !== 'predicted') return { lut, lutRegular, lutUnder };
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
     const fallback = model.usedExtruders[0] ?? 1;
     for (const e of new Set([...model.usedExtruders, fallback])) {
@@ -847,10 +840,6 @@ export function Viewer({
       for (let k = 0; k < LUT_STEPS; k++)
         t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
       lut.set(e, t);
-      const m = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        m.set(toDisplayLin(predictedLinMid(a.recipe, k)), k * 3);
-      lutMid.set(e, m);
       const u = new Float32Array(LUT_STEPS * 3);
       for (let k = 0; k < LUT_STEPS; k++)
         u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
@@ -862,8 +851,8 @@ export function Viewer({
         lutRegular.set(e, r);
       }
     }
-    return { lut, lutMid, lutRegular, lutUnder };
-  }, [model, mode, assignments, tops, mids]);
+    return { lut, lutRegular, lutUnder };
+  }, [model, mode, assignments, tops]);
 
   useEffect(() => {
     const ca = colorAttr.current;
@@ -872,7 +861,6 @@ export function Viewer({
     const states = model.states;
     const fallback = model.usedExtruders[0] ?? 1;
     const lut = new Map<number, Float32Array>(mixLuts.lut);
-    const lutMid = new Map<number, Float32Array>(mixLuts.lutMid);
     const lutRegular = new Map<number, Float32Array>(mixLuts.lutRegular);
     const lutUnder = new Map<number, Float32Array>(mixLuts.lutUnder);
     const rgbOf = new Map<number, [number, number, number]>();
@@ -883,7 +871,6 @@ export function Viewer({
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++) t.set(flat, k * 3);
         lut.set(e, t);
-        lutMid.set(e, t);
         lutRegular.set(e, t);
         lutUnder.set(e, t);
       }
@@ -891,14 +878,11 @@ export function Viewer({
     const dim = highlight && highlight.length ? new Set(highlight) : null;
     for (let i = 0; i < states.length; i++) {
       const e = states[i] || fallback;
-      // a downward face, a thin roof or a colour without a mix of its band shows the wall recipe
-      const own =
-        topMask?.[i] === TOP_PAINT && !keepR?.has(e)
-          ? lut
-          : topMask?.[i] === TOP_MID && !keepMidR?.has(e)
-            ? lutMid
-            : lutRegular;
-      const t = own.get(e) ?? lut.get(e);
+      // a downward face, a thin roof or a colour without a top recipe shows the wall recipe
+      const t =
+        topMask?.[i] !== TOP_PAINT || keepR?.has(e)
+          ? (lutRegular.get(e) ?? lut.get(e))
+          : lut.get(e);
       const o = i * 9;
       if (mode === 'predicted' && t) {
         // per corner: the LUT is sampled at the smoothed normal's angle, interpolating between steps

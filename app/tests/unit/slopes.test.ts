@@ -1,5 +1,5 @@
 // Sloped faces (plan 3B.3): the preview is linear in the true angle between the flat face, the engine's staircase at
-// 30 and 60 degrees and the wall column; the paint takes S under 22.5 degrees, M up to 67.5 and R from there.
+// 30 and 60 degrees and the wall column; the paint takes S under 45 degrees.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
@@ -14,9 +14,6 @@ import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   defaultTable,
-  installedMidColumn,
-  midRecipeFor,
-  setMidColumn,
   predictedLin,
   predictedLinRegular,
   predictedLinUnder,
@@ -30,15 +27,10 @@ import { load } from '../../src/lib/threemf/load';
 import { flatTopModel } from '../../src/lib/topColumnBake';
 import {
   asExported,
-  TOP_MID,
   TOP_PAINT,
   topFaceDecision,
 } from '../../src/lib/topFaceRule';
-import {
-  ensureSlopes,
-  ensureTopRecipes,
-  shippedTopColumn,
-} from '../../src/lib/topRecipe';
+import { ensureSlopes, shippedTopColumn } from '../../src/lib/topRecipe';
 import type { Recipe } from '../../src/lib/types';
 import { fixtureBytes } from '../helpers';
 
@@ -74,15 +66,13 @@ const MIXES: [string, Recipe, number][] = [
 ];
 
 let off: () => void;
-beforeAll(async () => {
+beforeAll(() => {
   off = installFlatTop();
   setTopColumn(shippedTopColumn());
-  await ensureTopRecipes([]);
 });
 afterAll(() => {
   off();
   setTopColumn(null);
-  setMidColumn(null);
   resetTable();
 });
 
@@ -153,55 +143,20 @@ describe('preview of a sloped face', () => {
     }
   }, 120_000);
 
-  it('M is the allowed mix nearest at 45 degrees to the wall of R', () => {
-    expect(installedMidColumn()!.size).toBe(defaultTable.recipes.length);
-    for (const [name, r] of MIXES) {
-      const m = midRecipeFor(r)!;
-      const allowed = new Set([...r.slots, 5]);
-      expect(
-        m.recipe.slots.every((s) => allowed.has(s)),
-        name,
-      ).toBe(true);
-      expect(m.de, name).toBeLessThanOrEqual(m.deR);
-      // the value it was chosen by is the preview's own at 45 degrees
-      expect(
-        dE(predictedLinRegular(m.recipe, 45), wallOf(r)),
-        name,
-      ).toBeCloseTo(m.de, 9);
-      for (const t of defaultTable.recipes) {
-        if (!t.c.every((s) => allowed.has(s))) continue;
-        const c = { slots: t.c, ratios: t.r };
-        if (Math.min(...t.r) < Math.min(...m.recipe.ratios, 0.15)) continue;
-        expect(dE(predictedLinRegular(c, 45), wallOf(r))).toBeGreaterThan(
-          m.de - 1e-9,
-        );
-      }
-    }
-  });
-
-  it('shows S under 22.5 degrees, M up to 67.5, R from there and always R from below', () => {
+  it('shows S under 45 degrees and R from 45, and always R from below', () => {
     const r = MIXES[0][1];
     const s = topRecipeFor(r)!.recipe;
-    const m = midRecipeFor(r)!.recipe;
     expect(recipeKey(s)).not.toBe(recipeKey(r));
-    expect(recipeKey(m)).not.toBe(recipeKey(r));
-    for (const a of [0, 10, 22.3])
+    for (const a of [0, 30, 44]) {
       expect(predictedLin(r, a)).toEqual(predictedLinRegular(s, a));
-    for (const a of [22.5, 45, 67.3])
-      expect(predictedLin(r, a)).toEqual(predictedLinRegular(m, a));
-    for (const a of [67.5, 75, 90])
-      expect(predictedLin(r, a)).toEqual(predictedLinRegular(r, a));
-    for (const a of [0, 30, 60]) {
       expect(predictedLinUnder(r, a)).not.toEqual(predictedLinUnder(s, a));
-      expect(predictedLinUnder(r, a)).not.toEqual(predictedLinUnder(m, a));
     }
+    for (const a of [45, 60, 90])
+      expect(predictedLin(r, a)).toEqual(predictedLinRegular(r, a));
     const before = [0, 30, 60].map((a) => predictedLinUnder(r, a));
     setTopColumn(null);
-    setMidColumn(null);
     expect([0, 30, 60].map((a) => predictedLinUnder(r, a))).toEqual(before);
-    expect(predictedLin(r, 45)).toEqual(predictedLinRegular(r, 45));
     setTopColumn(shippedTopColumn());
-    return ensureTopRecipes([]);
   });
 
   it('a set without a shipped column computes its own values, straight to the wall until then', async () => {
@@ -235,7 +190,6 @@ describe('preview of a sloped face', () => {
     } finally {
       resetTable();
       setTopColumn(shippedTopColumn());
-      await ensureTopRecipes([]);
     }
   }, 120_000);
 });
@@ -274,26 +228,22 @@ async function both(...degs: number[]) {
     topRecipe: true,
     onTopReport: (r) => (rep = r),
   });
-  const painted = mask.filter((v) => v === TOP_PAINT || v === TOP_MID);
-  return { m, mask, rep: rep!, painted };
+  return { m, mask, rep: rep!, painted: mask.filter((v) => v === TOP_PAINT) };
 }
 
 describe('painted faces: the preview decides as the export', () => {
-  it('a cube tipped to either side of 22.5 and 67.5 degrees', async () => {
-    // tipped by t, the old top is at t and one old side at 90 - t: faces painted in [S, M]
-    for (const [deg, top, mid] of [
-      [0, 1, 0],
-      [22, 1, 0],
-      [22.5, 0, 1],
-      [23, 0, 2],
-      [45, 0, 2],
-      [67, 0, 2],
-      [67.5, 0, 1],
-      [68, 1, 0],
+  it('a cube tipped 30, 44, 45 and 60 degrees', async () => {
+    // tipped by t, the old top is at t and one old side at 90 - t
+    for (const [deg, faces] of [
+      [0, 1],
+      [30, 1],
+      [44, 1],
+      [45, 0],
+      [46, 1],
+      [60, 1],
     ] as const) {
-      const { rep, mask, painted } = await both(deg);
-      const n = (v: number) => mask.filter((x) => x === v).length;
-      expect([n(TOP_PAINT), n(TOP_MID)], `${deg}`).toEqual([2 * top, 2 * mid]);
+      const { rep, painted } = await both(deg);
+      expect(painted.length, `${deg}`).toBe(2 * faces);
       expect(rep.repainted, `${deg}`).toBe(painted.length);
     }
   });
@@ -318,7 +268,7 @@ describe('painted faces: the preview decides as the export', () => {
   it('a mesh placed twice the same way is painted in both places', async () => {
     const { m, painted, rep } = await both(30, 30);
     expect(m.repeats![0].turned).toBe(false);
-    expect(painted).toHaveLength(8);
-    expect(rep.repainted).toBe(8);
+    expect(painted).toHaveLength(4);
+    expect(rep.repainted).toBe(4);
   });
 });

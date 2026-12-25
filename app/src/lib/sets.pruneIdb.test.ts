@@ -58,20 +58,6 @@ describe('pruning the tables in IndexedDB', () => {
     expect([...kv.keys()]).toEqual([slot('kept')]);
   });
 
-  it('drops the computed slope colours of a deleted set with it', async () => {
-    withLocks(fakeLocks(0));
-    const cache = (id: string) => KEYS.slopeColumnsPrefix + slot(id);
-    kv.set(cache('kept'), {});
-    kv.set(cache('gone'), {});
-    kv.set(KEYS.slopeColumnsPrefix + KEYS.calibration, {});
-    await start();
-    expect([...kv.keys()]).toEqual([
-      slot('kept'),
-      cache('kept'),
-      KEYS.slopeColumnsPrefix + KEYS.calibration,
-    ]);
-  });
-
   it('keeps a set the stored user state names, as a loadout or by a calibration', async () => {
     withLocks(fakeLocks(0));
     mem.set(

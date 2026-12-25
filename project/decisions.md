@@ -491,16 +491,6 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 
 Facts: the owner has the 4-spool SUNLU bundle (Clear, Red, Orange, Blue) by her spool list and `filament-provenance.json`, and describes them as see-through like colored glass. Assumption: the OpenPrintTag "SUNLU PLA Transparent" entries (no TD) match her spools. Registration, rules and changes from the design: `project/research/s3c-prereg-2026-12-24.md`; plates A and B and job 2 are replaced, not deleted.
 
-## Dec 25 2026: a middle mix for slopes (plan 3B.3, lead decision)
-
-Three mixes per colour, designed for 0, 45 and 90 degrees; each upward face takes the nearest one (edges 22.5 and 67.5). M is chosen like S, from the same filaments plus white, as the mix nearest to the wall at 45 degrees. Over Studio's 64 mixed slots M is dropped before S. The thin-roof test judges slopes at the centroid.
-
-The owner asked "why switch instead of interpolate?". The earlier reason, that more mixes mean more tool changes, was wrong: a layer visits each filament once however many mixes share it. Three were chosen because more gain no accuracy at a plausible model error, only smaller steps, and cost time.
-
-Evidence: simulation and development data only; confidence moderate. What would reverse it ([research](research/s3b-bands-2026-12-25.md)): set N shows R's roofs within about 5 dE00 of its walls near the normal; a print of 45 degree slopes in R, M and S, predictions registered first, finds M no nearer than R; or after calibration the errors are above 7 dE00 or their shared part is well under 0.5.
-
-For custom and calibrated sets, no approximation chooses M (lead, same day): a screening shortcut to 20 candidates failed its preset pass rule (p99 loss 0.89 against at most 0.8 dE00 on the calibrated set), so every candidate is searched behind the preview, saved per set and model, and the export waits for it ([research](research/s3b-bands-2026-12-25.md)).
-
 ## Earlier decisions (before Dec 12)
 
 See `project/handoff-2026-12-12.md`, `project/release-plan-v1.md` and `docs/standing-rules.md`.

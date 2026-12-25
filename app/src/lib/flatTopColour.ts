@@ -89,13 +89,10 @@ export function slopeColour(
   side: FlatSide,
   angle: number,
   seed = 7,
-  /** a fixed photon count in place of the planned one (end-to-end runs, `?calphotons`) */
-  fixed?: number,
 ): RGB {
   const geometry = staircaseGeometry(model, recipe, side, angle);
   const run = (photons: number) =>
     predictObs(model, ref(recipe, side), geometry, { photons, seed });
-  if (fixed) return run(fixed).value;
   const pilot = run(PILOT_PHOTONS);
   const n = photonsFor(
     mcSdDE00(pilot.value, pilot.variance!),

@@ -4,11 +4,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   basePredictedLin,
   predictedLin,
-  midRecipeFor,
-  predictedLinMid,
   predictedLinRegular,
   predictedLinTop,
-  setMidColumn,
   recipeKey,
   resetTable,
   setTopColumn,
@@ -88,7 +85,6 @@ const TARGETS: [string, Recipe, Recipe, number, number][] = [
 
 afterEach(() => {
   setTopColumn(null);
-  setMidColumn(null);
   resetTable();
 });
 
@@ -142,18 +138,18 @@ describe('top recipe', () => {
     }
   });
 
-  it('predicts faces under 22.5 deg with S and, without a middle column, leaves the rest alone', () => {
+  it('predicts faces flatter than 45 deg with S and leaves the rest alone', () => {
     const [, r, s] = TARGETS[0];
-    const off = [22.5, 45, 60, 90].map((a) => predictedLin(r, a));
+    const off = [45, 60, 90].map((a) => predictedLin(r, a));
     const offFlat = predictedLin(r, 0);
     setTopColumn(col);
-    expect([22.5, 45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
+    expect([45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
     const on = predictedLin(r, 0);
     expect(on).not.toEqual(offFlat);
     expect(on).toEqual(col.get(recipeKey(s)));
-    expect(predictedLin(r, 22.3)).toEqual(predictedLinTop(r, 22.3));
-    expect(predictedLin(r, 22.3)).not.toEqual(predictedLinRegular(r, 22.3));
-    expect(predictedLin(r, 22.5)).toEqual(predictedLinRegular(r, 22.5));
+    expect(predictedLin(r, 44.8)).toEqual(predictedLinTop(r, 44.8));
+    expect(predictedLin(r, 44.8)).not.toEqual(predictedLinRegular(r, 44.8));
+    expect(predictedLin(r, 45)).toEqual(predictedLinRegular(r, 45));
     expect(basePredictedLin(r, 10)).toEqual(predictedLin(r, 10));
   });
 
@@ -161,9 +157,5 @@ describe('top recipe', () => {
     await ensureTopRecipes([TARGETS[0][1]]);
     expect(topColumnReady()).toBe(true);
     expect(topRecipeFor(TARGETS[0][1])).toBeDefined();
-    expect(midRecipeFor(TARGETS[0][1])).toBeDefined();
-    const r = TARGETS[0][1];
-    expect(predictedLin(r, 45)).toEqual(predictedLinMid(r, 45));
-    expect(predictedLin(r, 67.5)).toEqual(predictedLinRegular(r, 67.5));
   });
 });

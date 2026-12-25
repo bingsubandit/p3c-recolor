@@ -10,17 +10,12 @@ import {
 } from '../../src/lib/optimizer';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
 import {
-  BAND_EDGES_DEG,
-  BAND_MID,
-  BAND_TOP,
-  BAND_WALL,
-  bandOf,
   midplanesBetween,
-  TOP_MID,
   TOP_NONE,
   TOP_PAINT,
   TOP_THIN,
   topFaceDecision,
+  takesTopRecipe,
 } from '../../src/lib/topFaceRule';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
@@ -113,99 +108,46 @@ describe('preview colour of a face the export keeps in the regular recipe', () =
   });
 });
 
-/** One triangle at `deg` from horizontal in float32, turned about z and moved to the far corner of a bed. */
-function roof(deg: number, size: number, turn: number): Float32Array {
-  const c = Math.cos((turn * Math.PI) / 180);
-  const s = Math.sin((turn * Math.PI) / 180);
-  const rise = size * Math.tan((deg * Math.PI) / 180);
-  const soup = new Float32Array(
-    [
-      [0, 0, 0],
-      [size, 0, rise],
-      [size, size, rise],
-    ].flatMap(([x, y, z]) => [
-      x * c - y * s + 250,
-      x * s + y * c + 250,
-      z + 100,
-    ]),
-  );
-  // counter-clockwise from above
-  const up =
-    (soup[3] - soup[0]) * (soup[7] - soup[1]) -
-    (soup[4] - soup[1]) * (soup[6] - soup[0]);
-  expect(up).not.toBe(0);
-  if (up < 0) {
-    const b = soup.slice(3, 6);
-    soup.copyWithin(3, 6, 9);
-    soup.set(b, 6);
-  }
-  return soup;
-}
-
 describe('the angle rule', () => {
-  it('takes the mix of the nearest design angle, an edge the one above', () => {
-    expect(BAND_EDGES_DEG).toEqual([22.5, 67.5]);
-    for (const [deg, band] of [
-      [0, BAND_TOP],
-      [22.3, BAND_TOP],
-      [22.45, BAND_MID],
-      [22.5, BAND_MID],
-      [45, BAND_MID],
-      [67.3, BAND_MID],
-      [67.45, BAND_WALL],
-      [67.5, BAND_WALL],
-      [90, BAND_WALL],
-    ])
-      expect(bandOf(deg), `${deg}`).toBe(band);
+  it('faces under 45 degrees take the top recipe, 45 and steeper do not', () => {
+    expect(takesTopRecipe(0)).toBe(true);
+    expect(takesTopRecipe(30)).toBe(true);
+    expect(takesTopRecipe(44.8)).toBe(true);
+    expect(takesTopRecipe(45 - 0.05)).toBe(false);
+    expect(takesTopRecipe(45)).toBe(false);
+    expect(takesTopRecipe(90)).toBe(false);
   });
 
-  it('a float32 roof on an edge (or at 45 degrees) never splits, at any size, turn or place', () => {
-    for (const [deg, want] of [
-      [22.5, TOP_MID],
-      [45, TOP_MID],
-      [67.5, TOP_NONE],
-    ])
-      for (const size of [0.2, 1, 37])
-        for (let turn = 0; turn < 360; turn += 7)
-          expect(
-            topFaceDecision(roof(deg, size, turn), PROC)[0],
-            `${deg} ${size} ${turn}`,
-          ).toBe(want);
-  });
-});
-
-/** A 10 x 10 slope at `deg` with its low edge on a flat floor, as two soups' worth of triangles. */
-function slopeOnFloor(deg: number, floorZ = 0): number[] {
-  const h = 10 * Math.tan((deg * Math.PI) / 180);
-  return [
-    // the slope, counter-clockwise from above
-    ...[0, 0, floorZ, 10, 0, floorZ + h, 10, 10, floorZ + h],
-    // the floor under it, facing down
-    ...[0, 0, 0, 10, 10, 0, 10, 0, 0],
-  ];
-}
-
-describe('thin roof under a slope', () => {
-  it('a sloped face with its lower corner on a rim is judged at the centroid and painted', () => {
-    expect(topFaceDecision(slopeOnFloor(45), PROC)[0]).toBe(TOP_MID);
-    expect(topFaceDecision(slopeOnFloor(60), PROC)[0]).toBe(TOP_MID);
-  });
-
-  it('a flat-band face on the same rim is still judged at its corners', () => {
-    // 10 degrees: the low corner has 0.3 mm under it (2 layers), the centroid more than the top shell
-    expect(topFaceDecision(slopeOnFloor(10, 0.3), PROC)[0]).toBe(TOP_THIN);
-  });
-
-  it('a slope with too little under its centroid keeps the wall mix', () => {
-    // 30 degrees, 0.3 mm high at the low edge of a floor that slopes up with it: a thin shell everywhere
-    const soup = slopeOnFloor(30);
-    const under = soup.slice(0, 9).map((v, i) => (i % 3 === 2 ? v - 0.6 : v));
-    const thin = [
-      ...soup.slice(0, 9),
-      ...under.slice(0, 3),
-      ...under.slice(6, 9),
-      ...under.slice(3, 6),
-    ];
-    expect(topFaceDecision(thin, PROC)[0]).toBe(TOP_THIN);
+  it('a 45 degree roof in float32 never splits, at any size, turn or place', () => {
+    for (const size of [0.2, 1, 37])
+      for (let turn = 0; turn < 360; turn += 7) {
+        const c = Math.cos((turn * Math.PI) / 180);
+        const s = Math.sin((turn * Math.PI) / 180);
+        // a right triangle on the plane z = x, turned about z and moved to the far corner of a bed
+        const soup = new Float32Array(
+          [
+            [0, 0, 0],
+            [size, 0, size],
+            [size, size, size],
+          ].flatMap(([x, y, z]) => [
+            x * c - y * s + 250,
+            x * s + y * c + 250,
+            z + 100,
+          ]),
+        );
+        // counter-clockwise from above
+        const up =
+          (soup[3] - soup[0]) * (soup[7] - soup[1]) -
+          (soup[4] - soup[1]) * (soup[6] - soup[0]);
+        expect(up).not.toBe(0);
+        if (up < 0) {
+          const b = soup.slice(3, 6);
+          soup.copyWithin(3, 6, 9);
+          soup.set(b, 6);
+        }
+        expect(topFaceDecision(soup, PROC)[0], `${size} ${turn}`).toBe(
+          TOP_NONE,
+        );
+      }
   });
 });

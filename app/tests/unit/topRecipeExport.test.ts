@@ -1,4 +1,4 @@
-// Stage 3B export: upward faces under 22.5 degrees take the top mix, up to 67.5 the middle mix. The app's model export
+// Stage 3B export: the faces flatter than 30 degrees take the top recipe, nothing else changes. The app's model export
 // asks for it (`ctx.topRecipe`); an export that does not (calibration and test prints) is byte-identical without it.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,24 +8,14 @@ import JSZip from 'jszip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assignmentFor,
-  defaultTable,
-  midRecipeFor,
   recipeKey,
   resetTable,
-  setMidColumn,
   setTopColumn,
   topRecipeFor,
 } from '../../src/lib/optimizer';
-import { ensureTopRecipes, shippedTopColumn } from '../../src/lib/topRecipe';
-import {
-  exportP3C,
-  planSlots,
-  planTopSlots,
-  topRecipesOf,
-  type TopExportReport,
-} from '../../src/lib/threemf/export';
+import { shippedTopColumn } from '../../src/lib/topRecipe';
+import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
-import { MAX_STUDIO_MIXED } from '../../src/lib/printers';
 import { decodePaint } from '../../src/lib/threemf/paint';
 import type { Recipe } from '../../src/lib/types';
 import { check3mf, hasPython } from '../check3mf';
@@ -129,13 +119,11 @@ const run = async (
   });
 };
 
-beforeAll(async () => {
+beforeAll(() => {
   setTopColumn(shippedTopColumn());
-  await ensureTopRecipes([]);
 });
 afterAll(() => {
   setTopColumn(null);
-  setMidColumn(null);
   resetTable();
 });
 
@@ -175,10 +163,7 @@ describe('top-recipe export', () => {
       'key="extruder" value="6"',
     );
     const settings = JSON.parse(f['Metadata/project_settings.config']);
-    // R and S as mixed slots; no face of a flat cube takes M, so it gets none
     expect(settings.filament_colour).toHaveLength(7);
-    if (hasPython())
-      expect(check3mf(bytes)).not.toContain('WARNING mixed filament');
     if (hasPython()) expect(check3mf(bytes)).toMatch(/OK/);
   });
 
@@ -243,94 +228,23 @@ describe('top-recipe export', () => {
     expect(hasPython() ? check3mf(bytes) : 'OK').toMatch(/OK/);
   });
 
-  it('tipped 35 deg: both upward faces (35 and 55 deg) take M; tipped 68 deg: only the old side (22 deg) takes S', async () => {
+  it('paints only faces flatter than 45 deg (tilted 45 deg: none; 35 deg: the old top)', async () => {
     const tilted = async (deg: number) => {
       const c = Math.cos((deg * Math.PI) / 180),
         s = Math.sin((deg * Math.PI) / 180);
-      const bytes = await run(
+      return run(
         await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
         undefined,
       );
-      const f = await files(bytes);
-      return { bytes, paint: paints(f['3D/3dmodel.model']).map(stateOf) };
     };
-    const S = topRecipeFor(R)!.recipe;
-    const M = midRecipeFor(R)!.recipe;
-    expect(new Set([R, S, M].map(recipeKey)).size).toBe(3);
-    // mixed slots: R is 6 and the one mix on a face is 7; the unpainted triangles print the part's R
-    const mixes = async (bytes: Uint8Array) =>
-      JSON.parse(
-        (await files(bytes))['Metadata/project_settings.config'],
-      ).filament_colour.length;
-    const at35 = await tilted(35);
-    expect(report).toMatchObject({ candidates: 4, repainted: 4, recipes: 1 });
-    expect(at35.paint.filter((s) => s === 7)).toHaveLength(4);
-    expect(await mixes(at35.bytes)).toBe(7);
-    const at68 = await tilted(68);
+    await tilted(45);
+    expect(report).toMatchObject({ candidates: 0, repainted: 0 });
+    const ps = paints((await files(await tilted(35)))['3D/3dmodel.model']);
     expect(report).toMatchObject({ candidates: 2, repainted: 2 });
-    expect(at68.paint.filter((s) => s === 7)).toHaveLength(2);
-    expect(await mixes(at68.bytes)).toBe(7);
-    for (const b of [at35.bytes, at68.bytes])
-      if (hasPython())
-        expect(check3mf(b)).not.toContain('WARNING mixed filament');
-  });
-
-  it('over the mixed-slot budget M is dropped before S, and the preview shows what is printed', async () => {
-    // 62 other mixes plus R leave one of Studio's 64 mixed slots: S gets it, M does not
-    const others = defaultTable.recipes
-      .map((t) => ({ slots: t.c, ratios: t.r }))
-      .filter(
-        (r) =>
-          r.slots.length > 1 &&
-          ![R, topRecipeFor(R)!.recipe, midRecipeFor(R)!.recipe].some(
-            (x) => recipeKey(x) === recipeKey(r),
-          ),
-      );
-    const assignments = [
-      assignmentFor(1, R),
-      ...others.slice(0, MAX_STUDIO_MIXED - 2).map((r, i) => ({
-        ...assignmentFor(1, R),
-        sourceExtruder: i + 2,
-        recipe: r,
-      })),
-    ];
-    const model = {
-      raw: {},
-      usedExtruders: assignments.map((a) => a.sourceExtruder),
-    };
-    const base = planSlots(assignments, 5, model.usedExtruders);
-    const { plan, topOf, midOf, overBudget } = planTopSlots(base, [
-      assignments[0],
+    // the old top (triangles 2, 3) is at 35 deg, the old side at 55 deg keeps R
+    expect(ps.map((p, i) => (p ? i : -1)).filter((i) => i >= 0)).toEqual([
+      2, 3,
     ]);
-    expect(plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
-    expect(topOf.size).toBe(1);
-    expect(midOf.size).toBe(0);
-    expect(overBudget).toBe(1);
-    const shown = topRecipesOf(model, assignments);
-    expect(shown.mids[1]).toBeUndefined();
-    expect(shown.keepMidR.has(1)).toBe(true);
-    // the file itself: a cube tipped 35 degrees (both upward faces M) with 63 other mixes plus R leaves no slot
-    const c = Math.cos((35 * Math.PI) / 180),
-      s = Math.sin((35 * Math.PI) / 180);
-    const tipped = await load(
-      await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
-    );
-    const full = [
-      ...assignments,
-      {
-        ...assignmentFor(1, R),
-        sourceExtruder: MAX_STUDIO_MIXED,
-        recipe: others[MAX_STUDIO_MIXED - 2],
-      },
-    ];
-    let rep: TopExportReport | undefined;
-    const bytes = await exportP3C(
-      { ...tipped, usedExtruders: full.map((a) => a.sourceExtruder) },
-      full,
-      { topRecipe: true, onTopReport: (r) => (rep = r) },
-    );
-    expect(rep).toMatchObject({ recipes: 0, repainted: 0, overBudget: 1 });
-    if (hasPython()) expect(check3mf(bytes)).toMatch(/OK/);
   });
 });
 

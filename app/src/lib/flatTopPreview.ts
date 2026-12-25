@@ -5,12 +5,11 @@ import under from '../assets/generic_under_lin.json';
 import * as Cal from './calibration/store';
 import type { RGB } from './color';
 import type { Recipe } from './types';
-import { flatTopColour, SLOPE_ANGLES } from './flatTopColour';
+import { flatTopColour } from './flatTopColour';
 import { bakeModelV2 } from './lightmodel/bakeCoreV2';
 import type { ModelV2 } from './lightmodel/v2/types';
 import {
   isDefaultTable,
-  MID_ANGLE_DEG,
   recipeKey,
   defaultTable,
   setFlatTopSource,
@@ -121,31 +120,6 @@ function shippedSlopes(): Map<string, SlopePair> {
   });
   return out;
 }
-
-/**
- * The value at the middle design angle between the two slope values, as the preview interpolates it
- * (optimizer.slopeLin).
- */
-const midOf = ([p, q]: SlopePair): RGB => {
-  const t =
-    (MID_ANGLE_DEG - SLOPE_ANGLES[0]) / (SLOPE_ANGLES[1] - SLOPE_ANGLES[0]);
-  return [0, 1, 2].map((c) => p[c] * (1 - t) + q[c] * t) as RGB;
-};
-
-/** The middle column (`optimizer.setMidColumn`) of the face-up values among `pairs`, keyed by `slopeKey`. */
-export function midColumnOf(
-  pairs: ReadonlyMap<string, SlopePair>,
-): Map<string, RGB> {
-  const prefix = 'top:' satisfies `${FlatSide}:`;
-  const out = new Map<string, RGB>();
-  for (const [k, v] of pairs)
-    if (k.startsWith(prefix)) out.set(k.slice(prefix.length), midOf(v));
-  return out;
-}
-
-/** The middle column of the shipped table, from its pre-baked slope values. */
-export const shippedMidColumn = (): Map<string, RGB> =>
-  midColumnOf((shipped ??= shippedSlopes()));
 
 export const previewSlopes: SlopeSource = (recipe, side) => {
   if (isDefaultTable()) {
