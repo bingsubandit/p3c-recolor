@@ -93,10 +93,14 @@ import {
   uncalibratedIn,
   uncalibratedNames,
 } from './lib/filamentStatus';
-import { usePrintEstimate } from './hooks/usePrintEstimate';
+import { usePrintEstimate, useTopMask } from './hooks/usePrintEstimate';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
-import { ensureSlopes, ensureTopRecipes } from './lib/topRecipe';
+import {
+  ensureSlopes,
+  ensureTopRecipes,
+  topRecipesReady,
+} from './lib/topRecipe';
 import { topRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
@@ -1717,26 +1721,28 @@ export default function App({
       void ensureTopRecipes(used).then(() => ensureSlopes(used));
     }
   }, [pal.recipes, stale, tableEpoch, calActive]);
+  const { proc, topMask } = useTopMask(
+    model,
+    printProcess.settings,
+    pal.recipes,
+  );
   const { tops, keepR, mids, keepMidR } = useMemo(
     () =>
       model
-        ? topRecipesOf(model, assignments, seeExtruders)
+        ? topRecipesOf(model, assignments, seeExtruders, printer, topMask)
         : {
             tops: {},
             keepR: new Set<number>(),
             mids: {},
             keepMidR: new Set<number>(),
           },
-    [model, assignments, seeExtruders, topEpoch, tableEpoch, printer],
+    [model, assignments, seeExtruders, topEpoch, tableEpoch, printer, topMask],
   );
-  const {
-    estimate,
-    rows: useRows,
-    topMask,
-  } = usePrintEstimate({
+  const { estimate, rows: useRows } = usePrintEstimate({
     model,
     stale,
-    templateSettings: printProcess.settings,
+    proc,
+    topMask,
     recipes: pal.recipes,
     topRecipes: tops,
     midRecipes: mids,
@@ -1760,7 +1766,9 @@ export default function App({
   const canExport = !!model && setupProblems.length === 0 && !stale;
   // Export needs the finished colour estimate: wait for it, solve the unlocked colours again with it, then open the
   // checklist. When the estimate failed, the export goes on with the simplified preview and says so.
-  const [exportWaiting, setExportWaiting] = useState(false);
+  const [exportWaiting, setExportWaiting] = useState<
+    'estimate' | 'slopes' | null
+  >(null);
   const exportAbort = useRef<AbortController | null>(null);
   const cancelExportWait = () => exportAbort.current?.abort();
   const requestExport = async () => {
@@ -1768,7 +1776,7 @@ export default function App({
     if (Sets.getEstimateState() === 'provisional') {
       const ac = new AbortController();
       exportAbort.current = ac;
-      setExportWaiting(true);
+      setExportWaiting('estimate');
       let st: Awaited<ReturnType<typeof Sets.finishEstimate>>;
       try {
         st = await Sets.finishEstimate(ac.signal);
@@ -1777,7 +1785,7 @@ export default function App({
         return; // cancelled: the estimate carries on in the background
       } finally {
         if (exportAbort.current === ac) exportAbort.current = null;
-        setExportWaiting(false);
+        setExportWaiting(null);
       }
       lastRebake.current = Sets.getRebakeDone();
       // what this export is made with: what the next solve gives, recorded before it is applied
@@ -1789,6 +1797,24 @@ export default function App({
           : null,
         { sticky: true },
       );
+    }
+    // the sloped faces' colours of a new table: wait for them here, with their progress
+    const used = Object.values(assigned ?? pal.recipes).filter((r) =>
+      hasRecipe(r),
+    );
+    if (!topRecipesReady(used)) {
+      const ac = new AbortController();
+      exportAbort.current = ac;
+      setExportWaiting('slopes');
+      await Promise.race([
+        ensureTopRecipes(used),
+        new Promise<void>((done) =>
+          ac.signal.addEventListener('abort', () => done()),
+        ),
+      ]);
+      if (exportAbort.current === ac) exportAbort.current = null;
+      setExportWaiting(null);
+      if (ac.signal.aborted) return; // cancelled: the bake carries on in the background
     }
     setExported({
       hash: recipesHash(assigned ?? pal.recipes),
@@ -2478,7 +2504,11 @@ export default function App({
             />
           )}
           {exportWaiting && (
-            <ExportWait name={name} onCancel={cancelExportWait} />
+            <ExportWait
+              name={name}
+              stage={exportWaiting}
+              onCancel={cancelExportWait}
+            />
           )}
           <FilePicker
             ref={fileInput}

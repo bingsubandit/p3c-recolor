@@ -55,15 +55,18 @@ interface Placement {
   ext: number;
 }
 
+/** The slots the painted faces of a band hold before the repaint. */
+export type BandSlots = { top: Set<number>; mid: Set<number> };
+
 /**
  * Rewrite the model files of `zip` (paint strings already in the export's slots): every upward triangle of the S or M
- * band gets the slot `slotOf.top` or `slotOf.mid` gives for its current slot (leaf by leaf of a painted tree, the
- * part's extruder for unpainted ones). `proc` gives the layer grid and the penetration depth for the thin-roof
- * fallback.
+ * band gets the slot of its band's map for its current slot (leaf by leaf of a painted tree, the part's extruder for
+ * unpainted ones). `plan` is asked for the maps once, with the slots that are on such faces, so that no slot is made for
+ * a mix no face takes. `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
  */
 export async function paintTopFaces(
   zip: JSZip,
-  slotOf: {
+  plan: (used: BandSlots) => {
     top: ReadonlyMap<number, number>;
     mid: ReadonlyMap<number, number>;
   },
@@ -187,6 +190,24 @@ export async function paintTopFaces(
   const same = (a: Placement, b: Placement) =>
     a.ext === b.ext &&
     a.m.slice(0, 9).every((v, i) => Math.abs(v - b.m[i]) < 1e-9);
+
+  const used: BandSlots = { top: new Set(), mid: new Set() };
+  for (let pi = 0; pi < placed.length; pi++) {
+    const p = placed[pi];
+    const g = groups.get(p.file + '#' + p.objectId)!;
+    if (g[0] !== p || !g.every((q) => same(p, q))) continue;
+    for (let t = 0; t < p.mesh.tris.length / 3; t++) {
+      const dec = decision[offs[pi] + t];
+      if (dec === 0 || dec === TOP_THIN) continue;
+      const ps = p.mesh.paint[t];
+      const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
+      mapPaintStates(tree, (s) => {
+        (dec === TOP_MID ? used.mid : used.top).add(s === 0 ? p.ext : s);
+        return s;
+      });
+    }
+  }
+  const slotOf = plan(used);
 
   const edits = new Map<string, Map<string, Map<number, string>>>();
   for (let pi = 0; pi < placed.length; pi++) {

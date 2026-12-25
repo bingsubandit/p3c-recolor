@@ -10,6 +10,7 @@ import {
   defaultTable,
   installedMidColumn,
   installedTopColumn,
+  MID_SHORTLIST,
   midRecipeFor,
   recipeKey,
   setMidColumn,
@@ -79,9 +80,10 @@ describe('top recipes by table', () => {
     );
     const m = midRecipeFor(R)!;
     expect(m.de).toBeLessThanOrEqual(m.deR);
-    expect(installedMidColumn()!.size).toBeLessThan(
-      defaultTable.recipes.length,
-    );
+    // the screen: the engine ran for the shortlist (and R) only, and M is chosen among those
+    expect(installedMidColumn()!.size).toBeLessThanOrEqual(MID_SHORTLIST + 1);
+    expect(installedMidColumn()!.has(recipeKey(R))).toBe(true);
+    expect(installedMidColumn()!.has(recipeKey(m.recipe))).toBe(true);
     // only the candidates of the recipes asked for are computed
     expect(col.size).toBeLessThan(defaultTable.recipes.length);
     await Cal.applyCalibration(
@@ -97,8 +99,7 @@ describe('top recipes by table', () => {
     await ensureTopRecipes([R]);
     expect(topRecipeFor(R)).toEqual(s);
     expect(midRecipeFor(R)).toEqual(m);
-    // the values at 45 degrees are about 250 Monte Carlo runs, on one thread here
-  }, 900_000);
+  }, 120_000);
 
   it('a table with no model behind it keeps R everywhere and exports', async () => {
     setTable(other());
@@ -125,8 +126,8 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     const settings = JSON.parse(
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
-    // R, S and M as mixed slots
-    expect(settings.filament_colour).toHaveLength(8);
+    // R and S as mixed slots; the flat cube has no face for M
+    expect(settings.filament_colour).toHaveLength(7);
   });
 
   it('keeps R for a see-through part and for a textured model', async () => {

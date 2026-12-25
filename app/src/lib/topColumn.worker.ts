@@ -12,9 +12,15 @@ self.onmessage = (
   }>,
 ) => {
   const { model, recipes, slopes } = e.data;
-  self.postMessage(
-    slopes
-      ? slopes.map((j) => slopePair(model, j))
-      : recipes!.map((r) => flatTopColour(model, r) ?? null),
-  );
+  if (!slopes) {
+    self.postMessage(recipes!.map((r) => flatTopColour(model, r) ?? null));
+    return;
+  }
+  // one message per job (the progress of a long bake), then the values
+  const result = slopes.map((j) => {
+    const pair = slopePair(model, j);
+    self.postMessage({ done: 1 });
+    return pair;
+  });
+  self.postMessage({ result });
 };

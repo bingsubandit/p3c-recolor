@@ -145,6 +145,7 @@ export function setPrintProcess(
   sublayerMixing = sublayer;
   topChoices.clear();
   midChoices.clear();
+  midLists.clear();
   tableEpoch++;
   if (notify) for (const l of tableListeners) l();
 }
@@ -200,6 +201,7 @@ export function setReservedSlots(
   handOnly = new Set(clear);
   topChoices.clear();
   midChoices.clear();
+  midLists.clear();
   tableEpoch++;
 }
 
@@ -357,6 +359,7 @@ export function setTable(t: Table): void {
   buildEntries(t);
   topChoices.clear();
   midChoices.clear();
+  midLists.clear();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
@@ -658,6 +661,8 @@ export function subscribeTop(fn: () => void): () => void {
 export function setTopColumn(col: TopColumn | null): void {
   topColumn = col ? { table, col } : null;
   topChoices.clear();
+  midChoices.clear();
+  midLists.clear();
   topValuesChanged();
 }
 let midColumn: { table: Table; col: TopColumn } | null = null;
@@ -665,18 +670,53 @@ let midColumn: { table: Table; col: TopColumn } | null = null;
 export function setMidColumn(col: TopColumn | null): void {
   midColumn = col ? { table, col } : null;
   midChoices.clear();
+  midLists.clear();
   topValuesChanged();
 }
 /** The middle column installed for the active table. */
 export const installedMidColumn = (): TopColumn | undefined =>
   midColumn && midColumn.table === table ? midColumn.col : undefined;
 
-/** The recipes M of `recipe` is chosen from (R first) that still have no value at 45 degrees. */
+/**
+ * A compute budget, not physics: on a table other than the shipped one, the engine runs at 45 degrees only for this
+ * many candidates per wall recipe (and the wall recipe itself), those whose mean of the flat and wall predictions is
+ * nearest the wall of R. It only bounds the work: M is always chosen on engine values. Chosen on the built-in estimate
+ * and checked on other tables (project/research/s3b-bands-2026-12-25.md, "Screening"). The shipped table's values are
+ * pre-baked, so all its candidates are searched.
+ */
+export const MID_SHORTLIST = 20;
+const midLists = new Map<string, Entry[]>();
+
+/** The candidates M of `e` is chosen from (in candidate order); undefined until their flat-top values are there. */
+function midCandidates(e: Entry): Entry[] | undefined {
+  const all = topCandidates(e);
+  if (table === defaultTable) return all;
+  const hit = midLists.get(e.key);
+  if (hit) return hit;
+  if (topMissing(e.recipe).length) return undefined;
+  const wall = effLab90(e);
+  const ranked = all
+    .flatMap((c) => {
+      const flat = flatTopOf(c);
+      if (!flat) return [];
+      const side = c.lin[c.lin.length - 1];
+      const mean = [0, 1, 2].map((i) => (flat[i] + side[i]) / 2) as RGB;
+      return [{ c, de: deltaE00(wall, linToLab(mean)) }];
+    })
+    .sort((a, b) => a.de - b.de);
+  const best = new Set(ranked.slice(0, MID_SHORTLIST).map((x) => x.c));
+  best.add(e);
+  const list = all.filter((c) => best.has(c));
+  midLists.set(e.key, list);
+  return list;
+}
+
+/** The recipes M of `recipe` is chosen from that still have no value at 45 degrees. */
 export function midMissing(recipe: Recipe): Recipe[] {
   const e = find(recipe);
   if (!e) return [];
   const col = installedMidColumn();
-  return topCandidates(e)
+  return (midCandidates(e) ?? [])
     .filter((c) => !col?.has(c.key))
     .map((c) => c.recipe);
 }
@@ -735,15 +775,16 @@ function choice(
   cache: Map<string, TopChoice>,
   recipe: Recipe,
   valueOf: (c: Entry) => RGB | undefined,
-  complete: (e: Entry) => boolean,
+  candidates: (e: Entry) => Entry[] | undefined,
 ): TopChoice | undefined {
   const e = find(recipe);
   if (!e) return undefined;
   const hit = cache.get(e.key);
   if (hit) return hit;
   const own = valueOf(e);
-  if (!own || !complete(e)) return undefined;
-  const found = nearestToWall(e, own, valueOf);
+  const list = own && candidates(e);
+  if (!list) return undefined;
+  const found = nearestToWall(e, own!, valueOf, list);
   cache.set(e.key, found);
   return found;
 }
@@ -754,11 +795,8 @@ function choice(
  * components, then to the table order.
  */
 export const topRecipeFor = (recipe: Recipe): TopChoice | undefined =>
-  choice(
-    topChoices,
-    recipe,
-    flatTopOf,
-    (e) => topMissing(e.recipe).length === 0,
+  choice(topChoices, recipe, flatTopOf, (e) =>
+    topMissing(e.recipe).length ? undefined : topCandidates(e),
   );
 
 /** The middle mix M of R: `topRecipeFor` at the middle design angle. */
@@ -767,18 +805,19 @@ export const midRecipeFor = (recipe: Recipe): TopChoice | undefined =>
     midChoices,
     recipe,
     (c) => installedMidColumn()?.get(c.key) ?? undefined,
-    (e) => midMissing(e.recipe).length === 0,
+    (e) => (midMissing(e.recipe).length ? undefined : midCandidates(e)),
   );
 
 function nearestToWall(
   e: Entry,
   own: RGB,
   valueOf: (c: Entry) => RGB | undefined,
+  candidates: Entry[],
 ): TopChoice {
   const wall = effLab90(e);
   const deR = deltaE00(wall, linToLab(own));
   let best: { e: Entry; de: number } = { e, de: deR };
-  for (const c of topCandidates(e)) {
+  for (const c of candidates) {
     if (c === e) continue;
     const t = valueOf(c);
     if (!t) continue;

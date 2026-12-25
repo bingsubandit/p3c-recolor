@@ -24,8 +24,10 @@ import {
   installedTopColumn,
   installedMidColumn,
   midMissing,
+  midRecipeFor,
   setMidColumn,
   setTopColumn,
+  subscribeTable,
   table,
   topMissing,
   topRecipeFor,
@@ -88,6 +90,25 @@ async function fillTop(recipes: readonly Recipe[]): Promise<void> {
   setTopColumn(new Map(known));
 }
 
+let progress = 0;
+const progressListeners = new Set<() => void>();
+function setProgress(v: number): void {
+  progress = v;
+  for (const l of progressListeners) l();
+}
+/** The share of the running bake of the middle mix's values that is done (with `useSyncExternalStore`). */
+export const getBakeProgress = (): number => progress;
+export function subscribeBakeProgress(fn: () => void): () => void {
+  progressListeners.add(fn);
+  return () => progressListeners.delete(fn);
+}
+
+/** False while an export of `recipes` would have to wait for `ensureTopRecipes`. */
+export const topRecipesReady = (recipes: readonly Recipe[]): boolean =>
+  isDefaultTable() ||
+  !tableFlatModel() ||
+  recipes.every((r) => midRecipeFor(r) !== undefined);
+
 async function fillMid(recipes: readonly Recipe[]): Promise<void> {
   if (isDefaultTable()) {
     if (!installedMidColumn()) setMidColumn(shippedMidColumn());
@@ -105,10 +126,28 @@ async function fillMid(recipes: readonly Recipe[]): Promise<void> {
   const todo = [...wanted].filter(([k]) => !known.has(k));
   if (todo.length) {
     const t = table;
-    const values = await computePairs(
-      m.model(),
-      todo.map(([, j]) => j),
-    );
+    let done = 0;
+    setProgress(0);
+    // a long bake of a table that another one replaces stops, so that it does not slow the new table's own bake
+    const stop = new AbortController();
+    const unsubscribe = subscribeTable(() => {
+      if (table !== t) stop.abort();
+    });
+    let values: SlopePair[];
+    try {
+      values = await computePairs(
+        m.model(),
+        todo.map(([, j]) => j),
+        () => setProgress(++done / todo.length),
+        stop.signal,
+      );
+    } catch (e) {
+      if (stop.signal.aborted) return;
+      throw e;
+    } finally {
+      unsubscribe();
+      setProgress(0);
+    }
     todo.forEach(([k], i) => known.set(k, values[i]));
     if (table !== t) return;
   }
@@ -134,19 +173,30 @@ export function ensureTopRecipes(recipes: readonly Recipe[]): Promise<void> {
   return queue;
 }
 
+type SlopeMessage = { done: 1 } | { result: SlopePair[] };
+
 async function computePairs(
   model: ModelV2,
   jobs: SlopeJob[],
+  onDone?: () => void,
+  signal?: AbortSignal,
 ): Promise<SlopePair[]> {
   if (typeof Worker === 'undefined')
     return jobs.map((j) => slopePair(model, j));
   const n = Math.min(defaultWorkerCount(), jobs.length);
   const parts = await Promise.all(
     Array.from({ length: n }, (_, k) =>
-      runWorkerOnce<SlopePair[]>(new TopWorker(), {
-        model,
-        slopes: jobs.filter((_, i) => i % n === k),
-      }),
+      runWorkerOnce<SlopePair[], SlopeMessage>(
+        new TopWorker(),
+        { model, slopes: jobs.filter((_, i) => i % n === k) },
+        {
+          signal,
+          onMessage: (m) => {
+            if ('result' in m) return { value: m.result };
+            onDone?.();
+          },
+        },
+      ),
     ),
   );
   return jobs.map((_, i) => parts[i % n][Math.floor(i / n)]);

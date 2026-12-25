@@ -19,6 +19,31 @@ vi.mock('../../src/components/Viewer', () => ({
   Viewer: () => <div data-testid="viewer" />,
 }));
 
+// jsdom has no Worker, so the engine runs for the sloped faces of a custom set's top and middle mixes (about 50 per
+// estimate, 20 s) would hold the test's only thread. They run at the photon budget this test gives the estimate.
+vi.mock('../../src/lib/slopePair', async () => {
+  const { SLOPE_ANGLES, staircaseGeometry } =
+    await import('../../src/lib/flatTopColour');
+  const { predictObs } = await import('../../src/lib/lightmodel/v2/predict');
+  const slopePair: typeof import('../../src/lib/slopePair').slopePair = (
+    model,
+    { recipe, side },
+  ) => {
+    const ref = {
+      comps: recipe.slots.map((x) => x - 1),
+      ratios: recipe.ratios,
+      ...(side === 'under' ? { fromBelow: true } : {}),
+    };
+    const at = (angle: number) =>
+      predictObs(model, ref, staircaseGeometry(model, recipe, side, angle), {
+        photons: 200,
+        seed: 7,
+      }).value;
+    return [at(SLOPE_ANGLES[0]), at(SLOPE_ANGLES[1])];
+  };
+  return { slopePair };
+});
+
 /** The estimate of an edited set is built by `buildSetTable`; a test holds it here and lets it go when it chooses. */
 const hold = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
