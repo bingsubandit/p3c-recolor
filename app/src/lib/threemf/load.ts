@@ -608,6 +608,10 @@ export const load: LoadFn = async (bytes) => {
   const prusaCache = new Map<string, PaintNode>();
 
   let curSolid = false;
+  const placed = new Map<
+    Mesh,
+    { m: number[]; ext: number; range: [number, number] }[]
+  >();
   const push = (a: Vec3, b: Vec3, c: Vec3, s: number) => {
     if (n === cap) {
       cap *= 2;
@@ -693,7 +697,12 @@ export const load: LoadFn = async (bytes) => {
     if (!def || depth > 8)
       throw new Error('3mf references missing object ' + id);
     if (def.mesh) {
+      const first = n;
       emitMesh(def.mesh, m, ext);
+      const p = { m, ext, range: [first, n] as [number, number] };
+      const of = placed.get(def.mesh);
+      if (of) of.push(p);
+      else placed.set(def.mesh, [p]);
       return;
     }
     const comps = def.comps ?? [];
@@ -739,7 +748,18 @@ export const load: LoadFn = async (bytes) => {
   const groupKinds: Record<number, GroupKind> = {};
   for (const e of used) groupKinds[e] = solid.get(e) ? 'part' : 'paint';
 
+  const repeats = [...placed.values()]
+    .filter((ps) => ps.length > 1)
+    .map((ps) => ({
+      ranges: ps.map((p) => p.range),
+      exts: ps.map((p) => p.ext),
+      turned: ps.some((p) =>
+        p.m.slice(0, 9).some((v, i) => Math.abs(v - ps[0].m[i]) >= 1e-9),
+      ),
+    }));
+
   return {
+    ...(repeats.length ? { repeats } : {}),
     positions: pos.slice(0, n * 9),
     states: st.slice(0, n),
     partIds: pid.slice(0, n),

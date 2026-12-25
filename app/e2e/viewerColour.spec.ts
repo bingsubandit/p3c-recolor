@@ -24,8 +24,13 @@ const COLOURS = [
   '#FFC21A',
   '#101010',
 ];
-/** The direction of the camera from the model in the fitted view (Viewer.tsx). */
-const VIEW = [1, -1.6, 1.1];
+/**
+ * The horizontal part of the camera's direction from the model in the fitted view (Viewer.tsx). Only a wall prints the
+ * swatch's colour (a sloped face is predicted at its own angle), so the camera is brought level for a face to it.
+ */
+const VIEW = [1, -1.6, 0];
+/** The fitted view's elevation above the horizon, as a share of the full turn that a drag over the canvas height is. */
+const ELEVATION = Math.atan(1.1 / Math.hypot(1, 1.6)) / (2 * Math.PI);
 
 /** The fixture cube in one colour; with `facing`, turned so that one face looks straight at the camera. */
 async function cube(colour: string, facing: boolean): Promise<Buffer> {
@@ -76,6 +81,14 @@ async function load(page: Page, colour: string, facing: boolean) {
       buffer: await cube(colour, facing),
     });
   await expect(page.locator('.palette .row')).toHaveCount(1);
+  if (!facing) return;
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const x = box.x + box.width * 0.1;
+  const y = box.y + box.height * 0.5;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - box.height * ELEVATION, { steps: 8 });
+  await page.mouse.up();
 }
 
 /** sRGB bytes of the canvas at points given as fractions of its size. */

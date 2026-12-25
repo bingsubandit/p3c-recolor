@@ -228,21 +228,23 @@ describe('top-recipe export', () => {
     expect(hasPython() ? check3mf(bytes) : 'OK').toMatch(/OK/);
   });
 
-  it('leaves faces steeper than 30 deg alone (tilted 35 deg: no top)', async () => {
-    const c = Math.cos((35 * Math.PI) / 180),
-      s = Math.sin((35 * Math.PI) / 180);
-    await run(
-      await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
-      undefined,
-    );
+  it('paints only faces flatter than 45 deg (tilted 45 deg: none; 35 deg: the old top)', async () => {
+    const tilted = async (deg: number) => {
+      const c = Math.cos((deg * Math.PI) / 180),
+        s = Math.sin((deg * Math.PI) / 180);
+      return run(
+        await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
+        undefined,
+      );
+    };
+    await tilted(45);
     expect(report).toMatchObject({ candidates: 0, repainted: 0 });
-    const c2 = Math.cos((25 * Math.PI) / 180),
-      s2 = Math.sin((25 * Math.PI) / 180);
-    await run(
-      await cube(`1 0 0 0 ${c2} ${s2} 0 ${-s2} ${c2} 100 100 20`),
-      undefined,
-    );
+    const ps = paints((await files(await tilted(35)))['3D/3dmodel.model']);
     expect(report).toMatchObject({ candidates: 2, repainted: 2 });
+    // the old top (triangles 2, 3) is at 35 deg, the old side at 55 deg keeps R
+    expect(ps.map((p, i) => (p ? i : -1)).filter((i) => i >= 0)).toEqual([
+      2, 3,
+    ]);
   });
 });
 

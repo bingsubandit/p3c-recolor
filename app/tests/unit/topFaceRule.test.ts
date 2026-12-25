@@ -109,10 +109,45 @@ describe('preview colour of a face the export keeps in the regular recipe', () =
 });
 
 describe('the angle rule', () => {
-  it('faces under 30 degrees take the top recipe, 30 and steeper do not', () => {
+  it('faces under 45 degrees take the top recipe, 45 and steeper do not', () => {
     expect(takesTopRecipe(0)).toBe(true);
-    expect(takesTopRecipe(29.9)).toBe(true);
-    expect(takesTopRecipe(30)).toBe(false);
+    expect(takesTopRecipe(30)).toBe(true);
+    expect(takesTopRecipe(44.8)).toBe(true);
+    expect(takesTopRecipe(45 - 0.05)).toBe(false);
+    expect(takesTopRecipe(45)).toBe(false);
     expect(takesTopRecipe(90)).toBe(false);
+  });
+
+  it('a 45 degree roof in float32 never splits, at any size, turn or place', () => {
+    for (const size of [0.2, 1, 37])
+      for (let turn = 0; turn < 360; turn += 7) {
+        const c = Math.cos((turn * Math.PI) / 180);
+        const s = Math.sin((turn * Math.PI) / 180);
+        // a right triangle on the plane z = x, turned about z and moved to the far corner of a bed
+        const soup = new Float32Array(
+          [
+            [0, 0, 0],
+            [size, 0, size],
+            [size, size, size],
+          ].flatMap(([x, y, z]) => [
+            x * c - y * s + 250,
+            x * s + y * c + 250,
+            z + 100,
+          ]),
+        );
+        // counter-clockwise from above
+        const up =
+          (soup[3] - soup[0]) * (soup[7] - soup[1]) -
+          (soup[4] - soup[1]) * (soup[6] - soup[0]);
+        expect(up).not.toBe(0);
+        if (up < 0) {
+          const b = soup.slice(3, 6);
+          soup.copyWithin(3, 6, 9);
+          soup.set(b, 6);
+        }
+        expect(topFaceDecision(soup, PROC)[0], `${size} ${turn}`).toBe(
+          TOP_NONE,
+        );
+      }
   });
 });

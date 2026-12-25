@@ -6,7 +6,8 @@ import {
   type PrintEstimate,
   type Process,
 } from '../lib/printEstimate';
-import { topFaceDecision } from '../lib/topFaceRule';
+import { recipeKey } from '../lib/optimizer';
+import { asExported, topFaceDecision } from '../lib/topFaceRule';
 import { filamentRows, type FilamentRow } from '../lib/printSummary';
 import type { Settings } from '../lib/printers';
 import type { LoadedModel, Recipe } from '../lib/types';
@@ -43,12 +44,26 @@ export function usePrintEstimate(i: PrintEstimateInput): {
     () => processOf(templateSettings, objectSettings),
     [templateSettings, objectSettings],
   );
-  const topMask = useMemo(
+  const decision = useMemo(
     () =>
       model && (model.raw as { kind?: string } | undefined)?.kind !== 'textured'
         ? topFaceDecision(model.positions, proc)
         : undefined,
     [model, proc],
+  );
+  // the mixes matter only where a mesh is placed more than once
+  const repeatMixes = model?.repeats
+    ?.flatMap((r) => r.exts)
+    .map((e) => (recipes[e] ? recipeKey(recipes[e]) : String(e)))
+    .join(';');
+  const topMask = useMemo(
+    () =>
+      model && decision
+        ? asExported(decision, model.repeats, (e) =>
+            recipes[e] ? recipeKey(recipes[e]) : String(e),
+          )
+        : undefined,
+    [model, decision, repeatMixes],
   );
   const geometry = useMemo(
     () =>

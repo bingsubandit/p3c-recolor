@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { hexToLin } from '../lib/color';
 import {
-  predictedLin,
   predictedLinRegular,
+  predictedLinTop,
   predictedLinUnder,
   toDisplayLin,
 } from '../lib/optimizer';
@@ -44,7 +44,7 @@ const CLICK_SLOP_PX = 4;
 
 export type ViewMode = 'painted' | 'predicted';
 
-const LUT_STEPS = 81; // 10..90 deg, 1 deg steps
+const LUT_STEPS = 91; // 0..90 deg, 1 deg steps
 
 export interface RotateTool {
   /** a ring was let go: turn by this many degrees about a bed axis */
@@ -838,16 +838,16 @@ export function Viewer({
       if (!a) continue;
       const t = new Float32Array(LUT_STEPS * 3);
       for (let k = 0; k < LUT_STEPS; k++)
-        t.set(toDisplayLin(predictedLin(a.recipe, 10 + k)), k * 3);
+        t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
       lut.set(e, t);
       const u = new Float32Array(LUT_STEPS * 3);
       for (let k = 0; k < LUT_STEPS; k++)
-        u.set(toDisplayLin(predictedLinUnder(a.recipe, 10 + k)), k * 3);
+        u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
       lutUnder.set(e, u);
       {
         const r = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++)
-          r.set(toDisplayLin(predictedLinRegular(a.recipe, 10 + k)), k * 3);
+          r.set(toDisplayLin(predictedLinRegular(a.recipe, k)), k * 3);
         lutRegular.set(e, r);
       }
     }
@@ -861,7 +861,7 @@ export function Viewer({
     const states = model.states;
     const fallback = model.usedExtruders[0] ?? 1;
     const lut = new Map<number, Float32Array>(mixLuts.lut);
-    const lutRegular = mixLuts.lutRegular;
+    const lutRegular = new Map<number, Float32Array>(mixLuts.lutRegular);
     const lutUnder = new Map<number, Float32Array>(mixLuts.lutUnder);
     const rgbOf = new Map<number, [number, number, number]>();
     for (const e of new Set([...model.usedExtruders, fallback])) {
@@ -871,6 +871,7 @@ export function Viewer({
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++) t.set(flat, k * 3);
         lut.set(e, t);
+        lutRegular.set(e, t);
         lutUnder.set(e, t);
       }
     }
@@ -888,7 +889,7 @@ export function Viewer({
         for (let c = 0; c < 3; c++) {
           const down = smooth.normals[o + c * 3 + 2] < 0;
           const l = (down && lutUnder.get(e)) || t;
-          const f = Math.min(90, Math.max(10, smooth.tilt[i * 3 + c])) - 10;
+          const f = Math.min(90, Math.max(0, smooth.tilt[i * 3 + c]));
           const k0 = Math.min(LUT_STEPS - 2, Math.floor(f));
           const w = f - k0;
           for (let ch = 0; ch < 3; ch++)

@@ -96,7 +96,7 @@ import {
 import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
-import { ensureTopRecipes } from './lib/topRecipe';
+import { ensureSlopes, ensureTopRecipes } from './lib/topRecipe';
 import { topRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
@@ -1711,10 +1711,11 @@ export default function App({
   // the top recipe of every colour (lib/topRecipe.ts computes its values where the table has none)
   const topEpoch = useSyncExternalStore(subscribeTop, getTopEpoch);
   useEffect(() => {
-    if (!stale)
-      void ensureTopRecipes(
-        Object.values(pal.recipes).filter((r) => hasRecipe(r)),
-      );
+    if (!stale) {
+      const used = Object.values(pal.recipes).filter((r) => hasRecipe(r));
+      // the slope colours follow the top recipes; the preview shows what it has until they are there
+      void ensureTopRecipes(used).then(() => ensureSlopes(used));
+    }
   }, [pal.recipes, stale, tableEpoch, calActive]);
   const { tops, keepR } = useMemo(
     () =>

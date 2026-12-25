@@ -70,7 +70,7 @@ describe('optimizer', () => {
   it('interpolates and clamps angles', () => {
     const r = { slots: [3], ratios: [1] };
     expect(predictedLin(r, 120)).toEqual(predictedLin(r, 90));
-    expect(predictedLin(r, 0)).toEqual(predictedLin(r, 10));
+    expect(predictedLin(r, -5)).toEqual(predictedLin(r, 0));
     const mid = predictedLin(r, 75);
     expect(mid[0]).toBeGreaterThan(
       Math.min(predictedLin(r, 90)[0], predictedLin(r, 60)[0]) - 1e-9,
@@ -97,25 +97,22 @@ describe('top_lin', () => {
       before,
     );
   });
-  it('uses top_lin for horizontal faces, blends to the wall, walls unchanged', () => {
+  it('uses top_lin for horizontal faces, linear in the angle to the wall, walls unchanged', () => {
     const r = { slots: [1], ratios: [1] };
     const wall = predictedLin(r, 90);
-    const legacyTop = predictedLin(r, 5);
-    const legacy11 = predictedLin(r, 11);
+    const legacyTop = predictedLin(r, 0);
     const top = [0.123, 0.234, 0.345];
     setTable(withTop(top));
-    expect(predictedLin(r, 5)).toEqual(top);
-    expect(predictedLin(r, 10)).toEqual(top);
-    expect(predictedLin(r, 5)).not.toEqual(legacyTop);
+    expect(predictedLin(r, 0)).toEqual(top);
+    expect(predictedLin(r, 0)).not.toEqual(legacyTop);
     expect(predictedLin(r, 90)).toEqual(wall);
-    expect(predictedLin(r, 30)).toEqual(wall);
-    // a face under 30 deg takes the top recipe (here R itself: every recipe has the same top_lin)
-    expect(predictedLin(r, 20)).toEqual(top);
-    // kept in the wall recipe (thin roof): 10..30 deg straight from top_lin to the wall, without the 30 and 60 deg entries
-    predictedLinRegular(r, 20).forEach((v, c) =>
-      expect(v).toBeCloseTo((top[c] + wall[c]) / 2, 12),
-    );
-    expect(predictedLinRegular(r, 11)).not.toEqual(legacy11);
+    // no values at 30 and 60 degrees without a model: straight from top_lin to the wall. Under 45 degrees the face
+    // takes the top recipe (here R itself: every recipe has the same top_lin), from 45 on R: the same colour
+    for (const a of [20, 30, 45, 75]) {
+      const want = top.map((t, c) => t + ((wall[c] - t) * a) / 90);
+      for (const got of [predictedLin(r, a), predictedLinRegular(r, a)])
+        got.forEach((v, c) => expect(v).toBeCloseTo(want[c], 12));
+    }
   });
 });
 

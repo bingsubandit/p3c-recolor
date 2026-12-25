@@ -1,8 +1,10 @@
-// The preview's flat tops of the table in effect (flatTopColour.ts is the layer model).
+// The preview's flat tops and slope values of the table in effect (flatTopColour.ts is the model).
+import slopes from '../assets/generic_slope_lin.json';
 import column from '../assets/generic_top_lin.json';
 import under from '../assets/generic_under_lin.json';
 import * as Cal from './calibration/store';
 import type { RGB } from './color';
+import type { Recipe } from './types';
 import { flatTopColour } from './flatTopColour';
 import { bakeModelV2 } from './lightmodel/bakeCoreV2';
 import type { ModelV2 } from './lightmodel/v2/types';
@@ -12,7 +14,9 @@ import {
   defaultTable,
   setFlatTopSource,
   table,
+  type FlatSide,
   type FlatTopSource,
+  type SlopeSource,
 } from './optimizer';
 import { flatTopModel } from './topColumnBake';
 
@@ -87,7 +91,46 @@ function shippedUnderColumn(): Map<string, RGB> {
   );
 }
 
+export interface SlopeColumnAsset {
+  /** version string of the table the values belong to */
+  table: string;
+  /** how they were made */
+  model: string;
+  /** per recipe of that table, in table order: linear sRGB at the two slope angles, faces up and faces down */
+  top: [number[], number[]][];
+  under: [number[], number[]][];
+}
+
+export type SlopePair = readonly [RGB, RGB];
+
+/** Values computed for tables without a shipped column (topRecipe.ensureSlopes), by model object. */
+export const computedSlopes = new WeakMap<object, Map<string, SlopePair>>();
+export const slopeKey = (recipe: Recipe, side: FlatSide): string =>
+  side + ':' + recipeKey(recipe);
+
+let shipped: Map<string, SlopePair> | undefined;
+function shippedSlopes(): Map<string, SlopePair> {
+  const a = slopes as unknown as SlopeColumnAsset;
+  const out = new Map<string, SlopePair>();
+  if (a.table !== defaultTable.version) return out;
+  defaultTable.recipes.forEach((r, i) => {
+    const recipe = { slots: r.c, ratios: r.r };
+    for (const side of ['top', 'under'] as const)
+      out.set(slopeKey(recipe, side), a[side][i] as unknown as SlopePair);
+  });
+  return out;
+}
+
+export const previewSlopes: SlopeSource = (recipe, side) => {
+  if (isDefaultTable()) {
+    shipped ??= shippedSlopes();
+    return shipped.get(slopeKey(recipe, side));
+  }
+  const m = tableFlatModel();
+  return m && computedSlopes.get(m.source)?.get(slopeKey(recipe, side));
+};
+
 export function installFlatTop(): () => void {
-  setFlatTopSource(previewFlatTop);
+  setFlatTopSource(previewFlatTop, previewSlopes);
   return () => setFlatTopSource(null);
 }

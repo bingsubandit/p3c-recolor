@@ -396,66 +396,108 @@ function find(recipe: Recipe): Entry | undefined {
     : entries.find((x) => sameRecipe(x.recipe, recipe));
 }
 
-// ---- flat top of the preview ---------------------------------------------------------------------
-// A face flatter than 30 deg is shown with the layer-model (adding-doubling) top of the recipe it prints in, not the
-// table's 10 deg column (registered decision F2, project/test-prints/s3b-flat-tops/). The source knows which model the
-// table in effect was baked from (flatTopPreview.ts). A table with its own `top_lin` needs none.
+// ---- sloped and flat faces of the preview -------------------------------------------------------
+// A face at any angle is shown linearly in the true angle between four knots: the flat face (layer model, adding-
+// doubling), the engine's staircase at 30 and 60 degrees, and the table's wall column at 90
+// (project/research/s3b-angles-2026-12-25.md). The sources know which model the table in effect was baked from
+// (flatTopPreview.ts); they are an overlay, the table itself is not touched. A table with its own `top_lin` has its
+// flat tops there.
 export type FlatSide = 'top' | 'under';
 export type FlatTopSource = (recipe: Recipe, side: FlatSide) => RGB | undefined;
+/** The values at 30 and 60 degrees, or undefined while (or where) there are none. */
+export type SlopeSource = (
+  recipe: Recipe,
+  side: FlatSide,
+) => readonly [RGB, RGB] | undefined;
 let flatTopSource: FlatTopSource | null = null;
+let slopeSource: SlopeSource | null = null;
 /** Values of `flatTopSource` per entry: a table swap rebuilds the entries, so a new table never sees old values. */
-let previewColumns = new WeakMap<Entry, RGB[]>();
-let underColumns = new WeakMap<Entry, RGB[]>();
-export function setFlatTopSource(source: FlatTopSource | null): void {
-  if (source === flatTopSource) return;
+let topFlats = new WeakMap<Entry, RGB>();
+let underFlats = new WeakMap<Entry, RGB>();
+export function setFlatTopSource(
+  source: FlatTopSource | null,
+  slopes: SlopeSource | null = null,
+): void {
+  if (source === flatTopSource && slopes === slopeSource) return;
   flatTopSource = source;
-  previewColumns = new WeakMap();
-  underColumns = new WeakMap();
+  slopeSource = slopes;
+  topFlats = new WeakMap();
+  underFlats = new WeakMap();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
 
-/** The angle columns of an entry with the flat top in place of the lowest (10 deg) one. */
-function columnsOf(e: Entry): RGB[] {
-  if (e.linTop) return e.linTop;
-  if (!flatTopSource) return e.lin;
-  return sideColumns(e, 'top', previewColumns) ?? e.lin;
+/** The flat face of an entry; without a model behind the table, the table's lowest (10 deg) column. */
+function flatOf(e: Entry, side: FlatSide): RGB {
+  if (side === 'top' && e.linTop) return e.linTop[0];
+  const cache = side === 'top' ? topFlats : underFlats;
+  let v = cache.get(e);
+  if (!v) {
+    v = flatTopSource?.(e.recipe, side);
+    if (!v) return e.lin[0];
+    cache.set(e, v);
+  }
+  return v;
 }
 
-function sideColumns(
+/** Linear in the angle between the knots there are (the flat face and the wall at least). */
+function slopeLin(
   e: Entry,
   side: FlatSide,
-  cache: WeakMap<Entry, RGB[]>,
-): RGB[] | undefined {
-  let c = cache.get(e);
-  if (!c) {
-    const flat = flatTopSource?.(e.recipe, side);
-    if (!flat) return undefined;
-    c = [flat, ...e.lin.slice(1)];
-    cache.set(e, c);
-  }
-  return c;
+  angleDeg: number,
+  flat: RGB = flatOf(e, side),
+): RGB {
+  const wall = e.lin[e.lin.length - 1];
+  const mid = slopeSource?.(e.recipe, side);
+  const knots: [number, RGB][] = [
+    [0, flat],
+    ...(mid
+      ? ([
+          [30, mid[0]],
+          [60, mid[1]],
+        ] as [number, RGB][])
+      : []),
+    [90, wall],
+  ];
+  const a = Math.min(90, Math.max(0, angleDeg));
+  let i = 0;
+  while (i < knots.length - 2 && a > knots[i + 1][0]) i++;
+  const [a0, p] = knots[i];
+  const [a1, q] = knots[i + 1];
+  const t = (a - a0) / (a1 - a0);
+  return [0, 1, 2].map((c) => p[c] * (1 - t) + q[c] * t) as RGB;
 }
 
 /**
- * The preview of a face that looks down, `angleDeg` from horizontal: as `predictedLin`, with the layer model seen
- * from below in place of the flat top. An unvalidated prediction: no print has measured an underside. Without a model
- * behind the table it keeps the table's 10 deg column, never the top side's colour.
+ * The preview of a face that looks down, `angleDeg` from horizontal: always the wall recipe, seen from below. An
+ * unvalidated prediction: no print has measured an underside. Without a model behind the table it keeps the table's
+ * 10 deg column at the flat end, never the top side's colour.
  */
 export function predictedLinUnder(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const columns = sideColumns(e, 'under', underColumns) ?? e.lin;
-  return withDelta(e, angleLin(columns, angleDeg, roofWeight));
+  return withDelta(e, slopeLin(e, 'under', angleDeg));
 }
+
+/** An upward face of `e` painted in its top recipe: the entry painted (S, else R) and its uncorrected colour. */
+function inTop(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
+  const s = topEntry(e);
+  const p = s ?? e;
+  // S exists by its flat-top value, which may come from the installed column alone
+  return { p, lin: slopeLin(p, 'top', angleDeg, s && flatTopOf(s)) };
+}
+
+/** An upward face at `angleDeg` as it prints: in the top recipe under TOP_FACE_DEG, else in the wall recipe. */
+const upFace = (e: Entry, angleDeg: number): { p: Entry; lin: RGB } =>
+  takesTopRecipe(angleDeg)
+    ? inTop(e, angleDeg)
+    : { p: e, lin: slopeLin(e, 'top', angleDeg) };
 
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const t = topRecipeFace(e, angleDeg);
-  if (t) return t.lin;
-  return angleLin(columnsOf(e), angleDeg, roofWeight);
+  return upFace(e, angleDeg).lin;
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
@@ -492,23 +534,33 @@ export function candidateRecipes(
     }));
 }
 
-/** Predicted linear-light sRGB of a recipe at a surface angle (deg from horizontal, clamped to [10,90]). */
+/** Predicted linear-light sRGB of an upward face of a recipe at `angleDeg` from horizontal. */
 export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const t = topRecipeFace(e, angleDeg);
-  if (t) return withDelta(t.entry, t.lin);
-  return withDelta(e, angleLin(columnsOf(e), angleDeg, roofWeight));
+  const { p, lin } = upFace(e, angleDeg);
+  return withDelta(p, lin);
 }
 
 /**
- * predictedLin without the top recipe: the prediction of a face the export keeps in the regular recipe (a downward
- * face, a thin roof, a colour with no top recipe).
+ * predictedLin without the top recipe: the prediction of a face the export keeps in the regular recipe (45 degrees
+ * and steeper, a thin roof, a colour with no top recipe).
  */
 export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return withDelta(e, angleLin(columnsOf(e), angleDeg, roofWeight));
+  return withDelta(e, slopeLin(e, 'top', angleDeg));
+}
+
+/**
+ * The prediction of a face painted in the top recipe, whatever angle it is shown at (a smoothed normal near the limit
+ * may be steeper than the painted triangle); R's where there is no top recipe.
+ */
+export function predictedLinTop(recipe: Recipe, angleDeg: number): RGB {
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const { p, lin } = inTop(e, angleDeg);
+  return withDelta(p, lin);
 }
 
 const withDelta = (e: Entry, lin: RGB): RGB => {
@@ -517,8 +569,8 @@ const withDelta = (e: Entry, lin: RGB): RGB => {
 };
 
 /**
- * Like predictedLin, but with an explicit roof weight instead of the active one (used to fit and to
- * compare roof models without touching global state).
+ * The retired roof model, kept for the reading of the calibration cones (calibration/roof.ts): the wall colour moved
+ * toward the table's own angle columns by weight * roofShare. No prediction of the app reads it.
  */
 export function predictedLinWith(
   recipe: Recipe,
@@ -527,13 +579,19 @@ export function predictedLinWith(
 ): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const t = topRecipeFace(e, angleDeg);
-  if (t) return withDelta(t.entry, t.lin);
-  return withDelta(e, angleLin(columnsOf(e), angleDeg, weight));
+  const wall = e.lin[e.lin.length - 1];
+  const k = weight * roofShare(angleDeg);
+  const lin =
+    k <= 0
+      ? wall
+      : (interp(e.lin, angleDeg).map(
+          (v, c) => wall[c] + (v - wall[c]) * k,
+        ) as RGB);
+  return withDelta(e, lin);
 }
 
 /**
- * How much of the roof (true-angle) prediction applies at an angle: 1 at 45 deg and below, falling
+ * How much of the retired roof (true-angle) prediction applies at an angle: 1 at 45 deg and below, falling
  * linearly to 0 at 90 deg. Multiplied by roofWeight.
  */
 export function roofShare(angleDeg: number): number {
@@ -542,32 +600,8 @@ export function roofShare(angleDeg: number): number {
   return (90 - angleDeg) / 45;
 }
 
-/**
- * The flat top replaces the lowest baked angle (`columnsOf`), so a face at or below the top threshold (10 deg)
- * gets it exactly and 10..30 deg blends from it to the wall (`flatShare`).
- *
- * Table lookup with the roof model: that wall-or-top prediction is moved toward the table interpolated at the true
- * angle by weight * roofShare. weight 0 is exactly the wall-or-top prediction. Known limit: the roof share reads the
- * slope columns (30, 60 deg), which carry the Monte Carlo noise of the v1 kernel.
- */
-function angleLin(lin: RGB[], angleDeg: number, weight: number): RGB {
-  const flat = flatShare(angleDeg);
-  const legacy = interp(lin, 90).map(
-    (w, c) => w * (1 - flat) + lin[0][c] * flat,
-  ) as RGB;
-  const k = weight * roofShare(angleDeg);
-  if (k <= 0) return legacy;
-  const raw = interp(lin, angleDeg);
-  return [
-    legacy[0] + (raw[0] - legacy[0]) * k,
-    legacy[1] + (raw[1] - legacy[1]) * k,
-    legacy[2] + (raw[2] - legacy[2]) * k,
-  ];
-}
-
 // ---- roof weight ------------------------------------------------------------------------------------
-// 0 = every face steeper than 30 deg prints like a wall (observed on the calibration check); 1 = the table's own
-// angle dependence applies to roofs (45 deg and below fully). Fitted from the calibration cones.
+// Stored with calibrations of the retired roof model; still parsed and set, read by no prediction.
 let roofWeight = 0;
 export const getRoofWeight = (): number => roofWeight;
 /** Set the global roof weight (clamped to [0,1]); notifies the same subscribers as setTable. */
@@ -694,23 +728,17 @@ function chooseTop(e: Entry): TopChoice | undefined {
   return { recipe: best.e.recipe, de: best.de, deR };
 }
 
-/** Prediction of a face that takes the top recipe: the flat top of S. */
-function topRecipeFace(
-  e: Entry,
-  angleDeg: number,
-): { entry: Entry; lin: RGB } | undefined {
-  if (!takesTopRecipe(angleDeg)) return undefined;
+/** The entry of S, when there is one and it has a flat-top value. */
+function topEntry(e: Entry): Entry | undefined {
   const c = topRecipeFor(e.recipe);
   const s = c && find(c.recipe);
-  const lin = s && flatTopOf(s);
-  return s && lin ? { entry: s, lin } : undefined;
+  return s && flatTopOf(s) ? s : undefined;
 }
 
-// Faces steeper than 30° are walls (standing decision, docs/standing-rules.md: 45° roofs look like walls), faces of
-// 10° and less are flat. In between, the preview goes linearly (in linear light) from the flat value to the wall column;
-// the table's 30° and 60° columns have no part in it. The linear shape is an assumption, not measured.
-export function flatShare(angleDeg: number): number {
-  return Math.min(1, Math.max(0, (TOP_FACE_DEG - angleDeg) / 20));
+/** Tell the subscribers of the top column that the preview's values changed (lib/topRecipe.ts). */
+export function topValuesChanged(): void {
+  topEpoch++;
+  for (const l of topListeners) l();
 }
 
 export function previewHex(recipe: Recipe): string {

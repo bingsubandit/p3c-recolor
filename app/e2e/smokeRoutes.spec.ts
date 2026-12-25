@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import { decodePaint, expandPaint } from '../src/lib/threemf/paint';
 import { exportOk, loadCube, turnByKeys } from './helpers';
 
 // Browser smoke tests of two release-plan stage 6 routes: the top recipe of upward faces and a see-through part.
@@ -15,15 +16,20 @@ const FIX = join(
 );
 
 interface Tri {
-  paint: string;
-  /** z of the world-space face normal (the item transform applied) */
-  nz: number;
+  /** paint state of each leaf of the triangle's paint tree, 0 resolved to the object's extruder */
+  leaves: number[];
+  /** angle of the face to the bed, degrees, when it looks up; undefined for a face that does not */
+  up: number | undefined;
 }
 
-/** Triangles of the export's first model: paint string and world up-component of the normal. */
+/** Triangles of a 3MF's first model, in file order (the item transform applied). */
 async function readTriangles(path: string): Promise<Tri[]> {
   const zip = await JSZip.loadAsync(readFileSync(path));
   const xml = await zip.file('3D/3dmodel.model')!.async('string');
+  const config = await zip
+    .file('Metadata/model_settings.config')!
+    .async('string');
+  const extruder = +/key="extruder" value="(\d+)"/.exec(config)![1];
   const t = /<item\b[^>]*transform="([^"]*)"/
     .exec(xml)![1]
     .split(/\s+/)
@@ -31,23 +37,50 @@ async function readTriangles(path: string): Promise<Tri[]> {
   const verts = [
     ...xml.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g),
   ].map((m) => [+m[1], +m[2], +m[3]]);
-  const w = (v: number[]) => [
-    v[0] * t[0] + v[1] * t[3] + v[2] * t[6],
-    v[0] * t[1] + v[1] * t[4] + v[2] * t[7],
-    v[0] * t[2] + v[1] * t[5] + v[2] * t[8],
-  ];
+  const w = (v: number[]) =>
+    [0, 1, 2].map((i) => v[0] * t[i] + v[1] * t[3 + i] + v[2] * t[6 + i]);
   const tris: Tri[] = [];
   for (const m of xml.matchAll(/<triangle\b([^>]*)\/>/g)) {
     const a = (k: string) => +new RegExp(`\\b${k}="(\\d+)"`).exec(m[1])![1];
     const p = [a('v1'), a('v2'), a('v3')].map((i) => w(verts[i]));
     const e1 = p[1].map((x, i) => x - p[0][i]);
     const e2 = p[2].map((x, i) => x - p[0][i]);
-    tris.push({
-      paint: /paint_color="([^"]*)"/.exec(m[1])?.[1] ?? '',
-      nz: e1[0] * e2[1] - e1[1] * e2[0],
-    });
+    const n = [
+      e1[1] * e2[2] - e1[2] * e2[1],
+      e1[2] * e2[0] - e1[0] * e2[2],
+      e1[0] * e2[1] - e1[1] * e2[0],
+    ];
+    const paint = /paint_color="([^"]*)"/.exec(m[1])?.[1];
+    const leaves: number[] = [];
+    const tree = paint ? decodePaint(paint, 'bambu') : { state: 0 };
+    expandPaint(tree, p as Parameters<typeof expandPaint>[1], (_, s) =>
+      leaves.push(s || extruder),
+    );
+    const deg = (Math.acos(n[2] / Math.hypot(...n)) * 180) / Math.PI;
+    tris.push({ leaves, up: deg < 90 ? deg : undefined });
   }
   return tris;
+}
+
+/**
+ * The export paints exactly the faces that look up under 45 degrees in the top recipe: there is one slot per source
+ * colour for those faces (S) and one for all others (R), and they differ for at least one colour.
+ */
+function expectTopPaint(source: Tri[], out: Tri[]) {
+  expect(out).toHaveLength(source.length);
+  const top = new Map<number, number>();
+  const rest = new Map<number, number>();
+  out.forEach((t, i) => {
+    expect(t.leaves).toHaveLength(source[i].leaves.length);
+    const map = t.up !== undefined && t.up < 45 - 0.1 ? top : rest;
+    source[i].leaves.forEach((colour, k) => {
+      const slot = map.get(colour) ?? t.leaves[k];
+      map.set(colour, slot);
+      expect(t.leaves[k], `triangle ${i}, face at ${t.up}`).toBe(slot);
+    });
+  });
+  const split = [...top].filter(([c, s]) => rest.has(c) && rest.get(c) !== s);
+  expect(split.length).toBeGreaterThan(0);
 }
 
 /** Load the cube (optionally tipped about X), export, return the triangles. */
@@ -61,16 +94,13 @@ async function cubeExport(page: Page, url: string, tip: boolean) {
 
 test('top recipe: the paint follows the faces that look up', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await readTriangles(join(FIX, 'painted_cube.3mf'));
   const upright = await cubeExport(page, '/?calphotons=100', false);
+  expectTopPaint(source, upright);
   const tipped = await cubeExport(page, '/?calphotons=100', true);
-  expect(tipped).toHaveLength(upright.length);
-  const changed = upright.flatMap((t, i) =>
-    t.paint !== tipped[i].paint ? [i] : [],
-  );
-  expect(changed.length).toBeGreaterThan(0);
-  // only a face that looks up in one of the two orientations can be painted differently
-  for (const i of changed)
-    expect(Math.max(upright[i].nz, tipped[i].nz)).toBeGreaterThan(0);
+  expectTopPaint(source, tipped);
+  // the two orientations paint different faces
+  expect(tipped.map((t) => t.leaves)).not.toEqual(upright.map((t) => t.leaves));
 });
 
 const CLEAR_SETUP = JSON.stringify({

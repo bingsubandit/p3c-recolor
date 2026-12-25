@@ -176,7 +176,7 @@ describe('undersides', () => {
     expect(from.down[2]).toBeGreaterThan(from.up[2]);
   });
 
-  it('down faces show it on the shipped and on a computed table, only inside the 30 degree rule', async () => {
+  it('down faces show it on the shipped and on a computed table, down to the wall at 90 degrees', async () => {
     const off = installFlatTop();
     try {
       for (const computed of [false, true]) {
@@ -194,8 +194,9 @@ describe('undersides', () => {
           expect(Math.abs(v - want[c])).toBeLessThan(1e-4),
         );
         expect(predictedLinUnder(MIX, 0)).not.toEqual(predictedLin(MIX, 0));
-        for (const a of [30, 45, 90])
-          expect(predictedLinUnder(MIX, a)).toEqual(predictedLin(MIX, a));
+        expect(predictedLinUnder(MIX, 90)).toEqual(predictedLin(MIX, 90));
+        for (const a of [30, 45])
+          expect(predictedLinUnder(MIX, a)).not.toEqual(predictedLin(MIX, a));
       }
     } finally {
       off();
@@ -206,7 +207,7 @@ describe('undersides', () => {
 });
 
 describe('between a flat face and a wall', () => {
-  it('moves monotonically per channel, without overshoot, from above and from below', () => {
+  it('stays between the two knots around it, from above and from below, and ends at the wall', () => {
     const off = installFlatTop();
     try {
       const recipes: Recipe[] = [
@@ -217,21 +218,26 @@ describe('between a flat face and a wall', () => {
         { slots: [1, 3], ratios: [0.5, 0.5] },
       ];
       for (const r of recipes)
-        for (const at of [predictedLin, predictedLinUnder]) {
-          const flat = at(r, 0);
-          const wall = at(r, 90);
-          let last = flat;
-          for (let a = 0; a <= 45; a += 0.5) {
-            const v = at(r, a);
-            v.forEach((x, c) => {
-              const towards = Math.sign(wall[c] - flat[c]);
-              expect((x - last[c]) * towards).toBeGreaterThanOrEqual(-1e-12);
-              expect((wall[c] - x) * towards).toBeGreaterThanOrEqual(-1e-12);
-            });
-            last = v;
+        for (const at of [predictedLin, predictedLinUnder])
+          for (const [lo, hi] of [
+            [0, 30],
+            [30, 60],
+            [60, 90],
+          ]) {
+            const from = at(r, lo);
+            const to = at(r, hi);
+            let last = from;
+            for (let a = lo; a <= hi; a += 0.5) {
+              const v = at(r, a);
+              v.forEach((x, c) => {
+                const towards = Math.sign(to[c] - from[c]);
+                expect((x - last[c]) * towards).toBeGreaterThanOrEqual(-1e-12);
+                expect((to[c] - x) * towards).toBeGreaterThanOrEqual(-1e-12);
+              });
+              last = v;
+            }
+            last.forEach((x, c) => expect(x).toBeCloseTo(to[c], 12));
           }
-          last.forEach((x, c) => expect(x).toBeCloseTo(wall[c], 12));
-        }
     } finally {
       off();
     }
@@ -258,15 +264,16 @@ describe('the app route', () => {
     })),
   };
 
-  it('shows the shipped column on flat faces of the shipped table, the walls as before', () => {
-    const before = [45, 60, 90].map((a) => predictedLin(MIX, a));
+  it('shows the shipped columns on flat and sloped faces of the shipped table, the walls as before', () => {
+    const before = predictedLin(MIX, 90);
+    const slope = predictedLin(MIX, 60);
     const flat = predictedLin(MIX, 0);
     off = installFlatTop();
     const want = shippedTopColumn()!.get('1+3@0.5000/0.5000')!;
     expect(predictedLin(MIX, 0)).toEqual(want);
-    expect(predictedLin(MIX, 10)).toEqual(want);
     expect(predictedLin(MIX, 0)).not.toEqual(flat);
-    expect([45, 60, 90].map((a) => predictedLin(MIX, a))).toEqual(before);
+    expect(predictedLin(MIX, 60)).not.toEqual(slope);
+    expect(predictedLin(MIX, 90)).toEqual(before);
     off();
     expect(predictedLin(MIX, 0)).toEqual(flat);
   });

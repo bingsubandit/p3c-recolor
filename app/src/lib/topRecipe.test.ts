@@ -4,6 +4,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   basePredictedLin,
   predictedLin,
+  predictedLinRegular,
+  predictedLinTop,
   recipeKey,
   resetTable,
   setTopColumn,
@@ -136,17 +138,19 @@ describe('top recipe', () => {
     }
   });
 
-  it('predicts faces flatter than 30 deg with the top of S and leaves the rest alone', () => {
+  it('predicts faces flatter than 45 deg with S and leaves the rest alone', () => {
     const [, r, s] = TARGETS[0];
-    const off = [30, 45, 60, 90].map((a) => predictedLin(r, a));
-    const offFlat = predictedLin(r, 10);
+    const off = [45, 60, 90].map((a) => predictedLin(r, a));
+    const offFlat = predictedLin(r, 0);
     setTopColumn(col);
-    expect([30, 45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
-    const on = predictedLin(r, 10);
+    expect([45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
+    const on = predictedLin(r, 0);
     expect(on).not.toEqual(offFlat);
     expect(on).toEqual(col.get(recipeKey(s)));
-    expect(predictedLin(r, 29.9)).toEqual(on);
-    expect(basePredictedLin(r, 10)).toEqual(on);
+    expect(predictedLin(r, 44.8)).toEqual(predictedLinTop(r, 44.8));
+    expect(predictedLin(r, 44.8)).not.toEqual(predictedLinRegular(r, 44.8));
+    expect(predictedLin(r, 45)).toEqual(predictedLinRegular(r, 45));
+    expect(basePredictedLin(r, 10)).toEqual(predictedLin(r, 10));
   });
 
   it('ensureTopRecipes installs the column of the shipped table', async () => {

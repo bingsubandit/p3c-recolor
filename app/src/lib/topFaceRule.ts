@@ -9,15 +9,25 @@
 //
 // A triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a triangle that is only
 // partly over a too-shallow cavity keeps the regular recipe.
-/** Faces flatter than this (deg from horizontal) are tops (the wall rule, docs/standing-rules.md). */
-export const TOP_FACE_DEG = 30;
+import type { RepeatedMesh } from './types';
 
 /**
- * The angle rule, in one place: whether an upward face `angleDeg` from horizontal prints in the top recipe. The
- * tolerance keeps a face of exactly TOP_FACE_DEG a wall under rounding.
+ * Upward faces flatter than this (deg from horizontal) are painted in the top recipe, one angle for every colour
+ * (owner, project/decisions.md Dec 25). Seen along the normal, the treads and risers of a sloped face cover it as
+ * cos^2 t : sin^2 t, equal at 45 (project/research/s3b-angles-2026-12-25.md).
  */
+export const TOP_FACE_DEG = 45;
+
+/**
+ * Angles this close to TOP_FACE_DEG count as TOP_FACE_DEG, so that a 45 degree roof never splits. Assumption: vertex
+ * coordinates are rounded (float32 in the preview, decimals in a 3MF) to about 1e-4 mm, which turns the normal of a
+ * 0.1 mm triangle by up to 0.1 degrees.
+ */
+export const TOP_ANGLE_TOLERANCE_DEG = 0.1;
+
+/** The angle rule, in one place: whether an upward face `angleDeg` from horizontal prints in the top recipe. */
 export const takesTopRecipe = (angleDeg: number): boolean =>
-  angleDeg < TOP_FACE_DEG - 1e-9;
+  angleDeg < TOP_FACE_DEG - TOP_ANGLE_TOLERANCE_DEG;
 
 /** What the rule needs of the print process (printEstimate.Process has these fields). */
 export interface TopRuleProcess {
@@ -27,9 +37,31 @@ export interface TopRuleProcess {
   topColourLayers: number;
 }
 
-export const TOP_NONE = 0; // not an upward face flatter than 30 degrees
+export const TOP_NONE = 0; // not an upward face flatter than TOP_FACE_DEG
 export const TOP_PAINT = 1; // gets the top recipe
 export const TOP_THIN = 2; // a candidate kept in the regular recipe: too little material under it
+
+/**
+ * `topFaceDecision` as the export applies it to meshes placed more than once (threemf/topFaces.ts): one paint per
+ * mesh, so placements turned against each other, or printing in different mixes, are left in the regular recipe, and
+ * the others take the first placement's decision.
+ */
+export function asExported(
+  decision: Uint8Array,
+  repeats: readonly RepeatedMesh[] | undefined,
+  mixOf: (sourceExtruder: number) => string,
+): Uint8Array {
+  if (!repeats?.length) return decision;
+  const out = decision.slice();
+  for (const r of repeats) {
+    const kept = r.turned || r.exts.some((e) => mixOf(e) !== mixOf(r.exts[0]));
+    const [first] = r.ranges[0];
+    for (const [from, end] of r.ranges)
+      for (let t = from; t < end; t++)
+        out[t] = kept ? TOP_NONE : decision[first + t - from];
+  }
+  return out;
+}
 
 /** Number of layer midplanes below height z (`inclusive`: also one exactly at z). */
 export function midplanesBelow(

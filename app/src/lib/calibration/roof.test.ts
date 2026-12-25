@@ -4,7 +4,6 @@ import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';
 import {
   basePredictedLin,
   defaultTable,
-  flatShare,
   getRoofWeight,
   getTableEpoch,
   predictedLin,
@@ -70,32 +69,31 @@ function rawTable(r: Recipe, angle: number): RGB {
 }
 
 describe('roof weight in the optimizer', () => {
-  it('defaults to 0: flat at 10 deg, the wall from 30 deg, linear in between', () => {
+  it('defaults to 0: linear in the angle from the flat column to the wall without a model', () => {
     expect(getRoofWeight()).toBe(0);
     for (const r of recipes)
       for (const a of ANGLES) {
-        const flat = flatShare(a);
         const top = rawTable(r, 10);
-        const legacy = rawTable(r, 90).map(
-          (w, c) => w * (1 - flat) + top[c] * flat,
+        const want = rawTable(r, 90).map(
+          (w, c) => top[c] + ((w - top[c]) * a) / 90,
         );
         const p = predictedLin(r, a);
-        for (let c = 0; c < 3; c++) expect(p[c]).toBeCloseTo(legacy[c], 12);
+        for (let c = 0; c < 3; c++) expect(p[c]).toBeCloseTo(want[c], 12);
         expect(basePredictedLin(r, a)).toEqual(p);
       }
-    // walls and roofs above 30 deg are the wall color
-    expect(predictedLin(recipes[2], 45)).toEqual(predictedLin(recipes[2], 90));
   });
-  it('weight 1 at 45 deg equals the raw table interpolation', () => {
+  it('weight 1 at 45 deg equals the raw table interpolation in the cone model, and no prediction reads it', () => {
+    const before = recipes.map((r) => predictedLin(r, 45));
     setRoofWeight(1);
     for (const r of recipes) {
       const raw = rawTable(r, 45);
-      const p = predictedLin(r, 45);
+      const p = predictedLinWith(r, 45, 1);
       for (let c = 0; c < 3; c++) expect(p[c]).toBeCloseTo(raw[c], 12);
       // the raw 45 deg color differs from the wall for coloured recipes
     }
+    expect(recipes.map((r) => predictedLin(r, 45))).toEqual(before);
     expect(
-      dE(predictedLin(recipes[0], 45), predictedLin(recipes[0], 90)),
+      dE(predictedLinWith(recipes[0], 45, 1), predictedLin(recipes[0], 90)),
     ).toBeGreaterThan(1);
     // 90 deg is never affected
     for (const r of recipes)
@@ -129,15 +127,18 @@ describe('roof weight in the optimizer', () => {
     expect(at(75)).toBeCloseTo(1 / 3, 6);
     expect(at(60)).toBeCloseTo(2 / 3, 6);
   });
-  it('is continuous at 30 deg and keeps the flat-top blend below', () => {
+  it('is continuous at 30 deg; the cone model is the wall moved toward the table', () => {
     setRoofWeight(0.7);
     for (const r of recipes) {
       const a = predictedLin(r, 30);
       const b = predictedLin(r, 29.999);
       for (let c = 0; c < 3; c++) expect(a[c]).toBeCloseTo(b[c], 3);
     }
-    expect(predictedLinWith(recipes[0], 10, 1)).toEqual(
-      predictedLinWith(recipes[0], 10, 0),
+    expect(predictedLinWith(recipes[0], 10, 0)).toEqual(
+      predictedLin(recipes[0], 90),
+    );
+    predictedLinWith(recipes[0], 10, 1).forEach((v, c) =>
+      expect(v).toBeCloseTo(rawTable(recipes[0], 10)[c], 12),
     );
   });
   it('clamps, ignores NaN and notifies subscribers', () => {
