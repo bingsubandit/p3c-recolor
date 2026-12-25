@@ -123,9 +123,27 @@ describe('the sets in Setup', () => {
     const user = userEvent.setup();
     render(<Panel />);
     await options(user);
-    expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull();
+    const renameItem = screen.getByRole('menuitem', { name: 'Rename' });
+    expect(renameItem).toHaveAttribute('aria-disabled', 'true');
+    await user.click(renameItem);
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Delete set' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
+  });
+
+  it('sets the app makes never share a name, and equal names show the filaments they differ in', async () => {
+    render(<Panel />);
+    const first = await Sets.editActiveSet(rename(5, 'Ivory'));
+    await Sets.selectSet(Sets.allSets().find((s) => s.builtin)!.id);
+    const second = await Sets.editActiveSet(rename(5, 'Snow'));
+    expect(first.name).toBe('My filaments (from CMYKW)');
+    expect(second.name).toBe('My filaments (from CMYKW) 2');
+    // names the user gave are hers: two alike are told apart by their filaments
+    await Sets.renameSet(second.id, first.name);
+    await Sets.selectSet(Sets.allSets().find((s) => s.builtin)!.id);
+    const rows = await screen.findByRole('region', { name: 'Filament sets' });
+    expect(rows).toHaveTextContent(/Ivory/);
+    expect(rows).toHaveTextContent(/Snow/);
   });
 
   it('forgetting a calibration names the sets that share the spools and asks first', async () => {

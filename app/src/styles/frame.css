@@ -495,11 +495,7 @@ main.workspace.has-model[data-inspector="open"] {
     display: none;
   }
   .warnchip .popmenu {
-    position: fixed;
-    top: var(--bar-h);
-    right: var(--s-2);
-    left: var(--s-2);
-    width: auto;
+    width: calc(100vw - var(--s-4));
     max-width: none;
   }
   .warnlist li {

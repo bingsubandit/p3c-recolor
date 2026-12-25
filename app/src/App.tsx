@@ -123,6 +123,7 @@ import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
 import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
+import { deepEqual } from './lib/undo/equal';
 import {
   buildGroups,
   errorCurve,
@@ -633,11 +634,13 @@ export default function App({
       setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
-        const r = await convert(
-          src,
-          p,
-          history.state.params.matchMode ?? 'baseline',
-        );
+        // another model starts from the default, a restored one from what it was saved with
+        const saved = restoreRef.current;
+        const mode =
+          (n === undefined
+            ? history.state.params.matchMode
+            : (saved?.texMode ?? saved?.params.matchMode)) ?? 'baseline';
+        const r = await convert(src, p, mode);
         if (seq !== texSeq.current) return;
         await loadPrepared(r.model);
         if (seq !== texSeq.current) return;
@@ -645,6 +648,7 @@ export default function App({
           loaded: r.model,
           source: src,
           tex: p,
+          texMode: mode,
           texInfo: {
             leaves: r.stats.leaves,
             tris: r.stats.sourceTris,
@@ -862,6 +866,9 @@ export default function App({
               palette: pal,
               params,
               tex: source ? tex : null,
+              ...(source && modelRef.texMode
+                ? { texMode: modelRef.texMode }
+                : {}),
               hidden,
               active,
               ...(isIdentityRot(rot) ? {} : { rot }),
@@ -875,6 +882,7 @@ export default function App({
       transparencyPick,
       model,
       modelRef?.files,
+      modelRef?.texMode,
       name,
       pal,
       params,
@@ -1018,6 +1026,15 @@ export default function App({
   /** The mode a switch was made to while colour edits stopped the texture's colours from being redone. */
   const [keptEdits, setKeptEdits] = useState<MatchMode | null>(null);
   useEffect(() => setKeptEdits(null), [modelRef]);
+  /** The palette of a switch that changed nothing: say so, or the control looks broken. */
+  const [sameMixes, setSameMixes] = useState<PaletteState | null>(null);
+  const noteSame = (before: PaletteState, after: PaletteState) =>
+    setSameMixes(
+      deepEqual(before.targets, after.targets) &&
+        deepEqual(before.recipes, after.recipes)
+        ? after
+        : null,
+    );
   /**
    * Match colours. The conversion of a texture to palette colours depends on the mode, so with nothing in the palette
    * that a new conversion would discard it is made again, and the palette, the painted triangles and the recipes
@@ -1030,6 +1047,7 @@ export default function App({
     if (!m?.source || !m.tex || paletteHasEdits(pal, m.loaded)) {
       if (m?.source) setKeptEdits(v);
       edit(label, pal, { solve: 'all', extra: { params: next } });
+      noteSame(pal, history.state.pal);
       return;
     }
     setKeptEdits(null);
@@ -1052,6 +1070,7 @@ export default function App({
           model: {
             ...m,
             loaded: r.model,
+            texMode: v,
             texInfo: {
               leaves: r.stats.leaves,
               tris: r.stats.sourceTris,
@@ -1063,6 +1082,7 @@ export default function App({
         },
         label,
       );
+      noteSame(d.pal, history.state.pal);
     } catch (e) {
       if (seq === texSeq.current)
         fail('The model could not be processed', (e as Error).message);
@@ -1900,7 +1920,7 @@ export default function App({
       items: [
         {
           id: 'undo',
-          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
+          label: 'Undo',
           icon: 'undo-2',
           shortcut: 'Ctrl+Z',
           disabled: !canUndo,
@@ -1908,7 +1928,7 @@ export default function App({
         },
         {
           id: 'redo',
-          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
+          label: 'Redo',
           icon: 'redo-2',
           shortcut: 'Shift+Ctrl+Z',
           disabled: !canRedo,
@@ -2280,6 +2300,11 @@ export default function App({
                     <p className="hint" role="status">
                       Your colour edits are kept, so the texture&apos;s colours
                       were not redone.
+                    </p>
+                  )}
+                  {sameMixes === pal && (
+                    <p className="hint" role="status">
+                      No mix changed.
                     </p>
                   )}
                 </div>

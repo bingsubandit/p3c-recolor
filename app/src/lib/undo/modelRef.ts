@@ -1,3 +1,4 @@
+import type { MatchMode } from '../optimizer';
 import type { SourceMesh } from '../textured/types';
 import type { StoredFile } from '../state/session';
 import type { LoadedModel } from '../types';
@@ -25,6 +26,8 @@ export interface ModelRef {
   readonly loaded: LoadedModel;
   readonly source: SourceMesh | null;
   readonly tex: TexParams | null;
+  /** the Match colours mode a texture's conversion was made with (it may differ from the document's) */
+  readonly texMode?: MatchMode;
   readonly texInfo: TexInfo | null;
   readonly files: readonly StoredFile[] | null;
 }

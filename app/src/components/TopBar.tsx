@@ -79,14 +79,16 @@ export function TopBar({
             <IconButton
               icon="undo-2"
               label="Undo"
-              tip={`Undo${history.undoLabel ? ` ${history.undoLabel}` : ''} (Ctrl+Z)`}
+              tip="Undo (Ctrl+Z)"
+              data-step={history.undoLabel ?? undefined}
               disabled={!history.canUndo}
               onClick={history.onUndo}
             />
             <IconButton
               icon="redo-2"
               label="Redo"
-              tip={`Redo${history.redoLabel ? ` ${history.redoLabel}` : ''} (Shift+Ctrl+Z)`}
+              tip="Redo (Shift+Ctrl+Z)"
+              data-step={history.redoLabel ?? undefined}
               disabled={!history.canRedo}
               onClick={history.onRedo}
             />

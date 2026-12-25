@@ -187,16 +187,16 @@
   font-size: var(--fs-sm);
 }
 .ui-dd {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--e-2);
   padding: var(--s-1);
-  min-width: 250px;
-  z-index: 50;
+  min-width: min(250px, calc(100vw - 2 * var(--s-2)));
   animation: ui-dd-in var(--dur-dialog) var(--ease-out);
 }
 @keyframes ui-dd-in {
@@ -230,11 +230,26 @@
   background: var(--accent-soft);
   box-shadow: none;
 }
+.ui-dd [role^="menuitem"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+.ui-dd [role^="menuitem"]:active {
+  background: var(--accent-line);
+}
+.ui-dd [role^="menuitem"].danger,
+.ui-dd [role^="menuitem"].danger .ic {
+  color: var(--danger);
+}
+.ui-dd [role^="menuitem"].danger:hover,
+.ui-dd [role^="menuitem"].danger:focus-visible {
+  background: var(--danger-soft);
+}
 .ui-dd [role^="menuitem"][aria-disabled="true"] {
   color: var(--text-3);
   cursor: not-allowed;
 }
-.ui-dd [role^="menuitem"][aria-disabled="true"]:hover {
+.ui-dd [role^="menuitem"][aria-disabled="true"]:hover,
+.ui-dd [role^="menuitem"][aria-disabled="true"]:active {
   background: transparent;
 }
 .ui-dd [role^="menuitem"][aria-disabled="true"] .ic {
@@ -1015,9 +1030,10 @@ button.linkbtn:not(.ui-btn):disabled {
   line-height: 14px;
 }
 .popmenu {
-  position: absolute;
-  top: calc(100% + var(--s-1));
-  z-index: 40;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow-y: auto;
   min-width: 200px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1026,12 +1042,6 @@ button.linkbtn:not(.ui-btn):disabled {
   padding: var(--s-2);
   color: var(--text);
   font-size: var(--fs-md);
-}
-.popmenu.end {
-  right: 0;
-}
-.popmenu.start {
-  left: 0;
 }
 .popitems {
   display: flex;
@@ -1152,13 +1162,6 @@ button.linkbtn:not(.ui-btn):disabled {
 .allmenus > .ui-btn {
   gap: var(--s-1);
   padding: 0 var(--s-1);
-}
-.allmenus > .ui-dd {
-  position: fixed;
-  top: var(--bar-h);
-  left: var(--s-2);
-  max-height: calc(100dvh - var(--bar-h) - var(--s-2));
-  overflow-y: auto;
 }
 @media (max-width: 1100px) {
   .menubar {

@@ -439,9 +439,12 @@ export function ExportDialog({
                   <b>{s.name}</b>
                   {s.brand && <small>{s.brand}</small>}
                   <small>
+                    {!s.usedBy && s.calibrationOnly && (
+                      <Icon name="ban" size={14} />
+                    )}
                     {!s.usedBy
                       ? s.calibrationOnly
-                        ? 'calibration only'
+                        ? 'not in mixes'
                         : 'not used'
                       : grams === undefined
                         ? ''

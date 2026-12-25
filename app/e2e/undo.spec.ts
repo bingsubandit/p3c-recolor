@@ -25,10 +25,10 @@ const redo = (page: Page) => page.getByRole('button', { name: 'Redo' });
 test('lock, undo with the keyboard, redo with Ctrl+Y and Shift+Ctrl+Z', async ({ page }) => {
   await loadCube(page);
   // opening the model is the first step
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Open model/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Open model/);
   await lock(page, 0).click();
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'true');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Lock mix/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Lock mix/);
   await page.keyboard.press('Control+z');
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'false');
   await expect(redo(page)).toBeEnabled();
@@ -65,9 +65,9 @@ test('the switch slider moves in one undo step and undo restores the earlier mix
   });
   await page.mouse.move(box.x + 2, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Simpler mixes/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Simpler mixes/);
   await page.keyboard.press('Control+z');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Open model/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Open model/);
   await expect
     .poll(() => Promise.all([0, 1, 2].map((i) => mixOf(page, i))))
     .toEqual(before);
@@ -94,7 +94,7 @@ test('Clear is immediate (no confirmation) and Undo brings the model back with i
   await expect(page.getByRole('button', { name: 'Really clear?' })).toHaveCount(
     0,
   );
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Clear model/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Clear model/);
   await page.keyboard.press('Control+z');
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(lock(page, 0)).toHaveAttribute('aria-pressed', 'true');
@@ -127,7 +127,7 @@ test('lay on face and rotate are undoable and the export carries the restored or
   const reset = page.getByRole('button', { name: 'Reset orientation' });
   await turnByKeys(page, 'X', 'ArrowUp');
   await expect(reset).toBeVisible();
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Rotate model/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Rotate model/);
   await page.keyboard.press('Control+z');
   await expect(reset).toHaveCount(0);
   const { path } = await exportOk(page);
@@ -147,17 +147,17 @@ test('lay on face and rotate are undoable and the export carries the restored or
   await expect(reset).toBeVisible();
   const box = (await page.locator('.stage canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Lay on face/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Lay on face/);
   await page.keyboard.press('Control+z');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Rotate model/);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Rotate model/);
 });
 
 const undoUntil = async (page: Page, tip: string) => {
   for (let i = 0; i < 4; i++) {
-    if ((await undo(page).getAttribute('data-tip')) === tip) return;
+    if ((await undo(page).getAttribute('data-step')) === tip) return;
     await page.keyboard.press('Control+z');
   }
-  await expect(undo(page)).toHaveAttribute('data-tip', tip);
+  await expect(undo(page)).toHaveAttribute('data-step', tip);
 };
 
 const chooseCmy = async (page: Page) => {
@@ -175,22 +175,19 @@ test('a filament set that cannot draw the palette: the change and its new colour
   const hex = page.getByLabel('Colour to match, hex');
   await hex.fill('#336699');
   await hex.press('Enter');
-  await expect(undo(page)).toHaveAttribute('data-tip', /^Undo Change colour/);
-  const stepBefore = await undo(page).getAttribute('data-tip');
+  await expect(undo(page)).toHaveAttribute('data-step', /^Change colour/);
+  const stepBefore = await undo(page).getAttribute('data-step');
   const mixesBefore = await Promise.all([0, 1, 2].map((i) => mixOf(page, i)));
   await chooseCmy(page);
   // choosing the set is a step (with the colours it made stale); the background estimate that follows is another
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo (Copy filament set|Update colours for the new estimate)/,
+    'data-step',
+    /^(Copy filament set|Update colours for the new estimate)/,
   );
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   await undoUntil(page, stepBefore!);
-  await expect(redo(page)).toHaveAttribute(
-    'data-tip',
-    /^Redo Copy filament set/,
-  );
+  await expect(redo(page)).toHaveAttribute('data-step', /^Copy filament set/);
   await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   // the set is back too, with the palette it drew
   await openSetup(page);
