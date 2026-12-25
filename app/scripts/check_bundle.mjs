@@ -1,5 +1,6 @@
-// Fails the build when code that is not wired into the UI ships again: the v2 bake worker, the 2D cell solver,
-// the anchor GP and adding-doubling (stage 0 loose ends, item 3). Each needle is a string literal unique to its
+// Fails the build when code that is not wired into the UI ships again: the v2 bake worker, the 2D cell solver and
+// the anchor GP (stage 0 loose ends, item 3; adding-doubling was on the list until the preview's flat tops used it,
+// stage 3B.3). Each needle is a string literal unique to its
 // module (error messages survive minification). Their source, tests and sims stay; only the bundle is checked.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 const NEEDLES = {
   'v2 cell solver (cell2d.ts)': 'cell2d: face rows only',
   'anchor GP (anchorGp.ts)': 'anchor GP: covariance not positive definite',
-  'adding-doubling (ad.ts)': 'enclosure terminal without its input',
   'v2 bake geometry guard (anchorGp.ts)':
     'cell solver does not support this bake geometry',
 };

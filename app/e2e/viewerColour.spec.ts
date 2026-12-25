@@ -165,9 +165,10 @@ test('white is printed white on every face as far as predicted, and is not out o
   const print = await pixels(page, at);
   await page.getByRole('button', { name: 'Model', exact: true }).click();
   const model = await pixels(page, at);
-  // the generic estimate over the white level: the flat top (10 degree column), then the walls
+  // the generic estimate over the white level: the flat top (layer model, above the white level so shown as white),
+  // then the walls
   const predicted = [
-    [0.582, 0.588, 0.675],
+    [1, 1, 1],
     [0.938, 0.942, 0.959],
     [0.938, 0.942, 0.959],
   ];

@@ -1,7 +1,7 @@
 // Stage 3B: bake of the flat-top column (`top_lin`) by adding-doubling with the printed sub-layer order and the
 // actual layer thickness (`topLinV2` -> `adPredict`/`topPieces`). Used by the generator of the shipped column and by
-// tests only: adding-doubling must not ship in the app bundle (scripts/check_bundle.mjs), so the app reads the
-// pre-baked column `assets/generic_top_lin.json` (`topRecipe.ts`).
+// tests; the app reads the pre-baked `assets/generic_top_lin.json` for the shipped table and computes other tables'
+// flat tops on demand (`flatTopPreview.ts`, which takes `flatTopModel` from here).
 import type { Model } from './lightmodel/model';
 import { topLinV2 } from './lightmodel/bakeCoreV2';
 import { v1ToV2 } from './lightmodel/v2/model';

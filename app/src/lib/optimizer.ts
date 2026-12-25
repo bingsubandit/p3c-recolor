@@ -394,13 +394,43 @@ function find(recipe: Recipe): Entry | undefined {
     : entries.find((x) => sameRecipe(x.recipe, recipe));
 }
 
+// ---- flat top of the preview ---------------------------------------------------------------------
+// A face flatter than 30 deg is shown with the layer-model (adding-doubling) top of the recipe it prints in, not the
+// table's 10 deg column (registered decision F2, project/test-prints/s3b-flat-tops/). The source knows which model the
+// table in effect was baked from (flatTopPreview.ts). A table with its own `top_lin` needs none.
+export type FlatTopSource = (recipe: Recipe) => RGB | undefined;
+let flatTopSource: FlatTopSource | null = null;
+/** Values of `flatTopSource` per entry: a table swap rebuilds the entries, so a new table never sees old values. */
+let previewColumns = new WeakMap<Entry, RGB[]>();
+export function setFlatTopSource(source: FlatTopSource | null): void {
+  if (source === flatTopSource) return;
+  flatTopSource = source;
+  previewColumns = new WeakMap();
+  tableEpoch++;
+  for (const l of tableListeners) l();
+}
+
+/** The angle columns of an entry with the flat top in place of the lowest (10 deg) one. */
+function columnsOf(e: Entry): RGB[] {
+  if (e.linTop) return e.linTop;
+  if (!flatTopSource) return e.lin;
+  let c = previewColumns.get(e);
+  if (!c) {
+    const top = flatTopSource(e.recipe);
+    if (!top) return e.lin;
+    c = [top, ...e.lin.slice(1)];
+    previewColumns.set(e, c);
+  }
+  return c;
+}
+
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
   const t = topRecipeFace(e, angleDeg);
   if (t) return t.lin;
-  return angleLin(e.linTop ?? e.lin, angleDeg, roofWeight);
+  return angleLin(columnsOf(e), angleDeg, roofWeight);
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */
@@ -443,7 +473,7 @@ export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
   const t = topRecipeFace(e, angleDeg);
   if (t) return withDelta(t.entry, t.lin);
-  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
+  return withDelta(e, angleLin(columnsOf(e), angleDeg, roofWeight));
 }
 
 /**
@@ -453,7 +483,7 @@ export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
 export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, roofWeight));
+  return withDelta(e, angleLin(columnsOf(e), angleDeg, roofWeight));
 }
 
 const withDelta = (e: Entry, lin: RGB): RGB => {
@@ -474,7 +504,7 @@ export function predictedLinWith(
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
   const t = topRecipeFace(e, angleDeg);
   if (t) return withDelta(t.entry, t.lin);
-  return withDelta(e, angleLin(e.linTop ?? e.lin, angleDeg, weight));
+  return withDelta(e, angleLin(columnsOf(e), angleDeg, weight));
 }
 
 /**
@@ -488,9 +518,8 @@ export function roofShare(angleDeg: number): number {
 }
 
 /**
- * (v2 tables) The flat top replaces the lowest baked angle, so a face at or below the top threshold (10 deg)
- * gets `top_lin` exactly and 10..30 deg blends from `top_lin` toward the wall.
- * v1 tables have no `top_lin` and are unchanged.
+ * The flat top replaces the lowest baked angle (`columnsOf`), so a face at or below the top threshold (10 deg)
+ * gets it exactly and 10..30 deg blends from it toward the wall.
  *
  * Table lookup with the roof model: the wall-or-top prediction (effectiveAngle: walls above 30 deg, a
  * blend toward the flat top below) is moved toward the table interpolated at the true angle by
