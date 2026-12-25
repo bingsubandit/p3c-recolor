@@ -48,6 +48,21 @@ Read from Bambu Studio's source at tag `v02.09.02.62` (facts only, no code copie
   The object id is the 1-based object order.
 - **Multiple plates:** plate i sits at column `i % cols`, row `i / cols`, with `cols = ceil(sqrt(n))` (rounded as in `PartPlate.hpp`). The stride is the bed size × 1.2.
 
+## Several objects on one plate (Dec 25, Studio 02.09.02.62 command line)
+
+Self-made boxes, one joined 3MF, `bambu-studio-cli --slice 0`. Design: `project/research/multi-object.md`.
+
+- **Tool changes are shared per layer.** A layer costs about one change per distinct filament on the whole plate, not per object or per mix. Each object keeps its own mixes and paint.
+- **Error 155** ("G-code conflicts"): colliding object ids, two objects overlapping, or an object on the prime tower ("conflicts found between WipeTower and ..."). Only real contact is refused: 0.3 mm between objects slices.
+- **Error 204:** an object partly outside the bed.
+- **Error 205:** unequal layer heights across objects with the prime tower on.
+- **Silent drop:** an object wholly outside the bed gives "Success" and is not in the G-code. `tools/check_3mf.py` reports it.
+- **Ids must be unique across every model file**, for objects and components; joining two files means renumbering both.
+
+### Prime tower footprint
+
+The footprint (brim included) starts at the fixed `wipe_tower_x/y` position and depends on the print height and on the tool changes per layer, not on the number or size of objects or on the mix ratios. Plain filaments make one change fewer than there are filaments in a layer; mixed filaments printed as sub-layers make as many changes as filaments. It grows with height but is not strictly monotone in the changes (a few mm at tall heights). Measured values, settings and method: `app/src/lib/towerSizes.json` (made with `tools/measure_tower.py`). Between measured heights use the next larger one; no fitted formula. `prime_tower_width` (60) is not the footprint. Other printers, tower settings or filament prime volumes are not measured.
+
 ## Quirks that broke our test prints
 
 1. **Prime tower vs. layer heights.** With the prime tower on, _separate objects_ must all share one layer height ("The prime tower requires that all objects have the same layer heights"). One object may still change layer height with Z. For a layer-height test, use one multi-part object plus `layer_config_ranges.xml`, not one object per height.
