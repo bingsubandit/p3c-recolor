@@ -19,8 +19,9 @@ vi.mock('../../src/components/Viewer', () => ({
   Viewer: () => <div data-testid="viewer" />,
 }));
 
-// jsdom has no Worker, so the engine runs for the sloped faces of a custom set's top and middle mixes (about 50 per
-// estimate, 20 s) would hold the test's only thread. They run at the photon budget this test gives the estimate.
+// jsdom has no Worker, so the engine runs for the sloped faces of a custom set (lib/topRecipe.ts; in the browser they
+// run in workers) would hold the test's only thread for most of its time. They run at the photon budget this test
+// gives the estimate.
 vi.mock('../../src/lib/slopePair', async () => {
   const { SLOPE_ANGLES, staircaseGeometry } =
     await import('../../src/lib/flatTopColour');
