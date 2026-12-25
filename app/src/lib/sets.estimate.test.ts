@@ -113,7 +113,7 @@ describe('automatic TD-aware estimate', () => {
       if (states.at(-1) !== s) states.push(s);
     });
     await Sets.saveSet(unfamiliar('prov', 4));
-    expect(trustLabel()).toMatch(/Provisional preview/);
+    expect(trustLabel()).toMatch(/Preview not final yet/);
     await until(() => Sets.getEstimateState() === 'finished');
     off();
     expect(states[0]).toBe('provisional');
@@ -212,7 +212,7 @@ describe('automatic TD-aware estimate', () => {
     expect(Cal.currentTable().version).toContain('quick estimate');
     // the quick table still solves colours, so the export can go on
     expect(optimizeColor('#d94f4f').best.recipe).toBeTruthy();
-    expect(trustLabel()).toMatch(/Simplified estimate/);
+    expect(trustLabel()).toMatch(/Rough estimate/);
   }, 60_000);
 
   it('a reload restores a compatible estimate and restarts an incompatible one', async () => {
@@ -243,7 +243,7 @@ describe('automatic TD-aware estimate', () => {
     expect(Sets.getEstimateState()).toBe('simplified');
     expect(Sets.getEstimateFailure()).toContain('simulated solver failure');
     expect(Cal.currentTable().version).toContain('quick estimate');
-    expect(trustLabel()).toMatch(/Simplified estimate/);
+    expect(trustLabel()).toMatch(/Rough estimate/);
     // no retry loop on the same configuration
     const n = h.builds;
     await Sets.restoreSetup();
