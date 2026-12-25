@@ -1,5 +1,8 @@
 # Clipped-solid fix: may it be tested again, and in what order with a finished search? (Dec 23 2026)
 
+> **Result (Dec 25 2026): PASS on all four rules** (section 8). The option stays off and unmerged; adoption is Maia's
+> decision, after job 1. Synthetic evidence only.
+
 **Paper only.** No simulation was run, no code changed, nothing dispatched. The first test's verdict stays **FAIL**
 ([card-clip-prereg-2026-12.md](card-clip-prereg-2026-12.md)). A second test and the use of the last fit-search
 selection are the owner's decisions; section 6 is a draft for the first.
@@ -220,8 +223,8 @@ If the fix is adopted, this display change should ship with it [J].
 
 ## 6. Pre-registration of the second test
 
-> **DRAFT, NOT APPROVED, NOTHING RUN.** Binding only after the owner's approval and with the commit that adds the final
-> text and script.
+> **APPROVED by the owner on Dec 23 2026** (size 2112 affected runs, overall risk of a wrong pass up to 7.5 %). Binding,
+> with the additions below the section, as of the commit that says so at their end. Nothing of this test had run then.
 
 **Status.** Second and last attempt. The first failed its tail rule and stays a FAIL. The second was proposed after
 its results were seen. Its size was derived from them. Whatever the outcome, both attempts are reported together.
@@ -229,7 +232,8 @@ its results were seen. Its size was derived from them. Whatever the outcome, bot
 
 **Question, arms, truth, readings, scale, flag rule, targets, error.** As in
 [card-clip-prereg-2026-12.md](card-clip-prereg-2026-12.md) including its registered clarifications, unchanged. Arms:
-`current` and `released`, both with `coord`. The product code is that of commit 5a8cd299. Before registration it is
+`current` and `released`, both with `coord` (`lm` and `floor002` are reported only,
+see the additions). The product code is that of commit 5a8cd299. Before registration it is
 shown that both arms are byte-identical to that commit on the test fixtures. If main has changed the fit since, the
 test still runs on 5a8cd299 and the difference is stated.
 
@@ -259,7 +263,7 @@ run of the first test is used. Debugging: `i` >= 90000, at most one run, only to
 complete file; its errors are not read.
 
 **Script.** `app/sims/card_clip.sim.ts` of 5a8cd299 with these changes only: the seeds; the level of rules 1 and 2; the
-fixed n in place of stage 1; no `lm` and `floor002` arms; the added reports below. Before registration, a unit test
+fixed n in place of stage 1; the added reports below. Before registration, a unit test
 feeds the `merge` task made-up run files and checks each rule on both sides of its limit.
 
 **Reported, deciding nothing.**
@@ -281,6 +285,41 @@ unchanged, no variants, no search arm. Adding any of these voids that statement.
   set without any must give bit-identical optics and is not scored; otherwise score it once, both arms; a set that gets
   worse by more than 0.15 mean stops the change. Then the job-1 question of section 4. Confirmation on a real card and
   evaluation print follows, predictions of both arms registered before the photos.
+
+### Additions at approval (before any run of this test)
+
+**Changed on the lead's instruction with the approval:** `lm` (both arms) and `floor002` are run on the affected runs and
+reported, as in the first test. They decide nothing and no search or variant is ever chosen from them, so they spend
+nothing of the fit-search cap (section 4: search cells that decide nothing are free). This replaces the dropping of those
+two arms and reads "no search arm" above as "no search arm that could be adopted".
+
+**Gaps filled.** Every clarification of the first registration holds (the K/W map for readings and true colours; flag
+rule "raw at or below 0, or scaled at or below 0"; K and W references never released). Further:
+
+- The solid's own error: the solids of the released filaments. "Clipped to sRGB" clips each linear channel to 0 to 1 on
+  the model scale (where the app holds colours) before Lab. The reading's error is the solid observation's value against
+  the true colour, both clipped. Per class means set class 0 to 4; statistics are mean, median, 90th percentile, maximum.
+- Shares of worse runs are over the 2112 affected runs; "worse" is d above 0, "by more than 0.15" d above 0.15.
+- The rules are in `app/sims/lib/cardClipRules.ts`, split from the script so that
+  `app/tests/unit/cardClipRules.test.ts` can feed them made-up runs (each rule on both sides of its limit).
+- **Batches.** One dispatch of `sim.yml` with 80 jobs, job k running indices 28k to 28k + 27 in 4 processes, at most 10
+  jobs at once (`max-parallel: 10`, added to the workflow on this branch only). A dead job is dispatched again with the
+  same indices. If indices 0 to 2239 hold fewer than 2112 affected runs, further jobs k = 80, 81, ... follow, four at a
+  time, until they do.
+- Then `count` (no error value) and `merge`, once.
+
+**The fix is unchanged.** `git diff 5a8cd299 -- app/src app/tests/fixtures` is empty; the golden fits, `fitParity` and
+the release tests pass. main has changed since (tops readout, set and trust code); none of it under `lightmodel` or in the
+card measurement and fit, and the test runs on the branch's product code, that of 5a8cd299.
+
+**Before the runs.** Merge and analysis on 2240 made-up files (8.9 MB): 9 s, results file 56 kB. One debug run
+(i = 90003) on Actions with the job command, completeness only.
+
+**Debug run used** (the only one): i = 90003, run 51424468128 at d95eb196, 686 s. The file is complete (all five arms,
+all added figures, finite); no error value was read.
+
+**Binding.** This registration, `app/sims/card_clip.sim.ts`, `app/sims/lib/cardClipRules.ts` and `sim.yml` are binding as
+of the commit that adds this sentence. Nothing changes after the first run.
 
 ## 7. Plan for an implementer (only after approval)
 
@@ -308,3 +347,36 @@ unchanged, no variants, no search arm. Adding any of these voids that statement.
 - Whether the shape of the tail beyond 101 runs resembles the smoothed data used in section 3.
 - How much work the fix needs in `lmmap` and `lmeb`.
 - Any claim about a real print. The generator's spectra are assumed shapes.
+
+## 8. Result of the second test
+
+**PASS.** Binding commit 79e6b529 (CI green); runs: Actions 51432461912 (80 jobs, all succeeded at the first attempt,
+about 630 core-hours), count 51765402107, analysis 51765723977. Full figures: `card-clip-2026-12/results-second.json`.
+2240 runs, 2151 affected; analysed once: the 2200 runs up to the 2112th affected one, no failed fit. d is the released
+arm's mean dE00 minus the current arm's (negative is better).
+
+| Rule                              | Limit        | Measured                                                       | Verdict |
+| --------------------------------- | ------------ | -------------------------------------------------------------- | ------- |
+| 1: upper bound of mean d (97.5 %) | below 0      | mean -0.268, sd 0.611, bounds -0.294 to -0.242                 | pass    |
+| 2: upper bound of p90 difference  | at most 0.15 | p90 6.877 current, 6.563 released; upper bound -0.188          | pass    |
+| 3: no set class worse (95 %)      | lower <= 0   | mean d -0.304, -0.318, -0.244, -0.292, -0.178 (classes 0 to 4) | pass    |
+| 4: unaffected runs                | identical    | 88 runs, none differs                                          | pass    |
+
+Reported, deciding nothing:
+
+- 27.1 % of affected runs are worse, 16.8 % by more than 0.15; the largest worsening is 2.55. The tail bound is also
+  below the first proposal's 0.07.
+- Mean dE00, current to released: 5.060 to 4.792 (`coord`), 4.155 to 3.860 (`lm`, d -0.295, bounds -0.314 to -0.275).
+  `floor002` 4.916: 0.143 better than current, and released is 0.125 better than it.
+- **The released solid itself gets worse** (3204 solids, mean / p90 / worst): 4.81 / 8.08 / 16.05 current, 5.40 / 8.48 /
+  16.52 released; clipped to sRGB 2.02 / 3.98 / 12.33 and 2.28 / 4.09 / 12.65. Released mean by class 4.84, 6.08, 5.28,
+  5.67, 4.50 against 4.32, 5.41, 4.69, 5.19, 3.80. The gain is in the mixes, not in the solid. The clipped reading
+  itself is 0.46 from the clipped true colour (p90 0.89).
+- Mixes with the released filament 5.24 to 4.88, without it 4.07 to 3.93. Fit time 29 s to 33 s.
+
+**Locked-set input count** (inputs only; no fit, error or score). Out-of-range solid channels: Prusa holdout 0 (97 rows,
+no solid), check print 0 (11 rows, no solid; its predictions are fitted on the model test print), model test print 0 (28
+rows, 4 solids, none within 0.001 of 0). The rows are those of `app/sims/enginefit/locked.json`, equal to a fresh
+`dump_locked.py`. By the first registration's step 2 no set is scored or spent, so the locked sets say nothing about the
+fix. No solid is flagged, so no channel is released and the fit is the released arm's unaffected case; bit-identical
+optics were not shown by a separate fit of each set.
