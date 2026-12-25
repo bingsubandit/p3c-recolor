@@ -106,5 +106,6 @@ export const ICON_PATHS = {
   'arrow-down': '<path d="M12 5v14"/> <path d="m19 12-7 7-7-7"/>',
   'repeat-2':
     '<path d="m2 9 3-3 3 3"/> <path d="M13 18H7a2 2 0 0 1-2-2V6"/> <path d="m22 15-3 3-3-3"/> <path d="M11 6h6a2 2 0 0 1 2 2v10"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/>',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;

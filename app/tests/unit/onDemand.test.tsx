@@ -18,6 +18,8 @@ import {
   setTopColumn,
   type Table,
 } from '../../src/lib/optimizer';
+import { orientJob } from '../../src/lib/orient/job';
+import { processOf } from '../../src/lib/printEstimate';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { TOP_MID, topFaceDecision } from '../../src/lib/topFaceRule';
@@ -112,6 +114,33 @@ describe('M on demand', () => {
       onTopReport: (r) => (report = r),
     });
     expect(report!.repainted).toBeGreaterThan(0);
+  });
+
+  it('the orientation job marks the corners that take the middle mix', async () => {
+    const m = await cube(0);
+    const turned = orientJob({
+      positions: m.positions,
+      states: m.states,
+      usedExtruders: m.usedExtruders,
+      rot: [
+        1,
+        0,
+        0,
+        0,
+        Math.SQRT1_2,
+        Math.SQRT1_2,
+        0,
+        -Math.SQRT1_2,
+        Math.SQRT1_2,
+      ],
+      process: { ...processOf({}), ...PROC },
+      tops: true,
+      mixKeys: {},
+    });
+    // two faces up at 45 degrees: the preview colours them from the middle mix's row
+    expect([...turned.cornerTop].filter((v) => v === 2)).toHaveLength(12);
+    expect(turned.cornerTop).not.toContain(1);
+    expect(midRecipesNeeded(m, { 1: R }, turned.topMask)).toEqual([R]);
   });
 
   it('turning a cube to 45 degrees starts only the missing colours', async () => {

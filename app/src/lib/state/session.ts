@@ -6,6 +6,7 @@
 // `prefs` are global (survive "Clear model"); `project` is per loaded model (cleared with it).
 // Printer/filament setup, calibration, library and corrections are global and have their own keys
 // (see KEYS); they are not part of this envelope. Docs: docs/state.md.
+import type { MatchMode } from '../optimizer';
 import { isIdentityRot } from '../orientation';
 import type { OptimizerParams } from '../optimizer';
 import { DEFAULT_PARAMS } from '../optimizer';
@@ -51,6 +52,8 @@ export interface ProjectState {
   params: OptimizerParams;
   /** textured-model conversion settings (null for painted 3mf) */
   tex: { sizeMm: number; paletteSize: number } | null;
+  /** the Match colours mode the texture was converted with (absent: the one of `params`) */
+  texMode?: MatchMode;
   /** group ids hidden in the viewer */
   hidden: number[];
   /** group id of the sticky-highlighted row */
@@ -240,6 +243,9 @@ function cleanProject(x: unknown): ProjectState | null {
       t && isNum(t.sizeMm) && isNum(t.paletteSize)
         ? { sizeMm: t.sizeMm, paletteSize: t.paletteSize }
         : null,
+    ...(x.texMode === 'baseline' || x.texMode === 'none'
+      ? { texMode: x.texMode }
+      : {}),
     hidden: intList(x.hidden),
     active: Number.isInteger(x.active) ? (x.active as number) : null,
     ...(cleanRot(x.rot) ? { rot: cleanRot(x.rot)! } : {}),

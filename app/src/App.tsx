@@ -34,7 +34,6 @@ import {
   isIdentityRot,
   layOnFaceRot,
   mulRot,
-  orientModel,
   rotated,
   type Rot,
 } from './lib/orientation';
@@ -93,7 +92,10 @@ import {
   uncalibratedIn,
   uncalibratedNames,
 } from './lib/filamentStatus';
-import { usePrintEstimate, useTopMask } from './hooks/usePrintEstimate';
+import { processOf } from './lib/printEstimate';
+import { usePrintEstimate } from './hooks/usePrintEstimate';
+import { useOrientation } from './hooks/useOrientation';
+import { loadPrepared } from './lib/orient/run';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import {
@@ -127,6 +129,7 @@ import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
 import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
+import { deepEqual } from './lib/undo/equal';
 import {
   buildGroups,
   errorCurve,
@@ -284,10 +287,6 @@ export default function App({
   const source = modelRef?.source ?? null;
   const texInfo = modelRef?.texInfo ?? null;
   const [rotating, setRotating] = useState(false);
-  const model = useMemo(
-    () => (baseModel ? orientModel(baseModel, rot) : null),
-    [baseModel, rot],
-  );
   // the project store follows the open model's files, whoever changed them (open, Clear, undo)
   const fileSync = useMemo(
     () =>
@@ -374,6 +373,24 @@ export default function App({
   const printer = Sets.activePrinter();
   const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
+  const objectSettings = (
+    baseModel?.raw as { settings?: Record<string, string> } | undefined
+  )?.settings;
+  const proc = useMemo(
+    () => processOf(printProcess.settings, objectSettings),
+    [printProcess.settings, objectSettings],
+  );
+  // the mixes decide the top faces only where a mesh is placed more than once
+  const mixKeys: Record<number, string> = {};
+  for (const e of baseModel?.repeats?.flatMap((r) => r.exts) ?? [])
+    if (pal.recipes[e]) mixKeys[e] = recipeKey(pal.recipes[e]);
+  // `model` is the model as it lies on the bed; turning it is work done off the main thread
+  const {
+    model,
+    result: oriented,
+    frame,
+    settled,
+  } = useOrientation(baseModel, rot, proc, mixKeys);
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
@@ -588,6 +605,8 @@ export default function App({
       try {
         const loaded = await load(bytes);
         if (seq !== loadSeq.current) return false;
+        await loadPrepared(loaded);
+        if (seq !== loadSeq.current) return false;
         setLoaded(
           {
             loaded,
@@ -621,16 +640,21 @@ export default function App({
       setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
-        const r = await convert(
-          src,
-          p,
-          history.state.params.matchMode ?? 'baseline',
-        );
+        // another model starts from the default, a restored one from what it was saved with
+        const saved = restoreRef.current;
+        const mode =
+          (n === undefined
+            ? history.state.params.matchMode
+            : (saved?.texMode ?? saved?.params.matchMode)) ?? 'baseline';
+        const r = await convert(src, p, mode);
+        if (seq !== texSeq.current) return;
+        await loadPrepared(r.model);
         if (seq !== texSeq.current) return;
         const ref: ModelRef = {
           loaded: r.model,
           source: src,
           tex: p,
+          texMode: mode,
           texInfo: {
             leaves: r.stats.leaves,
             tris: r.stats.sourceTris,
@@ -848,6 +872,9 @@ export default function App({
               palette: pal,
               params,
               tex: source ? tex : null,
+              ...(source && modelRef.texMode
+                ? { texMode: modelRef.texMode }
+                : {}),
               hidden,
               active,
               ...(isIdentityRot(rot) ? {} : { rot }),
@@ -861,6 +888,7 @@ export default function App({
       transparencyPick,
       model,
       modelRef?.files,
+      modelRef?.texMode,
       name,
       pal,
       params,
@@ -1004,6 +1032,15 @@ export default function App({
   /** The mode a switch was made to while colour edits stopped the texture's colours from being redone. */
   const [keptEdits, setKeptEdits] = useState<MatchMode | null>(null);
   useEffect(() => setKeptEdits(null), [modelRef]);
+  /** The palette of a switch that changed nothing: say so, or the control looks broken. */
+  const [sameMixes, setSameMixes] = useState<PaletteState | null>(null);
+  const noteSame = (before: PaletteState, after: PaletteState) =>
+    setSameMixes(
+      deepEqual(before.targets, after.targets) &&
+        deepEqual(before.recipes, after.recipes)
+        ? after
+        : null,
+    );
   /**
    * Match colours. The conversion of a texture to palette colours depends on the mode, so with nothing in the palette
    * that a new conversion would discard it is made again, and the palette, the painted triangles and the recipes
@@ -1016,6 +1053,7 @@ export default function App({
     if (!m?.source || !m.tex || paletteHasEdits(pal, m.loaded)) {
       if (m?.source) setKeptEdits(v);
       edit(label, pal, { solve: 'all', extra: { params: next } });
+      noteSame(pal, history.state.pal);
       return;
     }
     setKeptEdits(null);
@@ -1038,6 +1076,7 @@ export default function App({
           model: {
             ...m,
             loaded: r.model,
+            texMode: v,
             texInfo: {
               leaves: r.stats.leaves,
               tris: r.stats.sourceTris,
@@ -1049,6 +1088,7 @@ export default function App({
         },
         label,
       );
+      noteSame(d.pal, history.state.pal);
     } catch (e) {
       if (seq === texSeq.current)
         fail('The model could not be processed', (e as Error).message);
@@ -1445,7 +1485,8 @@ export default function App({
   }, [pal.recipes, exported]);
 
   const { seeInfo, seeColors, seeExtruders } = useSeeThrough({
-    model,
+    // thickness does not change with the orientation
+    model: baseModel,
     stale,
     groups,
     transparency: pal.transparency,
@@ -1666,7 +1707,7 @@ export default function App({
     try {
       await ensureTopRecipes(
         assignments.map((a) => a.recipe),
-        midNeeded(pal.recipes),
+        midNeededRef.current(pal.recipes),
       );
     } finally {
       release();
@@ -1723,13 +1764,11 @@ export default function App({
     [rowList, calStates],
   );
   const topEpoch = useSyncExternalStore(subscribeTop, getTopEpoch);
-  const { proc, topMask } = useTopMask(
-    model,
-    printProcess.settings,
-    pal.recipes,
-  );
   const midNeeded = (recipes: Record<number, Recipe>) =>
-    midRecipesNeeded(model, recipes, topMask, seeExtruders);
+    midRecipesNeeded(model, recipes, oriented?.topMask, seeExtruders);
+  // (the export reads it after waiting for the orientation, when this render's is not the latest)
+  const midNeededRef = useRef(midNeeded);
+  midNeededRef.current = midNeeded;
   // the top and middle mix of every colour (lib/topRecipe.ts computes their values where the table has none)
   useEffect(() => {
     if (!stale) {
@@ -1738,24 +1777,45 @@ export default function App({
       void ensureSlopes(used);
       void ensureTopRecipes(used, midNeeded(pal.recipes));
     }
-  }, [pal.recipes, stale, tableEpoch, calActive, topMask, seeExtruders]);
+  }, [
+    pal.recipes,
+    stale,
+    tableEpoch,
+    calActive,
+    oriented?.topMask,
+    seeExtruders,
+  ]);
   const { tops, keepR, mids, keepMidR } = useMemo(
     () =>
       model
-        ? topRecipesOf(model, assignments, seeExtruders, printer, topMask)
+        ? topRecipesOf(
+            model,
+            assignments,
+            seeExtruders,
+            printer,
+            oriented?.topMask,
+          )
         : {
             tops: {},
             keepR: new Set<number>(),
             mids: {},
             keepMidR: new Set<number>(),
           },
-    [model, assignments, seeExtruders, topEpoch, tableEpoch, printer, topMask],
+    [
+      model,
+      assignments,
+      seeExtruders,
+      topEpoch,
+      tableEpoch,
+      printer,
+      oriented?.topMask,
+    ],
   );
   const { estimate, rows: useRows } = usePrintEstimate({
-    model,
+    geometry: oriented?.geometry ?? null,
+    groupKinds: model?.groupKinds,
+    process: proc,
     stale,
-    proc,
-    topMask,
     recipes: pal.recipes,
     topRecipes: tops,
     midRecipes: mids,
@@ -1786,6 +1846,8 @@ export default function App({
   const cancelExportWait = () => exportAbort.current?.abort();
   const requestExport = async () => {
     let assigned: Record<number, Recipe> | undefined;
+    // the export is made of the orientation on screen: its job may still be running
+    await settled();
     if (Sets.getEstimateState() === 'provisional') {
       const ac = new AbortController();
       exportAbort.current = ac;
@@ -1815,7 +1877,7 @@ export default function App({
     const used = Object.values(assigned ?? pal.recipes).filter((r) =>
       hasRecipe(r),
     );
-    const mid = midNeeded(assigned ?? pal.recipes);
+    const mid = midNeededRef.current(assigned ?? pal.recipes);
     if (!topRecipesReady(mid)) {
       const ac = new AbortController();
       exportAbort.current = ac;
@@ -1928,7 +1990,7 @@ export default function App({
       items: [
         {
           id: 'undo',
-          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
+          label: 'Undo',
           icon: 'undo-2',
           shortcut: 'Ctrl+Z',
           disabled: !canUndo,
@@ -1936,7 +1998,7 @@ export default function App({
         },
         {
           id: 'redo',
-          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
+          label: 'Redo',
           icon: 'redo-2',
           shortcut: 'Shift+Ctrl+Z',
           disabled: !canRedo,
@@ -2310,6 +2372,11 @@ export default function App({
                       were not redone.
                     </p>
                   )}
+                  {sameMixes === pal && (
+                    <p className="hint" role="status">
+                      No mix changed.
+                    </p>
+                  )}
                 </div>
                 {source && (
                   <label className="sliderrow">
@@ -2421,13 +2488,12 @@ export default function App({
           {model ? (
             <>
               <Viewer
-                model={model}
+                frame={frame}
                 mode={mode}
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
                 seeThrough={viewColors}
-                topMask={topMask}
                 tops={tops}
                 keepR={keepR}
                 mids={mids}
@@ -2436,7 +2502,6 @@ export default function App({
                 highlight={highlight}
                 resetTick={resetTick}
                 light={{ id: effLight.id, dir: dirOf(effLight) }}
-                base={baseModel!}
                 rotate={
                   rotating
                     ? {

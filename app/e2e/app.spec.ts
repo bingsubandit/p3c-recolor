@@ -302,6 +302,8 @@ test('unsupported and corrupt files show an error and keep the app usable', asyn
 test('clear model returns to the drop zone', async ({ page }) => {
   await page.goto('/');
   await upload(page, ['painted_cube.3mf']);
+  // the top bar changes when the model arrives: a menu opened before that moves under the pointer
+  await expect(page.locator('.palette .row')).toHaveCount(3);
   await pickMenu(page, 'File', /^Close model/);
   await expect(page.getByText(/Drop a model to start/)).toBeVisible();
 });

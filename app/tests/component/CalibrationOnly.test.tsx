@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The "for calibration only" control of the Setup panel (plan step 3A.2).
+// The "Don't use in mixes" control of the Setup panel (plan step 3A.2).
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,8 @@ const open = async (user: ReturnType<typeof userEvent.setup>, slot: number) => {
   await user.click(
     screen.getByRole('button', { name: new RegExp(`^Slot ${slot}:`) }),
   );
-  return screen.getByRole('checkbox', { name: /For calibration only/ });
+  await user.click(screen.getByRole('button', { name: 'Edit details' }));
+  return screen.getByRole('checkbox', { name: "Don't use in mixes" });
 };
 
 afterEach(async () => {
@@ -21,7 +22,7 @@ afterEach(async () => {
   await Sets.resetSetupForTests();
 });
 
-describe('Setup panel: for calibration only', () => {
+describe("Setup panel: don't use in mixes", () => {
   it('marks a spool as one named step, shows it apart, and says when too few are left to mix', async () => {
     await Sets.saveSet({
       id: 'three',
@@ -40,9 +41,11 @@ describe('Setup panel: for calibration only', () => {
     render(<SpoolTiles rings={['dashed', 'dashed', 'dashed']} />);
 
     await user.click(await open(user, 2));
-    await waitFor(() => expect(spools()[1].textContent).toContain('Not mixed'));
+    await waitFor(() =>
+      expect(spools()[1].textContent).toContain('Not in mixes'),
+    );
     expect(steps).toEqual(['Keep for calibration only']);
-    expect(spools()[0].textContent).not.toContain('Not mixed');
+    expect(spools()[0].textContent).not.toContain('Not in mixes');
     const oneToMix = () =>
       appWarnings({ set: Sets.activeSet(), canAdd: true }).find(
         (w) => w.id === 'one-to-mix',
@@ -55,6 +58,16 @@ describe('Setup panel: for calibration only', () => {
       expect(oneToMix()?.text).toBe('Only Cyan can be mixed.'),
     );
     await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    // editing the spool's details keeps the mark
+    await user.click(
+      await open(user, 3).then(() =>
+        screen.getByRole('button', { name: 'Use this filament' }),
+      ),
+    );
+    await waitFor(() =>
+      expect(Sets.activeSet().filaments[2].calibrationOnly).toBe(true),
+    );
 
     const last = await open(user, 1);
     expect((last as HTMLInputElement).disabled).toBe(true);

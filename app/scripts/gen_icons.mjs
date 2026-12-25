@@ -21,6 +21,7 @@ const NAMES = [
   'chevron-down',
   'upload',
   'box',
+  'ban',
   'info',
   'menu',
   'circle-dashed',
