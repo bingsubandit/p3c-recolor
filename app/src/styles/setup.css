@@ -96,6 +96,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the mark is read whole: the symbol, then its words over two lines if they need them */
+.tile.only small {
+  white-space: normal;
+}
 .tile .plus {
   display: grid;
   place-items: center;
@@ -136,6 +140,15 @@
   flex-direction: column;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+@media (max-width: 719px) {
+  .setrow .use .name {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .setrow .use .setstatus {
+    margin-left: auto;
+  }
 }
 .setrow .spools,
 .starts .spools {
