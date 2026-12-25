@@ -1,14 +1,17 @@
-// The flat-top values S is chosen from (optimizer.topRecipeFor). The shipped table's column is pre-baked
-// (`assets/generic_top_lin.json`, generator and drift test in `tests/unit/topColumn.test.ts`, bake in
-// `topColumnBake.ts`). Any other table with a model behind it (a calibration, or a custom set's estimate) gets the
-// values of the candidates of the recipes asked for, computed from that model in workers and kept per model, so stored
-// projects and tables need no new data. A table with no model gets no top recipe: its faces keep the wall recipe.
-// The preview's values at 30 and 60 degrees of such a table are computed the same way (`ensureSlopes`).
+// The values the top mix S (optimizer.topRecipeFor, seen flat) and the middle mix M (optimizer.midRecipeFor, at 45
+// degrees) are chosen from. The shipped table's are pre-baked (`assets/generic_top_lin.json`, generator and drift test
+// in `tests/unit/topColumn.test.ts`, bake in `topColumnBake.ts`; `assets/generic_slope_lin.json` for 45 degrees). Any
+// other table with a model behind it (a calibration, or a custom set's estimate) gets the values of the candidates of
+// the recipes asked for, computed from that model in workers and kept per model, so stored projects and tables need no
+// new data. A table with no model gets neither mix: its faces keep the wall recipe. The preview's values at 30 and 60
+// degrees of such a table are computed the same way (`ensureSlopes`).
 import type { RGB } from './color';
 import { flatTopColour } from './flatTopColour';
 import { slopePair, type SlopeJob } from './slopePair';
 import {
   computedSlopes,
+  midColumnOf,
+  shippedMidColumn,
   shippedTopColumn,
   slopeKey,
   tableFlatModel,
@@ -19,6 +22,9 @@ import {
   isDefaultTable,
   recipeKey,
   installedTopColumn,
+  installedMidColumn,
+  midMissing,
+  setMidColumn,
   setTopColumn,
   table,
   topMissing,
@@ -55,7 +61,7 @@ async function compute(
   return recipes.map((_, i) => parts[i % n][Math.floor(i / n)]);
 }
 
-async function fill(recipes: readonly Recipe[]): Promise<void> {
+async function fillTop(recipes: readonly Recipe[]): Promise<void> {
   if (isDefaultTable()) {
     if (!installedTopColumn()) setTopColumn(shippedTopColumn());
     return;
@@ -82,10 +88,44 @@ async function fill(recipes: readonly Recipe[]): Promise<void> {
   setTopColumn(new Map(known));
 }
 
+async function fillMid(recipes: readonly Recipe[]): Promise<void> {
+  if (isDefaultTable()) {
+    if (!installedMidColumn()) setMidColumn(shippedMidColumn());
+    return;
+  }
+  const m = tableFlatModel();
+  if (!m) return;
+  const wanted = new Map<string, SlopeJob>();
+  for (const r of recipes)
+    for (const c of midMissing(r))
+      wanted.set(slopeKey(c, 'top'), { recipe: c, side: 'top' });
+  if (!wanted.size) return;
+  let known = computedSlopes.get(m.source);
+  if (!known) computedSlopes.set(m.source, (known = new Map()));
+  const todo = [...wanted].filter(([k]) => !known.has(k));
+  if (todo.length) {
+    const t = table;
+    const values = await computePairs(
+      m.model(),
+      todo.map(([, j]) => j),
+    );
+    todo.forEach(([k], i) => known.set(k, values[i]));
+    if (table !== t) return;
+  }
+  setMidColumn(midColumnOf(known));
+}
+
+async function fill(recipes: readonly Recipe[]): Promise<void> {
+  await fillTop(recipes);
+  // the preview's slope values of the mixes in use first: they are few, the candidates of M are many
+  await fillSlopes(recipes);
+  await fillMid(recipes);
+}
+
 let queue: Promise<void> = Promise.resolve();
 /**
- * Resolves once S of each of `recipes` can be chosen on the active table (or cannot be at all). Calls run one after
- * another, so each value is computed once; a failed computation leaves faces in the wall recipe.
+ * Resolves once S and M of each of `recipes` can be chosen on the active table (or cannot be at all). Calls run one
+ * after another, so each value is computed once; a failed computation leaves the faces concerned in the wall recipe.
  */
 export function ensureTopRecipes(recipes: readonly Recipe[]): Promise<void> {
   queue = queue

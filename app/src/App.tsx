@@ -1708,7 +1708,7 @@ export default function App({
       rowList.filter((r) => uncalibratedIn(r.recipe, calStates).length).length,
     [rowList, calStates],
   );
-  // the top recipe of every colour (lib/topRecipe.ts computes its values where the table has none)
+  // the top and middle mix of every colour (lib/topRecipe.ts computes their values where the table has none)
   const topEpoch = useSyncExternalStore(subscribeTop, getTopEpoch);
   useEffect(() => {
     if (!stale) {
@@ -1717,11 +1717,16 @@ export default function App({
       void ensureTopRecipes(used).then(() => ensureSlopes(used));
     }
   }, [pal.recipes, stale, tableEpoch, calActive]);
-  const { tops, keepR } = useMemo(
+  const { tops, keepR, mids, keepMidR } = useMemo(
     () =>
       model
         ? topRecipesOf(model, assignments, seeExtruders)
-        : { tops: {}, keepR: new Set<number>() },
+        : {
+            tops: {},
+            keepR: new Set<number>(),
+            mids: {},
+            keepMidR: new Set<number>(),
+          },
     [model, assignments, seeExtruders, topEpoch, tableEpoch, printer],
   );
   const {
@@ -1734,6 +1739,7 @@ export default function App({
     templateSettings: printProcess.settings,
     recipes: pal.recipes,
     topRecipes: tops,
+    midRecipes: mids,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();
@@ -2382,6 +2388,8 @@ export default function App({
                 topMask={topMask}
                 tops={tops}
                 keepR={keepR}
+                mids={mids}
+                keepMidR={keepMidR}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}

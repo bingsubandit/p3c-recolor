@@ -8,8 +8,11 @@ import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   defaultTable,
+  installedMidColumn,
   installedTopColumn,
+  midRecipeFor,
   recipeKey,
+  setMidColumn,
   resetTable,
   setTable,
   setTopColumn,
@@ -51,6 +54,7 @@ const exportCube = async () => {
 
 afterEach(async () => {
   setTopColumn(null);
+  setMidColumn(null);
   await Cal.resetCalibration();
   resetTable();
 });
@@ -73,6 +77,9 @@ describe('top recipes by table', () => {
     expect(col.get(recipeKey(s.recipe))).toEqual(
       flatTopColour(flatTopModel(estimate), s.recipe),
     );
+    const m = midRecipeFor(R)!;
+    expect(m.de).toBeLessThanOrEqual(m.deR);
+    expect(installedMidColumn()!.size).toBeLessThan(defaultTable.recipes.length);
     // only the candidates of the recipes asked for are computed
     expect(col.size).toBeLessThan(defaultTable.recipes.length);
     await Cal.applyCalibration(
@@ -84,9 +91,12 @@ describe('top recipes by table', () => {
       false,
     );
     expect(topRecipeFor(R)).toBeUndefined();
+    expect(midRecipeFor(R)).toBeUndefined();
     await ensureTopRecipes([R]);
     expect(topRecipeFor(R)).toEqual(s);
-  }, 120_000);
+    expect(midRecipeFor(R)).toEqual(m);
+    // the values at 45 degrees are about 250 Monte Carlo runs, on one thread here
+  }, 900_000);
 
   it('a table with no model behind it keeps R everywhere and exports', async () => {
     setTable(other());
@@ -103,6 +113,9 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     const m = await load(fixtureBytes('unpainted_cube.3mf'));
     const { tops, keepR } = topRecipesOf(m, [assignmentFor(1, R)]);
     expect(recipeKey(tops[1])).toBe(recipeKey(topRecipeFor(R)!.recipe));
+    const { mids, keepMidR } = topRecipesOf(m, [assignmentFor(1, R)]);
+    expect(recipeKey(mids[1])).toBe(recipeKey(midRecipeFor(R)!.recipe));
+    expect(keepMidR.size).toBe(0);
     expect(keepR.size).toBe(0);
     const { bytes, report } = await exportCube();
     expect(report.repainted).toBe(2);
@@ -110,7 +123,8 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     const settings = JSON.parse(
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
-    expect(settings.filament_colour).toHaveLength(7);
+    // R, S and M as mixed slots
+    expect(settings.filament_colour).toHaveLength(8);
   });
 
   it('keeps R for a see-through part and for a textured model', async () => {

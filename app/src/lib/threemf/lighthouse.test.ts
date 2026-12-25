@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { check3mf, hasPython, meshProblems } from '../../../tests/check3mf';
+import { TOP_MID, TOP_THIN, topFaceDecision } from '../topFaceRule';
 import type { LoadedModel } from '../types';
 import { exportP3C } from './export';
 import { isClosedMesh, load, parseModelXml, type Mesh } from './load';
@@ -111,6 +112,35 @@ describe('bundled lighthouse', () => {
       if (n[2] / Math.hypot(...n) < -0.71) bad.push([p, q, r]);
     }
     expect(bad).toEqual([]);
+  });
+
+  it('paints the slopes between 45 and 67.5 degrees: their lower corners on rims do not count as thin', () => {
+    const d = topFaceDecision(model.positions, {
+      layerHeight: 0.2,
+      firstLayerHeight: 0.2,
+      topColourLayers: 5,
+    });
+    const p = model.positions;
+    const area = { mid: 0, thin: 0 };
+    for (let t = 0; t < d.length; t++) {
+      const o = t * 9;
+      const u = [0, 1, 2].map((c) => p[o + 3 + c] - p[o + c]);
+      const v = [0, 1, 2].map((c) => p[o + 6 + c] - p[o + c]);
+      const n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ];
+      const twice = Math.hypot(...n);
+      const angle = (Math.acos(n[2] / twice) * 180) / Math.PI;
+      if (angle < 45 || angle >= 67.4) continue;
+      if (d[t] === TOP_MID) area.mid += twice / 2;
+      if (d[t] === TOP_THIN) area.thin += twice / 2;
+    }
+    expect(area.mid).toBeGreaterThan(1000);
+    // two slivers really have less than the top shell under their centroid (0.1 mm2); judged at seven points it was
+    // 45 % of this area
+    expect(area.thin / (area.mid + area.thin)).toBeLessThan(0.001);
   });
 
   it('exports to a 3mf that passes the gate', async () => {

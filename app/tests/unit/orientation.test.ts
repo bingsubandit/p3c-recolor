@@ -17,8 +17,8 @@ import {
   assignmentFor,
   resetTable,
   setTopColumn,
-  TOP_FACE_DEG,
 } from '../../src/lib/optimizer';
+import { BAND_TOP, bandOf } from '../../src/lib/topFaceRule';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
@@ -109,7 +109,7 @@ describe('orientation maths', () => {
     const m = { positions: wall } as unknown as LoadedModel;
     expect(faceAngleDeg(wall, 0)).toBeCloseTo(90, 6);
     const o = orientModel(m, rotated(ROT_IDENT, 'x', 90));
-    expect(faceAngleDeg(o.positions, 0)).toBeLessThan(TOP_FACE_DEG);
+    expect(bandOf(faceAngleDeg(o.positions, 0))).toBe(BAND_TOP);
     expect(faceAngleDeg(o.positions, 0)).toBeCloseTo(0, 5);
   });
 
@@ -247,13 +247,13 @@ describe('top-recipe faces follow the orientation', () => {
     expect(sets).toContainEqual([8, 9]);
     expect(sets).not.toContainEqual(flat.tris);
   });
-  it('tipped 45 degrees onto an edge no face is a top', async () => {
+  it('tipped 45 degrees onto an edge the two upward faces are slopes (the middle mix)', async () => {
     const edge = await run(
       fixtureBytes('unpainted_cube.3mf'),
       rotated(ROT_IDENT, 'x', 45),
     );
-    expect(edge.rep.candidates).toBe(0);
-    expect(edge.tris).toEqual([]);
+    expect(edge.rep.candidates).toBe(4);
+    expect(edge.tris).toHaveLength(4);
   });
 });
 

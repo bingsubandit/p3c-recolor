@@ -8,7 +8,13 @@ import {
   type RawModel,
 } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
-import { previewHex, recipeKey, topRecipeFor } from '../optimizer';
+import {
+  midRecipeFor,
+  previewHex,
+  recipeKey,
+  topRecipeFor,
+  type TopChoice,
+} from '../optimizer';
 import { processOf } from '../printEstimate';
 import { paintTopFaces, type TopFaceReport } from './topFaces';
 import { applyOrientation } from './orient';
@@ -342,7 +348,7 @@ export interface ExportContext {
    */
   seeThroughExtruders?: readonly number[];
   /**
-   * Paint the faces that take the top recipe (topFaceRule.ts) in it (`optimizer.topRecipeFor`; `ensureTopRecipes`
+   * Paint the upward faces in the mix of their band (topFaceRule.ts; `optimizer.topRecipeFor`; `ensureTopRecipes`
    * first). The app's export of a model turns it on; calibration and test prints print exactly the recipes they are
    * given, so it is off unless asked for. Not for textured models.
    */
@@ -361,15 +367,21 @@ export interface TopExportReport extends TopFaceReport {
 }
 
 /**
- * Stage 3B: give each used wall recipe its top recipe (`topRecipeFor`) a slot: a single filament keeps its slot, a recipe already in the plan shares its slot, any other
- * is appended as a mixed slot while Bambu Studio's limits allow, largest predicted gain first.
- * Returns the extended plan and the map wall slot -> top slot.
+ * Stage 3B: give each used wall recipe its top mix S (`topRecipeFor`) and middle mix M (`midRecipeFor`) a slot: a
+ * single filament keeps its slot, a recipe already in the plan shares its slot, any other is appended as a mixed slot
+ * while Bambu Studio's limits allow. All S come before all M, so M is dropped first; within each, largest predicted
+ * gain first. Returns the extended plan and the maps wall slot -> top slot and wall slot -> middle slot.
  */
 export function planTopSlots(
   plan: SlotPlan,
   assignments: readonly ColorAssignment[],
   seeThrough: ReadonlySet<number> = new Set(),
-): { plan: SlotPlan; topOf: Map<number, number>; overBudget: number } {
+): {
+  plan: SlotPlan;
+  topOf: Map<number, number>;
+  midOf: Map<number, number>;
+  overBudget: number;
+} {
   const mixed = [...plan.mixed];
   const slotOfKey = new Map<string, number>();
   mixed.forEach((a, i) =>
@@ -386,81 +398,102 @@ export function planTopSlots(
     )
       wall.set(slot, a);
   }
-  const wanted = [...wall]
-    .map(([slot, a]) => ({ slot, a, c: topRecipeFor(a.recipe) }))
-    .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
-    .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
-  const topOf = new Map<number, number>();
   let overBudget = 0;
-  for (const { slot, a, c } of wanted) {
-    const s = c!.recipe;
-    if (s.slots.length === 1) {
-      topOf.set(slot, s.slots[0]);
-      continue;
-    }
-    const k = recipeKey(s);
-    let sl = slotOfKey.get(k);
-    if (sl === undefined) {
-      if (
-        mixed.length + 1 > MAX_STUDIO_MIXED ||
-        plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
-      ) {
-        overBudget++;
+  const place = (
+    choose: (r: Recipe) => TopChoice | undefined,
+  ): Map<number, number> => {
+    const wanted = [...wall]
+      .map(([slot, a]) => ({ slot, a, c: choose(a.recipe) }))
+      .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
+      .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
+    const of = new Map<number, number>();
+    for (const { slot, a, c } of wanted) {
+      const s = c!.recipe;
+      if (s.slots.length === 1) {
+        of.set(slot, s.slots[0]);
         continue;
       }
-      mixed.push({
-        sourceExtruder: a.sourceExtruder,
-        recipe: s,
-        previewHex: previewHex(s),
-      });
-      sl = plan.physical + mixed.length;
-      slotOfKey.set(k, sl);
+      const k = recipeKey(s);
+      let sl = slotOfKey.get(k);
+      if (sl === undefined) {
+        if (
+          mixed.length + 1 > MAX_STUDIO_MIXED ||
+          plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
+        ) {
+          overBudget++;
+          continue;
+        }
+        mixed.push({
+          sourceExtruder: a.sourceExtruder,
+          recipe: s,
+          previewHex: previewHex(s),
+        });
+        sl = plan.physical + mixed.length;
+        slotOfKey.set(k, sl);
+      }
+      of.set(slot, sl);
     }
-    topOf.set(slot, sl);
-  }
+    return of;
+  };
+  const topOf = place(topRecipeFor);
+  const midOf = place(midRecipeFor);
   return {
     plan: { ...plan, mixed, total: plan.physical + mixed.length },
     topOf,
+    midOf,
     overBudget,
   };
 }
 
 /**
- * The top recipes of a model export, for the preview and the print estimate: `tops` maps a source extruder to its S
- * where faces are repainted; `keepR` lists the extruders whose tops stay in the wall recipe (textured model,
- * see-through, no slot left within Studio's limits). The same plan as `exportP3C` with `topRecipe`.
+ * The top and middle mixes of a model export, for the preview and the print estimate: `tops` maps a source extruder to
+ * its S where faces are repainted; `keepR` lists the extruders whose S faces stay in the wall recipe (textured model,
+ * see-through, no slot left within Studio's limits). `mids` and `keepMidR` are the same for M. The same plan as
+ * `exportP3C` with `topRecipe`.
  */
 export function topRecipesOf(
   model: Pick<LoadedModel, 'raw' | 'usedExtruders'>,
   assignments: readonly ColorAssignment[],
   seeThroughExtruders: Iterable<number> = [],
   printer: PrinterProfile = getActivePrinter(),
-): { tops: Record<number, Recipe>; keepR: Set<number> } {
-  const tops: Record<number, Recipe> = {};
-  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured')
-    return {
-      tops,
-      keepR: new Set(assignments.map((a) => a.sourceExtruder)),
-    };
+): {
+  tops: Record<number, Recipe>;
+  keepR: Set<number>;
+  mids: Record<number, Recipe>;
+  keepMidR: Set<number>;
+} {
+  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured') {
+    const all = () => new Set(assignments.map((a) => a.sourceExtruder));
+    return { tops: {}, keepR: all(), mids: {}, keepMidR: all() };
+  }
   const seeThrough = new Set(seeThroughExtruders);
   const base = planSlots(
     [...assignments],
     printer.physicalSlots,
     model.usedExtruders,
   );
-  const { plan, topOf } = planTopSlots(base, assignments, seeThrough);
-  const keepR = new Set(seeThrough);
-  for (const a of assignments) {
-    const slot = base.map.get(a.sourceExtruder);
-    const to = slot === undefined ? undefined : topOf.get(slot);
-    const s = topRecipeFor(a.recipe)?.recipe;
-    if (!s || seeThrough.has(a.sourceExtruder)) continue;
-    if (to !== undefined)
-      tops[a.sourceExtruder] =
-        to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
-    else if (recipeKey(s) !== recipeKey(a.recipe)) keepR.add(a.sourceExtruder);
-  }
-  return { tops, keepR };
+  const { plan, topOf, midOf } = planTopSlots(base, assignments, seeThrough);
+  const painted = (
+    of: ReadonlyMap<number, number>,
+    choose: (r: Recipe) => TopChoice | undefined,
+  ) => {
+    const recipes: Record<number, Recipe> = {};
+    const keep = new Set(seeThrough);
+    for (const a of assignments) {
+      const slot = base.map.get(a.sourceExtruder);
+      const to = slot === undefined ? undefined : of.get(slot);
+      const s = choose(a.recipe)?.recipe;
+      if (!s || seeThrough.has(a.sourceExtruder)) continue;
+      if (to !== undefined)
+        recipes[a.sourceExtruder] =
+          to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
+      else if (recipeKey(s) !== recipeKey(a.recipe)) keep.add(a.sourceExtruder);
+    }
+    return { recipes, keep };
+  };
+  const s = painted(topOf, topRecipeFor);
+  const m = painted(midOf, midRecipeFor);
+  return { tops: s.recipes, keepR: s.keep, mids: m.recipes, keepMidR: m.keep };
 }
 
 /**
@@ -821,10 +854,10 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       (await zip.file('Metadata/project_settings.config')!.async('string')) ||
         '{}',
     ) as Settings;
-    const rep = tops.topOf.size
+    const rep = tops.topOf.size + tops.midOf.size
       ? await paintTopFaces(
           zip,
-          tops.topOf,
+          { top: tops.topOf, mid: tops.midOf },
           processOf(
             projSettings,
             (model.raw as { settings?: Record<string, string> }).settings,
@@ -834,7 +867,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
     ctx?.onTopReport?.({
       ...rep,
-      recipes: tops.topOf.size,
+      recipes: new Set([...tops.topOf.keys(), ...tops.midOf.keys()]).size,
       overBudget: tops.overBudget,
     });
   }

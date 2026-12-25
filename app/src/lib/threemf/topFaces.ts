@@ -1,12 +1,12 @@
-// Stage 3B export: paint the upward faces flatter than TOP_FACE_DEG (45 degrees) in the top recipe.
+// Stage 3B export: paint the upward faces of the S and M bands (topFaceRule.ts) in the top and middle mix.
 // Design and slice facts: project/research/s3b-tops-design-2026-12-17.md (sections 2, 3 row B, 7 items 4 and 5).
 //   - Bambu carries painted colour down `top_color_penetration_layers` (5 layers = 1.0 mm), so a paint_color on the
-//     triangles of a top gives the top recipe the visible top layers; the walls and the faces of 45 degrees and steeper
+//     triangles of a top gives the top recipe the visible top layers; the walls and the faces of the R band
 //     keep the wall recipe. The paint route leaves a one-layer rim on the outer loop of the wall's top layer (slice
 //     U8); the 1.26 mm inset of the spec belongs to the modifier-slab route (B+), which is not used here.
 //   - The face angle is the world-up one: the item and component transforms are applied, a mirrored item is flipped.
 //   - Thin-roof fallback: a top with fewer than `top_color_penetration_layers` layer midplanes between its underside
-//     (a downward ray to the next surface, judged at seven points of the triangle) and the face keeps the wall recipe.
+//     (a downward ray to the next surface, judged as in topFaceRule.ts) and the face keeps the wall recipe.
 //     The spec's depth-aware choice of S is not implemented: keeping R is its safe end (reported in
 //     `TopFaceReport.thin`). The decision itself is `topFaceDecision` (lib/topFaceRule.ts), shared with the preview.
 //   - Information only: the cap depth of the repainted faces (capDepth.ts), in `TopFaceReport.capCounts`.
@@ -21,14 +21,19 @@ import {
   parseModelXml,
   parsePartSubtypes,
 } from './load';
-import { TOP_THIN, topFaceDecision, type TopRuleProcess } from '../topFaceRule';
+import {
+  TOP_MID,
+  TOP_THIN,
+  topFaceDecision,
+  type TopRuleProcess,
+} from '../topFaceRule';
 import { capDepthAt, topLayerOf } from './capDepth';
 import { decodePaint, encodePaint, mapPaintStates } from './paint';
 
 export interface TopFaceReport {
-  /** triangles painted in a top recipe */
+  /** triangles painted in a top or middle mix */
   repainted: number;
-  /** upward triangles flatter than TOP_FACE_DEG (candidates) */
+  /** upward triangles of the S and M bands (candidates) */
   candidates: number;
   /** candidates left in the wall recipe because less than the top shell lies under them */
   thin: number;
@@ -51,13 +56,17 @@ interface Placement {
 }
 
 /**
- * Rewrite the model files of `zip` (paint strings already in the export's slots): every triangle flatter than 45
- * degrees facing up gets the slot `topOf` gives for its current slot (leaf by leaf of a painted tree, the part's
- * extruder for unpainted ones). `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
+ * Rewrite the model files of `zip` (paint strings already in the export's slots): every upward triangle of the S or M
+ * band gets the slot `slotOf.top` or `slotOf.mid` gives for its current slot (leaf by leaf of a painted tree, the
+ * part's extruder for unpainted ones). `proc` gives the layer grid and the penetration depth for the thin-roof
+ * fallback.
  */
 export async function paintTopFaces(
   zip: JSZip,
-  topOf: ReadonlyMap<number, number>,
+  slotOf: {
+    top: ReadonlyMap<number, number>;
+    mid: ReadonlyMap<number, number>;
+  },
   proc: TopProcess,
   withCapCounts = false,
 ): Promise<TopFaceReport> {
@@ -201,9 +210,10 @@ export async function paintTopFaces(
       }
       const ps = p.mesh.paint[t];
       const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
+      const of = dec === TOP_MID ? slotOf.mid : slotOf.top;
       const next = mapPaintStates(tree, (s) => {
         const slot = s === 0 ? p.ext : s;
-        return topOf.get(slot) ?? s;
+        return of.get(slot) ?? s;
       });
       const enc = encodePaint(next, 'bambu');
       if (enc === (ps ?? '')) continue;

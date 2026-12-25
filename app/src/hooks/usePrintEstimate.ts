@@ -22,6 +22,8 @@ export interface PrintEstimateInput {
   recipes: Record<number, Recipe>;
   /** `topRecipesOf(...).tops` */
   topRecipes: Record<number, Recipe>;
+  /** `topRecipesOf(...).mids` */
+  midRecipes: Record<number, Recipe>;
   filaments: Parameters<typeof filamentRows>[1];
 }
 
@@ -36,7 +38,15 @@ export function usePrintEstimate(i: PrintEstimateInput): {
   /** the export's decision per triangle (lib/topFaceRule.ts); undefined with no model */
   topMask: Uint8Array | undefined;
 } {
-  const { model, stale, templateSettings, recipes, topRecipes, filaments } = i;
+  const {
+    model,
+    stale,
+    templateSettings,
+    recipes,
+    topRecipes,
+    midRecipes,
+    filaments,
+  } = i;
   const objectSettings = (
     model?.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
@@ -85,11 +95,12 @@ export function usePrintEstimate(i: PrintEstimateInput): {
         ? estimateFromGeometry(geometry, {
             recipes,
             topRecipes,
+            midRecipes,
             groupKinds,
             process: proc,
           })
         : null,
-    [geometry, stale, recipes, topRecipes, groupKinds, proc],
+    [geometry, stale, recipes, topRecipes, midRecipes, groupKinds, proc],
   );
   const rows = useMemo(
     () => (estimate ? filamentRows(estimate, filaments) : []),
