@@ -1,5 +1,5 @@
 // the pre-baked generic estimate of the built-in CMYKW set (genericOptics.ts, scripts in tests/unit/genericTableGen.slow.test.ts)
-import { TOP_FACE_DEG, takesTopRecipe } from './topFaceRule';
+import { BAND_MID, BAND_TOP, bandOf, DESIGN_ANGLES } from './topFaceRule';
 import tableJson from '../assets/generic_table.json';
 import {
   deltaE00,
@@ -144,6 +144,7 @@ export function setPrintProcess(
   layerHeightMm = h;
   sublayerMixing = sublayer;
   topChoices.clear();
+  midChoices.clear();
   tableEpoch++;
   if (notify) for (const l of tableListeners) l();
 }
@@ -198,6 +199,7 @@ export function setReservedSlots(
   reserved = new Set(slots);
   handOnly = new Set(clear);
   topChoices.clear();
+  midChoices.clear();
   tableEpoch++;
 }
 
@@ -354,6 +356,7 @@ export function setTable(t: Table): void {
   FILAMENTS = t.filaments ?? defaultTable.filaments;
   buildEntries(t);
   topChoices.clear();
+  midChoices.clear();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
@@ -487,11 +490,20 @@ function inTop(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
   return { p, lin: slopeLin(p, 'top', angleDeg, s && flatTopOf(s)) };
 }
 
-/** An upward face at `angleDeg` as it prints: in the top recipe under TOP_FACE_DEG, else in the wall recipe. */
-const upFace = (e: Entry, angleDeg: number): { p: Entry; lin: RGB } =>
-  takesTopRecipe(angleDeg)
-    ? inTop(e, angleDeg)
-    : { p: e, lin: slopeLin(e, 'top', angleDeg) };
+/** An upward face of `e` painted in its middle mix (M, else R), likewise. */
+function inMid(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
+  const m = midEntry(e);
+  const p = m ?? e;
+  return { p, lin: slopeLin(p, 'top', angleDeg, m && flatTopOf(m)) };
+}
+
+/** An upward face at `angleDeg` as it prints: in the mix of its band (topFaceRule.bandOf). */
+function upFace(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
+  const band = bandOf(angleDeg);
+  if (band === BAND_TOP) return inTop(e, angleDeg);
+  if (band === BAND_MID) return inMid(e, angleDeg);
+  return { p: e, lin: slopeLin(e, 'top', angleDeg) };
+}
 
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
 export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
@@ -543,8 +555,8 @@ export function predictedLin(recipe: Recipe, angleDeg: number): RGB {
 }
 
 /**
- * predictedLin without the top recipe: the prediction of a face the export keeps in the regular recipe (45 degrees
- * and steeper, a thin roof, a colour with no top recipe).
+ * predictedLin in the wall recipe: the prediction of a face the export keeps in it (the R band, a thin roof, a colour
+ * with no other mix).
  */
 export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
@@ -560,6 +572,14 @@ export function predictedLinTop(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
   const { p, lin } = inTop(e, angleDeg);
+  return withDelta(p, lin);
+}
+
+/** `predictedLinTop` for a face painted in the middle mix. */
+export function predictedLinMid(recipe: Recipe, angleDeg: number): RGB {
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const { p, lin } = inMid(e, angleDeg);
   return withDelta(p, lin);
 }
 
@@ -613,15 +633,17 @@ export function setRoofWeight(w: number): void {
   for (const l of tableListeners) l();
 }
 
-// ---- top recipe -----------------------------------------------------------------------------------------------
+// ---- top and middle mixes -------------------------------------------------------------------------------------
 // project/research/s3b-tops-design-2026-12-17.md: a flat top printed in the wall recipe R is a different colour from R's
-// wall (adding-doubling: median 10 dE00). Faces that `takesTopRecipe` are printed in a dedicated top recipe S (painted
-// on those faces by the exporter) and predicted with the flat-top column `top_lin` of S.
-//   S = argmin dE00(top_lin(S), wall of R) over the feasible table recipes whose filaments are R's plus white.
-// The restriction is fixed before any data (spec section 4). S exists only once every candidate has a flat-top value
-// (the table's own `top_lin`, or the column of topRecipe.ts); until then, and for a table with no model, faces keep R.
+// wall (adding-doubling: median 10 dE00). Upward faces are printed in the mix of the nearest design angle
+// (project/research/s3b-bands-2026-12-25.md) and predicted at their own angle:
+//   S = argmin dE00(S seen flat, wall of R), M = argmin dE00(M at 45 degrees, wall of R),
+// each over the feasible table recipes whose filaments are R's plus white. The restriction is fixed before any data
+// (spec section 4). A mix exists only once every candidate has a value at its design angle (flat: the table's own
+// `top_lin` or the column of topRecipe.ts; 45: the column of topRecipe.ts); until then, and for a table with no model,
+// faces keep R.
 
-/** Flat-top linear RGB by recipe key; null: computed, but adding-doubling is not exact for that stack. */
+/** Linear RGB at one design angle by recipe key; null: computed, but there is no exact value for that stack. */
 export type TopColumn = ReadonlyMap<string, RGB | null>;
 let topColumn: { table: Table; col: TopColumn } | null = null;
 let topEpoch = 0;
@@ -636,8 +658,28 @@ export function subscribeTop(fn: () => void): () => void {
 export function setTopColumn(col: TopColumn | null): void {
   topColumn = col ? { table, col } : null;
   topChoices.clear();
-  topEpoch++;
-  for (const l of topListeners) l();
+  midChoices.clear();
+  topValuesChanged();
+}
+let midColumn: { table: Table; col: TopColumn } | null = null;
+/** `setTopColumn` for the values at the middle design angle. */
+export function setMidColumn(col: TopColumn | null): void {
+  midColumn = col ? { table, col } : null;
+  midChoices.clear();
+  topValuesChanged();
+}
+/** The middle column installed for the active table. */
+export const installedMidColumn = (): TopColumn | undefined =>
+  midColumn && midColumn.table === table ? midColumn.col : undefined;
+
+/** The recipes M of `recipe` is chosen from that still have no value at 45 degrees. */
+export function midMissing(recipe: Recipe): Recipe[] {
+  const e = find(recipe);
+  if (!e) return [];
+  const col = installedMidColumn();
+  return topCandidates(e)
+    .filter((c) => !col?.has(c.key))
+    .map((c) => c.recipe);
 }
 /** True when every recipe of the active table has a flat-top value (own `top_lin` or the column). */
 export const topColumnReady = (): boolean =>
@@ -679,42 +721,66 @@ function flatTopOf(e: Entry): RGB | undefined {
   return installedTopColumn()?.get(e.key) ?? undefined;
 }
 
-export { TOP_FACE_DEG };
-
 export interface TopChoice {
-  /** the top recipe S (equal to R when no restricted recipe does better) */
+  /** the mix of the band (equal to R when no restricted recipe does better) */
   recipe: Recipe;
-  /** dE00 between the predicted flat top of S and the wall of R */
+  /** dE00 between its prediction at the band's design angle and the wall of R */
   de: number;
   /** the same for R itself */
   deR: number;
 }
 const topChoices = new Map<string, TopChoice>();
+const midChoices = new Map<string, TopChoice>();
+
+function choice(
+  cache: Map<string, TopChoice>,
+  recipe: Recipe,
+  valueOf: (c: Entry) => RGB | undefined,
+  candidates: (e: Entry) => Entry[] | undefined,
+): TopChoice | undefined {
+  const e = find(recipe);
+  if (!e) return undefined;
+  const hit = cache.get(e.key);
+  if (hit) return hit;
+  const own = valueOf(e);
+  const list = own && candidates(e);
+  if (!list) return undefined;
+  const found = nearestToWall(e, own!, valueOf, list);
+  cache.set(e.key, found);
+  return found;
+}
 
 /**
- * The top recipe of R, or undefined when R is not in the table or a candidate has no flat-top value yet.
+ * The top mix S of R, or undefined when R is not in the table or a candidate has no flat-top value yet.
  * Candidates: feasible recipes using only R's filaments and the white role filament. Ties go to R, then to fewer
  * components, then to the table order.
  */
-export function topRecipeFor(recipe: Recipe): TopChoice | undefined {
-  const e = find(recipe);
-  if (!e) return undefined;
-  const hit = topChoices.get(e.key);
-  if (hit) return hit;
-  const choice = chooseTop(e);
-  if (choice) topChoices.set(e.key, choice);
-  return choice;
-}
+export const topRecipeFor = (recipe: Recipe): TopChoice | undefined =>
+  choice(topChoices, recipe, flatTopOf, (e) =>
+    topMissing(e.recipe).length ? undefined : topCandidates(e),
+  );
 
-function chooseTop(e: Entry): TopChoice | undefined {
-  const own = flatTopOf(e);
-  if (!own || topMissing(e.recipe).length) return undefined;
+/** The middle mix M of R: `topRecipeFor` at the middle design angle. */
+export const midRecipeFor = (recipe: Recipe): TopChoice | undefined =>
+  choice(
+    midChoices,
+    recipe,
+    (c) => installedMidColumn()?.get(c.key) ?? undefined,
+    (e) => (midMissing(e.recipe).length ? undefined : topCandidates(e)),
+  );
+
+function nearestToWall(
+  e: Entry,
+  own: RGB,
+  valueOf: (c: Entry) => RGB | undefined,
+  candidates: Entry[],
+): TopChoice {
   const wall = effLab90(e);
   const deR = deltaE00(wall, linToLab(own));
   let best: { e: Entry; de: number } = { e, de: deR };
-  for (const c of topCandidates(e)) {
+  for (const c of candidates) {
     if (c === e) continue;
-    const t = flatTopOf(c);
+    const t = valueOf(c);
     if (!t) continue;
     const de = deltaE00(wall, linToLab(t));
     if (
@@ -728,6 +794,15 @@ function chooseTop(e: Entry): TopChoice | undefined {
   return { recipe: best.e.recipe, de: best.de, deR };
 }
 
+/** The angle whose value the middle column holds. */
+export const MID_ANGLE_DEG = DESIGN_ANGLES[BAND_MID];
+
+/** The entry of M, when there is one. */
+function midEntry(e: Entry): Entry | undefined {
+  const c = midRecipeFor(e.recipe);
+  return c && find(c.recipe);
+}
+
 /** The entry of S, when there is one and it has a flat-top value. */
 function topEntry(e: Entry): Entry | undefined {
   const c = topRecipeFor(e.recipe);
@@ -735,7 +810,7 @@ function topEntry(e: Entry): Entry | undefined {
   return s && flatTopOf(s) ? s : undefined;
 }
 
-/** Tell the subscribers of the top column that the preview's values changed (lib/topRecipe.ts). */
+/** Tell the subscribers of the columns that the preview's values changed (lib/topRecipe.ts). */
 export function topValuesChanged(): void {
   topEpoch++;
   for (const l of topListeners) l();

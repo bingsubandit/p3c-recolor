@@ -12,6 +12,7 @@ import {
   cardLegendMarkdown,
   planCard,
 } from '../lib/calibration/card';
+import { holdBackground } from '../lib/topRecipe';
 import {
   acceptedRecipeCells,
   acceptedSet,
@@ -620,6 +621,8 @@ export function CalibrationDialog(
   },
 ) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  // reading photos and fitting have the computer to themselves
+  useEffect(() => holdBackground(), []);
   if (Sets.activeSet().filaments.length < 2)
     return (
       <Dialog title="Calibrate" onClose={props.onClose}>

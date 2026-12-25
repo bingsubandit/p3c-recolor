@@ -4,17 +4,21 @@ import type { ModelV2 } from './lightmodel/v2/types';
 import { slopePair, type SlopeJob } from './slopePair';
 import type { Recipe } from './types';
 
+/** The model is sent with the first job of each model and kept. */
+let model: ModelV2;
+
 self.onmessage = (
   e: MessageEvent<{
-    model: ModelV2;
-    recipes?: Recipe[];
-    slopes?: SlopeJob[];
+    model?: ModelV2;
+    recipe?: Recipe;
+    slope?: SlopeJob;
   }>,
 ) => {
-  const { model, recipes, slopes } = e.data;
+  model = e.data.model ?? model;
+  const { recipe, slope } = e.data;
   self.postMessage(
-    slopes
-      ? slopes.map((j) => slopePair(model, j))
-      : recipes!.map((r) => flatTopColour(model, r) ?? null),
+    slope
+      ? slopePair(model, slope)
+      : (flatTopColour(model, recipe!) ?? null),
   );
 };

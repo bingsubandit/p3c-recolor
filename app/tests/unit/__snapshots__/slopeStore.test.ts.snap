@@ -1,0 +1,8 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`saved slope colours > SLOPE_VERSION is bumped when the engine gives other values 1`] = `
+[
+  1,
+  "9f0b97f57ed0526dbf987d39a823600dc87a3b3b2cebf994a5328908835feba9",
+]
+`;
