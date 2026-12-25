@@ -358,9 +358,6 @@ export default function App({
     if (!showPrinter) setSpoolRequest(null);
   }, [showPrinter]);
   useExclusive(summaryOpen, () => setSummaryOpen(false));
-  useEffect(() => {
-    if (active !== null) setShowPrinter(false);
-  }, [active]);
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetOpen, setSheetOpen] = useState(true);
   // a target picker is open in the inspector: the palette rows keep their places
@@ -863,6 +860,12 @@ export default function App({
   // the document a load, an undo or a redo installed: a normaliser change to it is not a step (the step it
   // belongs to is already on the timeline, or it is the first state)
   const installed = useRef<ProjectDoc | null>(null);
+  // picking a colour closes Setup, which would cover its inspector; a colour that comes selected with a
+  // restored project is nobody's pick and leaves what the user has opened meanwhile
+  useEffect(() => {
+    if (active !== null && history.state !== installed.current)
+      setShowPrinter(false);
+  }, [active, history]);
   /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
   const systemChange = useCallback(
     (label: string, next: ProjectDoc) => {

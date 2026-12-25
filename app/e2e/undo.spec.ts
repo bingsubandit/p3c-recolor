@@ -212,8 +212,6 @@ test('a filament set that cannot draw the palette: the change and its new colour
     /"setId":"cmykw"/.test(localStorage.getItem('p3c-recolor.setup.v1') ?? ''),
   );
   await page.reload();
-  // the restored model first: opening it closes a panel that is already open
-  await expect(page.locator('.palette .row')).toHaveCount(3);
   await openSetup(page);
   await expect(page.getByRole('button', { name: /^Slot 5: / })).toBeVisible();
   await page.keyboard.press('Escape');

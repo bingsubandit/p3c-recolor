@@ -71,6 +71,7 @@ vi.mock('../../src/lib/palette', async (orig) => {
 
 import { PICK_IDLE_MS } from '../../src/components/RowEditor';
 import App from '../../src/App';
+import { installFakeIdb, removeFakeIdb } from '../helpers/fakeIdb';
 import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
@@ -1171,6 +1172,33 @@ describe('selection, lock and undo', () => {
     expect(Sets.activeSet().id).toBe('cmy-undo');
     expect(mixes()).toEqual(mixesAfter);
     expect(solveSpy).not.toHaveBeenCalled();
+  });
+
+  it('Setup opened while the saved project is being restored stays open', async () => {
+    installFakeIdb();
+    try {
+      const first = await loadPainted();
+      await first.user.click(
+        first.container.querySelector('.palette .rowhead') as HTMLElement,
+      );
+      // the autosave has stored the project with its selected colour
+      await waitFor(
+        () =>
+          expect(localStorage.getItem('p3c-recolor.session')).toMatch(
+            /"active":\d/,
+          ),
+        { timeout: 5000 },
+      );
+      first.unmount();
+      const { container } = render(<App />);
+      await first.user.click(screen.getByTestId('setup-chip'));
+      await waitFor(() =>
+        expect(container.querySelector('.palette .row.active')).not.toBeNull(),
+      );
+      expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
+    } finally {
+      removeFakeIdb();
+    }
   });
 
   it('choosing a filament set is a step of its own: Undo restores the earlier set', async () => {
