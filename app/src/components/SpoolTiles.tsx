@@ -84,7 +84,7 @@ export function SpoolTiles({
             f.td !== undefined && tdSourceLabel(f.tdSource)
               ? `${tdText(f.td, f.tdAtLeast)} · ${tdSourceLabel(f.tdSource)}`
               : null;
-          const only = f.calibrationOnly ? 'Not mixed' : null;
+          const only = f.calibrationOnly ? 'Not in mixes' : null;
           const marked = warnings.filter((w) => w.slots.includes(i + 1));
           return (
             <li key={i} data-testid="spool">
@@ -92,9 +92,9 @@ export function SpoolTiles({
                 variant="quiet"
                 row
                 className={only ? 'tile only' : 'tile'}
-                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', for calibration only, not mixed' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
+                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
                 data-tip={[
-                  only && 'On the calibration card, never mixed into a model',
+                  only && "Don't use in mixes: on the calibration card only",
                   state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
                   f.material,
                   td,
@@ -111,6 +111,7 @@ export function SpoolTiles({
                 )}
                 <span className="name">{f.name}</span>
                 <small className="ui-field-hint">
+                  {only && <Icon name="ban" size={14} />}
                   {only || f.brand || f.material || ' '}
                 </small>
               </Button>

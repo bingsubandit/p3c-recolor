@@ -46,6 +46,7 @@ button:not(
     .ui-disc-head,
     .xd-step-link,
     .popitems *,
+    .ui-dd *,
     .ui-toggle *
   ) {
   font: inherit;
@@ -63,6 +64,7 @@ button:not(
     .ui-disc-head,
     .xd-step-link,
     .popitems *,
+    .ui-dd *,
     .ui-toggle *
   ):hover {
   filter: brightness(1.1);
@@ -215,6 +217,7 @@ button:not(
     .ui-disc-head,
     .xd-step-link,
     .popitems *,
+    .ui-dd *,
     .ui-toggle *
   ):disabled {
   opacity: 0.45;
@@ -484,6 +487,7 @@ button:not(
     .ui-disc-head,
     .xd-step-link,
     .popitems *,
+    .ui-dd *,
     .ui-toggle *
   ):disabled {
   opacity: 0.5;

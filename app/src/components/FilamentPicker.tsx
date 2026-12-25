@@ -299,15 +299,6 @@ export function FilamentPicker({
               Edit details
             </Button>
           </div>
-          {onCalibrationOnly && (
-            <Checkbox
-              checked={!!current.calibrationOnly}
-              disabled={lastToMix}
-              onChange={(e) => onCalibrationOnly(e.target.checked)}
-            >
-              For calibration only: on the card, never mixed into a model
-            </Checkbox>
-          )}
           <TextField
             ref={search}
             type="search"
@@ -396,9 +387,12 @@ export function FilamentPicker({
           onSubmit={(e) => {
             e.preventDefault();
             if (problems.length) return;
-            onApply(
-              fromForm(slot, form, editing === 'current' ? current : undefined),
-            );
+            const prev = editing === 'current' ? current : undefined;
+            // the mark stays with the spool whose details are edited
+            onApply({
+              ...fromForm(slot, form, prev),
+              ...(prev?.calibrationOnly ? { calibrationOnly: true } : {}),
+            });
           }}
         >
           <Field label="Name">
@@ -503,6 +497,20 @@ export function FilamentPicker({
               </Field>
             )}
           </div>
+          {editing === 'current' && onCalibrationOnly && (
+            <Checkbox
+              checked={!!current.calibrationOnly}
+              disabled={lastToMix}
+              title={
+                lastToMix
+                  ? 'At least one filament has to be used in mixes.'
+                  : 'Still on the calibration card'
+              }
+              onChange={(e) => onCalibrationOnly(e.target.checked)}
+            >
+              Don&apos;t use in mixes
+            </Checkbox>
+          )}
           {problems
             .filter((p) => form.name !== '' || !/name/.test(p))
             .map((p) => (

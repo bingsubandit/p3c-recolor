@@ -158,7 +158,7 @@ test('drag a ring: the angle snaps to 15 degrees and shows at the ring, Shift fr
   await page.mouse.up();
   await expect(chip).toBeHidden();
   await expect(reset).toBeVisible();
-  await expect(undo).toHaveAttribute('data-tip', /^Undo Rotate model/);
+  await expect(undo).toHaveAttribute('data-step', /^Rotate model/);
   const t = await exportAndRead(page);
   // a turn about the bed's vertical axis by exactly the angle shown, still flat on the bed
   expect(Math.abs(turnedDeg(t))).toBeCloseTo(Math.abs(shown), 4);
@@ -167,7 +167,7 @@ test('drag a ring: the angle snaps to 15 degrees and shows at the ring, Shift fr
   ]);
   await page.keyboard.press('Escape');
   await undo.click();
-  await expect(undo).toHaveAttribute('data-tip', /^Undo Open model/);
+  await expect(undo).toHaveAttribute('data-step', /^Open model/);
   // free while Shift is held
   await openRotate(page);
   const [fx, fy] = await ringPoint(page, 2);

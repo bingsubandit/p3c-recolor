@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { useExclusive } from '../hooks/useExclusive';
+import { useFloating } from './useFloating';
 
 export type MenuEntry =
   | {
@@ -16,6 +17,8 @@ export type MenuEntry =
       label: string;
       icon?: IconName;
       disabled?: boolean;
+      /** removes or discards something */
+      danger?: boolean;
       /** set for toggles; with `radio`, one choice among its neighbours */
       checked?: boolean;
       radio?: boolean;
@@ -62,7 +65,12 @@ function MenuList({
   focus,
   onChoose,
   onKey,
+  align = 'start',
+  onHidden,
 }: {
+  align?: 'start' | 'end';
+  /** the button was scrolled out of sight */
+  onHidden: () => void;
   label: string;
   items: MenuEntry[];
   focus: number | null;
@@ -70,6 +78,9 @@ function MenuList({
   onKey: (e: KeyboardEvent) => void;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // before the effect that focuses an item: a closed popover takes no focus
+  const panel = useRef<HTMLDivElement>(null);
+  useFloating(panel, true, align, onHidden);
   const entries = items.filter(isItem);
   const n = entries.length;
   const go = (i: number) => refs.current[(i + n) % n]?.focus();
@@ -92,7 +103,12 @@ function MenuList({
   };
   const marks = entries.some((x) => x.checked !== undefined);
   return (
-    <div className="ui-dd" role="menu" aria-label={label}>
+    <div
+      ref={panel}
+      className="ui-dd"
+      role="menu"
+      aria-label={label}
+    >
       {items.map((it) => {
         if (it.kind === 'sep') return <hr key={it.id} role="separator" />;
         if (it.kind === 'heading')
@@ -118,6 +134,7 @@ function MenuList({
             }}
             tabIndex={-1}
             title={it.hint}
+            className={it.danger ? 'danger' : undefined}
             aria-checked={it.checked}
             aria-disabled={it.disabled || undefined}
             onKeyDown={(e) => itemKey(e, i)}
@@ -150,8 +167,11 @@ export function Menu({
   items,
   className = '',
   tip,
+  align,
   children,
 }: {
+  /** which edge of the button the menu lines up with */
+  align?: 'start' | 'end';
   /** accessible name of the button and of the menu */
   label: string;
   items: MenuEntry[];
@@ -198,6 +218,8 @@ export function Menu({
         <MenuList
           label={label}
           items={items}
+          align={align}
+          onHidden={close}
           focus={open.focus}
           onChoose={(it) => {
             if (it.disabled) return;
@@ -292,6 +314,7 @@ export function MenuBar({ menus }: { menus: MenuDef[] }) {
               key={`${m.id}-${open.focus}`}
               label={m.label}
               items={m.items}
+              onHidden={close}
               focus={open.focus}
               onChoose={(it) => {
                 if (it.disabled) return;
