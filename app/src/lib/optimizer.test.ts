@@ -100,7 +100,6 @@ describe('top_lin', () => {
     const r = { slots: [1], ratios: [1] };
     const wall = predictedLin(r, 90);
     const legacyTop = predictedLin(r, 5);
-    const legacy20 = predictedLin(r, 20);
     const legacy11 = predictedLin(r, 11);
     const top = [0.123, 0.234, 0.345];
     setTable(withTop(top));
@@ -109,8 +108,10 @@ describe('top_lin', () => {
     expect(predictedLin(r, 5)).not.toEqual(legacyTop);
     expect(predictedLin(r, 90)).toEqual(wall);
     expect(predictedLin(r, 30)).toEqual(wall);
-    // 10..30 deg: legacy blend with top_lin as the low end (20 deg maps to 50, between the 30 and 60 entries)
-    expect(predictedLin(r, 20)).toEqual(legacy20);
+    // 10..30 deg: straight from top_lin to the wall, without the 30 and 60 deg entries
+    predictedLin(r, 20).forEach((v, c) =>
+      expect(v).toBeCloseTo((top[c] + wall[c]) / 2, 12),
+    );
     expect(predictedLin(r, 11)).not.toEqual(legacy11);
   });
 });

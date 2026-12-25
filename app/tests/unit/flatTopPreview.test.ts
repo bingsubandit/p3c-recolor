@@ -205,6 +205,39 @@ describe('undersides', () => {
   });
 });
 
+describe('between a flat face and a wall', () => {
+  it('moves monotonically per channel, without overshoot, from above and from below', () => {
+    const off = installFlatTop();
+    try {
+      const recipes: Recipe[] = [
+        { slots: [5], ratios: [1] },
+        { slots: [1], ratios: [1] },
+        { slots: [2], ratios: [1] },
+        { slots: [3], ratios: [1] },
+        { slots: [1, 3], ratios: [0.5, 0.5] },
+      ];
+      for (const r of recipes)
+        for (const at of [predictedLin, predictedLinUnder]) {
+          const flat = at(r, 0);
+          const wall = at(r, 90);
+          let last = flat;
+          for (let a = 0; a <= 45; a += 0.5) {
+            const v = at(r, a);
+            v.forEach((x, c) => {
+              const towards = Math.sign(wall[c] - flat[c]);
+              expect((x - last[c]) * towards).toBeGreaterThanOrEqual(-1e-12);
+              expect((wall[c] - x) * towards).toBeGreaterThanOrEqual(-1e-12);
+            });
+            last = v;
+          }
+          last.forEach((x, c) => expect(x).toBeCloseTo(wall[c], 12));
+        }
+    } finally {
+      off();
+    }
+  });
+});
+
 describe('the app route', () => {
   let off = () => {};
   afterEach(async () => {

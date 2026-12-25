@@ -4,7 +4,7 @@ import { deltaE00, linToLab, srgbToLinear, type RGB } from '../color';
 import {
   basePredictedLin,
   defaultTable,
-  effectiveAngle,
+  flatShare,
   getRoofWeight,
   getTableEpoch,
   predictedLin,
@@ -70,11 +70,15 @@ function rawTable(r: Recipe, angle: number): RGB {
 }
 
 describe('roof weight in the optimizer', () => {
-  it('defaults to 0 and reproduces the legacy angle rule exactly', () => {
+  it('defaults to 0: flat at 10 deg, the wall from 30 deg, linear in between', () => {
     expect(getRoofWeight()).toBe(0);
     for (const r of recipes)
       for (const a of ANGLES) {
-        const legacy = rawTable(r, effectiveAngle(a));
+        const flat = flatShare(a);
+        const top = rawTable(r, 10);
+        const legacy = rawTable(r, 90).map(
+          (w, c) => w * (1 - flat) + top[c] * flat,
+        );
         const p = predictedLin(r, a);
         for (let c = 0; c < 3; c++) expect(p[c]).toBeCloseTo(legacy[c], 12);
         expect(basePredictedLin(r, a)).toEqual(p);

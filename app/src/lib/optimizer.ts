@@ -542,14 +542,17 @@ export function roofShare(angleDeg: number): number {
 
 /**
  * The flat top replaces the lowest baked angle (`columnsOf`), so a face at or below the top threshold (10 deg)
- * gets it exactly and 10..30 deg blends from it toward the wall.
+ * gets it exactly and 10..30 deg blends from it to the wall (`flatShare`).
  *
- * Table lookup with the roof model: the wall-or-top prediction (effectiveAngle: walls above 30 deg, a
- * blend toward the flat top below) is moved toward the table interpolated at the true angle by
- * weight * roofShare. weight 0 is exactly the wall-or-top prediction.
+ * Table lookup with the roof model: that wall-or-top prediction is moved toward the table interpolated at the true
+ * angle by weight * roofShare. weight 0 is exactly the wall-or-top prediction. Known limit: the roof share reads the
+ * slope columns (30, 60 deg), which carry the Monte Carlo noise of the v1 kernel.
  */
 function angleLin(lin: RGB[], angleDeg: number, weight: number): RGB {
-  const legacy = interp(lin, effectiveAngle(angleDeg));
+  const flat = flatShare(angleDeg);
+  const legacy = interp(lin, 90).map(
+    (w, c) => w * (1 - flat) + lin[0][c] * flat,
+  ) as RGB;
   const k = weight * roofShare(angleDeg);
   if (k <= 0) return legacy;
   const raw = interp(lin, angleDeg);
@@ -683,12 +686,11 @@ function topRecipeFace(
   return s && lin ? { entry: s, lin } : undefined;
 }
 
-// Faces steeper than 30° are walls (standing decision, docs/standing-rules.md: 45° roofs look like walls);
-// below that the prediction blends toward the flat top.
-export function effectiveAngle(angleDeg: number): number {
-  if (angleDeg >= 30) return 90;
-  if (angleDeg <= 10) return 10;
-  return 10 + ((angleDeg - 10) / 20) * 80;
+// Faces steeper than 30° are walls (standing decision, docs/standing-rules.md: 45° roofs look like walls), faces of
+// 10° and less are flat. In between, the preview goes linearly (in linear light) from the flat value to the wall column;
+// the table's 30° and 60° columns have no part in it. The linear shape is an assumption, not measured.
+export function flatShare(angleDeg: number): number {
+  return Math.min(1, Math.max(0, (TOP_FACE_DEG - angleDeg) / 20));
 }
 
 export function previewHex(recipe: Recipe): string {
