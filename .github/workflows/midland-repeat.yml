@@ -1,0 +1,42 @@
+name: midland repeat
+on:
+  push:
+    branches: [middle-mix-repeat]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: ${{ matrix.side }} ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [branch, main]
+        browser: [chromium, webkit]
+        include:
+          - side: branch
+            ref: 2d241380a2ade4a081f8bf3d8e720d0ec81e57c8
+          - side: main
+            ref: 467345434f626f8b0e0219e821f8618d659e33e1
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          lfs: false
+      - run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: >-
+          npx playwright test e2e/heads6.spec.ts e2e/acceptance.clean.spec.ts e2e/printer.spec.ts e2e/swatchPrinted.spec.ts
+          -g "6 filaments|shares filaments with the starter|picking a filament from the database|a photo is read against the printed swatch"
+          --trace off --project=${{ matrix.browser }} --workers=2 --retries=0 --repeat-each=16 --reporter=list
