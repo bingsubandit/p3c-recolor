@@ -14,10 +14,11 @@ interface Saved {
   pairs: [string, SlopePair][];
 }
 
-export const slopeFingerprint = (model: ModelV2): string =>
+export const slopeFingerprint = (model: ModelV2, photons?: number): string =>
   sha256Hex(
     canonicalJson([
       SLOPE_VERSION,
+      photons ?? null,
       PREDICTION_CONFIG_SHA,
       modelV2ToJson(model),
     ]),

@@ -10,6 +10,7 @@ import { flatTopColour } from './flatTopColour';
 import { slopePair, type SlopeJob } from './slopePair';
 import { loadSlopes, saveSlopes, slopeFingerprint } from './slopeStore';
 import * as Cal from './calibration/store';
+import { calPhotonsOverride } from './debug';
 import {
   computedSlopes,
   midColumnOf,
@@ -132,7 +133,7 @@ function knownOf(m: {
     let pairs = computedSlopes.get(m.source);
     if (!pairs) computedSlopes.set(m.source, (pairs = new Map()));
     const slot = Cal.getActiveKey();
-    const fingerprint = slopeFingerprint(m.model());
+    const fingerprint = slopeFingerprint(m.model(), calPhotonsOverride());
     const into = pairs;
     p = loadSlopes(slot, fingerprint).then((saved) => {
       for (const [k, v] of saved) if (!into.has(k)) into.set(k, v);
@@ -236,6 +237,8 @@ async function computePairs(
   onDone?: () => void,
   signal?: AbortSignal,
 ): Promise<SlopePair[]> {
+  const photons = calPhotonsOverride();
+  if (photons) jobs = jobs.map((j) => ({ ...j, photons }));
   if (typeof Worker === 'undefined')
     return jobs.map((j) => slopePair(model, j));
   const n = Math.min(defaultWorkerCount(), jobs.length);
