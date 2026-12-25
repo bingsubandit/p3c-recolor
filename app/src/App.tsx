@@ -34,7 +34,6 @@ import {
   isIdentityRot,
   layOnFaceRot,
   mulRot,
-  orientModel,
   rotated,
   type Rot,
 } from './lib/orientation';
@@ -93,7 +92,10 @@ import {
   uncalibratedIn,
   uncalibratedNames,
 } from './lib/filamentStatus';
+import { processOf } from './lib/printEstimate';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
+import { useOrientation } from './hooks/useOrientation';
+import { loadPrepared } from './lib/orient/run';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import { ensureSlopes, ensureTopRecipes } from './lib/topRecipe';
@@ -278,10 +280,6 @@ export default function App({
   const source = modelRef?.source ?? null;
   const texInfo = modelRef?.texInfo ?? null;
   const [rotating, setRotating] = useState(false);
-  const model = useMemo(
-    () => (baseModel ? orientModel(baseModel, rot) : null),
-    [baseModel, rot],
-  );
   // the project store follows the open model's files, whoever changed them (open, Clear, undo)
   const fileSync = useMemo(
     () =>
@@ -368,6 +366,24 @@ export default function App({
   const printer = Sets.activePrinter();
   const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
+  const objectSettings = (
+    baseModel?.raw as { settings?: Record<string, string> } | undefined
+  )?.settings;
+  const proc = useMemo(
+    () => processOf(printProcess.settings, objectSettings),
+    [printProcess.settings, objectSettings],
+  );
+  // the mixes decide the top faces only where a mesh is placed more than once
+  const mixKeys: Record<number, string> = {};
+  for (const e of baseModel?.repeats?.flatMap((r) => r.exts) ?? [])
+    if (pal.recipes[e]) mixKeys[e] = recipeKey(pal.recipes[e]);
+  // `model` is the model as it lies on the bed; turning it is work done off the main thread
+  const {
+    model,
+    result: oriented,
+    frame,
+    settled,
+  } = useOrientation(baseModel, rot, proc, mixKeys);
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
@@ -582,6 +598,8 @@ export default function App({
       try {
         const loaded = await load(bytes);
         if (seq !== loadSeq.current) return false;
+        await loadPrepared(loaded);
+        if (seq !== loadSeq.current) return false;
         setLoaded(
           {
             loaded,
@@ -620,6 +638,8 @@ export default function App({
           p,
           history.state.params.matchMode ?? 'baseline',
         );
+        if (seq !== texSeq.current) return;
+        await loadPrepared(r.model);
         if (seq !== texSeq.current) return;
         const ref: ModelRef = {
           loaded: r.model,
@@ -1439,7 +1459,8 @@ export default function App({
   }, [pal.recipes, exported]);
 
   const { seeInfo, seeColors, seeExtruders } = useSeeThrough({
-    model,
+    // thickness does not change with the orientation
+    model: baseModel,
     stale,
     groups,
     transparency: pal.transparency,
@@ -1724,14 +1745,11 @@ export default function App({
         : { tops: {}, keepR: new Set<number>() },
     [model, assignments, seeExtruders, topEpoch, tableEpoch, printer],
   );
-  const {
-    estimate,
-    rows: useRows,
-    topMask,
-  } = usePrintEstimate({
-    model,
+  const { estimate, rows: useRows } = usePrintEstimate({
+    geometry: oriented?.geometry ?? null,
+    groupKinds: model?.groupKinds,
+    process: proc,
     stale,
-    templateSettings: printProcess.settings,
     recipes: pal.recipes,
     topRecipes: tops,
     filaments: fset.filaments,
@@ -1759,6 +1777,8 @@ export default function App({
   const cancelExportWait = () => exportAbort.current?.abort();
   const requestExport = async () => {
     let assigned: Record<number, Recipe> | undefined;
+    // the export is made of the orientation on screen: its job may still be running
+    await settled();
     if (Sets.getEstimateState() === 'provisional') {
       const ac = new AbortController();
       exportAbort.current = ac;
@@ -2373,20 +2393,18 @@ export default function App({
           {model ? (
             <>
               <Viewer
-                model={model}
+                frame={frame}
                 mode={mode}
                 assignments={assignments}
                 optics={optics}
                 transparency={transparency}
                 seeThrough={viewColors}
-                topMask={topMask}
                 tops={tops}
                 keepR={keepR}
                 hidden={hiddenExtruders}
                 highlight={highlight}
                 resetTick={resetTick}
                 light={{ id: effLight.id, dir: dirOf(effLight) }}
-                base={baseModel!}
                 rotate={
                   rotating
                     ? {
