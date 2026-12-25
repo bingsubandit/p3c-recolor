@@ -2311,7 +2311,7 @@ export default function App({
             onReset={() => setLeftWidth(undefined)}
           />
         )}
-        <section className="stage">
+        <section className={`stage${rotating ? ' turning' : ''}`}>
           {model ? (
             <>
               <Viewer
