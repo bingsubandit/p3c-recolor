@@ -6,14 +6,12 @@ import {
   type LightId,
 } from '../lib/viewerLighting';
 import { useExclusive } from '../hooks/useExclusive';
+import { AXES, SNAP_DEG, type Axis } from '../lib/rotateGizmo';
 import {
   Button,
-  Field,
   IconButton,
   LightDial,
-  LinkButton,
   Segmented,
-  TextField,
   Toggle,
   Toolbar,
   type IconName,
@@ -50,93 +48,66 @@ export function ViewSwitch({
 }
 
 export interface OrientProps {
-  laying: boolean;
+  /** the rotate tool is on: rings and standing faces on the model */
+  on: boolean;
   rotated: boolean;
-  onLay: () => void;
-  onTip: (axis: 'x' | 'y', deg: number) => void;
-  onTurn: (deg: number) => void;
+  onToggle: (on: boolean) => void;
+  onTurn: (axis: Axis, deg: number) => void;
   onReset: () => void;
 }
 
-const TIPS: [IconName, string, 'x' | 'y', number][] = [
-  ['arrow-up', 'Tip back', 'x', -90],
-  ['arrow-right', 'Tip right', 'y', 90],
-  ['arrow-down', 'Tip forward', 'x', 90],
-  ['arrow-left', 'Tip left', 'y', -90],
-];
+const KEY_STEPS: Record<string, number> = {
+  ArrowLeft: -SNAP_DEG,
+  ArrowDown: -SNAP_DEG,
+  ArrowRight: SNAP_DEG,
+  ArrowUp: SNAP_DEG,
+};
 
-/** Print orientation: what the preview shows is what the export carries. */
-function OrientPanel({
-  laying,
-  rotated,
-  onLay,
-  onTip,
-  onTurn,
-  onReset,
-  step,
-  onStep,
-}: OrientProps & { step: string; onStep: (s: string) => void }) {
-  const deg = Math.min(180, Math.max(0, Number(step) || 0));
-  const button = (
-    icon: IconName,
-    name: string,
-    tip: string,
-    run: () => void,
-  ) => (
-    <IconButton
-      key={name}
-      icon={icon}
-      label={name}
-      tip={tip}
-      tipPos="up"
-      onClick={run}
-    />
-  );
+/**
+ * Beside the rings only what they cannot do: Reset once the model is turned, and for the keyboard one button per
+ * axis (out of sight until it has the focus) that the arrow keys turn.
+ */
+function RotateTools({ rotated, onTurn, onReset }: OrientProps) {
+  const [said, setSaid] = useState('');
+  const turn = (axis: Axis, deg: number) => {
+    setSaid(`Turned ${deg}° about ${axis.toUpperCase()}`);
+    onTurn(axis, deg);
+  };
   return (
-    <Toolbar name="Print orientation" className="toolpanel orient">
-      <Button
-        icon="box"
-        block
-        selected={laying}
-        aria-pressed={laying}
-        tip="Then click a face of the model to lay it flat on the bed"
-        onClick={onLay}
-      >
-        {laying ? 'Click a face' : 'Lay a face down'}
-      </Button>
-      <div className="orientrow">
-        {button('rotate-ccw', 'Turn left', 'Turn left on the bed', () =>
-          onTurn(deg),
-        )}
-        {TIPS.map(([icon, name, axis, by]) =>
-          button(icon, name, `${name} 90°`, () => onTip(axis, by)),
-        )}
-        {button('rotate-cw', 'Turn right', 'Turn right on the bed', () =>
-          onTurn(-deg),
-        )}
-      </div>
-      <div className="orientfoot">
-        <Field label="Turn by" inline>
-          <TextField
-            type="number"
-            unit="°"
-            min={0}
-            max={180}
-            step={5}
-            aria-label="Turn by degrees"
-            value={step}
-            onChange={(e) => onStep(e.target.value)}
-          />
-        </Field>
-        <LinkButton
-          aria-label="Reset orientation"
-          disabled={!rotated}
-          onClick={onReset}
-        >
-          Reset
-        </LinkButton>
-      </div>
-    </Toolbar>
+    <>
+      {rotated && (
+        <Toolbar name="Orientation" className="toolpanel rotatetools">
+          <Button
+            icon="rotate-ccw"
+            aria-label="Reset orientation"
+            onClick={onReset}
+          >
+            Reset
+          </Button>
+        </Toolbar>
+      )}
+      <Toolbar name="Turn with the arrow keys" className="toolpanel axiskeys">
+        {AXES.map((a) => (
+          <Button
+            key={a}
+            aria-label={`${a.toUpperCase()} axis`}
+            aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+            onClick={() => turn(a, SNAP_DEG)}
+            onKeyDown={(e) => {
+              const by = KEY_STEPS[e.key];
+              if (!by) return;
+              e.preventDefault();
+              turn(a, by);
+            }}
+          >
+            {a.toUpperCase()} axis
+          </Button>
+        ))}
+      </Toolbar>
+      <span className="vh" aria-live="polite">
+        {said}
+      </span>
+    </>
   );
 }
 
@@ -174,7 +145,7 @@ function LightPanel({
   );
 }
 
-/** The tools at the right edge of the stage: fit view, light, orientation, see-through. */
+/** The tools at the right edge of the stage: fit view, light, rotate, see-through. */
 export function StageRail({
   onFit,
   light,
@@ -196,24 +167,25 @@ export function StageRail({
   onSeeThrough: (on: boolean) => void;
   orient: OrientProps;
 }) {
-  const [open, setOpen] = useState<'light' | 'orient' | null>(null);
-  const [step, setStep] = useState('15');
+  const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  useExclusive(open !== null, () => setOpen(null));
+  const { on, onToggle } = orient;
+  useExclusive(open, () => setOpen(false));
+  useExclusive(on, () => onToggle(false));
   useEffect(() => {
-    if (!open) return;
+    if (!open && !on) return;
     const key = (e: KeyboardEvent) => {
       // Escape inside a modal dialog belongs to that dialog
       const at = e.target instanceof Element ? e.target : null;
       if (e.key !== 'Escape' || at?.closest('.overlay, [aria-modal="true"]'))
         return;
       e.preventDefault();
-      setOpen(null);
+      setOpen(false);
+      onToggle(false);
     };
-    // the orientation panel stays while the model is clicked: laying a face down needs that click
+    // the light panel closes on a click outside; the rotate tool works on the model and stays
     const away = (e: PointerEvent) => {
-      if (open === 'light' && !root.current?.contains(e.target as Node))
-        setOpen(null);
+      if (open && !root.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('keydown', key, true);
     document.addEventListener('pointerdown', away);
@@ -221,7 +193,7 @@ export function StageRail({
       document.removeEventListener('keydown', key, true);
       document.removeEventListener('pointerdown', away);
     };
-  }, [open]);
+  }, [open, on, onToggle]);
   const tool = (
     icon: IconName,
     name: string,
@@ -239,8 +211,6 @@ export function StageRail({
       onClick={run}
     />
   );
-  const toggle = (p: 'light' | 'orient') =>
-    setOpen((now) => (now === p ? null : p));
   return (
     <div ref={root}>
       <Toolbar name="View tools" column className="rail">
@@ -249,16 +219,12 @@ export function StageRail({
           'sun',
           `Lighting: ${presetOf(light).label}`,
           'Lighting',
-          () => toggle('light'),
-          { 'aria-expanded': open === 'light' },
+          () => setOpen((o) => !o),
+          { 'aria-expanded': open },
         )}
-        {tool(
-          'rotate-3d',
-          'Orientation',
-          'Print orientation',
-          () => toggle('orient'),
-          { 'aria-expanded': open === 'orient' },
-        )}
+        {tool('rotate-3d', 'Rotate', 'Rotate', () => onToggle(!on), {
+          'aria-expanded': on,
+        })}
         {tool(
           'droplets',
           'Show transparency',
@@ -267,7 +233,7 @@ export function StageRail({
           { pressed: seeThrough },
         )}
       </Toolbar>
-      {open === 'light' && (
+      {open && (
         <LightPanel
           value={light}
           onPick={onLight}
@@ -276,9 +242,7 @@ export function StageRail({
           onDirReset={onDirReset}
         />
       )}
-      {open === 'orient' && (
-        <OrientPanel {...orient} step={step} onStep={setStep} />
-      )}
+      {on && <RotateTools {...orient} />}
     </div>
   );
 }

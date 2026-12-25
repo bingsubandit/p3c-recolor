@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AMBIENT_SHARE,
-  defaultLightFor,
+  DEFAULT_LIGHT,
   lightIntensities,
   shade,
 } from './viewerLighting';
@@ -151,10 +151,9 @@ describe('lighting presets', () => {
   });
 });
 
-describe('default lighting per view', () => {
-  it('predicted starts on Colour-true, painted on a shaded side-lit preset (not the headlight)', () => {
-    expect(defaultLightFor('predicted')).toBe('colour-true');
-    expect(defaultLightFor('painted')).toBe('studio');
-    expect(presetOf(defaultLightFor('painted')).headlight).toBeFalsy();
+describe('default lighting', () => {
+  it('is Colour-true, the headlight under which a facing face shows its own colour', () => {
+    expect(DEFAULT_LIGHT).toBe('colour-true');
+    expect(presetOf(DEFAULT_LIGHT).headlight).toBe(true);
   });
 });

@@ -38,7 +38,7 @@ export interface Row {
   kind?: 'part' | 'paint';
   /** see-through setting of a solid part (absent = opaque) */
   transparency?: Transparency;
-  /** ΔE00 the gamut map moved the target by (present only when the colour is outside what the set can print) */
+  /** ΔE00 to the nearest mix the set can print (present only when no mix is within the print tolerance) */
   mapped?: number;
   /** what the see-through setting resolves to (present whenever `transparency` is) */
   seeThrough?: SeeInfo;

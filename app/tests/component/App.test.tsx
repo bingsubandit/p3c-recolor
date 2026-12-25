@@ -35,7 +35,7 @@ vi.mock('../../src/components/Viewer', () => ({
     transparency?: boolean;
     seeThrough?: Record<number, number[]>;
     onPickRegion?: (extruder: number | null) => void;
-    onLayFace?: (normal: [number, number, number]) => void;
+    rotate?: { onLay: (normal: [number, number, number]) => void };
   }) => (
     <div
       data-testid="viewer"
@@ -48,9 +48,9 @@ vi.mock('../../src/components/Viewer', () => ({
       <button type="button" onClick={() => p.onPickRegion?.(2)}>
         pick region 2
       </button>
-      {/* stands for a click on a face while Lay on face is on (the real viewer passes the face normal) */}
-      {p.onLayFace && (
-        <button type="button" onClick={() => p.onLayFace?.([1, 0, 0])}>
+      {/* stands for a click on a face while the rotate tool is on (the real viewer passes the face normal) */}
+      {p.rotate && (
+        <button type="button" onClick={() => p.rotate?.onLay([1, 0, 0])}>
           click a face
         </button>
       )}
@@ -782,11 +782,11 @@ describe('selection, lock and undo', () => {
 
   it('lay on face is one undo step: Undo restores the previous orientation, Redo the new one', async () => {
     const { user } = await loadPainted();
-    await user.click(screen.getByRole('button', { name: 'Orientation' }));
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    // Reset is there only while the model is turned
     const reset = () =>
-      screen.getByRole('button', { name: 'Reset orientation' });
-    expect(reset()).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Lay a face down' }));
+      screen.queryByRole('button', { name: 'Reset orientation' });
+    expect(reset()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'click a face' }));
     expect(reset()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
@@ -794,10 +794,10 @@ describe('selection, lock and undo', () => {
       'Undo Lay on face (Ctrl+Z)',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(reset()).toBeDisabled();
+    expect(reset()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(reset()).toBeEnabled();
-    await user.click(reset());
+    await user.click(reset()!);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'data-tip',
       'Undo Reset orientation (Ctrl+Z)',
