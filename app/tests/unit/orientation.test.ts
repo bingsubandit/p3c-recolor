@@ -19,7 +19,7 @@ import {
   setTopColumn,
 } from '../../src/lib/optimizer';
 import { BAND_TOP, bandOf } from '../../src/lib/topFaceRule';
-import { shippedTopColumn } from '../../src/lib/topRecipe';
+import { ensureTopRecipes, shippedTopColumn } from '../../src/lib/topRecipe';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { orientBuildItems } from '../../src/lib/threemf/orient';
@@ -248,6 +248,7 @@ describe('top-recipe faces follow the orientation', () => {
     expect(sets).not.toContainEqual(flat.tris);
   });
   it('tipped 45 degrees onto an edge the two upward faces are slopes (the middle mix)', async () => {
+    await ensureTopRecipes([]);
     const edge = await run(
       fixtureBytes('unpainted_cube.3mf'),
       rotated(ROT_IDENT, 'x', 45),

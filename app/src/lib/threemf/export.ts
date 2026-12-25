@@ -854,17 +854,18 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
       (await zip.file('Metadata/project_settings.config')!.async('string')) ||
         '{}',
     ) as Settings;
-    const rep = tops.topOf.size + tops.midOf.size
-      ? await paintTopFaces(
-          zip,
-          { top: tops.topOf, mid: tops.midOf },
-          processOf(
-            projSettings,
-            (model.raw as { settings?: Record<string, string> }).settings,
-          ),
-          ctx?.topCapCounts,
-        )
-      : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
+    const rep =
+      tops.topOf.size + tops.midOf.size
+        ? await paintTopFaces(
+            zip,
+            { top: tops.topOf, mid: tops.midOf },
+            processOf(
+              projSettings,
+              (model.raw as { settings?: Record<string, string> }).settings,
+            ),
+            ctx?.topCapCounts,
+          )
+        : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
     ctx?.onTopReport?.({
       ...rep,
       recipes: new Set([...tops.topOf.keys(), ...tops.midOf.keys()]).size,

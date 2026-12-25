@@ -1,10 +1,5 @@
 // the pre-baked generic estimate of the built-in CMYKW set (genericOptics.ts, scripts in tests/unit/genericTableGen.slow.test.ts)
-import {
-  BAND_MID,
-  BAND_TOP,
-  bandOf,
-  DESIGN_ANGLES,
-} from './topFaceRule';
+import { BAND_MID, BAND_TOP, bandOf, DESIGN_ANGLES } from './topFaceRule';
 import tableJson from '../assets/generic_table.json';
 import {
   deltaE00,

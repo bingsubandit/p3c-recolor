@@ -127,7 +127,8 @@ function shippedSlopes(): Map<string, SlopePair> {
  * (optimizer.slopeLin).
  */
 const midOf = ([p, q]: SlopePair): RGB => {
-  const t = (MID_ANGLE_DEG - SLOPE_ANGLES[0]) / (SLOPE_ANGLES[1] - SLOPE_ANGLES[0]);
+  const t =
+    (MID_ANGLE_DEG - SLOPE_ANGLES[0]) / (SLOPE_ANGLES[1] - SLOPE_ANGLES[0]);
   return [0, 1, 2].map((c) => p[c] * (1 - t) + q[c] * t) as RGB;
 };
 

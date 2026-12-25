@@ -164,10 +164,10 @@ describe('preview of a sloped face', () => {
       ).toBe(true);
       expect(m.de, name).toBeLessThanOrEqual(m.deR);
       // the value it was chosen by is the preview's own at 45 degrees
-      expect(dE(predictedLinRegular(m.recipe, 45), wallOf(r)), name).toBeCloseTo(
-        m.de,
-        9,
-      );
+      expect(
+        dE(predictedLinRegular(m.recipe, 45), wallOf(r)),
+        name,
+      ).toBeCloseTo(m.de, 9);
       for (const t of defaultTable.recipes) {
         if (!t.c.every((s) => allowed.has(s))) continue;
         const c = { slots: t.c, ratios: t.r };

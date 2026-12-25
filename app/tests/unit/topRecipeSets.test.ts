@@ -79,7 +79,9 @@ describe('top recipes by table', () => {
     );
     const m = midRecipeFor(R)!;
     expect(m.de).toBeLessThanOrEqual(m.deR);
-    expect(installedMidColumn()!.size).toBeLessThan(defaultTable.recipes.length);
+    expect(installedMidColumn()!.size).toBeLessThan(
+      defaultTable.recipes.length,
+    );
     // only the candidates of the recipes asked for are computed
     expect(col.size).toBeLessThan(defaultTable.recipes.length);
     await Cal.applyCalibration(
