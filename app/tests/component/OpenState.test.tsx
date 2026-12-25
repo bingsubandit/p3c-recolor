@@ -31,7 +31,7 @@ const POPUPS: [role: string, name: RegExp][] = [
   ['button', /^Setup: /],
   ['button', /^Print summary/],
   ['button', /^Lighting:/],
-  ['button', /^Orientation$/],
+  ['button', /^Rotate$/],
   ['button', /^Sort colours/],
   ['button', /^Palette settings$/],
 ];

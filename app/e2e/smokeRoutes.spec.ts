@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { exportOk, loadCube, openOrientation } from './helpers';
+import { exportOk, loadCube, turnByKeys } from './helpers';
 
 // Browser smoke tests of two release-plan stage 6 routes: the top recipe (`?toprecipe`) and a see-through part.
 const FIX = join(
@@ -54,13 +54,7 @@ async function readTriangles(path: string): Promise<Tri[]> {
 async function cubeExport(page: Page, url: string, tip: boolean) {
   await loadCube(page, url);
   await expect(page.locator('.stage canvas')).toBeVisible();
-  if (tip) {
-    await openOrientation(page);
-    await page
-      .getByRole('group', { name: 'Print orientation' })
-      .getByRole('button', { name: 'Tip forward' })
-      .click();
-  }
+  if (tip) await turnByKeys(page, 'X', 'ArrowUp', 6);
   const { path } = await exportOk(page);
   return readTriangles(path);
 }

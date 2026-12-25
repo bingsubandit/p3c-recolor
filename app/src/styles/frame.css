@@ -170,21 +170,34 @@ main.workspace.has-model[data-inspector="open"] {
   right: calc(var(--tap) + var(--s-6));
   max-width: calc(100% - var(--tap) - 48px);
 }
-.toolpanel.orient {
+.toolpanel.rotatetools {
   top: 120px;
 }
-.orientrow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+/* the keyboard's way to turn: out of sight until it has the focus */
+.toolpanel.axiskeys {
+  top: 176px;
+  opacity: 0;
+  pointer-events: none;
 }
-.orientfoot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-5);
-  width: 100%;
-  padding: 0 var(--s-1);
+.toolpanel.axiskeys:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* the angle at the ring while it is dragged */
+.anglechip {
+  position: absolute;
+  z-index: 4;
+  translate: -50% -140%;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--e-2);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .lights {
   flex-wrap: wrap;
@@ -380,10 +393,12 @@ main.workspace.has-model[data-inspector="open"] {
     top: 62px;
     right: var(--s-2);
   }
-  .toolpanel,
-  .toolpanel.orient {
+  .toolpanel {
     top: 62px;
     right: calc(var(--tap) + var(--s-5));
+  }
+  .toolpanel.axiskeys {
+    top: 118px;
   }
   .factsline {
     left: 50%;
