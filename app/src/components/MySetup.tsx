@@ -1,3 +1,4 @@
+import { FilePicker } from '../ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { saveFile } from '../lib/download';
 import { parseCalibration } from '../lib/calibration/store';
@@ -134,11 +135,9 @@ export function useMySetup(
     save,
     choose: () => fileIn.current?.click(),
     input: (
-      <input
+      <FilePicker
         ref={fileIn}
-        type="file"
         accept=".json,application/json"
-        hidden
         aria-label="Load my setup file"
         data-testid="mysetup-file"
         onChange={(e) => {

@@ -21,7 +21,6 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
-import { LinkButton } from './ui/Button';
 import { SetupPanel } from './components/SetupPanel';
 import { useClearSetup } from './components/ClearSetup';
 import type { Repair } from './lib/userState/clear';
@@ -48,7 +47,9 @@ import {
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './ui/Popover';
 import { Slider } from './ui/Slider';
-import { Button, IconButton } from './ui/Button';
+import { Button, IconButton, LinkButton } from './ui/Button';
+import { FilePicker } from './ui/Pickers';
+import { TextField } from './ui/Field';
 import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
 import { TopBar } from './components/TopBar';
@@ -2027,11 +2028,9 @@ export default function App({
             : null
         }
       />
-      <input
+      <FilePicker
         ref={corrFile}
-        type="file"
         accept=".json,application/json"
-        hidden
         onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
@@ -2270,11 +2269,12 @@ export default function App({
                     <div className="controls">
                       <label>
                         Size (longest side, mm)
-                        <input
+                        <TextField
                           type="number"
                           min={5}
                           max={250}
                           step={1}
+                          aria-label="Size (longest side, mm)"
                           value={tex.sizeMm}
                           {...holdTex}
                           onChange={(e) => {
@@ -2412,12 +2412,10 @@ export default function App({
           {exportWaiting && (
             <ExportWait name={name} onCancel={cancelExportWait} />
           )}
-          <input
+          <FilePicker
             ref={fileInput}
-            type="file"
             accept={ACCEPT}
             multiple
-            hidden
             onChange={(e) => {
               const fs = [...(e.target.files ?? [])];
               if (fs.length) void openFiles(fs);
@@ -2494,9 +2492,7 @@ export default function App({
             onClose={() => setProblem(null)}
             actions={
               problem.openAnother && (
-                <button type="button" className="linkbtn" onClick={openPicker}>
-                  Open another
-                </button>
+                <LinkButton onClick={openPicker}>Open another</LinkButton>
               )
             }
           >
@@ -2539,9 +2535,7 @@ export default function App({
               });
             }}
             actions={
-              <button
-                type="button"
-                className="linkbtn"
+              <LinkButton
                 onClick={() => {
                   // the colours the notice counted: the same solve, applied
                   history.commit(
@@ -2557,7 +2551,7 @@ export default function App({
                 }}
               >
                 Update, then export again
-              </button>
+              </LinkButton>
             }
           >
             {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'}{' '}
@@ -2571,9 +2565,7 @@ export default function App({
             detail="Saved by an earlier version, for unknown filaments."
             actions={
               <>
-                <button
-                  type="button"
-                  className="linkbtn"
+                <LinkButton
                   onClick={() =>
                     setInfo(
                       `Attached ${Corr.attachQuarantine()} corrections to ${fset.name}`,
@@ -2581,14 +2573,10 @@ export default function App({
                   }
                 >
                   Use
-                </button>
-                <button
-                  type="button"
-                  className="linkbtn"
-                  onClick={() => Corr.discardQuarantine()}
-                >
+                </LinkButton>
+                <LinkButton onClick={() => Corr.discardQuarantine()}>
                   Discard
-                </button>
+                </LinkButton>
               </>
             }
           >
@@ -2603,9 +2591,7 @@ export default function App({
             detail="Saved by an earlier version, for an unknown filament set."
             actions={
               <>
-                <button
-                  type="button"
-                  className="linkbtn"
+                <LinkButton
                   onClick={() => {
                     void Sets.attachQuarantinedFits().then(
                       ({ attached: n, kept }) => {
@@ -2626,14 +2612,10 @@ export default function App({
                   }}
                 >
                   Use
-                </button>
-                <button
-                  type="button"
-                  className="linkbtn"
-                  onClick={() => Sets.discardQuarantinedFits()}
-                >
+                </LinkButton>
+                <LinkButton onClick={() => Sets.discardQuarantinedFits()}>
                   Discard
-                </button>
+                </LinkButton>
               </>
             }
           >

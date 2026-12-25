@@ -1,3 +1,4 @@
+import { LinkButton } from '../ui';
 import {
   CAL_LABEL,
   calTip,
@@ -115,9 +116,7 @@ export function CalCount({
       </span>
       {dots && <FilamentDots cal={cal} filaments={filaments} />}
       {!all && (
-        <button type="button" className="linkbtn" onClick={onCalibrate}>
-          Calibrate the rest
-        </button>
+        <LinkButton onClick={onCalibrate}>Calibrate the rest</LinkButton>
       )}
     </span>
   );

@@ -1,3 +1,4 @@
+import { Menu } from '../ui/Menu';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as C from '../lib/corrections';
 import { joinNames } from '../lib/joinNames';
@@ -15,7 +16,6 @@ import {
   ListRow,
   Meter,
   MixBar,
-  Popover,
   SplitSwatch,
 } from '../ui';
 
@@ -373,40 +373,20 @@ export function PaletteTools({
         />
       )}
       {rows.length > 1 && (
-        <Popover
-          icon="arrow-up-down"
+        <Menu
           label="Sort colours"
+          className={`sortmenu${order === 'model' ? '' : ' on'}`}
           tip={`Sort colours: ${ORDERS.find((o) => o.id === order)?.label.toLowerCase()}`}
-          pressed={order !== 'model'}
+          items={ORDERS.map((o) => ({
+            id: o.id,
+            label: o.label,
+            radio: true,
+            checked: order === o.id,
+            onSelect: () => onOrder(o.id),
+          }))}
         >
-          {(close) => (
-            <div
-              role="menu"
-              aria-label="Order of the colours"
-              className="popitems"
-            >
-              {ORDERS.map((o) => (
-                <Button
-                  key={o.id}
-                  row
-                  variant="quiet"
-                  size="sm"
-                  role="menuitemradio"
-                  aria-checked={order === o.id}
-                  onClick={() => {
-                    onOrder(o.id);
-                    close();
-                  }}
-                >
-                  <span className="chk">
-                    {order === o.id && <Icon name="check" size={16} />}
-                  </span>
-                  {o.label}
-                </Button>
-              ))}
-            </div>
-          )}
-        </Popover>
+          <Icon name="arrow-up-down" size={16} />
+        </Menu>
       )}
       {children}
     </span>

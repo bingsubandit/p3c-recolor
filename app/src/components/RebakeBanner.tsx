@@ -1,3 +1,4 @@
+import { LinkButton } from '../ui/Button';
 import { useSyncExternalStore } from 'react';
 import * as Sets from '../lib/sets';
 import { Message } from '../ui/Message';
@@ -11,15 +12,7 @@ export function RebakeBanner() {
     <Message
       kind="working"
       testId="rebake-progress"
-      actions={
-        <button
-          type="button"
-          className="linkbtn"
-          onClick={() => Sets.stopRebake()}
-        >
-          Stop
-        </button>
-      }
+      actions={<LinkButton onClick={() => Sets.stopRebake()}>Stop</LinkButton>}
     >
       Updating colours {pct}%
       <progress

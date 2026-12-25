@@ -1,3 +1,4 @@
+import { LinkButton } from '../ui/Button';
 import { useSyncExternalStore } from 'react';
 import { storageNotice, subscribeStorageFailure } from '../lib/state/storage';
 import { Message } from '../ui/Message';
@@ -31,11 +32,7 @@ export function StorageNotice({ onSave }: { onSave: () => void }) {
       kind="warn"
       testId="storage-notice"
       detail={detail}
-      actions={
-        <button type="button" className="linkbtn" onClick={onSave}>
-          Save file
-        </button>
-      }
+      actions={<LinkButton onClick={onSave}>Save file</LinkButton>}
     >
       {line}
     </Message>

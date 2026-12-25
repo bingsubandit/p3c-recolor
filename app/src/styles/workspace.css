@@ -170,16 +170,6 @@ aside.right {
   background: var(--warn-soft);
   color: var(--warn);
 }
-.linkbtn {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
 .ui-chip .calic {
   margin-left: 2px;
 }
@@ -299,7 +289,7 @@ aside.right {
     box-shadow: none;
   }
   .calcount .caldots,
-  .calcount .linkbtn {
+  .calcount .ui-link {
     display: none;
   }
 }

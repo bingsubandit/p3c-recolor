@@ -489,15 +489,6 @@ button:not(
   opacity: 0.5;
   cursor: default;
 }
-.ui-status .linkbtn,
-button.linkbtn {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--accent);
-  text-decoration: underline;
-  font-size: inherit;
-}
 .dialog.credits {
   font-size: var(--fs-md);
 }

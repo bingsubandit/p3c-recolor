@@ -52,8 +52,13 @@ async function openPly() {
   await waitFor(() => expect(converted.modes).toHaveLength(1));
   return { user, ...r };
 }
+/** What each row shows: the colour to match, the print colour, the mix and the match level. */
 const targets = (c: HTMLElement) =>
-  [...c.querySelectorAll('.palette .row')].map((r) => r.textContent);
+  [...c.querySelectorAll('.palette .row')].map((r) =>
+    [...r.querySelectorAll('[role="img"]')]
+      .map((e) => e.getAttribute('aria-label'))
+      .join(' / '),
+  );
 const undoTip = () =>
   screen.getByRole('button', { name: 'Undo' }).getAttribute('data-tip');
 
