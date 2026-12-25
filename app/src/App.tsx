@@ -1294,6 +1294,15 @@ export default function App({
       }));
     else edit(label, pal, { solve: 'all' });
   };
+  /** Close the inspector; a focus that was inside it goes back to the colour's row. */
+  const closeInspector = useCallback(() => {
+    const at = document.activeElement;
+    if (at?.matches(':focus-visible') && at.closest('aside.right'))
+      document
+        .querySelector<HTMLElement>('.palette .row.active .ui-rowopen')
+        ?.focus();
+    setActive(null);
+  }, []);
   // Escape clears the selected colour unless a dialog or text field has focus
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -1311,11 +1320,11 @@ export default function App({
         )
       )
         return;
-      setActive(null);
+      closeInspector();
     };
     document.addEventListener('keydown', onEsc);
     return () => document.removeEventListener('keydown', onEsc);
-  }, []);
+  }, [closeInspector]);
   // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
   // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
   // immediate. The ref makes the timer call the newest closure (latest pal/params).
@@ -2441,7 +2450,7 @@ export default function App({
               mixFilaments={fset.filaments}
               calStates={calStates}
               hidden={hidden.includes(activeRow.id)}
-              onClose={() => setActive(null)}
+              onClose={closeInspector}
               onLock={onLock}
               onToggleHidden={toggleHidden}
               onPick={(id, recipe) =>

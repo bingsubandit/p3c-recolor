@@ -180,6 +180,10 @@ export function StageRail({
       if (e.key !== 'Escape' || at?.closest('.overlay, [aria-modal="true"]'))
         return;
       e.preventDefault();
+      // what was focused goes away with the tool: the focus returns to the button that opened it
+      const back = open ? '[aria-label^="Lighting"]' : '[aria-label="Rotate"]';
+      if (at?.closest('.toolpanel'))
+        root.current?.querySelector<HTMLElement>(back)?.focus();
       setOpen(false);
       onToggle(false);
     };
