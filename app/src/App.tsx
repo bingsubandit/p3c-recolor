@@ -96,6 +96,7 @@ import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug, topRecipeFlag } from './lib/debug';
 import { installTopRecipe } from './lib/topRecipe';
+import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
 import type { SetupState } from './lib/sets';
@@ -335,6 +336,8 @@ export default function App({
   useEffect(() => {
     if (active !== null) setSummaryOpen(false);
   }, [active]);
+  // flat tops of the preview: the layer model of the recipe printed there (the export is not affected)
+  useEffect(() => installFlatTop(), []);
   // stage 3B (`?toprecipe`, off by default): the flat-top column and the top recipe of every colour
   useEffect(() => {
     if (!topRecipeFlag()) return;
