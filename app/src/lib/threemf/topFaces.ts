@@ -1,7 +1,7 @@
-// Stage 3B export: paint the faces flatter than 30 degrees in the top recipe.
+// Stage 3B export: paint the upward faces flatter than TOP_FACE_DEG (45 degrees) in the top recipe.
 // Design and slice facts: project/research/s3b-tops-design-2026-12-17.md (sections 2, 3 row B, 7 items 4 and 5).
 //   - Bambu carries painted colour down `top_color_penetration_layers` (5 layers = 1.0 mm), so a paint_color on the
-//     triangles of a top gives the top recipe the visible top layers; the walls and the faces steeper than 30 degrees
+//     triangles of a top gives the top recipe the visible top layers; the walls and the faces of 45 degrees and steeper
 //     keep the wall recipe. The paint route leaves a one-layer rim on the outer loop of the wall's top layer (slice
 //     U8); the 1.26 mm inset of the spec belongs to the modifier-slab route (B+), which is not used here.
 //   - The face angle is the world-up one: the item and component transforms are applied, a mirrored item is flipped.
@@ -28,7 +28,7 @@ import { decodePaint, encodePaint, mapPaintStates } from './paint';
 export interface TopFaceReport {
   /** triangles painted in a top recipe */
   repainted: number;
-  /** upward triangles flatter than 30 degrees (candidates) */
+  /** upward triangles flatter than TOP_FACE_DEG (candidates) */
   candidates: number;
   /** candidates left in the wall recipe because less than the top shell lies under them */
   thin: number;
@@ -51,7 +51,7 @@ interface Placement {
 }
 
 /**
- * Rewrite the model files of `zip` (paint strings already in the export's slots): every triangle flatter than 30
+ * Rewrite the model files of `zip` (paint strings already in the export's slots): every triangle flatter than 45
  * degrees facing up gets the slot `topOf` gives for its current slot (leaf by leaf of a painted tree, the part's
  * extruder for unpainted ones). `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
  */
