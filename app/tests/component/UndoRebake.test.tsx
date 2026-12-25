@@ -101,7 +101,7 @@ const idle = () =>
   );
 const hexOf = () => Sets.activeSet().filaments[0].hex.toLowerCase();
 const tip = (name: string) =>
-  screen.getByRole('button', { name }).getAttribute('data-tip');
+  screen.getByRole('button', { name }).getAttribute('data-step');
 
 /** A custom set with a finished estimate and a model open; returns what undo would take back before the edit. */
 async function start() {
@@ -150,12 +150,12 @@ describe('undo of a filament edit while the estimate is baked again', () => {
     // the late result neither changed the restored state nor added a step or cleared the redo step
     expect(hexOf()).toBe(original);
     expect(tip('Undo')).toBe(undoBefore);
-    expect(tip('Redo')).toMatch(/^Redo Edit filaments/);
+    expect(tip('Redo')).toMatch(/^Edit filaments/);
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     await settled();
     await idle();
     expect(hexOf()).toBe('#00a0a0');
-    expect(tip('Undo')).toMatch(/^Undo Edit filaments/);
+    expect(tip('Undo')).toMatch(/^Edit filaments/);
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
   });
 
@@ -167,7 +167,7 @@ describe('undo of a filament edit while the estimate is baked again', () => {
     await idle();
     expect(hexOf()).toBe('#00a0a0');
     // the estimate's colours joined the edit's step: one Undo takes back both
-    expect(tip('Undo')).toMatch(/^Undo Edit filaments/);
+    expect(tip('Undo')).toMatch(/^Edit filaments/);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await settled();
     await idle();
@@ -198,14 +198,14 @@ describe('filament sets: each action is one undo step, and undo does not solve a
       // exactly one step was taken back
       expect(tip('Undo')).toBe(before);
     };
-    await stepOf(() => Sets.selectSet('cmykw'), /^Undo Change filament set/);
+    await stepOf(() => Sets.selectSet('cmykw'), /^Change filament set/);
     expect(Sets.activeSet().id).toBe(mine);
     await stepOf(
       () => Sets.renameSet(mine, 'Renamed'),
-      /^Undo Rename filament set/,
+      /^Rename filament set/,
     );
     expect(Sets.activeSet().name).toBe('CMY');
-    await stepOf(() => Sets.deleteSet(mine), /^Undo Delete filament set/);
+    await stepOf(() => Sets.deleteSet(mine), /^Delete filament set/);
     expect(Sets.activeSet().id).toBe(mine);
     // none of this baked an estimate again: the sets were already estimated
     expect(hold.started).toBe(started);

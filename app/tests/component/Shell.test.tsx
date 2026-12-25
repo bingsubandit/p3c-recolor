@@ -57,8 +57,8 @@ describe('TopBar', () => {
     };
     rerender(<TopBar {...p} history={h} />);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo merge (Ctrl+Z)',
+      'data-step',
+      'merge',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await user.click(screen.getByRole('button', { name: 'Redo' }));

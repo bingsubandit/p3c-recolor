@@ -522,8 +522,8 @@ describe('painted 3mf', () => {
     expect(closest).toBeChecked();
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toHaveAttribute(
-      'data-tip',
-      'Undo Match colours: Closest colour (Ctrl+Z)',
+      'data-step',
+      'Match colours: Closest colour',
     );
     solveSpy.mockClear();
     await user.click(undo);
@@ -591,8 +591,8 @@ describe('painted 3mf', () => {
     }
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toHaveAttribute(
-      'data-tip',
-      'Undo Update colours for the print corrections (Ctrl+Z)',
+      'data-step',
+      'Update colours for the print corrections',
     );
     solveSpy.mockClear();
     fireEvent.click(undo);
@@ -766,8 +766,8 @@ describe('selection, lock and undo', () => {
     expect(screen.queryByRole('button', { name: 'Really clear?' })).toBeNull();
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Clear model (Ctrl+Z)',
+      'data-step',
+      'Clear model',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
@@ -791,8 +791,8 @@ describe('selection, lock and undo', () => {
     await user.click(screen.getByRole('button', { name: 'click a face' }));
     expect(reset()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Lay on face (Ctrl+Z)',
+      'data-step',
+      'Lay on face',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(reset()).toBeNull();
@@ -800,8 +800,8 @@ describe('selection, lock and undo', () => {
     expect(reset()).toBeEnabled();
     await user.click(reset()!);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Reset orientation (Ctrl+Z)',
+      'data-step',
+      'Reset orientation',
     );
     await user.keyboard('{Control>}z{/Control}');
     expect(reset()).toBeEnabled();
@@ -884,8 +884,8 @@ describe('selection, lock and undo', () => {
     const { user, container } = await loadPainted();
     // opening the model is the first step; nothing to redo
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
     await user.click(container.querySelector('.rowhead')!);
@@ -894,8 +894,8 @@ describe('selection, lock and undo', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
@@ -917,8 +917,8 @@ describe('selection, lock and undo', () => {
       ).value,
     ).toBe(before);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(
@@ -957,16 +957,18 @@ describe('selection, lock and undo', () => {
     expect(lockOf(container, 0)).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('Undo and Redo name the step they take', async () => {
+  it('Undo and Redo are plain on screen and hold the step they take', async () => {
     const { user, container } = await loadPainted();
     await user.click(container.querySelector('.rowhead')!);
     await pickOther(user);
     const undo = screen.getByRole('button', { name: 'Undo' });
-    expect(undo).toHaveAttribute('data-tip', 'Undo Custom mix (Ctrl+Z)');
+    expect(undo).toHaveAttribute('data-step', 'Custom mix');
+    // shown plainly: the step is not named
+    expect(undo).toHaveAttribute('data-tip', 'Undo (Ctrl+Z)');
     await user.click(undo);
     expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
-      'data-tip',
-      'Redo Custom mix (Shift+Ctrl+Z)',
+      'data-step',
+      'Custom mix',
     );
   });
 
@@ -1014,7 +1016,7 @@ describe('selection, lock and undo', () => {
       fireEvent.change(slider, { target: { value: v } });
     fireEvent.pointerUp(slider);
     const undo = screen.getByRole('button', { name: 'Undo' });
-    expect(undo).toHaveAttribute('data-tip', 'Undo Simpler mixes (Ctrl+Z)');
+    expect(undo).toHaveAttribute('data-step', 'Simpler mixes');
     fireEvent.click(undo);
     expect(
       (
@@ -1024,8 +1026,8 @@ describe('selection, lock and undo', () => {
       ).value,
     ).toBe(before);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
   });
 
@@ -1061,8 +1063,8 @@ describe('selection, lock and undo', () => {
       expect(container.querySelectorAll('.palette .row')).toHaveLength(1),
     );
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
@@ -1086,8 +1088,8 @@ describe('selection, lock and undo', () => {
     await new Promise((r) => setTimeout(r, 1500));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     // the lock is still there to redo: the dropped load did not clear the redo steps
     expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled();
@@ -1126,7 +1128,7 @@ describe('selection, lock and undo', () => {
     expect(container.querySelectorAll('.palette .row')).toHaveLength(2);
     const stepsBefore = screen
       .getByRole('button', { name: 'Undo' })
-      .getAttribute('data-tip');
+      .getAttribute('data-step');
     const mixes = () =>
       [...container.querySelectorAll('.palette .mixbar')].map((m) =>
         m.getAttribute('aria-label'),
@@ -1138,8 +1140,8 @@ describe('selection, lock and undo', () => {
     // the set change and the colours it made stale are one step, named after the change
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-        'data-tip',
-        'Undo Edit filament set (Ctrl+Z)',
+        'data-step',
+        'Edit filament set',
       ),
     );
     await settled();
@@ -1158,11 +1160,11 @@ describe('selection, lock and undo', () => {
     expect(Sets.activeSet().filaments).toHaveLength(5);
     expect(mixes()).toEqual(mixesBefore);
     expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
-      'data-tip',
-      'Redo Edit filament set (Shift+Ctrl+Z)',
+      'data-step',
+      'Edit filament set',
     );
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
+      'data-step',
       stepsBefore,
     );
     expect(solveSpy).not.toHaveBeenCalled();
@@ -1211,8 +1213,8 @@ describe('selection, lock and undo', () => {
     expect(Sets.activeSet().id).toBe('cmy-undo');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-        'data-tip',
-        'Undo Change filament set (Ctrl+Z)',
+        'data-step',
+        'Change filament set',
       ),
     );
     solveSpy.mockClear();
@@ -1229,8 +1231,8 @@ describe('selection, lock and undo', () => {
     await settled();
     expect(Sets.activePrinter().id).not.toBe(first);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Change printer (Ctrl+Z)',
+      'data-step',
+      'Change printer',
     );
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await settled();
@@ -1258,8 +1260,8 @@ describe('selection, lock and undo', () => {
     await settled();
     expect(hexOf()).toBe('#00A0A0');
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Edit filaments (Ctrl+Z)',
+      'data-step',
+      'Edit filaments',
     );
     solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -1402,13 +1404,13 @@ describe('textured import', () => {
     );
     fireEvent.pointerUp(slider);
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Change texture colours (Ctrl+Z)',
+      'data-step',
+      'Change texture colours',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
-      'data-tip',
-      'Undo Open model (Ctrl+Z)',
+      'data-step',
+      'Open model',
     );
     expect(rows(container)).toBe(4);
     expect(

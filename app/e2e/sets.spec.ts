@@ -42,8 +42,8 @@ test('switch to another set and back: fully calibrated again, same stored table,
     /^calibrated \d{4}-\d{2}-\d{2}$/,
   );
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Copy filament set/,
+    'data-step',
+    /^Copy filament set/,
   );
 
   await setRow(page, 'Starter set').click();
@@ -51,16 +51,16 @@ test('switch to another set and back: fully calibrated again, same stored table,
   await expect(state).toContainText('Calibrated');
   expect(await stored(page)).toBe(before);
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Change filament set/,
+    'data-step',
+    /^Change filament set/,
   );
 
   // each of the two actions is one step: two undos reach the state before the first
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('CMY');
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Copy filament set/,
+    'data-step',
+    /^Copy filament set/,
   );
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('Starter set');
@@ -92,8 +92,8 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByTestId('set-name')).toHaveText('Winter');
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Rename filament set/,
+    'data-step',
+    /^Rename filament set/,
   );
   await setOption(page, 'Delete set');
   await expect(
@@ -103,8 +103,8 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await expect(page.getByTestId('set-name')).toHaveText('Starter set');
   await expect(page.getByTestId('setup-status')).toContainText('Calibrated');
   await expect(undo(page)).toHaveAttribute(
-    'data-tip',
-    /^Undo Delete filament set/,
+    'data-step',
+    /^Delete filament set/,
   );
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('Winter');

@@ -1900,7 +1900,7 @@ export default function App({
       items: [
         {
           id: 'undo',
-          label: undoLabel ? `Undo ${undoLabel}` : 'Undo',
+          label: 'Undo',
           icon: 'undo-2',
           shortcut: 'Ctrl+Z',
           disabled: !canUndo,
@@ -1908,7 +1908,7 @@ export default function App({
         },
         {
           id: 'redo',
-          label: redoLabel ? `Redo ${redoLabel}` : 'Redo',
+          label: 'Redo',
           icon: 'redo-2',
           shortcut: 'Shift+Ctrl+Z',
           disabled: !canRedo,

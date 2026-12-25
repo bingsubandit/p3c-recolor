@@ -61,7 +61,7 @@ const targets = (c: HTMLElement) =>
       .join(' / '),
   );
 const undoTip = () =>
-  screen.getByRole('button', { name: 'Undo' }).getAttribute('data-tip');
+  screen.getByRole('button', { name: 'Undo' }).getAttribute('data-step');
 
 describe('Match colours on a textured model', () => {
   it('without palette edits the texture is converted again under the new mode, in one undo step with the recipes', async () => {
@@ -71,7 +71,7 @@ describe('Match colours on a textured model', () => {
     await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
     await waitFor(() => expect(converted.modes).toEqual(['baseline', 'none']));
     await waitFor(() =>
-      expect(undoTip()).toBe('Undo Match colours: Closest colour (Ctrl+Z)'),
+      expect(undoTip()).toBe('Match colours: Closest colour'),
     );
     expect(screen.queryByText(NOTE)).toBeNull();
     const after = targets(container);
@@ -96,7 +96,7 @@ describe('Match colours on a textured model', () => {
     await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
     expect(await screen.findByText(NOTE)).toBeInTheDocument();
     expect(converted.modes).toEqual(['baseline']);
-    expect(undoTip()).toBe('Undo Match colours: Closest colour (Ctrl+Z)');
+    expect(undoTip()).toBe('Match colours: Closest colour');
     expect(container.querySelectorAll('.palette .row')).toHaveLength(
       before.length,
     );
