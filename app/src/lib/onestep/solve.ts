@@ -93,9 +93,16 @@ function modeMap(g: Gamut, mode: MappingMode): (l: Lab) => Lab {
     );
   };
 }
+let candidateSource: (() => ReturnType<typeof candidateRecipes>) | null = null;
+/** Where the candidates come from: null is the optimizer's table, else the list a worker was sent. */
+export function setCandidateSource(
+  source: (() => ReturnType<typeof candidateRecipes>) | null,
+): void {
+  candidateSource = source;
+}
 /** The candidate recipes of the active table and the frozen gamut map built from their predictions. */
 export function activeGamut(): Gamut {
-  const cands = candidateRecipes();
+  const cands = (candidateSource ?? candidateRecipes)();
   let s = 0;
   for (const c of cands) s += c.lab[0] * 1.3 + c.lab[1] * 1.7 + c.lab[2] * 2.3;
   const key = `${cands.length}:${s.toFixed(6)}`;

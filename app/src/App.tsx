@@ -1,3 +1,4 @@
+import { convertInWorker } from './lib/textured/convertRun';
 import {
   type CSSProperties,
   useCallback,
@@ -151,7 +152,6 @@ import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
-  convertSource,
   exportP3C,
   extOf,
   isSupportedName,
@@ -484,6 +484,17 @@ export default function App({
   });
   const [processing, setProcessing] = useState(false);
   const texSeq = useRef(0);
+  // the conversion running in the worker; a new one, another model or undo ends it
+  const converting = useRef<AbortController | null>(null);
+  const cancelConversion = useCallback(() => converting.current?.abort(), []);
+  const convert = useCallback(
+    (src: SourceMesh, p: TexParams, mode: MatchMode | undefined) => {
+      cancelConversion();
+      converting.current = new AbortController();
+      return convertInWorker(src, p, mode, converting.current.signal);
+    },
+    [cancelConversion],
+  );
   /** counts opens: an undo, a redo or a Clear while a file is still loading drops that load */
   const loadSeq = useRef(0);
   /**
@@ -612,9 +623,11 @@ export default function App({
       setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
-        const r = convertSource(src, p, {
-          mappingMode: history.state.params.matchMode ?? 'baseline',
-        });
+        const r = await convert(
+          src,
+          p,
+          history.state.params.matchMode ?? 'baseline',
+        );
         if (seq !== texSeq.current) return;
         const ref: ModelRef = {
           loaded: r.model,
@@ -643,7 +656,8 @@ export default function App({
           }
         }
       } catch (e) {
-        fail('The model could not be processed', (e as Error).message);
+        if (seq === texSeq.current)
+          fail('The model could not be processed', (e as Error).message);
       } finally {
         if (seq === texSeq.current) {
           setProcessing(false);
@@ -652,11 +666,11 @@ export default function App({
         }
       }
     },
-    [setLoaded, history, seeFn, fail],
+    [setLoaded, history, seeFn, fail, convert],
   );
 
   const openFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], restoring = false) => {
       const seq = ++loadSeq.current;
       const ok = files.filter((f) => isSupportedName(f.name));
       if (!ok.length) {
@@ -667,6 +681,12 @@ export default function App({
         );
         return;
       }
+      // another model: what is still being converted or restored is not wanted any more
+      cancelConversion();
+      texSeq.current++;
+      texStep.current.running = false;
+      setProcessing(false);
+      if (!restoring) restoreRef.current = null;
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
         await openBytes(await threemf.arrayBuffer(), threemf.name, seq);
@@ -713,7 +733,7 @@ export default function App({
         if (seq === loadSeq.current) setBusy(false);
       }
     },
-    [openBytes, runTextured, fail],
+    [openBytes, runTextured, fail, cancelConversion],
   );
 
   const loadExample = useCallback(async () => {
@@ -805,7 +825,7 @@ export default function App({
         const files = await loadProjectFiles();
         if (files) {
           restoreRef.current = sess.project;
-          await openFiles(files.map(toFile));
+          await openFiles(files.map(toFile), true);
           restoreRef.current = null;
         }
       }
@@ -1002,13 +1022,17 @@ export default function App({
     }
     setKeptEdits(null);
     const seq = ++texSeq.current;
+    const before = history.state;
     setProcessing(true);
     setProblem(null);
-    await tick(); // let "Processing…" paint before the synchronous work
+    await tick();
     try {
-      const r = convertSource(m.source, m.tex, { mappingMode: v });
+      const r = await convert(m.source, m.tex, v);
       if (seq !== texSeq.current) return;
       const d = history.state;
+      // the colours were edited meanwhile: decide again from what is there now
+      if (d.pal !== before.pal || d.model !== before.model)
+        return void chooseRef.current(v, text);
       history.commit(
         {
           ...d,
@@ -1028,13 +1052,17 @@ export default function App({
         label,
       );
     } catch (e) {
-      fail('The model could not be processed', (e as Error).message);
+      if (seq === texSeq.current)
+        fail('The model could not be processed', (e as Error).message);
     } finally {
       if (seq === texSeq.current) setProcessing(false);
     }
   };
+  const chooseRef = useRef(chooseMatchMode);
+  chooseRef.current = chooseMatchMode;
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
+    cancelConversion();
     texSeq.current++;
     loadSeq.current++;
     texStep.current = {
@@ -1583,6 +1611,7 @@ export default function App({
   };
   /** Clear is one undo step: Undo brings back the model with its colours, orientation and selection. */
   const clearModel = () => {
+    cancelConversion();
     texSeq.current++;
     loadSeq.current++;
     setBusy(false);
@@ -2034,7 +2063,8 @@ export default function App({
         exportButton={
           model
             ? {
-                disabled: setupProblems.length > 0 || stale,
+                // not while the model is being converted again: the file would hold the old one
+                disabled: setupProblems.length > 0 || stale || processing,
                 tip:
                   setupProblems[0] ??
                   `Save ${name}${exportSuffix}.3mf for Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`,

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { sphereObj } from './helpers';
 
 /**
  * What a real colour picker does: many `input` events while the user drags, then one `change` when it
@@ -20,48 +21,6 @@ async function drag(input: Locator, hexes: string[], withChange = true) {
     },
     { steps: hexes, withChange },
   );
-}
-
-/** A small vertex-coloured UV sphere in OBJ (`v x y z r g b`): 8 colour regions, clustered into palette rows. */
-function sphereObj(W = 40, H = 24) {
-  const REG = [
-    [255, 0, 0],
-    [0, 255, 0],
-    [0, 0, 255],
-    [255, 255, 0],
-    [0, 255, 255],
-    [255, 0, 255],
-    [40, 40, 40],
-    [230, 230, 230],
-  ];
-  const vid = (i: number, j: number) =>
-    j === 0 ? 0 : j === H ? 1 : 2 + (j - 1) * W + (i % W);
-  const L: string[] = [];
-  const put = (v: number, j: number, i: number) => {
-    const th = (Math.PI * j) / H,
-      ph = (2 * Math.PI * i) / W;
-    const c = REG[
-      Math.min(7, Math.floor((i / W) * 4) + (j > H / 2 ? 4 : 0))
-    ].map((x) => x / 255);
-    L[
-      v
-    ] = `v ${50 * Math.sin(th) * Math.cos(ph)} ${50 * Math.cos(th)} ${50 * Math.sin(th) * Math.sin(ph)} ${c.join(' ')}`;
-  };
-  put(0, 0, 0);
-  put(1, H, 0);
-  for (let j = 1; j < H; j++) for (let i = 0; i < W; i++) put(vid(i, j), j, i);
-  const F = (a: number, b: number, c: number) =>
-    L.push(`f ${a + 1} ${b + 1} ${c + 1}`);
-  for (let i = 0; i < W; i++) {
-    F(vid(i, 0), vid(i, 1), vid(i + 1, 1));
-    F(vid(i, H), vid(i + 1, H - 1), vid(i, H - 1));
-  }
-  for (let j = 1; j < H - 1; j++)
-    for (let i = 0; i < W; i++) {
-      F(vid(i, j), vid(i, j + 1), vid(i + 1, j));
-      F(vid(i + 1, j), vid(i, j + 1), vid(i + 1, j + 1));
-    }
-  return Buffer.from(L.join('\n') + '\n');
 }
 
 const DRAG = ['#101010', '#203040', '#406080', '#8040c0', '#c04080', '#12ab34'];
