@@ -66,11 +66,13 @@ export function onestepPalette(
   const recipes = order.map((j) => r.facilities[j].recipe);
   const prints = order.map((j) => r.facilities[j].lab);
   const memo = new Map<string, number>();
+  // one gamut per conversion: looking it up rebuilds the candidate list, and this runs for every colour sample
+  const gamut = activeGamut();
   const classify = (l: Lab): number => {
     const k = `${l[0].toFixed(3)},${l[1].toFixed(3)},${l[2].toFixed(3)}`;
     let c = memo.get(k);
     if (c !== undefined) return c;
-    const t = mapLab(l, mode);
+    const t = mapLab(l, mode, gamut);
     let bd = Infinity;
     c = 0;
     for (let i = 0; i < prints.length; i++) {

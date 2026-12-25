@@ -550,13 +550,15 @@ button.iconbtn:not(.ui-btn):focus-visible {
   gap: var(--s-1);
 }
 .seemark,
-.calmark,
-.mapmark {
+.calmark {
   display: inline-flex;
   color: var(--text-3);
 }
 .calmark {
   color: var(--warn);
+}
+.reach {
+  color: var(--text-2);
 }
 .meterslot {
   display: flex;

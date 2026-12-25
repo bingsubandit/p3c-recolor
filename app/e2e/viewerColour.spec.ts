@@ -154,7 +154,9 @@ for (const colour of ['#FFFFFF', '#D9261C', '#3FA535', '#8C8A87'])
 
 test('white is printed white on every face as far as predicted, and is not out of reach', async ({ page }) => {
   await load(page, '#FFFFFF', false);
-  await expect(page.getByTestId('mapped-mark')).toHaveCount(0);
+  await page.locator('.palette .row .rowhead').first().click();
+  await expect(page.getByTestId('out-of-reach')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // top, front left and right side
   const at = [
     [0.5, 0.29],

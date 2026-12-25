@@ -242,18 +242,6 @@ export function PalettePanel({
                       <Icon name="droplets" size={16} />
                     </span>
                   )}
-                  {r.mapped !== undefined && (
-                    <span
-                      className="mapmark"
-                      role="img"
-                      data-testid="mapped-mark"
-                      aria-label={`Your filaments cannot print this: the closest colour is used (ΔE ${r.mapped.toFixed(1)})`}
-                      data-tip={`Closest your filaments can print (ΔE ${r.mapped.toFixed(1)})`}
-                      data-tip-pos="end"
-                    >
-                      <Icon name="circle-dashed" size={16} />
-                    </span>
-                  )}
                   {partly && unc.length > 0 && (
                     <span
                       className="calmark"
@@ -294,25 +282,15 @@ export function PalettePanel({
           );
         })}
       </div>
-      {(shown.some((r) => r.mapped !== undefined) ||
-        (partly &&
-          shown.some((r) => uncalibratedIn(r.recipe, calStates).length))) && (
-        <p className="marklegend">
-          {shown.some((r) => r.mapped !== undefined) && (
-            <span className="mapmark">
-              <Icon name="circle-dashed" size={16} />
-              Closest your filaments can print
+      {partly &&
+        shown.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
+          <p className="marklegend">
+            <span className="calmark">
+              <Icon name="circle-alert" size={16} />
+              Partly estimated
             </span>
-          )}
-          {partly &&
-            shown.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
-              <span className="calmark">
-                <Icon name="circle-alert" size={16} />
-                Partly estimated
-              </span>
-            )}
-        </p>
-      )}
+          </p>
+        )}
       {onMerge && (
         <div className="mergebar">
           <Button

@@ -92,12 +92,21 @@ describe('PalettePanel', () => {
     );
   });
 
-  it('a row whose target the gamut map moved carries the out-of-gamut marker; printable rows do not', () => {
-    setup([row({ id: 1, mapped: 6.4 }), row({ id: 2, members: [2] })]);
-    const marks = screen.getAllByTestId('mapped-mark');
-    expect(marks).toHaveLength(1);
-    expect(marks[0]).toHaveAccessibleName(/Your filaments cannot print this/);
-    expect(marks[0]).toHaveAccessibleName(/6\.4/);
+  it('a target the gamut map moved is called out of reach in the inspector; rows carry only the match bars', async () => {
+    const user = userEvent.setup();
+    const { container } = setup([
+      row({ id: 1, mapped: 6.4 }),
+      row({ id: 2, members: [2] }),
+    ]);
+    expect(screen.queryByTestId('out-of-reach')).toBeNull();
+    expect(screen.queryByRole('img', { name: /cannot print/ })).toBeNull();
+    const heads = container.querySelectorAll('.rowhead');
+    await user.click(heads[0]);
+    expect(screen.getByTestId('out-of-reach')).toHaveTextContent(
+      'Out of reach for this set',
+    );
+    await user.click(heads[1]);
+    expect(screen.queryByTestId('out-of-reach')).toBeNull();
   });
 
   it('the area share is in the inspector, with its formats', async () => {

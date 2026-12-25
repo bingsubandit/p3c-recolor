@@ -86,6 +86,11 @@ export function Inspector({
             {corrected && <Chip>matched to your print</Chip>}
             {row.locked && <Chip>mix kept</Chip>}
           </p>
+          {!row.seeThrough && row.mapped !== undefined && (
+            <p className="reach" data-testid="out-of-reach">
+              Out of reach for this set
+            </p>
+          )}
           {!row.seeThrough && (
             <div className="insmatch">
               <Meter de={row.de} extra={uncertain(row.recipe)} withLabel />
