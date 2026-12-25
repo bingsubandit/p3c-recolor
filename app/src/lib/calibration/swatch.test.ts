@@ -27,6 +27,7 @@ import {
   swatchCardSizes,
   swatchLegendMarkdown,
   swatchMeasurements,
+  swatchOrderDoubt,
   swatchNub,
   swatchShape,
   type SwatchColor,
@@ -279,6 +280,36 @@ describe('swatchMeasurements', () => {
     expect(out[0].predictedHex).toBe(toDisplayHex(pred));
     expect(out[0].delta[0]).toBeLessThan(0);
     expect(out[0].de).toBeGreaterThan(5);
+  });
+});
+
+describe('swatchOrderDoubt', () => {
+  const sw = planSwatch([
+    col(1, r([1, 5], [0.3, 0.7])),
+    col(2, r([2, 5], [0.3, 0.7])),
+    col(3, r([3, 5], [0.3, 0.7])),
+  ])!;
+  const preview = sw.entries.map((e) =>
+    basePredictedLin(swatchNub(sw, e.nub)!.nub.recipe, 90),
+  );
+  const read = (order: number[], scale = 1) =>
+    sw.entries.map((e, i) => ({
+      index: e.nub,
+      lin: preview[order[i]].map((x) => x * scale) as [number, number, number],
+    }));
+  it('is quiet for a right reading, also a darker one', () => {
+    expect(swatchOrderDoubt(sw, read([0, 1, 2]))).toBe(false);
+    expect(swatchOrderDoubt(sw, read([0, 1, 2], 0.6))).toBe(false);
+  });
+  it('speaks up when the patches are read from the wrong end or are other colours', () => {
+    expect(swatchOrderDoubt(sw, read([2, 1, 0]))).toBe(true);
+    expect(swatchOrderDoubt(sw, read([1, 2, 0]))).toBe(true);
+  });
+  it('says nothing for a one-mix swatch', () => {
+    const one = planSwatch([col(1, r([1, 5], [0.3, 0.7]))])!;
+    expect(
+      swatchOrderDoubt(one, [{ index: one.entries[0].nub, lin: [0, 1, 0] }]),
+    ).toBe(false);
   });
 });
 

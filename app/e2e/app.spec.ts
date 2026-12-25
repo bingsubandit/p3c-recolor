@@ -241,6 +241,10 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   // nothing was downloaded here: the user confirms the listed mixes first
   await expect(apply).toBeDisabled();
   await dlg.getByLabel(/matches the legend/).check();
+  // the fixture photo is not of this palette's colours: it says so, and lets the user go on
+  await expect(dlg.getByTestId('swatch-doubt')).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await dlg.getByLabel(/patches are right/).check();
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();

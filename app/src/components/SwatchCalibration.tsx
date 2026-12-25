@@ -16,6 +16,7 @@ import {
   swatchInTable,
   swatchLegendMarkdown,
   swatchMeasurements,
+  swatchOrderDoubt,
   swatchNub,
   swatchPlace,
   type SwatchPlan,
@@ -33,6 +34,7 @@ import {
   FileButton,
   LinkButton,
   SelectField,
+  StatusSymbol,
 } from '../ui';
 import { PhotoGuide, PhotoHelp } from './CalibrationPanes';
 import { CardPhotos } from './CardPhotos';
@@ -102,6 +104,11 @@ function SwatchPhotos({
   const [confirmed, setConfirmed] = useState(false);
 
   const swatchRows = swatchMeasurements(swatch, measured);
+  // readings that do not follow the swatch's order: the user says they are right before they are recorded
+  const doubt = swatchOrderDoubt(swatch, measured);
+  const [vouched, setVouched] = useState<string | null>(null);
+  const readings = swatchRows.map((r) => r.measuredHex).join();
+  const doubted = doubt && vouched !== readings;
   const applySwatch = () => {
     const ok = swatchRows.map((r) =>
       Corr.setFromMeasurement(r.key, r.lin, swatchTarget),
@@ -217,6 +224,21 @@ function SwatchPhotos({
           </Checkbox>
         </div>
       )}
+      {doubt && (
+        <div className="note bad" role="alert" data-testid="swatch-doubt">
+          <p>
+            <StatusSymbol kind="warn" /> These colours do not follow this
+            swatch. Check that it is the one you printed and that number 1 is on
+            the first patch.
+          </p>
+          <Checkbox
+            checked={vouched === readings}
+            onChange={(e) => setVouched(e.target.checked ? readings : null)}
+          >
+            The patches are right, use them
+          </Checkbox>
+        </div>
+      )}
       {!recorded && (
         <Checkbox
           checked={confirmed}
@@ -230,7 +252,10 @@ function SwatchPhotos({
         <Button
           variant="main"
           disabled={
-            swatchRows.length === 0 || !photoOk || !(recorded || confirmed)
+            swatchRows.length === 0 ||
+            doubted ||
+            !photoOk ||
+            !(recorded || confirmed)
           }
           onClick={applySwatch}
         >

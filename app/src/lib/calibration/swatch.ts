@@ -8,6 +8,7 @@ import {
   basePredictedLin,
   displayHex,
   toDisplayHex,
+  parseRecipeKey,
   recipeKey,
   recipeText,
   slotName,
@@ -458,4 +459,36 @@ export function swatchMeasurements(
     });
   }
   return out;
+}
+
+/**
+ * Whether the readings look like they belong to other patches (another swatch, or this one read from the wrong
+ * end), from the total ΔE00 to the preview in the swatch's own order: no smaller than the average over every order
+ * of the same readings (what a shuffle scores), or larger than with the order reversed. No cut-off in either. It
+ * cannot see another swatch whose colours run in a similar order, one wrong patch among many right ones, a
+ * one-patch swatch, or a cast that keeps the colours' order.
+ */
+export function swatchOrderDoubt(
+  s: SwatchPlan,
+  measured: { index: number; lin: RGB }[],
+): boolean {
+  const rows = swatchMeasurements(s, measured);
+  const preview = rows.map((r) =>
+    linToLab(basePredictedLin(parseRecipeKey(r.key)!, 90)),
+  );
+  // with one mix, or all the same, every order scores alike
+  if (new Set(rows.map((r) => r.key)).size < 2) return false;
+  let own = 0,
+    reversed = 0,
+    shuffled = 0;
+  rows.forEach((r, i) => {
+    const read = linToLab(r.lin);
+    preview.forEach((p, j) => {
+      const d = deltaE00(read, p);
+      shuffled += d / rows.length;
+      if (i === j) own += d;
+      if (i + j === rows.length - 1) reversed += d;
+    });
+  });
+  return own >= shuffled || reversed < own;
 }

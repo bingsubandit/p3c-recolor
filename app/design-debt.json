@@ -21,9 +21,6 @@
   "src/components/PalettePanel.tsx": {
     "control": 1
   },
-  "src/components/PhotoMarker.tsx": {
-    "control": 5
-  },
   "src/components/PlatePhotos.tsx": {
     "control": 5
   },
