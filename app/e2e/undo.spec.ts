@@ -187,10 +187,7 @@ test('a filament set that cannot draw the palette: the change and its new colour
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   await undoUntil(page, stepBefore!);
-  await expect(redo(page)).toHaveAttribute(
-    'data-step',
-    /^Copy filament set/,
-  );
+  await expect(redo(page)).toHaveAttribute('data-step', /^Copy filament set/);
   await expect(page.getByLabel('Colour to match, hex')).toHaveValue('#336699');
   // the set is back too, with the palette it drew
   await openSetup(page);

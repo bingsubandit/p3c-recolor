@@ -521,10 +521,7 @@ describe('painted 3mf', () => {
     expect(getMappingMode()).toBe('none');
     expect(closest).toBeChecked();
     const undo = screen.getByRole('button', { name: 'Undo' });
-    expect(undo).toHaveAttribute(
-      'data-step',
-      'Match colours: Closest colour',
-    );
+    expect(undo).toHaveAttribute('data-step', 'Match colours: Closest colour');
     solveSpy.mockClear();
     await user.click(undo);
     expect(keep).toBeChecked();

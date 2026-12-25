@@ -200,10 +200,7 @@ describe('filament sets: each action is one undo step, and undo does not solve a
     };
     await stepOf(() => Sets.selectSet('cmykw'), /^Change filament set/);
     expect(Sets.activeSet().id).toBe(mine);
-    await stepOf(
-      () => Sets.renameSet(mine, 'Renamed'),
-      /^Rename filament set/,
-    );
+    await stepOf(() => Sets.renameSet(mine, 'Renamed'), /^Rename filament set/);
     expect(Sets.activeSet().name).toBe('CMY');
     await stepOf(() => Sets.deleteSet(mine), /^Delete filament set/);
     expect(Sets.activeSet().id).toBe(mine);

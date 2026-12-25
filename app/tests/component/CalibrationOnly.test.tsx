@@ -22,7 +22,7 @@ afterEach(async () => {
   await Sets.resetSetupForTests();
 });
 
-describe('Setup panel: don\'t use in mixes', () => {
+describe("Setup panel: don't use in mixes", () => {
   it('marks a spool as one named step, shows it apart, and says when too few are left to mix', async () => {
     await Sets.saveSet({
       id: 'three',
@@ -41,7 +41,9 @@ describe('Setup panel: don\'t use in mixes', () => {
     render(<SpoolTiles rings={['dashed', 'dashed', 'dashed']} />);
 
     await user.click(await open(user, 2));
-    await waitFor(() => expect(spools()[1].textContent).toContain('Not in mixes'));
+    await waitFor(() =>
+      expect(spools()[1].textContent).toContain('Not in mixes'),
+    );
     expect(steps).toEqual(['Keep for calibration only']);
     expect(spools()[0].textContent).not.toContain('Not in mixes');
     const oneToMix = () =>
@@ -58,7 +60,11 @@ describe('Setup panel: don\'t use in mixes', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     // editing the spool's details keeps the mark
-    await user.click(await open(user, 3).then(() => screen.getByRole('button', { name: 'Use this filament' })));
+    await user.click(
+      await open(user, 3).then(() =>
+        screen.getByRole('button', { name: 'Use this filament' }),
+      ),
+    );
     await waitFor(() =>
       expect(Sets.activeSet().filaments[2].calibrationOnly).toBe(true),
     );
