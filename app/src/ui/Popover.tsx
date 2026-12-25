@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useExclusive } from '../hooks/useExclusive';
 import { Icon, type IconName } from '../components/Icon';
+import { useFloating } from './useFloating';
 
 /**
  * Icon button that opens a small panel under it. Escape closes and returns the focus to the button, a press
@@ -37,6 +38,9 @@ export function Popover({
   const root = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const [hide] = useState(() => () => setOpen(false));
+  useFloating(panel, open, align, hide);
   useExclusive(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
@@ -85,6 +89,7 @@ export function Popover({
       </button>
       {open && (
         <div
+          ref={panel}
           id={id}
           className={`popmenu ${align}`}
           role="dialog"

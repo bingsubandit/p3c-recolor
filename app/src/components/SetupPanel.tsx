@@ -132,6 +132,7 @@ export function SetupPanel({
     {
       id: 'forget',
       label: 'Forget calibration…',
+      danger: true,
       disabled: !statuses.some((s) => s.calibrated),
       onSelect: () => setForget(true),
     },
@@ -195,7 +196,7 @@ export function SetupPanel({
               >
                 {action?.kind === 'calibrate' ? action.label : 'Calibrate'}
               </Button>
-              <Menu label="Manage set" items={menu}>
+              <Menu label="Manage set" items={menu} align="end">
                 Manage
                 <Icon name="chevron-down" className="flip" />
               </Menu>
