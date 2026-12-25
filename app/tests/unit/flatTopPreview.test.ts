@@ -1,7 +1,7 @@
 // The preview's flat tops (lib/flatTopPreview.ts) against the registered adding-doubling predictions of the flat top
 // print, and on the app's route: which tables get it, and that the export does not change.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import * as Cal from '../../src/lib/calibration/store';
 import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
 import {
+  flatGeometry,
   flatTopColour,
   installFlatTop,
   previewFlatTop,
@@ -20,6 +21,7 @@ import {
   assignmentFor,
   defaultTable,
   predictedLin,
+  predictedLinUnder,
   previewHex,
   resetTable,
   setTable,
@@ -106,6 +108,103 @@ describe.each(['estimate', 'card'] as const)(
   },
 );
 
+const engineModel = flatTopModel(estimate);
+const under = () =>
+  defaultTable.recipes.map((r) =>
+    flatTopColour(
+      engineModel,
+      { slots: r.c, ratios: r.r },
+      undefined,
+      'under',
+    )!.map((v) => Math.round(v * 1e5) / 1e5),
+  );
+const UNDER_ASSET = resolve(ROOT, 'app/src/assets/generic_under_lin.json');
+
+describe('shipped underside column', () => {
+  it.skipIf(!process.env.WRITE_UNDER_COLUMN)(
+    'writes the asset',
+    () => {
+      writeFileSync(
+        UNDER_ASSET,
+        JSON.stringify({
+          table: defaultTable.version,
+          under_lin: under(),
+        }),
+      );
+    },
+    600_000,
+  );
+
+  it('belongs to the shipped table and is the bake of the estimate model', () => {
+    const a = json('app/src/assets/generic_under_lin.json') as {
+      table: string;
+      under_lin: number[][];
+    };
+    expect(a.table).toBe(defaultTable.version);
+    expect(a.under_lin).toHaveLength(defaultTable.recipes.length);
+    under().forEach((v, i) =>
+      v.forEach((x, c) =>
+        expect(Math.abs(x - a.under_lin[i][c])).toBeLessThan(1e-4),
+      ),
+    );
+  }, 600_000);
+});
+
+describe('undersides', () => {
+  const MIX: Recipe = { slots: [1, 3], ratios: [0.5, 0.5] };
+  const colour = (r: Recipe, side: 'top' | 'under', depth: number) =>
+    flatTopColour(
+      engineModel,
+      r,
+      { ...flatGeometry(engineModel, r, side), depth },
+      side,
+    )!;
+
+  it('a single filament is the same formula with only the shell depth differing', () => {
+    const one: Recipe = { slots: [3], ratios: [1] };
+    expect(flatGeometry(engineModel, one, 'top').depth).toBeCloseTo(1, 12);
+    expect(flatGeometry(engineModel, one, 'under').depth).toBeCloseTo(0.6, 12);
+    for (const d of [0.6, 1])
+      expect(colour(one, 'under', d)).toEqual(colour(one, 'top', d));
+  });
+
+  it('a two-filament mix differs as the sub-layer order says', () => {
+    const from = { up: colour(MIX, 'top', 1), down: colour(MIX, 'under', 1) };
+    expect(from.down).not.toEqual(from.up);
+    // the outer sub-layer weighs most: cyan (lowest slot, outermost from below) absorbs red, yellow absorbs blue
+    expect(from.down[0]).toBeLessThan(from.up[0]);
+    expect(from.down[2]).toBeGreaterThan(from.up[2]);
+  });
+
+  it('down faces show it on the shipped and on a computed table, only inside the 30 degree rule', async () => {
+    const off = installFlatTop();
+    try {
+      for (const computed of [false, true]) {
+        if (computed)
+          await Cal.applyCalibration(
+            {
+              model: estimate,
+              table: { ...defaultTable, version: 'another bake' },
+              meta: { fittedAt: '2026-12-25' },
+            },
+            false,
+          );
+        const want = flatTopColour(engineModel, MIX, undefined, 'under')!;
+        predictedLinUnder(MIX, 0).forEach((v, c) =>
+          expect(Math.abs(v - want[c])).toBeLessThan(1e-4),
+        );
+        expect(predictedLinUnder(MIX, 0)).not.toEqual(predictedLin(MIX, 0));
+        for (const a of [30, 45, 90])
+          expect(predictedLinUnder(MIX, a)).toEqual(predictedLin(MIX, a));
+      }
+    } finally {
+      off();
+      await Cal.resetCalibration();
+      resetTable();
+    }
+  });
+});
+
 describe('the app route', () => {
   let off = () => {};
   afterEach(async () => {
@@ -158,7 +257,8 @@ describe('the app route', () => {
     setTable(other());
     const flat = predictedLin(MIX, 0);
     off = installFlatTop();
-    expect(previewFlatTop(MIX)).toBeUndefined();
+    expect(previewFlatTop(MIX, 'top')).toBeUndefined();
+    expect(previewFlatTop(MIX, 'under')).toBeUndefined();
     expect(predictedLin(MIX, 0)).toEqual(flat);
   });
 

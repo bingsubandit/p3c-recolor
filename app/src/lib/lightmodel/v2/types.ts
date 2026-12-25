@@ -9,6 +9,8 @@ export type MaterialRef = number;
 export interface RecipeRef {
   comps: number[];
   ratios: number[];
+  /** the sub-layers as seen from below: the lowest slot is the outer face (default: the highest slot) */
+  fromBelow?: boolean;
 }
 
 /** What lies behind a recipe region, along the depth axis. */

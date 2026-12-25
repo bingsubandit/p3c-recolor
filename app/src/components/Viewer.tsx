@@ -4,6 +4,7 @@ import { hexToLin } from '../lib/color';
 import {
   predictedLin,
   predictedLinRegular,
+  predictedLinUnder,
   toDisplayLin,
   topRecipeEnabled,
 } from '../lib/optimizer';
@@ -838,7 +839,8 @@ export function Viewer({
   const mixLuts = useMemo(() => {
     const lut = new Map<number, Float32Array>();
     const lutRegular = new Map<number, Float32Array>();
-    if (mode !== 'predicted') return { lut, lutRegular };
+    const lutUnder = new Map<number, Float32Array>();
+    if (mode !== 'predicted') return { lut, lutRegular, lutUnder };
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
     const fallback = model.usedExtruders[0] ?? 1;
     for (const e of new Set([...model.usedExtruders, fallback])) {
@@ -848,6 +850,10 @@ export function Viewer({
       for (let k = 0; k < LUT_STEPS; k++)
         t.set(toDisplayLin(predictedLin(a.recipe, 10 + k)), k * 3);
       lut.set(e, t);
+      const u = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++)
+        u.set(toDisplayLin(predictedLinUnder(a.recipe, 10 + k)), k * 3);
+      lutUnder.set(e, u);
       if (topMask) {
         const r = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++)
@@ -855,7 +861,7 @@ export function Viewer({
         lutRegular.set(e, r);
       }
     }
-    return { lut, lutRegular };
+    return { lut, lutRegular, lutUnder };
   }, [model, mode, assignments, topMask]);
 
   useEffect(() => {
@@ -866,6 +872,7 @@ export function Viewer({
     const fallback = model.usedExtruders[0] ?? 1;
     const lut = new Map<number, Float32Array>(mixLuts.lut);
     const lutRegular = mixLuts.lutRegular;
+    const lutUnder = new Map<number, Float32Array>(mixLuts.lutUnder);
     const rgbOf = new Map<number, [number, number, number]>();
     for (const e of new Set([...model.usedExtruders, fallback])) {
       rgbOf.set(e, hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
@@ -874,6 +881,7 @@ export function Viewer({
         const t = new Float32Array(LUT_STEPS * 3);
         for (let k = 0; k < LUT_STEPS; k++) t.set(flat, k * 3);
         lut.set(e, t);
+        lutUnder.set(e, t);
       }
     }
     const dim = highlight && highlight.length ? new Set(highlight) : null;
@@ -887,12 +895,14 @@ export function Viewer({
       if (mode === 'predicted' && t) {
         // per corner: the LUT is sampled at the smoothed normal's angle, interpolating between steps
         for (let c = 0; c < 3; c++) {
+          const down = smooth.normals[o + c * 3 + 2] < 0;
+          const l = (down && lutUnder.get(e)) || t;
           const f = Math.min(90, Math.max(10, smooth.tilt[i * 3 + c])) - 10;
           const k0 = Math.min(LUT_STEPS - 2, Math.floor(f));
           const w = f - k0;
           for (let ch = 0; ch < 3; ch++)
             arr[o + c * 3 + ch] =
-              t[k0 * 3 + ch] * (1 - w) + t[(k0 + 1) * 3 + ch] * w;
+              l[k0 * 3 + ch] * (1 - w) + l[(k0 + 1) * 3 + ch] * w;
         }
       } else {
         const col =

@@ -398,14 +398,17 @@ function find(recipe: Recipe): Entry | undefined {
 // A face flatter than 30 deg is shown with the layer-model (adding-doubling) top of the recipe it prints in, not the
 // table's 10 deg column (registered decision F2, project/test-prints/s3b-flat-tops/). The source knows which model the
 // table in effect was baked from (flatTopPreview.ts). A table with its own `top_lin` needs none.
-export type FlatTopSource = (recipe: Recipe) => RGB | undefined;
+export type FlatSide = 'top' | 'under';
+export type FlatTopSource = (recipe: Recipe, side: FlatSide) => RGB | undefined;
 let flatTopSource: FlatTopSource | null = null;
 /** Values of `flatTopSource` per entry: a table swap rebuilds the entries, so a new table never sees old values. */
 let previewColumns = new WeakMap<Entry, RGB[]>();
+let underColumns = new WeakMap<Entry, RGB[]>();
 export function setFlatTopSource(source: FlatTopSource | null): void {
   if (source === flatTopSource) return;
   flatTopSource = source;
   previewColumns = new WeakMap();
+  underColumns = new WeakMap();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
@@ -414,14 +417,34 @@ export function setFlatTopSource(source: FlatTopSource | null): void {
 function columnsOf(e: Entry): RGB[] {
   if (e.linTop) return e.linTop;
   if (!flatTopSource) return e.lin;
-  let c = previewColumns.get(e);
+  return sideColumns(e, 'top', previewColumns) ?? e.lin;
+}
+
+function sideColumns(
+  e: Entry,
+  side: FlatSide,
+  cache: WeakMap<Entry, RGB[]>,
+): RGB[] | undefined {
+  let c = cache.get(e);
   if (!c) {
-    const top = flatTopSource(e.recipe);
-    if (!top) return e.lin;
-    c = [top, ...e.lin.slice(1)];
-    previewColumns.set(e, c);
+    const flat = flatTopSource?.(e.recipe, side);
+    if (!flat) return undefined;
+    c = [flat, ...e.lin.slice(1)];
+    cache.set(e, c);
   }
   return c;
+}
+
+/**
+ * The preview of a face that looks down, `angleDeg` from horizontal: as `predictedLin`, with the layer model seen
+ * from below in place of the flat top. An unvalidated prediction: no print has measured an underside. Without a model
+ * behind the table it keeps the table's 10 deg column, never the top side's colour.
+ */
+export function predictedLinUnder(recipe: Recipe, angleDeg: number): RGB {
+  const e = find(recipe);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
+  const columns = sideColumns(e, 'under', underColumns) ?? e.lin;
+  return withDelta(e, angleLin(columns, angleDeg, roofWeight));
 }
 
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
