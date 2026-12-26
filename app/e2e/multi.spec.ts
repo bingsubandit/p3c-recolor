@@ -204,3 +204,39 @@ test('phone: tabs, add from the menu, remove', async ({ page }) => {
   await expect(tabs).toHaveCount(0);
   await expect(rows(page).first()).toBeVisible();
 });
+
+// the print summary and the tool rail share the space above the phone's sheet
+test('phone: the print summary never runs under the tool rail', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await loadCube(page);
+  const pill = page.getByRole('button', { name: /^Print summary/ });
+  const rail = page.getByRole('group', { name: 'View tools' });
+  const apart = async () => {
+    for (const [width, height] of [
+      [390, 800],
+      [390, 667],
+      [360, 740],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(async () => {
+        const a = (await pill.boundingBox())!,
+          b = (await rail.boundingBox())!;
+        const clear =
+          a.x + a.width <= b.x ||
+          a.y >= b.y + b.height ||
+          a.y + a.height <= b.y;
+        expect(clear, JSON.stringify({ width, height, a, b })).toBe(true);
+        expect(a.x).toBeGreaterThanOrEqual(0);
+      }).toPass();
+    }
+  };
+  await apart();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await add(page, CUBE);
+  const tab = page.getByRole('button', { name: 'Objects 2' });
+  await expect(tab).toBeVisible();
+  await apart(); // the palette tab
+  await tab.click();
+  await apart();
+});
