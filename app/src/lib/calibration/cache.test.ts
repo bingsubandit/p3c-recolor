@@ -31,7 +31,7 @@ import * as Sets from '../sets';
 import * as Cal from './store';
 import { PRESETS, recipePlanFor, type FilamentSet } from '../filaments';
 import { cloneModel } from '../lightmodel/model';
-import { KEYS } from '../state/storage';
+import { KEYS, idbWrite } from '../state/storage';
 import { cacheClear, cacheGet, cachePut } from './cache';
 import {
   chooseTerms,
@@ -94,6 +94,23 @@ describe('the cache', () => {
     expect(await cacheGet('a')).toEqual({ n: 1 });
     expect(await cacheGet('b')).toBeUndefined();
     await cacheClear();
+    expect(await cacheGet('a')).toBeUndefined();
+  });
+
+  it('makes room for stored data', async () => {
+    await cachePut('a', 1);
+    const kv = stores.get('kv')!;
+    const set = kv.set.bind(kv);
+    kv.set = (k, v) => {
+      if (entries().length)
+        throw new DOMException('full', 'QuotaExceededError');
+      return set(k, v);
+    };
+    try {
+      expect(await idbWrite('kv', 'stored', 'x')).toBe(true);
+    } finally {
+      kv.set = set;
+    }
     expect(await cacheGet('a')).toBeUndefined();
   });
 

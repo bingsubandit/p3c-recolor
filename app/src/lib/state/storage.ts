@@ -218,9 +218,25 @@ export async function idbOp<T>(
 
 /**
  * Put one value and wait for the transaction: a full quota aborts it, possibly after the request has succeeded.
- * False when it was not stored; unlike `idbPut` this is not reported as a storage failure.
+ * False when it was not stored; unlike `idbPut` this is not reported as a storage failure. The cache never takes
+ * room from stored data: where a write of anything else fails, the cache is dropped and the write tried again.
  */
 export async function idbWrite(
+  store: Store,
+  key: string,
+  value: unknown,
+): Promise<boolean> {
+  if (await putOne(store, key, value)) return true;
+  if (key.startsWith(KEYS.cachePrefix)) return false;
+  const cached = (await idbKeys('kv')).filter((k) =>
+    k.startsWith(KEYS.cachePrefix),
+  );
+  if (!cached.length) return false;
+  for (const k of cached) await idbDelete('kv', k);
+  return putOne(store, key, value);
+}
+
+async function putOne(
   store: Store,
   key: string,
   value: unknown,
