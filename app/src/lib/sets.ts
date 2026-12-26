@@ -43,7 +43,11 @@ import {
   type ReadingsDraft,
 } from './calibration/readings';
 import type { CalibrationRecord, FilamentOptics } from './userState/schema';
-import { filamentKey, identityOfLegacy } from './userState/identity';
+import {
+  LEGACY_MATERIAL,
+  filamentKey,
+  identityOfLegacy,
+} from './userState/identity';
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
@@ -810,6 +814,27 @@ async function doApply(): Promise<void> {
 }
 
 /**
+ * Whether a table's black and white roles can be those of the set (a hex edit keeps a filament's key, not its role).
+ * Two are right: a bake takes them from the set with its fits filled in (composeInputs; a measured black may be
+ * see-through or opaque whatever its TD says), and a calibration run keeps the roles of the table it replaces
+ * (lightmodel/bake.ts), judged before its fit, as do tables stored by earlier versions.
+ */
+function rolesFit(
+  { roles }: Cal.Calibration['table'],
+  set: FilamentSet,
+): boolean {
+  return (
+    !roles ||
+    [composeInputs(set)[0], set].some((s) => {
+      const want = setRoles(s);
+      return (
+        String(roles.dark) === String(want.dark) && roles.white === want.white
+      );
+    })
+  );
+}
+
+/**
  * Whether a stored table holds the fits the set uses now (of its calibrated filaments). A filament in several slots has
  * one calibration, so one of its slots matching is enough (a calibration fits each slot on its own).
  */
@@ -819,14 +844,7 @@ function holds(c: Cal.Calibration, set: FilamentSet): boolean {
   if (!flags.some(Boolean)) return true;
   const m = family === 'v2' ? c.modelV2 : c.model;
   if (c.meta.uncalibrated || !m) return false;
-  // the black and white roles are inputs of the light model, and follow the colours (a hex edit keeps the key)
-  const { roles } = c.table;
-  const want = setRoles(set);
-  if (
-    roles &&
-    (String(roles.dark) !== String(want.dark) || roles.white !== want.white)
-  )
-    return false;
+  if (!rolesFit(c.table, set)) return false;
   const same = (a: readonly number[], b: readonly number[] | undefined) =>
     a.every((v, i) => v === b?.[i]);
   // converted fits are only right under the terms they were converted to
@@ -1239,43 +1257,56 @@ async function editActiveSetInner(
     await selectSetInner(same.id);
     return activeSet();
   }
-  const renamed = renamedCalibrated(cur, edited);
+  const lost = droppedCalibration(cur, edited);
   // the user's own edit needs no word that colours changed
-  if (renamed) toldUpTo = newestFit(cur);
+  if (lost) toldUpTo = newestFit(cur);
   await saveSet(edited, true);
-  if (renamed && !calibrationStatus()[renamed.slot].calibrated) {
-    lastRename = { ...renamed, n: (lastRename?.n ?? 0) + 1 };
+  if (lost && !calibrationStatus()[lost.slot].calibrated) {
+    lastLost = { ...lost, n: (lastLost?.n ?? 0) + 1 };
     notify();
   }
   return activeSet();
 }
 
-/** The first calibrated filament an edit gives another name, and so another identity, without changing its colour. */
-function renamedCalibrated(
+/** What makes a filament the one a calibration belongs to (userState/identity.ts), as far as an edit can change it. */
+const IDENTITY_FIELDS = ['name', 'brand', 'material'] as const;
+export interface LostCalibration {
+  slot: number;
+  /** the filament's name after the edit */
+  name: string;
+  /** what the edit changed, with the value before it ('' for none) */
+  changed: { field: (typeof IDENTITY_FIELDS)[number]; was: string }[];
+}
+
+/** The first calibrated filament an edit gives another identity without changing its colour. */
+function droppedCalibration(
   cur: FilamentSet,
   next: FilamentSet,
-): { slot: number; from: string; to: string } | undefined {
+): LostCalibration | undefined {
   if (cur.filaments.length !== next.filaments.length) return;
   const status = calibrationStatus(cur);
   const slot = cur.filaments.findIndex((f, i) => {
     const g = next.filaments[i];
-    return (
-      status[i].calibrated &&
-      f.hex === g.hex &&
-      f.name !== g.name &&
-      fitKey(f) !== fitKey(g)
-    );
+    return status[i].calibrated && f.hex === g.hex && fitKey(f) !== fitKey(g);
   });
   if (slot < 0) return;
+  const f = cur.filaments[slot];
+  const g = next.filaments[slot];
   return {
     slot,
-    from: cur.filaments[slot].name,
-    to: next.filaments[slot].name,
+    name: g.name,
+    // no material means PLA (userState/identity.ts)
+    changed: IDENTITY_FIELDS.map((field) => {
+      const or = field === 'material' ? LEGACY_MATERIAL : '';
+      return { field, was: f[field] || or, is: g[field] || or };
+    })
+      .filter((x) => x.was !== x.is)
+      .map(({ field, was }) => ({ field, was })),
   };
 }
-let lastRename: { from: string; to: string; n: number } | undefined;
-/** The last rename that left a calibrated filament without its calibration. */
-export const getRenamed = (): typeof lastRename => lastRename;
+let lastLost: (LostCalibration & { n: number }) | undefined;
+/** The last edit that left a calibrated filament without its calibration. */
+export const getLostCalibration = (): typeof lastLost => lastLost;
 
 /** `name`, or with the next number after it that no set has: two sets made by the app can be told apart. */
 function freeName(name: string): string {
@@ -2721,7 +2752,7 @@ export async function resetSetupForTests(opts: {
   dropSessionStore();
   toldUpTo = '';
   coloursChanged = 0;
-  lastRename = undefined;
+  lastLost = undefined;
   state = known = opts.old
     ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }
     : emptySetup();

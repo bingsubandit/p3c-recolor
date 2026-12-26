@@ -119,6 +119,19 @@ const isSlotKey = (k: string) =>
   k.startsWith(KEYS.calibrationSetPrefix) ||
   k.startsWith(KEYS.calibrationTablePrefix);
 
+/** Copies of stored texts that could not be read (state/storage.ts keepDamaged). */
+function damagedKeys(): string[] {
+  const s = ls();
+  const out: string[] = [];
+  for (let i = 0; s && i < s.length; i++) {
+    const k = s.key(i);
+    if (k && isDamagedKey(k)) out.push(k);
+  }
+  return out;
+}
+const isDamagedKey = (k: string) =>
+  [KEYS.calibrations, KEYS.setup].some((x) => k.startsWith(`${x}.damaged.`));
+
 async function idbRead(key: string): Promise<string | undefined> {
   const v = await idbOp('kv', 'readonly', (s) => s.get(key));
   return typeof v === 'string' ? v : undefined;
@@ -153,7 +166,7 @@ export async function snapshot(now = new Date()): Promise<Snapshot> {
   const out: Snapshot = { at: now.toISOString(), ls: {}, idb: {} };
   const mem = lsMem();
   const slots = await slotKeys();
-  for (const k of [KEYS.userState, ...slots, ...LS_KEYS]) {
+  for (const k of [KEYS.userState, ...slots, ...damagedKeys(), ...LS_KEYS]) {
     const t = mem?.getItem(k);
     if (t !== null && t !== undefined) out.ls[k] = t;
   }
@@ -360,7 +373,9 @@ const read = async (where: 'ls' | 'idb', key: string) =>
 
 /** Every record a clear removes, in order: the derived state first, the setup (what refers to the rest) last. */
 function order(snap: Snapshot): ['ls' | 'idb', string][] {
-  const slots = Object.keys(snap.ls).filter(isSlotKey);
+  const slots = Object.keys(snap.ls).filter(
+    (k) => isSlotKey(k) || isDamagedKey(k),
+  );
   return [
     ['ls', KEYS.userState],
     ...slots.map((k): ['ls', string] => ['ls', k]),

@@ -12,6 +12,7 @@ import {
   keepDamaged,
   lsMem,
   reportStorageFailure,
+  setCalibrationsSetAside,
 } from '../state/storage';
 import { parseUserState, emptyUserState } from '../userState/schema';
 import type { LegacyTexts } from '../userState/migrate';
@@ -184,7 +185,9 @@ function setAsideDamaged(): void {
   try {
     const text = s?.getItem(KEYS.calibrations) ?? null;
     if (text === null || parseStore(text).whole || isNewer(text)) return;
-    if (keepDamaged(KEYS.calibrations, text)) s!.removeItem(KEYS.calibrations);
+    if (!keepDamaged(KEYS.calibrations, text)) return;
+    s!.removeItem(KEYS.calibrations);
+    setCalibrationsSetAside(true);
   } catch {
     /* blocked: the text stays, and the session is held in memory */
   }

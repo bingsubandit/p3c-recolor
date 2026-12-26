@@ -38,7 +38,6 @@ import {
   LEGACY_SET_ID,
   type FilamentSet,
   type SetFilament,
-  modelFromSet,
   muPrior,
 } from '../filaments';
 import { P3C_ID } from '../printers';
@@ -59,6 +58,7 @@ import {
   type UserState,
 } from './schema';
 import { ESTIMATE_SKIPPED } from './migrate';
+import { computeEstimates, type EstimateJob } from './estimates';
 import { buildUserStateFromLegacy, readLegacyTexts } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
@@ -336,40 +336,63 @@ function setFilamentOf(
 
 /**
  * An earlier file lists the estimated filaments of a partial table as calibrated. Such an entry holds the very
- * numbers the estimate of its filament set gives (the same prior and inversion, seed included).
+ * numbers the estimate of its filament set gives (the same prior and inversion, seed included). Each set is inverted
+ * once per shared terms, before anything is written.
  */
-function estimateOf(
-  loadouts: UserState['loadouts'],
-  filaments: ReadonlyMap<string, Filament>,
-): IsEstimate {
+async function estimateOf(inc: UserState): Promise<IsEstimate> {
+  const filaments = new Map(inc.filaments.map((f) => [f.key, f] as const));
   const near = (a: readonly number[], b: readonly number[]) =>
     a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
-  const known = new Map<string, boolean>();
-  return (shared, optics) => {
-    const id = JSON.stringify([shared, optics]);
-    let is = known.get(id);
-    if (is !== undefined) return is;
-    is = loadouts.some((l) => {
+  // what the merge would offer for use: only those need an answer
+  const asked: Parameters<IsEstimate>[] = [];
+  mergeFileCalibrations(calibrations(), inc, false, (...q) => {
+    asked.push(q);
+    return false;
+  });
+  const jobs = new Map<string, EstimateJob>();
+  const checks: {
+    id: string;
+    job: string;
+    slot: number;
+    alb: readonly number[];
+  }[] = [];
+  for (const [shared, optics] of asked)
+    for (const l of inc.loadouts) {
       const fs = l.heads.map((h) => h && setFilamentOf(h, filaments));
-      const i = l.heads.indexOf(optics.key);
-      const f = fs[i];
+      const slot = l.heads.indexOf(optics.key);
+      const f = fs[slot];
       // the prior is cheap and rules out a measured fit before anything is inverted
-      if (!f || fs.some((x) => !x)) return false;
-      if (!near(optics.mut, Array(3).fill(muPrior(f.hex, f.td)))) return false;
-      const set = {
-        id: l.id,
-        name: l.name,
-        filaments: (fs as SetFilament[]).map((x, k) => ({ ...x, slot: k + 1 })),
-      };
-      const model = modelFromSet(
-        set,
-        shared ? { shared: shared as never } : {},
-      );
-      return near(optics.alb, model.filaments[i].alb);
-    });
-    known.set(id, is);
-    return is;
-  };
+      if (!f || fs.some((x) => !x)) continue;
+      if (!near(optics.mut, Array(3).fill(muPrior(f.hex, f.td)))) continue;
+      const job = JSON.stringify([l.id, shared]);
+      jobs.set(job, {
+        set: {
+          id: l.id,
+          name: l.name,
+          filaments: (fs as SetFilament[]).map((x, k) => ({
+            ...x,
+            slot: k + 1,
+          })),
+        },
+        ...(shared ? { shared: shared as never } : {}),
+      });
+      checks.push({
+        id: JSON.stringify([shared, optics]),
+        job,
+        slot,
+        alb: optics.alb,
+      });
+    }
+  const models = await computeEstimates([...jobs.values()]);
+  const order = [...jobs.keys()];
+  const estimates = new Set(
+    checks
+      .filter((c) =>
+        near(c.alb, models[order.indexOf(c.job)].filaments[c.slot].alb),
+      )
+      .map((c) => c.id),
+  );
+  return (shared, optics) => estimates.has(JSON.stringify([shared, optics]));
 }
 
 const profileOf = (p: Printer): Record<string, unknown> => ({
@@ -391,6 +414,9 @@ export async function applyImport(
   replace: boolean,
 ): Promise<string> {
   const inc = plan.state;
+  await migrateStored();
+  // first: it takes seconds, during which the app stays usable
+  const isEstimate = await estimateOf(inc);
   const { state: cur } = await buildUserStateFromLegacy();
   const skipped = new Set(
     replace ? [] : plan.conflicts.map((c) => `${c.kind}:${c.id}`),
@@ -481,7 +507,6 @@ export async function applyImport(
     if (l.heads.every((h): h is string => !!h)) heads.set(l.id, l.heads);
   heads.set(LEGACY_SET_ID, headKeys(BUILTIN_SET));
   await migrateStored();
-  const isEstimate = estimateOf(inc.loadouts, filaments);
   const { store: next, tableTexts } = mergeFileCalibrations(
     calibrations(),
     inc,

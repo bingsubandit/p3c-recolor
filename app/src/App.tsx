@@ -66,6 +66,7 @@ import type { MenuDef, MenuEntry } from './ui/Menu';
 import { Nested, useExclusive } from './hooks/useExclusive';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
+import { lostCalibrationText } from './lib/lostCalibrationText';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
@@ -483,14 +484,13 @@ export default function App({
   useEffect(() => {
     if (coloursChanged) setInfo('Colours updated to your newest calibration');
   }, [coloursChanged, setInfo]);
-  const renamed = useSyncExternalStore(Sets.subscribeSetup, Sets.getRenamed);
+  const lost = useSyncExternalStore(
+    Sets.subscribeSetup,
+    Sets.getLostCalibration,
+  );
   useEffect(() => {
-    if (renamed)
-      setInfo(
-        `${renamed.to} is not calibrated. Rename it back to ${renamed.from} to restore it.`,
-        { sticky: true },
-      );
-  }, [renamed, setInfo]);
+    if (lost) setInfo(lostCalibrationText(lost), { sticky: true });
+  }, [lost, setInfo]);
   const printer = Sets.activePrinter();
   const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
   const printProcess = processSettings(printer);

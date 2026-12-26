@@ -138,14 +138,23 @@ export function setReadingsUnsaved(unsaved: boolean): void {
  * `readings` only the readings behind a calibration are not stored.
  */
 export const storageNotice = ():
-  'all' | 'builtin-table' | 'set-table' | 'readings' | null => {
+  'all' | 'builtin-table' | 'set-table' | 'readings' | 'set-aside' | null => {
   if (failed) return 'all';
   if (unsavedTables.size)
     return [...unsavedTables.values()].every(Boolean)
       ? 'set-table'
       : 'builtin-table';
-  return unsavedReadings ? 'readings' : null;
+  if (unsavedReadings) return 'readings';
+  return setAside ? 'set-aside' : null;
 };
+
+let setAside = false;
+/** A damaged calibration store was moved aside: its calibrations are not the ones in use. */
+export function setCalibrationsSetAside(on: boolean): void {
+  if (on === setAside) return;
+  setAside = on;
+  announce();
+}
 
 /**
  * localStorage with an in-memory fallback for failed writes (same getItem/setItem/removeItem; setItem never throws).

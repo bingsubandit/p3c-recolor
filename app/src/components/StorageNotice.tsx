@@ -1,6 +1,10 @@
 import { LinkButton } from '../ui/Button';
 import { useSyncExternalStore } from 'react';
-import { storageNotice, subscribeStorageFailure } from '../lib/state/storage';
+import {
+  setCalibrationsSetAside,
+  storageNotice,
+  subscribeStorageFailure,
+} from '../lib/state/storage';
 import { Message } from '../ui/Message';
 
 const TEXT = {
@@ -26,6 +30,16 @@ const TEXT = {
 export function StorageNotice({ onSave }: { onSave: () => void }) {
   const what = useSyncExternalStore(subscribeStorageFailure, storageNotice);
   if (!what) return null;
+  if (what === 'set-aside')
+    return (
+      <Message
+        kind="warn"
+        testId="storage-notice"
+        onClose={() => setCalibrationsSetAside(false)}
+      >
+        Some saved calibrations could not be read.
+      </Message>
+    );
   const [line, detail] = TEXT[what];
   return (
     <Message

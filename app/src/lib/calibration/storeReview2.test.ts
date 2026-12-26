@@ -11,6 +11,7 @@ vi.mock('../filaments', async (orig) => {
 });
 
 import * as Sets from '../sets';
+import { lostCalibrationText } from '../lostCalibrationText';
 import * as Cal from './store';
 import { modelFromSet, setRoles } from '../filaments';
 import { KEYS, lsMem, storageNotice } from '../state/storage';
@@ -22,6 +23,8 @@ import {
 } from '../userState/file';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { installFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { fakeLocks } from '../../../tests/helpers/fakeLocks';
+import * as Clear from '../userState/clear';
 import { lookupFit, recordNew } from './records';
 import { calibrations, changeCalibrations } from './recordStore';
 
@@ -62,10 +65,10 @@ const table = () => ({
   roles: setRoles(Sets.activeSet()),
 });
 /** what a calibration run does after its fit */
-async function calibrate(tag: number, at: string): Promise<void> {
+async function calibrate(tag: number, at: string, mut = 1): Promise<void> {
   const m = Cal.currentModel();
   m.filaments = m.filaments.map((_, i) => ({
-    mut: alb(1),
+    mut: alb(mut),
     alb: alb(tag + i / 100),
   }));
   await Sets.recordFit(m, undefined, undefined, undefined, { fittedAt: at });
@@ -97,17 +100,7 @@ const rename = (from: string, to: string) =>
 
 beforeEach(() => install());
 
-it('says so when the store cannot be saved at the start, and saves it at the next change with room (1)', async () => {
-  const free = refuse();
-  await start();
-  expect(storageNotice()).toBe('all');
-  await calibrate(0.3, day(20));
-  free();
-  await calibrate(0.4, day(21));
-  await restart();
-  expect(shown('Cyan')).toBe(0.4);
-});
-
+// first: a refused write marks the page as not saving from then on
 it('sets a damaged store text aside and saves what follows (1)', async () => {
   const damaged = '{"version":1,"rec';
   mem.set(KEYS.calibrations, damaged);
@@ -117,6 +110,18 @@ it('sets a damaged store text aside and saves what follows (1)', async () => {
   expect(shown('Cyan')).toBe(0.3);
   const copy = [...mem].find(([k]) => k.startsWith(`${KEYS.calibrations}.`));
   expect(copy?.[1]).toBe(damaged);
+  expect(storageNotice()).toBe('set-aside');
+});
+
+it('says so when the store cannot be saved at the start, and saves it at the next change with room (1)', async () => {
+  const free = refuse();
+  await start();
+  expect(storageNotice()).toBe('all');
+  await calibrate(0.3, day(20));
+  free();
+  await calibrate(0.4, day(21));
+  await restart();
+  expect(shown('Cyan')).toBe(0.4);
 });
 
 it('leaves the store of a newer version as it is (1)', async () => {
@@ -240,14 +245,25 @@ it('does not offer what is only the estimate of the filament (2)', async () => {
   expect(shown('Magenta')).toBeUndefined();
 });
 
-it('bakes anew where a hex change gives the set other roles (3)', async () => {
-  await start();
-  await calibrate(0.3, day(20));
-  await Sets.editActiveSet((fs) =>
+const nearBlackYellow = () =>
+  Sets.editActiveSet((fs) =>
     fs.map((f) => (f.name === 'Yellow' ? { ...f, hex: '#101010' } : f)),
   );
-  expect(setRoles(Sets.activeSet()).dark).toHaveLength(1);
+
+it('bakes anew where a hex change gives the set other roles (3)', async () => {
+  await start();
+  await calibrate(0.02, day(20), 40); // measured opaque
+  await nearBlackYellow();
+  expect(setRoles(Sets.activeSet()).dark).toEqual([3]);
   expect(Cal.currentTable().roles).toEqual(setRoles(Sets.activeSet()));
+});
+
+it('keeps the table where the near-black hex is measured see-through, as a bake would (3)', async () => {
+  await start();
+  await calibrate(0.3, day(20));
+  await nearBlackYellow();
+  expect(Cal.currentTable().roles?.dark).toEqual([]);
+  expect(Sets.tableHoldsFits()).toBe(true);
 });
 
 it('keeps the colours of a converted file that brought no calibration (4)', async () => {
@@ -274,7 +290,9 @@ it('shows no table of the old name after a rename, tells so, and restores on ren
     true,
   ]);
   expect(Cal.currentCalibration()?.model.filaments[0].alb[0]).not.toBe(0.3);
-  expect(Sets.getRenamed()).toMatchObject({ from: 'Cyan', to: 'Sky' });
+  expect(lostCalibrationText(Sets.getLostCalibration()!)).toBe(
+    'Sky is not calibrated. Rename it back to Cyan to restore it.',
+  );
   await restart();
   expect(Cal.currentCalibration()?.model.filaments[0].alb[0]).not.toBe(0.3);
   await rename('Sky', 'Cyan');
@@ -306,4 +324,38 @@ it('shows no table with estimates when a partial file is loaded over a full cali
   const now = Cal.currentCalibration();
   expect(now?.model.filaments[1].alb[0]).not.toBe(0.9);
   expect(shown('Magenta')).toBe(0.31);
+});
+
+it('clears the copies of damaged texts too, and puts them back with the rest', async () => {
+  mem.set(KEYS.calibrations, '{bad');
+  await start();
+  const copies = () =>
+    [...mem].filter(([k]) => k.includes('.damaged.')).map(([, v]) => v);
+  expect(copies()).toEqual(['{bad']);
+  vi.stubGlobal('navigator', { locks: fakeLocks() });
+  expect(await Clear.clearSetup()).toBe(true);
+  expect(copies()).toEqual([]);
+  await Clear.restoreCleared();
+  expect(copies()).toEqual(['{bad']);
+  vi.unstubAllGlobals();
+});
+
+it('tells the same when an edit of brand or material drops a calibration', async () => {
+  await start();
+  await calibrate(0.3, day(20));
+  const edit = (patch: { brand?: string; material?: string }) =>
+    Sets.editActiveSet((fs) =>
+      fs.map((f) => (f.name === 'Cyan' ? { ...f, ...patch } : f)),
+    );
+  const said = () => lostCalibrationText(Sets.getLostCalibration()!);
+  const was = Sets.activeSet().filaments[0];
+  await edit({ material: 'PETG' });
+  expect(said()).toBe(
+    `Cyan is not calibrated. Set the material back to ${was.material ?? 'PLA'} to restore it.`,
+  );
+  await edit({ material: was.material });
+  await edit({ brand: 'Other' });
+  expect(said()).toBe(
+    `Cyan is not calibrated. ${was.brand ? `Set the brand back to ${was.brand}` : 'Remove the brand'} to restore it.`,
+  );
 });

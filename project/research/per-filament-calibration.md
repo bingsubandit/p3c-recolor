@@ -234,3 +234,7 @@ Risks
 - `configDigest`, tickets and `estimateKey` read the library today; a stale result must still be refused after step 2.
 - An old tab that resets after the switch is not carried over (the store already has the fit). Clear must remove the old keys too, as it does.
 - An exact tie of two fit times goes to the set that was active at migration, not to whichever set is open.
+
+### Known fault, for row 5
+
+A partly calibrated set that holds one filament in two slots bakes its table again (also on main). A calibration fits each slot on its own and the store keeps one fit per filament, so the other slot's optics in the table never match the composed ones.
