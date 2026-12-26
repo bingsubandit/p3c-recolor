@@ -34,8 +34,7 @@ const setsOf = (p: Page) =>
   );
 const libLen = (p: Page) =>
   p.evaluate(
-    () =>
-      (localStorage.getItem('p3c-recolor.filament-library.v1') ?? '').length,
+    () => (localStorage.getItem('p3c-recolor.calibrations.v1') ?? '').length,
   );
 const pal = (p: Page) =>
   p.evaluate(() => {

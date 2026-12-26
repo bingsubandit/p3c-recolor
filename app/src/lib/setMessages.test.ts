@@ -14,7 +14,13 @@ import {
 } from './filaments';
 import { materialOf } from './materials';
 import * as Sets from './sets';
-import { LIBRARY_KEY, loadLibrary } from './calibration/library';
+import {
+  LIBRARY_KEY,
+  fitsForWrite,
+  loadLibrary,
+  putOptics,
+  saveLibrary,
+} from './calibration/library';
 import { cloneModel } from './lightmodel/model';
 import * as Cal from './calibration/store';
 import { calibratedElsewhere, setNotes } from './setNotes';
@@ -64,18 +70,18 @@ describe('printer key on calibrations', () => {
       true,
     );
     // an entry stored before the field existed has no printer and reads as P3C
-    const lib = JSON.parse(mem.get(LIBRARY_KEY)!);
-    const fits = Object.values(lib.sets).flatMap((l) =>
-      Object.values((l as { entries: object }).entries),
-    ) as { printer?: string }[];
-    expect(fits.length).toBe(3);
-    for (const e of fits) delete e.printer;
-    mem.set(LIBRARY_KEY, JSON.stringify(lib));
-    expect(
-      Object.values(loadLibrary().sets!).every((l) =>
-        Object.values(l.entries).every((e) => e.printer === undefined),
-      ),
-    ).toBe(true);
+    mem.clear();
+    const lib = loadLibrary();
+    for (const f of cmy().filaments)
+      putOptics(fitsForWrite(lib, 'sm-cmy'), f, {
+        optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
+        fittedAt: '2026-01-01T00:00:00.000Z',
+        source: 'calibration',
+        setId: 'sm-cmy',
+      });
+    saveLibrary(lib);
+    expect(mem.get(LIBRARY_KEY)).not.toContain('"printer"');
+    await Sets.migrateLegacyCalibrations();
     expect(Sets.calibrationStatus().every((f) => f.printer === P3C_ID)).toBe(
       true,
     );

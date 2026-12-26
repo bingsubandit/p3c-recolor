@@ -6,9 +6,12 @@ import { PRESETS, type FilamentSet } from './filaments';
 import { builtinModel } from '../../tests/fixtures/historical/ownerFit';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
+import { lookupFit } from './calibration/records';
+import { calibrations, updateStore } from './calibration/recordStore';
 import {
   LIBRARY_KEY,
   filamentId,
+  fitKey,
   fitsOf,
   loadLibrary,
   lookupOptics,
@@ -122,14 +125,15 @@ describe('library migration (v1 data keeps loading)', () => {
     mem.set(LIBRARY_KEY, JSON.stringify(old));
     await Sets.saveSet(cmy());
     await Sets.migrateLegacyCalibrations();
-    const lib = loadLibrary();
-    expect(lib.entries).toEqual({});
-    expect(lib.shared).toBeUndefined();
-    expect(lib.perSet).toBe(true);
+    // the old keys are only read
+    expect(mem.get(LIBRARY_KEY)).toBe(JSON.stringify(old));
     expect(Sets.quarantinedFitCount()).toBe(3);
-    const held = Object.values(lib.quarantine!.entries);
-    expect(held.map((e) => e.optics.mut[0]).sort()).toEqual([7, 8, 9]);
-    expect(lib.quarantine!.shared).toEqual(old.shared);
+    const { records, retired } = calibrations();
+    expect(retired.filter((r) => r.held)).toHaveLength(3);
+    expect(
+      records.flatMap((r) => r.filaments.map((f) => f.mut[0])).sort(),
+    ).toEqual([7, 8, 9]);
+    for (const r of records) expect(r.shared).toMatchObject(old.shared!);
     expect(Sets.calibrationStatus(cmy()).some((f) => f.calibrated)).toBe(false);
   }, 60_000);
   it('upgradeLibrary is idempotent and rejects nothing it should keep', () => {
@@ -140,6 +144,7 @@ describe('library migration (v1 data keeps loading)', () => {
     mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     const set = cmy();
     await Sets.saveSet(set);
+    await Sets.migrateLegacyCalibrations();
     expect(Sets.setFamily(set).family).toBe('v1');
     const m = Sets.composeModelFor(set);
     expect('family' in m).toBe(false);
@@ -151,13 +156,16 @@ describe('library migration (v1 data keeps loading)', () => {
   it('a v1 fit recorded after the upgrade writes shared and sharedByFamily.v1', async () => {
     mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     await Sets.saveSet(cmy());
+    await Sets.migrateLegacyCalibrations();
     const m = cloneModel(Cal.currentModel());
     m.rback = 0.77;
     await Sets.recordFit(m);
-    const lib = fitsOf(loadLibrary(), SET_ID);
-    expect(lib.shared?.rback).toBe(0.77);
-    expect(lib.sharedByFamily?.v1?.rback).toBe(0.77);
-    expect(lib.shared?.roofWeight).toBe(0.3);
+    const f = lookupFit(
+      calibrations(),
+      fitKey(cmy().filaments[0]),
+      'bambu-p3c',
+    );
+    expect(f.record!.shared).toMatchObject({ rback: 0.77, roofWeight: 0.3 });
   }, 60_000);
 });
 
@@ -168,13 +176,17 @@ describe('families in sets', () => {
     await Sets.recordFitV2({ model: m }, undefined, {
       photos: [{ raw: false }, { raw: true }],
     });
-    const lib = fitsOf(loadLibrary(), SET_ID);
     const set = Sets.activeSet();
-    const e = lookupOptics(set.filaments[1], lib, 'v2')!;
-    expect(e.family).toBe('v2');
-    expect(e.optics.mut).toEqual([3, 4, 5]);
-    expect(e.g).toBeCloseTo(0.1);
-    expect(lib.sharedByFamily?.v2).toMatchObject({
+    const e = lookupFit(
+      calibrations(),
+      fitKey(set.filaments[1]),
+      'bambu-p3c',
+      'v2',
+    );
+    expect(e.record!.family).toBe('v2');
+    expect(e.optics!.mut).toEqual([3, 4, 5]);
+    expect(e.optics!.g).toBeCloseTo(0.1);
+    expect(e.record!.shared).toMatchObject({
       plate: 'v3',
       interior: { kind: 'cavity' },
       blackModel: 'physical',
@@ -198,17 +210,21 @@ describe('families in sets', () => {
     const m = v2Model();
     m.deposit = 0.0123;
     await Sets.recordFitV2({ model: m });
-    const all = loadLibrary();
-    const lib = fitsOf(all, SET_ID);
-    expect(sharedV2(lib)?.deposit).toBe(0.0123);
+    const stored = () => calibrations().records.map((r) => r.shared?.deposit);
+    expect(stored()).toEqual([0.0123]);
     expect((Sets.composeModelFor(Sets.activeSet()) as ModelV2).deposit).toBe(
       0.0123,
     );
     expect(modelV2FromJson(modelV2ToJson(m)).deposit).toBe(0.0123);
     // a record written before the field existed
-    delete lib.sharedByFamily!.v2!.deposit;
-    saveLibrary(all);
-    expect(sharedV2(fitsOf(loadLibrary(), SET_ID))?.deposit).toBeUndefined();
+    updateStore((s) => ({
+      ...s,
+      records: s.records.map((r) => {
+        const { deposit: _d, ...shared } = r.shared!;
+        return { ...r, shared };
+      }),
+    }));
+    expect(stored()).toEqual([undefined]);
     const c = Sets.composeModelFor(Sets.activeSet()) as ModelV2;
     expect(c.deposit).toBe(DEFAULT_DEPOSIT);
     expect(DEFAULT_DEPOSIT).toBe(0.0041);
@@ -248,18 +264,20 @@ describe('families in sets', () => {
     m1.filaments[0].mut = [9, 9, 9];
     await Sets.recordFit(m1);
     await Sets.recordFitV2({ model: v2Model() });
-    const lib = fitsOf(loadLibrary(), SET_ID);
-    const f = Sets.activeSet().filaments[0];
-    expect(lookupOptics(f, lib, 'v1')?.optics.mut).toEqual([9, 9, 9]);
-    expect(lookupOptics(f, lib, 'v2')?.optics.mut).toEqual([2, 3, 4]);
+    const key = fitKey(Sets.activeSet().filaments[0]);
+    const mut = (family: 'v1' | 'v2') =>
+      lookupFit(calibrations(), key, 'bambu-p3c', family).optics?.mut;
+    expect(mut('v1')).toEqual([9, 9, 9]);
+    expect(mut('v2')).toEqual([2, 3, 4]);
     // and the other order: a later v1 fit does not delete the v2 record
     m1.filaments[0].mut = [8, 8, 8];
     await Sets.recordFit(m1);
-    const lib2 = fitsOf(loadLibrary(), SET_ID);
-    expect(lookupOptics(f, lib2, 'v1')?.optics.mut).toEqual([8, 8, 8]);
-    expect(lookupOptics(f, lib2, 'v2')?.optics.mut).toEqual([2, 3, 4]);
-    expect(sharedV1(lib2)).toBeDefined();
-    expect(sharedV2(lib2)).toBeDefined();
+    expect(mut('v1')).toEqual([8, 8, 8]);
+    expect(mut('v2')).toEqual([2, 3, 4]);
+    for (const family of ['v1', 'v2'] as const)
+      expect(
+        lookupFit(calibrations(), key, 'bambu-p3c', family).record?.shared,
+      ).toBeDefined();
   }, 60_000);
 
   it('mixed families: one v1 and the others v2 compose v1 and the status says to recalibrate', async () => {

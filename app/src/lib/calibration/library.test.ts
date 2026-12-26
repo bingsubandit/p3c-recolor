@@ -2,11 +2,13 @@ import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_SET, PRESETS, type FilamentSet } from '../filaments';
 import * as Sets from '../sets';
+import { lookupFit } from './records';
+import { calibrations } from './recordStore';
 import * as Cal from './store';
 import {
   LIBRARY_KEY,
   filamentId,
-  fitsOf,
+  fitKey,
   loadLibrary,
   lookupOptics,
 } from './library';
@@ -240,7 +242,8 @@ describe('filament library', () => {
     m.rback = 0.321;
     const legacy = Cal.toFile({
       model: m,
-      table: Cal.currentTable(),
+      // a fitted table, not the estimate that is current here
+      table: { ...Cal.currentTable(), uncalibrated: false },
       // a calibration made for the built-in set carries its identity (one without is not adopted, sets.legacyKey.test.ts)
       meta: {
         fittedAt: '2026-01-02T00:00:00.000Z',
@@ -253,14 +256,17 @@ describe('filament library', () => {
     localStorage.setItem(Cal.STORAGE_KEY, JSON.stringify(legacy));
     expect(loadLibrary().entries).toEqual({});
     await Sets.restoreSetup();
-    const lib = fitsOf(loadLibrary(), BUILTIN_SET.id);
-    const k = lookupOptics(BUILTIN_SET.filaments[3], lib)!;
-    expect(k.source).toBe('migrated');
-    expect(k.optics.mut).toEqual([9, 9, 9]);
-    expect(k.fittedAt).toBe('2026-01-02T00:00:00.000Z');
-    expect(Object.keys(lib.entries)).toHaveLength(5);
-    expect(lib.shared?.rback).toBe(0.321);
-    expect(lib.shared?.roofWeight).toBe(0.4);
+    const fit = (i: number) =>
+      lookupFit(calibrations(), fitKey(BUILTIN_SET.filaments[i]), 'bambu-p3c');
+    expect(fit(3).optics!.mut).toEqual([9, 9, 9]);
+    expect(fit(3).record!.fittedAt).toBe('2026-01-02T00:00:00.000Z');
+    expect([0, 1, 2, 3, 4].map((i) => fit(i).state)).toEqual(
+      Array(5).fill('calibrated'),
+    );
+    expect(fit(3).record!.shared).toMatchObject({
+      rback: 0.321,
+      roofWeight: 0.4,
+    });
     // the legacy slot is still there and still active
     expect(localStorage.getItem(Cal.STORAGE_KEY)).toBe(JSON.stringify(legacy));
     expect(Cal.currentModel().filaments[3].mut).toEqual([9, 9, 9]);
@@ -280,6 +286,7 @@ describe('filament library', () => {
       true,
     ]);
     expect(filamentId(BUILTIN_SET.filaments[0])).toBeTruthy();
-    expect(mem.has(LIBRARY_KEY)).toBe(true);
+    // the calibrations are in the one store, the old library is never written
+    expect(mem.has(LIBRARY_KEY)).toBe(false);
   }, 120_000);
 });

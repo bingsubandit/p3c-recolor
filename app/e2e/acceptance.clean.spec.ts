@@ -250,24 +250,24 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   expect(calA).toBeTruthy();
 });
 
-test('calibrating in a set that shares filaments with the starter leaves the starter\u2019s fits and status identical, also after a reload', async ({ page }) => {
+test('calibrating in a set that shares filaments with the starter applies there too, and keeps the starter\u2019s own calibration stored', async ({ page }) => {
   test.setTimeout(600_000);
   page.setDefaultTimeout(60_000);
   await load(page);
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
-  // the starter's own fits (the per-set library part) and its stored calibration
-  const fitsA = () =>
-    page.evaluate((k) => {
-      const lib = JSON.parse(localStorage.getItem(k) ?? 'null');
-      const own = lib?.sets?.['cmykw'] ?? null;
-      const cal = JSON.parse(
-        localStorage.getItem('p3c-recolor.calibration.v1') ?? 'null',
-      );
-      return JSON.stringify([own, cal?.meta?.fittedAt, cal?.model]);
-    }, 'p3c-recolor.filament-library.v1');
-  const before = await fitsA();
-  expect(JSON.parse(before)[0]).not.toBeNull();
+  // the one store: the starter's calibration, and nothing retired
+  const store = () =>
+    page.evaluate(
+      (k) =>
+        JSON.parse(localStorage.getItem(k) ?? 'null') as {
+          records: unknown[];
+          retired: unknown[];
+        },
+      'p3c-recolor.calibrations.v1',
+    );
+  const [own] = (await store()).records;
+  expect(own).toBeTruthy();
 
   // set B: the starter's cyan, magenta, yellow and black with a custom white, calibrated on its own
   await openSetup(page);
@@ -280,20 +280,23 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page.getByRole('button', { name: 'Close setup' }).click();
-  // B is a copy of the starter: it starts with copies of the four kept filaments' fits, the white is an estimate.
+  // B is a copy of the starter: the four kept filaments are calibrated, the white is an estimate.
   // Its table is baked anew in the background first
   await setupReaches(page, 'partial');
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
-  expect(await fitsA()).toBe(before);
+  expect((await store()).records).toContainEqual(own);
+  expect((await store()).records).toHaveLength(2);
+  expect((await store()).retired).toEqual([]);
 
   await page.reload();
   await expect(setupState(page)).toHaveText('Calibrated'); // B
-  expect(await fitsA()).toBe(before);
   await useStarter(page);
-  await expect(setupState(page)).toHaveText('Calibrated');
-  expect(await fitsA()).toBe(before);
+  // the starter takes B's newer calibration of the four: its table is baked again from it
+  await expect(setupState(page)).toHaveText('Calibrated', { timeout: 180_000 });
+  expect((await store()).records).toContainEqual(own);
+  expect((await store()).records).toHaveLength(2);
 });
 
 test('storage failure: the app keeps working in the session and says plainly that nothing is saved', async ({ page }) => {

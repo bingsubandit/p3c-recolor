@@ -24,7 +24,9 @@ import { buildUserStateFromLegacy, readLegacyTexts } from '../userState/store';
 import { planCard, type CardPlan } from './card';
 import { combineMeasurements } from './combine';
 import { cleanStartModel, fitOptions } from './inputs';
-import { loadLibrary, fitsOf } from './library';
+import { fitKey } from './library';
+import { lookupFit } from './records';
+import { calibrations } from './recordStore';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
 import * as Cal from './store';
@@ -282,12 +284,16 @@ describe('readings of a calibration', () => {
     await calibrate();
     const s = await state();
     const [first, second] = (await stored()).map((b) => b.fittedAt);
-    expect(s.supersededReadings?.map((b) => b.fittedAt)).toEqual([first]);
+    // both calibrations are kept as records, so none of the readings are superseded
+    expect(s.supersededReadings).toBeUndefined();
     expect(
-      s.calibrations.flatMap((c) =>
-        c.readings ? [[c.fittedAt, c.readings.fittedAt]] : [],
-      ),
-    ).toEqual([[second, second]]);
+      s.calibrations
+        .flatMap((c) => (c.readings ? [[c.fittedAt, c.readings.fittedAt]] : []))
+        .sort(),
+    ).toEqual([
+      [first, first],
+      [second, second],
+    ]);
   }, 60_000);
 
   for (const replace of [false, true])
@@ -303,7 +309,13 @@ describe('readings of a calibration', () => {
       await calibrate(2 * PHOTONS);
       const hereBlock = (await stored()).find((b) => b.id !== fileBlock.id)!;
       const plan = await planImport(readUserStateFile(text));
-      expect(plan.conflicts.map((c) => c.kind)).toEqual(['loadout']);
+      // the set, and each of its filaments whose calibration in use the file would replace
+      expect(plan.conflicts.map((c) => c.kind)).toEqual([
+        'loadout',
+        'calibration',
+        'calibration',
+        'calibration',
+      ]);
       await applyImport(plan, replace);
       await applyImport(await planImport(readUserStateFile(text)), replace);
 
@@ -355,10 +367,11 @@ describe('the readings store', () => {
     expect(left.map((b) => b.id)).not.toContain(b1.id);
     expect(left.map((b) => b.id)).toContain(b2.id);
     expect(left).toHaveLength(2);
-    expect(Object.values(fitsOf(loadLibrary(), 'a').entries)[0].fittedAt).toBe(
+    const key = fitKey(Sets.activeSet().filaments[0]);
+    expect(lookupFit(calibrations(), key, 'bambu-p3c').record?.fittedAt).toBe(
       left[1].fittedAt,
     );
-    expect(mem.get(KEYS.library)).toContain(left[1].fittedAt);
+    expect(mem.get(KEYS.calibrations)).toContain(left[1].fittedAt);
   }, 60_000);
 
   it('a block that cannot be stored at all leaves what is stored', async () => {
@@ -402,6 +415,6 @@ describe('the readings store', () => {
     tick();
     await calibrate();
     expect(mem.has(KEYS.readings)).toBe(false);
-    expect(mem.get(KEYS.library)).toContain(new Date(now).toISOString());
+    expect(mem.get(KEYS.calibrations)).toContain(new Date(now).toISOString());
   }, 60_000);
 });

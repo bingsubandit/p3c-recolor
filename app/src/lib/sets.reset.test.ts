@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
 import * as Cal from './calibration/store';
+import { calibrations } from './calibration/recordStore';
 import {
   fitsForWrite,
   loadLibrary,
@@ -23,7 +24,7 @@ afterEach(async () => {
 });
 
 /** a fit of every filament of `set`, stored as that set's own */
-const calibrate = (set: {
+const calibrate = async (set: {
   id: string;
   filaments: typeof BUILTIN_SET.filaments;
 }) => {
@@ -36,16 +37,19 @@ const calibrate = (set: {
       setId: set.id,
     });
   saveLibrary(lib);
+  // as at the start of the app
+  await Sets.migrateLegacyCalibrations();
 };
 
 describe('resetActiveCalibration', () => {
   it('turns a calibrated set back into an estimate', async () => {
-    calibrate(BUILTIN_SET);
+    await calibrate(BUILTIN_SET);
     expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
     await Sets.resetActiveCalibration();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
-    expect(Object.keys(loadLibrary().entries)).toEqual([]);
-    expect(loadLibrary().sets).toBeUndefined();
+    // retired, not deleted; the old library stays as it was
+    expect(calibrations().records).not.toEqual([]);
+    expect(calibrations().retired).toHaveLength(5);
   });
 });
 
@@ -65,7 +69,7 @@ describe('reset follows the filament into every set that holds it', () => {
     Sets.calibrationStatus(s).map((x) => x.calibrated);
 
   it('a fit made in A calibrates B, Reset in B removes it from A too (and names A), and the filaments only A holds stay', async () => {
-    calibrate(BUILTIN_SET);
+    await calibrate(BUILTIN_SET);
     await Sets.saveSet(setB());
     expect(flags(undefined)).toEqual([true, true, true]);
 
@@ -75,9 +79,7 @@ describe('reset follows the filament into every set that holds it', () => {
     expect(affected).toEqual(['CMYKW']);
     expect(mem.has(Cal.STORAGE_KEY)).toBe(false);
     // nothing is deleted silently: the reset fits are kept as history, out of matching and not offered as held fits
-    expect(Object.keys(loadLibrary().history?.entries ?? {})).not.toHaveLength(
-      0,
-    );
+    expect(calibrations().retired).not.toHaveLength(0);
     expect(Sets.quarantinedFitCount()).toBe(0);
     expect(flags(undefined)).toEqual([false, false, false]);
     // A: cyan, magenta and white are reset with B; yellow and black are not in B and keep their fit

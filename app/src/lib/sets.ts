@@ -875,6 +875,7 @@ function sameEstimates(c: Cal.Calibration, set: FilamentSet): boolean {
 /** The newest kept table of exactly these filaments that holds the fits in use. */
 async function keptTable(set: FilamentSet): Promise<string | undefined> {
   const order = JSON.stringify(setKeys(set));
+  const whole = composeInputs(set, setFamily(set).family)[2].every(Boolean);
   for (const t of [...calibrations().tables].reverse()) {
     if (JSON.stringify(t.order) !== order) continue;
     const text = await readTable(t.id);
@@ -883,7 +884,8 @@ async function keptTable(set: FilamentSet): Promise<string | undefined> {
       const c = Cal.parseCalibration(text);
       if (
         !c.meta.uncalibrated &&
-        (!c.meta.partial || sameEstimates(c, set)) &&
+        // a table with other optics for a filament that has no calibration holds a forgotten one
+        (whole ? !c.meta.partial : sameEstimates(c, set)) &&
         (set.id !== LEGACY_SET_ID || identityMatches(c, set)) &&
         holds(c, set)
       )
@@ -2461,7 +2463,7 @@ export async function keepActiveTable(): Promise<void> {
   if (!c || derived(c) || !holds(c, set)) return;
   if (!calibrationStatus(set).some((s) => s.calibrated)) return;
   const text = await Cal.storedText();
-  if (text) await keepTable(setKeys(set), text);
+  if (text) await keepTable(setKeys(set), text, calKey(set));
 }
 
 /** What an imported calibration did, for the message the user reads. */

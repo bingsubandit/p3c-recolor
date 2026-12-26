@@ -21,6 +21,7 @@ import {
   stable,
   type CalibrationStore,
 } from './records';
+import { hash53 } from './card';
 import {
   migrateToRecords,
   tableId,
@@ -179,6 +180,8 @@ async function writeTable(id: string, text: string): Promise<boolean> {
 export async function keepTable(
   order: readonly string[],
   text: string,
+  /** the stored key `text` is in, when the store has its fits: the migration need not read it again */
+  from?: string,
 ): Promise<boolean> {
   const j = JSON.parse(text) as {
     model: { mut: number[][]; albedo: number[][] };
@@ -199,6 +202,7 @@ export async function keepTable(
       ...s.tables.filter((t) => t.id !== id),
       { id, order: [...order], of: tableId(order, optics, null) },
     ],
+    ...(from ? { taken: { ...s.taken, [from]: hash53(text) } } : {}),
   }));
   return !unsaved;
 }

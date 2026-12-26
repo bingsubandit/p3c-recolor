@@ -442,9 +442,10 @@ export function migrateToRecords(
   const tables = new Map<string, KeptTable>();
   const tableTexts: Record<string, string> = {};
   const tableFrom: Record<string, string> = {};
-  for (const { key, text, record } of slots) {
+  for (const { key, text, meta, record } of slots) {
+    // a table the app baked from the fits is baked again, not kept
+    if (meta.estimateKey !== undefined || taken[key] === hashOf(key)) continue;
     hashes[key] = hashOf(key);
-    if (taken[key] === hashes[key]) continue;
     const order = record.filaments.map((f) => f.key);
     const id = tableId(order, record.filaments, record.legacyTable!.table);
     tables.set(id, {

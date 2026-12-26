@@ -202,12 +202,12 @@ async function migrate(name: string): Promise<CalibrationStore> {
 }
 
 describe('stored states after the migration', () => {
-  it('give the recorded colours; only a table older than the newest fit changes', async () => {
+  it('give the recorded colours', async () => {
     const changed: string[] = [];
     for (const name of names)
       changed.push(...(await compare(name, await migrate(name))));
-    // set a's table holds the Cyan and Magenta of Dec 1; set b calibrated both again on Dec 2
-    expect(changed).toEqual(['two-sets/a']);
+    // recorded.json holds the colours of the app that reads the store: set a takes set b's newer Cyan and Magenta
+    expect(changed).toEqual([]);
   }, 300_000);
 
   it.each(names)('%s: nothing is lost, and twice is once', async (name) => {
