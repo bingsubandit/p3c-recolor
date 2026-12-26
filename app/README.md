@@ -24,11 +24,11 @@ Run from `app/`. Rule: test each behaviour at the cheapest level ([`../docs/test
 | Command              | What                                                                                 | CI job          |
 | -------------------- | ------------------------------------------------------------------------------------ | --------------- |
 | `npm run check`      | quick gates: typecheck, docs, tools python tests, release status, sudsy, `test:fast` | `quick`         |
-| `npm run test:fast`  | unit and component tests without `lightmodel` and `calibration`                      | `quick`, `test` |
-| `npm test`           | everything vitest runs by default (with coverage in CI: `test:coverage`)             | `test`          |
+| `npm run test:fast`  | unit and component tests without `lightmodel` and `calibration`                      | `quick`, `unit` |
+| `npm test`           | everything vitest runs by default (with coverage in CI: `test:coverage`)             | `unit`, `test`  |
 | `npm run test:mc`    | Monte Carlo light model and calibration tests (slow)                                 | `mc` (4 shards) |
-| `npm run test:slow`  | `*.slow.test.ts` (big models, full card-detector matrix)                             | `slow`          |
-| `npm run test:e2e`   | Playwright against the built site (`npm run build` first); Chromium and WebKit in CI | `e2e`           |
+| `npm run test:slow`  | `*.slow.test.ts` (big models, full card-detector matrix)                             | `slow` (3)      |
+| `npm run test:e2e`   | Playwright against the built site (`npm run build` first); Chromium and WebKit in CI | `e2e` (2 each)  |
 | `npm run bench:card` | card-detector benchmark                                                              | `bench`         |
 | `npm run bench`      | benchmark against Bambu FilamentMixer, Prusa ColorMix, FullSpectrum (needs LFS data) | not in CI       |
 
