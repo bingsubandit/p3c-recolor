@@ -844,7 +844,8 @@ function calibratedSlots(c: Cal.Calibration): number[] {
   return c.model.filaments
     .map((_, i) => i)
     .filter(
-      (i) => !c.meta.partial || c.meta.calibratedKeys?.includes(keys?.[i] ?? ''),
+      (i) =>
+        !c.meta.partial || c.meta.calibratedKeys?.includes(keys?.[i] ?? ''),
     );
 }
 
@@ -1951,9 +1952,7 @@ export function measuredTogether(set: FilamentSet = activeSet()): boolean {
   return calibrations().records.some(
     (r) =>
       r.family === family &&
-      set.filaments.every((f) =>
-        r.filaments.some((o) => o.key === fitKey(f)),
-      ),
+      set.filaments.every((f) => r.filaments.some((o) => o.key === fitKey(f))),
   );
 }
 
@@ -2044,9 +2043,8 @@ function sharedSource(
 function fitTerms(m: FitMatch): Terms {
   const s = m.record.shared as Partial<Terms> | undefined;
   const t =
-    [s?.rback, s?.ri, s?.layer, s?.depth].every(
-      (x) => typeof x === 'number',
-    ) && (s as Terms);
+    [s?.rback, s?.ri, s?.layer, s?.depth].every((x) => typeof x === 'number') &&
+    (s as Terms);
   const { rback, ri, layer, depth } = t || genericShared();
   return { rback, ri, layer, depth };
 }

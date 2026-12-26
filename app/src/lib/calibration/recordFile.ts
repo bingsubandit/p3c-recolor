@@ -33,12 +33,14 @@ export function toFileCalibrations(
   tableTexts: Record<string, string>,
   readings: ReadingsBlock[] = [],
 ): FileCalibrations {
-  const calibrations = store.records.map((r): CalibrationRecord => ({
-    ...r,
-    ...(r.filaments.every((f) => isRetired(store, r.id, f.key))
-      ? { held: true as const }
-      : {}),
-  }));
+  const calibrations = store.records.map(
+    (r): CalibrationRecord => ({
+      ...r,
+      ...(r.filaments.every((f) => isRetired(store, r.id, f.key))
+        ? { held: true as const }
+        : {}),
+    }),
+  );
   const superseded = attachReadings(calibrations, readings);
   const tables = store.tables.flatMap(({ id, order }) =>
     tableTexts[id] ? [{ order, text: tableTexts[id] }] : [],
@@ -128,9 +130,10 @@ function fileFits(store: CalibrationStore, file: FileCalibrations): Fit[] {
   // counts where the file or this browser says so elsewhere: a whole calibration, or a card it was fitted to.
   const partial = (r: CalibrationRecord) => !!r.setId && !!r.summary?.partial;
   const shown = new Set([
-    ...[...file.calibrations.filter((r) => !partial(r)), ...store.records].flatMap(
-      (r) => r.filaments.map((f) => sig(r.family, f)),
-    ),
+    ...[
+      ...file.calibrations.filter((r) => !partial(r)),
+      ...store.records,
+    ].flatMap((r) => r.filaments.map((f) => sig(r.family, f))),
     ...blocks.flatMap((b) =>
       b.fitted.map((f) => sig(b.fit.family, f as FilamentOptics)),
     ),

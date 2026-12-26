@@ -185,12 +185,10 @@ describe('the migration', () => {
     await install('one-set');
     quota.abortWrites = true;
     const real = localStorage.setItem.bind(localStorage);
-    const spy = vi
-      .spyOn(localStorage, 'setItem')
-      .mockImplementation((k, v) => {
-        if (k.startsWith(KEYS.calibrationTablePrefix)) throw new Error('full');
-        real(k, v);
-      });
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
+      if (k.startsWith(KEYS.calibrationTablePrefix)) throw new Error('full');
+      real(k, v);
+    });
     const first = await migrateStored();
     spy.mockRestore();
     quota.abortWrites = false;

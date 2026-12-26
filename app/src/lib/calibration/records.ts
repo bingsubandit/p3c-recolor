@@ -160,8 +160,7 @@ export function addFits(
 const recordId = (
   meta: FitMeta,
   filaments: readonly FilamentOptics[],
-): string =>
-  hash53(stable([meta, filaments.map((f) => stable(f)).sort()]));
+): string => hash53(stable([meta, filaments.map((f) => stable(f)).sort()]));
 
 /**
  * The one way a calibration comes into use by the user's action (just made, loaded from a file, chosen from the
@@ -316,9 +315,7 @@ export function retire(
     retired: [
       ...store.retired,
       ...(r?.filaments ?? [])
-        .filter(
-          (f) => keys.includes(f.key) && !isRetired(store, record, f.key),
-        )
+        .filter((f) => keys.includes(f.key) && !isRetired(store, record, f.key))
         .map((f) => ({ record, key: f.key, at })),
     ],
   };

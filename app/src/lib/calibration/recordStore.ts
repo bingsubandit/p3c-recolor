@@ -149,7 +149,8 @@ export async function readTable(id: string): Promise<string | null> {
   const held = sessionTables.get(id) ?? lsMem()?.getItem(tableKey(id));
   if (held) return held;
   return hasIdb()
-    ? ((await idbGet<string>('kv', tableKey(id)).catch(() => undefined)) ?? null)
+    ? ((await idbGet<string>('kv', tableKey(id)).catch(() => undefined)) ??
+        null)
     : null;
 }
 

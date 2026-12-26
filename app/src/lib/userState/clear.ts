@@ -230,7 +230,8 @@ export function inventory(s: Snapshot): Inventory {
     cards: state.printedCards?.length ?? 0,
     swatches: state.printedSwatches?.length ?? 0,
     kept:
-      store.retired.length + (was.aside?.length ?? 0) + added.aside.length > 0 ||
+      store.retired.length + (was.aside?.length ?? 0) + added.aside.length >
+        0 ||
       // never migrated: what the earlier versions set aside
       (!texts[KEYS.calibrations] &&
         [lib?.history, lib?.quarantine].some(
