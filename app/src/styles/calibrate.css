@@ -73,6 +73,37 @@
   align-items: center;
   gap: var(--s-2);
 }
+.ca-center {
+  justify-content: center;
+}
+.ca-end {
+  justify-content: flex-end;
+}
+.ca-contents {
+  display: contents;
+}
+.ca-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.ca-source[hidden] {
+  display: none;
+}
+.ca-source > *,
+.ca .cal-photos > * {
+  margin: 0;
+}
+.ca-cards svg {
+  width: 100%;
+  height: auto;
+}
+.ca-scroll {
+  overflow-x: auto;
+}
+.ca-result[hidden] {
+  display: none;
+}
 .ca-working {
   display: flex;
   flex-direction: column;

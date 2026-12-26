@@ -26,3 +26,5 @@ export * from './Stat';
 export * from './Example';
 export * from './Divider';
 export * from './Tile';
+export * from './DropZone';
+export * from './Thumbs';
