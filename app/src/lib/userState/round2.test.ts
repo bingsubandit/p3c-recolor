@@ -103,7 +103,7 @@ let locked: Promise<unknown> | null = null;
 // where that write lands between the last comparison of a record and its removal or replacement, it is lost.
 const UNLOCKED_LOSSES: Record<string, string[]> = {
   clear: ['step 14 ok/none: NEWFIT'],
-  restore: ['step 15 ok/none: NEWFIT', 'step 25 ok/none: NEWFIT'],
+  restore: ['step 15 ok/none: NEWFIT', 'step 26 ok/none: NEWFIT'],
 };
 describe.each(foreign)('one %s at any step', (kind, doIt) => {
   it.each(['clear', 'restore'])(
