@@ -1,12 +1,16 @@
 // Sloped faces (plan 3B.3): the preview is linear in the true angle between the flat face, the engine's staircase at
 // 30 and 60 degrees and the wall column; the paint takes S under 22.5 degrees, M up to 67.5 and R from there.
+// the research numbers below are of the old built-in spools: their set, shipped table and columns
+import '../helpers/oldTable';
+import genericTable from '../../src/assets/generic_table.json';
+import { oldShipped } from '../legacyFiles';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Cal from '../../src/lib/calibration/store';
 import { deltaE00, linToLab, type RGB } from '../../src/lib/color';
-import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
+import { BUILTIN_SET, GENERIC_SET, modelFromSet } from '../../src/lib/filaments';
 import { slopeColour, staircaseGeometry } from '../../src/lib/flatTopColour';
 import { installFlatTop } from '../../src/lib/flatTopPreview';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
@@ -43,13 +47,14 @@ import type { Recipe } from '../../src/lib/types';
 import { fixtureBytes } from '../helpers';
 
 const json = (p: string) =>
-  JSON.parse(readFileSync(resolve(__dirname, '../../src', p), 'utf8'));
-const asset = json('assets/generic_slope_lin.json') as {
+  JSON.parse(readFileSync(resolve(__dirname, '../..', p), 'utf8'));
+type Slopes = {
   table: string;
   top: [number[], number[]][];
   under: [number[], number[]][];
 };
-const underFlat = json('assets/generic_under_lin.json').under_lin as number[][];
+const asset = json('public/legacy/slope_lin.json') as Slopes;
+const underFlat = json('public/legacy/under_lin.json').under_lin as number[][];
 
 const model = flatTopModel(
   modelFromSet(BUILTIN_SET, {
@@ -76,7 +81,7 @@ const MIXES: [string, Recipe, number][] = [
 let off: () => void;
 beforeAll(async () => {
   off = installFlatTop();
-  setTopColumn(shippedTopColumn());
+  setTopColumn(shippedTopColumn(oldShipped));
   await ensureTopRecipes([]);
 });
 afterAll(() => {
@@ -103,6 +108,30 @@ describe('shipped slope values', () => {
     }
   }, 120_000);
 
+  it('belong to the unbranded set’s table and are what the app computes', () => {
+    const generic = json('src/assets/generic_slope_lin.json') as Slopes;
+    const m = flatTopModel(
+      modelFromSet(GENERIC_SET, {
+        kernel: 'engine',
+        mcTarget: BAKE_TARGET_DE00,
+        seed: ESTIMATE_SEED,
+      }),
+    );
+    expect(generic.table).toBe(genericTable.version);
+    expect(generic.top).toHaveLength(genericTable.recipes.length);
+    expect(generic.under).toHaveLength(genericTable.recipes.length);
+    for (let i = 3; i < genericTable.recipes.length; i += 331) {
+      const t = genericTable.recipes[i];
+      const r = { slots: t.c, ratios: t.r };
+      for (const side of ['top', 'under'] as const)
+        [30, 60].forEach((angle, k) =>
+          slopeColour(m, r, side, angle).forEach((v, c) =>
+            expect(Math.abs(v - generic[side][i][k][c])).toBeLessThan(1e-4),
+          ),
+        );
+    }
+  }, 120_000);
+
   it('the staircase is as deep as sliced', () => {
     const r = MIXES[0][1];
     const depth = (a: number, side: 'top' | 'under' = 'top') =>
@@ -122,7 +151,7 @@ describe('preview of a sloped face', () => {
     for (const [, r] of MIXES) {
       const i = indexOf(r);
       expect(predictedLinRegular(r, 0)).toEqual(
-        shippedTopColumn()!.get(recipeKey(r)),
+        shippedTopColumn(oldShipped)!.get(recipeKey(r)),
       );
       expect(predictedLinUnder(r, 0)).toEqual(underFlat[i]);
       expect(predictedLinRegular(r, 90)).toEqual(wallOf(r));
@@ -200,7 +229,7 @@ describe('preview of a sloped face', () => {
     setMidColumn(null);
     expect([0, 30, 60].map((a) => predictedLinUnder(r, a))).toEqual(before);
     expect(predictedLin(r, 45)).toEqual(predictedLinRegular(r, 45));
-    setTopColumn(shippedTopColumn());
+    setTopColumn(shippedTopColumn(oldShipped));
     return ensureTopRecipes([]);
   });
 
@@ -234,7 +263,7 @@ describe('preview of a sloped face', () => {
       );
     } finally {
       resetTable();
-      setTopColumn(shippedTopColumn());
+      setTopColumn(shippedTopColumn(oldShipped));
       await ensureTopRecipes([]);
     }
   }, 120_000);

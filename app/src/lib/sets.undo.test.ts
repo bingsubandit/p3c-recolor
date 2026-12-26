@@ -44,7 +44,7 @@ describe('setup changes seen by the undo history', () => {
     seen.length = 0;
     await Sets.restoreSetupState(before);
     expect(seen).toEqual([]);
-    expect(Sets.activeSet().builtin).toBe(true);
+    expect(Sets.activeSet().id).toBe('cmykw');
     expect(Sets.isApplyingSetup()).toBe(false);
   });
 });

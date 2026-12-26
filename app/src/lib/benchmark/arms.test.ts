@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import generic from '../../assets/generic_table.json';
+// the card arms are of the old built-in spools: their shipped table
+import generic from '../../../public/legacy/table.json';
 import {
   CARD_STRATA,
   card,
@@ -22,7 +23,7 @@ import {
   getLayerHeightMm,
   getRoofWeight,
   getSublayerMixing,
-  isDefaultTable,
+  table,
   predictedLin,
   setLabDeltaHook,
   setPrintProcess,
@@ -153,7 +154,7 @@ describe('optimizer global state is reset between arms (R3)', () => {
   it('resetOptimizerState restores table, process, roof weight and hook', () => {
     dirty();
     resetOptimizerState();
-    expect(isDefaultTable()).toBe(true);
+    expect(table).toBe(generic);
     expect(getLayerHeightMm()).toBe(0.2);
     expect(getSublayerMixing()).toBe(true);
     expect(getRoofWeight()).toBe(0);
@@ -187,7 +188,7 @@ describe('optimizer global state is reset between arms (R3)', () => {
       12,
     );
     // the state is the app default after the run, not the polluted one
-    expect(isDefaultTable()).toBe(true);
+    expect(table).toBe(generic);
     expect(getLayerHeightMm()).toBe(0.2);
     expect(getRoofWeight()).toBe(0);
   });

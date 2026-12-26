@@ -231,8 +231,8 @@ export function assignModel(
 // ---- arms of the assignment run ------------------------------------------------------------------------------
 
 /**
- * The estimate arm for the assignment: the whole table of the built-in set, which is the shipped generic table
- * (assets/generic_table.json, the output of the estimate route at the shipped photons and seed). The card run bakes
+ * The estimate arm for the assignment: the whole table of the old built-in set, which is its shipped table
+ * (public/legacy/table.json, the output of the estimate route at the shipped photons and seed). The card run bakes
  * only the 16 card recipes (`estimateArm`); the assignment needs every candidate recipe.
  */
 export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {

@@ -116,6 +116,12 @@ const engineModel = flatTopModel(
     seed: ESTIMATE_SEED,
   }),
 );
+// the undersides describe the unbranded set: its model, also where a table is computed
+const engineEstimate = modelFromSet(GENERIC_SET, {
+  kernel: 'engine',
+  mcTarget: BAKE_TARGET_DE00,
+  seed: ESTIMATE_SEED,
+});
 const under = () =>
   defaultTable.recipes.map((r) =>
     flatTopColour(
@@ -190,7 +196,7 @@ describe('undersides', () => {
         if (computed)
           await Cal.applyCalibration(
             {
-              model: estimate,
+              model: engineEstimate,
               table: { ...defaultTable, version: 'another bake' },
               meta: { fittedAt: '2026-12-25' },
             },

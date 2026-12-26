@@ -2,7 +2,12 @@
 // writes or deletes anything; a part that cannot be read or mapped is skipped with its reason, never guessed.
 import { validSwatch } from '../calibration/cardPlanStore';
 import type { RGB } from '../color';
-import { upgradeSetup, usedOldSet, withDefault } from '../defaultSets';
+import {
+  isUntouchedDefault,
+  upgradeSetup,
+  usedOldSet,
+  withDefault,
+} from '../defaultSets';
 import {
   LEGACY_SET_ID,
   parseTdSource,
@@ -153,7 +158,12 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
     keyOfLegacy.set(key, key);
     return key;
   };
-  for (const s of sets) for (const f of s.filaments) addFilament(f);
+  // two brandless filaments of a colour are one identity: the untouched default set adds its attributes last, so
+  // that it never stands in for those of a set of the user's
+  for (const s of [...sets].sort(
+    (a, b) => Number(isUntouchedDefault(a)) - Number(isUntouchedDefault(b)),
+  ))
+    for (const f of s.filaments) addFilament(f);
   /** a filament key read from storage: the known filament, else one made from the key itself */
   const addKey = (key: string): string => {
     if (!filaments.has(key)) {

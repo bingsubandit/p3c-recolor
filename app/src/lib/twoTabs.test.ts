@@ -1,6 +1,5 @@
 // Two open tabs over one browser storage: each `openTab` is its own copy of the app's modules (its own memory),
 // so a tab keeps what it read at start until it writes or hears from the other one.
-import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 import type { FilamentSet } from './filaments';
@@ -45,17 +44,10 @@ const set = (id: string): FilamentSet => ({
 });
 const names = (t: Awaited<ReturnType<typeof openTab>>) =>
   t.Sets.allSets()
-    .filter((s) => !s.builtin)
+    .filter((s) => s.id !== 'cmykw-generic')
     .map((s) => s.id);
 
-// these tests are about the old built-in spools: a browser that has them
-beforeEach(() => {
-  mem.clear();
-  mem.set(
-    'p3c-recolor.setup.v1',
-    JSON.stringify({ printers: [], sets: [], setId: 'cmykw' }),
-  );
-});
+beforeEach(() => mem.clear());
 afterEach(() => vi.resetModules());
 
 describe('two tabs', () => {
@@ -95,7 +87,7 @@ describe('two tabs', () => {
     await a.Sets.deleteSet('one');
     await b.Sets.syncFromOtherTab(SETUP);
     expect(names(b)).toEqual(['two']);
-    expect(b.Sets.activeSet().builtin).toBe(true);
+    expect(b.Sets.activeSet().id).toBe('cmykw-generic');
   });
 
   it('lets the last change of one item win, for that item only', async () => {

@@ -53,7 +53,7 @@ describe('clearing a calibrated setup', () => {
     await a.Clear.clearSetup();
     await a.Runtime.reloadStores();
     expect(a.Sets.allSets()).toHaveLength(1);
-    expect(a.Sets.activeSet().builtin).toBe(true);
+    expect(a.Sets.activeSet().id).toBe('cmykw-generic');
     expect(a.Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
     await a.Clear.restoreCleared();
     await a.Runtime.reloadStores();

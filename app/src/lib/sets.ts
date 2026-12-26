@@ -209,12 +209,19 @@ const factoryOf = (s: FilamentSet): FilamentSet | undefined =>
       ? BUILTIN_SET
       : undefined;
 /**
+ * The old built-in set as it came (`builtin`: the object itself, which sims and tools pass). Its table is fixed, as
+ * it always was: never baked from a partial fit, so that a browser that has it sees what it saw.
+ */
+const isOldSet = (s: FilamentSet): boolean =>
+  (s.id === LEGACY_SET_ID || !!s.builtin) && sameFilaments(s, BUILTIN_SET);
+/**
  * Whether a set's table is the pre-baked one. A calibration of its own ends that; a fit of the old spools made in
  * another set never touched their table, while one of the unbranded filaments does, as for any set.
  */
 export function usesShippedTable(s: FilamentSet = activeSet()): boolean {
   const f = factoryOf(s);
   if (!f) return false;
+  if (isOldSet(s)) return true;
   const lib = loadLibrary();
   if (f === GENERIC_SET)
     return calibrationStatus(s).every((x) => !x.calibrated);
@@ -655,8 +662,9 @@ function readSetupFile(text: string): {
 /** Names of the printers and sets in a setup file that exist here with other content (importing would replace them). */
 export function setupImportConflicts(text: string): string[] {
   const { printers, sets } = readSetupFile(text);
+  // as the file would hold them: no key order, no undefined values
   const same = (a: unknown, b: unknown) =>
-    JSON.stringify(a) === JSON.stringify(b);
+    deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
   // the TD labels are display only: a set that differs in nothing else is not a conflict
   const unlabelled = (s: FilamentSet): FilamentSet => ({
     ...s,
@@ -1124,7 +1132,9 @@ async function saveSetInner(
   const prev = state.sets.find((s) => s.id === next.id);
   // a baked table in effect for this very set: its unaffected recipes stay valid after the edit
   const oldTable =
-    (prev && activeSet().id === next.id && Cal.currentCalibration()) ||
+    (prev &&
+      activeSet().id === next.id &&
+      (Cal.currentCalibration() || shippedOf(Cal.currentTable()))) ||
     (!prev && from && activeSet().id === from.id)
       ? Cal.currentTable()
       : null;
@@ -1220,7 +1230,8 @@ const onShippedTable = (): boolean =>
 
 /** Whether the active set has what it needs: a calibration, a compatible stored estimate, or a pre-baked one. */
 function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
-  if (onShippedTable()) return tableHoldsFits() || !rebuildable();
+  if (isOldSet(s) || onShippedTable())
+    return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
   // the user's own calibration, unless an older table than their latest fit came back and can be baked again
@@ -1337,8 +1348,8 @@ async function deletePrinterInner(id: string): Promise<void> {
 
 /**
  * Bake the active custom set's recipe table from default optics (hex + TD) in the worker pool and make
- * it the set's table. Returns the build summary. The built-in set ships its generic table pre-baked
- * (assets/generic_table.json); edit a copy to bake another.
+ * it the set's table. Returns the build summary. A factory set as it came has its table pre-baked
+ * (assets/generic_table.json, public/legacy/table.json).
  */
 export async function rebuildActiveTable(
   opts: BuildTableOptions = {},
@@ -1347,7 +1358,7 @@ export async function rebuildActiveTable(
   await queue.catch(() => undefined);
   const s = activeSet();
   // a pre-baked table is what baking would give, except to bring back a calibration whose table was not saved
-  if (onShippedTable() && (tableHoldsFits() || !rebuildable()))
+  if ((isOldSet(s) || onShippedTable()) && (tableHoldsFits() || !rebuildable()))
     throw new Error('This set has its pre-baked table already');
   const p = activePrinter();
   const ac = new AbortController();
@@ -2199,6 +2210,10 @@ export async function importCalibration(
   const m = matchCalibration(c);
   if (!m.ok) throw new Error(m.reason);
   const set = activeSet();
+  if (isOldSet(set) && !m.full)
+    throw new Error(
+      'This set keeps its pre-baked table: make a copy of it, then load the file there',
+    );
   const ticket = captureTicket();
   const keys = identityKeys(c.meta.identity)!;
   const slots = m.pairs.filter(
@@ -2291,12 +2306,14 @@ export async function attachQuarantinedFits(): Promise<{
   const attached = PerSet.attachQuarantine(lib, set, setIdentity(set), report);
   if (!attached) return { attached, kept: report.kept };
   saveLibrary(lib);
-  // the stored table was made with the old fits: keep what it measured for filaments without a record (never
-  // overwriting), drop it, and let the table be composed from the fits again
-  await adoptStoredCalibration(set);
-  await Cal.dropCalibration(calKey(set));
-  seedTables.delete(set.id);
-  dirtySlots.delete(set.id);
+  if (!isOldSet(set)) {
+    // the stored table was made with the old fits: keep what it measured for filaments without a record (never
+    // overwriting), drop it, and let the table be composed from the fits again
+    await adoptStoredCalibration(set);
+    await Cal.dropCalibration(calKey(set));
+    seedTables.delete(set.id);
+    dirtySlots.delete(set.id);
+  }
   await applyActive();
   return { attached, kept: report.kept };
 }

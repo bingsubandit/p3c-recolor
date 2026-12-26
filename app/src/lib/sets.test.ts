@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 // these tests are about the old built-in spools: their set and its shipped table
+import { legacySet } from './defaultSets';
 import '../../tests/helpers/oldTable';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -260,9 +261,9 @@ describe('switching filament sets', () => {
     expect(predictedLin({ slots: [4], ratios: [1] }, 90)).toEqual(
       predictedLin({ slots: [4], ratios: [1] }, 90),
     );
-    expect(Sets.activeSet()).toBe(BUILTIN_SET);
+    expect(Sets.activeSet()).toEqual({ ...legacySet() });
   });
-  it('built-in set cannot be edited, copies can; deleting falls back', async () => {
+  it('the BUILTIN_SET object is not saved over; copies are edited, and deleting one falls back', async () => {
     await expect(Sets.saveSet(BUILTIN_SET)).rejects.toThrow(/built-in/);
     const c = await Sets.copySet(BUILTIN_SET);
     expect(Sets.activeSet().id).toBe(c.id);
@@ -270,10 +271,9 @@ describe('switching filament sets', () => {
     expect(Sets.activeSet().name).toMatch(/copy/);
     expect(slotLabel(5)).toBe('W');
     await Sets.deleteSet(c.id);
-    expect(Sets.activeSet()).toBe(BUILTIN_SET);
-    await Sets.deleteSet('cmykw'); // no-op
+    expect(Sets.activeSet()).toEqual(legacySet());
     await Sets.selectSet('nope'); // no-op
-    expect(Sets.activeSet()).toBe(BUILTIN_SET);
+    expect(Sets.activeSet()).toEqual(legacySet());
   });
   it('a calibrated custom set keeps its table across renames but loses it when colours change', async () => {
     const set = preset('cmy');
@@ -301,7 +301,8 @@ describe('switching filament sets', () => {
     const json = Sets.exportSetup();
     await Sets.deleteSet(Sets.activeSet().id);
     expect(Sets.allSets()).toHaveLength(1);
-    expect(Sets.importSetup(json)).toEqual({ printers: 0, sets: 1 });
+    // the file holds the old set too: it replaces the one here
+    expect(Sets.importSetup(json)).toEqual({ printers: 0, sets: 2 });
     expect(Sets.allSets()).toHaveLength(2);
     expect(() => Sets.importSetup('{')).toThrow(/JSON/);
     expect(() => Sets.importSetup('{"kind":"x"}')).toThrow(/setup/);
@@ -681,16 +682,15 @@ describe('filament material and see-through kind in the stored setup', () => {
 });
 
 describe('printer model and filament count', () => {
-  it('editing the built-in set forks a custom copy and leaves the built-in untouched', async () => {
+  it('editing the old set changes it in place and leaves BUILTIN_SET untouched', async () => {
     const before = JSON.stringify(BUILTIN_SET);
     const s = await Sets.editActiveSet((fs) =>
       fs.map((f, i) => (i === 4 ? { ...f, name: 'Other white' } : f)),
     );
-    expect(s.builtin).toBeUndefined();
-    expect(s.id).not.toBe('cmykw');
+    expect(s.id).toBe('cmykw');
     expect(s.filaments[4].name).toBe('Other white');
     expect(JSON.stringify(BUILTIN_SET)).toBe(before);
-    expect(Sets.allSets()[0].id).toBe('cmykw');
+    expect(Sets.allSets()).toHaveLength(1);
   });
 
   it('the P3C goes to 7 filaments (stored profile) and back to 5 (built-in profile)', async () => {

@@ -136,7 +136,7 @@ describe('App shell', () => {
     const user = userEvent.setup();
     render(<App />);
     const card = screen.getByTestId('set-line');
-    expect(card).toHaveTextContent(/Starter set.*P3C.*Estimate/);
+    expect(card).toHaveTextContent(/CMYKW.*P3C.*Estimate/);
     await user.click(within(card).getByRole('button', { name: 'Change…' }));
     expect(screen.getByRole('dialog', { name: 'Setup' })).toBeInTheDocument();
   });
@@ -1153,7 +1153,7 @@ describe('selection, lock and undo', () => {
     solveSpy.mockClear();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await settled();
-    expect(Sets.activeSet().builtin).toBe(true);
+    expect(Sets.activeSet().id).toBe('cmykw-generic');
     expect(Sets.activeSet().filaments).toHaveLength(5);
     expect(mixes()).toEqual(mixesBefore);
     expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(

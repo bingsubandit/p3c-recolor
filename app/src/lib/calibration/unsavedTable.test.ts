@@ -204,6 +204,6 @@ describe('a calibration table that cannot be stored', () => {
     await Sets.recordFit(fitted(1.1), [0, 1]);
     expect(Sets.tableHoldsFits()).toBe(false);
     expect(Sets.getEstimateState()).toBe('finished');
-    await expect(Sets.rebuildActiveTable()).rejects.toThrow(/built-in/);
+    await expect(Sets.rebuildActiveTable()).rejects.toThrow(/pre-baked/);
   });
 });

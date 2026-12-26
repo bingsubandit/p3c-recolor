@@ -138,6 +138,15 @@ const untouched = (l: Loadout): boolean =>
   !l.calibrationOnly?.length &&
   canon(l.heads) === canon(headKeys(GENERIC_SET));
 
+/** The filament keys something of the user's holds: a set other than the default as it came, or a calibration. */
+const ownKeys = (s: UserState): Set<string> =>
+  new Set([
+    ...s.loadouts
+      .filter((l) => !untouched(l))
+      .flatMap((l) => l.heads.filter((h): h is string => !!h)),
+    ...s.calibrations.flatMap((r) => r.filaments.map((f) => f.key)),
+  ]);
+
 /**
  * A file of an earlier version lists the set that was built into the app, used or not. It is read as a set of the
  * user's when the file shows use of it (`usedOldSet`'s signs), and left out when it does not.
@@ -192,14 +201,16 @@ export async function planImport(file: UserState): Promise<ImportPlan> {
   const have = <T>(xs: readonly T[] | undefined, id: (t: T) => string) =>
     new Map((xs ?? []).map((x) => [id(x), x]));
 
+  const own = ownKeys(cur);
   const curFil = have(cur.filaments, (f) => f.key);
   let attrs = 0;
   for (const f of incoming.filaments) {
     const c = curFil.get(f.key);
     if (!c) plan.added.filaments++;
     else if (
-      (f.hex ?? null) !== (c.hex ?? null) ||
-      (f.td ?? null) !== (c.td ?? null)
+      own.has(f.key) &&
+      ((f.hex ?? null) !== (c.hex ?? null) ||
+      (f.td ?? null) !== (c.td ?? null))
     )
       attrs++;
   }
@@ -503,9 +514,13 @@ export async function applyImport(
   const skipped = new Set(
     replace ? [] : plan.conflicts.map((c) => `${c.kind}:${c.id}`),
   );
+  const own = ownKeys(cur);
   const filaments = new Map<string, Filament>([
     ...inc.filaments.map((f) => [f.key, f] as const),
-    ...cur.filaments.map((f) => [f.key, f] as const), // this device's attributes win
+    // this device's attributes win, except those only the default set as it came has
+    ...cur.filaments
+      .filter((f) => own.has(f.key) || !inc.filaments.some((x) => x.key === f.key))
+      .map((f) => [f.key, f] as const),
   ]);
 
   // ---- printers and filament sets (the setup key)
