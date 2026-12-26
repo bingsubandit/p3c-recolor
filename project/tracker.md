@@ -10,7 +10,7 @@ Updated: Dec 26 2026.
 | --------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
 | Main path | **2.4** Job 1: the evaluation print   | Printed (about 3 h 56 m), 3 photos of each card, scored once                                         | Maia   |
 | Main path | **3C.2** See-through print            | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
-| Main path | **3A.3** Preparation for the 3A score | Tools and draft registration done; the lead answers its questions; plate and predictions after 2.5   | Agents |
+| Main path | **3A.3** Preparation for the 3A score | Tools and draft registration done; questions answered Dec 26; plate and predictions after 2.5        | Agents |
 | App       | **U.11** step 5                       | Open a joined two-plate file in Bambu Studio; blind test of the estimate                             | Maia   |
 | App       | **U.17** One calibration store        | The switch-over (plan steps 4, 5, 7, 8)                                                              | Agents |
 

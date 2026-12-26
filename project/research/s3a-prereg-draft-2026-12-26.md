@@ -1,6 +1,6 @@
 # DRAFT, not frozen: registration for 3A.3, the 3A set scored on mixes not used for calibration
 
-Dec 26 2026. Nothing here binds until the lead answers the questions below and step 2.5 names the method; the plate, the recipe seed and the predictions are made after that.
+Dec 26 2026. Nothing here binds until step 2.5 names the method; the plate, the recipe seed and the predictions are made after that.
 
 ## Question
 
@@ -28,13 +28,13 @@ Nothing for this set: [`evidence-index.md`](../evidence-index.md), "Sets other t
 
 The error of a recipe is its mean dE00 over capture sets and seeds, on job 1's frozen scoring (reference-relative, D1 primary). Over the 28 unseen recipes:
 
-| Line                                                                    | From the plan                                 | Pass rule?          |
-| ----------------------------------------------------------------------- | --------------------------------------------- | ------------------- |
-| median at most 5 and p90 at most 8                                      | release gate "user calibration", stage 2 exit | yes (Q1)            |
-| spread between calibrations (R, frozen before printing) at most 1.5     | release gate                                  | Q1                  |
-| calibration beats the estimate: one-sided 95 % lower bound of B above R | acceptance checklist, S9 rule                 | Q1                  |
-| visual agreement under matched light                                    | stage 2 exit                                  | Q2 (no rule stated) |
-| check_3mf OK and the sliced recipes match                               | 3A exit, "verified export"                    | yes                 |
+| Line                                                                    | From the plan                                 | Pass rule?                            |
+| ----------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------- |
+| median at most 5 and p90 at most 8                                      | release gate "user calibration", stage 2 exit | yes                                   |
+| spread between calibrations (R, frozen before printing) at most 1.5     | release gate                                  | yes                                   |
+| calibration beats the estimate: one-sided 95 % lower bound of B above R | acceptance checklist, S9 rule                 | yes                                   |
+| visual agreement under matched light                                    | stage 2 exit                                  | Maia judges; a no keeps the step open |
+| check_3mf OK and the sliced recipes match                               | 3A exit, "verified export"                    | yes                                   |
 
 B is the median over recipes of (estimate error minus calibrated error), with job 1's two-stage bootstrap. A failed fit counts with the estimate's colours. A cell no photo can read means the card is photographed again. Results are reported for this set only: three model filaments, five slots, both references present; one set does not show arbitrary sets.
 
@@ -42,7 +42,7 @@ Power at n = 28 with 2 capture sets, job 1's formula and assumed spreads: detect
 
 ## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
 
-One card per photo, front (small tab) to the camera, white paper in front, dark matt cloth behind, light from in front, RAW, filters and HDR off, focus on a white strip and darken until it is not pure white. Mark A and B under the feet. Evaluation cards: 3 photos each. Calibration card: 2 sessions (camera and light set up again between them), 3 photos each (Q3).
+One card per photo, front (small tab) to the camera, white paper in front, dark matt cloth behind, light from in front, RAW, filters and HDR off, focus on a white strip and darken until it is not pure white. Mark A and B under the feet. Evaluation cards: 3 photos each. Calibration card: 2 sessions (camera and light set up again between them), 3 photos each.
 
 ## Size and time
 
@@ -50,11 +50,11 @@ One card per photo, front (small tab) to the camera, white paper in front, dark 
 - Calibration card: not sliced here; the app shows its time and weight.
 - Photos: about 12.
 
-## Questions for the lead
+## Decisions (lead, Dec 26, before any photo of the evaluation print)
 
-1. Which lines must hold for 3A to pass: only median and p90, or also the spread of 1.5 and a shown benefit? If the estimate is already within the limits, does a benefit still matter (the plan allows an explicit decision)?
-2. Visual agreement: who judges, against what, and can it fail the step?
-3. Capture sets of the calibration card: 2 (recommended; job 1 ran on 2) or 3?
-4. Freeze only the method of 2.5 (recommended, 10 fits), or all three as report-only arms (30 fits)?
-5. Add optimizer-chosen recipes for target colours, as job 1's four slots? Not in the tools now; recommended no.
-6. The plan asks to withhold some materials from global selection: are Brown and Matte Skin to stay out of every fit and choice until the score (recommended yes)?
+1. Pass needs all of: median at most 5 and p90 at most 8; spread between repeated calibrations at most 1.5; and either a shown benefit over the estimate (lower bound of B above R) or the estimate itself meeting the median and p90 limits, written down as such (release plan, acceptance table). If the benefit is neither shown nor needed, the result is "not decided", not a pass.
+2. Visual agreement: Maia judges the printed cards beside the predicted colours under matched light. A "no" keeps the step open until it is explained; it changes no score.
+3. Two capture sets of the calibration card.
+4. Only the method chosen at 2.5 is frozen.
+5. No optimizer-chosen recipes.
+6. Brown and Matte Skin stay out of every fit, choice and constant until the score.
