@@ -2630,6 +2630,7 @@ export async function resetSetupForTests(opts: {
   estimates.reset();
   dropSessionStore();
   toldUpTo = '';
+  coloursChanged = 0;
   state = known = opts.old
     ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }
     : emptySetup();

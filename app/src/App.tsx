@@ -475,6 +475,14 @@ export default function App({
     Sets.subscribeSetup,
     Sets.getSetupVersion,
   );
+  // a stored table was replaced by the colours of a newer calibration
+  const coloursChanged = useSyncExternalStore(
+    Sets.subscribeSetup,
+    Sets.getColoursChanged,
+  );
+  useEffect(() => {
+    if (coloursChanged) setInfo('Colours updated to your newest calibration');
+  }, [coloursChanged, setInfo]);
   const printer = Sets.activePrinter();
   const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
   const printProcess = processSettings(printer);

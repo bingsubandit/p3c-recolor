@@ -293,7 +293,10 @@ test('calibrating in a set that shares filaments with the starter applies there 
   await page.reload();
   await expect(setupState(page)).toHaveText('Calibrated'); // B
   await useStarter(page);
-  // the starter takes B's newer calibration of the four: its table is baked again from it
+  // the starter takes B's newer calibration of the four, says so, and its table is baked again from it
+  await expect(
+    page.getByText('Colours updated to your newest calibration'),
+  ).toBeVisible();
   await expect(setupState(page)).toHaveText('Calibrated', { timeout: 180_000 });
   expect((await store()).records).toContainEqual(own);
   expect((await store()).records).toHaveLength(2);

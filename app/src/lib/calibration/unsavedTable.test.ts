@@ -145,7 +145,13 @@ describe('a calibration table that cannot be stored', () => {
     await Sets.recordFit(fitted(1.2), undefined, undefined, undefined, {
       fittedAt: '2026-02-02T00:00:00.000Z',
     });
+    const told = Sets.getColoursChanged();
     await Sets.selectSet(BUILTIN_SET.id);
+    // one message, however often the set is shown again
+    expect(Sets.getColoursChanged()).toBe(told + 1);
+    await Sets.selectSet('b');
+    await Sets.selectSet(BUILTIN_SET.id);
+    expect(Sets.getColoursChanged()).toBe(told + 1);
     expect(Cal.currentCalibration()).toBeNull();
     expect(Sets.tableHoldsFits()).toBe(false);
     expect(shown()).toBe(0);
