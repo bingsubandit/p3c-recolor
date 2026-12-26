@@ -14,6 +14,7 @@ import {
   putOptics,
   saveLibrary,
   setSharedV1,
+  replaceSharedV1,
   setSharedV2,
   sharedOf,
   sharedV1,
@@ -23,6 +24,15 @@ import {
   type Library,
   type LibraryEntry,
 } from './calibration/library';
+import {
+  chooseTerms,
+  convertsInWorker,
+  missingConversions,
+  prepareConversions,
+  type TermsFit,
+} from './calibration/sharedTerms';
+import { holdRefine } from './calibration/refine';
+import { sameTerms, type Terms } from './calibration/sharedTermsConvert';
 import * as PerSet from './calibration/perSet';
 import {
   addReadings,
@@ -749,9 +759,20 @@ function applyActive(): Promise<void> {
   return queue;
 }
 
+/** No background refinement writes its table back into a slot that is being removed or replaced meanwhile. */
+async function holdingRefine<T>(work: () => Promise<T>): Promise<T> {
+  const release = holdRefine();
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
 async function doApply(): Promise<void> {
   try {
-    await activate();
+    // a set with mixed shared terms may have its stored table removed
+    await (mixedOf(activeSet()) ? holdingRefine(activate) : activate());
   } finally {
     // before the notification below: a listener must see the table of the setup as in effect
     applying--;
@@ -762,7 +783,26 @@ async function doApply(): Promise<void> {
   ensureEstimate();
 }
 
+/**
+ * Before a set with mixed shared terms is shown: its conversions are computed, and a stored table that was not baked
+ * from these fits and terms is removed, so that it is baked again.
+ */
+async function readySharedTerms(set: FilamentSet): Promise<void> {
+  const mixed = mixedOf(set);
+  if (!mixed) return;
+  await prepareConversions(mixed.fits);
+  const stored = await Cal.loadStored(calKey(set));
+  if (
+    stored &&
+    !stored.modelV2 &&
+    stored.meta.sharedTerms !== termsKey(mixed) &&
+    (set.id !== LEGACY_SET_ID || identityMatches(stored, set))
+  )
+    await Cal.dropCalibration(calKey(set));
+}
+
 async function activate(): Promise<void> {
+  if (mixedOf(activeSet())) await readySharedTerms(activeSet());
   const p = activePrinter();
   const s = activeSet();
   setActivePrinter(p);
@@ -1160,33 +1200,44 @@ async function saveSetInner(
   }
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
-  if (opticsChanged) {
-    // keep what the old calibration measured for the filaments that did not change: it is recorded in
-    // the library (and found again by identity), then the stored table is dropped and re-baked from
-    // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
-    if (prev) await adoptStoredCalibration(prev);
-    await Cal.dropCalibration(calKey(next));
-    const ref = prev ?? from;
-    const changed = ref ? changedSlots(ref, next) : null;
-    const dirty = dirtySlots.get(next.id) ?? new Set<number>();
-    if (oldTable && changed && changed.length) {
-      changed.forEach((i) => dirty.add(i));
-      dirtySlots.set(next.id, dirty);
-      seedTables.set(
-        next.id,
-        seedTable(next, oldTable, [...dirty], activePrinter().maxMixComponents),
-      );
-    } else {
-      seedTables.delete(next.id);
-      dirtySlots.delete(next.id);
+  // the stored table is removed below
+  const release = opticsChanged ? holdRefine() : undefined;
+  try {
+    if (opticsChanged) {
+      // keep what the old calibration measured for the filaments that did not change: it is recorded in
+      // the library (and found again by identity), then the stored table is dropped and re-baked from
+      // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
+      if (prev) await adoptStoredCalibration(prev);
+      await Cal.dropCalibration(calKey(next));
+      const ref = prev ?? from;
+      const changed = ref ? changedSlots(ref, next) : null;
+      const dirty = dirtySlots.get(next.id) ?? new Set<number>();
+      if (oldTable && changed && changed.length) {
+        changed.forEach((i) => dirty.add(i));
+        dirtySlots.set(next.id, dirty);
+        seedTables.set(
+          next.id,
+          seedTable(
+            next,
+            oldTable,
+            [...dirty],
+            activePrinter().maxMixComponents,
+          ),
+        );
+      } else {
+        seedTables.delete(next.id);
+        dirtySlots.delete(next.id);
+      }
     }
+    // applyActive starts the estimate of the active set (ensureEstimate) after every edit that changed its optics
+    if (state.setId === next.id) {
+      await applyActive();
+      return;
+    }
+    notify();
+  } finally {
+    release?.();
   }
-  // applyActive starts the estimate of the active set (ensureEstimate) after every edit that changed its optics
-  if (state.setId === next.id) {
-    await applyActive();
-    return;
-  }
-  notify();
 }
 
 // ---- automatic estimate and background re-bake (estimateScheduler.ts) --------------------------------
@@ -1237,10 +1288,15 @@ const onShippedTable = (): boolean =>
 
 /** Whether the active set has what it needs: a calibration, a compatible stored estimate, or a pre-baked one. */
 function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
+  const mixed = mixedOf(s);
+  // nothing here may compute a conversion: it runs during a render
+  if (mixed && conversionsPending(mixed)) return false;
   if (isOldSet(s) || onShippedTable())
     return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
+  if (mixed && !c.modelV2 && c.meta.sharedTerms !== termsKey(mixed))
+    return false;
   // the user's own calibration, unless an older table than their latest fit came back and can be baked again
   if (!c.meta.uncalibrated && !c.meta.partial)
     return (
@@ -1363,6 +1419,8 @@ export async function rebuildActiveTable(
 ): Promise<BuiltTable> {
   // let pending activations settle, so the context captured below is the one the user sees
   await queue.catch(() => undefined);
+  const mixed = mixedOf(activeSet());
+  if (mixed) await prepareConversions(mixed.fits);
   const s = activeSet();
   // a pre-baked table is what baking would give, except to bring back a calibration whose table was not saved
   if ((isOldSet(s) || onShippedTable()) && (tableHoldsFits() || !rebuildable()))
@@ -1376,6 +1434,7 @@ export async function rebuildActiveTable(
   else outer?.addEventListener('abort', onOuter, { once: true });
   try {
     const [filled, modelOptions, flags] = composeInputs(s);
+    const sharedTerms = sharedTermsKey(s);
     const any = flags.some(Boolean);
     const built = await buildSetTable(filled, {
       maxComponents: p.maxMixComponents,
@@ -1397,6 +1456,7 @@ export async function rebuildActiveTable(
           estimateKey: estimateKey(filled, p),
           ...(any ? {} : { uncalibrated: true }),
           ...(any && !flags.every(Boolean) ? { partial: true } : {}),
+          ...(sharedTerms ? { sharedTerms } : {}),
         },
         roofWeight: sharedV1(fitsOf(lib, s.id))?.roofWeight,
       },
@@ -1561,6 +1621,9 @@ export function configDigest(
       info: p.info ?? null,
     },
   });
+  return hashText(text);
+}
+function hashText(text: string): string {
   let h = 0x811c9dc5; // FNV-1a
   for (let i = 0; i < text.length; i++)
     h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
@@ -1660,8 +1723,9 @@ export function calibrationStatus(
   const lib = loadLibrary();
   const fam = setFamily(set, lib);
   const entries = setCalibrationOf(set, lib, fam.family);
+  const unused = fam.family === 'v1' ? unconvertible(set, lib) : undefined;
   return set.filaments.map((f, i) => {
-    const e = entries[i];
+    const e = unused?.has(i) ? undefined : entries[i];
     const held = fam.anyV2 && fam.blockedBy.includes(i);
     return {
       slot: i + 1,
@@ -1806,8 +1870,8 @@ export function newOnlyV3Check(
 }
 
 /**
- * The set whose shared terms go with the matched fits: the shared terms belong to the filaments they were fitted
- * with, so it is the set that supplies most of them (the own set on a tie, else the one with the newest fit).
+ * The set whose v2 shared terms go with the matched fits: the set that supplies most of them (the own set on a tie,
+ * else the one with the newest fit). v1 fits are converted to one set of terms instead (calibration/sharedTerms.ts).
  */
 function sharedSource(
   set: FilamentSet,
@@ -1830,6 +1894,106 @@ function sharedSource(
 }
 
 /**
+ * The v1 terms a matched fit was made under. A copy of a fit keeps its optics but may sit in a set whose terms are
+ * others, so the terms are those of the oldest entry of this filament with these very optics.
+ */
+function fitTerms(lib: Library, f: SetFilament, m: FitMatch): Terms {
+  const same = (a: RGB, b: RGB) => a.every((x, i) => x === b[i]);
+  const ids = [
+    m.setId,
+    ...Object.keys(lib.sets ?? {}).filter((id) => id !== m.setId),
+  ];
+  const [first] = ids
+    .flatMap((id) => {
+      const e = lookupOptics(f, fitsOf(lib, id), 'v1');
+      return e &&
+        same(e.optics.mut, m.entry.optics.mut) &&
+        same(e.optics.alb, m.entry.optics.alb)
+        ? [{ e, id }]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        a.e.fittedAt.localeCompare(b.e.fittedAt) ||
+        Number(!!b.e.shared) - Number(!!a.e.shared),
+    );
+  const t =
+    first.e.shared ?? sharedV1(fitsOf(lib, first.id)) ?? genericShared();
+  return { rback: t.rback, ri: t.ri, layer: t.layer, depth: t.depth };
+}
+
+/** A set's v1 fits with their terms; `slots` gives the filament of each. */
+interface SetTerms {
+  fits: TermsFit[];
+  slots: number[];
+}
+function termsOfSet(
+  set: FilamentSet,
+  lib: Library,
+  matches = matchSetFits(set, lib, 'v1'),
+): SetTerms {
+  const out: SetTerms = { fits: [], slots: [] };
+  matches.forEach((m, i) => {
+    if (!m) return;
+    const at = Date.parse(m.entry.fittedAt);
+    out.slots.push(i);
+    out.fits.push({
+      optics: m.entry.optics,
+      terms: fitTerms(lib, set.filaments[i], m),
+      own: m.setId === set.id,
+      at: Number.isFinite(at) ? at : Number.NEGATIVE_INFINITY,
+    });
+  });
+  return out;
+}
+const isMixed = ({ fits }: SetTerms): boolean =>
+  fits.some((f) => !sameTerms(f.terms, fits[0].terms));
+
+/** The set's fits when they were made under different shared terms and its model is v1; else undefined. */
+function mixedOf(
+  set: FilamentSet,
+  lib: Library = loadLibrary(),
+): SetTerms | undefined {
+  const t = termsOfSet(set, lib);
+  return isMixed(t) && setFamily(set, lib).family === 'v1' ? t : undefined;
+}
+
+/** Which fits and terms a table of a mixed set holds. */
+const termsKey = (t: SetTerms): string => hashText(JSON.stringify(t));
+export const sharedTermsKey = (
+  set: FilamentSet = activeSet(),
+): string | undefined => {
+  const mixed = mixedOf(set);
+  return mixed && termsKey(mixed);
+};
+
+const conversionsPending = (t: SetTerms): boolean =>
+  convertsInWorker() && missingConversions(t.fits).length > 0;
+
+const preparing = new Set<string>();
+/**
+ * The filaments (0-based) whose fit cannot be converted to the set's terms: they are estimates. While a worker is
+ * still computing none is named; the listeners are told when it has finished.
+ */
+function unconvertible(set: FilamentSet, lib: Library): Set<number> {
+  const t = termsOfSet(set, lib);
+  if (!isMixed(t)) return new Set();
+  if (conversionsPending(t)) {
+    const key = termsKey(t);
+    if (!preparing.has(key)) {
+      preparing.add(key);
+      void prepareConversions(t.fits).then(() => {
+        preparing.delete(key);
+        notify();
+      });
+    }
+    return new Set();
+  }
+  const { alb } = chooseTerms(t.fits);
+  return new Set(t.slots.filter((_, k) => !alb[k]));
+}
+
+/**
  * Inputs for a set's model: the set with stored optics (of one family) filled in, the shared terms and
  * measured bases to use, and which filaments were calibrated.
  */
@@ -1845,6 +2009,22 @@ function composeInputs(
   const lib = loadLibrary();
   const matches = matchSetFits(set, lib, family);
   const entries = matches.map((m) => m?.entry);
+  let shared:
+    { rback?: number; ri: number; layer: number; depth: number } | undefined;
+  if (family === 'v1') {
+    const t = termsOfSet(set, lib, matches);
+    if (isMixed(t)) {
+      const choice = chooseTerms(t.fits);
+      shared = choice.terms;
+      t.slots.forEach((i, k) => {
+        const alb = choice.alb[k];
+        const e = entries[i]!;
+        entries[i] = alb
+          ? { ...e, optics: { mut: e.optics.mut, alb } }
+          : undefined;
+      });
+    } else shared = t.fits[0]?.terms;
+  }
   const filled: FilamentSet = {
     ...set,
     filaments: set.filaments.map((f, i) => {
@@ -1853,15 +2033,9 @@ function composeInputs(
     }),
   };
   const bases = entries.map((e) => e?.base);
-  const source = sharedSource(set, matches);
-  let shared:
-    { rback?: number; ri: number; layer: number; depth: number } | undefined;
+  const source = family === 'v2' ? sharedSource(set, matches) : undefined;
   const own = source ? fitsOf(lib, source) : undefined;
-  if (own && family === 'v1') {
-    const sh = sharedV1(own);
-    if (sh)
-      shared = { rback: sh.rback, ri: sh.ri, layer: sh.layer, depth: sh.depth };
-  } else if (own) {
+  if (own) {
     // only used to invert the prior of uncalibrated filaments; a cavity interior has no rback
     const sh = sharedV2(own);
     if (sh)
@@ -1950,21 +2124,25 @@ export async function recordFit(
   const identity = setIdentity(s);
   const now = origin?.fittedAt ?? new Date().toISOString();
   const idx = free ?? s.filaments.map((_, i) => i);
+  const written = new Set<LibraryEntry>();
   s.filaments.forEach((f, i) => {
     if (!idx.includes(i) || !model.filaments[i]) return;
-    putOptics(own, f, {
-      optics: model.filaments[i],
-      base: model.measuredBase?.[i] as RGB | undefined,
-      fittedAt: now,
-      source: origin?.source ?? 'calibration',
-      printer: origin?.printer ?? printerKey(activePrinter()),
-      setId: s.id,
-      identity,
-    });
+    written.add(
+      putOptics(own, f, {
+        optics: model.filaments[i],
+        base: model.measuredBase?.[i] as RGB | undefined,
+        fittedAt: now,
+        source: origin?.source ?? 'calibration',
+        printer: origin?.printer ?? printerKey(activePrinter()),
+        setId: s.id,
+        identity,
+      }),
+    );
   });
-  setSharedV1(
+  replaceSharedV1(
     own,
     sharedOf(model, now, roofWeight ?? sharedV1(own)?.roofWeight),
+    written,
   );
   saveLibrary(lib);
   // not awaited: a reader waits for the write, and nothing else depends on it
@@ -1988,6 +2166,8 @@ export async function recordFit(
       }),
     ]);
   }
+  const mixed = mixedOf(s);
+  if (mixed) await prepareConversions(mixed.fits);
   notify();
 }
 
@@ -2116,6 +2296,12 @@ async function adoptStoredCalibration(
   // a v2 slot carries only a legacy view of its model: never record that as v1 optics
   if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
   if (c.model.filaments.length !== set.filaments.length) return;
+  // converted optics are no measurement: they must not come back as newer fits
+  if (
+    c.meta.sharedTerms !== undefined ||
+    (c.meta.estimateKey !== undefined && mixedOf(set))
+  )
+    return;
   const lib: Library = loadLibrary();
   const own = fitsForWrite(lib, set.id);
   let changed = false;
@@ -2210,7 +2396,9 @@ export interface ImportReport {
  * a partial or a plate-v3 file. The file's table is applied as it is only when the set's filaments are the file's in
  * the same order; otherwise the set's table is baked again from the recorded fits.
  */
-export async function importCalibration(
+export const importCalibration = (c: Cal.Calibration): Promise<ImportReport> =>
+  holdingRefine(() => importCalibrationInner(c));
+async function importCalibrationInner(
   c: Cal.Calibration,
 ): Promise<ImportReport> {
   const m = matchCalibration(c);
@@ -2283,6 +2471,8 @@ export async function importCalibration(
   if (m.full) {
     if (!(await Cal.applyCalibration(c, true, ticket.cal)))
       throw new StaleResultError();
+    // a partial file in a set whose other fits have other terms: its table is baked again, converted
+    if (mixedOf(set)) await applyActive();
   } else {
     // the file's table is for other filaments: the set's own table is composed from the fits and baked again
     await Cal.dropCalibration(calKey(set));
@@ -2312,6 +2502,15 @@ export async function attachQuarantinedFits(): Promise<{
   const attached = PerSet.attachQuarantine(lib, set, setIdentity(set), report);
   if (!attached) return { attached, kept: report.kept };
   saveLibrary(lib);
+  const release = holdRefine();
+  try {
+    await takeAttached(set);
+  } finally {
+    release();
+  }
+  return { attached, kept: report.kept };
+}
+async function takeAttached(set: FilamentSet): Promise<void> {
   if (!isOldSet(set)) {
     // the stored table was made with the old fits: keep what it measured for filaments without a record (never
     // overwriting), drop it, and let the table be composed from the fits again
@@ -2321,7 +2520,6 @@ export async function attachQuarantinedFits(): Promise<{
     dirtySlots.delete(set.id);
   }
   await applyActive();
-  return { attached, kept: report.kept };
 }
 export function discardQuarantinedFits(): void {
   const lib = loadLibrary();
