@@ -40,14 +40,14 @@ jobs:
   # Unit and component tests with coverage, split by vitest shard: every test file runs in exactly one shard.
   # Each shard writes a blob report; the `test` job merges them.
   unit:
-    name: unit (${{ matrix.shard }}/3)
+    name: unit (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # the unsharded coverage step took 14 to 20 minutes on Dec 24: the limits leave room for a slow runner
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: app
@@ -68,11 +68,11 @@ jobs:
           git fetch --no-tags --depth=1 origin "$base"
           echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
-      - name: Unit and component tests with coverage, shard ${{ matrix.shard }}/3
+      - name: Unit and component tests with coverage, shard ${{ matrix.shard }}/4
         timeout-minutes: 30
         # no thresholds here: they hold for the whole suite, so the `test` job checks them on the merged coverage
         run: >-
-          npm run test:coverage -- --shard=${{ matrix.shard }}/3 --reporter=default --reporter=blob
+          npm run test:coverage -- --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob
           --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
           --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
       - uses: actions/upload-artifact@v4
@@ -110,7 +110,7 @@ jobs:
           merge-multiple: true
       - name: Merged test results and coverage thresholds
         run: |
-          [ "$(ls .vitest/blob/*.json | wc -l)" = 3 ] || { echo "expected 3 blob reports"; ls .vitest/blob; exit 1; }
+          [ "$(ls .vitest/blob/*.json | wc -l)" = 4 ] || { echo "expected 4 blob reports"; ls .vitest/blob; exit 1; }
           npx vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Skipped vitest tests (visible count)
         if: always()
@@ -164,6 +164,10 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: End-to-end tests (${{ matrix.browser }}, shard ${{ matrix.shard }}/2)
         timeout-minutes: 20
+        # Playwright shards by test count in file order, and the slow specs sort first: shard 1 gets 30% of the
+        # tests so that both take about the same time
+        env:
+          PWTEST_SHARD_WEIGHTS: "3:7"
         run: npx playwright test --trace off ${{ matrix.projects }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
