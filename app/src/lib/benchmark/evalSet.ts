@@ -57,7 +57,7 @@ const groupOf = (c: number[]) => [...c].sort((a, b) => a - b).join('+');
 /**
  * `nPrimary` mixes of two or more model filaments, every share at or above the sub-layer floor, none of them a cell of
  * the calibration card; dealt over the filament combinations in turn (each combination gets the same number while it
- * has recipes) and drawn without replacement inside one. `nRepeat` card cells made of model filaments only.
+ * has recipes) and drawn without replacement inside one. `nRepeat` card mixes made of model filaments only.
  */
 export function evalRecipes(
   set: FilamentSet,
@@ -100,10 +100,12 @@ export function evalRecipes(
         });
     });
   }
-  const repeatable = cells.filter((x) => x.slots.every((s) => mix.has(s)));
+  const repeatable = cells.filter(
+    (x) => x.slots.length > 1 && x.slots.every((s) => mix.has(s)),
+  );
   if (repeatable.length < opts.nRepeat)
     throw new Error(
-      `the card has ${repeatable.length} cells of model filaments, ${opts.nRepeat} repeats asked for`,
+      `the card has ${repeatable.length} mixes of model filaments, ${opts.nRepeat} repeats asked for`,
     );
   for (const x of draw(repeatable, opts.nRepeat, rnd))
     out.push({

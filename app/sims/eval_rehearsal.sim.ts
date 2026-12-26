@@ -5,7 +5,8 @@
 // TRUTH_TD (the card's and the plate's colours are its predictions plus noise), so the errors it prints say that the
 // chain works and nothing about accuracy.
 // Env: SIM_OUT = output folder (without it the test is skipped); METHODS (default coord,lmeb,lmmap); SEEDS (number of
-// fit seeds, default 2); PHOTONS = smoke photons of fit and bake (default 200).
+// fit seeds, default 2); PHOTONS = smoke photons of the estimate tables, the fits and their bake (default 200);
+// FIT=full fits and bakes with the production photons instead (a sanity check that a fit moves towards the truth).
 // Actions (one job):
 //   gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatches -f ref=<branch> \
 //     -f 'inputs[command]=npx vitest run -c sims/vitest.sims.config.ts sims/eval_rehearsal.sim.ts' \
@@ -55,6 +56,7 @@ import { fitAndBake } from '../src/lib/calibration/fit';
 import { hexToLin, linToHex, type RGB } from '../src/lib/color';
 import type { FilamentSet } from '../src/lib/filaments';
 import type { RecipeTable } from '../src/lib/lightmodel/bake';
+import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import { predictedLin, setTable, type Table } from '../src/lib/optimizer';
 import { setActiveFilamentSet } from '../src/lib/printers';
 
@@ -67,6 +69,7 @@ const PHOTONS = Number(process.env.PHOTONS ?? 200);
 /** synthetic truth: a set that differs from the published values, so that a fit has something to find */
 const TRUTH_TD = 1.6;
 const NOISE_SD = 0.005;
+const FULL = process.env.FIT === 'full';
 
 const gauss = (rnd: () => number) =>
   Math.sqrt(-2 * Math.log(Math.max(1e-12, rnd()))) *
@@ -195,11 +198,11 @@ it.skipIf(!process.env.SIM_OUT)(
               {
                 fit: calibratedFitOptions(
                   def,
-                  start.fitOptions(cov.calibrated, PHOTONS),
+                  start.fitOptions(cov.calibrated, FULL ? null : PHOTONS),
                   seed,
                 ),
-                photons: PHOTONS,
-                engine90: { photons: PHOTONS },
+                photons: FULL ? CALIBRATED_PHOTONS : PHOTONS,
+                engine90: FULL ? {} : { photons: PHOTONS },
                 workers: 0,
               },
             );

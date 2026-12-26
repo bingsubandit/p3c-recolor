@@ -205,6 +205,7 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     );
     for (const x of recipes) {
       expect(x.c.every((s) => s <= 3)).toBe(true);
+      expect(x.c.length).toBeGreaterThan(1);
       expect(onCard.has(recipeKey(x.c, x.r))).toBe(x.role === 'repeat');
       expect(Math.min(...x.r)).toBeGreaterThanOrEqual(0.15);
     }
