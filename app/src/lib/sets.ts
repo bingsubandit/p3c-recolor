@@ -862,7 +862,17 @@ function storeHas(c: Cal.Calibration): boolean {
   );
 }
 
-/** The newest kept table of exactly these filaments that holds the fits in use; all of them are calibrated. */
+/** Whether a partial table's held filaments are the estimates the set composes now (of its calibrated ones: `holds`). */
+function sameEstimates(c: Cal.Calibration, set: FilamentSet): boolean {
+  const now = composeModel(set).filaments;
+  return now.every(
+    (f, i) =>
+      JSON.stringify([f.mut, f.alb]) ===
+      JSON.stringify([c.model.filaments[i]?.mut, c.model.filaments[i]?.alb]),
+  );
+}
+
+/** The newest kept table of exactly these filaments that holds the fits in use. */
 async function keptTable(set: FilamentSet): Promise<string | undefined> {
   const order = JSON.stringify(setKeys(set));
   for (const t of [...calibrations().tables].reverse()) {
@@ -873,7 +883,7 @@ async function keptTable(set: FilamentSet): Promise<string | undefined> {
       const c = Cal.parseCalibration(text);
       if (
         !c.meta.uncalibrated &&
-        !c.meta.partial &&
+        (!c.meta.partial || sameEstimates(c, set)) &&
         (set.id !== LEGACY_SET_ID || identityMatches(c, set)) &&
         holds(c, set)
       )
@@ -920,7 +930,7 @@ async function readyTable(set: FilamentSet): Promise<void> {
   const any = flags.some(Boolean);
   if (stored && (any ? holds(stored, set) : !calibratedSlots(stored).length))
     return;
-  const kept = flags.every(Boolean) ? await keptTable(set) : undefined;
+  const kept = any ? await keptTable(set) : undefined;
   if (!kept) {
     if (!stored || (!derived(stored) && !storeHas(stored))) return;
     // an estimate, also a partial one, is replaced by the estimate run, and shows until then
@@ -1732,8 +1742,10 @@ export function matchCalibration(
       reason: 'The file lists a different number of filaments than it holds',
     };
   const want = setKeys(set);
+  const full = identityMatches(c, set);
   const pairs = want.flatMap((k, slot) => {
-    const file = have.indexOf(k);
+    // a filament in two slots: each its own where the order is the file's, else the last, which a calibration records
+    const file = full ? slot : have.lastIndexOf(k);
     return file < 0 ? [] : [{ file, slot }];
   });
   if (!pairs.length)
@@ -1741,7 +1753,7 @@ export function matchCalibration(
       ok: false,
       reason: 'None of the filaments in the file is in the active filament set',
     };
-  return { ok: true, pairs, full: identityMatches(c, set) };
+  return { ok: true, pairs, full };
 }
 
 /** Whether a calibration may be used for the active set: at least one of its filaments is in it. */
@@ -2440,14 +2452,14 @@ export async function useUnmatchedCalibration(): Promise<boolean> {
 }
 
 /**
- * Keep the table of the calibration in effect, where every filament of the set is calibrated: a bake from the stored
- * fits need not give it again (filaments held fixed, another method). Not one the browser refused to store.
+ * Keep the table of the calibration in effect: a bake from the stored fits need not give it again (filaments held
+ * fixed, another method). Not one the browser refused to store.
  */
 export async function keepActiveTable(): Promise<void> {
   const set = activeSet();
   const c = Cal.currentCalibration();
-  if (!c || derived(c) || c.meta.partial || !holds(c, set)) return;
-  if (!calibrationStatus(set).every((s) => s.calibrated)) return;
+  if (!c || derived(c) || !holds(c, set)) return;
+  if (!calibrationStatus(set).some((s) => s.calibrated)) return;
   const text = await Cal.storedText();
   if (text) await keepTable(setKeys(set), text);
 }
