@@ -45,18 +45,18 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step | What                                                                                    | State |
-| ---- | --------------------------------------------------------------------------------------- | ----- |
-| U.1  | New frame, setup always visible                                                         | done  |
-| U.2  | Setup panel, safe Clear                                                                 | done  |
-| U.3  | Design system, accent colour, named menus, colour list                                  | open  |
-| U.4  | Calibration in three steps                                                              | done  |
-| U.5  | Export on one page                                                                      | done  |
-| U.6  | Start page, filament picker, lighthouse                                                 | done  |
-| U.7  | Swatch check, clean-up; no screen left outside the system                               | done  |
-| U.8  | One white scale for matching and preview                                                | done  |
-| U.9  | Owner feedback Dec 25                                                                   | done  |
-| U.10 | No freezing, build plate                                                                | done  |
+| Step | What                                                                                               | State |
+| ---- | -------------------------------------------------------------------------------------------------- | ----- |
+| U.1  | New frame, setup always visible                                                                    | done  |
+| U.2  | Setup panel, safe Clear                                                                            | done  |
+| U.3  | Design system, accent colour, named menus, colour list                                             | open  |
+| U.4  | Calibration in three steps                                                                         | done  |
+| U.5  | Export on one page                                                                                 | done  |
+| U.6  | Start page, filament picker, lighthouse                                                            | done  |
+| U.7  | Swatch check, clean-up; no screen left outside the system                                          | done  |
+| U.8  | One white scale for matching and preview                                                           | done  |
+| U.9  | Owner feedback Dec 25                                                                              | done  |
+| U.10 | No freezing, build plate                                                                           | done  |
 | U.11 | Several objects on one plate (next release: move only while a Move button is on; Maia, 2026-12-26) | open  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). Proposed, not yet decided: steps 1 to 5 before the sealed-test freeze (steps 2 and 3 held until after its scoring if not stable), 6 and 7 after 1.0; 1.0 does not wait.
