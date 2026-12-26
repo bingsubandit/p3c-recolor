@@ -166,6 +166,25 @@ test('a file with several plates is refused', async ({ page }) => {
   await expect(objects(page)).toHaveCount(2);
 });
 
+test('a file’s own layer heights are named in the export dialog', async ({ page }) => {
+  await loadCube(page);
+  const zip = await JSZip.loadAsync(readFileSync(CUBE));
+  zip.file(
+    'Metadata/layer_config_ranges.xml',
+    '<objects><object id="1"><range min_z="0" max_z="5"><option opt_key="layer_height">0.1</option></range></object></objects>',
+  );
+  await add(page, {
+    name: 'fine.3mf',
+    mimeType: 'model/3mf',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  });
+  await expect(objects(page)).toHaveCount(2);
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await expect(page.getByTestId('cl-layers')).toContainText(
+    'Layer height 0.2 mm',
+  );
+});
+
 test('rotate: a click on another object selects it', async ({ page }) => {
   await loadCube(page);
   await add(page, CUBE, CUBE);
