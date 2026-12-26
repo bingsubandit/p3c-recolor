@@ -99,16 +99,18 @@ await page.getByTestId('setup-chip').click();
 await element('filaments', page.getByRole('dialog', { name: 'Setup' }));
 await page.keyboard.press('Escape');
 
-page = await open(820, 640);
+// The last three are taken at a phone's width, so their text stays readable there.
+page = await open(390, 844);
 await lighthouse(page);
-// below the top bar: the palette, the Model and Print switch and the model
+// between the top bar and the dock: the Model and Print switch, the model and the colour list
+await page.locator('aside.left').evaluate((el) => {
+  el.scrollTop = el.querySelector<HTMLElement>('.leftscroll')!.offsetTop;
+});
 await save(
   'colours',
-  await page.screenshot({ clip: { x: 0, y: 60, width: 820, height: 580 } }),
+  await page.screenshot({ clip: { x: 0, y: 58, width: 390, height: 720 } }),
 );
 
-page = await open(760, 780);
-await lighthouse(page);
 await page.getByTestId('setup-chip').click();
 await page.getByTestId('setup-calibrate').click();
 const cal = page.getByRole('dialog', { name: 'Calibrate' });
@@ -118,6 +120,7 @@ await cal.getByTestId('card-found').waitFor({ timeout: 60_000 });
 await page.waitForTimeout(500);
 await element('calibrate', cal);
 await cal.getByRole('button', { name: 'Close', exact: true }).click();
+await page.keyboard.press('Escape');
 
 await page.getByRole('button', { name: /^Export 3MF/ }).click();
 const exp = page.getByRole('dialog', { name: 'Export 3MF' });

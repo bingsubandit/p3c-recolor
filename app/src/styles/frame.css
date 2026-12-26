@@ -47,33 +47,11 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* The bar gives way in one order: the model's name takes what is left over, then the setup chip and the warning
+   shrink. The menus and Export never do. */
 .modeltitle {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-  margin-left: var(--s-3);
-  padding-left: var(--s-4);
-  border-left: 1px solid var(--border);
-  font-weight: var(--fw-strong);
-}
-.modeltitle .ic {
-  color: var(--text-3);
-}
-.modeltitle span {
-  min-width: 0;
-  overflow: hidden;
-  max-width: 220px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.topbar .setupchip,
-.topbar .export,
-.topbar .menubar,
-.dock .steps > * {
-  flex: none;
-}
-.modeltitle {
+  flex: 1 1 0;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -93,6 +71,27 @@
   max-width: 220px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* too little room to say anything */
+@container (max-width: 4em) {
+  .modeltitle span {
+    display: none;
+  }
+}
+.topbar.has-model .grow {
+  display: none;
+}
+.topbar .export,
+.topbar .menubar,
+.dock .steps > * {
+  flex: none;
+}
+.topbar .setupchip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.setupchip .who {
+  grid-template-columns: minmax(0, 1fr);
 }
 .dock,
 .dock .steps {
@@ -266,9 +265,40 @@ main.workspace.has-model[data-inspector="open"] {
   }
   .modeltitle {
     margin-left: 0;
+    padding: 0;
+    border: 0;
+  }
+  .modeltitle span {
     padding-left: var(--s-2);
+    border-left: 1px solid var(--border);
   }
   .modeltitle .ic {
+    display: none;
+  }
+  .setupchip .spools {
+    gap: 0;
+  }
+  .setupchip .spool + .spool {
+    margin-left: calc(-1 * var(--s-2));
+  }
+}
+
+/* a small window that still has the named menus */
+@media (min-width: 720px) and (max-width: 899px) {
+  .topbar.has-model .brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .who .state {
+    white-space: normal;
+  }
+}
+/* the narrowest of them: the set's name and state before its spools */
+@media (min-width: 720px) and (max-width: 799px) {
+  .topbar.has-model .setupchip .spools {
     display: none;
   }
 }
@@ -311,23 +341,11 @@ main.workspace.has-model[data-inspector="open"] {
     display: none;
   }
   .modeltitle {
-    flex: 1;
     margin: 0;
+  }
+  .modeltitle span {
     padding: 0;
     border: 0;
-  }
-  .modeltitle .ic {
-    display: none;
-  }
-  .topbar .setupchip {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .setupchip .spools {
-    gap: 0;
-  }
-  .setupchip .spool + .spool {
-    margin-left: calc(-1 * var(--s-2));
   }
   .who b {
     max-width: 110px;
@@ -455,8 +473,19 @@ main.workspace.has-model[data-inspector="open"] {
 
 /* ---- warnings: the chip beside the setup chip, and their list ---- */
 .topbar .warnchip {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+}
+/* where the chip says the warning in words, they may wrap onto two lines, and the model's name keeps a place */
+@media (min-width: 1100px) {
+  .topbar .warnchip {
+    flex: 0 1 auto;
+    min-width: 10rem;
+  }
+}
+@media (min-width: 1024px) {
+  .modeltitle {
+    min-width: 7em;
+  }
 }
 .warnchip .popface {
   max-width: 280px;
