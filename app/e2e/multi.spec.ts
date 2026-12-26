@@ -64,9 +64,10 @@ test('one object shows no list; dropping on it offers Add to plate and Open', as
   await drop(page, 'add', CUBE);
   await expect(objects(page)).toHaveCount(2);
   await expect(page.getByTestId('model-name')).toHaveText('painted_cube + 1');
-  // equal colours share a row, with a picture of each object
+  // equal colours share a row: the model's picture once, the other object counted
   await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).first().locator('.rowusers img')).toHaveCount(2);
+  await expect(rows(page).first().locator('.rowusers img')).toHaveCount(1);
+  await expect(rows(page).first().locator('.rowusers')).toHaveText('+1');
   await expect(rows(page).first().locator('.rowusers')).toHaveAccessibleName(
     'painted_cube, painted_cube',
   );
@@ -139,6 +140,18 @@ test('objects that do not fit go to a second plate', async ({ page }) => {
   await expect(objects(page)).toHaveCount(7);
   const viewer = page.locator('.viewer');
   await expect(viewer).toHaveAttribute('data-plates', /^[2-9]$/);
+  // the dialog and the file are named as the top bar names the print
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export 3MF' });
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(
+    'Export painted_cube + 6',
+  );
+  await expect(
+    dialog.getByRole('button', { name: /^Download 3MF/ }),
+  ).toHaveAccessibleName('Download 3MF: painted_cube+6_P3C.3mf', {
+    timeout: 120_000,
+  });
+  await page.keyboard.press('Escape');
   const { path, out } = await exportOk(page);
   expect(await platesIn(path)).toBe(
     Number(await viewer.getAttribute('data-plates')),

@@ -388,7 +388,7 @@ export function ExportDialog({
           {factsOpen && (
             <p className="xp-small xp-about">
               {estimate
-                ? `${estimate.layers.toLocaleString('en')} layers. Usually within 10% of Studio; worst of 8 tests: 16%.`
+                ? `${estimate.layers.toLocaleString('en')} layers. Against Studio: time up to 16% off, weight up to 22%.`
                 : 'No estimate yet.'}
             </p>
           )}

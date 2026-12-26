@@ -300,10 +300,16 @@ export function buildProjectSettings(
     (out.filament_multi_colour as string[])[j] = a.previewHex;
   });
   if (set)
-    applyFilamentTypes(out, set.filaments, [
-      ...Array.from({ length: P }, (_, i) => i),
-      ...plan.mixed.map((a) => Math.min(...a.recipe.slots) - 1),
-    ]);
+    applyFilamentTypes(
+      out,
+      set.filaments,
+      [
+        ...Array.from({ length: P }, (_, i) => i),
+        ...plan.mixed.map((a) => Math.min(...a.recipe.slots) - 1),
+      ],
+      P,
+      legacy ? T : undefined,
+    );
   return out;
 }
 
