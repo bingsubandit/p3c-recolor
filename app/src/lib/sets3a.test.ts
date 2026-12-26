@@ -10,6 +10,7 @@ import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderCardPhoto } from '../../tests/helpers/cardPhoto';
 import { installMemStorage } from '../../tests/helpers/memStorage';
+import { SET_3A } from '../../tests/helpers/set3a';
 import { hexToLab } from './color';
 import { moveRecipe } from './customMix';
 import { planCard } from './calibration/card';
@@ -64,7 +65,7 @@ const set = (id: string, fs: Omit<SetFilament, 'slot'>[]): FilamentSet => ({
   name: id,
   filaments: fs.map((f, i) => ({ ...f, slot: i + 1 })),
 });
-const [CYAN, , , BLACK, WHITE] = BUILTIN_SET.filaments;
+const [, , , BLACK, WHITE] = BUILTIN_SET.filaments;
 const CLEARS = [
   { brand: 'SUNLU', name: 'Clear Blue', hex: '#2a6fd0', td: 6 },
   { brand: 'SUNLU', name: 'Clear Red', hex: '#d03a3a', td: 6 },
@@ -86,13 +87,7 @@ const reference = (f: SetFilament) => ({ ...f, calibrationOnly: true });
  */
 const SETS = {
   seeThrough: set('see3a', [...CLEARS, reference(BLACK), reference(WHITE)]),
-  main: set('main3a', [
-    { brand: 'eSUN', name: 'Brown', hex: '#7a4a30', td: 3 },
-    { brand: 'Overture', name: 'Matte Skin', hex: '#e8b898', td: 3 },
-    { ...CYAN },
-    reference(BLACK),
-    reference(WHITE),
-  ]),
+  main: SET_3A,
 };
 const REFERENCES = [4, 5];
 const TARGETS = ['#000000', '#ffffff', '#803020', '#2060c0', '#d0a080'];
