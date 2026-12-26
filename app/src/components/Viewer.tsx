@@ -35,6 +35,7 @@ import type { Surface } from '../lib/standingFaces';
 import { loadStanding } from '../lib/standingFacesRun';
 import { regionExtruders } from '../lib/orient/job';
 import type { ViewFrame } from '../hooks/useOrientation';
+import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { createPaint, LUT_ROWS, LUT_STEPS, type Paint } from './viewerPaint';
 import type { ColorAssignment, LoadedModel, Recipe } from '../lib/types';
 
@@ -55,6 +56,8 @@ export interface RotateTool {
 }
 
 interface Props {
+  /** the build plate to draw under the model; none when switched off */
+  plate?: PlateSpec;
   /** the model as loaded and where it lies (hooks/useOrientation.ts); null until it can be drawn */
   frame: ViewFrame | null;
   mode: ViewMode;
@@ -177,6 +180,7 @@ function place(
 
 export function Viewer({
   frame: view,
+  plate,
   mode,
   assignments,
   optics,
@@ -206,6 +210,7 @@ export function Viewer({
   const rotating = !!rotate;
   const host = useRef<HTMLDivElement>(null);
   const paint = useRef<Paint | null>(null);
+  const bed = useRef<ReturnType<typeof createBuildPlate> | null>(null);
   const base = view?.base ?? null;
   const prepared = view?.prepared ?? null;
   const pose = view?.pose ?? null;
@@ -652,6 +657,11 @@ export function Viewer({
         });
       }
       for (const d of dirs) d.target.position.copy(tg);
+      if (bed.current)
+        el.dataset.plate = bed.current.seenFrom(camera.position.z)
+          ? 'shown'
+          : 'below';
+      else delete el.dataset.plate;
       renderer.render(threeScene, camera);
       report();
     };
@@ -769,6 +779,34 @@ export function Viewer({
     top.needsUpdate = true;
     render.current();
   }, [base, prepared, result]);
+
+  // the build plate, at the model's lowest point
+  useEffect(() => {
+    const { scene: threeScene } = world.current!;
+    if (!plate || !base) return;
+    const css = getComputedStyle(host.current!);
+    const token = (name: string, fallback: string) =>
+      css.getPropertyValue(name).trim() || fallback;
+    const made = createBuildPlate(plate, {
+      fill: token('--surface', '#ffffff'),
+      line: token('--border-strong', '#8a8a8a'),
+      major: token('--text-2', '#514c51'),
+      front: token('--accent-base', '#bf3199'),
+    });
+    threeScene.add(made.group);
+    bed.current = made;
+    return () => {
+      threeScene.remove(made.group);
+      made.dispose();
+      bed.current = null;
+      render.current();
+    };
+  }, [base, plate?.origin.join(), plate?.size.join()]);
+
+  useEffect(() => {
+    if (pose) bed.current?.under(pose.bounds.zMin);
+    render.current();
+  }, [base, plate?.origin.join(), plate?.size.join(), pose?.t]);
 
   // the rotate tool's rings, and once found the faces the model can stand on
   useEffect(() => {

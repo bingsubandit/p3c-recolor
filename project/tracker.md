@@ -56,7 +56,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.7  | Swatch check, clean-up; no screen left outside the system | done  |
 | U.8  | One white scale for matching and preview                  | done  |
 | U.9  | Owner feedback Dec 25                                     | done  |
-| U.10 | No freezing, build plate                                  | open  |
+| U.10 | No freezing, build plate                                  | done  |
 
 ## Parked
 

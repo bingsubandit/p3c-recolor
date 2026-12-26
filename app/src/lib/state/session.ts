@@ -43,6 +43,8 @@ export interface Prefs {
   mode: ViewMode;
   /** null = automatic (on when a filament is see-through) */
   transparency: boolean | null;
+  /** the build plate under the model; absent = shown */
+  plate?: false;
 }
 
 export interface ProjectState {
@@ -210,6 +212,7 @@ function cleanPrefs(x: unknown): Prefs {
     ...(isNum(o.leftWidth) ? { leftWidth: clampLeft(o.leftWidth) } : {}),
     mode: o.mode === 'painted' || o.mode === 'predicted' ? o.mode : d.mode,
     transparency: typeof o.transparency === 'boolean' ? o.transparency : null,
+    ...(o.plate === false ? { plate: false as const } : {}),
   };
 }
 

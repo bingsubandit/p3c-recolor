@@ -101,6 +101,8 @@ describe('stage tools', () => {
       onDirReset: vi.fn(),
       seeThrough: false,
       onSeeThrough: vi.fn(),
+      plate: true,
+      onPlate: vi.fn(),
       orient,
     };
     return { p, orient, view: render(<StageRail {...p} />) };
@@ -117,6 +119,17 @@ describe('stage tools', () => {
     expect(p.onSeeThrough).toHaveBeenCalledWith(true);
     view.rerender(<StageRail {...p} seeThrough />);
     expect(see).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('toggles the build plate, which reports its state', async () => {
+    const user = userEvent.setup();
+    const { p, view } = rail();
+    const plate = screen.getByRole('button', { name: 'Build plate' });
+    expect(plate).toHaveAttribute('aria-pressed', 'true');
+    await user.click(plate);
+    expect(p.onPlate).toHaveBeenCalledWith(false);
+    view.rerender(<StageRail {...p} plate={false} />);
+    expect(plate).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('the light panel lists all five, reports the chosen one and closes on Escape', async () => {

@@ -69,6 +69,8 @@ test('fit to view: a large sphere is fully in view; reset view restores it', asy
     .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
   await expect(page.locator('.palette .row').first()).toBeVisible();
   const canvas = page.locator('.viewer canvas');
+  // the build plate reaches the border of the canvas: without it, only the model can
+  await page.getByRole('button', { name: 'Build plate' }).click();
   await page.waitForTimeout(800);
   // the corners and edges of the canvas are background (the sphere does not touch the border)
   // screenshot of the canvas: true when its border pixels are all the background colour

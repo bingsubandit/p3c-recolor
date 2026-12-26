@@ -93,6 +93,7 @@ import {
   uncalibratedNames,
 } from './lib/filamentStatus';
 import { processOf } from './lib/printEstimate';
+import { bedOf } from './lib/printers/bed';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { useOrientation } from './hooks/useOrientation';
 import { loadPrepared } from './lib/orient/run';
@@ -297,6 +298,8 @@ export default function App({
   const [leftWidth, setLeftWidth] = useState<number>();
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
+  // the build plate under the model: a device preference, no undo step
+  const [showPlate, setShowPlate] = useState(true);
   /** stored project state applied by the next setLoaded (restore on load) */
   const restoreRef = useRef<ProjectState | null>(null);
   const [info, setInfoState] = useState<{
@@ -365,6 +368,7 @@ export default function App({
     Sets.getSetupVersion,
   );
   const printer = Sets.activePrinter();
+  const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
   const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
   const objectSettings = (
@@ -825,6 +829,7 @@ export default function App({
       setLeftWidth(sess.prefs.leftWidth);
       setMode(sess.prefs.mode);
       setTransparencyPick(sess.prefs.transparency);
+      setShowPlate(sess.prefs.plate ?? true);
       if (stub)
         setLoaded(
           {
@@ -858,6 +863,7 @@ export default function App({
         ...(leftWidth === undefined ? {} : { leftWidth }),
         mode,
         transparency: transparencyPick,
+        ...(showPlate ? {} : { plate: false as const }),
       },
       project:
         model && modelRef?.files
@@ -880,6 +886,7 @@ export default function App({
       leftWidth,
       mode,
       transparencyPick,
+      showPlate,
       model,
       modelRef?.files,
       modelRef?.texMode,
@@ -2419,6 +2426,14 @@ export default function App({
             <>
               <Viewer
                 frame={frame}
+                plate={
+                  showPlate
+                    ? {
+                        origin: [bedX0, bedY0],
+                        size: [bedX1 - bedX0, bedY1 - bedY0],
+                      }
+                    : undefined
+                }
                 mode={mode}
                 assignments={assignments}
                 optics={optics}
@@ -2466,6 +2481,8 @@ export default function App({
                 }}
                 seeThrough={transparency}
                 onSeeThrough={setTransparencyPick}
+                plate={showPlate}
+                onPlate={setShowPlate}
                 orient={{
                   on: rotating,
                   rotated: !isIdentityRot(rot),
