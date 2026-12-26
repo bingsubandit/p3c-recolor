@@ -57,19 +57,17 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.8  | One white scale for matching and preview                  | done  |
 | U.9  | Owner feedback Dec 25                                     | done  |
 | U.10 | No freezing, build plate                                  | done  |
-| U.11 | Several objects on one plate                              | open  |
+| U.11 | Several models in one print                               | open  |
 | U.13 | Several built-in example models with picture tiles        | done  |
 | U.15 | Calibration as steps (Back, Next), no legend download     | done  |
 
-U.11 steps (design: [research/multi-object.md](research/multi-object.md)). Proposed, not yet decided: steps 1 to 5 before the sealed-test freeze (steps 2 and 3 held until after its scoring if not stable), 6 and 7 after 1.0; 1.0 does not wait.
+U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
-1. Gate: joined files slice; the checker rejects a bad plate; tower sizes measured. Left: open one joined file in the desktop app.
-2. Scene of several objects inside the app, no visible change.
-3. Plate export and combined estimate, not reachable from the UI.
-4. Smallest useful version: add, automatic free place, list, remove, tower outline, "no room".
-5. Move, Arrange, copies, rotate per object.
-6. "Only this object" colours, texture size and colours per object.
-7. Choose a plate from a multi-plate file; split a file into its items.
+1. Checker and tower sizes. Done.
+2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
+3. (L) Export and estimate for several objects and plates, hidden; one tower entry per plate (`wipe_tower_x/y`); checker error when entries are missing. Stable before 5.1, or after 5.2.
+4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone.
+5. (S) Maia opens a joined two-plate file in Bambu Studio; blind test of the estimate.
 
 ## Parked
 

@@ -1,5 +1,4 @@
 import type { OptimizerParams } from '../optimizer';
-import { ROT_IDENT, type Rot } from '../orientation';
 import { emptyState, type PaletteState } from '../palette';
 import { deepEqual } from './equal';
 import {
@@ -9,7 +8,8 @@ import {
   type History,
 } from './history';
 import type { SetupState } from '../sets';
-import { retainModels, type ModelRef } from './modelRef';
+import { retainModels } from './modelRef';
+import { sameObjects, type PlacedObject } from '../scene/scene';
 
 /**
  * What undo restores. Recipes are part of it: they are what is exported, and undo must give a hand-set or
@@ -17,12 +17,11 @@ import { retainModels, type ModelRef } from './modelRef';
  * Derived data (previews, errors, tables, estimates) is not here.
  */
 export interface ProjectDoc {
-  /** the open model's geometry, shared by reference (never copied); null = nothing open */
-  model: ModelRef | null;
-  /** display and export base name */
-  name: string;
-  /** print orientation applied on top of the loaded model */
-  rot: Rot;
+  /**
+   * The plate (lib/scene/scene.ts): each object's source is shared by reference (never copied); name and print
+   * orientation are the object's. Empty = nothing open.
+   */
+  objects: readonly PlacedObject[];
   pal: PaletteState;
   /**
    * Printers, filament sets and the active choice of both (an immutable value shared between steps), so undoing
@@ -42,9 +41,7 @@ export const emptyDoc = (
   params: OptimizerParams,
   setup: SetupState | null = null,
 ): ProjectDoc => ({
-  model: null,
-  name: 'model',
-  rot: ROT_IDENT,
+  objects: [],
   pal: emptyState([], {}),
   setup,
   hidden: [],
@@ -53,15 +50,15 @@ export const emptyDoc = (
   active: null,
 });
 
-/** The model is compared by identity (it is never copied, and its arrays are far too large to walk). */
+/** Sources are compared by identity (they are never copied, and their arrays are far too large to walk). */
 export const docEquals = (a: ProjectDoc, b: ProjectDoc): boolean => {
-  if (a.model !== b.model) return false;
-  const { model: _a, ...ra } = a;
-  const { model: _b, ...rb } = b;
+  if (!sameObjects(a.objects, b.objects)) return false;
+  const { objects: _a, ...ra } = a;
+  const { objects: _b, ...rb } = b;
   return deepEqual(ra, rb);
 };
 
-/** Newest `limit` steps, and no more than one model besides the open one (see `retainModels`). */
+/** Newest `limit` steps, and no more sources than history may hold (see `retainModels`). */
 export const createProjectHistory = (
   initial: ProjectDoc,
   limit = DEFAULT_STEP_LIMIT,
