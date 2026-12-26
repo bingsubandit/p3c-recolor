@@ -31,21 +31,31 @@ import {
 vi.mock('../../src/components/Viewer', () => ({
   Viewer: (p: {
     mode: string;
-    assignments: unknown[];
+    objects: {
+      frame: { id: number };
+      assignments: unknown[];
+      seeThrough?: Record<number, number[]>;
+    }[];
     transparency?: boolean;
-    seeThrough?: Record<number, number[]>;
-    onPickRegion?: (extruder: number | null) => void;
+    onPickRegion?: (hit: { id: number; extruder: number } | null) => void;
     rotate?: { onLay: (normal: [number, number, number]) => void };
   }) => (
     <div
       data-testid="viewer"
       data-mode={p.mode}
       data-transparency={String(!!p.transparency)}
-      data-seethrough={p.seeThrough ? JSON.stringify(p.seeThrough) : ''}
-      data-assignments={p.assignments.length}
+      data-seethrough={
+        p.objects[0]?.seeThrough ? JSON.stringify(p.objects[0].seeThrough) : ''
+      }
+      data-assignments={p.objects[0]?.assignments.length}
     >
       {/* stands for a click on the model: the real viewer reports the extruder of the picked triangle */}
-      <button type="button" onClick={() => p.onPickRegion?.(2)}>
+      <button
+        type="button"
+        onClick={() =>
+          p.onPickRegion?.({ id: p.objects[0].frame.id, extruder: 2 })
+        }
+      >
         pick region 2
       </button>
       {/* stands for a click on a face while the rotate tool is on (the real viewer passes the face normal) */}

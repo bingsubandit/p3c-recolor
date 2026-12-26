@@ -21,14 +21,21 @@ import {
   activeGamut,
 } from './onestep/solve';
 
-/** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
-export function surfaceAreas(
+/** Areas being summed per colour; `shares` normalises them. */
+export interface AreaSum {
+  byId: Record<number, number>;
+  total: number;
+}
+
+/** Add a mesh's triangle areas to `sum`, under the colour `idOf` gives its extruder. State 0 counts as `fallback`. */
+export function addAreas(
+  sum: AreaSum,
   positions: Float32Array,
   states: ArrayLike<number>,
   fallback: number,
-): Record<number, number> {
-  const out: Record<number, number> = {};
-  let total = 0;
+  idOf: (extruder: number) => number = (e) => e,
+): void {
+  const { byId } = sum;
   for (let i = 0; i < states.length; i++) {
     const o = i * 9;
     const ux = positions[o + 3] - positions[o],
@@ -39,12 +46,28 @@ export function surfaceAreas(
       vz = positions[o + 8] - positions[o + 2];
     const a =
       0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-    const e = states[i] || fallback;
-    out[e] = (out[e] ?? 0) + a;
-    total += a;
+    const e = idOf(states[i] || fallback);
+    byId[e] = (byId[e] ?? 0) + a;
+    sum.total += a;
   }
-  if (total > 0) for (const k of Object.keys(out)) out[+k] /= total;
+}
+
+/** Summed areas as shares of the total (0..1). */
+export function shares(sum: AreaSum): Record<number, number> {
+  const out = { ...sum.byId };
+  if (sum.total > 0) for (const k of Object.keys(out)) out[+k] /= sum.total;
   return out;
+}
+
+/** Surface-area share (0..1) per source extruder. State 0 counts as `fallback`. */
+export function surfaceAreas(
+  positions: Float32Array,
+  states: ArrayLike<number>,
+  fallback: number,
+): Record<number, number> {
+  const sum: AreaSum = { byId: {}, total: 0 };
+  addAreas(sum, positions, states, fallback);
+  return shares(sum);
 }
 
 /**

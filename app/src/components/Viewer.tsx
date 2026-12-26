@@ -1,18 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { hexToLin } from '../lib/color';
-import {
-  predictedLinMid,
-  predictedLinRegular,
-  predictedLinTop,
-  predictedLinUnder,
-  toDisplayLin,
-} from '../lib/optimizer';
-import {
-  previewOptics,
-  transmissiveParams,
-  type OpticsSource,
-} from '../lib/previewOptics';
+import type { OpticsSource } from '../lib/previewOptics';
 import {
   lightIntensities,
   lightSetup,
@@ -23,7 +11,7 @@ import {
   type LightSetup,
 } from '../lib/viewerLighting';
 import { createTurntable } from '../lib/viewerControls';
-import { faceNormal, ROT_IDENT, T_IDENT } from '../lib/orientation';
+import { faceNormal } from '../lib/orientation';
 import { faceOverlay, type FaceOverlay } from '../lib/faceOverlay';
 import {
   AXES,
@@ -34,11 +22,17 @@ import {
 } from '../lib/rotateGizmo';
 import type { Surface } from '../lib/standingFaces';
 import { loadStanding } from '../lib/standingFacesRun';
-import { regionExtruders } from '../lib/orient/job';
 import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
-import { createPaint, LUT_ROWS, LUT_STEPS, type Paint } from './viewerPaint';
-import type { ColorAssignment, LoadedModel, Recipe } from '../lib/types';
+import {
+  place,
+  unionOf,
+  ViewerObject,
+  type SceneMesh,
+  type World,
+} from './ViewerObject';
+import { useShallow } from '../hooks/useShallow';
+import type { ColorAssignment, Recipe } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
 
@@ -56,16 +50,11 @@ export interface RotateTool {
   onLeave: () => void;
 }
 
-interface Props {
-  /** the build plate to draw under the model; none when switched off */
-  plate?: PlateSpec;
-  /** the model as loaded and where it lies (hooks/useOrientation.ts); null until it can be drawn */
-  frame: ViewFrame | null;
-  mode: ViewMode;
+/** One object of the plate; everything here is in the object's own extruder numbers (lib/scene/scene.ts). */
+export interface ViewObject {
+  /** the object as loaded and where it lies (hooks/useOrientation.ts) */
+  frame: ViewFrame;
   assignments: ColorAssignment[];
-  /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
-  optics?: OpticsSource;
-  transparency?: boolean;
   /**
    * Estimated colour (linear RGB) of see-through parts by source extruder (predictPart over the chosen
    * background). Shown flat in predicted mode, instead of the recipe's wall colour, and never drawn
@@ -76,13 +65,6 @@ interface Props {
   hidden?: number[];
   /** source extruders of the hovered / selected row: everything else is dimmed */
   highlight?: number[] | null;
-  /** click on the model (no drag): the source extruder under the pointer */
-  /** an extruder for a click on the model; null for a click on empty space */
-  onPickRegion?: (extruder: number | null) => void;
-  /** the rotate tool is on: rings and standing faces; a click on the model no longer selects a colour row */
-  rotate?: RotateTool;
-  /** increase to refit the camera to the model (Reset view) */
-  resetTick?: number;
   /** `topRecipesOf`: the repainted top recipes (the colours follow them) */
   tops?: Record<number, Recipe>;
   /** extruders whose tops the export keeps in the wall recipe */
@@ -90,33 +72,30 @@ interface Props {
   /** `tops` and `keepR` for the middle mix */
   mids?: Record<number, Recipe>;
   keepMidR?: ReadonlySet<number>;
+}
+
+interface Props {
+  /** the build plate to draw under the models; none when switched off */
+  plate?: PlateSpec;
+  /** empty until something can be drawn */
+  objects: readonly ViewObject[];
+  /** the object the rotate tool turns */
+  selectedId?: number;
+  mode: ViewMode;
+  /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
+  optics?: OpticsSource;
+  transparency?: boolean;
+  /** click on a model (no drag): the object and source extruder under the pointer; null for empty space */
+  onPickRegion?: (hit: { id: number; extruder: number } | null) => void;
+  /** the rotate tool is on: rings and standing faces; a click on the model no longer selects a colour row */
+  rotate?: RotateTool;
+  /** increase to refit the camera to the model (Reset view) */
+  resetTick?: number;
   /** lighting preset (lib/viewerLighting.ts) and the key light's direction; default Colour-true */
   light?: { id: LightId; dir?: LightDir };
 }
 
-/** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
-const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
-const FADE = 0.7;
-const EMPTY: number[] = [];
 const DEFAULT_VIEWER_LIGHT = { id: 'colour-true' as LightId };
-
-/**
- * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
- * Here the attenuation colour already carries the hue, and the body colour belongs only to the
- * (1 - transmission) diffuse share, so the transmitted term is computed with a white diffuse colour.
- */
-function noBodyTint(m: THREE.MeshPhysicalMaterial) {
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <transmission_fragment>',
-      THREE.ShaderChunk.transmission_fragment.replace(
-        'material.diffuseContribution,',
-        'vec3( 1.0 ),',
-      ),
-    );
-  };
-  m.customProgramCacheKey = () => 'p3c-transmission-white';
-}
 
 /**
  * Light checker floor behind the model so see-through parts have something to show. One-sided: it faces up, so it is
@@ -157,56 +136,38 @@ function checkerFloor(
 /** Margin around the bounding sphere in the fit-to-view distance. */
 const FIT_MARGIN = 1.15;
 
-/** The 3MF transform (12 numbers, row-vector convention) as a three.js matrix. */
-const matrixOf = (t: readonly number[], m: THREE.Matrix4) =>
-  m.set(
-    ...([t[0], t[3], t[6], t[9], t[1], t[4], t[7], t[10]] as const),
-    ...([t[2], t[5], t[8], t[11], 0, 0, 0, 1] as const),
-  );
-
-/** Put the mesh at `t`, turned further by `turn` about `centre` (a ring being dragged). */
-function place(
-  mesh: THREE.Mesh,
-  t: readonly number[],
-  turn?: THREE.Quaternion,
-  centre?: THREE.Vector3,
-) {
-  matrixOf(t, mesh.matrix);
-  if (turn && centre) {
-    const shift = centre.clone().sub(centre.clone().applyQuaternion(turn));
-    mesh.matrix.premultiply(
-      new THREE.Matrix4().makeRotationFromQuaternion(turn).setPosition(shift),
-    );
-  }
-  mesh.matrixWorldNeedsUpdate = true;
-  mesh.updateMatrixWorld();
-}
-
 export function Viewer({
-  frame: view,
+  objects,
+  selectedId,
   plate,
   mode,
-  assignments,
   optics,
   transparency = false,
-  seeThrough,
-  hidden = EMPTY,
-  highlight = null,
   onPickRegion,
   rotate,
   resetTick = 0,
   light = DEFAULT_VIEWER_LIGHT,
-  tops,
-  keepR,
-  mids,
-  keepMidR,
 }: Props) {
   const lightRef = useRef(light);
   lightRef.current = light;
   const applyLight = useRef<() => void>(() => {});
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
-  const [seeThroughDrawn, setSeeThroughDrawn] = useState(false);
+  /** the objects that draw something see-through */
+  const [seeThroughDrawn, setSeeThroughDrawn] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
+  const onSeeThrough = useCallback(
+    (id: number, on: boolean) =>
+      setSeeThroughDrawn((was) => {
+        if (was.has(id) === on) return was;
+        const next = new Set(was);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
   const toolRef = useRef(rotate);
   toolRef.current = rotate;
   const chip = useRef<HTMLSpanElement>(null);
@@ -215,29 +176,21 @@ export function Viewer({
   const stopDrag = useRef<() => void>(() => {});
   const rotating = !!rotate;
   const host = useRef<HTMLDivElement>(null);
-  const paint = useRef<Paint | null>(null);
   const bed = useRef<ReturnType<typeof createBuildPlate> | null>(null);
-  const base = view?.base ?? null;
-  const prepared = view?.prepared ?? null;
-  const pose = view?.pose ?? null;
-  const result = view?.result ?? null;
   const render = useRef<() => void>(() => {});
   const resetView = useRef<() => void>(() => {});
-  /** show the model's geometry: fit a new model, keep the view of one that was only turned */
+  /** show the models: fit new ones, keep the view of ones that were only turned */
   const frame = useRef<(key: object, bs: THREE.Sphere) => void>(() => {});
-  const scene = useRef<{
-    mesh: THREE.Mesh;
-    opaque: THREE.Material;
-    scene: THREE.Scene;
-    bs: THREE.Sphere;
-    zMin: number;
-    model: LoadedModel;
-    t: number[];
-  } | null>(null);
-  const world = useRef<{
-    scene: THREE.Scene;
-    opaque: THREE.Material;
-  } | null>(null);
+  /** what each object has put into the scene (ViewerObject) */
+  const meshes = useRef(new Map<number, SceneMesh>());
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  /** the mesh the rotate tool works on */
+  const selected = (): SceneMesh | null =>
+    meshes.current.get(selectedRef.current ?? -1) ??
+    meshes.current.values().next().value ??
+    null;
+  const [world, setWorld] = useState<World | null>(null);
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -291,15 +244,6 @@ export function Viewer({
     };
     applyPreset();
 
-    const opaque = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      // inverted faces (bad winding in OBJ/PLY) are shaded from the viewer's side instead of vanishing
-      side: THREE.DoubleSide,
-    });
-    const colours = createPaint();
-    colours.apply(opaque);
-    paint.current = colours;
-    world.current = { scene: threeScene, opaque };
     const gizmo = createRotateGizmo();
     gizmoRef.current = gizmo;
     threeScene.add(gizmo.group);
@@ -317,11 +261,15 @@ export function Viewer({
       );
       return r;
     };
-    /** the triangle of the model under the ray, with its normal towards the viewer */
-    const surfaceHit = () => {
-      const sc = scene.current;
-      const hit = sc && ray.intersectObject(sc.mesh, false)[0];
+    /** the triangle under the ray of `of` (default: any model), with its normal towards the viewer */
+    const surfaceHit = (of?: SceneMesh | null) => {
+      const among = of ? [of] : [...meshes.current.values()];
+      const hit = ray.intersectObjects(
+        among.map((m) => m.mesh),
+        false,
+      )[0];
       if (!hit || hit.faceIndex == null) return null;
+      const sc = among.find((m) => m.mesh === hit.object)!;
       const index = sc.mesh.geometry.index;
       const tri = index
         ? Math.floor(index.getX(hit.faceIndex * 3) / 3)
@@ -337,6 +285,7 @@ export function Viewer({
       const d = ray.ray.direction;
       const s = n.dot(d) > 0 ? -1 : 1;
       return {
+        sc,
         tri,
         point: hit.point,
         distance: hit.distance,
@@ -364,7 +313,7 @@ export function Viewer({
     const hover = () => {
       const o = overlay.current;
       const patch = o?.faces.pick(ray) ?? null;
-      const hit = surfaceHit();
+      const hit = surfaceHit(selected());
       const onPatch =
         patch && (!hit || patch.distance <= hit.distance * (1 + 1e-4));
       o?.faces.lit(onPatch ? patch.index : null);
@@ -372,7 +321,7 @@ export function Viewer({
       el.dataset.lit = onPatch ? `face ${patch.index}` : hit ? 'spot' : '';
       if (onPatch) {
         const normal = new THREE.Vector3(...patch.normal).applyNormalMatrix(
-          new THREE.Matrix3().setFromMatrix4(scene.current!.mesh.matrixWorld),
+          new THREE.Matrix3().setFromMatrix4(selected()!.mesh.matrixWorld),
         );
         return { key: `face ${patch.index}`, normal: normal.toArray() };
       }
@@ -392,7 +341,7 @@ export function Viewer({
     /** the picture only: nothing is solved or predicted while a ring is dragged */
     const turn = () => {
       const t = turning;
-      const sc = scene.current;
+      const sc = selected();
       if (!t || !sc) return;
       t.deg = snapDeg(t.raw, t.free);
       const q = new THREE.Quaternion().setFromAxisAngle(
@@ -425,7 +374,7 @@ export function Viewer({
       if (commit && Math.abs(t.deg % 360) > 1e-9 && toolRef.current)
         toolRef.current.onTurn(t.drag.axis, t.deg);
       else {
-        const sc = scene.current;
+        const sc = selected();
         if (sc) place(sc.mesh, sc.t);
       }
       request();
@@ -515,8 +464,11 @@ export function Viewer({
       const hit = surfaceHit();
       // empty space: deselect
       if (!hit) return pickRef.current?.(null);
-      const m = scene.current!.model;
-      pickRef.current?.(m.states[hit.tri] || (m.usedExtruders[0] ?? 1));
+      const m = hit.sc.model;
+      pickRef.current?.({
+        id: hit.sc.id,
+        extruder: m.states[hit.tri] || (m.usedExtruders[0] ?? 1),
+      });
     };
     const onCancel = () => {
       down = null;
@@ -550,7 +502,7 @@ export function Viewer({
     // half-angles, distance r / sin(half-angle), plus 15% margin.
     const viewDir = new THREE.Vector3(1, -1.6, 1.1).normalize();
     const fit = () => {
-      const bs = scene.current?.bs ?? lastBs;
+      const bs = unionOf(meshes.current.values()) ?? lastBs;
       if (!bs) return;
       const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
       const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
@@ -583,7 +535,8 @@ export function Viewer({
         controls.target.add(moved);
         controls.update();
       }
-      gizmo.place(bs.center, bs.radius);
+      const of = selected()?.bs ?? bs;
+      gizmo.place(of.center, of.radius);
     };
 
     let raf = 0;
@@ -627,7 +580,7 @@ export function Viewer({
       el.dataset.faces = JSON.stringify(
         (overlay.current?.faces.centres ?? [])
           .map((f) => {
-            const m = scene.current!.mesh.matrixWorld;
+            const m = selected()!.mesh.matrixWorld;
             return {
               at: f.at.clone().applyMatrix4(m),
               normal: f.normal
@@ -700,6 +653,11 @@ export function Viewer({
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     resize();
+    setWorld({
+      scene: threeScene,
+      meshes: meshes.current,
+      render: () => render.current(),
+    });
 
     return () => {
       cancelAnimationFrame(raf);
@@ -714,82 +672,31 @@ export function Viewer({
       ro.disconnect();
       controls.dispose();
       gizmo.dispose();
-      opaque.dispose();
-      colours.dispose();
-      paint.current = null;
       renderer.dispose();
       canvas.remove();
-      world.current = null;
       gizmoRef.current = null;
     };
   }, []);
 
-  useEffect(() => {
-    if (!base || !prepared) return;
-    const { scene: threeScene, opaque } = world.current!;
-    const geo = new THREE.BufferGeometry();
-    const corners = base.positions.length / 3;
-    geo.setAttribute('position', new THREE.BufferAttribute(base.positions, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(prepared.normals, 3));
-    geo.setAttribute('aRegion', new THREE.BufferAttribute(prepared.region, 1));
-    geo.setAttribute(
-      'aTop',
-      new THREE.BufferAttribute(new Uint8Array(corners), 1),
-    );
-    // in the model's own frame: the mesh matrix turns it
-    const { center, radius } = prepared.bounds;
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...center), radius);
-    const mesh = new THREE.Mesh(geo, opaque);
-    mesh.matrixAutoUpdate = false;
-    threeScene.add(mesh);
-    scene.current = {
-      mesh,
-      opaque,
-      scene: threeScene,
-      bs: geo.boundingSphere.clone(),
-      zMin: prepared.bounds.zMin,
-      model: base,
-      t: T_IDENT,
-    };
-    return () => {
-      threeScene.remove(mesh);
-      geo.dispose();
-      scene.current = null;
-    };
-  }, [base, prepared]);
+  // what follows the objects changes exactly when one of them is new, or (poses) has moved
+  const shapes = useShallow(
+    objects.flatMap((o) => [o.frame.base, o.frame.prepared]),
+  );
+  const poses = useShallow(objects.map((o) => o.frame.pose.t));
+  const bases = useShallow(objects.map((o) => o.frame.base));
+  const drawn = objects.length > 0;
 
-  // where the model lies: the mesh's matrix, the camera's target and the rings follow it
+  // where the models lie (each ViewerObject has placed its mesh): the camera's target and the rings follow
   useEffect(() => {
-    const sc = scene.current;
-    if (!sc || !pose) return;
-    sc.t = pose.t;
-    sc.bs.center.set(...pose.bounds.center);
-    sc.bs.radius = pose.bounds.radius;
-    sc.zMin = pose.bounds.zMin;
-    place(sc.mesh, pose.t);
-    frame.current(sc.model, sc.bs);
+    const bs = unionOf(meshes.current.values());
+    if (!bs) return;
+    frame.current(bases, bs);
     render.current();
-  }, [base, prepared, pose?.t]);
+  }, [world, shapes, poses]);
 
-  // the finished orientation: the faces in the top recipe and the angle of every corner to the bed
+  // the build plate, at the lowest point of the models
   useEffect(() => {
-    const sc = scene.current;
-    const colours = paint.current;
-    if (!sc || !colours) return;
-    const r = result?.rot ?? ROT_IDENT;
-    colours.uniforms.uUp.value.set(r[2], r[5], r[8]);
-    const top = sc.mesh.geometry.getAttribute('aTop') as THREE.BufferAttribute;
-    if (result) {
-      top.array = result.cornerTop;
-    } else (top.array as Uint8Array).fill(0);
-    top.needsUpdate = true;
-    render.current();
-  }, [base, prepared, result]);
-
-  // the build plate, at the model's lowest point
-  useEffect(() => {
-    const { scene: threeScene } = world.current!;
-    if (!plate || !base) return;
+    if (!plate || !world || !drawn) return;
     const css = getComputedStyle(host.current!);
     const token = (name: string, fallback: string) =>
       css.getPropertyValue(name).trim() || fallback;
@@ -799,38 +706,42 @@ export function Viewer({
       major: token('--text-2', '#514c51'),
       front: token('--accent-base', '#bf3199'),
     });
-    threeScene.add(made.group);
+    world.scene.add(made.group);
     bed.current = made;
     return () => {
-      threeScene.remove(made.group);
+      world.scene.remove(made.group);
       made.dispose();
       bed.current = null;
       render.current();
     };
-  }, [base, plate?.origin.join(), plate?.size.join()]);
+  }, [world, bases, plate?.origin.join(), plate?.size.join()]);
 
   useEffect(() => {
-    if (pose) bed.current?.under(pose.bounds.zMin);
+    if (meshes.current.size)
+      bed.current?.under(
+        Math.min(...[...meshes.current.values()].map((m) => m.zMin)),
+      );
     render.current();
-  }, [base, plate?.origin.join(), plate?.size.join(), pose?.t]);
+  }, [world, bases, plate?.origin.join(), plate?.size.join(), poses]);
 
   // the rotate tool's rings, and once found the faces the model can stand on
+  const turned = objects.find((o) => o.frame.id === selectedId) ?? objects[0];
   useEffect(() => {
     const gizmo = gizmoRef.current!;
     const el = host.current!;
-    if (!rotating || !base || !scene.current) return;
+    const sc = selected();
+    if (!rotating || !sc) return;
     gizmo.group.visible = true;
-    gizmo.place(scene.current.bs.center, scene.current.bs.radius);
+    gizmo.place(sc.bs.center, sc.bs.radius);
     render.current();
     let gone = false;
     let faces: FaceOverlay | null = null;
-    const sc = scene.current!;
-    void loadStanding(base.positions).then((standing) => {
+    void loadStanding(sc.model.positions).then((standing) => {
       if (gone) return;
       const accent = getComputedStyle(el).getPropertyValue('--accent-base');
       faces = faceOverlay(
         standing,
-        base.positions,
+        sc.model.positions,
         undefined,
         sc.bs.radius,
         accent.trim() || '#bf3199',
@@ -854,191 +765,25 @@ export function Viewer({
         delete el.dataset[k];
       render.current();
     };
-  }, [rotating, base, prepared]);
+  }, [rotating, world, turned?.frame.base, turned?.frame.prepared]);
 
-  // Materials per region: translucent recipes get a transmissive material (own geometry group, the
-  // triangles are listed through an index buffer so the colour attribute keeps its order); all other
-  // regions stay on the single cheap Lambert material with no groups.
+  // the floor behind see-through parts lies under the models wherever they stand
+  const floorShown = seeThroughDrawn.size > 0;
   useEffect(() => {
-    const sc = scene.current;
-    if (!sc) return;
-    const { mesh, opaque } = sc;
-    const geo = mesh.geometry;
-    const model = sc.model;
-    const fallback = model.usedExtruders[0] ?? 1;
-    const mats: THREE.Material[] = [opaque];
-    const matOf = new Map<number, number>();
-    const hide = new Set(hidden);
-    const wantTrans = !!optics && transparency && mode === 'predicted';
-    for (const a of wantTrans ? assignments : []) {
-      if (seeThrough?.[a.sourceExtruder]) continue;
-      let o;
-      try {
-        o = previewOptics(a.recipe, optics!);
-      } catch {
-        continue; // recipe not covered by the optics: stay opaque
-      }
-      if (!o.translucent) continue;
-      const p = transmissiveParams(o);
-      mats.push(
-        new THREE.MeshPhysicalMaterial({
-          vertexColors: true,
-          transmission: p.transmission,
-          thickness: p.thickness,
-          attenuationColor: new THREE.Color().setRGB(
-            ...p.attenuationColor,
-            THREE.LinearSRGBColorSpace,
-          ),
-          attenuationDistance: p.attenuationDistance,
-          roughness: p.roughness,
-          // matte like the opaque material: no headlight highlight, so see-through parts keep the same lighting
-          specularIntensity: 0,
-          ior: p.ior,
-          side: THREE.DoubleSide,
-        }),
-      );
-      noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
-      paint.current!.apply(mats[mats.length - 1]);
-      matOf.set(a.sourceExtruder, mats.length - 1);
-    }
-    if (matOf.size || hide.size) {
-      const states = model.states;
-      const n = states.length;
-      const mi = new Uint8Array(n);
-      const counts = new Array<number>(mats.length).fill(0);
-      for (let i = 0; i < n; i++) {
-        const e = states[i] || fallback;
-        mi[i] = matOf.get(e) ?? 0;
-        if (!hide.has(e)) counts[mi[i]]++;
-      }
-      const start = new Array<number>(mats.length).fill(0);
-      for (let k = 1; k < mats.length; k++)
-        start[k] = start[k - 1] + counts[k - 1];
-      const next = [...start];
-      const index = new Uint32Array(
-        (start[mats.length - 1] + counts[mats.length - 1]) * 3,
-      );
-      for (let i = 0; i < n; i++) {
-        if (hide.has(states[i] || fallback)) continue;
-        const o = next[mi[i]]++ * 3;
-        index[o] = i * 3;
-        index[o + 1] = i * 3 + 1;
-        index[o + 2] = i * 3 + 2;
-      }
-      geo.setIndex(new THREE.BufferAttribute(index, 1));
-      geo.clearGroups();
-      mats.forEach((_, k) => {
-        if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
-      });
-      if (matOf.size) mesh.material = mats;
-      setSeeThroughDrawn(matOf.size > 0);
-    }
+    const bs = unionOf(meshes.current.values());
+    if (!world || !bs || !floorShown) return;
+    const floor = checkerFloor(
+      bs,
+      Math.min(...[...meshes.current.values()].map((m) => m.zMin)),
+    );
+    world.scene.add(floor.mesh);
     render.current();
     return () => {
-      geo.setIndex(null);
-      geo.clearGroups();
-      mesh.material = opaque;
-      for (const m of mats) if (m !== opaque) m.dispose();
-      setSeeThroughDrawn(false);
-      render.current();
-    };
-  }, [
-    base,
-    prepared,
-    mode,
-    assignments,
-    optics,
-    transparency,
-    hidden,
-    seeThrough,
-  ]);
-
-  // the floor behind see-through parts lies under the model wherever it stands
-  useEffect(() => {
-    const sc = scene.current;
-    if (!sc || !seeThroughDrawn) return;
-    const floor = checkerFloor(sc.bs, sc.zMin);
-    sc.scene.add(floor.mesh);
-    render.current();
-    return () => {
-      sc.scene.remove(floor.mesh);
+      world.scene.remove(floor.mesh);
       floor.dispose();
       render.current();
     };
-  }, [base, prepared, pose?.t, seeThroughDrawn]);
-
-  // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
-  const mixLuts = useMemo(() => {
-    const lut = new Map<number, Float32Array>();
-    const lutMid = new Map<number, Float32Array>();
-    const lutRegular = new Map<number, Float32Array>();
-    const lutUnder = new Map<number, Float32Array>();
-    if (mode !== 'predicted' || !base)
-      return { lut, lutMid, lutRegular, lutUnder };
-    const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
-    for (const e of regionExtruders(base.usedExtruders)) {
-      const a = of.get(e);
-      if (!a) continue;
-      const t = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
-      lut.set(e, t);
-      const m = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        m.set(toDisplayLin(predictedLinMid(a.recipe, k)), k * 3);
-      lutMid.set(e, m);
-      const u = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
-      lutUnder.set(e, u);
-      {
-        const r = new Float32Array(LUT_STEPS * 3);
-        for (let k = 0; k < LUT_STEPS; k++)
-          r.set(toDisplayLin(predictedLinRegular(a.recipe, k)), k * 3);
-        lutRegular.set(e, r);
-      }
-    }
-    return { lut, lutMid, lutRegular, lutUnder };
-  }, [base, mode, assignments, tops, mids]);
-
-  // the colour table the shader reads: one row per region for top, regular and downward faces
-  useEffect(() => {
-    if (!base || !paint.current) return;
-    const regions = regionExtruders(base.usedExtruders);
-    const table = new Float32Array(regions.length * LUT_ROWS * LUT_STEPS * 4);
-    const dim = highlight && highlight.length ? new Set(highlight) : null;
-    regions.forEach((e, region) => {
-      const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
-      const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
-      const regular = mixLuts.lutRegular.get(e) ?? mixLuts.lut.get(e);
-      // a downward face, a thin roof or a colour without a mix of its band shows the wall recipe
-      // (the rows of viewerPaint.ts)
-      const rows = [
-        keepR?.has(e) ? regular : mixLuts.lut.get(e),
-        keepMidR?.has(e)
-          ? regular
-          : (mixLuts.lutMid.get(e) ?? mixLuts.lut.get(e)),
-        regular,
-        mixLuts.lutUnder.get(e) ?? regular,
-      ];
-      rows.forEach((lut, row) => {
-        for (let k = 0; k < LUT_STEPS; k++) {
-          const o = ((region * LUT_ROWS + row) * LUT_STEPS + k) * 4;
-          for (let ch = 0; ch < 3; ch++) {
-            const v = flat
-              ? flat[ch]
-              : mode === 'predicted' && lut
-                ? lut[k * 3 + ch]
-                : col[ch];
-            table[o + ch] =
-              dim && !dim.has(e) ? v * (1 - FADE) + FADE_TO[ch] * FADE : v;
-          }
-        }
-      });
-    });
-    paint.current.setTable(table);
-    render.current();
-  }, [base, mode, mixLuts, highlight, seeThrough, keepR, keepMidR]);
+  }, [world, shapes, poses, floorShown]);
 
   // a new preset or key direction: set the intensities and the background, draw again
   useEffect(() => {
@@ -1053,6 +798,20 @@ export function Viewer({
   return (
     <div className="viewer" ref={host}>
       <span className="anglechip" ref={chip} hidden />
+      {world &&
+        objects.map((o, slot) => (
+          <ViewerObject
+            // by place in the list, so that opening another model reuses the materials and their programs
+            // sudsy-disable-next-line react/no-array-index-key
+            key={slot}
+            world={world}
+            object={o}
+            mode={mode}
+            optics={optics}
+            transparency={transparency}
+            onSeeThrough={onSeeThrough}
+          />
+        ))}
     </div>
   );
 }

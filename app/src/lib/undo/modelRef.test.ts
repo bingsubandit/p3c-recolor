@@ -3,6 +3,7 @@ import type { LoadedModel } from '../types';
 import { DEFAULT_PARAMS } from '../optimizer';
 import { modelBytes, retainedModelBytes, type ModelRef } from './modelRef';
 import { createProjectHistory, emptyDoc, type ProjectDoc } from './store';
+import { placedObject, type PlacedObject } from '../scene/scene';
 
 const ref = (tris: number, id: string): ModelRef => ({
   loaded: {
@@ -13,21 +14,22 @@ const ref = (tris: number, id: string): ModelRef => ({
     raw: null,
   } as LoadedModel,
   source: null,
-  tex: null,
   texInfo: null,
   files: [{ name: id, data: new ArrayBuffer(1000) }],
 });
 
+/** a plate of one object, or an empty one */
 const doc = (model: ModelRef | null, name = 'm'): ProjectDoc => ({
   ...emptyDoc(DEFAULT_PARAMS),
-  model,
-  name,
+  objects: model ? [placedObject(model, name, { id: 1 })] : [],
 });
+const modelOf = (d: ProjectDoc): ModelRef | null =>
+  d.objects[0]?.source ?? null;
 
 /** a timeline's reachable states, oldest first (by undoing all the way and counting) */
 function walk(h: ReturnType<typeof createProjectHistory>) {
-  const seen: (ModelRef | null)[] = [h.state.model];
-  while (h.undo()) seen.push(h.state.model);
+  const seen: (ModelRef | null)[] = [modelOf(h.state)];
+  while (h.undo()) seen.push(modelOf(h.state));
   return seen;
 }
 
@@ -41,15 +43,15 @@ describe('model steps on the project history', () => {
     h.commit(doc(A), 'Open model');
     h.commit({ ...doc(A), selected: [1] }, 'Select');
     h.commit(emptyDoc(DEFAULT_PARAMS), 'Clear model');
-    expect(h.state.model).toBeNull();
+    expect(modelOf(h.state)).toBeNull();
     h.undo();
-    expect(h.state.model).toBe(A);
+    expect(modelOf(h.state)).toBe(A);
     expect(h.state.selected).toEqual([1]);
     h.undo();
     h.undo();
-    expect(h.state.model).toBeNull();
+    expect(modelOf(h.state)).toBeNull();
     h.redo();
-    expect(h.state.model).toBe(A);
+    expect(modelOf(h.state)).toBe(A);
   });
 
   it('a model change is a step even when everything else is equal', () => {
@@ -77,7 +79,7 @@ describe('model steps on the project history', () => {
     h.commit(doc(B), 'Open model');
     h.commit(emptyDoc(DEFAULT_PARAMS), 'Clear model');
     h.undo();
-    expect(h.state.model).toBe(B);
+    expect(modelOf(h.state)).toBe(B);
     const models = walk(h);
     expect(models).not.toContain(A);
   });
@@ -121,5 +123,58 @@ describe('model steps on the project history', () => {
     };
     expect(modelBytes(m)).toBe(36 + 2 + 1000 + 120 + 24 + 4 + 400);
     expect(modelBytes(null)).toBe(0);
+  });
+});
+
+describe('several objects on the history', () => {
+  const big = ref(3000, 'big');
+  const small = ref(1000, 'small');
+  const other = ref(1000, 'other');
+  const object = (id: number, source: ModelRef) =>
+    placedObject(source, `o${id}`, { id });
+  const plate = (...objects: PlacedObject[]): ProjectDoc => ({
+    ...emptyDoc(DEFAULT_PARAMS),
+    objects,
+  });
+  const turn = [1, 0, 0, 0, 0, -1, 0, 1, 0];
+
+  it('undo of one object leaves the other and shares every source', () => {
+    const a = object(1, big);
+    const b = object(2, small);
+    const h = createProjectHistory(plate(a, b));
+    h.commit(plate(a, { ...b, rot: turn }), 'Rotate model');
+    expect(h.undoLabel).toBe('Rotate model');
+    h.undo();
+    expect(h.state.objects[1]).toBe(b);
+    h.redo();
+    expect(h.state.objects[0]).toBe(a);
+    expect(h.state.objects[1].source).toBe(small);
+    expect(h.state.objects[1].rot).toEqual(turn);
+  });
+
+  it('counts a source once however many copies show it', () => {
+    const d = plate(object(1, big), object(2, big));
+    expect(retainedModelBytes([], d)).toBe(modelBytes(big));
+  });
+
+  it('keeps removed objects while they fit in the largest state', () => {
+    const [a, b, c] = [object(1, big), object(2, small), object(3, other)];
+    const h = createProjectHistory(plate(a, b, c));
+    h.commit(plate(a, b), 'Remove');
+    h.commit(plate(a), 'Remove');
+    h.undo();
+    h.undo();
+    expect(h.state.objects).toEqual([a, b, c]);
+  });
+
+  it('drops what would hold more than the largest state', () => {
+    const big2 = ref(3000, 'big2');
+    const h = createProjectHistory(plate(object(1, big)));
+    h.commit(plate(object(2, big2)), 'Open model');
+    h.commit(plate(object(3, small)), 'Open model');
+    // big2 can come back; holding big as well would be twice the largest state
+    h.undo();
+    expect(h.state.objects[0].source).toBe(big2);
+    expect(h.undo()).toBe(false);
   });
 });

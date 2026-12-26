@@ -1,7 +1,7 @@
 // Session state: what a desktop app would restore on relaunch. One versioned, serialisable schema:
 //
 //   localStorage  KEYS.session  { v, prefs, project }     small JSON, debounced autosave
-//   IndexedDB     blobs/project-files                    the loaded model's file bytes (large)
+//   IndexedDB     blobs/project-files[-n]                each source's file bytes (large)
 //
 // `prefs` are global (survive "Clear model"); `project` is per loaded model (cleared with it).
 // Printer/filament setup, calibration, library and corrections are global and have their own keys
@@ -22,7 +22,7 @@ import {
   lsWriteJSON,
 } from './storage';
 
-export const SESSION_VERSION = 3;
+export const SESSION_VERSION = 4;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
 export const PANEL_DEFAULT = 344;
@@ -47,21 +47,34 @@ export interface Prefs {
   plate?: false;
 }
 
-export interface ProjectState {
+/** One object of the plate (lib/scene/scene.ts PlacedObject) without its geometry. */
+export interface ObjectState {
+  id: number;
   /** display / export base name */
   name: string;
-  palette: PaletteState;
-  params: OptimizerParams;
+  /** the file's extruder -> palette colour id */
+  colours: Record<number, number>;
+  /** the IndexedDB record that holds the object's source files */
+  record: string;
+  /** print orientation (lib/orientation.ts Rot); absent = as loaded */
+  rot?: number[];
+  /** footprint centre on the bed; null = as in the file */
+  at: [number, number] | null;
   /** textured-model conversion settings (null for painted 3mf) */
   tex: { sizeMm: number; paletteSize: number } | null;
   /** the Match colours mode the texture was converted with (absent: the one of `params`) */
   texMode?: MatchMode;
+}
+
+export interface ProjectState {
+  objects: ObjectState[];
+  /** one palette for the plate, keyed by colour id */
+  palette: PaletteState;
+  params: OptimizerParams;
   /** group ids hidden in the viewer */
   hidden: number[];
   /** group id of the sticky-highlighted row */
   active: number | null;
-  /** print orientation (lib/orientation.ts Rot); absent = as loaded */
-  rot?: number[];
 }
 
 export interface SessionState {
@@ -81,15 +94,47 @@ export const emptySession = (): SessionState => ({
   project: null,
 });
 
+/** The IndexedDB record of the first object's files (the only one before v4). */
+export const FILES_KEY = 'project-files';
+
 /**
  * Upgrades by the version they start from. v1 -> v2: palettes may carry `transparency` per extruder; v1 had
  * none, so nothing to rewrite (every group stays opaque). v2 -> v3: filaments of the stored setup gain an
  * optional `material` and `transparency` (sets.ts `cleanSet` reads them); the session envelope itself is
- * unchanged, so the step only moves the version.
+ * unchanged, so the step only moves the version. v3 -> v4: the one model of a project becomes the one object of a
+ * plate, its colour ids the model's own extruder numbers, its files the record that is already there.
  */
 export const SESSION_MIGRATIONS: Migrations = {
   1: (old) => ({ ...old }),
   2: (old) => ({ ...old }),
+  3: (old) => {
+    const p = old.project;
+    if (!isObj(p)) return { ...old };
+    const { name, tex, texMode, rot, ...rest } = p;
+    const targets =
+      isObj(p.palette) && isObj(p.palette.targets) ? p.palette.targets : {};
+    const colours = Object.fromEntries(
+      Object.keys(targets).map((e) => [e, +e]),
+    );
+    return {
+      ...old,
+      project: {
+        ...rest,
+        objects: [
+          {
+            id: 1,
+            name,
+            colours,
+            record: FILES_KEY,
+            rot,
+            at: null,
+            tex,
+            texMode,
+          },
+        ],
+      },
+    };
+  },
 };
 
 // ---- sanitising: anything read back is untrusted ----------------------------------------------------
@@ -233,15 +278,34 @@ function cleanRot(x: unknown): number[] | null {
   return Math.abs(det - 1) < 1e-6 && !isIdentityRot(r) ? r : null;
 }
 
-function cleanProject(x: unknown): ProjectState | null {
-  if (!isObj(x)) return null;
-  const palette = cleanPalette(x.palette);
-  if (!palette || typeof x.name !== 'string') return null;
+function cleanColours(x: unknown): Record<number, number> {
+  const out: Record<number, number> = {};
+  if (isObj(x))
+    for (const [k, v] of Object.entries(x))
+      if (Number.isInteger(+k) && Number.isInteger(v)) out[+k] = v as number;
+  return out;
+}
+
+function cleanObject(x: unknown): ObjectState | null {
+  if (!isObj(x) || typeof x.name !== 'string' || !Number.isInteger(x.id))
+    return null;
+  const colours = cleanColours(x.colours);
+  if (!Object.keys(colours).length) return null;
   const t = isObj(x.tex) ? x.tex : null;
+  const rot = cleanRot(x.rot);
+  const at = x.at;
   return {
+    id: x.id as number,
     name: x.name,
-    palette,
-    params: cleanParams(x.params),
+    colours,
+    record:
+      typeof x.record === 'string' && x.record.startsWith(FILES_KEY)
+        ? x.record
+        : FILES_KEY,
+    at:
+      Array.isArray(at) && at.length === 2 && at.every(isNum)
+        ? [at[0] as number, at[1] as number]
+        : null,
     tex:
       t && isNum(t.sizeMm) && isNum(t.paletteSize)
         ? { sizeMm: t.sizeMm, paletteSize: t.paletteSize }
@@ -249,9 +313,23 @@ function cleanProject(x: unknown): ProjectState | null {
     ...(x.texMode === 'baseline' || x.texMode === 'none'
       ? { texMode: x.texMode }
       : {}),
+    ...(rot ? { rot } : {}),
+  };
+}
+
+function cleanProject(x: unknown): ProjectState | null {
+  if (!isObj(x) || !Array.isArray(x.objects)) return null;
+  const palette = cleanPalette(x.palette);
+  const objects = x.objects
+    .map(cleanObject)
+    .filter((o): o is ObjectState => o !== null);
+  if (!palette || !objects.length) return null;
+  return {
+    objects,
+    palette,
+    params: cleanParams(x.params),
     hidden: intList(x.hidden),
     active: Number.isInteger(x.active) ? (x.active as number) : null,
-    ...(cleanRot(x.rot) ? { rot: cleanRot(x.rot)! } : {}),
   };
 }
 
@@ -274,18 +352,21 @@ export const loadSession = (): SessionState =>
 export const saveSession = (s: SessionState): boolean =>
   lsWriteJSON(KEYS.session, s);
 
-/** One file of the loaded model (a .3mf, or a .glb / .obj / .mtl / texture ... set). */
+/** One file of a loaded model (a .3mf, or a .glb / .obj / .mtl / texture ... set). */
 export interface StoredFile {
   name: string;
   data: ArrayBuffer;
 }
-const FILES_KEY = 'project-files';
 
-export const saveProjectFiles = (files: StoredFile[]): Promise<boolean> =>
-  idbPut('blobs', FILES_KEY, files);
+export const saveProjectFiles = (
+  files: StoredFile[],
+  record = FILES_KEY,
+): Promise<boolean> => idbPut('blobs', record, files);
 
-export async function loadProjectFiles(): Promise<StoredFile[] | null> {
-  const f = await idbGet<unknown>('blobs', FILES_KEY);
+export async function loadProjectFiles(
+  record = FILES_KEY,
+): Promise<StoredFile[] | null> {
+  const f = await idbGet<unknown>('blobs', record);
   if (!Array.isArray(f) || !f.length) return null;
   const ok = f.every(
     (x) =>
@@ -293,6 +374,9 @@ export async function loadProjectFiles(): Promise<StoredFile[] | null> {
   );
   return ok ? (f as StoredFile[]) : null;
 }
+
+export const deleteProjectFiles = (record: string): Promise<void> =>
+  idbDelete('blobs', record);
 
 /**
  * Forget the loaded model: its files and per-project state. Prefs, printer setup, calibration, library
