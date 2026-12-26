@@ -29,6 +29,31 @@ export interface AreaSum {
 }
 
 /** Add a mesh's triangle areas to `sum`, under the colour `idOf` gives its extruder. State 0 counts as `fallback`. */
+/** Area of every triangle (positions: 9 numbers each). */
+export function triangleAreas(positions: Float32Array): Float64Array {
+  const out = new Float64Array(positions.length / 9);
+  for (let i = 0; i < out.length; i++) {
+    const o = i * 9;
+    const ux = positions[o + 3] - positions[o],
+      uy = positions[o + 4] - positions[o + 1],
+      uz = positions[o + 5] - positions[o + 2];
+    const vx = positions[o + 6] - positions[o],
+      vy = positions[o + 7] - positions[o + 1],
+      vz = positions[o + 8] - positions[o + 2];
+    out[i] =
+      0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+  }
+  return out;
+}
+
+// by geometry: a loaded model's positions are never written
+const knownAreas = new WeakMap<Float32Array, Float64Array>();
+
+/** Keep the areas of a geometry, computed off the main thread, for `addAreas`. */
+export function rememberAreas(positions: Float32Array, areas: Float64Array) {
+  knownAreas.set(positions, areas);
+}
+
 export function addAreas(
   sum: AreaSum,
   positions: Float32Array,
@@ -37,16 +62,9 @@ export function addAreas(
   idOf: (extruder: number) => number = (e) => e,
 ): void {
   const { byId } = sum;
+  const areas = knownAreas.get(positions) ?? triangleAreas(positions);
   for (let i = 0; i < states.length; i++) {
-    const o = i * 9;
-    const ux = positions[o + 3] - positions[o],
-      uy = positions[o + 4] - positions[o + 1],
-      uz = positions[o + 5] - positions[o + 2];
-    const vx = positions[o + 6] - positions[o],
-      vy = positions[o + 7] - positions[o + 1],
-      vz = positions[o + 8] - positions[o + 2];
-    const a =
-      0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    const a = areas[i];
     const e = idOf(states[i] || fallback);
     byId[e] = (byId[e] ?? 0) + a;
     sum.total += a;

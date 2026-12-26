@@ -196,8 +196,11 @@ button.primary:not(.ui-btn) {
 
 .processing {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  /* under the view switch: the corners hold the tool rail */
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   background: var(--accent);
   color: var(--on-accent);
   font-size: 13px;

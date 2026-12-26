@@ -1,6 +1,7 @@
 // The orientation jobs in a one-shot worker each; aborting terminates it, so the latest request wins.
 // inline: the single-file build cannot load a separate worker script (see lightmodel/bake.ts)
 import OrientWorker from './orient.worker?worker&inline';
+import { rememberAreas } from '../palette';
 import { runWorkerOnce } from '../workers';
 import {
   orientJob,
@@ -40,27 +41,43 @@ const run = <T>(
     },
   });
 
+// posting copies the mesh: a job that nobody cancels gets a task of its own, so that several copies do not add up
+const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
+
 const meshOf = (m: MeshInput): MeshInput => ({
   positions: m.positions,
   states: m.states,
   usedExtruders: m.usedExtruders,
 });
 
-// one model at a time: the normals of a big mesh are large
-let last: { key: Float32Array; value: PreparedMesh } | null = null;
+// Once per geometry, and every open one: several objects ask in turn, and a cache of one made each of them evict
+// the other for ever. Freed with the geometry.
+const made = new WeakMap<Float32Array, PreparedMesh>();
+const making = new WeakMap<Float32Array, Promise<PreparedMesh>>();
 
 export const preparedOf = (positions: Float32Array): PreparedMesh | undefined =>
-  last?.key === positions ? last.value : undefined;
+  made.get(positions);
 
 /** `prepareMesh`, once per geometry, off the main thread. */
-export async function loadPrepared(m: MeshInput): Promise<PreparedMesh> {
-  const have = preparedOf(m.positions);
-  if (have) return have;
-  const value = makeWorker
-    ? await run<PreparedMesh>({ prepare: meshOf(m) })
-    : prepareMesh(m);
-  last = { key: m.positions, value };
-  return value;
+export function loadPrepared(m: MeshInput): Promise<PreparedMesh> {
+  const { positions } = m;
+  const have = made.get(positions);
+  if (have) return Promise.resolve(have);
+  let p = making.get(positions);
+  if (!p) {
+    p = (
+      makeWorker
+        ? nextTask().then(() => run<PreparedMesh>({ prepare: meshOf(m) }))
+        : Promise.resolve().then(() => prepareMesh(m))
+    ).then((value) => {
+      made.set(positions, value);
+      rememberAreas(positions, value.areas);
+      return value;
+    });
+    making.set(positions, p);
+    void p.finally(() => making.delete(positions)).catch(() => {});
+  }
+  return p;
 }
 
 export function runOrient(
@@ -74,7 +91,7 @@ export function runOrient(
 /** `drawThumbnail` off the main thread. */
 export const runThumbnail = (input: ThumbInput): Promise<Uint8ClampedArray> =>
   makeWorker
-    ? run<Uint8ClampedArray>({ thumb: input })
+    ? nextTask().then(() => run<Uint8ClampedArray>({ thumb: input }))
     : Promise.resolve(drawThumbnail(input));
 
 export const orientNow = (input: OrientInput): Oriented => orientJob(input);

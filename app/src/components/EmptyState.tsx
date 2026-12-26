@@ -8,6 +8,7 @@ import { LinkButton } from '../ui/Button';
 /** Empty state: the drop zone with the examples, then what is loaded. */
 export function EmptyState({
   status,
+  onCancel,
   setup,
   onOpen,
   onGuide,
@@ -16,6 +17,8 @@ export function EmptyState({
 }: {
   /** "Processing…" / "Loading…" while a file is read; null otherwise */
   status: string | null;
+  /** present while the file being read can be given up */
+  onCancel?: () => void;
   setup: ReactNode;
   onOpen: () => void;
   /** Help > Getting started */
@@ -47,6 +50,7 @@ export function EmptyState({
           <Icon name="upload" size={28} />
         </span>
         <h2>{status ?? (touch ? 'Open a model' : 'Drop a model to start')}</h2>
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         <p>3MF · GLB · glTF · OBJ · PLY · FBX</p>
         <div className="btns">
           <Button variant="main" icon="folder-open" onClick={onOpen}>

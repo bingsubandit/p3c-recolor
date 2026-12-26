@@ -19,7 +19,11 @@ self.onmessage = (
   }
   if ('prepare' in e.data) {
     const p = prepareMesh(e.data.prepare);
-    self.postMessage({ done: p }, [p.normals.buffer, p.region.buffer]);
+    self.postMessage({ done: p }, [
+      p.normals.buffer,
+      p.region.buffer,
+      p.areas.buffer,
+    ]);
     return;
   }
   const r = orientJob(e.data.orient, (pose) => self.postMessage({ pose }));
