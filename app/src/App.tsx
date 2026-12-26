@@ -2703,9 +2703,8 @@ export default function App({
   return (
     <div className="app shell">
       <TopBar
-        modelName={
-          model ? (several ? `${name} + ${objects.length - 1}` : name) : null
-        }
+        modelName={model ? name : null}
+        modelMore={several ? objects.length - 1 : 0}
         menus={menus}
         onOpen={openPicker}
         history={

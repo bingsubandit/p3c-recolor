@@ -18,6 +18,7 @@ const joined = (menus: MenuDef[]): MenuEntry[] =>
  */
 export function TopBar({
   modelName,
+  modelMore,
   menus,
   warnings,
   chip,
@@ -27,6 +28,8 @@ export function TopBar({
 }: {
   /** name of the open model; null on the landing page */
   modelName: string | null;
+  /** how many more models are in the print */
+  modelMore?: number;
   menus: MenuDef[];
   /** the warning chip, beside the setup chip */
   warnings?: ReactNode;
@@ -63,6 +66,8 @@ export function TopBar({
         <span className="modeltitle" data-testid="model-name" title={modelName}>
           <Icon name="box" />
           <span>{modelName}</span>
+          {/* outside the truncating name: it is never cut off */}
+          {modelMore ? <b> + {modelMore}</b> : null}
         </span>
       )}
       <div className="dock">

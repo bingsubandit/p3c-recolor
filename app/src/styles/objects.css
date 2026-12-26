@@ -90,6 +90,16 @@
 .palfilter .objname {
   flex: 0 1 auto;
 }
+.modeltitle b {
+  flex: none;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+@container (max-width: 4em) {
+  .modeltitle b {
+    display: none;
+  }
+}
 .objtabs {
   display: none;
 }
