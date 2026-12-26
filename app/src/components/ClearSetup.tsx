@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findPrinterModel } from '../lib/printers/catalogue';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
+import { holdRefine } from '../lib/calibration/refine';
 import { stopBakes } from '../lib/sets';
 import { reloadStores } from '../lib/userState/runtime';
 import {
@@ -259,6 +260,7 @@ export function useClearSetup({
     [onError],
   );
   const clear = async () => {
+    const release = holdRefine();
     try {
       onStart();
       stopBakes();
@@ -271,10 +273,13 @@ export function useClearSetup({
     } catch (e) {
       setAsking(null);
       await failed(e as Error);
+    } finally {
+      release();
     }
   };
   const putBack = async (undo: boolean) => {
     setAsking(null);
+    const release = holdRefine();
     try {
       stopBakes();
       if (!(await Clear.restoreCleared())) return;
@@ -282,6 +287,8 @@ export function useClearSetup({
       onRestored(undo);
     } catch (e) {
       await failed(e as Error);
+    } finally {
+      release();
     }
   };
   /** restore at once unless something made since would be replaced */
