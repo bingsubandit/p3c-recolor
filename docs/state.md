@@ -101,6 +101,8 @@ parsed again on restore, so the JSON stays small and the loaders remain the sing
 - Restore (App startup): restore the printer setup, apply prefs, read the files from IndexedDB, load them
   through the normal `openFiles` path and apply the stored project state on top (`restoreRef`). If the stored
   palette does not fit the reloaded model (different extruders) the model gets a fresh palette.
+  A stored `project` draws the editor's frame from the first render (`state/opening.ts`); the start page
+  appears only if no model comes of it.
 - Clear model (`clearProject`): cancels pending autosaves, deletes the stored files and the `project` part of
   the session. Prefs, printer setup, calibration, library and corrections are global and stay.
 - To persist something new: add a field to `ProjectState` or `Prefs`, give it a default in `cleanProject` /
