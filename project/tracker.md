@@ -45,29 +45,27 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step | What                                                                                               | State |
-| ---- | -------------------------------------------------------------------------------------------------- | ----- |
-| U.1  | New frame, setup always visible                                                                    | done  |
-| U.2  | Setup panel, safe Clear                                                                            | done  |
-| U.3  | Design system, accent colour, named menus, colour list                                             | open  |
-| U.4  | Calibration in three steps                                                                         | done  |
-| U.5  | Export on one page                                                                                 | done  |
-| U.6  | Start page, filament picker, lighthouse                                                            | done  |
-| U.7  | Swatch check, clean-up; no screen left outside the system                                          | done  |
-| U.8  | One white scale for matching and preview                                                           | done  |
-| U.9  | Owner feedback Dec 25                                                                              | done  |
-| U.10 | No freezing, build plate                                                                           | done  |
-| U.11 | Several objects on one plate (next release: move only while a Move button is on; Maia, 2026-12-26) | open  |
+| Step | What                                                      | State |
+| ---- | --------------------------------------------------------- | ----- |
+| U.1  | New frame, setup always visible                           | done  |
+| U.2  | Setup panel, safe Clear                                   | done  |
+| U.3  | Design system, accent colour, named menus, colour list    | open  |
+| U.4  | Calibration in three steps                                | done  |
+| U.5  | Export on one page                                        | done  |
+| U.6  | Start page, filament picker, lighthouse                   | done  |
+| U.7  | Swatch check, clean-up; no screen left outside the system | done  |
+| U.8  | One white scale for matching and preview                  | done  |
+| U.9  | Owner feedback Dec 25                                     | done  |
+| U.10 | No freezing, build plate                                  | done  |
+| U.11 | Several models in one print                               | open  |
 
-U.11 steps (design: [research/multi-object.md](research/multi-object.md)). Proposed, not yet decided: steps 1 to 5 before the sealed-test freeze (steps 2 and 3 held until after its scoring if not stable), 6 and 7 after 1.0; 1.0 does not wait.
+U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF; plates, auto-arrange, the Move tool (on only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
-1. Gate: joined files slice; the checker rejects a bad plate; tower sizes measured. Left: open one joined file in the desktop app.
-2. Scene of several objects inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export still take the first object.
-3. Plate export and combined estimate, not reachable from the UI.
-4. Smallest useful version: add, automatic free place, list, remove, tower outline, "no room".
-5. Move, Arrange, copies, rotate per object. Next release (Maia, 2026-12-26): plates, Arrange, the Move tool and copies; objects move only while a Move button is on, otherwise dragging turns the view. This release only joins imported models into one print with one palette.
-6. "Only this object" colours, texture size and colours per object.
-7. Choose a plate from a multi-plate file; split a file into its items.
+1. Checker and tower sizes. Done.
+2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
+3. Export and estimate for several objects, not reachable from the UI.
+4. Add, list, remove, select, shared palette, position, "not on plate", Rotate and texture controls per object, phone.
+5. Maia opens two joined files in desktop Bambu Studio; blind estimate test on new joined files.
 
 ## Parked
 
