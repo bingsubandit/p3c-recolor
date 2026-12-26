@@ -673,7 +673,8 @@ export default function App({
     onKeyDown: () => void (texStep.current.held = true),
   };
   const fileInput = useRef<HTMLInputElement>(null);
-  const addInput = useRef<HTMLInputElement>(null);
+  // one chooser for both: what was asked for when it was opened
+  const choosing = useRef<'open' | 'add'>('open');
 
   /**
    * Install a loaded model with a fresh project document (the stored one on a restore). A normal open is one
@@ -2337,7 +2338,14 @@ export default function App({
     setLateEstimate(null);
     setShowChecklist(true);
   };
-  const openPicker = () => fileInput.current?.click();
+  const openPicker = () => {
+    choosing.current = 'open';
+    fileInput.current?.click();
+  };
+  const addPicker = () => {
+    choosing.current = 'add';
+    fileInput.current?.click();
+  };
   const shortcuts = useRef({ open: openPicker, export: () => {} });
   shortcuts.current = {
     open: openPicker,
@@ -2375,7 +2383,7 @@ export default function App({
           label: 'Add model…',
           icon: 'plus',
           disabled: !model,
-          onSelect: () => addInput.current?.click(),
+          onSelect: addPicker,
         },
         {
           id: 'example',
@@ -2793,7 +2801,7 @@ export default function App({
                     <IconButton
                       icon="plus"
                       label="Add model…"
-                      onClick={() => addInput.current?.click()}
+                      onClick={addPicker}
                     />
                   )}
                   <IconButton
@@ -2814,7 +2822,7 @@ export default function App({
                       label="Add model…"
                       tip="Add model…"
                       tipPos="end"
-                      onClick={() => addInput.current?.click()}
+                      onClick={addPicker}
                     />
                   </div>
                   <ObjectsList
@@ -3224,7 +3232,7 @@ export default function App({
                   onLoadSetup={hasSetup ? undefined : mySetup.choose}
                 />
               }
-              onOpen={() => fileInput.current?.click()}
+              onOpen={openPicker}
               onGuide={() => setGuideOpen(true)}
               onExample={(e) => void loadExample(e)}
               onFiles={(fs) => void openFiles(fs)}
@@ -3243,7 +3251,12 @@ export default function App({
             multiple
             onChange={(e) => {
               const fs = [...(e.target.files ?? [])];
-              if (fs.length) void openFiles(fs);
+              const add = choosing.current === 'add';
+              choosing.current = 'open';
+              if (fs.length) {
+                if (add) addModels(fs);
+                else void openFiles(fs);
+              }
               e.target.value = '';
             }}
           />
@@ -3307,17 +3320,6 @@ export default function App({
           </aside>
         )}
       </main>
-      <FilePicker
-        ref={addInput}
-        accept={ACCEPT}
-        multiple
-        aria-label="Add model"
-        onChange={(e) => {
-          const fs = [...(e.target.files ?? [])];
-          if (fs.length) addModels(fs);
-          e.target.value = '';
-        }}
-      />
       {mySetup.prompt}
       {setupClear.dialogs}
       <div className="messages">

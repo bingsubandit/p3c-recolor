@@ -18,14 +18,19 @@ const CUBE = join(here, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
 const rows = (page: Page) => page.locator('.palette .row');
 const list = (page: Page) => page.getByRole('list', { name: 'Objects' });
 const objects = (page: Page) => list(page).getByRole('listitem');
-const addInput = (page: Page) => page.getByLabel('Add model', { exact: true });
 const entry = (page: Page, name: string) =>
   objects(page).filter({ hasText: name }).first();
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 
-const add = async (page: Page, ...files: string[]) => {
-  await addInput(page).setInputFiles(files);
-};
+/** File > Add model…, the real way in. */
+async function add(
+  page: Page,
+  ...files: string[] | { name: string; mimeType: string; buffer: Buffer }[]
+) {
+  const chooser = page.waitForEvent('filechooser');
+  await pickMenu(page, 'File', 'Add model…');
+  await (await chooser).setFiles(files as string[]);
+}
 
 /** Drop files on a drop zone, the zones opened by dragging over the page. */
 async function drop(page: Page, zone: 'add' | 'open', path: string) {
@@ -152,7 +157,7 @@ test('a file with several plates is refused', async ({ page }) => {
     'Metadata/model_settings.config',
     ms.replace('</config>', `${plate}${plate}${plate}</config>`),
   );
-  await addInput(page).setInputFiles({
+  await add(page, {
     name: 'vase.3mf',
     mimeType: 'model/3mf',
     buffer: await zip.generateAsync({ type: 'nodebuffer' }),
@@ -163,16 +168,20 @@ test('a file with several plates is refused', async ({ page }) => {
 
 test('rotate: a click on another object selects it', async ({ page }) => {
   await loadCube(page);
-  await add(page, CUBE);
-  await expect(objects(page)).toHaveCount(2);
+  await add(page, CUBE, CUBE);
+  await expect(objects(page)).toHaveCount(3);
   const viewer = page.locator('.viewer');
   await expect(viewer).toHaveAttribute('data-objects', /./);
   await openRotate(page);
   const at = async () => {
     const box = (await viewer.boundingBox())!;
-    const [first] = JSON.parse(
-      (await viewer.getAttribute('data-objects'))!,
-    ) as [number, number, number][];
+    const seen = JSON.parse((await viewer.getAttribute('data-objects'))!) as [
+      number,
+      number,
+      number,
+    ][];
+    // the first object (lowest id), which is not the selected one
+    const first = seen.sort((a, b) => a[0] - b[0])[0];
     return [box.x + first[1], box.y + first[2]] as const;
   };
   const [x, y] = await at();
