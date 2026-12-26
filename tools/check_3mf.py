@@ -17,6 +17,7 @@ Checks:
   * no printed object's box touches the prime tower (wipe_tower_x/y of the file, footprint from
     app/src/lib/towerSizes.json by tool changes per layer, next larger measured height). Only when the plate uses two or more
     filaments and the file's printer and tower settings are the measured ones; else a "tower not checked" line;
+  * with the prime tower on, wipe_tower_x/y have an entry for every plate;
   * with the prime tower on, all objects of a plate have the same layer heights (per object layer_height, height
     ranges, variable profile).
   Boxes apply the component and build item transforms (rotation included) to every vertex of the normal parts.
@@ -313,6 +314,13 @@ def plate_findings(z, names, main, ms, geometry, used_by):
             errs.append(f"object {oid} is partly off the bed {where}")
     if str(ps.get("enable_prime_tower", "0")) != "1":
         return errs, lines
+    if len(plates) > 1:
+        for k in ("wipe_tower_x", "wipe_tower_y"):
+            n = len(ps.get(k) or [])
+            if n < len(plates):
+                errs.append(
+                    f"{k} has {n} entries for {len(plates)} plates: Bambu Studio puts the other towers elsewhere"
+                )
     colours = ps.get("filament_colour") or []
     mixed = ps.get("filament_is_mixed") or []
     order = [o.get("id") for o in main.iterfind("m:resources/m:object", NS)]

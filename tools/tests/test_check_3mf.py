@@ -162,7 +162,16 @@ class Plate(unittest.TestCase):
             '<metadata key="instance_id" value="0"/></model_instance></plate>'
             for i in (1, 2)
         )
-        self.ok([(20, 20, 10, moved(100, 100)), (20, 20, 10, second)], plates=plates)
+        two = [(20, 20, 10, moved(100, 100)), (20, 20, 10, second)]
+        self.ok(two, plates=plates, wipe_tower_x=["30"] * 2, wipe_tower_y=["15"] * 2)
+        for short in (
+            {},
+            {"wipe_tower_x": ["30"] * 2},
+            {"wipe_tower_x": None, "wipe_tower_y": None},
+        ):
+            self.bad("entries for 2 plates", two, plates=plates, **short)
+        # no tower, nothing to place
+        self.ok(two, plates=plates, enable_prime_tower="0")
 
     def test_clear_of_tower(self):
         self.ok([(20, 20, 40, moved(100, 100)), (20, 20, 40, moved(140, 100))])
