@@ -58,6 +58,9 @@ Self-made boxes, one joined 3MF, `bambu-studio-cli --slice 0`. Design: `project/
 - **Error 205:** unequal layer heights across objects with the prime tower on.
 - **Silent drop:** an object wholly outside the bed gives "Success" and is not in the G-code. `tools/check_3mf.py` reports it.
 - **Several plates (Dec 26):** each plate slices as if it were alone, with the project's shared mixed slots. `wipe_tower_x/y` need one entry per plate: with a single entry the tower of plate 2 stood at x 12 to 50, y 217 to 252, without an error. Layer heights may differ between plates.
+- **Height ranges at the object's own layer height** (`layer_config_ranges.xml`, with other options such as infill) slice with the prime tower next to objects without ranges. A range with another height is error 205 (above), so a joined file sets every range to 0.2.
+- **Object labels:** a plate with one object gets no "model label id" comments in its G-code; a per-object comparison must treat an unlabelled plate as that object.
+- **Reruns differ:** slicing the same file again moved up to 8 mm of filament between tools of one object in one layer (totals the same within 0.1 %). Compare per-layer amounts against a rerun, not against zero.
 - **Ids must be unique across every model file**, for objects and components; joining two files means renumbering both.
 
 ### Prime tower footprint
