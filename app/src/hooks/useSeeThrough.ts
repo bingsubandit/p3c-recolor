@@ -16,6 +16,7 @@ import {
   seeThroughMixOptions,
 } from '../lib/seeThrough';
 import type { LoadedModel } from '../lib/types';
+import { localIds, type ColourMap } from '../lib/scene/scene';
 
 /** Over a lit board or scene the colour is shown white-relative like every print colour; backlit it is not. */
 export const shownSeeThrough = (
@@ -27,7 +28,8 @@ export const shownSeeThrough = (
     : { hex: toDisplayHex(c.lin), lin: toDisplayLin(c.lin) };
 
 export interface SeeThroughInput {
-  model: LoadedModel | null;
+  /** the plate's objects, as loaded; group members are colour ids (lib/scene/scene.ts) */
+  objects: readonly { model: LoadedModel; colours: ColourMap }[];
   /** the palette's recipes belong to another table: nothing is computed */
   stale: boolean;
   groups: Group[];
@@ -38,6 +40,18 @@ export interface SeeThroughInput {
   /** whether a calibration is active (the part colour is then computed with the optics) */
   calActive: boolean;
   seeFn: SeeThroughSlotFn;
+}
+
+/** 'auto' thickness of a colour: measured on the first object that has it. */
+function plateThickness(
+  objects: SeeThroughInput['objects'],
+  ids: readonly number[],
+): number | undefined {
+  for (const o of objects) {
+    const members = localIds(o.colours, ids);
+    if (members.length) return autoThickness(o.model, members)?.mm;
+  }
+  return undefined;
 }
 
 /**
@@ -52,13 +66,21 @@ export function useSeeThrough(i: SeeThroughInput): {
   /** every extruder of a group that prints in a see-through slot */
   seeExtruders: number[];
 } {
-  const { model, stale, groups, transparency, fset, optics, calActive, seeFn } =
-    i;
+  const {
+    objects,
+    stale,
+    groups,
+    transparency,
+    fset,
+    optics,
+    calActive,
+    seeFn,
+  } = i;
   const [tick, setTick] = useState(0);
   const data = useMemo(() => {
     const out = new Map<number, NonNullable<Row['seeThrough']>>();
     const pending: (() => void)[] = [];
-    if (!model || stale) return { out, pending };
+    if (!objects.length || stale) return { out, pending };
     // the slot's filament in the active light model is the material of the part. The model is the calibration or the
     // set's published estimate (the mix path's model); while the estimate runs there is none and the group's tint
     // prior shows, as the provisional preview. Never the synchronous composeModel fallback.
@@ -77,7 +99,7 @@ export function useSeeThrough(i: SeeThroughInput): {
       }
       const auto = typeof t.thicknessMm !== 'number';
       const mm = auto
-        ? (autoThickness(model, g.members)?.mm ?? FALLBACK_THICKNESS_MM)
+        ? (plateThickness(objects, g.members) ?? FALLBACK_THICKNESS_MM)
         : (t.thicknessMm as number);
       const fil = fset.filaments.find((f) => f.slot === slot);
       const recipe = seeFn(t);
@@ -102,7 +124,7 @@ export function useSeeThrough(i: SeeThroughInput): {
     return { out, pending };
     // `tick` is read by nothing: it only asks for the colours that were computed since to be read again
   }, [
-    model,
+    objects,
     groups,
     transparency,
     fset,
