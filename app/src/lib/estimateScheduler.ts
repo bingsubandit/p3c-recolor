@@ -195,19 +195,22 @@ export function createEstimateScheduler(host: EstimateHost) {
   function runRebake(setId: string): Promise<void> {
     stopped = null;
     const job = host.open(setId);
-    const done = doRebake(setId, job);
+    const outcome = doRebake(setId, job);
+    const done = outcome.then(() => {});
     const run = { setId, digest: job.digest, done };
     estimateRun = run;
-    void done.finally(() => {
-      if (estimateRun === run) {
-        estimateRun = null;
-        rebakeListeners.forEach((l) => l());
-      }
+    void outcome.then((superseded) => {
+      if (estimateRun !== run) return;
+      estimateRun = null;
+      rebakeListeners.forEach((l) => l());
+      // the run was still registered while its configuration was activated again, so nothing else was started
+      if (superseded) ensureEstimate();
     });
     return done;
   }
 
-  async function doRebake(setId: string, job: EstimateJob): Promise<void> {
+  /** True when the run's result was dropped without anyone here having cancelled it. */
+  async function doRebake(setId: string, job: EstimateJob): Promise<boolean> {
     const ac = new AbortController();
     rebakeAbort = ac;
     const OPTICS = 0.15;
@@ -226,7 +229,7 @@ export function createEstimateScheduler(host: EstimateHost) {
         onProgress: (d, t) =>
           setRebake({ stage: 'Baking', frac: OPTICS + ((1 - OPTICS) * d) / t }),
       });
-      if (ac.signal.aborted || host.setId() !== setId) return;
+      if (ac.signal.aborted || host.setId() !== setId) return false;
       job.done();
       estimateFailure = null;
       setRebake(null, true);
@@ -234,18 +237,20 @@ export function createEstimateScheduler(host: EstimateHost) {
       // cancelled or superseded: not a failure. A real failure is disclosed against the configuration it
       // started in (only while that is still the active one); the quick preview stays, labelled simplified
       const er = e as Error;
-      if (er.name !== 'AbortError' && !ac.signal.aborted && job.current(e))
-        estimateFailure = {
-          setId,
-          digest: job.digest,
-          message: er.message || 'the estimate failed',
-        };
+      if (ac.signal.aborted) return false;
+      if (er.name === 'AbortError' || !job.current(e)) return true;
+      estimateFailure = {
+        setId,
+        digest: job.digest,
+        message: er.message || 'the estimate failed',
+      };
     } finally {
       if (rebakeAbort === ac) {
         rebakeAbort = undefined;
         if (rebakeProgress) setRebake(null);
       } else rebakeListeners.forEach((l) => l());
     }
+    return false;
   }
 
   /** Test hook: forget the running and the failed estimate. */

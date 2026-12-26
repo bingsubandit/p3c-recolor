@@ -16,6 +16,7 @@ import {
   removeSpool,
   oldSpools,
   setOption,
+  setupReaches,
 } from './helpers';
 
 test.beforeEach(({ context }) => oldSpools(context));
@@ -79,7 +80,7 @@ async function resetCal(page: Page) {
   await page.getByRole('button', { name: 'Manage set' }).click();
   await page.getByRole('menuitem', { name: 'Forget calibration…' }).click();
   await page.getByRole('button', { name: 'Forget', exact: true }).click();
-  await expect(page.getByText(/estimate/i).first()).toBeVisible();
+  await setupReaches(page, 'estimate');
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(setup).toBeHidden();
 }
@@ -169,6 +170,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   const calA = await fitA(page);
 
   await makeSetB(page);
+  await setupReaches(page, 'estimate');
   await expect(setupState(page)).toHaveText('Estimate');
   await openSetup(page);
   await expect(page.getByTestId('set-name')).not.toHaveText('CMYKW');
@@ -231,6 +233,8 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page.getByRole('button', { name: 'Close setup' }).click();
+  // Forget is offered once the new set's colours are worked out
+  await setupReaches(page, 'partial');
   await resetCal(page);
   await expect(setupState(page)).toHaveText('Estimate');
 
@@ -278,9 +282,8 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByRole('button', { name: 'Close setup' }).click();
   // B is a copy of the starter: it starts with copies of the four kept filaments' fits, the white is an estimate.
   // Its table is baked anew in the background first
-  await expect(setupState(page)).toHaveText('4 of 5 calibrated', {
-    timeout: 60_000,
-  });
+  await setupReaches(page, 'partial');
+  await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
   expect(await fitsA()).toBe(before);

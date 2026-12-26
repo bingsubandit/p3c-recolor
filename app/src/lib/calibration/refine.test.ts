@@ -11,6 +11,7 @@ import {
   calibrationKey,
   clearRefineCache,
   getRefine,
+  holdRefine,
   mergeRefined,
   planRefine,
   refinable,
@@ -242,6 +243,37 @@ describe('the controller', () => {
     expect(currentCalibration()!.table).toBe(c.table);
     expect(getRefine()).toBeNull();
     warn.mockRestore();
+  });
+});
+
+describe('a hold while the stored records are replaced', () => {
+  it('lets no pass write, running or newly asked for, and runs the request after the release', async () => {
+    await applyCalibration(cal(), false);
+    const before = currentCalibration();
+    let finish!: () => void;
+    const log: number[][][] = [];
+    setRefineDeps({
+      bake: async (m, specs) => {
+        if (!log.length) await new Promise<void>((done) => (finish = done));
+        return fake(log)(m, specs);
+      },
+    });
+    requestRefine([R[0]]);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    const release = holdRefine();
+    // the running pass ends during the hold
+    finish();
+    await vi.waitFor(() => expect(getRefine()).toBeNull());
+    requestRefine([R[1]]);
+    await tick();
+    expect(currentCalibration()).toBe(before);
+    expect(log).toHaveLength(1);
+    release();
+    await vi.waitFor(() =>
+      expect(currentCalibration()?.meta.refined?.recipes).toContain(
+        recipeKey(R[1]),
+      ),
+    );
   });
 });
 

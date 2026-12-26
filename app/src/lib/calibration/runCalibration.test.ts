@@ -2,13 +2,16 @@
 // nothing behind. Coverage and fit (Monte Carlo) are stood in for; the sets and the calibration store are real.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sets from '../sets';
+import { genericShared } from '../genericOptics';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { planCard } from './card';
 import type { CardCoverage } from './cardCoverage';
+import { cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { currentCalibration, currentModel, currentTable } from './store';
 
 const coverage = vi.fn<() => number[]>();
+const started = vi.fn<(m: ReturnType<typeof currentModel>) => void>();
 const fitting = vi.fn<() => Promise<void>>();
 vi.mock('./cardCoverageRun', async (orig) => ({
   ...(await orig<typeof import('./cardCoverageRun')>()),
@@ -29,6 +32,7 @@ vi.mock('./fit', async (orig) => ({
       onBake: (d: number, t: number) => void;
     },
   ) => {
+    started(model);
     o.onStage('fit');
     o.onFit(0.5);
     await fitting();
@@ -138,5 +142,58 @@ describe('runCalibration', () => {
       Sets.StaleResultError,
     );
     expect(currentCalibration()?.meta.after).toBeUndefined();
+  });
+});
+
+describe('shared terms of a new calibration', () => {
+  /** the two terms of the fit of Dec 10, which calibrations made before Dec 15 carry */
+  const OLD = { rback: 0.935, ri: 0.6 };
+  const terms = ({
+    rback,
+    ri,
+    layer,
+    depth,
+  }: ReturnType<typeof currentModel>) => ({
+    rback,
+    ri,
+    layer,
+    depth,
+  });
+  const all = [0, 1, 2, 3, 4];
+
+  async function calibratedOnOldTerms() {
+    await Sets.recordFit({ ...currentModel(), ...OLD }, all);
+    await Sets.restoreSetup();
+    expect(currentModel()).toMatchObject(OLD);
+    started.mockClear();
+  }
+
+  it('fitting every filament uses the current terms, not those of the older fit', async () => {
+    await calibratedOnOldTerms();
+    await runCalibration(input());
+    const start = started.mock.lastCall![0];
+    expect(terms(start)).toEqual(genericShared());
+    expect(terms(currentModel())).toEqual(genericShared());
+    expect(terms(Sets.composeModel(Sets.activeSet()))).toEqual(genericShared());
+  });
+
+  it('a partial calibration keeps the terms of the model in use, which the held filaments were fitted with', async () => {
+    await calibratedOnOldTerms();
+    coverage.mockReturnValue([0, 1, 2]);
+    await runCalibration(input());
+    expect(started.mock.lastCall![0]).toMatchObject(OLD);
+    expect(currentModel()).toMatchObject(OLD);
+  });
+
+  it('a set on the current terms starts from exactly the model in use with the fitted filaments reset', async () => {
+    await Sets.recordFit(currentModel(), all);
+    await Sets.restoreSetup();
+    const want = await cleanStartModel(currentModel(), Sets.activeSet(), all, {
+      photons: 200,
+    });
+    await runCalibration(input());
+    expect(JSON.stringify(started.mock.lastCall![0])).toBe(
+      JSON.stringify(want),
+    );
   });
 });

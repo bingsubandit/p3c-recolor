@@ -334,6 +334,21 @@ export function setRefineDeps(d: { bake?: BakeFn; debounceMs?: number }) {
   return () => ((bake = prev.bake), (debounce = prev.debounce));
 }
 
+let held = 0;
+/**
+ * No refinement runs or writes its slot until the returned function is called, which runs the last request. For
+ * work that replaces the stored records (a clear, a restore): a refined table saved meanwhile would change them.
+ */
+export function holdRefine(): () => void {
+  held++;
+  clearTimeout(timer);
+  again = false;
+  running?.ac.abort();
+  return () => {
+    if (!--held) requestRefine(wanted, wantedTargets);
+  };
+}
+
 /** Stop the running refinement and forget the request (a table that is not refined stays as it is). */
 export function cancelRefine(): void {
   clearTimeout(timer);
@@ -358,12 +373,13 @@ export function requestRefine(
   // a running refinement of another calibration is of no use any more
   if (running && (!refinable(c) || calibrationKey(c) !== running.key))
     running.ac.abort();
-  if (!refinable(c) || !planRefine(c, wantedAll(c)).length) return;
+  if (held || !refinable(c) || !planRefine(c, wantedAll(c)).length) return;
   timer = setTimeout(() => void tick(), debounce);
 }
 
 /** Run one pass now (the debounced step of requestRefine). Resolves when the pass and the passes it triggers are done. */
 export async function tick(): Promise<void> {
+  if (held) return;
   if (running) {
     again = true;
     return;

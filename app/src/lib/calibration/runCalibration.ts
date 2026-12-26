@@ -1,6 +1,7 @@
 // One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
 // record in the filament library, apply. The dialog only shows its progress and its outcome.
 import * as Sets from '../sets';
+import { genericShared } from '../genericOptics';
 import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
 import { printerKey } from '../printers';
 import type { CardPlan } from './card';
@@ -82,10 +83,17 @@ export async function runCalibration({
   const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
   if (!free.length) return 'undetermined';
   // the clean estimate, not the last fit: a second calibration is path independent
-  const start = await cleanStartModel(currentModel(), Sets.activeSet(), free, {
-    photons,
-    signal,
-  });
+  // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
+  // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
+  const inUse = currentModel();
+  const start = await cleanStartModel(
+    free.length === Sets.activeSet().filaments.length
+      ? { ...inUse, ...genericShared() }
+      : inUse,
+    Sets.activeSet(),
+    free,
+    { photons, signal },
+  );
   const fit = calibrationInputs(start, Sets.activeSet()).fitOptions(
     free,
     photons,
