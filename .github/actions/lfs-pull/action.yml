@@ -1,0 +1,14 @@
+# The only LFS files the app, its tests and the build read (about 0.5 MB). Cached on the content of the three
+# folders (before the pull they hold pointer files, which name each object's hash), so a CI run downloads
+# from LFS only when one of them changed: LFS bandwidth has a monthly quota, the Actions cache does not count.
+name: Pull the LFS files the job reads
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: .git/lfs/objects
+        key: lfs-${{ hashFiles('app/public/**', 'app/src/assets/**', 'app/tests/fixtures/**') }}
+    - name: git lfs pull
+      shell: bash
+      run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
