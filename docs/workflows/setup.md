@@ -17,7 +17,7 @@ cd app && npm ci
 ```
 
 - The `git lfs pull` line fetches the only LFS files the app, its tests and the build read (about 1 MB). Other binaries (photos, 3MFs, images) stay as small pointer files until you ask for them, for example `git lfs pull --include="project/test-prints/card-2026-12-13/p3c_calibration_card.3mf"`.
-- `git config core.hooksPath .githooks` turns on the pre-push hook, which uploads LFS objects and runs `npm run check` before any push to `main`. It replaces `git lfs install --local`; the warning "Hook already exists" can be ignored.
+- `git config core.hooksPath .githooks` turns on the pre-push hook, which uploads LFS objects and runs `npm run check` before any push to `main`, unless GitHub CI already passed for that commit (conditions in `tools/prepush_ci.py`). It replaces `git lfs install --local`; the warning "Hook already exists" can be ignored.
 - An editor integration is optional. Hooks in `.claude/settings.json` and the Sudsy MCP server in `.mcp.json` only call the same commands that [`quick-checks.md`](quick-checks.md) lists.
 
 ## Outputs

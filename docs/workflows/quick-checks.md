@@ -10,7 +10,7 @@
 bash tools/check.sh                 # the quick gate (also: cd app && npm run check); about 4 min on a loaded 4-core box
 ```
 
-The quick gate runs, in order: `tsc -b --noEmit`, a check that nothing under `app/src` imports from `project/`, the documentation link and handoff check (`python3 tools/check_docs.py`), `sudsy check` (pinned 0.0.4) over the whole repository, and the fast vitest tier. It is exactly what CI's `quick` job runs, and the pre-push hook runs it for a push to `main`.
+The quick gate runs, in order: `tsc -b --noEmit`, a check that nothing under `app/src` imports from `project/`, the documentation link and handoff check (`python3 tools/check_docs.py`), `sudsy check` (pinned 0.0.4) over the whole repository, and the fast vitest tier. It is exactly what CI's `quick` job runs, and the pre-push hook runs it for a push to `main`, unless CI and sudsy already passed on GitHub for the pushed commit (`tools/prepush_ci.py`).
 
 Single steps, from `app/`:
 
