@@ -47,7 +47,7 @@ export interface Prefs {
   plate?: false;
 }
 
-/** One object of the plate (lib/scene/scene.ts PlacedObject) without its geometry. */
+/** One object of the project (lib/scene/scene.ts PlacedObject) without its geometry. */
 export interface ObjectState {
   id: number;
   /** display / export base name */
@@ -58,7 +58,9 @@ export interface ObjectState {
   record: string;
   /** print orientation (lib/orientation.ts Rot); absent = as loaded */
   rot?: number[];
-  /** footprint centre on the bed; null = as in the file */
+  /** which plate it is on, from 0 */
+  plate: number;
+  /** footprint centre on its plate's bed; null = as in the file */
   at: [number, number] | null;
   /** textured-model conversion settings (null for painted 3mf) */
   tex: { sizeMm: number; paletteSize: number } | null;
@@ -68,7 +70,7 @@ export interface ObjectState {
 
 export interface ProjectState {
   objects: ObjectState[];
-  /** one palette for the plate, keyed by colour id */
+  /** one palette for the project, keyed by colour id */
   palette: PaletteState;
   params: OptimizerParams;
   /** group ids hidden in the viewer */
@@ -101,8 +103,8 @@ export const FILES_KEY = 'project-files';
  * Upgrades by the version they start from. v1 -> v2: palettes may carry `transparency` per extruder; v1 had
  * none, so nothing to rewrite (every group stays opaque). v2 -> v3: filaments of the stored setup gain an
  * optional `material` and `transparency` (sets.ts `cleanSet` reads them); the session envelope itself is
- * unchanged, so the step only moves the version. v3 -> v4: the one model of a project becomes the one object of a
- * plate, its colour ids the model's own extruder numbers, its files the record that is already there.
+ * unchanged, so the step only moves the version. v3 -> v4: the one model of a project becomes the one object of
+ * the first plate, its colour ids the model's own extruder numbers, its files the record that is already there.
  */
 export const SESSION_MIGRATIONS: Migrations = {
   1: (old) => ({ ...old }),
@@ -127,6 +129,7 @@ export const SESSION_MIGRATIONS: Migrations = {
             colours,
             record: FILES_KEY,
             rot,
+            plate: 0,
             at: null,
             tex,
             texMode,
@@ -298,6 +301,10 @@ function cleanObject(x: unknown): ObjectState | null {
     id: x.id as number,
     name: x.name,
     colours,
+    plate:
+      Number.isInteger(x.plate) && (x.plate as number) > 0
+        ? (x.plate as number)
+        : 0,
     record:
       typeof x.record === 'string' && x.record.startsWith(FILES_KEY)
         ? x.record

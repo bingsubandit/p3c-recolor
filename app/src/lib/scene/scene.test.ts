@@ -56,6 +56,7 @@ describe('the plate', () => {
   it('a plate of one object has that model’s colours and shares', () => {
     const o = placedObject(A, 'a');
     expect(o.colours).toEqual(identityColours(A.loaded));
+    expect(o.plate).toBe(0);
     const m = A.loaded;
     expect(sceneAreas([o])).toEqual(surfaceAreas(m.positions, m.states, 1));
     const c = sceneColours([o]);
