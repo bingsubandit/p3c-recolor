@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import type { SetupKind } from '../src/lib/setupStatus';
 
 /** The historical owner fit as an explicit calibration file (project/calibrations/): the e2e way to a calibrated set. */
 export const OWNER_CALIBRATION = join(
@@ -28,6 +29,14 @@ export const oldSpools = (target: Page | BrowserContext) =>
 
 /** The top bar's setup chip: what is loaded. Its words say how far it can be trusted. */
 export const setupState = (page: Page) => page.getByTestId('setup-state');
+
+/**
+ * Wait until the chip shows the state itself. After the filaments of a set change or lose a calibration their colours
+ * are computed first (the chip says Updating), which takes as long as the machine needs: wait for the end of that
+ * work, not for a fixed time.
+ */
+export const setupReaches = (page: Page, state: SetupKind) =>
+  page.locator(`[data-testid="setup-chip"][data-state="${state}"]`).waitFor();
 
 /** Open Setup from the chip (printer, filament set with its calibration state, setup file). */
 export async function openSetup(page: Page) {
