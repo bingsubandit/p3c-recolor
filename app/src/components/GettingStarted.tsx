@@ -36,7 +36,7 @@ function steps(a: GuideActions): Step[] {
   return [
     {
       title: 'Open a model',
-      text: 'Open a model that has colours: 3MF, GLB, glTF, OBJ, PLY or FBX. No model at hand? Try an example.',
+      text: 'Open a model that has colours: 3MF, GLB, glTF, OBJ, PLY or FBX. No model at hand? Try an example. To print several together, add them with File > Add model….',
       picture: {
         name: 'open',
         width: 470,
