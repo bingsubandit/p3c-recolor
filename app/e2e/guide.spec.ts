@@ -56,8 +56,6 @@ for (const [screen, width, height] of [
 test('the start page links to the page, which can open the lighthouse', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Getting started/ }).click();
-  await guide(page)
-    .getByRole('button', { name: 'Try the lighthouse' })
-    .click();
+  await guide(page).getByRole('button', { name: 'Try the lighthouse' }).click();
   await expect(rows(page)).toHaveCount(8);
 });

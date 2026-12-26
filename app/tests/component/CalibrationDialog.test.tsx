@@ -130,9 +130,7 @@ describe('CalibrationDialog', () => {
     );
     expect(screen.queryByRole('combobox')).toBeNull();
     // nothing can be used before cells are read from a photo
-    expect(
-      screen.getByText(/^Choose a photo\.$/),
-    ).toBeTruthy();
+    expect(screen.getByText(/^Choose a photo\.$/)).toBeTruthy();
     const next = screen.getByRole('button', {
       name: 'Next',
     }) as HTMLButtonElement;

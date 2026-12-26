@@ -294,7 +294,8 @@ function SwatchPhotos({
         {doubt && (
           <div className="note bad" role="alert" data-testid="swatch-doubt">
             <p>
-              <StatusSymbol kind="warn" /> Colours do not match this swatch. Right swatch, 1 on the first patch?
+              <StatusSymbol kind="warn" /> Colours do not match this swatch.
+              Right swatch, 1 on the first patch?
             </p>
             <Checkbox
               checked={vouched === readings}
@@ -554,7 +555,8 @@ export function SwatchCalibration({
         <p className="note bad" role="alert" data-testid="swatch-other-set">
           Printed with other filaments (slot
           {changed.length === 1 ? '' : 's'}{' '}
-          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Load those, or pick another swatch.
+          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Load
+          those, or pick another swatch.
         </p>
       )}
       {step > 0 && shown && !changed.length && !readable && (

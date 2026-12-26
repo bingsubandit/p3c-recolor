@@ -393,9 +393,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   });
   await expect(dlg.getByText(/Couldn't find the card: /)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
-  await expect(
-    dlg.getByText(/No patches read; \d+ needed/),
-  ).toBeVisible();
+  await expect(dlg.getByText(/No patches read; \d+ needed/)).toBeVisible();
 
   await dlg.getByRole('button', { name: /^Close$/ }).click();
   await expect(setupState(page)).toHaveText('Estimate');

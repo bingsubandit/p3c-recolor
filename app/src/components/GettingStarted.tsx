@@ -85,9 +85,7 @@ function steps(a: GuideActions): Step[] {
         height: 732,
         alt: 'The Calibrate window on its Photo step: a photo of the printed test card, found and outlined.',
       },
-      actions: [
-        { label: 'Calibrate…', icon: 'target', run: a.onCalibrate },
-      ],
+      actions: [{ label: 'Calibrate…', icon: 'target', run: a.onCalibrate }],
     },
     {
       title: 'Export and print',
@@ -119,13 +117,14 @@ export function GettingStarted({
   return (
     <Dialog title="Getting started" className="guide" onClose={onClose}>
       <p>
-        P3C Recolor helps you print a multicolour model with your own
-        filaments. It mixes them to make colours you have no spool of, and saves a file for
+        P3C Recolor helps you print a multicolour model with your own filaments.
+        It mixes them to make colours you have no spool of, and saves a file for
         Bambu Studio.
       </p>
       <p>
         A mixed colour is two or more filaments printed in very thin layers on
-        top of each other. Seen from a little way off, they look like one colour.
+        top of each other. Seen from a little way off, they look like one
+        colour.
       </p>
       <ol className="guide-steps">
         {steps(actions).map((s, i) => (
