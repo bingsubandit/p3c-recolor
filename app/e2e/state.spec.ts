@@ -97,7 +97,8 @@ test('state survives a reload; clearing the model survives a reload too', async 
       }),
   );
   expect(blobs).toBe(0);
-  expect(await panelWidth(page)).toBe(w0 + 48);
+  // stored preferences are applied after startup, and nothing on the empty screen marks that moment
+  await expect.poll(() => panelWidth(page)).toBe(w0 + 48);
 });
 
 test('corrupt stored state starts clean without errors', async ({ page }) => {
