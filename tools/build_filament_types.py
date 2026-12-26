@@ -94,7 +94,9 @@ def main() -> int:
         "values": [[json.loads(x) for x in col] for col in table],
         # a preset: for each key, the index of its value (one string, so that the formatted file keeps a line each)
         "presets": {
-            n: " ".join(str(col.index(json.dumps(v.get(k)))) for k, col in zip(names, table))
+            n: " ".join(
+                str(col.index(json.dumps(v.get(k)))) for k, col in zip(names, table)
+            )
             for n, v in sorted(presets.items())
         },
     }
