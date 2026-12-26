@@ -1,0 +1,352 @@
+// One object of the plate in the viewer's scene: its mesh, colour table and materials. Draws no DOM.
+import { useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
+import { hexToLin } from '../lib/color';
+import {
+  predictedLinRegular,
+  predictedLinTop,
+  predictedLinUnder,
+  toDisplayLin,
+} from '../lib/optimizer';
+import {
+  previewOptics,
+  transmissiveParams,
+  type OpticsSource,
+} from '../lib/previewOptics';
+import { ROT_IDENT, T_IDENT } from '../lib/orientation';
+import { regionExtruders } from '../lib/orient/job';
+import type { LoadedModel } from '../lib/types';
+import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
+import type { ViewMode, ViewObject } from './Viewer';
+
+/** What an object has in the scene. */
+export interface SceneMesh {
+  id: number;
+  mesh: THREE.Mesh;
+  /** bounding sphere and lowest z as the object lies */
+  bs: THREE.Sphere;
+  zMin: number;
+  model: LoadedModel;
+  /** where the mesh lies: the 3MF transform */
+  t: number[];
+}
+
+/** The viewer's scene, as its objects see it. */
+export interface World {
+  scene: THREE.Scene;
+  /** by object id */
+  meshes: Map<number, SceneMesh>;
+  render: () => void;
+}
+
+/** The sphere around all of them; null with none. */
+export function unionOf(meshes: Iterable<SceneMesh>): THREE.Sphere | null {
+  let out: THREE.Sphere | null = null;
+  for (const m of meshes) out = out ? out.union(m.bs) : m.bs.clone();
+  return out;
+}
+
+/** The 3MF transform (12 numbers, row-vector convention) as a three.js matrix. */
+const matrixOf = (t: readonly number[], m: THREE.Matrix4) =>
+  m.set(
+    ...([t[0], t[3], t[6], t[9], t[1], t[4], t[7], t[10]] as const),
+    ...([t[2], t[5], t[8], t[11], 0, 0, 0, 1] as const),
+  );
+
+/** Put the mesh at `t`, turned further by `turn` about `centre` (a ring being dragged). */
+export function place(
+  mesh: THREE.Mesh,
+  t: readonly number[],
+  turn?: THREE.Quaternion,
+  centre?: THREE.Vector3,
+) {
+  matrixOf(t, mesh.matrix);
+  if (turn && centre) {
+    const shift = centre.clone().sub(centre.clone().applyQuaternion(turn));
+    mesh.matrix.premultiply(
+      new THREE.Matrix4().makeRotationFromQuaternion(turn).setPosition(shift),
+    );
+  }
+  mesh.matrixWorldNeedsUpdate = true;
+  mesh.updateMatrixWorld();
+}
+
+/** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
+const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
+const FADE = 0.7;
+const EMPTY: number[] = [];
+
+/**
+ * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
+ * Here the attenuation colour already carries the hue, and the body colour belongs only to the
+ * (1 - transmission) diffuse share, so the transmitted term is computed with a white diffuse colour.
+ */
+function noBodyTint(m: THREE.MeshPhysicalMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <transmission_fragment>',
+      THREE.ShaderChunk.transmission_fragment.replace(
+        'material.diffuseContribution,',
+        'vec3( 1.0 ),',
+      ),
+    );
+  };
+  m.customProgramCacheKey = () => 'p3c-transmission-white';
+}
+
+interface Props {
+  world: World;
+  object: ViewObject;
+  mode: ViewMode;
+  optics?: OpticsSource;
+  transparency: boolean;
+  /** whether this object draws something see-through */
+  onSeeThrough: (id: number, on: boolean) => void;
+}
+
+export function ViewerObject({
+  world,
+  object,
+  mode,
+  optics,
+  transparency,
+  onSeeThrough,
+}: Props) {
+  const {
+    frame,
+    assignments,
+    seeThrough,
+    hidden = EMPTY,
+    highlight = null,
+    tops,
+    keepR,
+  } = object;
+  const { id, base, prepared, pose, result } = frame;
+
+  // one paint and opaque material for as long as this place in the list is used. Made while rendering, so that
+  // the mesh is in the scene before the viewer's own effects look for it (a disposed material can be used again)
+  const [surface] = useState(() => {
+    const opaque = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      // inverted faces (bad winding in OBJ/PLY) are shaded from the viewer's side instead of vanishing
+      side: THREE.DoubleSide,
+    });
+    const paint = createPaint();
+    paint.apply(opaque);
+    return { paint, opaque };
+  });
+  useEffect(
+    () => () => {
+      surface.opaque.dispose();
+      surface.paint.dispose();
+    },
+    [surface],
+  );
+
+  const sc = useMemo((): SceneMesh => {
+    const geo = new THREE.BufferGeometry();
+    const corners = base.positions.length / 3;
+    geo.setAttribute('position', new THREE.BufferAttribute(base.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(prepared.normals, 3));
+    geo.setAttribute('aRegion', new THREE.BufferAttribute(prepared.region, 1));
+    geo.setAttribute(
+      'aTop',
+      new THREE.BufferAttribute(new Uint8Array(corners), 1),
+    );
+    // in the model's own frame: the mesh matrix turns it
+    const { center, radius } = prepared.bounds;
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...center), radius);
+    const mesh = new THREE.Mesh(geo, surface.opaque);
+    mesh.matrixAutoUpdate = false;
+    return {
+      id,
+      mesh,
+      bs: geo.boundingSphere.clone(),
+      zMin: prepared.bounds.zMin,
+      model: base,
+      t: T_IDENT,
+    };
+  }, [surface, base, prepared, id]);
+
+  useEffect(() => {
+    world.scene.add(sc.mesh);
+    world.meshes.set(sc.id, sc);
+    return () => {
+      world.scene.remove(sc.mesh);
+      sc.mesh.geometry.dispose();
+      world.meshes.delete(sc.id);
+    };
+  }, [world, sc]);
+
+  // where the model lies: the mesh's matrix follows it
+  useEffect(() => {
+    sc.t = pose.t;
+    sc.bs.center.set(...pose.bounds.center);
+    sc.bs.radius = pose.bounds.radius;
+    sc.zMin = pose.bounds.zMin;
+    place(sc.mesh, pose.t);
+    world.render();
+  }, [world, sc, pose.t]);
+
+  // the finished orientation: the faces in the top recipe and the angle of every corner to the bed
+  useEffect(() => {
+    const r = result?.rot ?? ROT_IDENT;
+    surface.paint.uniforms.uUp.value.set(r[2], r[5], r[8]);
+    const top = sc.mesh.geometry.getAttribute('aTop') as THREE.BufferAttribute;
+    if (result) {
+      top.array = result.cornerTop;
+    } else (top.array as Uint8Array).fill(0);
+    top.needsUpdate = true;
+    world.render();
+  }, [world, sc, result]);
+
+  // Materials per region: translucent recipes get a transmissive material (own geometry group, the
+  // triangles are listed through an index buffer so the colour attribute keeps its order); all other
+  // regions stay on the single cheap Lambert material with no groups.
+  useEffect(() => {
+    const { mesh, model } = sc;
+    const { opaque } = surface;
+    const geo = mesh.geometry;
+    const fallback = model.usedExtruders[0] ?? 1;
+    const mats: THREE.Material[] = [opaque];
+    const matOf = new Map<number, number>();
+    const hide = new Set(hidden);
+    const wantTrans = !!optics && transparency && mode === 'predicted';
+    for (const a of wantTrans ? assignments : []) {
+      if (seeThrough?.[a.sourceExtruder]) continue;
+      let o;
+      try {
+        o = previewOptics(a.recipe, optics!);
+      } catch {
+        continue; // recipe not covered by the optics: stay opaque
+      }
+      if (!o.translucent) continue;
+      const p = transmissiveParams(o);
+      mats.push(
+        new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          transmission: p.transmission,
+          thickness: p.thickness,
+          attenuationColor: new THREE.Color().setRGB(
+            ...p.attenuationColor,
+            THREE.LinearSRGBColorSpace,
+          ),
+          attenuationDistance: p.attenuationDistance,
+          roughness: p.roughness,
+          // matte like the opaque material: no headlight highlight, so see-through parts keep the same lighting
+          specularIntensity: 0,
+          ior: p.ior,
+          side: THREE.DoubleSide,
+        }),
+      );
+      noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
+      surface.paint.apply(mats[mats.length - 1]);
+      matOf.set(a.sourceExtruder, mats.length - 1);
+    }
+    if (matOf.size || hide.size) {
+      const states = model.states;
+      const n = states.length;
+      const mi = new Uint8Array(n);
+      const counts = new Array<number>(mats.length).fill(0);
+      for (let i = 0; i < n; i++) {
+        const e = states[i] || fallback;
+        mi[i] = matOf.get(e) ?? 0;
+        if (!hide.has(e)) counts[mi[i]]++;
+      }
+      const start = new Array<number>(mats.length).fill(0);
+      for (let k = 1; k < mats.length; k++)
+        start[k] = start[k - 1] + counts[k - 1];
+      const next = [...start];
+      const index = new Uint32Array(
+        (start[mats.length - 1] + counts[mats.length - 1]) * 3,
+      );
+      for (let i = 0; i < n; i++) {
+        if (hide.has(states[i] || fallback)) continue;
+        const o = next[mi[i]]++ * 3;
+        index[o] = i * 3;
+        index[o + 1] = i * 3 + 1;
+        index[o + 2] = i * 3 + 2;
+      }
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      geo.clearGroups();
+      mats.forEach((_, k) => {
+        if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
+      });
+      if (matOf.size) mesh.material = mats;
+      onSeeThrough(id, matOf.size > 0);
+    }
+    world.render();
+    return () => {
+      geo.setIndex(null);
+      geo.clearGroups();
+      mesh.material = opaque;
+      for (const m of mats) if (m !== opaque) m.dispose();
+      onSeeThrough(id, false);
+      world.render();
+    };
+  }, [world, sc, mode, assignments, optics, transparency, hidden, seeThrough]);
+
+  // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
+  const mixLuts = useMemo(() => {
+    const lut = new Map<number, Float32Array>();
+    const lutRegular = new Map<number, Float32Array>();
+    const lutUnder = new Map<number, Float32Array>();
+    if (mode !== 'predicted') return { lut, lutRegular, lutUnder };
+    const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
+    for (const e of regionExtruders(base.usedExtruders)) {
+      const a = of.get(e);
+      if (!a) continue;
+      const t = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++)
+        t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
+      lut.set(e, t);
+      const u = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++)
+        u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
+      lutUnder.set(e, u);
+      {
+        const r = new Float32Array(LUT_STEPS * 3);
+        for (let k = 0; k < LUT_STEPS; k++)
+          r.set(toDisplayLin(predictedLinRegular(a.recipe, k)), k * 3);
+        lutRegular.set(e, r);
+      }
+    }
+    return { lut, lutRegular, lutUnder };
+  }, [base, mode, assignments, tops]);
+
+  // the colour table the shader reads: one row per region for top, regular and downward faces
+  useEffect(() => {
+    const regions = regionExtruders(base.usedExtruders);
+    const table = new Float32Array(regions.length * LUT_ROWS * LUT_STEPS * 4);
+    const dim = highlight ? new Set(highlight) : null;
+    regions.forEach((e, region) => {
+      const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
+      const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
+      const regular = mixLuts.lutRegular.get(e) ?? mixLuts.lut.get(e);
+      // a downward face, a thin roof or a colour without a top recipe shows the wall recipe
+      const rows = [
+        keepR?.has(e) ? regular : mixLuts.lut.get(e),
+        regular,
+        mixLuts.lutUnder.get(e) ?? regular,
+      ];
+      rows.forEach((lut, row) => {
+        for (let k = 0; k < LUT_STEPS; k++) {
+          const o = ((region * LUT_ROWS + row) * LUT_STEPS + k) * 4;
+          for (let ch = 0; ch < 3; ch++) {
+            const v = flat
+              ? flat[ch]
+              : mode === 'predicted' && lut
+                ? lut[k * 3 + ch]
+                : col[ch];
+            table[o + ch] =
+              dim && !dim.has(e) ? v * (1 - FADE) + FADE_TO[ch] * FADE : v;
+          }
+        }
+      });
+    });
+    surface.paint.setTable(table);
+    world.render();
+  }, [world, surface, base, mode, mixLuts, highlight, seeThrough, keepR]);
+
+  return null;
+}

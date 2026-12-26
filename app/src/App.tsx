@@ -75,8 +75,21 @@ import { filamentKey, identityOfLegacy } from './lib/userState/identity';
 import { trustState } from './lib/trust';
 import { bindUndoKeys } from './lib/undo/keys';
 import { useGesture, useHistory } from './lib/undo/react';
-import { createFileSync } from './lib/state/persist';
+import { createRecordSync } from './lib/state/persist';
 import type { ModelRef, TexParams } from './lib/undo/modelRef';
+import {
+  cachedView,
+  identityColours,
+  localAssignments,
+  localIds,
+  localRecord,
+  placedObject,
+  sceneAreas,
+  sceneColours,
+  type PlacedObject,
+} from './lib/scene/scene';
+import { restoredObject, storedFits, storedProject } from './lib/scene/project';
+import { useShallow } from './hooks/useShallow';
 import {
   createProjectHistory,
   docSetters,
@@ -139,7 +152,6 @@ import {
   remapLocks,
   solve,
   summarize,
-  surfaceAreas,
   setCustomMix,
   type SeeThroughSlotFn,
   unmerge,
@@ -198,32 +210,62 @@ import {
   PANEL_MIN,
   clampPanel,
   clearProject,
+  deleteProjectFiles,
+  FILES_KEY,
   loadProjectFiles,
   loadSession,
   saveProjectFiles,
+  SESSION_VERSION,
   type ProjectState,
   type SessionState,
   type StoredFile,
 } from './lib/state/session';
 
-const areasOf = (m: LoadedModel) =>
-  surfaceAreas(m.positions, m.states, m.usedExtruders[0] ?? 1);
-
-/** Fresh palette state for a model, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
+/** Fresh palette state for a plate, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
 function initPalette(
-  m: LoadedModel,
+  objects: readonly PlacedObject[],
   params: OptimizerParams,
   keep?: PaletteState,
   seeThroughSlot?: SeeThroughSlotFn,
 ): PaletteState {
-  const base = freshPalette(m, keep);
+  const base = freshPalette(sceneColours(objects), keep);
   return {
     ...base,
-    recipes: solve(base, areasOf(m), params, { force: true, seeThroughSlot })
-      .recipes,
+    recipes: solve(base, sceneAreas(objects), params, {
+      force: true,
+      seeThroughSlot,
+    }).recipes,
   };
 }
 
+/** The first object with its source replaced by a new conversion of it. */
+const withSource = (
+  objects: readonly PlacedObject[],
+  source: ModelRef,
+  tex: TexParams | undefined,
+): PlacedObject[] =>
+  objects.map((o, i) =>
+    i === 0
+      ? {
+          ...o,
+          source,
+          tex,
+          colours: identityColours(source.loaded),
+        }
+      : o,
+  );
+
+// what one object sees of the plate's values (lib/scene/scene.ts)
+const objectAssignments = cachedView(localAssignments);
+const objectExtruders = cachedView((c, ids: number[]) => localIds(c, ids));
+const objectRecipes = cachedView((c, r: Record<number, Recipe>) =>
+  localRecord(c, r),
+);
+const objectColours = cachedView(
+  (c, r: Record<number, [number, number, number]>) => localRecord(c, r),
+);
+
+const NO_TOPS: Record<number, Recipe> = {};
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
@@ -251,17 +293,7 @@ export default function App({
     createProjectHistory(emptyDoc(DEFAULT_PARAMS, Sets.getSetupState())),
   );
   const {
-    state: {
-      model: modelRef,
-      name,
-      // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
-      rot,
-      pal,
-      hidden,
-      params,
-      selected,
-      active,
-    },
+    state: { objects, pal, hidden, params, selected, active },
     canUndo,
     canRedo,
     undoLabel,
@@ -278,18 +310,33 @@ export default function App({
     [params.matchMode],
   );
   const gesture = useGesture(history);
-  const baseModel = modelRef?.loaded ?? null;
+  // the selected object: the only one until the plate has a list of them
+  const object = objects[0] ?? null;
+  const modelRef = object?.source ?? null;
+  const name = object?.name ?? 'model';
+  // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
+  const rot = object?.rot ?? ROT_IDENT;
+  // changes only when an object comes, goes or gets another source or colour map: not when one is turned
+  const shapes = useShallow(objects.flatMap((o) => [o.source, o.colours]));
   const source = modelRef?.source ?? null;
   const texInfo = modelRef?.texInfo ?? null;
   const [rotating, setRotating] = useState(false);
-  // the project store follows the open model's files, whoever changed them (open, Clear, undo)
+  // the project store follows the files of the plate's objects, whoever changed them (open, Clear, undo)
   const fileSync = useMemo(
     () =>
-      createFileSync({ put: saveProjectFiles, delete: () => clearProject() }),
+      createRecordSync(
+        {
+          put: saveProjectFiles,
+          delete: (record) =>
+            record === FILES_KEY ? clearProject() : deleteProjectFiles(record),
+        },
+        FILES_KEY,
+      ),
     [],
   );
   useEffect(() => {
-    const sync = () => fileSync.sync(history.state.model?.files ?? null);
+    const sync = () =>
+      fileSync.sync(history.state.objects.map((o) => o.source.files));
     return history.subscribe(sync);
   }, [history, fileSync]);
   const [hover, setHover] = useState<number | null>(null);
@@ -371,24 +418,37 @@ export default function App({
   const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
   const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
+  /** the process of one object: the printer's, with what the object's file sets */
+  const processFor = (m: LoadedModel) =>
+    processOf(
+      printProcess.settings,
+      (m.raw as { settings?: Record<string, string> } | undefined)?.settings,
+    );
   const objectSettings = (
-    baseModel?.raw as { settings?: Record<string, string> } | undefined
+    modelRef?.loaded.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
   const proc = useMemo(
     () => processOf(printProcess.settings, objectSettings),
     [printProcess.settings, objectSettings],
   );
-  // the mixes decide the top faces only where a mesh is placed more than once
-  const mixKeys: Record<number, string> = {};
-  for (const e of baseModel?.repeats?.flatMap((r) => r.exts) ?? [])
-    if (pal.recipes[e]) mixKeys[e] = recipeKey(pal.recipes[e]);
-  // `model` is the model as it lies on the bed; turning it is work done off the main thread
+  // each object as it lies on the bed; turning it is work done off the main thread
   const {
-    model,
-    result: oriented,
-    frame,
+    objects: oriented,
+    frames,
     settled,
-  } = useOrientation(baseModel, rot, proc, mixKeys);
+  } = useOrientation(
+    objects.map((o) => {
+      const base = o.source.loaded;
+      // the mixes decide the top faces only where a mesh is placed more than once
+      const mixKeys: Record<number, string> = {};
+      for (const e of base.repeats?.flatMap((r) => r.exts) ?? []) {
+        const r = pal.recipes[o.colours[e] ?? e];
+        if (r) mixKeys[e] = recipeKey(r);
+      }
+      return { id: o.id, base, rot: o.rot, process: processFor(base), mixKeys };
+    }),
+  );
+  const model = oriented[0]?.model ?? null;
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
@@ -547,31 +607,35 @@ export default function App({
    * undo step ("Open model"); a restore at startup and the stub model are the first state, not a step.
    */
   const setLoaded = useCallback(
-    (ref: ModelRef, n: string, initial = false) => {
-      const m = ref.loaded;
+    (
+      ref: ModelRef,
+      n: string,
+      { initial = false, tex }: { initial?: boolean; tex?: TexParams } = {},
+    ) => {
       const saved = restoreRef.current;
       restoreRef.current = null;
       setRotating(false);
-      const same =
-        saved &&
-        m.usedExtruders.length === Object.keys(saved.palette.targets).length &&
-        m.usedExtruders.every((e) => saved.palette.targets[e] !== undefined);
+      const stored = saved?.objects[0];
       let doc: ProjectDoc;
-      if (saved && same) {
+      if (saved && stored && storedFits(saved, stored, ref)) {
+        const objects = [restoredObject(stored, ref, tex)];
         // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
-        const complete = m.usedExtruders.every((e) => saved.palette.recipes[e]);
+        const complete = Object.values(stored.colours).every(
+          (id) => saved.palette.recipes[id],
+        );
         doc = {
-          model: ref,
+          objects,
           setup: history.state.setup,
-          name: saved.name,
-          rot: saved.rot ?? ROT_IDENT,
           pal: complete
             ? saved.palette
             : {
                 ...saved.palette,
-                recipes: solve(saved.palette, areasOf(m), saved.params, {
-                  seeThroughSlot: seeFn,
-                }).recipes,
+                recipes: solve(
+                  saved.palette,
+                  sceneAreas(objects),
+                  saved.params,
+                  { seeThroughSlot: seeFn },
+                ).recipes,
               },
           hidden: saved.hidden,
           params: saved.params,
@@ -579,16 +643,16 @@ export default function App({
           active: saved.active,
         };
       } else {
+        const objects = [placedObject(ref, n.replace(/\.\w+$/i, ''), { tex })];
         doc = {
           ...emptyDoc(DEFAULT_PARAMS, history.state.setup),
-          model: ref,
-          name: n.replace(/\.\w+$/i, ''),
-          pal: initPalette(m, DEFAULT_PARAMS, undefined, seeFn),
+          objects,
+          pal: initPalette(objects, DEFAULT_PARAMS, undefined, seeFn),
         };
       }
       if (saved || initial) {
         // these files came from the store: do not write them back
-        fileSync.prime(ref.files);
+        if (ref.files) fileSync.prime(ref.files, stored?.record ?? FILES_KEY);
         history.reset(doc);
         installed.current = history.state;
       } else history.commit(doc, 'Open model');
@@ -609,7 +673,6 @@ export default function App({
           {
             loaded,
             source: null,
-            tex: null,
             texInfo: null,
             files: [{ name: n, data: bytes }],
           },
@@ -643,7 +706,8 @@ export default function App({
         const mode =
           (n === undefined
             ? history.state.params.matchMode
-            : (saved?.texMode ?? saved?.params.matchMode)) ?? 'baseline';
+            : (saved?.objects[0]?.texMode ?? saved?.params.matchMode)) ??
+          'baseline';
         const r = await convert(src, p, mode);
         if (seq !== texSeq.current) return;
         await loadPrepared(r.model);
@@ -651,24 +715,26 @@ export default function App({
         const ref: ModelRef = {
           loaded: r.model,
           source: src,
-          tex: p,
           texMode: mode,
           texInfo: {
             leaves: r.stats.leaves,
             tris: r.stats.sourceTris,
             warnings: src.warnings,
           },
-          files: files ?? history.state.model?.files ?? null,
+          files: files ?? history.state.objects[0]?.source.files ?? null,
         };
-        if (n !== undefined) setLoaded(ref, n);
+        if (n !== undefined) setLoaded(ref, n, { tex: p });
         else {
           madeTex.current = p;
-          const next = (d: ProjectDoc): ProjectDoc => ({
-            ...d,
-            model: ref,
-            pal: initPalette(r.model, d.params, d.pal, seeFn),
-            selected: [],
-          });
+          const next = (d: ProjectDoc): ProjectDoc => {
+            const objects = withSource(d.objects, ref, p);
+            return {
+              ...d,
+              objects,
+              pal: initPalette(objects, d.params, d.pal, seeFn),
+              selected: [],
+            };
+          };
           const t = texStep.current;
           if (!t.token || !history.amend(t.token, next)) {
             history.commit(next(history.state), 'Change texture colours');
@@ -734,7 +800,7 @@ export default function App({
         );
         const src = await loadSource(inputs);
         if (seq !== loadSeq.current) return;
-        const p = restoreRef.current?.tex ?? {
+        const p = restoreRef.current?.objects[0]?.tex ?? {
           sizeMm: DEFAULT_CONVERT.sizeMm,
           paletteSize: DEFAULT_CONVERT.paletteSize,
         };
@@ -780,7 +846,7 @@ export default function App({
   const madeTex = useRef<TexParams | null>(null);
   // a model the document brings (a load, an undo) sets the sliders to the settings it was made with
   useEffect(() => {
-    const t = modelRef?.source ? modelRef.tex : null;
+    const t = (modelRef?.source && object?.tex) || null;
     // the model this run just made: the sliders already hold these (or newer) settings
     if (t && t === madeTex.current) {
       madeTex.current = null;
@@ -835,15 +901,14 @@ export default function App({
           {
             loaded: makeStubModel(),
             source: null,
-            tex: null,
             texInfo: null,
             files: null,
           },
           'stub_model.3mf',
-          true,
+          { initial: true },
         );
       else if (sess.project) {
-        const files = await loadProjectFiles();
+        const files = await loadProjectFiles(sess.project.objects[0].record);
         if (files) {
           restoreRef.current = sess.project;
           await openFiles(files.map(toFile), true);
@@ -857,7 +922,7 @@ export default function App({
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
   const session = useMemo(
     (): SessionState => ({
-      v: 1,
+      v: SESSION_VERSION,
       prefs: {
         panelWidth,
         ...(leftWidth === undefined ? {} : { leftWidth }),
@@ -867,18 +932,11 @@ export default function App({
       },
       project:
         model && modelRef?.files
-          ? {
-              name,
-              palette: pal,
-              params,
-              tex: source ? tex : null,
-              ...(source && modelRef.texMode
-                ? { texMode: modelRef.texMode }
-                : {}),
-              hidden,
-              active,
-              ...(isIdentityRot(rot) ? {} : { rot }),
-            }
+          ? storedProject(
+              { objects, pal, params, hidden, active },
+              tex,
+              (ref) => (ref.files ? fileSync.recordOf(ref.files) : FILES_KEY),
+            )
           : null,
     }),
     [
@@ -889,18 +947,23 @@ export default function App({
       showPlate,
       model,
       modelRef?.files,
-      modelRef?.texMode,
-      name,
+      objects,
       pal,
       params,
-      source,
       tex,
       hidden,
       active,
-      rot,
+      fileSync,
     ],
   );
   useSessionAutosave(hydrated, session);
+
+  // surface shares do not depend on how the objects lie on the bed
+  const areas = useMemo(() => sceneAreas(objects), [shapes]);
+  const plateColours = useMemo(
+    () => (objects.length ? sceneColours(objects) : null),
+    [shapes],
+  );
 
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = isStale(pal);
@@ -929,16 +992,16 @@ export default function App({
   // the table of a setup that undo or redo just put back is still being made active: its palette is not stale
   const settling = Sets.isApplyingSetup();
   useEffect(() => {
-    if (!stale || !baseModel || settling) return;
+    if (!stale || !shapes.length || settling) return;
     const d = history.state;
     systemChange('Update colours for the new filaments', {
       ...d,
-      pal: refreshStale(d.pal, areasOf(baseModel), d.params, seeFn),
+      pal: refreshStale(d.pal, areas, d.params, seeFn),
     });
     // `pal` and `setupVersion` are triggers: the colours are refreshed again after any change of them while stale
   }, [
     stale,
-    baseModel,
+    shapes,
     pal,
     settling,
     setupVersion,
@@ -972,19 +1035,14 @@ export default function App({
   ]);
   useEffect(() => cancelRefine, []);
 
-  // surface shares do not depend on how the model lies on the bed
-  const areas = useMemo(
-    () => (baseModel ? areasOf(baseModel) : {}),
-    [baseModel],
-  );
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
-  /** the colour of every used extruder in the model, before any edit */
+  /** the colour of every colour id in its file, before any edit */
   const modelTargets = useMemo(() => {
     const t: Record<number, string> = {};
-    for (const e of baseModel?.usedExtruders ?? [])
-      t[e] = baseModel?.sourcePalette[e - 1] ?? '#808080';
+    for (const e of plateColours?.usedExtruders ?? [])
+      t[e] = plateColours?.sourcePalette[e - 1] ?? '#808080';
     return t;
-  }, [baseModel]);
+  }, [plateColours]);
 
   /** The forced solve of the current palette against the table in effect (what a re-solve would apply). */
   const solveAgain = (hook = true) => {
@@ -1050,8 +1108,13 @@ export default function App({
   const chooseMatchMode = async (v: MatchMode, text: string) => {
     const label = `Match colours: ${text}`;
     const next = { ...history.state.params, matchMode: v };
-    const m = history.state.model;
-    if (!m?.source || !m.tex || paletteHasEdits(pal, m.loaded)) {
+    const o = history.state.objects[0];
+    const m = o?.source;
+    if (
+      !m?.source ||
+      !o.tex ||
+      paletteHasEdits(pal, sceneColours(history.state.objects))
+    ) {
       if (m?.source) setKeptEdits(v);
       edit(label, pal, { solve: 'all', extra: { params: next } });
       noteSame(pal, history.state.pal);
@@ -1064,27 +1127,32 @@ export default function App({
     setProblem(null);
     await tick();
     try {
-      const r = await convert(m.source, m.tex, v);
+      const r = await convert(m.source, o.tex, v);
       if (seq !== texSeq.current) return;
       const d = history.state;
       // the colours were edited meanwhile: decide again from what is there now
-      if (d.pal !== before.pal || d.model !== before.model)
+      if (d.pal !== before.pal || d.objects[0]?.source !== m)
         return void chooseRef.current(v, text);
+      const objects = withSource(
+        d.objects,
+        {
+          ...m,
+          loaded: r.model,
+          texMode: v,
+          texInfo: {
+            leaves: r.stats.leaves,
+            tris: r.stats.sourceTris,
+            warnings: m.source.warnings,
+          },
+        },
+        d.objects[0].tex,
+      );
       history.commit(
         {
           ...d,
           params: next,
-          model: {
-            ...m,
-            loaded: r.model,
-            texMode: v,
-            texInfo: {
-              leaves: r.stats.leaves,
-              tris: r.stats.sourceTris,
-              warnings: m.source.warnings,
-            },
-          },
-          pal: initPalette(r.model, next, d.pal, seeFn),
+          objects,
+          pal: initPalette(objects, next, d.pal, seeFn),
           selected: [],
         },
         label,
@@ -1425,13 +1493,13 @@ export default function App({
     setReoptTick((t) => t + 1);
   }, [corrVersion]);
   useEffect(() => {
-    if (reoptTick === 0 || !baseModel) return;
+    if (reoptTick === 0 || !shapes.length) return;
     const id = setTimeout(() => {
       const { label, token, derived } = reoptPending.current;
       guardedRef.current(label, token, derived);
     }, REOPT_DEBOUNCE_MS);
     return () => clearTimeout(id);
-  }, [reoptTick, baseModel]);
+  }, [reoptTick, shapes]);
   // a background re-bake of the table after a filament change finished: solve the unlocked colours again
   const rebakeDone = useSyncExternalStore(
     Sets.subscribeRebake,
@@ -1485,9 +1553,13 @@ export default function App({
     }
   }, [pal.recipes, exported]);
 
+  // thickness does not change with the orientation
+  const asLoaded = useMemo(
+    () => objects.map((o) => ({ model: o.source.loaded, colours: o.colours })),
+    [shapes],
+  );
   const { seeInfo, seeColors, seeExtruders } = useSeeThrough({
-    // thickness does not change with the orientation
-    model: baseModel,
+    objects: asLoaded,
     stale,
     groups,
     transparency: pal.transparency,
@@ -1561,7 +1633,7 @@ export default function App({
           recipe,
           locked: g.locked,
           custom: g.custom,
-          kind: g.members.every((e) => model?.groupKinds?.[e] === 'part')
+          kind: g.members.every((e) => plateColours?.groupKinds?.[e] === 'part')
             ? ('part' as const)
             : ('paint' as const),
           transparency: pal.transparency?.[g.id],
@@ -1582,7 +1654,7 @@ export default function App({
       corrVersion,
       tableEpoch,
       stale,
-      model,
+      plateColours,
       seeInfo,
       modelTargets,
       reach,
@@ -1664,9 +1736,17 @@ export default function App({
     setInfo(null);
     history.commit(emptyDoc(params, history.state.setup), 'Clear model');
   };
-  /** One orientation change as one undo step. */
+  /** One orientation change of the selected object as one undo step. */
   const orient = (label: string, next: Rot) =>
-    history.commit({ ...history.state, rot: next }, label);
+    history.commit(
+      {
+        ...history.state,
+        objects: history.state.objects.map((o) =>
+          o.id === object?.id ? { ...o, rot: next } : o,
+        ),
+      },
+      label,
+    );
   const turnModel = (axis: 'x' | 'y' | 'z', deg: number) =>
     orient('Rotate model', rotated(rot, axis, deg));
   const select = (id: number) =>
@@ -1705,8 +1785,10 @@ export default function App({
   const buildExport = async () => {
     // the same top recipes as the preview, also when asked for before they were computed
     await ensureTopRecipes(assignments.map((a) => a.recipe));
-    return exportP3C(model!, assignments, {
-      seeThroughExtruders: seeExtruders,
+    // a plate of one object; several are step 3 of project/research/multi-object.md
+    const { colours } = object!;
+    return exportP3C(model!, objectAssignments(colours, assignments), {
+      seeThroughExtruders: objectExtruders(colours, seeExtruders),
       topRecipe: true,
       onTopReport: (r) => console.info('top recipe export', r),
     });
@@ -1730,8 +1812,8 @@ export default function App({
     });
   };
   const onTransparency = (id: number, t: Transparency | undefined) => {
-    if (!model) return;
-    const r = setTransparency(pal, groups, model.groupKinds, id, t);
+    if (!plateColours) return;
+    const r = setTransparency(pal, groups, plateColours.groupKinds, id, t);
     if (!r.ok) return;
     // the group changes between optimised and one single slot: solve it again
     const g = groups.find((x) => x.members.includes(id));
@@ -1765,20 +1847,25 @@ export default function App({
       void ensureTopRecipes(used).then(() => ensureSlopes(used));
     }
   }, [pal.recipes, stale, tableEpoch, calActive]);
-  const { tops, keepR } = useMemo(
+  const objectTops = useMemo(
     () =>
-      model
-        ? topRecipesOf(model, assignments, seeExtruders)
-        : { tops: {}, keepR: new Set<number>() },
-    [model, assignments, seeExtruders, topEpoch, tableEpoch, printer],
+      objects.map((o) =>
+        topRecipesOf(
+          o.source.loaded,
+          objectAssignments(o.colours, assignments),
+          objectExtruders(o.colours, seeExtruders),
+        ),
+      ),
+    [shapes, assignments, seeExtruders, topEpoch, tableEpoch, printer],
   );
+  // the estimate of a plate of one object; several are step 3 of project/research/multi-object.md
   const { estimate, rows: useRows } = usePrintEstimate({
-    geometry: oriented?.geometry ?? null,
+    geometry: oriented[0]?.result?.geometry ?? null,
     groupKinds: model?.groupKinds,
     process: proc,
     stale,
-    recipes: pal.recipes,
-    topRecipes: tops,
+    recipes: object ? objectRecipes(object.colours, pal.recipes) : pal.recipes,
+    topRecipes: objectTops[0]?.tops ?? NO_TOPS,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();
@@ -2425,7 +2512,25 @@ export default function App({
           {model ? (
             <>
               <Viewer
-                frame={frame}
+                objects={frames.map((frame) => {
+                  // a frame of the model just replaced is still shown until the new one can be drawn
+                  const at = Math.max(
+                    0,
+                    objects.findIndex((o) => o.id === frame.id),
+                  );
+                  const { colours } = objects[at];
+                  return {
+                    frame,
+                    assignments: objectAssignments(colours, assignments),
+                    seeThrough:
+                      viewColors && objectColours(colours, viewColors),
+                    hidden: objectExtruders(colours, hiddenExtruders),
+                    highlight: highlight && objectExtruders(colours, highlight),
+                    tops: objectTops[at]?.tops,
+                    keepR: objectTops[at]?.keepR,
+                  };
+                })}
+                selectedId={object?.id}
                 plate={
                   showPlate
                     ? {
@@ -2435,14 +2540,8 @@ export default function App({
                     : undefined
                 }
                 mode={mode}
-                assignments={assignments}
                 optics={optics}
                 transparency={transparency}
-                seeThrough={viewColors}
-                tops={tops}
-                keepR={keepR}
-                hidden={hiddenExtruders}
-                highlight={highlight}
                 resetTick={resetTick}
                 light={{ id: effLight.id, dir: dirOf(effLight) }}
                 rotate={
@@ -2455,9 +2554,11 @@ export default function App({
                       }
                     : undefined
                 }
-                onPickRegion={(e) => {
-                  if (e === null) return setActive(null);
-                  const g = groups.find((x) => x.members.includes(e));
+                onPickRegion={(hit) => {
+                  if (hit === null) return setActive(null);
+                  const of = objects.find((o) => o.id === hit.id) ?? object;
+                  const id = of?.colours[hit.extruder] ?? hit.extruder;
+                  const g = groups.find((x) => x.members.includes(id));
                   if (g) setActive(g.id);
                 }}
               />

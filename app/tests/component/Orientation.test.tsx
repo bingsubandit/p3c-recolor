@@ -40,6 +40,18 @@ class HeldWorker {
 
 afterEach(() => setOrientWorker(null));
 
+/** The hook on a plate of one object. */
+function useOne(
+  base: Parameters<typeof useOrientation>[0][number]['base'],
+  rot: number[],
+  process: ReturnType<typeof printEstimate.processOf>,
+) {
+  const { objects, frames, settled } = useOrientation([
+    { id: 1, base, rot, process, mixKeys: {} },
+  ]);
+  return { model: objects[0].model, frame: frames[0], settled };
+}
+
 const perTriangle = () => [
   orientation.orientModel,
   orientation.orientTransform,
@@ -59,7 +71,7 @@ test('turning sends a job and computes nothing here; the last turn wins and the 
   setOrientWorker(() => new HeldWorker() as unknown as Worker);
   const proc = printEstimate.processOf({}, undefined);
   const { result, rerender } = renderHook(
-    ({ rot }) => useOrientation(base, rot, proc, {}),
+    ({ rot }) => useOne(base, rot, proc),
     { initialProps: { rot: orientation.ROT_IDENT } },
   );
   // the mesh can be drawn at once, as loaded

@@ -19,13 +19,12 @@ export interface TexInfo {
 /**
  * The geometry of an open model. Immutable and shared by reference between every snapshot that has it: nothing
  * writes into a LoadedModel (`orientModel` returns a new object), so a step never copies a mesh.
- * `files` are the bytes the project store keeps (null for a model that is not stored); `tex` and `texInfo` are
- * the textured-model settings the reduction was made with and its result.
+ * `files` are the bytes the project store keeps (null for a model that is not stored); `texInfo` is the result of a
+ * textured model's reduction (its settings are on the object that shows it, lib/scene/scene.ts).
  */
 export interface ModelRef {
   readonly loaded: LoadedModel;
   readonly source: SourceMesh | null;
-  readonly tex: TexParams | null;
   /** the Match colours mode a texture's conversion was made with (it may differ from the document's) */
   readonly texMode?: MatchMode;
   readonly texInfo: TexInfo | null;
@@ -57,26 +56,35 @@ export function modelBytes(ref: ModelRef | null): number {
   return n;
 }
 
-/** Models a timeline holds besides the open one: the one a Clear or Open replaced. */
-export const MODELS_BESIDES_CURRENT = 1;
+/** The distinct sources (by identity) of one state of the plate. */
+const sourcesOf = (doc: ProjectDoc): Set<ModelRef> =>
+  new Set(doc.objects.map((o) => o.source));
+
+const sumBytes = (refs: Iterable<ModelRef>): number => {
+  let n = 0;
+  for (const r of refs) n += modelBytes(r);
+  return n;
+};
 
 /**
- * Distinct models (by identity) the whole timeline holds: the present one and the one every kept step replaced.
- * Rule derived from the app's own peak: a replace already holds two models while the new one is installed, so
- * history may hold the same two at rest. A step older than the second model is dropped with everything before it;
- * `ProjectDoc` steps that keep the same model (palette edits) cost O(palette) and are only capped by count.
+ * Sources held only by history may total at most the bytes of the largest state in the timeline, and be no more
+ * than that state has. Derived from the app's own peak: a replace already holds two plates while the new one is
+ * installed, so history may hold as much at rest. For plates of one object that is one model besides the open one
+ * (also after a Clear: it can be brought back). A step over the bound is dropped with everything before it; steps
+ * that keep the same sources (palette edits, moves) cost O(palette) and are only capped by count.
  */
 export const retainModels: Retain<ProjectDoc> = (past, present) => {
-  const seen = new Set<ModelRef>();
-  if (present.model) seen.add(present.model);
-  // an empty present still takes its slot: Clear then Undo must be able to bring back the cleared model
-  const slot = present.model ? 0 : 1;
+  const held = sourcesOf(present);
+  const besides = new Set<ModelRef>();
+  let bytes = sumBytes(held);
+  let count = held.size;
   for (let i = past.length - 1; i >= 0; i--) {
-    const m = past[i].before.model;
-    if (m && !seen.has(m)) {
-      if (seen.size + slot > MODELS_BESIDES_CURRENT) return past.slice(i + 1);
-      seen.add(m);
-    }
+    const there = sourcesOf(past[i].before);
+    for (const m of there) if (!held.has(m)) besides.add(m);
+    bytes = Math.max(bytes, sumBytes(there));
+    count = Math.max(count, there.size);
+    if (besides.size > count || sumBytes(besides) > bytes)
+      return past.slice(i + 1);
   }
   return past;
 };
@@ -86,10 +94,7 @@ export function retainedModelBytes(
   past: readonly PastStep<ProjectDoc>[],
   present: ProjectDoc,
 ): number {
-  const seen = new Set<ModelRef>();
-  if (present.model) seen.add(present.model);
-  for (const s of past) if (s.before.model) seen.add(s.before.model);
-  let n = 0;
-  for (const m of seen) n += modelBytes(m);
-  return n;
+  const seen = sourcesOf(present);
+  for (const s of past) for (const m of sourcesOf(s.before)) seen.add(m);
+  return sumBytes(seen);
 }
