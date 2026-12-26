@@ -663,20 +663,7 @@ export function CardMarker({
           onFile={(f) => void onFile(f)}
         />
       )}
-      {photo && (
-        <div className="canvas-wrap">
-          <canvas
-            ref={cvs}
-            aria-label={canvasLabel}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
-            onPointerLeave={() => !drag.current && setLoupeAt(null)}
-          />
-        </div>
-      )}
-      {/* below the photo, so a message that comes or goes never moves it */}
+      {/* above the photo, where it is seen without scrolling; its height is reserved, so a status that changes does not move the photo */}
       <div className="card-status">
         {photo && (
           <PhotoIssues
@@ -712,10 +699,10 @@ export function CardMarker({
                 corners to the card edges…
               </p>
             )}
-            {!refusal && phase === 'found' && (
+            {!refusal && !refining && phase === 'found' && (
               <p className="note found" data-testid="card-found" role="status">
                 <Icon name="circle-check" />
-                Card found. Check that number 1 is on the first patch.
+                Card found. Check 1 is on the first patch.
               </p>
             )}
             {!refusal && side === 'unknown' && (
@@ -740,6 +727,19 @@ export function CardMarker({
           </>
         )}
       </div>
+      {photo && (
+        <div className="canvas-wrap">
+          <canvas
+            ref={cvs}
+            aria-label={canvasLabel}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={() => !drag.current && setLoupeAt(null)}
+          />
+        </div>
+      )}
       {photo && (
         <>
           {loupeAt && (

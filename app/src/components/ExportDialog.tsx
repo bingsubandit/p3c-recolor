@@ -246,8 +246,8 @@ export function ExportDialog({
   /** the model's name */
   name: string;
   fileName: string;
-  /** the exporter: resolves with the file or rejects with the reason it refuses */
-  build: () => Promise<Uint8Array>;
+  /** the exporter: resolves with the file or rejects with the reason it refuses; `signal` aborts when the dialog closes */
+  build: (signal: AbortSignal) => Promise<Uint8Array>;
   /** hands the file to the browser; resolves with a note to show, rejects when the user declines */
   save: (bytes: Uint8Array) => Promise<{ note?: string } | void>;
   onClose: () => void;
@@ -263,7 +263,8 @@ export function ExportDialog({
 
   useEffect(() => {
     const id = ++run.current;
-    build().then(
+    const closed = new AbortController();
+    build(closed.signal).then(
       (bytes) => id === run.current && setBuilt({ status: 'ready', bytes }),
       (e: unknown) =>
         id === run.current &&
@@ -273,6 +274,10 @@ export function ExportDialog({
         }),
     );
     // the file is built once per opening
+    return () => {
+      run.current++;
+      closed.abort();
+    };
   }, []);
   const stage = saved ? 'done' : 'page';
   const view = settingsOpen ? 'settings' : stage;

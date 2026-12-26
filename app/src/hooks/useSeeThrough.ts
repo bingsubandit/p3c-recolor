@@ -42,16 +42,28 @@ export interface SeeThroughInput {
   seeFn: SeeThroughSlotFn;
 }
 
-/** 'auto' thickness of a colour: measured on the first object that has it. */
-function plateThickness(
+/**
+ * The thicknesses a see-through group shows with, each with the colour ids it holds for: 'auto' is measured object by
+ * object (a see-through colour id belongs to one object, `ownSeeThrough`).
+ */
+function thicknesses(
   objects: SeeThroughInput['objects'],
   ids: readonly number[],
-): number | undefined {
-  for (const o of objects) {
+  set: number | 'auto' | undefined,
+): { ids: readonly number[]; mm: number }[] {
+  if (typeof set === 'number') return [{ ids, mm: set }];
+  const found = objects.flatMap((o) => {
     const members = localIds(o.colours, ids);
-    if (members.length) return autoThickness(o.model, members)?.mm;
-  }
-  return undefined;
+    return members.length
+      ? [
+          {
+            ids: members.map((e) => o.colours[e]),
+            mm: autoThickness(o.model, members)?.mm ?? FALLBACK_THICKNESS_MM,
+          },
+        ]
+      : [];
+  });
+  return found.length ? found : [{ ids, mm: FALLBACK_THICKNESS_MM }];
 }
 
 /**
@@ -80,7 +92,8 @@ export function useSeeThrough(i: SeeThroughInput): {
   const data = useMemo(() => {
     const out = new Map<number, NonNullable<Row['seeThrough']>>();
     const pending: (() => void)[] = [];
-    if (!objects.length || stale) return { out, pending };
+    const lins: Record<number, RGB> = {};
+    if (!objects.length || stale) return { out, pending, lins };
     // the slot's filament in the active light model is the material of the part. The model is the calibration or the
     // set's published estimate (the mix path's model); while the estimate runs there is none and the group's tint
     // prior shows, as the provisional preview. Never the synchronous composeModel fallback.
@@ -98,9 +111,6 @@ export function useSeeThrough(i: SeeThroughInput): {
         continue;
       }
       const auto = typeof t.thicknessMm !== 'number';
-      const mm = auto
-        ? (plateThickness(objects, g.members) ?? FALLBACK_THICKNESS_MM)
-        : (t.thicknessMm as number);
       const fil = fset.filaments.find((f) => f.slot === slot);
       const recipe = seeFn(t);
       const mixed =
@@ -108,20 +118,30 @@ export function useSeeThrough(i: SeeThroughInput): {
           ? recipe
           : undefined;
       const mix = mixed && { recipe: mixed, filaments: fset.filaments };
-      const c = cachedSeeThroughColor(t, mm, fil, lightModel, mix);
-      if (!c)
-        pending.push(() => void seeThroughColor(t, mm, fil, lightModel, mix));
-      out.set(g.id, {
-        candidates,
-        slot,
-        mixes: seeThroughMixOptions(slot, fset.filaments),
-        mix: mixed && t.mix,
-        thicknessMm: mm,
-        auto,
-        ...(c && shownSeeThrough(c, t.background)),
-      });
+      thicknesses(objects, g.members, t.thicknessMm).forEach(
+        ({ ids, mm }, k) => {
+          const c = cachedSeeThroughColor(t, mm, fil, lightModel, mix);
+          if (!c)
+            pending.push(
+              () => void seeThroughColor(t, mm, fil, lightModel, mix),
+            );
+          const shown = c && shownSeeThrough(c, t.background);
+          if (shown) for (const id of ids) lins[id] = shown.lin;
+          // the row shows the first object's
+          if (k === 0)
+            out.set(g.id, {
+              candidates,
+              slot,
+              mixes: seeThroughMixOptions(slot, fset.filaments),
+              mix: mixed && t.mix,
+              thicknessMm: mm,
+              auto,
+              ...shown,
+            });
+        },
+      );
     }
-    return { out, pending };
+    return { out, pending, lins };
     // `tick` is read by nothing: it only asks for the colours that were computed since to be read again
   }, [
     objects,
@@ -143,14 +163,10 @@ export function useSeeThrough(i: SeeThroughInput): {
     return () => clearTimeout(h);
   }, [data]);
   const seeInfo = data.out;
-  const seeColors = useMemo(() => {
-    const out: Record<number, RGB> = {};
-    for (const g of groups) {
-      const lin = seeInfo.get(g.id)?.lin;
-      if (lin) for (const e of g.members) out[e] = lin;
-    }
-    return Object.keys(out).length ? out : undefined;
-  }, [groups, seeInfo]);
+  const seeColors = useMemo(
+    () => (Object.keys(data.lins).length ? data.lins : undefined),
+    [data],
+  );
   const seeExtruders = useMemo(
     () =>
       groups

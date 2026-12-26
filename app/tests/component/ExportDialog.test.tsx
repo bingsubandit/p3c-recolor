@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  render,
+  screen,
+  waitFor,
+  within,
+  cleanup,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -237,6 +243,19 @@ describe('Export page', () => {
     expect(props.save).not.toHaveBeenCalled();
     done(FILE);
     expect(await download()).toBeEnabled();
+  });
+
+  it('closing the dialog while the file is built cancels the build', () => {
+    let signal: AbortSignal | undefined;
+    setup({
+      build: vi.fn((s: AbortSignal) => {
+        signal = s;
+        return new Promise<Uint8Array>(() => {});
+      }),
+    });
+    expect(signal?.aborted).toBe(false);
+    cleanup();
+    expect(signal?.aborted).toBe(true);
   });
 
   it('Download saves the file that was built, then shows how to open it and the note; Done closes', async () => {

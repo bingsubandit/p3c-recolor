@@ -11,6 +11,8 @@ import {
   type RGB,
 } from './color';
 import { displayWhiteLevel } from './whiteLevel';
+import { recipeKey } from './recipeKey';
+export { recipeKey };
 import type { ColorAssignment, Recipe } from './types';
 import type { PredictRecord } from './lightmodel/predictApi';
 import type { Recipe as BakedRecipe } from './lightmodel/model';
@@ -213,8 +215,6 @@ function feasible(e: Entry): boolean {
 }
 
 /** Stable identity of a recipe: physical slots and ratios. */
-export const recipeKey = (r: Recipe): string =>
-  r.slots.join('+') + '@' + r.ratios.map((x) => x.toFixed(4)).join('/');
 
 /** The recipe a `recipeKey` string names (ratios to the four decimals of the key), or undefined for a malformed key. */
 export const parseRecipeKey = (key: string): Recipe | undefined => {

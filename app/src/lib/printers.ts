@@ -4,6 +4,12 @@
 // their own printer/preset in Bambu Studio and we reuse its settings and identity files.
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
+import {
+  MAX_PHYSICAL_SLOTS,
+  MAX_STUDIO_MIXED,
+  MAX_STUDIO_TOTAL,
+  firstValue,
+} from './printerLimits';
 import { PRINTER_CATALOGUE } from './printers/catalogue';
 import { bedOf, type BedParams } from './printers/bed';
 import { modelTemplateFile } from './printers/templates';
@@ -88,10 +94,7 @@ export const P3C_PROFILE: PrinterProfile = {
   builtin: true,
 };
 
-/** Studio's limits at the pinned tag (Model.hpp 718-721): 32 physical and 64 mixed filaments in one project. */
-export const MAX_PHYSICAL_SLOTS = 32;
-export const MAX_STUDIO_MIXED = 64;
-export const MAX_STUDIO_TOTAL = 96;
+export { MAX_PHYSICAL_SLOTS, MAX_STUDIO_MIXED, MAX_STUDIO_TOTAL, firstValue };
 
 /** Printer ids of the removed head-count setting; saved data naming one means the P3C. */
 export const isRetiredPrinterId = (id: unknown): boolean =>
@@ -133,10 +136,6 @@ export function modelTemplate(modelId?: string): ProjectTemplate {
 /** An uploaded template keeps its own; else the active catalogue model's; else the P3C's. */
 export const templateOf = (p: PrinterProfile): ProjectTemplate =>
   p.template ?? modelTemplate(p.modelId);
-
-/** Bambu stores most project settings as one-element lists: the value itself, or the first element of a list. */
-export const firstValue = (v: unknown): unknown =>
-  Array.isArray(v) ? v[0] : v;
 
 /** What the print process of a printer's template says about the layers, read once. */
 export interface ProcessSettings {

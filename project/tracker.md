@@ -62,13 +62,14 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.13 | Several built-in example models with picture tiles           | done  |
 | U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
 | U.15 | Calibration as steps (Back, Next), no legend download        | done  |
+| U.16 | Getting started page under Help                              | done  |
 | U.17 | One calibration store per filament                           | open  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
 1. Checker and tower sizes. Done.
 2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
-3. (L) Export and estimate for several objects and plates, hidden; one tower entry per plate (`wipe_tower_x/y`); checker error when entries are missing. Stable before 5.1, or after 5.2.
+3. (L) Export and estimate for several objects and plates, hidden. Done: position, one mix plan (at most 64 mixes), one tower entry per plate, checker error, export built in a worker (also U.10: longest gap opening the export of 500k triangles 3.5 s before, about 0.1 s or less after). Sliced on the command line. The estimate of several objects is each object's own estimate joined; against the slices it is -13 % to +11 % in time and -7 % to +22 % in grams, not tuned. Desktop Studio is step 5.
 4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone.
 5. (S) Maia opens a joined two-plate file in Bambu Studio; blind test of the estimate.
 

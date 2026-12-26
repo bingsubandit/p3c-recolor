@@ -131,12 +131,12 @@ function SwatchPhotos({
     );
     if (ok.includes(false)) {
       setMsg(
-        'You changed filaments after this swatch was made, so nothing was saved. Open the swatch again.',
+        'Filaments changed since this swatch; nothing saved. Open it again.',
       );
       return;
     }
     setMsg(
-      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; your palette is updated.`,
+      `${swatchRows.length} colour${swatchRows.length === 1 ? '' : 's'} recorded; palette updated.`,
     );
     setApplied(true);
     onApplied?.();
@@ -237,7 +237,7 @@ function SwatchPhotos({
         ))}
         {blocked && (
           <div className="note bad" role="alert">
-            <p>The photo has a problem. Take it again if you can.</p>
+            <p>Photo problem: retake if you can.</p>
             <Checkbox
               checked={photoOk}
               onChange={(e) => setOverride(e.target.checked)}
@@ -294,9 +294,8 @@ function SwatchPhotos({
         {doubt && (
           <div className="note bad" role="alert" data-testid="swatch-doubt">
             <p>
-              <StatusSymbol kind="warn" /> These colours do not follow this
-              swatch. Check that it is the one you printed and that number 1 is
-              on the first patch.
+              <StatusSymbol kind="warn" /> Colours do not match this swatch.
+              Right swatch, 1 on the first patch?
             </p>
             <Checkbox
               checked={vouched === readings}
@@ -545,7 +544,7 @@ export function SwatchCalibration({
               setChosen(undefined);
             }}
           >
-            My card has only one patch (an older download)
+            Older card with only one patch
           </Checkbox>
         )}
       </div>
@@ -554,16 +553,15 @@ export function SwatchCalibration({
       )}
       {step > 0 && shown && changed.length > 0 && (
         <p className="note bad" role="alert" data-testid="swatch-other-set">
-          Printed with other filaments than your slots hold now (slot
+          Printed with other filaments (slot
           {changed.length === 1 ? '' : 's'}{' '}
-          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Set up
-          those filaments, or pick another swatch.
+          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Load
+          those, or pick another swatch.
         </p>
       )}
       {step > 0 && shown && !changed.length && !readable && (
         <p className="note bad" role="alert">
-          Your printer and filament settings cannot make every mix on this
-          swatch, so it cannot be read now.
+          Current settings cannot make every mix on this swatch.
         </p>
       )}
       {photos && (

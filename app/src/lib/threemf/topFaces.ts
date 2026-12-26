@@ -66,27 +66,47 @@ export type BandSlots = { top: Set<number>; mid: Set<number> };
  * unpainted ones). `plan` is asked for the maps once, with the slots that are on such faces, so that no slot is made for
  * a mix no face takes. `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
  */
+export type BandMaps = {
+  top: ReadonlyMap<number, number>;
+  mid: ReadonlyMap<number, number>;
+};
+
 export async function paintTopFaces(
   zip: JSZip,
-  plan: (used: BandSlots) => {
-    top: ReadonlyMap<number, number>;
-    mid: ReadonlyMap<number, number>;
-  },
+  plan: (used: BandSlots) => BandMaps,
   proc: TopProcess,
   withCapCounts = false,
 ): Promise<TopFaceReport> {
-  const report: TopFaceReport = {
-    repainted: 0,
-    mid: 0,
-    candidates: 0,
-    thin: 0,
-    shared: 0,
-    capCounts: [],
-  };
+  const t = await prepareTopFaces(zip, proc, withCapCounts);
+  return t ? t.apply(plan(t.used)) : noTopFaces();
+}
+
+export const noTopFaces = (): TopFaceReport => ({
+  repainted: 0,
+  mid: 0,
+  candidates: 0,
+  thin: 0,
+  shared: 0,
+  capCounts: [],
+});
+
+/**
+ * `paintTopFaces` in two steps, for a file of several sources that share one plan: the slots on the faces of each
+ * band first, then the repaint with the maps made from all of them. Undefined: the package has no root model.
+ */
+export async function prepareTopFaces(
+  zip: JSZip,
+  proc: TopProcess,
+  withCapCounts = false,
+): Promise<
+  | { used: BandSlots; apply: (maps: BandMaps) => Promise<TopFaceReport> }
+  | undefined
+> {
+  const report = noTopFaces();
   const text = async (name: string) => zip.file(name)?.async('string');
   const rootPath = '3D/3dmodel.model';
   const rootText = await text(rootPath);
-  if (!rootText) return report;
+  if (!rootText) return undefined;
   const parsed = new Map([[rootPath, parseModelXml(rootText)]]);
   const fileText = new Map([[rootPath, rootText]]);
   const getFile = async (path: string) => {
@@ -210,74 +230,75 @@ export async function paintTopFaces(
       });
     }
   }
-  const slotOf = plan(used);
-
-  const edits = new Map<string, Map<string, Map<number, string>>>();
-  for (let pi = 0; pi < placed.length; pi++) {
-    const p = placed[pi];
-    const g = groups.get(p.file + '#' + p.objectId)!;
-    if (g[0] !== p) continue; // identical repeats share the edit of the first
-    const nt = p.mesh.tris.length / 3;
-    const ok = g.every((q) => same(p, q));
-    const tri = new Map<number, string>();
-    for (let t = 0; t < nt; t++) {
-      const dec = decision[offs[pi] + t];
-      if (dec === 0) continue;
-      report.candidates += g.length;
-      if (!ok) {
-        report.shared += g.length;
-        continue;
+  const apply = async (slotOf: BandMaps): Promise<TopFaceReport> => {
+    const edits = new Map<string, Map<string, Map<number, string>>>();
+    for (let pi = 0; pi < placed.length; pi++) {
+      const p = placed[pi];
+      const g = groups.get(p.file + '#' + p.objectId)!;
+      if (g[0] !== p) continue; // identical repeats share the edit of the first
+      const nt = p.mesh.tris.length / 3;
+      const ok = g.every((q) => same(p, q));
+      const tri = new Map<number, string>();
+      for (let t = 0; t < nt; t++) {
+        const dec = decision[offs[pi] + t];
+        if (dec === 0) continue;
+        report.candidates += g.length;
+        if (!ok) {
+          report.shared += g.length;
+          continue;
+        }
+        if (dec === TOP_THIN) {
+          report.thin += g.length;
+          continue;
+        }
+        const ps = p.mesh.paint[t];
+        const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
+        const of = dec === TOP_MID ? slotOf.mid : slotOf.top;
+        const next = mapPaintStates(tree, (s) => {
+          const slot = s === 0 ? p.ext : s;
+          return of.get(slot) ?? s;
+        });
+        const enc = encodePaint(next, 'bambu');
+        if (enc === (ps ?? '')) continue;
+        tri.set(t, enc);
+        report.repainted += g.length;
+        if (dec === TOP_MID) report.mid += g.length;
+        if (!withCapCounts) continue;
+        const o = (offs[pi] + t) * 9;
+        capXY.push(
+          (soup[o] + soup[o + 3] + soup[o + 6]) / 3,
+          (soup[o + 1] + soup[o + 4] + soup[o + 7]) / 3,
+        );
+        capZ.push((soup[o + 2] + soup[o + 5] + soup[o + 8]) / 3);
       }
-      if (dec === TOP_THIN) {
-        report.thin += g.length;
-        continue;
+      if (tri.size) {
+        let byObj = edits.get(p.file);
+        if (!byObj) edits.set(p.file, (byObj = new Map()));
+        byObj.set(p.objectId, tri);
       }
-      const ps = p.mesh.paint[t];
-      const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
-      const of = dec === TOP_MID ? slotOf.mid : slotOf.top;
-      const next = mapPaintStates(tree, (s) => {
-        const slot = s === 0 ? p.ext : s;
-        return of.get(slot) ?? s;
-      });
-      const enc = encodePaint(next, 'bambu');
-      if (enc === (ps ?? '')) continue;
-      tri.set(t, enc);
-      report.repainted += g.length;
-      if (dec === TOP_MID) report.mid += g.length;
-      if (!withCapCounts) continue;
-      const o = (offs[pi] + t) * 9;
-      capXY.push(
-        (soup[o] + soup[o + 3] + soup[o + 6]) / 3,
-        (soup[o + 1] + soup[o + 4] + soup[o + 7]) / 3,
-      );
-      capZ.push((soup[o + 2] + soup[o + 5] + soup[o + 8]) / 3);
     }
-    if (tri.size) {
-      let byObj = edits.get(p.file);
-      if (!byObj) edits.set(p.file, (byObj = new Map()));
-      byObj.set(p.objectId, tri);
+
+    // cap depth of the repainted faces (information only), one pass per top layer
+    const byLayer = new Map<number, number[]>();
+    capZ.forEach((z, i) => {
+      const l = topLayerOf(z, proc.layerHeight, proc.firstLayerHeight);
+      const a = byLayer.get(l);
+      if (a) a.push(i);
+      else byLayer.set(l, [i]);
+    });
+    const nCap = Math.max(1, Math.round(proc.topColourLayers));
+    if (withCapCounts) report.capCounts = new Array<number>(nCap + 1).fill(0);
+    for (const idx of byLayer.values()) {
+      const xy = idx.flatMap((i) => [capXY[i * 2], capXY[i * 2 + 1]]);
+      const k = capDepthAt(soup, xy, capZ[idx[0]], proc);
+      for (const v of k) report.capCounts[v]++;
     }
-  }
 
-  // cap depth of the repainted faces (information only), one pass per top layer
-  const byLayer = new Map<number, number[]>();
-  capZ.forEach((z, i) => {
-    const l = topLayerOf(z, proc.layerHeight, proc.firstLayerHeight);
-    const a = byLayer.get(l);
-    if (a) a.push(i);
-    else byLayer.set(l, [i]);
-  });
-  const nCap = Math.max(1, Math.round(proc.topColourLayers));
-  if (withCapCounts) report.capCounts = new Array<number>(nCap + 1).fill(0);
-  for (const idx of byLayer.values()) {
-    const xy = idx.flatMap((i) => [capXY[i * 2], capXY[i * 2 + 1]]);
-    const k = capDepthAt(soup, xy, capZ[idx[0]], proc);
-    for (const v of k) report.capCounts[v]++;
-  }
-
-  for (const [file, byObj] of edits)
-    zip.file(file, rewriteTriangles(fileText.get(file)!, byObj));
-  return report;
+    for (const [file, byObj] of edits)
+      zip.file(file, rewriteTriangles(fileText.get(file)!, byObj));
+    return report;
+  };
+  return { used, apply };
 }
 
 function detOf(m: number[]): number {

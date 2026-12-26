@@ -38,8 +38,10 @@ test('export flow: summary with estimates, settings and the estimate check, down
     await page.screenshot({ path: join(SHOTS, 'summary-with-estimates.png') });
   await page.keyboard.press('Escape');
 
-  // one page: the spools by number, what to keep, the facts
+  // one page: the spools by number, what to keep, the facts. The file is built in a worker
+  const built = page.waitForEvent('worker');
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await built;
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(dlg.getByTestId('export-facts')).toContainText('h');
   await expect(

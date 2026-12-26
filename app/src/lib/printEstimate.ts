@@ -3,7 +3,7 @@
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
 import { TOP_MID, TOP_PAINT } from './topFaceRule';
-import { recipeKey } from './optimizer';
+import { recipeKey } from './recipeKey';
 import type { Recipe } from './types';
 
 /** Process and machine settings the estimate reads, from the printer template's project settings. */
@@ -544,24 +544,27 @@ export function estimatePrint(inp: EstimateInput): PrintEstimate {
   );
 }
 
-/**
- * The estimate from a sliced model: slicing is the slow part and does not depend on the mixes, so a caller that
- * changes recipes slices once (`sliceGeometry`) and calls this for every change.
- */
-export function estimateFromGeometry(
-  g: LayerGeometry,
-  inp: Pick<
-    EstimateInput,
-    | 'recipes'
-    | 'topRecipes'
-    | 'midRecipes'
-    | 'groupKinds'
-    | 'process'
-    | 'constants'
-  >,
-): PrintEstimate {
+/** What an estimate reads of one object besides its geometry. */
+export type ObjectInput = Pick<
+  EstimateInput,
+  'recipes' | 'topRecipes' | 'midRecipes' | 'groupKinds' | 'process'
+>;
+
+/** One object layer by layer: what adds up over the objects of a plate. */
+export interface ObjectLayers {
+  layers: number;
+  filaments: LayerFilaments[];
+  /** extrusion time at nominal rates of each layer, s */
+  seconds: Float64Array;
+  /** sub-layer passes of each layer */
+  passes: Float64Array;
+  /** volume by the mix it prints in, mm3 */
+  portions: [Recipe, number][];
+  volumes: { wall: number; solid: number; infill: number };
+}
+
+export function objectLayers(g: LayerGeometry, inp: ObjectInput): ObjectLayers {
   const p = inp.process;
-  const c = inp.constants ?? FIT;
   const n = g.layers;
   // a top or middle mix equal to the wall recipe repaints nothing
   const repainted = (of: Record<number, Recipe> = {}) =>
@@ -574,7 +577,7 @@ export function estimateFromGeometry(
   const tops = repainted(inp.topRecipes);
   const mids = repainted(inp.midRecipes);
   const banded = byBand(tops, mids);
-  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers, tops, mids));
+  const slots = layerSlots(g, inp.recipes, p.subLayers, tops, mids);
   const shown = shownIn(g, banded);
   const sOut = lineSpacing(p.outerWidth, p.layerHeight);
   const sIn = lineSpacing(p.innerWidth, p.layerHeight);
@@ -583,13 +586,9 @@ export function estimateFromGeometry(
   const vol = new Map<number, number>(); // mm3 per source extruder
   let vWall = 0,
     vSolid = 0,
-    vInfill = 0,
-    tExtrude = 0,
-    tLayerSum = 0;
+    vInfill = 0;
   const layerSeconds = new Float64Array(n);
   const layerPasses = new Float64Array(n);
-  const minLayer = p.minLayerTime;
-  let passTotal = 0;
   for (let l = 0; l < n; l++) {
     const h = g.h[l];
     const A = g.area[l];
@@ -717,14 +716,7 @@ export function estimateFromGeometry(
       const r = k >= TOP_KEY ? banded[k] : inp.recipes[k];
       if (pres[l] && r) layerPasses[l] += first ? 1 : r.slots.length;
     }
-    tExtrude += t;
-    tLayerSum += Math.max(c.extrudeScale * t, minLayer);
-    passTotal += layerPasses[l];
   }
-  // grams per physical slot
-  const grams = new Map<number, number>();
-  const dens = (slot: number) => p.density[slot - 1] ?? p.density[0] ?? 1.24;
-  const flowOf = (slot: number) => p.flowRatio[slot - 1] ?? p.flowRatio[0] ?? 1;
   const portions: [Recipe, number][] = [];
   for (const [e, v] of vol) {
     const r = inp.recipes[e];
@@ -738,7 +730,98 @@ export function estimateFromGeometry(
     }
     portions.push([r, rest]);
   }
-  for (const [r, v] of portions) {
+  return {
+    layers: n,
+    filaments: slots,
+    seconds: layerSeconds,
+    passes: layerPasses,
+    portions,
+    volumes: { wall: vWall, solid: vSolid, infill: vInfill },
+  };
+}
+
+/** The filaments of one layer of a plate: the union over its objects, with the order every mixed colour asks for. */
+function joinFilaments(parts: readonly LayerFilaments[]): LayerFilaments {
+  if (parts.length === 1) return parts[0];
+  const slots = [...new Set(parts.flatMap((f) => f.slots))].sort(
+    (a, b) => a - b,
+  );
+  const free = (key: 'first' | 'last') =>
+    slots.filter((x) =>
+      parts.every((f) => !f.slots.includes(x) || f[key].includes(x)),
+    );
+  return { slots, first: free('first'), last: free('last') };
+}
+
+/**
+ * The estimate of a print over plates, as designed (project/research/multi-object.md, "Estimate"): per plate and layer
+ * the objects' seconds add, the minimum layer time applies once, and filament changes are counted from the union of
+ * their filaments; each plate is a print of its own with its own start and tower. `layers`, `layerSeconds`,
+ * `layerPasses` and `switches.perLayer` run through the plates one after the other.
+ */
+export function estimatePlates(
+  plates: readonly (readonly ObjectLayers[])[],
+  p: Process,
+  c: EstimateConstants = FIT,
+): PrintEstimate {
+  const counts = plates.map((on) =>
+    on.reduce((n, o) => Math.max(n, o.layers), 0),
+  );
+  const layers = counts.reduce((a, b) => a + b, 0);
+  const layerSeconds = new Float64Array(layers);
+  const layerPasses = new Float64Array(layers);
+  const perLayer = new Uint16Array(layers);
+  const into = new Map<number, number>();
+  let total = 0,
+    max = 0,
+    seconds = 0,
+    tExtrude = 0,
+    from = 0;
+  plates.forEach((on, k) => {
+    const n = counts[k];
+    const filaments: LayerFilaments[] = [];
+    let tLayerSum = 0,
+      passTotal = 0;
+    for (let l = 0; l < n; l++) {
+      const here = on.filter((o) => l < o.layers);
+      let t = 0,
+        passes = 0;
+      for (const o of here) {
+        t += o.seconds[l];
+        passes += o.passes[l];
+      }
+      filaments.push(joinFilaments(here.map((o) => o.filaments[l])));
+      layerSeconds[from + l] = t;
+      layerPasses[from + l] = passes;
+      tExtrude += t;
+      tLayerSum += Math.max(c.extrudeScale * t, p.minLayerTime);
+      passTotal += passes;
+    }
+    const sw = switchesOf(filaments);
+    perLayer.set(sw.perLayer, from);
+    for (const [slot, v] of sw.into) into.set(slot, (into.get(slot) ?? 0) + v);
+    total += sw.total;
+    max = Math.max(max, sw.max);
+    seconds +=
+      c.prepareSeconds +
+      tLayerSum +
+      sw.total * c.changeSeconds +
+      passTotal * c.passSeconds;
+    from += n;
+  });
+  const sw: LayerSwitches = {
+    perLayer,
+    total,
+    mean: layers ? total / layers : 0,
+    max,
+    into,
+  };
+  // grams per physical slot
+  const grams = new Map<number, number>();
+  const dens = (slot: number) => p.density[slot - 1] ?? p.density[0] ?? 1.24;
+  const flowOf = (slot: number) => p.flowRatio[slot - 1] ?? p.flowRatio[0] ?? 1;
+  const objects = plates.flat();
+  for (const [r, v] of objects.flatMap((o) => o.portions)) {
     r.slots.forEach((slot, i) => {
       grams.set(
         slot,
@@ -758,8 +841,10 @@ export function estimateFromGeometry(
     });
   const modelGrams = filaments.reduce((a, f) => a + f.modelGrams, 0);
   const wasteGrams = filaments.reduce((a, f) => a + f.wasteGrams, 0);
+  const volume = (k: 'wall' | 'solid' | 'infill') =>
+    objects.reduce((a, o) => a + o.volumes[k], 0);
   return {
-    layers: n,
+    layers,
     switches: sw,
     filaments,
     modelGrams,
@@ -768,13 +853,24 @@ export function estimateFromGeometry(
     extrudeSeconds: tExtrude,
     layerSeconds,
     layerPasses,
-    seconds:
-      c.prepareSeconds +
-      tLayerSum +
-      sw.total * c.changeSeconds +
-      passTotal * c.passSeconds,
-    volumes: { wall: vWall, solid: vSolid, infill: vInfill },
+    seconds,
+    volumes: {
+      wall: volume('wall'),
+      solid: volume('solid'),
+      infill: volume('infill'),
+    },
   };
+}
+
+/**
+ * The estimate from a sliced model: slicing is the slow part and does not depend on the mixes, so a caller that
+ * changes recipes slices once (`sliceGeometry`) and calls this for every change.
+ */
+export function estimateFromGeometry(
+  g: LayerGeometry,
+  inp: ObjectInput & Pick<EstimateInput, 'constants'>,
+): PrintEstimate {
+  return estimatePlates([[objectLayers(g, inp)]], inp.process, inp.constants);
 }
 
 /**

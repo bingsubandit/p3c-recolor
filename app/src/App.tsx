@@ -53,7 +53,7 @@ import { TextField } from './ui/Field';
 import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
-import { fetchExample, type ExampleModel } from './lib/examples';
+import { EXAMPLES, fetchExample, type ExampleModel } from './lib/examples';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
@@ -68,6 +68,7 @@ import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
+import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
 import { LIGHT_PRESETS } from './lib/viewerLighting';
@@ -85,6 +86,7 @@ import {
   localAssignments,
   localIds,
   localRecord,
+  ownSeeThrough,
   placedObject,
   sceneAreas,
   sceneColours,
@@ -121,7 +123,8 @@ import {
   midRecipesNeeded,
   topRecipesReady,
 } from './lib/topRecipe';
-import { topRecipesOf } from './lib/threemf/export';
+import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
+import { boxOf, placeObjects, plateSettings } from './lib/scene/position';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -138,6 +141,7 @@ import {
   printerComparable,
   printerKey,
   processSettings,
+  templateOf,
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
@@ -173,12 +177,12 @@ import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import { resolveSeeThrough } from './lib/seeThrough';
+import { exportInWorker } from './lib/threemf/exportRun';
 import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
 import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
-  exportP3C,
   extOf,
   isSupportedName,
   isTexturedName,
@@ -399,6 +403,7 @@ export default function App({
   // flat tops of the preview: the layer model of the recipe printed there (the export is not affected)
   useEffect(() => installFlatTop(), []);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
   useExclusive(showPrinter, () => setShowPrinter(false));
@@ -1782,7 +1787,7 @@ export default function App({
     [showChecklist, fset, printer, printProcess.settings, rowList, trust],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
-  const buildExport = async () => {
+  const buildExport = async (signal: AbortSignal) => {
     // the same top recipes as the preview, also when asked for before they were computed
     const release = hurryBackground();
     try {
@@ -1793,13 +1798,21 @@ export default function App({
     } finally {
       release();
     }
-    // a plate of one object; several are step 3 of project/research/multi-object.md
-    const { colours } = object!;
-    return exportP3C(model!, objectAssignments(colours, assignments), {
-      seeThroughExtruders: objectExtruders(colours, seeExtruders),
-      topRecipe: true,
-      onTopReport: (r) => console.info('top recipe export', r),
-    });
+    signal.throwIfAborted();
+    return exportScene(
+      objects.map((o, i) => ({
+        model: oriented[i].model!,
+        colours: o.colours,
+        name: o.name,
+      })),
+      assignments,
+      {
+        seeThroughExtruders: seeExtruders,
+        topRecipe: true,
+        onTopReport: (r) => console.info('top recipe export', r),
+      },
+      (job) => exportInWorker(job, signal),
+    );
   };
   const saveExport = async (bytes: Uint8Array) => {
     const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');
@@ -1830,7 +1843,11 @@ export default function App({
     const printsIn = (x: Transparency) => JSON.stringify(seeFn(x) ?? null);
     if (g && (!t || !was || printsIn(t) !== printsIn(pal.transparency![id])))
       for (const e of g.members) delete recipes[e];
-    edit('Change see-through', { ...r.state, recipes }, { solve: 'missing' });
+    const own = ownSeeThrough(history.state.objects, { ...r.state, recipes });
+    edit('Change see-through', own.pal, {
+      solve: 'missing',
+      extra: { objects: [...own.objects] },
+    });
   };
   // colours whose mix uses a filament that is not calibrated: less certain
   const uncalUsed = useMemo(
@@ -1872,14 +1889,15 @@ export default function App({
   }, [pal.recipes, stale, tableEpoch, calActive, topMasks, seeExtruders]);
   const objectTops = useMemo(
     () =>
-      objects.map((o, i) =>
-        topRecipesOf(
-          o.source.loaded,
-          objectAssignments(o.colours, assignments),
-          objectExtruders(o.colours, seeExtruders),
-          printer,
-          topMasks[i],
-        ),
+      sceneTopRecipesOf(
+        objects.map((o, i) => ({
+          model: o.source.loaded,
+          colours: o.colours,
+          topMask: topMasks[i],
+        })),
+        assignments,
+        seeExtruders,
+        printer,
       ),
     [
       shapes,
@@ -1891,15 +1909,42 @@ export default function App({
       topMasks,
     ],
   );
-  // the estimate of a plate of one object; several are step 3 of project/research/multi-object.md
+  // the plate of every object: one object stays where it is, several are placed (lib/scene/position.ts)
+  const orientedModels = useShallow(oriented.map((o) => o.model));
+  const boxes = useMemo(
+    () =>
+      objects.length < 2
+        ? []
+        : oriented.map((o) => o.model && boxOf(o.model.positions)),
+    [objects.length, orientedModels],
+  );
+  const plates = useMemo(() => {
+    const known = boxes.flatMap((b) => (b ? [b] : []));
+    return known.length === boxes.length
+      ? placeObjects(known, plateSettings(templateOf(printer).settings)).map(
+          (p) => p.plate,
+        )
+      : [];
+  }, [boxes, printer]);
+  const geometries = useShallow(
+    oriented.map((o) => o.result?.geometry ?? null),
+  );
+  const estimated = useMemo(
+    () =>
+      objects.map((o, i) => ({
+        geometry: geometries[i] ?? null,
+        plate: plates[i] ?? 0,
+        groupKinds: o.source.loaded.groupKinds,
+        recipes: objectRecipes(o.colours, pal.recipes),
+        topRecipes: objectTops[i]?.tops ?? NO_TOPS,
+        midRecipes: objectTops[i]?.mids ?? NO_TOPS,
+      })),
+    [shapes, geometries, plates, pal.recipes, objectTops],
+  );
   const { estimate, rows: useRows } = usePrintEstimate({
-    geometry: oriented[0]?.result?.geometry ?? null,
-    groupKinds: model?.groupKinds,
+    objects: estimated,
     process: proc,
     stale,
-    recipes: object ? objectRecipes(object.colours, pal.recipes) : pal.recipes,
-    topRecipes: objectTops[0]?.tops ?? NO_TOPS,
-    midRecipes: objectTops[0]?.mids ?? NO_TOPS,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();
@@ -2202,6 +2247,12 @@ export default function App({
       id: 'help',
       label: 'Help',
       items: [
+        {
+          id: 'guide',
+          label: 'Getting started',
+          icon: 'circle-help',
+          onSelect: () => setGuideOpen(true),
+        },
         {
           id: 'credits',
           label: 'Credits and version',
@@ -2679,6 +2730,7 @@ export default function App({
                 />
               }
               onOpen={() => fileInput.current?.click()}
+              onGuide={() => setGuideOpen(true)}
               onExample={(e) => void loadExample(e)}
               onFiles={(fs) => void openFiles(fs)}
             />
@@ -2970,6 +3022,22 @@ export default function App({
           swatch={stale ? null : swatch}
           onApplied={() => reoptimizeAll('Update colours for the calibration')}
           onClose={() => setShowSwatchCal(false)}
+        />
+      )}
+      {guideOpen && (
+        <GettingStarted
+          hasModel={!!model}
+          canExport={canExport}
+          onClose={() => setGuideOpen(false)}
+          onOpen={openPicker}
+          onExamples={() => setShowExamples(true)}
+          onSetup={() => setShowPrinter(true)}
+          onColours={() => {
+            setMode('predicted');
+            if (!model) void loadExample(EXAMPLES[0]);
+          }}
+          onCalibrate={() => setShowCal(true)}
+          onExport={() => void requestExport()}
         />
       )}
       {creditsOpen && (

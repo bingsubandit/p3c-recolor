@@ -204,7 +204,7 @@ function CardCalibration({
       if (outcome === 'undetermined')
         say(
           'warn',
-          'These patches do not determine any filament on their own. Photograph the card again.',
+          'No filament could be calibrated. Photograph the card again.',
         );
     } catch (e) {
       if ((e as Error).name === 'AbortError')
@@ -440,10 +440,10 @@ function CardCalibration({
                   )}
                   <p className="note" role="status">
                     {readCells.length
-                      ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
+                      ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; ${minCells} accepted needed`}.`
                       : hasPhoto
-                        ? `No patches read yet; at least ${minCells} are needed.`
-                        : `Choose a photo; at least ${minCells} patches must be read.`}
+                        ? `No patches read; ${minCells} needed.`
+                        : 'Choose a photo.'}
                   </p>
                   {spreadMedian !== null && (
                     <p className="note">
