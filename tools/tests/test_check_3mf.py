@@ -1,4 +1,4 @@
-"""Fixture tests for the calibration/test-print rules of tools/check_3mf.py.  Run: python3 -m unittest tools/tests/test_check_3mf.py"""
+"""Fixture tests for the calibration/test-print and plate rules of tools/check_3mf.py.  Run: python3 -m unittest tools/tests/test_check_3mf.py"""
 
 import importlib.util, json, os, subprocess, sys, tempfile, unittest, zipfile
 
@@ -68,6 +68,149 @@ def run(**kw):
         make(p, **kw)
         r = subprocess.run([sys.executable, CHECK, p], capture_output=True, text=True)
         return r.returncode, r.stdout
+
+
+def moved(x, y, turn=False):
+    """Item transform: at (x, y), optionally turned 90 degrees about z first."""
+    return f"{'0 1 0 -1 0 0' if turn else '1 0 0 0 1 0'} 0 0 1 {x} {y} 0"
+
+
+def plate(objects, plates="", **settings):
+    """Run the checker on a self-made plate. objects: (size x, y, z, item transform[, layer height]), one filament
+    per object; settings override the project settings (None removes one)."""
+    with open(
+        os.path.join(HERE, "..", "..", "app", "src", "lib", "towerSizes.json")
+    ) as f:
+        table = json.load(f)
+    n = max(len(objects), 1)
+    ps = {
+        **table["settings"],
+        "printable_area": ["0x0", "256x0", "256x256", "0x256"],
+        "enable_prime_tower": "1",
+        "layer_height": "0.2",
+        "filament_colour": ["#FFFFFF"] * n,
+        "wipe_tower_x": ["30"],
+        "wipe_tower_y": ["15"],
+        **settings,
+    }
+    ps = {k: v for k, v in ps.items() if v is not None}
+    res, items, ms = "", "", ""
+    for i, (sx, sy, sz, matrix, *height) in enumerate(objects, 1):
+        mesh = "".join(
+            f'<vertex x="{x * sx}" y="{y * sy}" z="{z * sz}"/>' for x, y, z in CUBE_V
+        )
+        tris = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in CUBE_T)
+        res += f'<object id="{i}" type="model"><mesh><vertices>{mesh}</vertices><triangles>{tris}</triangles></mesh></object>'
+        items += f'<item objectid="{i}" transform="{matrix}"/>'
+        lh = f'<metadata key="layer_height" value="{height[0]}"/>' if height else ""
+        ms += f'<object id="{i}"><metadata key="extruder" value="{i}"/>{lh}</object>'
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "plate.3mf")
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr(
+                "3D/3dmodel.model",
+                f'<model unit="millimeter" {NS}><resources>{res}</resources><build>{items}</build></model>',
+            )
+            z.writestr(
+                "Metadata/model_settings.config", f"<config>{ms}{plates}</config>"
+            )
+            z.writestr("Metadata/project_settings.config", json.dumps(ps))
+        r = subprocess.run([sys.executable, CHECK, p], capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+
+class Plate(unittest.TestCase):
+    def ok(self, objects, **settings):
+        rc, out = plate(objects, **settings)
+        self.assertEqual(rc, 0, out)
+        return out
+
+    def bad(self, message, objects, **settings):
+        rc, out = plate(objects, **settings)
+        self.assertEqual(rc, 1, out)
+        self.assertIn(message, out)
+
+    def test_on_bed(self):
+        self.ok([(20, 20, 10, moved(236, 100))])
+
+    def test_partly_off_bed(self):
+        self.bad("partly off the bed", [(20, 20, 10, moved(240, 100))])
+
+    def test_wholly_off_bed(self):
+        self.bad(
+            "wholly off the bed",
+            [(20, 20, 10, moved(100, 100)), (20, 20, 10, moved(300, 100))],
+        )
+
+    def test_turn_keeps_long_box_on_bed(self):
+        self.ok([(100, 10, 10, moved(250, 100, turn=True))])
+
+    def test_turn_puts_long_box_off_bed(self):
+        self.bad("partly off the bed", [(10, 100, 10, moved(50, 100, turn=True))])
+
+    def test_turned_box_is_reported_turned(self):
+        out = self.ok([(100, 10, 10, moved(100, 100, turn=True))])
+        self.assertIn("on bed 1: x 90..100  y 100..200", out)
+
+    def test_no_bed_in_file(self):
+        self.ok([(20, 20, 10, moved(300, 100))], printable_area=None)
+
+    def test_second_plate(self):
+        second = moved(256 * 1.2 + 100, 100)  # plate 2 of Bambu's grid
+        plates = "".join(
+            f'<plate><metadata key="plater_id" value="{i}"/><model_instance><metadata key="object_id" value="{i}"/>'
+            '<metadata key="instance_id" value="0"/></model_instance></plate>'
+            for i in (1, 2)
+        )
+        self.ok([(20, 20, 10, moved(100, 100)), (20, 20, 10, second)], plates=plates)
+
+    def test_clear_of_tower(self):
+        self.ok([(20, 20, 40, moved(100, 100)), (20, 20, 40, moved(140, 100))])
+
+    def test_on_tower(self):
+        self.bad(
+            "is on the prime tower",
+            [(20, 20, 40, moved(100, 100)), (20, 20, 40, moved(40, 20))],
+        )
+
+    def test_tower_grows_with_height(self):
+        near = moved(70, 20)  # clear of the tower at 40 mm, not at 250 mm
+        self.ok([(20, 20, 40, moved(100, 100)), (20, 20, 40, near)])
+        self.bad(
+            "is on the prime tower",
+            [(20, 20, 250, moved(100, 100)), (20, 20, 40, near)],
+        )
+
+    def test_one_filament_has_no_tower(self):
+        self.ok([(20, 20, 40, moved(40, 20))])
+
+    def test_tower_off(self):
+        self.ok(
+            [(20, 20, 40, moved(100, 100)), (20, 20, 40, moved(40, 20))],
+            enable_prime_tower="0",
+        )
+
+    def test_unmeasured_tower_settings(self):
+        out = self.ok(
+            [(20, 20, 40, moved(100, 100)), (20, 20, 40, moved(40, 20))],
+            prime_tower_width="35",
+        )
+        self.assertIn("prime tower not checked", out)
+
+    def test_equal_layer_heights(self):
+        self.ok([(20, 20, 10, moved(100, 100), "0.2"), (20, 20, 10, moved(140, 100))])
+
+    def test_unequal_layer_heights(self):
+        self.bad(
+            "unequal layer heights",
+            [(20, 20, 10, moved(100, 100), "0.12"), (20, 20, 10, moved(140, 100))],
+        )
+
+    def test_unequal_layer_heights_without_tower(self):
+        self.ok(
+            [(20, 20, 10, moved(100, 100), "0.12"), (20, 20, 10, moved(140, 100))],
+            enable_prime_tower="0",
+        )
 
 
 class T(unittest.TestCase):

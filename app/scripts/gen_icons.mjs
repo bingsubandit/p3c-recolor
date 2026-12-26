@@ -15,6 +15,7 @@ const NAMES = [
   'maximize',
   'printer',
   'aperture',
+  'grid-3x3',
   'shield-check',
   'triangle-alert',
   'circle-help',

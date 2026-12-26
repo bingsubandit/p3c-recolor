@@ -155,6 +155,8 @@ export function StageRail({
   onDirReset,
   seeThrough,
   onSeeThrough,
+  plate,
+  onPlate,
   orient,
 }: {
   onFit: () => void;
@@ -165,6 +167,8 @@ export function StageRail({
   onDirReset: () => void;
   seeThrough: boolean;
   onSeeThrough: (on: boolean) => void;
+  plate: boolean;
+  onPlate: (on: boolean) => void;
   orient: OrientProps;
 }) {
   const [open, setOpen] = useState(false);
@@ -228,6 +232,9 @@ export function StageRail({
         )}
         {tool('rotate-3d', 'Rotate', 'Rotate', () => onToggle(!on), {
           'aria-expanded': on,
+        })}
+        {tool('grid-3x3', 'Build plate', 'Build plate', () => onPlate(!plate), {
+          pressed: plate,
         })}
         {tool(
           'droplets',

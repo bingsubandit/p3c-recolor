@@ -11,7 +11,15 @@ Checks:
   * every mesh: indices in range, no degenerate or duplicate triangles,
     closed and consistently oriented (each directed edge used once, its
     reverse used once), positive signed volume (normals outward);
-  * placed objects don't overlap on the bed (bounding boxes, translation only);
+  * placed objects don't overlap on the bed (bounding boxes);
+  * every printed object is wholly on the bed (printable_area of the file's own project settings; a file without one
+    is not checked). Bambu Studio silently leaves out an object that is wholly off the bed;
+  * no printed object's box touches the prime tower (wipe_tower_x/y of the file, footprint from
+    app/src/lib/towerSizes.json by tool changes per layer, next larger measured height). Only when the plate uses two or more
+    filaments and the file's printer and tower settings are the measured ones; else a "tower not checked" line;
+  * with the prime tower on, all objects of a plate have the same layer heights (per object layer_height, height
+    ranges, variable profile).
+  Boxes apply the component and build item transforms (rotation included) to every vertex of the normal parts.
   * model_settings.config: each <object> and <part> id matches the 3mf,
     mesh_stat face_count matches the real triangle count;
   * zip has no duplicate entries.
@@ -41,10 +49,20 @@ effective sparse infill density (part, else object, else project) is below 100%.
 
 import json
 
-import re, sys, zipfile, collections
+import math, os, re, sys, zipfile, collections
 import xml.etree.ElementTree as ET
 
 MAX_PHOTO_MM = 130.0  # longest piece that can be photographed close up
+TOWER_TABLE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..",
+    "app",
+    "src",
+    "lib",
+    "towerSizes.json",
+)
+IDENTITY = "1 0 0 0 1 0 0 0 1 0 0 0"
+EPS = 0.01  # mm
 NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
 P = "{http://schemas.microsoft.com/3dmanufacturing/production/2015/06}path"
 
@@ -145,6 +163,196 @@ def length_warnings(oid, footprints):
     return out
 
 
+def transform(points, matrix):
+    """Apply a 3mf transform (12 numbers, row vectors: p' = p * M + t) to points."""
+    m = [float(x) for x in (matrix or IDENTITY).split()]
+    return [
+        tuple(x * m[i] + y * m[3 + i] + z * m[6 + i] + m[9 + i] for i in range(3))
+        for x, y, z in points
+    ]
+
+
+def box(points):
+    return [(min(v[i] for v in points), max(v[i] for v in points)) for i in range(3)]
+
+
+def plate_origins(count, width, depth):
+    """Bambu Studio's plate grid (PartPlate.hpp): stride 1.2 bed sizes, rows downwards."""
+    root = math.sqrt(count)
+    cols = round(root) + (root > round(root))
+    return [
+        ((i % cols) * width * 1.2, -(i // cols) * depth * 1.2) for i in range(count)
+    ]
+
+
+def layer_profiles(z, names, order, ms, base):
+    """object id -> what decides its layer heights: (layer_height, height ranges, variable profile)."""
+    heights = {}
+    for o in ms.iterfind("object") if ms is not None else []:
+        for m in o.iterfind("metadata"):
+            if m.get("key") == "layer_height":
+                heights[o.get("id")] = float(m.get("value"))
+    ranges = collections.defaultdict(list)  # keyed by 1-based object order
+    if "Metadata/layer_config_ranges.xml" in names:
+        for o in ET.fromstring(z.read("Metadata/layer_config_ranges.xml")).iterfind(
+            "object"
+        ):
+            for r in o.iterfind("range"):
+                for opt in r.iterfind("option"):
+                    if opt.get("opt_key") == "layer_height":
+                        ranges[int(o.get("id"))].append(
+                            (
+                                float(r.get("min_z")),
+                                float(r.get("max_z")),
+                                float(opt.text),
+                            )
+                        )
+    variable = {}
+    if "Metadata/layer_heights_profile.txt" in names:
+        for line in z.read("Metadata/layer_heights_profile.txt").decode().split():
+            m = re.match(r"object_id=(\d+)\|(.*)", line)
+            if m:
+                variable[int(m[1])] = m[2]
+    return {
+        oid: (
+            heights.get(oid, base),
+            tuple(sorted(ranges.get(k, []))),
+            variable.get(k, ""),
+        )
+        for k, oid in enumerate(order, 1)
+    }
+
+
+def tower_box(ps, plate, height, changes):
+    """((x0, x1, y0, y1), None) of the prime tower, or (None, reason it cannot be checked)."""
+    with open(TOWER_TABLE) as f:
+        table = json.load(f)
+    for k, v in table["settings"].items():
+        if ps.get(k) != v:
+            return None, f"sizes not measured for {k} = {ps.get(k)!r}"
+    xs, ys = ps.get("wipe_tower_x"), ps.get("wipe_tower_y")
+    if not xs or not ys:
+        return None, "no wipe_tower_x/y in the file"
+    x, y = (float(v[min(plate, len(v) - 1)]) for v in (xs, ys))
+    # next larger measured size; past the largest, that one (a lower bound, so no false error)
+    counts = sorted(int(k) for k in table["box"])
+    by_height = table["box"][str(next((n for n in counts if n >= changes), counts[-1]))]
+    heights = sorted(by_height, key=float)
+    h = next((h for h in heights if float(h) >= height - EPS), heights[-1])
+    x0, y0, x1, y1 = by_height[h]
+    return (x + x0, x + x1, y + y0, y + y1), None
+
+
+def plate_findings(z, names, main, ms, geometry, used_by):
+    """(errors, report lines) about the bed, the prime tower and layer heights.
+
+    geometry: [(object id, instance index, printable, box)] per build item; used_by: object id -> filament slots.
+    """
+    errs, lines = [], []
+    if "Metadata/project_settings.config" not in names:
+        return errs, lines
+    try:
+        ps = json.loads(z.read("Metadata/project_settings.config"))
+    except ValueError:
+        return errs, lines
+    area = [
+        tuple(float(v) for v in p.split("x")) for p in ps.get("printable_area") or []
+    ]
+    if not area:
+        return errs, lines
+    bed = (
+        min(p[0] for p in area),
+        max(p[0] for p in area),
+        min(p[1] for p in area),
+        max(p[1] for p in area),
+    )
+    width, depth = bed[1] - bed[0], bed[3] - bed[2]
+    plates = ms.findall("plate") if ms is not None else []
+    origins = plate_origins(max(len(plates), 1), width, depth)
+    listed = {}  # (object id, instance index) -> plate index
+    for i, plate in enumerate(plates):
+        for mi in plate.iterfind("model_instance"):
+            v = {m.get("key"): m.get("value") for m in mi.iterfind("metadata")}
+            listed[(v.get("object_id"), int(v.get("instance_id", 0)))] = i
+    on_plate = collections.defaultdict(
+        list
+    )  # plate index -> [(object id, box on that plate)]
+    for oid, instance, printable, bb in geometry:
+        if not printable:
+            continue
+        i = listed.get((oid, instance))
+        if i is None:  # not listed: the plate under its centre, else the first
+            cx, cy = sum(bb[0]) / 2, sum(bb[1]) / 2
+            i = next(
+                (
+                    k
+                    for k, (ox, oy) in enumerate(origins)
+                    if bed[0] <= cx - ox <= bed[1] and bed[2] <= cy - oy <= bed[3]
+                ),
+                0,
+            )
+        ox, oy = origins[i]
+        x0, x1, y0, y1 = bb[0][0] - ox, bb[0][1] - ox, bb[1][0] - oy, bb[1][1] - oy
+        on_plate[i].append((oid, (x0, x1, y0, y1, bb[2][1])))
+        where = f"(x {x0:g}..{x1:g} y {y0:g}..{y1:g}, bed x {bed[0]:g}..{bed[1]:g} y {bed[2]:g}..{bed[3]:g})"
+        if (
+            x1 <= bed[0] + EPS
+            or x0 >= bed[1] - EPS
+            or y1 <= bed[2] + EPS
+            or y0 >= bed[3] - EPS
+        ):
+            errs.append(
+                f"object {oid} is wholly off the bed {where}: Bambu Studio leaves it out without an error"
+            )
+        elif (
+            x0 < bed[0] - EPS
+            or x1 > bed[1] + EPS
+            or y0 < bed[2] - EPS
+            or y1 > bed[3] + EPS
+        ):
+            errs.append(f"object {oid} is partly off the bed {where}")
+    if str(ps.get("enable_prime_tower", "0")) != "1":
+        return errs, lines
+    colours = ps.get("filament_colour") or []
+    mixed = ps.get("filament_is_mixed") or []
+    order = [o.get("id") for o in main.iterfind("m:resources/m:object", NS)]
+    profiles = layer_profiles(z, names, order, ms, float(ps.get("layer_height") or 0))
+    for i, objects in sorted(on_plate.items()):
+        if len(colours) > 1 and len({profiles[oid] for oid, _ in objects}) > 1:
+            shown = ", ".join(
+                f"{oid}: {profiles[oid][0]:g}"
+                + (" + ranges" if profiles[oid][1] or profiles[oid][2] else "")
+                for oid in dict.fromkeys(oid for oid, _ in objects)
+            )
+            errs.append(
+                f"unequal layer heights with the prime tower on (object: mm = {shown}); Bambu Studio refuses it"
+            )
+        slots = set().union(*(used_by.get(oid, set()) for oid, _ in objects))
+        physical = {
+            j for j in slots if not (j - 1 < len(mixed) and mixed[j - 1] == "1")
+        }
+        if len(physical) < 2:
+            continue  # one filament: no tower is printed
+        # tool changes in a layer that has every filament: one fewer than the filaments, but as many when mixed
+        # filaments print as sub-layers (measured, see the table's method)
+        sublayers = (
+            slots > physical and str(ps.get("enable_mixed_color_sublayer", "0")) == "1"
+        )
+        changes = len(physical) - (0 if sublayers else 1)
+        tower, why = tower_box(ps, i, max(bb[4] for _, bb in objects), changes)
+        if tower is None:
+            lines.append(f"  prime tower not checked: {why}")
+            continue
+        tx0, tx1, ty0, ty1 = tower
+        lines.append(f"  prime tower: x {tx0:g}..{tx1:g}  y {ty0:g}..{ty1:g}")
+        for oid, (x0, x1, y0, y1, _) in objects:
+            if x0 < tx1 - EPS and tx0 < x1 - EPS and y0 < ty1 - EPS and ty0 < y1 - EPS:
+                errs.append(
+                    f"object {oid} is on the prime tower (x {tx0:g}..{tx1:g} y {ty0:g}..{ty1:g})"
+                )
+    return errs, lines
+
+
 def paint_states(code):
     """Leaf states (> 0) of a Bambu paint_color string (nibbles stored reversed; see app/src/lib/threemf/paint.ts)."""
     pos = len(code) - 1
@@ -225,15 +433,15 @@ def head_findings(z, names):
     return errs
 
 
-def filament_warnings(z, names, models, main, meshes_of):
-    """Warn about filament slots in project_settings.config that no volume references."""
+def used_slots(z, names, main, meshes_of):
+    """(slot count, mixed flags, object id -> filament slots its volumes and paint use, mixed ones expanded)."""
     if "Metadata/project_settings.config" not in names:
-        return []
+        return None
     try:
         ps = json.loads(z.read("Metadata/project_settings.config"))
         n = len(ps["filament_colour"])
     except (ValueError, KeyError, TypeError):
-        return []
+        return None
     mixed = ps.get("filament_is_mixed") or ["0"] * n
     comps = ps.get("filament_mixed_components") or [""] * n
     ms_obj = {}  # object id -> (object extruder or None, {part id: extruder})
@@ -250,7 +458,7 @@ def filament_warnings(z, names, models, main, meshes_of):
                     if m.get("key") == "extruder":
                         parts[p.get("id")] = int(m.get("value"))
             ms_obj[o.get("id")] = (ext, parts)
-    used = set()
+    by_object = {}
     for o in main.iterfind("m:resources/m:object", NS):
         oid = o.get("id")
         oext, pext = ms_obj.get(oid, (None, {}))
@@ -258,13 +466,24 @@ def filament_warnings(z, names, models, main, meshes_of):
         vols = [(c.get(P) or "/3D/3dmodel.model", c.get("objectid")) for c in cs] or [
             ("/3D/3dmodel.model", oid)
         ]
+        used = set()
         for f, cid in vols:
             used.add(pext.get(cid, oext if oext is not None else 1))
             used |= meshes_of.get((f, cid), set())
-    for _ in range(n):  # a used mixed slot uses its components
-        for j in sorted(used):
-            if 1 <= j <= n and j - 1 < len(mixed) and mixed[j - 1] == "1":
-                used |= {int(x) for x in comps[j - 1].split(",") if x.strip()}
+        for _ in range(n):  # a used mixed slot uses its components
+            for j in sorted(used):
+                if 1 <= j <= n and j - 1 < len(mixed) and mixed[j - 1] == "1":
+                    used |= {int(x) for x in comps[j - 1].split(",") if x.strip()}
+        by_object[oid] = used
+    return n, mixed, by_object
+
+
+def filament_warnings(slots):
+    """Warn about filament slots in project_settings.config that no volume references."""
+    if slots is None:
+        return []
+    n, mixed, by_object = slots
+    used = set().union(*by_object.values())
     out = []
     for j in range(1, n + 1):
         if j not in used:
@@ -374,79 +593,65 @@ def check(path):
     main = models.get("/3D/3dmodel.model")
     if main is None:
         return ["no 3D/3dmodel.model"], [], []
+    ms = (
+        ET.fromstring(z.read("Metadata/model_settings.config"))
+        if "Metadata/model_settings.config" in names
+        else None
+    )
+    extra_parts = {  # (object id, part id) of modifier, negative and support parts: not printed geometry
+        (o.get("id"), p.get("id"))
+        for o in (ms.iterfind("object") if ms is not None else [])
+        for p in o.iterfind("part")
+        if p.get("subtype", "normal_part") != "normal_part"
+    }
     tri_count = {}
-    obj_bb = {}
+    obj_points = {}  # object id -> vertices of its normal parts, in object coordinates
     report = []
     for o in main.iterfind("m:resources/m:object", NS):
         oid = o.get("id")
         comps = o.findall("m:components/m:component", NS)
         parts = []
-        foot = []  # (x0, x1, y0, y1) of every part, component translation applied
+        V = []
+        foot = []  # (x0, x1, y0, y1) of every part, component transform applied
+        volumes = []
         for c in comps:
             f = c.get(P) or "/3D/3dmodel.model"
             key = (f, c.get("objectid"))
             if key not in meshes:
                 errs.append(f"object {oid}: component {key} is not a mesh object")
                 continue
-            parts.append(key)
-            ctr = [
-                float(x)
-                for x in (c.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()
-            ]
-            pv = meshes[key][0]
-            if pv:
-                foot.append(
-                    (
-                        min(v[0] for v in pv) + ctr[9],
-                        max(v[0] for v in pv) + ctr[9],
-                        min(v[1] for v in pv) + ctr[10],
-                        max(v[1] for v in pv) + ctr[10],
-                    )
-                )
+            volumes.append((key, c.get("transform")))
         if o.find("m:mesh", NS) is not None:
-            parts.append(("/3D/3dmodel.model", oid))
-            pv = meshes[("/3D/3dmodel.model", oid)][0]
-            if pv:
-                foot.append(
-                    (
-                        min(v[0] for v in pv),
-                        max(v[0] for v in pv),
-                        min(v[1] for v in pv),
-                        max(v[1] for v in pv),
-                    )
-                )
+            volumes.append((("/3D/3dmodel.model", oid), None))
+        for key, matrix in volumes:
+            parts.append(key)
+            if (oid, key[1]) in extra_parts or not meshes[key][0]:
+                continue
+            pv = transform(meshes[key][0], matrix)
+            bb = box(pv)
+            foot.append((*bb[0], *bb[1]))
+            V += pv
         warnings += length_warnings(oid, foot)
-        V = [v for k in parts for v in meshes[k][0]]
         tri_count[oid] = {k[1]: len(meshes[k][1]) for k in parts}
-        obj_bb[oid] = (
-            [(min(v[i] for v in V), max(v[i] for v in V)) for i in range(3)]
-            if V
-            else None
-        )
-        bb = (
-            [(min(v[i] for v in V), max(v[i] for v in V)) for i in range(3)]
-            if V
-            else []
-        )
+        obj_points[oid] = V
         report.append(
             f"  object {oid}: {len(parts)} parts, {sum(tri_count[oid].values())} triangles, bbox "
-            + " ".join(f"{a:g}..{b:g}" for a, b in bb)
+            + " ".join(f"{a:g}..{b:g}" for a, b in (box(V) if V else []))
         )
     main_ids = {o.get("id") for o in main.iterfind("m:resources/m:object", NS)}
     placed = []
+    geometry = []  # (object id, instance index, printable, box)
+    instances = collections.Counter()
     for it in main.iterfind("m:build/m:item", NS):
         oid = it.get("objectid")
         if oid not in main_ids:
             errs.append(f"build item -> missing object {oid}")
             continue
-        tr = [
-            float(x) for x in (it.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()
-        ]
-        bb = obj_bb.get(oid)
-        if bb:  # translation only; rotations are not used by our exports
-            placed.append(
-                (oid, [(bb[i][0] + tr[9 + i], bb[i][1] + tr[9 + i]) for i in range(3)])
-            )
+        if obj_points.get(oid):
+            bb = box(transform(obj_points[oid], it.get("transform")))
+            placed.append((oid, bb))
+            geometry.append((oid, instances[oid], it.get("printable", "1") != "0", bb))
+        instances[oid] += 1
     for i in range(len(placed)):
         for j in range(i + 1, len(placed)):
             a, b = placed[i][1], placed[j][1]
@@ -458,8 +663,11 @@ def check(path):
         report.append(
             f"  on bed {oid}: x {bb[0][0]:g}..{bb[0][1]:g}  y {bb[1][0]:g}..{bb[1][1]:g}  z {bb[2][0]:g}..{bb[2][1]:g}"
         )
-    if "Metadata/model_settings.config" in names:
-        ms = ET.fromstring(z.read("Metadata/model_settings.config"))
+    slots = used_slots(z, names, main, painted)
+    e3, l3 = plate_findings(z, names, main, ms, geometry, slots[2] if slots else {})
+    errs += e3
+    report += l3
+    if ms is not None:
         for o in ms.iterfind("object"):
             oid = o.get("id")
             if oid not in tri_count:
@@ -489,7 +697,7 @@ def check(path):
             if v.get("object_id") not in main_ids:
                 errs.append(f"plate instance -> missing object {v.get('object_id')}")
     errs += head_findings(z, names)
-    warnings += filament_warnings(z, names, models, main, painted)
+    warnings += filament_warnings(slots)
     return errs, report, warnings
 
 
