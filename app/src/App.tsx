@@ -3205,7 +3205,7 @@ export default function App({
               />
               {(processing || busy || adding > 0) && (
                 <div className="processing" role="status">
-                  Processing…
+                  Processing…{' '}
                   {onCancelLoading && (
                     <Button onClick={onCancelLoading}>Cancel</Button>
                   )}
