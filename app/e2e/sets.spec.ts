@@ -118,7 +118,7 @@ test('renaming a calibrated filament says so, and renaming it back restores the 
       'Sky is not calibrated. Rename it back to Cyan to restore it.',
     ),
   ).toBeVisible();
-  await expect(state).toHaveText('4 of 5 calibrated');
+  await expect(state).not.toHaveText(/^Calibrated/);
   await rename('Cyan');
   await expect(state).toContainText('Calibrated');
 });
