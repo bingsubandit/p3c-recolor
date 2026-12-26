@@ -48,6 +48,7 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
+    .ui-pick,
     .ui-drop,
     .ui-thumbs *
   ) {
@@ -68,6 +69,7 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
+    .ui-pick,
     .ui-drop,
     .ui-thumbs *
   ):hover {
@@ -223,6 +225,7 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
+    .ui-pick,
     .ui-drop,
     .ui-thumbs *
   ):disabled {
@@ -495,6 +498,7 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
+    .ui-pick,
     .ui-drop,
     .ui-thumbs *
   ):disabled {

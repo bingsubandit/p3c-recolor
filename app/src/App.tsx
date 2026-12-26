@@ -52,6 +52,8 @@ import { FilePicker } from './ui/Pickers';
 import { TextField } from './ui/Field';
 import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
+import { ExamplesDialog } from './components/ExamplePicker';
+import { fetchExample, type ExampleModel } from './lib/examples';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
@@ -762,19 +764,18 @@ export default function App({
     [openBytes, runTextured, fail, cancelConversion],
   );
 
-  const loadExample = useCallback(async () => {
-    setProblem(null);
-    try {
-      const res = await fetch(
-        import.meta.env.BASE_URL + 'examples/lighthouse.3mf',
-      );
-      const ct = res.headers.get('content-type') ?? '';
-      if (!res.ok || ct.includes('text/html')) throw new Error('not found');
-      await openFiles([new File([await res.arrayBuffer()], 'lighthouse.3mf')]);
-    } catch {
-      fail('The example is missing', 'Open your own 3MF instead.', true);
-    }
-  }, [openFiles, fail]);
+  const [showExamples, setShowExamples] = useState(false);
+  const loadExample = useCallback(
+    async ({ file }: ExampleModel) => {
+      setProblem(null);
+      try {
+        await openFiles([await fetchExample(file)]);
+      } catch {
+        fail('The example is missing', 'Open your own model instead.', true);
+      }
+    },
+    [openFiles, fail],
+  );
 
   // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
   // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
@@ -1932,9 +1933,9 @@ export default function App({
         },
         {
           id: 'example',
-          label: 'Try the lighthouse',
+          label: 'Examples…',
           icon: 'box',
-          onSelect: () => void loadExample(),
+          onSelect: () => setShowExamples(true),
         },
         {
           id: 'close',
@@ -2583,7 +2584,7 @@ export default function App({
                 />
               }
               onOpen={() => fileInput.current?.click()}
-              onExample={() => void loadExample()}
+              onExample={(e) => void loadExample(e)}
               onFiles={(fs) => void openFiles(fs)}
             />
           )}
@@ -2824,6 +2825,12 @@ export default function App({
           build={buildExport}
           save={saveExport}
           onClose={() => setShowChecklist(false)}
+        />
+      )}
+      {showExamples && (
+        <ExamplesDialog
+          onPick={(e) => void loadExample(e)}
+          onClose={() => setShowExamples(false)}
         />
       )}
       {showPrinter && (

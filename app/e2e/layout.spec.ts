@@ -173,7 +173,7 @@ for (const [name, width, height] of [
   test(`the palette header keeps its height and controls on a ${name} screen with larger text`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/?calphotons=100');
-    await page.getByRole('button', { name: 'Try the lighthouse' }).click();
+    await page.getByRole('button', { name: 'Lighthouse' }).click();
     await expect(page.locator('.palette .row').first()).toBeVisible();
     await page.addStyleTag({ content: ':root { font-size: 20px; }' });
     const head = page.locator('.palhead');

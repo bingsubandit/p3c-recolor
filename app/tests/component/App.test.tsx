@@ -151,7 +151,7 @@ describe('App shell', () => {
       screen.getByRole('button', { name: 'Open model…' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Try the lighthouse' }),
+      screen.getByRole('button', { name: 'Lighthouse' }),
     ).toBeInTheDocument();
     // without a model there is no palette and no inspector: the drop zone has the whole stage
     expect(screen.queryByRole('complementary', { name: 'Palette' })).toBeNull();
@@ -208,11 +208,9 @@ describe('App shell', () => {
       ),
     );
     render(<App />);
-    await user.click(
-      screen.getByRole('button', { name: 'Try the lighthouse' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Lighthouse' }));
     expect(
-      await screen.findByText(/Open your own 3MF instead/),
+      await screen.findByText(/Open your own model instead/),
     ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });

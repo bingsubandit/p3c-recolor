@@ -605,6 +605,36 @@ details[open] > summary::before {
   text-align: center;
   font-weight: var(--fw-strong);
 }
+.ui-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+  width: 100%;
+}
+.ui-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+.ui-pick:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ui-pick img {
+  width: 100%;
+  max-width: 160px;
+  height: auto;
+}
 .ui-divider {
   width: 100%;
   margin: 0;
