@@ -10,7 +10,7 @@ import {
   oldSpools,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 const LIVE = '/home/user/work/clearreview/app/old/index.html';
 const ask = async (p: Page) => {
   await openSetup(p);

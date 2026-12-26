@@ -1,3 +1,5 @@
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../../tests/helpers/oldTable';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';

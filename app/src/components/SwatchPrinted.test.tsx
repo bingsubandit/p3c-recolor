@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import JSZip from 'jszip';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { hexToLin } from '../lib/color';
 import {
   importSwatchPlan,
@@ -52,13 +54,17 @@ afterEach(async () => {
   cleanup();
   Corr.clearAll();
   localStorage.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const colour = (ratio: number): SwatchColor => ({
   id: 1,
   target: '#aabbcc',
   recipe: { slots: [1, 5], ratios: [ratio, 1 - ratio] },
+});
+
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('photo of a printed swatch', () => {

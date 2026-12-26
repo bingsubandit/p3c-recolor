@@ -1,5 +1,7 @@
 // One white scale for matching and preview (tracker U.8): predictions, which have white at displayWhiteLevel(), are
 // divided by it before they are compared with a model colour or shown.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, expect, it } from 'vitest';
 import { deltaE00, hexToLab, hexToLin, linToHex } from './color';
 import { BUILTIN_SET, quickTable, type FilamentSet } from './filaments';

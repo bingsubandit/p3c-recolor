@@ -15,9 +15,10 @@ import {
   spools,
   removeSpool,
   oldSpools,
+  setOption,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, '..', 'tests', 'fixtures', 'files');
@@ -84,6 +85,7 @@ async function resetCal(page: Page) {
 /** A second, synthetic 3-filament set made through the UI (three custom filaments, no shared identity with the starter). */
 async function makeSetB(page: Page) {
   const dlg = await openSetup(page);
+  await setOption(page, 'Duplicate');
   const fil: [string, string, string, string][] = [
     ['Synth Red', '#d02020', '3', '1'],
     ['Synth Green', '#20a040', '4', '2'],
@@ -218,6 +220,7 @@ test('a set that shares filaments with the starter: Reset in it resets the share
 
   // set B: the starter's cyan, magenta, yellow and black with a custom white in slot 5 (a card of the same shape)
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Other White');
@@ -262,6 +265,7 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
 
   // set B: the starter's cyan, magenta, yellow and black with a custom white, calibrated on its own
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Other White');
@@ -270,7 +274,7 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page.getByRole('button', { name: 'Close setup' }).click();
-  // the edit forked the starter: B starts with copies of the four kept filaments' fits, the white is an estimate
+  // B is a copy of the starter: it starts with copies of the four kept filaments' fits, the white is an estimate
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');

@@ -15,7 +15,7 @@ import {
   type SlopeSource,
   type Table,
 } from './optimizer';
-import { genericShipped, shippedOf, type Shipped } from './shippedTables';
+import { currentShipped, shippedOf, type Shipped } from './shippedTables';
 import { flatTopModel } from './topColumnBake';
 
 export { flatGeometry, flatTopColour } from './flatTopColour';
@@ -31,7 +31,7 @@ const columnOf = (s: Shipped, lin: number[][]): Map<string, RGB> =>
 
 /** The pre-baked column of a shipped table, keyed like the optimizer (`recipeKey`). */
 export function shippedTopColumn(
-  s: Shipped = genericShipped(),
+  s: Shipped = currentShipped(),
 ): Map<string, RGB> | null {
   const a = s.top;
   return a.table === s.table.version &&
@@ -131,7 +131,7 @@ export function midColumnOf(
 
 /** The middle column of a shipped table, from its pre-baked slope values. */
 export const shippedMidColumn = (
-  s: Shipped = genericShipped(),
+  s: Shipped = currentShipped(),
 ): Map<string, RGB> => midColumnOf(shippedSlopes(s));
 
 export const previewSlopes: SlopeSource = (recipe, side) => {

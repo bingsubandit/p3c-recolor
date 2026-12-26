@@ -11,9 +11,10 @@ import {
   spools,
   removeSpool,
   oldSpools,
+  setOption,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -66,6 +67,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await importOwnerCalibration(page);
   await openSetup(page);
   await expect(setupState(page)).toHaveText('Calibrated');
+  await setOption(page, 'Duplicate');
   await page.getByRole('button', { name: /^Slot 2:/ }).click();
   await page.getByLabel('Search filaments').fill('prusament');
   await page.getByLabel('Has TD').check();
@@ -111,6 +113,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await importOwnerCalibration(page);
   await openSetup(page);
   await expect(setupState(page)).toHaveText('Calibrated');
+  await setOption(page, 'Duplicate');
   await page.getByRole('button', { name: /^Slot 4:/ }).click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Soft black');

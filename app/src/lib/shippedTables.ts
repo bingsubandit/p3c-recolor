@@ -74,3 +74,7 @@ export function shippedOf(t: Table): Shipped | undefined {
   if (t === legacy?.table) return legacy;
   return t === defaultTable ? genericShipped() : undefined;
 }
+
+/** The shipped data of the optimizer's default table: the unbranded set's, unless a tool or test replaced it. */
+export const currentShipped = (): Shipped =>
+  shippedOf(defaultTable) ?? genericShipped();

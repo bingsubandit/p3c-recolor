@@ -8,7 +8,7 @@ import {
   oldSpools,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const calKey = 'p3c-recolor.calibration.v1';
@@ -66,9 +66,10 @@ test('editing twice leaves one custom set', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await setFilament(page, 5, 'Frosty');
   await setFilament(page, 4, 'Jet');
-  // the second edit changed the first custom set: beside it there is the starter set only
+  // both edits changed the copy: beside it there is the other set only
   await expect(otherRows(page)).toHaveCount(1);
   await expect(page.getByTestId('set-status-cmykw')).toContainText(
     /^calibrated/,
@@ -80,6 +81,7 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await setFilament(page, 5, 'Frosty');
   await setOption(page, 'Rename');
   await page.getByLabel(/^New name of/).fill('Winter');

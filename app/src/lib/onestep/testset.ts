@@ -23,8 +23,7 @@ import {
   srgbToLinear,
   type Lab,
 } from '../color';
-import { candidateRecipes, table } from '../optimizer';
-import { legacyTable } from '../benchmark/legacyTable';
+import { candidateRecipes, isDefaultTable } from '../optimizer';
 import { mulberry32 } from '../rng';
 
 export type SeedSetName = 'A' | 'B';
@@ -140,7 +139,7 @@ const logWeight = (r: () => number): number =>
 let candCache: Lab[] | null = null;
 /** Candidate predictions (effLab90 of the feasible recipes) of the shipped table, in table order. */
 export function shippedCandidateLabs(): Lab[] {
-  if (table !== legacyTable)
+  if (!isDefaultTable())
     throw new Error('test sets are defined on the shipped table');
   return (candCache ??= candidateRecipes({}, true).map((c) => c.lab));
 }

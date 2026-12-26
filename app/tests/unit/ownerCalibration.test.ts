@@ -1,7 +1,9 @@
 // 0B-C: the owner's 2026-12-10 fit is not reachable on normal paths; it is an explicit calibration file that the
 // public import path (parseCalibration, calibrationCompatibility, applyCalibration) turns back into the old table.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../helpers/oldTable';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach } from 'vitest';
 import {
   applyCalibration,
   currentCalibration,
@@ -23,7 +25,11 @@ const FILE = new URL(
   removeItem: () => undefined,
 };
 afterEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
+});
+
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('owner calibration file', () => {

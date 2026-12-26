@@ -9,7 +9,7 @@ import {
   oldSpools,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 const OLD = '/home/user/work/clearreview/old/app/dist';
 const state = (p: Page) => p.getByTestId('setup-state');
 const dump = (p: Page) =>
@@ -42,6 +42,7 @@ const clear = async (p: Page, b = 'Clear') => {
 
 test('E1 no room for a copy: only Save file is offered', async ({ browser }) => {
   const ctx = await browser.newContext();
+  await oldSpools(ctx);
   await ctx.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (v: any, k: any) {

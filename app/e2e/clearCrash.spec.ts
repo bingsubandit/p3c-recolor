@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadCube, newSet, openSetup, setRow, oldSpools } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 const start = async (p: Page, set: string, lock: boolean) => {
   const errs: string[] = [];
   p.on('pageerror', (e) => errs.push(e.message));

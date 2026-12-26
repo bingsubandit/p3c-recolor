@@ -6,9 +6,10 @@ import {
   openSetup,
   setRow,
   oldSpools,
+  setOption,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 // every set but the loaded one is a row
 const savedRows = (page: Page) => page.locator('.setrow');
@@ -26,6 +27,7 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   // A calibrates; B, opened before that, then changes a filament
   await importOwnerCalibration(a);
   await openSetup(b);
+  await setOption(b, 'Duplicate');
   await b.getByRole('button', { name: /^Slot 1:/ }).click();
   await b.getByRole('button', { name: 'Custom filament…' }).click();
   await b.getByLabel('Filament name').fill('Tab B blue');

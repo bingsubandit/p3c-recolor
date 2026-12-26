@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { createHash } from 'node:crypto';
-import { exportOk, loadCube } from './helpers';
+import { exportOk, loadCube, oldSpools } from './helpers';
 
 // Stage 1 step 10, browser parity: the production scorecard's Node run (app/benchmark/cube.bench.ts: assignModel
 // and exportP3C on the shipped estimate table) and the browser (the public UI: load the bundled painted cube, read
@@ -26,6 +26,8 @@ async function entries(bytes: Uint8Array) {
     if (!f.dir) out[name] = sha(await f.async('uint8array'));
   return out;
 }
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 test('Node assignments and export equal the browser for the same table', async ({ page }) => {
   const out = mkdtempSync(join(tmpdir(), 'bench-parity-'));

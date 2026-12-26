@@ -10,7 +10,7 @@ import {
   oldSpools,
 } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 const records = (page: Page) =>
   page.evaluate(async () => {

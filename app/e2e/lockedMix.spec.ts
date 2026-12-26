@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadCube, newSet, openSetup, setRow, oldSpools } from './helpers';
 
-test.beforeEach(({ page }) => oldSpools(page));
+test.beforeEach(({ context }) => oldSpools(context));
 
 const palette = (page: Page) =>
   page.evaluate(() => {

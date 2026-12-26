@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+// these tests are about the old built-in spools: their set and its shipped table
+import '../helpers/oldTable';
 // Swatch photo flow: measured card cells become per-recipe corrections and the palette is solved again (no optics refit).
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import type { MeasuredNub } from '../../src/lib/calibration/measure';
 import { planSwatch, swatchNub } from '../../src/lib/calibration/swatch';
 import * as Corr from '../../src/lib/corrections';
@@ -36,11 +38,16 @@ vi.mock('../../src/components/CardMarker', async (orig) => {
   };
 });
 
+import * as Sets from '../../src/lib/sets';
 import { CalibrationDialog } from '../../src/components/CalibrationDialog';
 
 afterEach(() => {
   cleanup();
   Corr.clearAll();
+});
+
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('swatch photo flow', () => {
