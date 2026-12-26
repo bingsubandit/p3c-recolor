@@ -20,10 +20,10 @@ export interface SetNote {
 
 /** Shown in the trust popover when a recipe mixes black with a colour (measured: median about 8 dE00 against about 3). */
 export const BLACK_MIX_MESSAGE =
-  'Some colours mix black with a colour; these are the least accurate mixes in the preview, so check them on a print.';
+  'Black + colour mixes are least accurate: check them on a print.';
 
 export const SINGLE_FILAMENT_MESSAGE =
-  'Add at least a second filament to calibrate mixes.';
+  'Add a second filament to calibrate mixes.';
 
 /** Short printer name for a catalogue model id ("P3C", "X1 Carbon"); 'another printer' when unknown. */
 export function printerShortName(id: string): string {
@@ -52,12 +52,12 @@ export function setNotes(
     if (!roles.some((r) => r.white))
       out.push({
         id: 'no-white',
-        text: 'This set has no white filament. Put white paper in the photo so the white level can be read from it, or add a white filament.',
+        text: 'No white filament: put white paper in the photo, or add white.',
       });
     if (!hasOpaqueDark(fs))
       out.push({
         id: 'no-black',
-        text: 'No opaque black filament, so the calibration is less certain.',
+        text: 'No opaque black: calibration less certain.',
       });
   }
   const see = fs.filter((f) => f.transparency);

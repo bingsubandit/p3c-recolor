@@ -337,14 +337,14 @@ export function FilamentPicker({
             <Checkbox
               checked={showTd}
               onChange={(e) => setShowTd(e.target.checked)}
-              title="How far light travels through the filament (TD), and where the figure is from"
+              title="Light distance (TD) and its source"
             >
               Show TD
             </Checkbox>
           </div>
           {failed && (
             <p className="note warn" role="status">
-              Showing the short list. The full list couldn&apos;t be loaded.{' '}
+              Short list only: full list failed to load.{' '}
               <Button variant="quiet" size="sm" onClick={fetchFull}>
                 Try again
               </Button>
@@ -372,7 +372,7 @@ export function FilamentPicker({
           )}
           <p className="ui-field-hint" role="status">
             {found.length} filament{found.length === 1 ? '' : 's'}
-            {found.length > SHOWN ? `, showing the first ${SHOWN}` : ''}
+            {found.length > SHOWN ? `, first ${SHOWN} shown` : ''}
           </p>
           <ul className="filaments" aria-label="Matching filaments">
             {found
@@ -466,9 +466,7 @@ export function FilamentPicker({
             <Field
               label="See-through"
               hint={
-                form.see === 'opaque'
-                  ? undefined
-                  : 'The preview does not use this yet.'
+                form.see === 'opaque' ? undefined : 'Not used in preview yet.'
               }
             >
               <SelectField
@@ -503,7 +501,7 @@ export function FilamentPicker({
               disabled={lastToMix}
               title={
                 lastToMix
-                  ? 'At least one filament has to be used in mixes.'
+                  ? 'Mixes need at least one filament.'
                   : 'Still on the calibration card'
               }
               onChange={(e) => onCalibrationOnly(e.target.checked)}

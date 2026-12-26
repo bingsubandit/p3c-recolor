@@ -58,6 +58,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.9  | Owner feedback Dec 25                                        | done  |
 | U.10 | No freezing, build plate                                     | done  |
 | U.11 | Several models in one print                                  | open  |
+| U.12 | Short UI text                                                | done  |
 | U.13 | Several built-in example models with picture tiles           | done  |
 | U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
 | U.15 | Calibration as steps (Back, Next), no legend download        | done  |

@@ -127,6 +127,6 @@ describe('FilamentPicker with filamentcolors TDs', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(row.textContent).toContain('TD unknown');
     expect(row.textContent).not.toContain('filamentcolors');
-    expect(screen.queryByText(/couldn't be loaded/)).toBeNull();
+    expect(screen.queryByText(/full list failed to load/)).toBeNull();
   });
 });

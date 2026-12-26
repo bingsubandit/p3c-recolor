@@ -117,20 +117,20 @@ export function settingLines(
 function studioListLine(inp: ChecklistInput, mixedCount: number): string {
   const n = inp.filaments.length;
   const slots = Math.max(n, inp.physicalSlots ?? n);
-  let t = `The filament list should show ${slots} filament${slots === 1 ? '' : 's'}`;
+  let t = `Filament list: ${slots} filament${slots === 1 ? '' : 's'}`;
   if (slots > n)
-    t += `; ${slots === n + 1 ? `number ${slots} is` : `numbers ${n + 1} to ${slots} are`} not used (leave ${slots === n + 1 ? 'it' : 'them'} as ${slots === n + 1 ? 'it is' : 'they are'})`;
+    t += `; ${slots === n + 1 ? `number ${slots} is` : `numbers ${n + 1} to ${slots} are`} unused (leave ${slots === n + 1 ? 'it' : 'them'})`;
   if (mixedCount > 0)
-    t += `, then ${mixedCount} mixed colour${mixedCount === 1 ? '' : 's'} added by this file. Leave them as they are`;
+    t += `, then ${mixedCount} mixed colour${mixedCount === 1 ? '' : 's'} from this file. Do not change them`;
   return t + '.';
 }
 
 /** Shown in every export checklist: the colour plan was made for this orientation. */
 export const ORIENTATION_NOTE =
-  'Turning it on the bed is fine. Tipping it onto another side changes the colours.';
+  'Turn it on the bed freely; tipping it changes colours.';
 
 /** Shown in every export checklist: the predictions were made for prints with 3 or more walls. */
-export const WALLS_NOTE = 'Keep 3 or more walls: fewer change the colours.';
+export const WALLS_NOTE = 'Keep 3+ walls: fewer change colours.';
 
 export function buildChecklist(inp: ChecklistInput): Checklist {
   const count = new Map<number, number>();
@@ -173,7 +173,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   if (far.length)
     warnings.push({
       id: 'far',
-      text: `${far.length === 1 ? '1 colour is' : `${far.length} colours are`} far from the painted colour (${far.map((l) => '#' + l.id).join(', ')}). The filaments cannot reach ${far.length === 1 ? 'it' : 'them'}; the closest mix is printed.`,
+      text: `${far.length === 1 ? '1 colour' : `${far.length} colours`} out of reach (${far.map((l) => '#' + l.id).join(', ')}): closest mix printed.`,
       short: `${far.length === 1 ? '1 colour' : `${far.length} colours`} will look different`,
       mark: 'warn',
       about: 'print',
@@ -186,7 +186,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     });
   const ids = (l: readonly ChecklistLayer[]) =>
     l.map((x) => '#' + x.id).join(', ');
-  const layersAre = (n: number) => (n === 1 ? '1 layer is' : `${n} layers are`);
+
   const seen = inp.layers.filter((l) => l.transparency);
   const printed = seen.filter((l) => l.seeThroughSlot !== undefined);
   const parts = (n: number) =>
@@ -197,7 +197,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       short: `${parts(printed.length)}: ${SEE_THROUGH_INFILL_PCT}% infill, colour is a guess`,
       mark: 'see-through',
       about: 'print',
-      text: `${layersAre(printed.length)} see-through (${ids(printed)}). Check the infill in Studio (${SEE_THROUGH_INFILL_PCT}% infill). The colour shown is an ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      text: `See-through: ${ids(printed)}. Check ${SEE_THROUGH_INFILL_PCT}% infill in Studio. Colour: ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   warnings.push({
@@ -214,7 +214,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   warnings.push({
     id: 'walls',
     text: fewWalls
-      ? `This file is set to ${wallCount} wall${wallCount === 1 ? '' : 's'}. Set Walls to 3 or more in Bambu Studio: fewer change the colours.`
+      ? `This file has ${wallCount} wall${wallCount === 1 ? '' : 's'}. Set Walls to 3+ in Bambu Studio: fewer change colours.`
       : WALLS_NOTE,
     short: fewWalls
       ? `This file has ${wallCount}: set 3 or more`
@@ -234,10 +234,10 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     });
 
   const studioSteps = [
-    `Open the file in Bambu Studio. It should show the ${inp.printerName} and the print profile above, not a custom printer.`,
+    `Open in Bambu Studio: it should show the ${inp.printerName} and the profile above, not a custom printer.`,
     studioListLine(inp, mixedCount),
-    'Check that filament 1, 2, 3… in Studio is the spool listed under that number above.',
-    'Slice and look at the layer preview: mixed colours appear as thin stripes of their filaments in each layer.',
+    'Filaments 1, 2, 3… must match the numbers above.',
+    'Slice: the layer preview shows mixed colours as thin stripes.',
   ];
   // the file has the settings of each spool's type where Studio has a Generic preset for it (threemf/filamentTypes.ts)
   const other = inp.filaments.flatMap((f, i) => {

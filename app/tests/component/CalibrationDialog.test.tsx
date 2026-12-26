@@ -53,7 +53,7 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.getByTestId('set-note-single').textContent).toBe(
-        'Add at least a second filament to calibrate mixes.',
+        'Add a second filament to calibrate mixes.',
       );
     } finally {
       await Sets.resetSetupForTests();

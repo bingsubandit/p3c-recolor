@@ -774,7 +774,7 @@ export default function App({
       if (!ok.length) {
         fail(
           `${files[0]?.name ?? 'This file'} is not a model`,
-          'Use .3mf, .glb, .gltf, .obj (+ .mtl and texture images), .ply or .fbx.',
+          'Use 3MF, GLB, glTF, OBJ, PLY or FBX.',
           true,
         );
         return;
@@ -794,7 +794,7 @@ export default function App({
       if (!main) {
         fail(
           'Add the model file too',
-          'Drop the model file (.glb, .gltf, .obj, .ply or .fbx) together with its texture files.',
+          'Drop the model together with its textures.',
           true,
         );
         return;
@@ -841,11 +841,7 @@ export default function App({
       try {
         await openFiles([await fetchExample(file)]);
       } catch {
-        fail(
-          'The example is missing',
-          `No bundled example found (public/examples/${file}). Drop your own model instead.`,
-          true,
-        );
+        fail('The example is missing', 'Open your own model instead.', true);
       }
     },
     [openFiles, fail],
@@ -888,13 +884,9 @@ export default function App({
     void (async () => {
       Corr.loadPersisted();
       if (repaired === 'kept')
-        setInfo(
-          'A clear was interrupted and the setup changed since: the earlier one is kept, restore it from Setup',
-        );
+        setInfo('Clear interrupted. Restore the earlier setup from Setup.');
       if (repaired === 'gone')
-        setInfo(
-          'A clear was interrupted and its copy is gone: load your setup file if you saved one',
-        );
+        setInfo('Clear interrupted, copy lost. Load your setup file.');
       await hydrateFromStoredUserState();
       await Sets.restoreSetup();
       // the stored setup is the first state of the timeline, not a step
@@ -1203,8 +1195,8 @@ export default function App({
       if (n)
         setInfo(
           n === 1
-            ? '1 kept mix was released: its filament is not in this set'
-            : `${n} kept mixes were released: their filaments are not in this set`,
+            ? '1 kept mix released: filament not in this set'
+            : `${n} kept mixes released: filaments not in this set`,
         );
     },
     [],
@@ -1436,7 +1428,7 @@ export default function App({
   };
   /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
   const reoptimizeAll = (
-    label = 'Choose all mixes again colours',
+    label = 'Re-mix all colours',
     token: Token | null = null,
   ) => {
     if (token)
@@ -1998,12 +1990,9 @@ export default function App({
       // what this export is made with: what the next solve gives, recorded before it is applied
       assigned = solveAgainRef.current(false);
       reoptRef.current('Update colours for the finished estimate');
-      setInfo(
-        st === 'simplified'
-          ? 'This export uses a rough estimate: no transparency'
-          : null,
-        { sticky: true },
-      );
+      setInfo(st === 'simplified' ? 'Rough estimate: no transparency' : null, {
+        sticky: true,
+      });
     }
     // the sloped faces' colours of a new table: wait for them here, with their progress
     const used = Object.values(assigned ?? pal.recipes).filter((r) =>
@@ -2090,13 +2079,13 @@ export default function App({
         sep('f1'),
         {
           id: 'setup-save',
-          label: 'Save my setup…',
+          label: 'Save setup…',
           icon: 'file-down',
           onSelect: () => void mySetup.save(),
         },
         {
           id: 'setup-load',
-          label: 'Load my setup…',
+          label: 'Load setup…',
           icon: 'upload',
           onSelect: mySetup.choose,
         },
@@ -2139,7 +2128,7 @@ export default function App({
         sep('e1'),
         {
           id: 'reopt',
-          label: 'Choose all mixes again colours',
+          label: 'Re-mix all colours',
           icon: 'sparkles',
           disabled: !model,
           onSelect: () => reoptimizeAll(),
@@ -2160,7 +2149,7 @@ export default function App({
           disabled: !corrCount,
           onSelect: () => {
             Corr.clearAll();
-            setInfo('All print corrections reset');
+            setInfo('Print corrections reset');
           },
         },
       ],
@@ -2224,14 +2213,14 @@ export default function App({
         },
         {
           id: 'cal',
-          label: 'Calibrate my filaments…',
+          label: 'Calibrate filaments…',
           icon: 'target',
           onSelect: () => setShowCal(true),
         },
         sep('c1'),
         {
           id: 'swatch-print',
-          label: "Print a swatch of this model's colours",
+          label: 'Print a swatch',
           icon: 'file-down',
           hint: swatchHint(swatch),
           disabled: !swatch || stale,
@@ -2246,7 +2235,7 @@ export default function App({
           id: 'swatch-photo',
           label: 'Photograph a printed swatch…',
           icon: 'camera',
-          hint: 'Photograph the printed swatch to refine the predictions, or compare it by eye and use "After printing" in a colour\'s inspector.',
+          hint: 'Or compare by eye: "After printing" on a colour.',
           disabled: !printedSwatch && (!swatch || stale),
           onSelect: () => setShowSwatchCal(true),
         },
@@ -2322,7 +2311,7 @@ export default function App({
                 disabled: setupProblems.length > 0 || stale || processing,
                 tip:
                   setupProblems[0] ??
-                  `Save ${name}${exportSuffix}.3mf for Bambu Studio with the ${printer.name} profile. Mixed filaments are set up automatically.`,
+                  `Save ${name}${exportSuffix}.3mf for Bambu Studio`,
                 onExport: () => void requestExport(),
               }
             : null
@@ -2430,7 +2419,7 @@ export default function App({
                         title="Kept mixes stay as they are"
                         onClick={() => reoptimizeAll()}
                       >
-                        Choose all mixes again
+                        Re-mix all
                       </Button>
                     </div>
                   </Popover>
@@ -2438,9 +2427,7 @@ export default function App({
                 <IconButton
                   className="sheethandle"
                   icon="grip-horizontal"
-                  label={
-                    sheetOpen ? 'Fold the palette down' : 'Open the palette'
-                  }
+                  label={sheetOpen ? 'Close palette' : 'Open palette'}
                   aria-expanded={sheetOpen}
                   onClick={() => setSheetOpen(!sheetOpen)}
                 />
@@ -2500,8 +2487,7 @@ export default function App({
                   />
                   {keptEdits === (params.matchMode ?? 'baseline') && (
                     <p className="hint" role="status">
-                      Your colour edits are kept, so the texture&apos;s colours
-                      were not redone.
+                      Colour edits kept; texture colours not redone.
                     </p>
                   )}
                   {sameMixes === pal && (
@@ -2860,7 +2846,7 @@ export default function App({
           <Message
             kind="warn"
             testId="late-estimate"
-            closeLabel="Keep what you exported"
+            closeLabel="Keep export"
             onClose={() => {
               // kept: the guard stays on for every later table, so no route changes these colours silently
               setLateEstimate(null);
@@ -2885,19 +2871,19 @@ export default function App({
                   setShowChecklist(false);
                 }}
               >
-                Update, then export again
+                Update and re-export
               </LinkButton>
             }
           >
             {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'}{' '}
-            a better mix now
+            a better mix
           </Message>
         )}
         {corrHeld > 0 && (
           <Message
             kind="warn"
             testId="corr-held"
-            detail="Saved by an earlier version, for unknown filaments."
+            detail="From an earlier version: filaments unknown."
             actions={
               <>
                 <LinkButton
@@ -2923,7 +2909,7 @@ export default function App({
           <Message
             kind="warn"
             testId="fits-held"
-            detail="Saved by an earlier version, for an unknown filament set."
+            detail="From an earlier version: filament set unknown."
             actions={
               <>
                 <LinkButton

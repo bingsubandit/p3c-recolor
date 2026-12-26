@@ -97,7 +97,7 @@ test('L live version tab', async ({ context, page: a }) => {
   const b = await live(context);
   let d = await ask(a);
   console.log('L dialog with live tab open:', await text(d));
-  await expect(d).toContainText('Close the other tabs');
+  await expect(d).toContainText('Close other tabs');
   await d.getByRole('button', { name: 'Cancel' }).click();
   await b.close();
   await clear(a);
@@ -127,7 +127,7 @@ test('C crashed tab', async ({ context, page: a, browserName }) => {
   await b.goto('/');
   await openSetup(b);
   let d = await ask(a);
-  await expect(d).toContainText('Close the other tabs');
+  await expect(d).toContainText('Close other tabs');
   await d.getByRole('button', { name: 'Cancel' }).click();
   if (browserName === 'chromium') {
     const cdp = await context.newCDPSession(b);
@@ -143,7 +143,7 @@ test('C crashed tab', async ({ context, page: a, browserName }) => {
     d = await ask(a);
     const said = await d.innerText();
     await d.getByRole('button', { name: 'Cancel' }).click();
-    expect(said).not.toContain('Close the other tabs');
+    expect(said).not.toContain('Close other tabs');
   }).toPass({ timeout: 30_000 });
 });
 const halfDone = async (ctx: BrowserContext, spoil: boolean) => {

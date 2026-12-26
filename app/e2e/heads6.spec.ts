@@ -83,7 +83,7 @@ for (const sloped of [false, true])
     ).toHaveCount(6);
     await dlg.getByRole('button', { name: 'Studio settings' }).click();
     await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
-      'should show 6 filaments',
+      'Filament list: 6 filaments',
     );
     await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
       'your 5 spools',

@@ -14,7 +14,7 @@ describe('trustState', () => {
   it('no filament calibrated: estimate only', () => {
     const t = trustState([f(1, false), f(2, false)]);
     expect(t.kind).toBe('estimate');
-    expect(t.label).toBe('Estimate only (published colour + TD)');
+    expect(t.label).toBe('Estimate only (colour + TD)');
   });
   it('an empty set is an estimate', () =>
     expect(trustState([]).kind).toBe('estimate'));
@@ -22,11 +22,9 @@ describe('trustState', () => {
     const all = [f(1, true, '2026-11-02T10:00:00Z')];
     expect(trustState(all).detail).not.toContain('newer');
     const t = trustState(all, { newerElsewhere: true });
-    expect(t.label).toBe(
-      'Calibrated for this printer and these filaments, 2026-11-02',
-    );
+    expect(t.label).toBe('Calibrated, 2026-11-02');
     expect(t.detail).toContain(
-      'Another set has a newer calibration of these filaments; this set keeps its own.',
+      'Another set has a newer calibration; this one keeps its own.',
     );
   });
   it('all calibrated: green with the latest fit date', () => {
@@ -35,9 +33,7 @@ describe('trustState', () => {
       f(2, true, '2026-12-01T09:00:00Z'),
     ]);
     expect(t.kind).toBe('calibrated');
-    expect(t.label).toBe(
-      'Calibrated for this printer and these filaments, 2026-12-01',
-    );
+    expect(t.label).toBe('Calibrated, 2026-12-01');
   });
   it('the shipped built-in fit reads as calibrated', () => {
     const t = trustState([f(1, true, 'built-in')]);
@@ -58,7 +54,7 @@ describe('trustState', () => {
   it('stale wins over everything', () => {
     const t = trustState([f(1, true, '2026-12-01')], { stale: true });
     expect(t.kind).toBe('stale');
-    expect(t.label).toBe('Stale: filaments changed since calibration');
+    expect(t.label).toBe('Stale: filaments changed');
   });
 
   describe('edited set', () => {
@@ -67,13 +63,13 @@ describe('trustState', () => {
         edited: true,
       });
       expect(t.kind).toBe('partial');
-      expect(t.label).toBe('Edited set: not calibrated as a whole');
+      expect(t.label).toBe('Edited set: calibrated separately');
       expect(t.label).not.toMatch(/^Calibrated/);
     });
     it('all estimated stays an estimate and says the set was changed', () => {
       const t = trustState([f(1, false), f(2, false)], { edited: true });
       expect(t.kind).toBe('estimate');
-      expect(t.detail).toMatch(/You changed this set/);
+      expect(t.detail).toMatch(/Edited set: only filaments measured before/);
     });
     it('some estimated is partial with the edit note', () => {
       const t = trustState([f(1, true, 'built-in'), f(2, false)], {
@@ -81,7 +77,7 @@ describe('trustState', () => {
       });
       expect(t.kind).toBe('partial');
       expect(t.label).toBe('Partly calibrated: 1 filament estimated');
-      expect(t.detail).toMatch(/You changed this set/);
+      expect(t.detail).toMatch(/Edited set: only filaments measured before/);
     });
     it('without the edited flag the old wording is unchanged', () => {
       expect(trustState([f(1, true, 'built-in')]).kind).toBe('calibrated');
@@ -106,7 +102,7 @@ describe('trustState', () => {
     expect(t.label).toBe('Calibrated on a X1 Carbon, not on this printer');
     // no mismatch: calibrated for this printer, whichever printer that is
     expect(trustState([f(1, true, '2026-12-01')]).label).toContain(
-      'Calibrated for this printer and these filaments',
+      'Calibrated',
     );
   });
 });

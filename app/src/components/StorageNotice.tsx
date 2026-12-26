@@ -5,20 +5,20 @@ import { Message } from '../ui/Message';
 
 const TEXT = {
   all: [
-    'This browser cannot save: closing loses your work',
-    'Storage is blocked or full. Everything still works, but your calibration, filament sets and model are lost when you close or reload this tab. The setup file keeps your printers, filament sets and calibrations.',
+    'Not saving: closing loses your work',
+    'Storage blocked or full. Calibration, filament sets and model are lost on close or reload. A setup file keeps printers, sets and calibrations.',
   ],
   'builtin-table': [
     'Calibration not fully saved: a reload may drop it',
-    'Your calibration works now, but this browser could not save its colours. After a reload it may not be in use. The setup file keeps it.',
+    'Works now, but this browser could not save its colours: a reload may drop it. Save a setup file.',
   ],
   'set-table': [
     'Calibration not fully saved',
-    'Your calibration works now, but this browser could not save its colours. After a reload they are worked out again from your saved measurements. The setup file keeps a copy.',
+    'Works now, but this browser could not save its colours: a reload redoes them from your saved measurements. A setup file keeps a copy.',
   ],
   readings: [
-    'Calibration photo measurements not saved',
-    'Your calibration is saved, but this browser could not save the photo measurements behind it. Save the setup file before you close or reload this tab to keep them.',
+    'Photo measurements not saved',
+    'Calibration saved, photo measurements not. Save a setup file before closing or reloading.',
   ],
 };
 

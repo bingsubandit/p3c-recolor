@@ -861,7 +861,7 @@ export function rebuildCardPlan(text: string): CardPlan {
   const plan = planCardGrid(o.available, rows, o.cols, { design: o.design });
   if (plan.planId !== o.planId)
     throw new Error(
-      'The plan in this file cannot be rebuilt with your filament set (its black and white filaments or slots differ from the card). Set up the same filaments in the same slots, then import it again.',
+      'Black or white filaments differ from the card. Set up the same filaments in the same slots, then import again.',
     );
   if (o.materials) plan.materials = o.materials;
   return plan;

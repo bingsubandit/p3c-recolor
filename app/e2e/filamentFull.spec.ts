@@ -18,7 +18,7 @@ test('the full filament list is fetched when the picker opens, and a brand only 
   await dlg.getByLabel('Search filaments').fill('fiberlogy');
   const row = dlg.getByRole('button', { name: /^Fiberlogy / }).first();
   await expect(row).toBeVisible();
-  await expect(dlg.getByText(/couldn't be loaded/)).toHaveCount(0);
+  await expect(dlg.getByText(/full list failed to load/)).toHaveCount(0);
   expect(requests).toHaveLength(1);
   expect(new URL(requests[0]).origin).toBe(new URL(page.url()).origin);
 

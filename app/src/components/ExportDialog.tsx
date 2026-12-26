@@ -385,7 +385,7 @@ export function ExportDialog({
           {factsOpen && (
             <p className="xp-small xp-about">
               {estimate
-                ? `${estimate.layers.toLocaleString('en')} layers. Usually within 10% of Bambu Studio; the worst of 8 test slices was 16% off.`
+                ? `${estimate.layers.toLocaleString('en')} layers. Usually within 10% of Studio; worst of 8 tests: 16%.`
                 : 'No estimate yet.'}
             </p>
           )}
@@ -567,7 +567,7 @@ export function ExportDialog({
               {printed.short}. Check it in Studio.
             </p>
           )}
-          <Disclosure title="Compare Studio's time and weight">
+          <Disclosure title="Compare with Studio">
             <EstimateCheck
               estimate={estimate}
               studio={studio}

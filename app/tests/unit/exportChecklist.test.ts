@@ -81,7 +81,7 @@ describe('export checklist', () => {
     const few = walls({ wall_loops: '2' });
     expect(few).toHaveLength(1);
     expect(few[0]!.level).toBe('warn');
-    expect(few[0]!.text).toContain('set to 2 walls');
+    expect(few[0]!.text).toContain('has 2 walls');
   });
 
   it('warns about estimates and far colours; an opaque see-through layer adds no Studio step', () => {
@@ -114,7 +114,7 @@ describe('export checklist', () => {
     });
     const w = c.warnings.find((x) => x.id === 'see-through')!;
     expect(w.text).toContain('100% infill');
-    expect(w.text).toContain('Check the infill in Studio');
+    expect(w.text).toContain('Check 100% infill in Studio');
     expect(w.text).toContain('estimate, not calibrated');
     expect(w.text).not.toContain('preview setting only');
     expect(c.studioSteps.join(' ')).toContain('100%');
@@ -156,7 +156,7 @@ describe('export checklist', () => {
 
   it('lists the declared slots, not the spools, and names the unused numbers', () => {
     const five = buildChecklist({ ...base, layers: [layer(1, [1, 3])] });
-    expect(five.studioSteps[1]).toContain('show 5 filaments');
+    expect(five.studioSteps[1]).toContain('Filament list: 5 filaments');
     expect(five.studioSteps[1]).toContain('1 mixed colour');
     const six = buildChecklist({
       ...base,
@@ -164,8 +164,8 @@ describe('export checklist', () => {
       layers: [layer(1, [1])],
     });
     const n = base.filaments.length + 1;
-    expect(six.studioSteps[1]).toContain(`show ${n} filaments`);
-    expect(six.studioSteps[1]).toContain(`number ${n} is not used`);
+    expect(six.studioSteps[1]).toContain(`Filament list: ${n} filaments`);
+    expect(six.studioSteps[1]).toContain(`number ${n} is unused`);
     expect(six.studioSteps.join(' ')).not.toContain('spools');
   });
 

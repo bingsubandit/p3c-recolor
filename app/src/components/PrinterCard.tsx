@@ -42,7 +42,7 @@ export function PrinterCard() {
       setMsg(
         t.info.supportsMixed
           ? `Using "${t.info.printerName}" from ${f.name}.`
-          : `Using "${t.info.printerName}", but this project has no mixed-filament settings: its Bambu Studio may not support mixed filaments.`,
+          : `Using "${t.info.printerName}", but it has no mixed-filament settings: that Studio may not support mixing.`,
       );
     } catch (e) {
       setMsg(`Could not read template: ${(e as Error).message}`);
@@ -115,7 +115,7 @@ export function PrinterCard() {
         </>
       )}
       {upload && (
-        <Field label="Empty project saved from your printer in Bambu Studio (.3mf)">
+        <Field label="Empty Bambu Studio project for your printer (.3mf)">
           <FileButton
             accept=".3mf"
             aria-label="Printer template 3mf"

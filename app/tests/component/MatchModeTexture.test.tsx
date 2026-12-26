@@ -31,8 +31,7 @@ beforeEach(() => {
   converted.modes = [];
 });
 
-const NOTE =
-  "Your colour edits are kept, so the texture's colours were not redone.";
+const NOTE = 'Colour edits kept; texture colours not redone.';
 
 /** A model whose colours the printer cannot all reach, so each Match colours mode converts it differently. */
 async function openPly() {

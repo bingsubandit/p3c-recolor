@@ -53,7 +53,7 @@ test('save my setup, clear the browser storage, load it again: the filament set 
   await page.keyboard.press('Escape');
   await page.getByTestId('mysetup-file').first().setInputFiles(path);
   await expect(
-    page.getByText(/Loaded your setup: 1 filament set added/),
+    page.getByText(/Setup loaded: 1 filament set added/),
   ).toBeVisible();
   await expect(page.getByTestId('mysetup-prompt')).toHaveCount(0);
   await openSetup(page);

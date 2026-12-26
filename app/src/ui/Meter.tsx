@@ -22,7 +22,7 @@ export function Meter({
   withLabel?: boolean;
 }) {
   const m = matchLevel(de);
-  const tip = `${m.label} (ΔE00 ${de.toFixed(1)}): how close the predicted print is to the target colour.${m.far ? ' The set cannot reach this colour; the closest mix is shown.' : ''}${extra ? ' ' + extra : ''}`;
+  const tip = `${m.label} (ΔE00 ${de.toFixed(1)}): predicted print against target.${m.far ? ' Out of reach: closest mix shown.' : ''}${extra ? ' ' + extra : ''}`;
   return (
     <span
       className={`meter ${tone(m.bars)}`}
