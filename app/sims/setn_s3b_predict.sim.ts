@@ -193,9 +193,7 @@ it('all or merge', () => {
     appCommit: execSync('git rev-parse HEAD').toString().trim(),
     inputs: {
       'app/src/assets/generic_table.json': sha('src/assets/generic_table.json'),
-      'app/public/legacy/top_lin.json': sha(
-        'public/legacy/top_lin.json',
-      ),
+      'app/public/legacy/top_lin.json': sha('public/legacy/top_lin.json'),
     },
     model:
       'modelFromSet(BUILTIN_SET, engine kernel, mcTarget BAKE_TARGET_DE00, seed ESTIMATE_SEED) -> v1ToV2, physical black, NO_BLACK, deposit 0 (the model of generic_top_lin.json)',

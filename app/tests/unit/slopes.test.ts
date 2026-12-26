@@ -10,7 +10,11 @@ import JSZip from 'jszip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Cal from '../../src/lib/calibration/store';
 import { deltaE00, linToLab, type RGB } from '../../src/lib/color';
-import { BUILTIN_SET, GENERIC_SET, modelFromSet } from '../../src/lib/filaments';
+import {
+  BUILTIN_SET,
+  GENERIC_SET,
+  modelFromSet,
+} from '../../src/lib/filaments';
 import { slopeColour, staircaseGeometry } from '../../src/lib/flatTopColour';
 import { installFlatTop } from '../../src/lib/flatTopPreview';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';

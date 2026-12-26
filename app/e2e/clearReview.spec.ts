@@ -6,7 +6,10 @@ import {
   newSet,
   openSetup,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ page }) => oldSpools(page));
 const OLD = '/home/user/work/clearreview/old/app/dist';
 const state = (p: Page) => p.getByTestId('setup-state');
 const dump = (p: Page) =>
@@ -199,7 +202,7 @@ test('E4 a locked mix across a clear', async ({ page: p }) => {
     .click({ timeout: 5000 });
   await log('undone');
   await openSetup(p);
-  await setRow(p, 'Starter set').click();
+  await setRow(p, 'CMYKW').click();
   await log('plain set switch');
 });
 test('E5 undo and redo around a clear', async ({ page: p }) => {

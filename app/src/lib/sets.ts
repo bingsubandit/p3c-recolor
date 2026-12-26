@@ -48,7 +48,12 @@ import { createEstimateScheduler } from './estimateScheduler';
 import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';
 import { loadLegacyShipped, shippedOf } from './shippedTables';
 import { materialOf, materialTypes } from './materials';
-import { setPrintProcess, setReservedSlots, type Table, defaultTable } from './optimizer';
+import {
+  setPrintProcess,
+  setReservedSlots,
+  type Table,
+  defaultTable,
+} from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
@@ -782,8 +787,7 @@ async function activate(): Promise<void> {
       calKey(s),
       {
         table: shipped,
-        model: () =>
-          (model ??= modelFromSet(factory, { seed: ESTIMATE_SEED })),
+        model: () => (model ??= modelFromSet(factory, { seed: ESTIMATE_SEED })),
       },
       accept,
     );
@@ -2145,8 +2149,7 @@ export async function migrateLegacyCalibrations(): Promise<void> {
   if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
     if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
   }
-  for (const set of state.sets)
-    await adoptStoredCalibration(set);
+  for (const set of state.sets) await adoptStoredCalibration(set);
 }
 
 /**
@@ -2328,9 +2331,9 @@ export const isQuickTable = (): boolean =>
   Cal.currentCalibration() === null && !onShippedTable();
 
 /** Test hook: back to a fresh setup without touching storage. */
-export async function resetSetupForTests(
-  opts: { old?: boolean } = {},
-): Promise<void> {
+export async function resetSetupForTests(opts: {
+  old?: boolean;
+} = {}): Promise<void> {
   estimates.reset();
   state = known = opts.old
     ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }

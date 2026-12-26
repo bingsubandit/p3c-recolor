@@ -16,7 +16,7 @@ const card = (page: import('@playwright/test').Page) =>
 
 test('a clean browser shows what is loaded without listing filaments, and offers to load a setup file', async ({ page }) => {
   await page.goto('/');
-  await expect(card(page)).toContainText('Starter set');
+  await expect(card(page)).toContainText('CMYKW');
   await expect(card(page)).toContainText('Estimate');
   await expect(card(page)).not.toContainText(/cyan|magenta/i);
   await expect(card(page).getByTestId('card-cost')).toContainText('≈', {

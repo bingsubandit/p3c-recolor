@@ -5,12 +5,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 import { oldShipped } from '../../tests/legacyFiles';
 import { legacyTable } from './benchmark/legacyTable';
 import * as Cal from './calibration/store';
-import {
-  genericSet,
-  legacySet,
-  upgradeSetup,
-  usedOldSet,
-} from './defaultSets';
+import { genericSet, legacySet, upgradeSetup, usedOldSet } from './defaultSets';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
@@ -20,7 +15,11 @@ import {
 import { defaultTable } from './optimizer';
 import * as Sets from './sets';
 import { KEYS } from './state/storage';
-import { exportUserStateText, planImport, readUserStateFile } from './userState/file';
+import {
+  exportUserStateText,
+  planImport,
+  readUserStateFile,
+} from './userState/file';
 import { applyImport } from './userState/file';
 
 const mem = installMemStorage();
@@ -73,7 +72,11 @@ const calibrationText = () =>
       layer: 0.2,
       depth: 1.2,
     },
-    table: { ...legacyTable, version: 'my own calibration', uncalibrated: undefined },
+    table: {
+      ...legacyTable,
+      version: 'my own calibration',
+      uncalibrated: undefined,
+    },
   });
 
 const expectOldSet = () => {
@@ -160,9 +163,7 @@ describe('a browser that used the old built-in set', () => {
       [KEYS.correctionsBySet]: { version: 2, sets: { [bucket]: {} } },
     });
     expect(Sets.allSets()[0]).toEqual(legacySet());
-    expect(
-      usedOldSet({ [KEYS.printedCards]: '[{"planId":"a"}]' }),
-    ).toBe(true);
+    expect(usedOldSet({ [KEYS.printedCards]: '[{"planId":"a"}]' })).toBe(true);
   });
 
   it('keeps it when the set was only active, never calibrated, on its own shipped table', async () => {
@@ -190,8 +191,13 @@ describe('a browser that used the old built-in set', () => {
   });
 
   it('gets the unbranded set in the old place when nothing shows use of the built-in one', async () => {
-    await open({ [KEYS.setup]: oldSetup({ sets: [custom], setId: custom.id }) });
-    expect(Sets.allSets().map((s) => s.id)).toEqual([DEFAULT_SET_ID, custom.id]);
+    await open({
+      [KEYS.setup]: oldSetup({ sets: [custom], setId: custom.id }),
+    });
+    expect(Sets.allSets().map((s) => s.id)).toEqual([
+      DEFAULT_SET_ID,
+      custom.id,
+    ]);
     expect(Sets.activeSet().id).toBe(custom.id);
     // a stored setup that names the built-in set as the active one refers to it
     expect(upgradeSetup(oldSetup(), false)).toMatchObject({

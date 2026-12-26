@@ -11,12 +11,7 @@ import { shortDate } from '../lib/userState/fileStatus';
 import { FileRow } from './FileRow';
 import { ForgetDialog } from './ForgetDialog';
 import { PrinterCard } from './PrinterCard';
-import {
-  SetForm,
-  SetList,
-  setMenuItems,
-  type SetEdit,
-} from './SetList';
+import { SetForm, SetList, setMenuItems, type SetEdit } from './SetList';
 import { SpoolTiles } from './SpoolTiles';
 import {
   Button,

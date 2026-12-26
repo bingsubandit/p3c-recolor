@@ -19,10 +19,7 @@ import { genericShipped, shippedOf, type Shipped } from './shippedTables';
 import { flatTopModel } from './topColumnBake';
 
 export { flatGeometry, flatTopColour } from './flatTopColour';
-export type {
-  SlopeColumnAsset,
-  TopColumnAsset,
-} from './shippedTables';
+export type { SlopeColumnAsset, TopColumnAsset } from './shippedTables';
 
 const columnOf = (s: Shipped, lin: number[][]): Map<string, RGB> =>
   new Map(
@@ -37,7 +34,8 @@ export function shippedTopColumn(
   s: Shipped = genericShipped(),
 ): Map<string, RGB> | null {
   const a = s.top;
-  return a.table === s.table.version && a.top_lin.length === s.table.recipes.length
+  return a.table === s.table.version &&
+    a.top_lin.length === s.table.recipes.length
     ? columnOf(s, a.top_lin)
     : null;
 }
@@ -72,8 +70,7 @@ export const previewFlatTop: FlatTopSource = (recipe, side) => {
       return u.get(recipeKey(recipe));
     }
     let t = topColumns.get(table);
-    if (t === undefined)
-      topColumns.set(table, (t = shippedTopColumn(shipped)));
+    if (t === undefined) topColumns.set(table, (t = shippedTopColumn(shipped)));
     return t?.get(recipeKey(recipe));
   }
   const m = tableFlatModel();

@@ -5,7 +5,10 @@ import {
   newSet,
   openSetup,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ page }) => oldSpools(page));
 
 // every set but the loaded one is a row
 const savedRows = (page: Page) => page.locator('.setrow');
@@ -55,6 +58,6 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   await a.reload();
   await openSetup(a);
   await expect(savedRows(a)).toHaveCount(2);
-  await setRow(a, 'Starter set').click();
+  await setRow(a, 'CMYKW').click();
   await expect(a.getByTestId('setup-status')).toContainText('Calibrated');
 });

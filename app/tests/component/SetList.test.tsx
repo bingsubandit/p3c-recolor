@@ -61,7 +61,9 @@ describe('the sets in Setup', () => {
         '2 of 5 calibrated',
       ),
     );
-    expect(status('cmykw-generic')).toHaveTextContent('2 of 5 filaments calibrated');
+    expect(status('cmykw-generic')).toHaveTextContent(
+      '2 of 5 filaments calibrated',
+    );
     await Sets.recordFit(Cal.currentModel());
     await applyTableOfFits();
     await waitFor(() =>
@@ -70,7 +72,9 @@ describe('the sets in Setup', () => {
       ),
     );
     // the other set shares four of those filaments; the status is the one of the slots
-    expect(status('cmykw-generic')).toHaveTextContent('4 of 5 filaments calibrated');
+    expect(status('cmykw-generic')).toHaveTextContent(
+      '4 of 5 filaments calibrated',
+    );
   });
 
   it('a row switches the set, and a copy of nothing is made', async () => {
@@ -80,9 +84,7 @@ describe('the sets in Setup', () => {
     await user.click(
       await screen.findByRole('button', { name: /^CMYKW.*estimates/ }),
     );
-    await waitFor(() =>
-      expect(Sets.activeSet().id).toBe('cmykw-generic'),
-    );
+    await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw-generic'));
     expect(Sets.allSets()).toHaveLength(2);
     expect(screen.getByTestId('set-name')).toHaveTextContent('CMYKW');
   });

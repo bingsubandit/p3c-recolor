@@ -7,7 +7,10 @@ import {
   openSetup,
   removeSpool,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ page }) => oldSpools(page));
 const LIVE = '/home/user/work/clearreview/app/old/index.html';
 const ask = async (p: Page) => {
   await openSetup(p);
@@ -335,7 +338,7 @@ test('K2 kept mix: clear, one edit, undo twice', async ({ page: p }) => {
 test('K3 plain switch: is the release said', async ({ page: p }) => {
   await locked(p);
   await openSetup(p);
-  await setRow(p, 'Starter set').click();
+  await setRow(p, 'CMYKW').click();
   await p.waitForTimeout(3000);
   console.log('K3', await pal(p), '| messages:', await msgs(p));
 });

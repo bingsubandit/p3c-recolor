@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loadCube, newSet, openSetup, setRow } from './helpers';
+import { loadCube, newSet, openSetup, setRow, oldSpools } from './helpers';
+
+test.beforeEach(({ page }) => oldSpools(page));
 const start = async (p: Page, set: string, lock: boolean) => {
   const errs: string[] = [];
   p.on('pageerror', (e) => errs.push(e.message));
@@ -57,7 +59,7 @@ for (const set of ['RGB + White', 'CMY'])
   }
 test('plain switch RGB + White -> Starter set', async ({ page: p }) => {
   const errs = await start(p, 'RGB + White', true);
-  await setRow(p, 'Starter set').click();
+  await setRow(p, 'CMYKW').click();
   await p.waitForTimeout(3000);
   console.log(
     'SWITCH alive',

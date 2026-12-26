@@ -14,7 +14,10 @@ import {
   openPrinterRow,
   spools,
   removeSpool,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ page }) => oldSpools(page));
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, '..', 'tests', 'fixtures', 'files');
@@ -106,7 +109,7 @@ async function makeSetB(page: Page) {
 
 async function useStarter(page: Page) {
   const dlg = await openSetup(page);
-  await setRow(page, 'Starter set').click();
+  await setRow(page, 'CMYKW').click();
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(dlg).toBeHidden();
 }
@@ -164,7 +167,7 @@ test('a second synthetic set starts uncalibrated, never shows the first set\u201
   await makeSetB(page);
   await expect(setupState(page)).toHaveText('Estimate');
   await openSetup(page);
-  await expect(page.getByTestId('set-name')).not.toHaveText('Starter set');
+  await expect(page.getByTestId('set-name')).not.toHaveText('CMYKW');
   for (const i of [1, 2, 3])
     await expect(
       page.getByRole('button', { name: new RegExp(`^Slot ${i}:.*estimate`) }),

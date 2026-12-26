@@ -422,8 +422,7 @@ export default function App({
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
       // a set of your own is calibrated filament by filament; the note says so while some filament is an estimate
-      edited:
-        !Sets.usesShippedTable(fset) && status.some((f) => !f.calibrated),
+      edited: !Sets.usesShippedTable(fset) && status.some((f) => !f.calibrated),
     });
   }, [
     fset,

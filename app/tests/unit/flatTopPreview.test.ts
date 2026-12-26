@@ -6,7 +6,11 @@ import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Cal from '../../src/lib/calibration/store';
-import { BUILTIN_SET, GENERIC_SET, modelFromSet } from '../../src/lib/filaments';
+import {
+  BUILTIN_SET,
+  GENERIC_SET,
+  modelFromSet,
+} from '../../src/lib/filaments';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
 import {
   flatGeometry,

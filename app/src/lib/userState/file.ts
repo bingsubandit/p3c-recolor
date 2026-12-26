@@ -160,8 +160,7 @@ function upgradeFile(state: UserState): UserState {
   const used =
     state.active?.loadoutId === LEGACY_SET_ID ||
     state.calibrations.some(
-      (r) =>
-        r.setId === LEGACY_SET_ID || r.filaments.some((f) => spool(f.key)),
+      (r) => r.setId === LEGACY_SET_ID || r.filaments.some((f) => spool(f.key)),
     ) ||
     !!state.corrections?.some(
       (c) => c.held || c.parts?.some((p) => spool(p.key)),
@@ -209,8 +208,7 @@ export async function planImport(file: UserState): Promise<ImportPlan> {
     if (!c) plan.added.filaments++;
     else if (
       own.has(f.key) &&
-      ((f.hex ?? null) !== (c.hex ?? null) ||
-      (f.td ?? null) !== (c.td ?? null))
+      ((f.hex ?? null) !== (c.hex ?? null) || (f.td ?? null) !== (c.td ?? null))
     )
       attrs++;
   }
@@ -519,7 +517,9 @@ export async function applyImport(
     ...inc.filaments.map((f) => [f.key, f] as const),
     // this device's attributes win, except those only the default set as it came has
     ...cur.filaments
-      .filter((f) => own.has(f.key) || !inc.filaments.some((x) => x.key === f.key))
+      .filter(
+        (f) => own.has(f.key) || !inc.filaments.some((x) => x.key === f.key),
+      )
       .map((f) => [f.key, f] as const),
   ]);
 
@@ -577,9 +577,7 @@ export async function applyImport(
     inc.loadouts.some((l) => l.id === LEGACY_SET_ID) &&
     setup.sets.some((s) => s.id === LEGACY_SET_ID)
   ) {
-    const i = setup.sets.findIndex((s) =>
-      isUntouchedDefault(s as FilamentSet),
-    );
+    const i = setup.sets.findIndex((s) => isUntouchedDefault(s as FilamentSet));
     if (i >= 0) {
       setup.sets.splice(i, 1);
       if (!setup.setId || setup.setId === DEFAULT_SET_ID)

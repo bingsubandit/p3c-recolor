@@ -34,9 +34,8 @@ export const isUntouchedDefault = (s: FilamentSet): boolean =>
 export const withDefault = (sets: FilamentSet[]): FilamentSet[] =>
   sets.length ? sets : [genericSet()];
 
-export const LEGACY_KEYS_OF_SPOOLS: readonly string[] = BUILTIN_SET.filaments.map(
-  (f) => filamentKey(identityOfLegacy(f)),
-);
+export const LEGACY_KEYS_OF_SPOOLS: readonly string[] =
+  BUILTIN_SET.filaments.map((f) => filamentKey(identityOfLegacy(f)));
 const spools = new Set(LEGACY_KEYS_OF_SPOOLS);
 const isSpool = (x: unknown): boolean => {
   const f = x as { brand?: unknown; name?: unknown; material?: unknown } | null;

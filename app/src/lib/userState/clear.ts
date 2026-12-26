@@ -191,7 +191,7 @@ export function inventory(s: Snapshot): Inventory {
       return null;
     }
   };
-  const stored = (json<{ sets?: FilamentSet[] }>(KEYS.setup)?.sets ?? []);
+  const stored = json<{ sets?: FilamentSet[] }>(KEYS.setup)?.sets ?? [];
   const untouched = !stored.some(
     (s) => s.id === DEFAULT_SET_ID && !isUntouchedDefault(s),
   );

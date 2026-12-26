@@ -34,8 +34,7 @@ it(
           const s = JSON.parse(
             readFileSync(join(process.env.MERGE!, f), 'utf8'),
           ) as Shard;
-          if (s.table !== table.version)
-            throw new Error('another table: ' + f);
+          if (s.table !== table.version) throw new Error('another table: ' + f);
           return s.rows;
         })
         .sort((a, b) => a.i - b.i);
