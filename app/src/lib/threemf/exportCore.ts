@@ -11,7 +11,22 @@ import {
 import { remapPaintString, type PaintDialect } from './paint';
 import { recipeKey } from '../recipeKey';
 import { processOf } from '../printEstimate';
-import { paintTopFaces, type BandSlots, type TopFaceReport } from './topFaces';
+import {
+  noTopFaces,
+  prepareTopFaces,
+  type BandSlots,
+  type TopFaceReport,
+} from './topFaces';
+import { assembleProject } from './assemble';
+import {
+  placeObjects,
+  plateCount,
+  plateOrigin,
+  plateSettings,
+  type boxOf,
+} from '../scene/position';
+import type { ColourMap } from '../scene/scene';
+import { firstValue } from '../printerLimits';
 import { applyOrientation } from './orient';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
@@ -347,6 +362,10 @@ export interface ExportSource {
   content:
     | { kind: 'painted'; files: ZipEntry[] }
     | { kind: 'textured'; raw: TexturedRaw };
+  /** of a project of several: the object's name, its box as oriented, and its extruder -> colour id */
+  name?: string;
+  box?: ReturnType<typeof boxOf>;
+  colours?: ColourMap;
   /** object settings of the file that the top rule's process reads */
   settings?: Record<string, string>;
   orient?: number[];
@@ -358,7 +377,8 @@ export interface ExportSource {
 }
 
 export interface ExportJob {
-  source: ExportSource;
+  /** the objects in list order; assignments and see-through are by colour id (one source: its own extruders) */
+  sources: ExportSource[];
   assignments: ColorAssignment[];
   printer: ExportPrinter;
   filaments?: readonly SetFilament[];
@@ -621,9 +641,16 @@ async function writeProject(
   zip: JSZip,
   plan: SlotPlan,
   job: ExportJob,
+  plates = 1,
 ): Promise<void> {
   const tpl = job.printer.template;
   const settings = projectSettingsOf(plan, job);
+  // one tower position per plate: with a single one Bambu Studio puts the tower of the second plate elsewhere
+  if (plates > 1)
+    for (const k of ['wipe_tower_x', 'wipe_tower_y']) {
+      const v = settings[k];
+      settings[k] = Array(plates).fill(Array.isArray(v) ? v[0] : v);
+    }
   zip.file(
     'Metadata/project_settings.config',
     JSON.stringify(settings, null, 4),
@@ -636,10 +663,17 @@ async function writeProject(
   for (const f of Object.keys(zip.files)) if (isStale(f)) zip.remove(f);
 }
 
+const colourOf = (source: ExportSource, e: number): number =>
+  source.colours?.[e] ?? e;
+
 const slotsOf =
   (source: ExportSource, plan: SlotPlan) =>
   (s: number): number =>
-    s === 0 ? 0 : (plan.map.get(s) ?? source.standIns[s] ?? source.standIn);
+    s === 0
+      ? 0
+      : (plan.map.get(colourOf(source, s)) ??
+        source.standIns[s] ??
+        source.standIn);
 
 const compress = (z: JSZip) =>
   z.generateAsync({
@@ -776,10 +810,48 @@ async function writeSource(
   return zip;
 }
 
-/** Plan the slots, write the source and the project files, compress. */
+/** The files of one plan: the one source's own package, or all sources assembled over their plates. */
+async function packageOf(
+  job: ExportJob,
+  zips: JSZip[],
+  plan: SlotPlan,
+): Promise<{ zip: JSZip; plates: number }> {
+  if (job.sources.length === 1) return { zip: zips[0], plates: 1 };
+  const settings = projectSettingsOf(plan, job);
+  const bed = plateSettings(settings);
+  const boxes = job.sources.map((s) => s.box!);
+  const places = placeObjects(boxes, bed);
+  const plates = plateCount(places);
+  const zip = await assembleProject(
+    job.sources.map((source, i) => {
+      const [ox, oy] = plateOrigin(places[i].plate, plates, bed);
+      const slot = slotsOf(source, plan);
+      return {
+        zip: zips[i],
+        name: source.name!,
+        rename: source.content.kind === 'textured',
+        extruder: slot(1) || (source.standIns[1] ?? source.standIn),
+        plate: places[i].plate,
+        dx: ox + places[i].x - boxes[i].x,
+        dy: oy + places[i].y - boxes[i].y,
+      };
+    }),
+    {
+      application: job.printer.template.application,
+      plates,
+      layerHeight: String(firstValue(settings.layer_height)),
+    },
+  );
+  return { zip, plates };
+}
+
+/** Plan the slots once for all sources, write each, assemble them, add the project files, compress. */
 export async function runExport(job: ExportJob): Promise<ExportOutput> {
-  const { source, assignments, printer } = job;
-  const plan = planSlots(assignments, printer.physical, source.usedExtruders);
+  const { sources, assignments, printer } = job;
+  const used = new Set(
+    sources.flatMap((s) => s.usedExtruders.map((e) => colourOf(s, e))),
+  );
+  const plan = planSlots(assignments, printer.physical, [...used]);
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
       `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}. Reduce the number of mixed filaments (Max mixed filaments).`,
@@ -788,41 +860,64 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
     throw new Error(
       `Bambu Studio takes at most ${MAX_STUDIO_TOTAL} filaments in total (physical plus mixed), this export needs ${plan.total}.`,
     );
-  const zip = await writeSource(
-    source,
-    slotsOf(source, plan),
-    printer.template.application,
+  const zips: JSZip[] = [];
+  for (const source of sources)
+    zips.push(
+      await writeSource(
+        source,
+        slotsOf(source, plan),
+        printer.template.application,
+      ),
+    );
+  const write = async (final: SlotPlan) => {
+    const { zip, plates } = await packageOf(job, zips, final);
+    await writeProject(zip, final, job, plates);
+    return compress(zip);
+  };
+  const painted = sources.flatMap((s, i) =>
+    s.content.kind === 'painted' ? [i] : [],
   );
-  if (!job.topRecipe || source.content.kind === 'textured') {
-    await writeProject(zip, plan, job);
-    return { bytes: await compress(zip) };
-  }
+  if (!job.topRecipe || !painted.length) return { bytes: await write(plan) };
 
   const choose = chooserOf(job.choices);
-  const see = new Set(source.seeThrough);
+  const see = new Set(
+    sources.flatMap((s) => (s.seeThrough ?? []).map((e) => colourOf(s, e))),
+  );
   let tops = planTopSlots(plan, assignments, see, undefined, choose);
-  let rep: TopFaceReport = {
-    repainted: 0,
-    mid: 0,
-    candidates: 0,
-    thin: 0,
-    shared: 0,
-    capCounts: [],
-  };
-  if (tops.topOf.size + tops.midOf.size)
-    rep = await paintTopFaces(
-      zip,
-      (used) => {
-        tops = planTopSlots(plan, assignments, see, used, choose);
-        return { top: tops.topOf, mid: tops.midOf };
-      },
-      // the process of the project (template plus overrides; the mixed slots do not change it), as the preview reads it
-      processOf(projectSettingsOf(plan, job), source.settings),
-      job.topCapCounts,
-    );
-  await writeProject(zip, tops.plan, job);
+  const rep = noTopFaces();
+  if (tops.topOf.size + tops.midOf.size) {
+    // the process of the project (template plus overrides; the mixed slots do not change it), as the preview reads it
+    const settings = projectSettingsOf(plan, job);
+    const found = [];
+    for (const i of painted) {
+      const t = await prepareTopFaces(
+        zips[i],
+        processOf(settings, sources[i].settings),
+        job.topCapCounts,
+      );
+      if (t) found.push(t);
+    }
+    if (found.length) {
+      const bands: BandSlots = {
+        top: new Set(found.flatMap((t) => [...t.used.top])),
+        mid: new Set(found.flatMap((t) => [...t.used.mid])),
+      };
+      tops = planTopSlots(plan, assignments, see, bands, choose);
+      for (const t of found) {
+        const r = await t.apply({ top: tops.topOf, mid: tops.midOf });
+        rep.repainted += r.repainted;
+        rep.mid += r.mid;
+        rep.candidates += r.candidates;
+        rep.thin += r.thin;
+        rep.shared += r.shared;
+        r.capCounts.forEach(
+          (n, k) => (rep.capCounts[k] = (rep.capCounts[k] ?? 0) + n),
+        );
+      }
+    }
+  }
   return {
-    bytes: await compress(zip),
+    bytes: await write(tops.plan),
     top: {
       ...rep,
       recipes: new Set([...tops.topOf.keys(), ...tops.midOf.keys()]).size,

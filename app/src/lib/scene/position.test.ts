@@ -22,12 +22,14 @@ const apart = (a: Rect, b: Rect) =>
   Math.max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3]);
 
 /** mulberry32 */
-const random = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+const random =
+  (seed: number) =>
+  () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 
 function check(boxes: ObjectBox[], s: PlateSettings) {
   const places = placeObjects(boxes, s);
@@ -127,9 +129,9 @@ describe('position of several objects', () => {
       tower: [15, 15],
     };
     const [p] = placeObjects([{ w: 30, d: 30, h: 30 }], s);
-    expect(apart([p.x, p.y, p.x + 30, p.y + 30], s.exclude[0])).toBeGreaterThanOrEqual(
-      TOWER_GAP,
-    );
+    expect(
+      apart([p.x, p.y, p.x + 30, p.y + 30], s.exclude[0]),
+    ).toBeGreaterThanOrEqual(TOWER_GAP);
   });
 
   it('plates lie as in Bambu Studio', () => {

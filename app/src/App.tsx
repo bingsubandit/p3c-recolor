@@ -85,6 +85,7 @@ import {
   localAssignments,
   localIds,
   localRecord,
+  ownSeeThrough,
   placedObject,
   sceneAreas,
   sceneColours,
@@ -121,7 +122,8 @@ import {
   midRecipesNeeded,
   topRecipesReady,
 } from './lib/topRecipe';
-import { exportWith, topRecipesOf } from './lib/threemf/export';
+import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
+import { boxOf, placeObjects, plateSettings } from './lib/scene/position';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -138,6 +140,7 @@ import {
   printerComparable,
   printerKey,
   processSettings,
+  templateOf,
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
@@ -1801,18 +1804,20 @@ export default function App({
     } finally {
       release();
     }
-    // a plate of one object; several are step 3 of project/research/multi-object.md
-    const { colours } = object!;
     signal.throwIfAborted();
-    return exportWith(
-      (job) => exportInWorker(job, signal),
-      model!,
-      objectAssignments(colours, assignments),
+    return exportScene(
+      objects.map((o, i) => ({
+        model: oriented[i].model!,
+        colours: o.colours,
+        name: o.name,
+      })),
+      assignments,
       {
-        seeThroughExtruders: objectExtruders(colours, seeExtruders),
+        seeThroughExtruders: seeExtruders,
         topRecipe: true,
         onTopReport: (r) => console.info('top recipe export', r),
       },
+      (job) => exportInWorker(job, signal),
     );
   };
   const saveExport = async (bytes: Uint8Array) => {
@@ -1844,7 +1849,11 @@ export default function App({
     const printsIn = (x: Transparency) => JSON.stringify(seeFn(x) ?? null);
     if (g && (!t || !was || printsIn(t) !== printsIn(pal.transparency![id])))
       for (const e of g.members) delete recipes[e];
-    edit('Change see-through', { ...r.state, recipes }, { solve: 'missing' });
+    const own = ownSeeThrough(history.state.objects, { ...r.state, recipes });
+    edit('Change see-through', own.pal, {
+      solve: 'missing',
+      extra: { objects: [...own.objects] },
+    });
   };
   // colours whose mix uses a filament that is not calibrated: less certain
   const uncalUsed = useMemo(
@@ -1886,14 +1895,15 @@ export default function App({
   }, [pal.recipes, stale, tableEpoch, calActive, topMasks, seeExtruders]);
   const objectTops = useMemo(
     () =>
-      objects.map((o, i) =>
-        topRecipesOf(
-          o.source.loaded,
-          objectAssignments(o.colours, assignments),
-          objectExtruders(o.colours, seeExtruders),
-          printer,
-          topMasks[i],
-        ),
+      sceneTopRecipesOf(
+        objects.map((o, i) => ({
+          model: o.source.loaded,
+          colours: o.colours,
+          topMask: topMasks[i],
+        })),
+        assignments,
+        seeExtruders,
+        printer,
       ),
     [
       shapes,
@@ -1905,15 +1915,42 @@ export default function App({
       topMasks,
     ],
   );
-  // the estimate of a plate of one object; several are step 3 of project/research/multi-object.md
+  // the plate of every object: one object stays where it is, several are placed (lib/scene/position.ts)
+  const orientedModels = useShallow(oriented.map((o) => o.model));
+  const boxes = useMemo(
+    () =>
+      objects.length < 2
+        ? []
+        : oriented.map((o) => o.model && boxOf(o.model.positions)),
+    [objects.length, orientedModels],
+  );
+  const plates = useMemo(() => {
+    const known = boxes.flatMap((b) => (b ? [b] : []));
+    return known.length === boxes.length
+      ? placeObjects(known, plateSettings(templateOf(printer).settings)).map(
+          (p) => p.plate,
+        )
+      : [];
+  }, [boxes, printer]);
+  const geometries = useShallow(
+    oriented.map((o) => o.result?.geometry ?? null),
+  );
+  const estimated = useMemo(
+    () =>
+      objects.map((o, i) => ({
+        geometry: geometries[i] ?? null,
+        plate: plates[i] ?? 0,
+        groupKinds: o.source.loaded.groupKinds,
+        recipes: objectRecipes(o.colours, pal.recipes),
+        topRecipes: objectTops[i]?.tops ?? NO_TOPS,
+        midRecipes: objectTops[i]?.mids ?? NO_TOPS,
+      })),
+    [shapes, geometries, plates, pal.recipes, objectTops],
+  );
   const { estimate, rows: useRows } = usePrintEstimate({
-    geometry: oriented[0]?.result?.geometry ?? null,
-    groupKinds: model?.groupKinds,
+    objects: estimated,
     process: proc,
     stale,
-    recipes: object ? objectRecipes(object.colours, pal.recipes) : pal.recipes,
-    topRecipes: objectTops[0]?.tops ?? NO_TOPS,
-    midRecipes: objectTops[0]?.mids ?? NO_TOPS,
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();

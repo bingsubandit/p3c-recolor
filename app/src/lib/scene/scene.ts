@@ -6,6 +6,7 @@ import { ROT_IDENT } from '../orientation';
 import { addAreas, shares, type AreaSum } from '../palette';
 import type { ModelRef, TexParams } from '../undo/modelRef';
 import type { ColorAssignment, GroupKind, LoadedModel } from '../types';
+import type { PaletteState } from '../palette';
 import { deepEqual } from '../undo/equal';
 
 /** the file's extruder number -> palette colour id */
@@ -72,6 +73,64 @@ export const sameObjects = (
     }));
 
 type Shape = Pick<PlacedObject, 'source' | 'colours'>;
+
+/**
+ * See-through colours are never shared between objects: every later object that uses one gets a colour id of its own,
+ * with the same target, mix and setting, merged among themselves as the originals are. Nothing to do: the arguments.
+ */
+export function ownSeeThrough(
+  objects: readonly PlacedObject[],
+  pal: PaletteState,
+): { objects: readonly PlacedObject[]; pal: PaletteState } {
+  let next = Math.max(0, ...Object.keys(pal.targets).map(Number)) + 1;
+  const taken = new Set<number>();
+  const copies: [number, number][] = [];
+  const links = [...pal.links];
+  const out = objects.map((o) => {
+    const renamed = new Map<number, number>();
+    const colours: ColourMap = {};
+    for (const [e, id] of Object.entries(o.colours)) {
+      if (pal.transparency?.[id] && taken.has(id)) {
+        if (!renamed.has(id)) {
+          renamed.set(id, next);
+          copies.push([id, next++]);
+        }
+        colours[+e] = renamed.get(id)!;
+      } else colours[+e] = id;
+    }
+    for (const id of Object.values(o.colours)) taken.add(id);
+    for (const [a, b] of pal.links)
+      if (renamed.has(a) && renamed.has(b))
+        links.push([renamed.get(a)!, renamed.get(b)!]);
+    return renamed.size ? { ...o, colours } : o;
+  });
+  if (!copies.length) return { objects, pal };
+  const copied = <T>(of: Record<number, T>): Record<number, T> => ({
+    ...of,
+    ...Object.fromEntries(
+      copies.flatMap(([from, to]) =>
+        of[from] === undefined ? [] : [[to, of[from]]],
+      ),
+    ),
+  });
+  const also = (ids: number[]) => [
+    ...ids,
+    ...copies.flatMap(([from, to]) => (ids.includes(from) ? [to] : [])),
+  ];
+  return {
+    objects: out,
+    pal: {
+      ...pal,
+      targets: copied(pal.targets),
+      recipes: copied(pal.recipes),
+      transparency: copied(pal.transparency!),
+      locked: also(pal.locked),
+      separated: also(pal.separated),
+      ...(pal.custom ? { custom: also(pal.custom) } : {}),
+      links,
+    },
+  };
+}
 
 /** Surface-area share (0..1) per colour id over the whole plate: absolute areas are summed, then normalised once. */
 export function sceneAreas(objects: readonly Shape[]): Record<number, number> {

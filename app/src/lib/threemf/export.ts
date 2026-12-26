@@ -11,6 +11,14 @@ import {
   type TopChoice,
 } from '../optimizer';
 import { TOP_MID, TOP_PAINT } from '../topFaceRule';
+import {
+  identityColours,
+  localAssignments,
+  localIds,
+  localRecord,
+  type ColourMap,
+} from '../scene/scene';
+import { boxOf } from '../scene/position';
 import type { BandSlots } from './topFaces';
 import type { TexturedRaw } from '../textured/types';
 import {
@@ -110,46 +118,60 @@ export const planTopSlots = (
   used?: BandSlots,
 ) => planTopSlotsFor(plan, assignments, seeThrough, used, CHOOSER);
 
-/**
- * The top and middle mixes of a model export, for the preview and the print estimate: `tops` maps a source extruder to
- * its S where faces are repainted; `keepR` lists the extruders whose S faces stay in the wall recipe (textured model,
- * see-through, no slot left within Studio's limits). `mids` and `keepMidR` are the same for M. The same plan as
- * `exportP3C` with `topRecipe`, given the preview's decision per triangle `topMask` (without it every colour counts as
- * on faces of both bands).
- */
-export function topRecipesOf(
-  model: Pick<LoadedModel, 'raw' | 'usedExtruders'> &
-    Partial<Pick<LoadedModel, 'states'>>,
-  assignments: readonly ColorAssignment[],
-  seeThroughExtruders: Iterable<number> = [],
-  printer: PrinterProfile = getActivePrinter(),
-  topMask?: ArrayLike<number>,
-): {
+/** The top and middle mixes of one object, by its own extruders (see `topRecipesOf`). */
+export interface TopRecipes {
   tops: Record<number, Recipe>;
   keepR: Set<number>;
   mids: Record<number, Recipe>;
   keepMidR: Set<number>;
-} {
-  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured') {
-    const all = () => new Set(assignments.map((a) => a.sourceExtruder));
-    return { tops: {}, keepR: all(), mids: {}, keepMidR: all() };
-  }
+}
+
+type TopModel = Pick<LoadedModel, 'raw' | 'usedExtruders'> &
+  Partial<Pick<LoadedModel, 'states'>>;
+
+const isTextured = (m: TopModel) =>
+  (m.raw as { kind?: string } | undefined)?.kind === 'textured';
+
+/**
+ * The top and middle mixes of a scene export, for the preview and the print estimate, object by object: `tops` maps a
+ * source extruder to its S where faces are repainted; `keepR` lists the extruders whose S faces stay in the wall recipe
+ * (textured model, see-through, no slot left within Studio's limits). `mids` and `keepMidR` are the same for M. The
+ * same plan as `exportScene` with `topRecipe`, given the preview's decision per triangle `topMask` (without it every
+ * colour counts as on faces of both bands). Assignments and see-through are by colour id.
+ */
+export function sceneTopRecipesOf(
+  objects: readonly {
+    model: TopModel;
+    colours: ColourMap;
+    topMask?: ArrayLike<number>;
+  }[],
+  assignments: readonly ColorAssignment[],
+  seeThroughExtruders: Iterable<number> = [],
+  printer: PrinterProfile = getActivePrinter(),
+): TopRecipes[] {
   const seeThrough = new Set(seeThroughExtruders);
+  const colour = (colours: ColourMap, e: number) => colours[e] ?? e;
   const base = planSlots(
     [...assignments],
     printer.physicalSlots,
-    model.usedExtruders,
+    objects.flatMap((o) =>
+      o.model.usedExtruders.map((e) => colour(o.colours, e)),
+    ),
   );
+  const painted = objects.filter((o) => !isTextured(o.model));
   let used: BandSlots | undefined;
-  if (topMask && model.states) {
+  if (painted.every((o) => o.topMask && o.model.states)) {
     used = { top: new Set(), mid: new Set() };
-    for (let t = 0; t < topMask.length; t++) {
-      const band = topMask[t];
-      if (band !== TOP_PAINT && band !== TOP_MID) continue;
-      const slot = base.map.get(model.states[t] || model.usedExtruders[0]);
-      if (slot !== undefined)
-        (band === TOP_MID ? used.mid : used.top).add(slot);
-    }
+    for (const { model, colours, topMask } of painted)
+      for (let t = 0; t < topMask!.length; t++) {
+        const band = topMask![t];
+        if (band !== TOP_PAINT && band !== TOP_MID) continue;
+        const slot = base.map.get(
+          colour(colours, model.states![t] || model.usedExtruders[0]),
+        );
+        if (slot !== undefined)
+          (band === TOP_MID ? used.mid : used.top).add(slot);
+      }
   }
   const { plan, topOf, midOf } = planTopSlots(
     base,
@@ -157,7 +179,7 @@ export function topRecipesOf(
     seeThrough,
     used,
   );
-  const painted = (
+  const shown = (
     of: ReadonlyMap<number, number>,
     choose: (r: Recipe) => TopChoice | undefined,
   ) => {
@@ -175,9 +197,47 @@ export function topRecipesOf(
     }
     return { recipes, keep };
   };
-  const s = painted(topOf, topRecipeFor);
-  const m = painted(midOf, midRecipeFor);
-  return { tops: s.recipes, keepR: s.keep, mids: m.recipes, keepMidR: m.keep };
+  const s = shown(topOf, topRecipeFor);
+  const m = shown(midOf, midRecipeFor);
+  return objects.map(({ model, colours }) => {
+    if (isTextured(model)) {
+      const all = () =>
+        new Set(
+          localIds(
+            colours,
+            assignments.map((a) => a.sourceExtruder),
+          ),
+        );
+      return { tops: {}, keepR: all(), mids: {}, keepMidR: all() };
+    }
+    return {
+      tops: localRecord(colours, s.recipes),
+      keepR: new Set(localIds(colours, s.keep)),
+      mids: localRecord(colours, m.recipes),
+      keepMidR: new Set(localIds(colours, m.keep)),
+    };
+  });
+}
+
+/** `sceneTopRecipesOf` of one model, assignments by its own extruders. */
+export function topRecipesOf(
+  model: TopModel,
+  assignments: readonly ColorAssignment[],
+  seeThroughExtruders: Iterable<number> = [],
+  printer: PrinterProfile = getActivePrinter(),
+  topMask?: ArrayLike<number>,
+): TopRecipes {
+  const ids = [
+    ...model.usedExtruders,
+    ...assignments.map((a) => a.sourceExtruder),
+  ];
+  const colours = Object.fromEntries(ids.map((e) => [e, e]));
+  return sceneTopRecipesOf(
+    [{ model, colours, topMask }],
+    assignments,
+    seeThroughExtruders,
+    printer,
+  )[0];
 }
 
 function choicesFor(assignments: readonly ColorAssignment[]): TopChoices {
@@ -242,9 +302,19 @@ async function sourceOf(
   };
 }
 
-/** The job of an export of `model`; `ensureTopRecipes` first when `ctx.topRecipe` is set. */
-export async function exportJob(
-  model: LoadedModel,
+/** An object of the scene as it prints: `model` turned as it lies, `colours` its extruder -> colour id. */
+export interface SceneObject {
+  model: LoadedModel;
+  colours: ColourMap;
+  name: string;
+}
+
+/**
+ * The job of an export; `ensureTopRecipes` first when `ctx.topRecipe` is set. Of several objects the assignments and
+ * see-through extruders are by colour id; of one, they are its own extruders.
+ */
+async function jobOf(
+  objects: readonly SceneObject[],
   assignments: ColorAssignment[],
   ctx?: ExportContext,
 ): Promise<ExportJob> {
@@ -254,11 +324,21 @@ export async function exportJob(
       `Bambu Studio takes at most ${MAX_PHYSICAL_SLOTS} physical filaments, the printer profile has ${printer.physicalSlots}.`,
     );
   const set = ctx?.set ?? getActiveFilamentSet();
-  const source = await sourceOf(model, set, ctx?.seeThroughExtruders);
+  const sources: ExportSource[] = [];
+  const see = new Set(ctx?.seeThroughExtruders);
+  for (const { model, colours, name } of objects) {
+    if (objects.length === 1) {
+      sources.push(await sourceOf(model, set, ctx?.seeThroughExtruders));
+      break;
+    }
+    const source = await sourceOf(model, set, localIds(colours, see));
+    sources.push({ ...source, name, colours, box: boxOf(model.positions) });
+  }
   const topRecipe =
-    source.content.kind !== 'textured' && ctx?.topRecipe === true;
+    sources.some((s) => s.content.kind === 'painted') &&
+    ctx?.topRecipe === true;
   return {
-    source,
+    sources,
     assignments,
     printer: {
       template: templateOf(printer),
@@ -281,16 +361,55 @@ export async function exportJob(
   };
 }
 
+/** The job of an export of one model; `ensureTopRecipes` first when `ctx.topRecipe` is set. */
+export const exportJob = (
+  model: LoadedModel,
+  assignments: ColorAssignment[],
+  ctx?: ExportContext,
+): Promise<ExportJob> =>
+  jobOf(
+    [{ model, colours: identityColours(model), name: '' }],
+    assignments,
+    ctx,
+  );
+
 /** Run a job with `run` (the export worker; by default here) and report what it did. */
-export async function exportWith(
+async function finish(
+  run: (job: ExportJob) => Promise<ExportOutput>,
+  job: ExportJob,
+  ctx?: ExportContext,
+): Promise<Uint8Array> {
+  const out = await run(job);
+  if (out.top) ctx?.onTopReport?.(out.top);
+  return out.bytes;
+}
+
+export const exportWith = async (
   run: (job: ExportJob) => Promise<ExportOutput>,
   model: LoadedModel,
   assignments: ColorAssignment[],
   ctx?: ExportContext,
+): Promise<Uint8Array> =>
+  finish(run, await exportJob(model, assignments, ctx), ctx);
+
+/**
+ * The export of a scene, with assignments and see-through extruders by colour id. One object is `exportP3C` of its
+ * own view of them, so its file and place do not change.
+ */
+export async function exportScene(
+  objects: readonly SceneObject[],
+  assignments: ColorAssignment[],
+  ctx?: ExportContext,
+  run: (job: ExportJob) => Promise<ExportOutput> = runExport,
 ): Promise<Uint8Array> {
-  const out = await run(await exportJob(model, assignments, ctx));
-  if (out.top) ctx?.onTopReport?.(out.top);
-  return out.bytes;
+  if (objects.length === 1) {
+    const { model, colours } = objects[0];
+    return exportWith(run, model, localAssignments(colours, assignments), {
+      ...ctx,
+      seeThroughExtruders: localIds(colours, new Set(ctx?.seeThroughExtruders)),
+    });
+  }
+  return finish(run, await jobOf(objects, assignments, ctx), ctx);
 }
 
 export const exportP3C: ExportFn = (model, assignments, ctx) =>

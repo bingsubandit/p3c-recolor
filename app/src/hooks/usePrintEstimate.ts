@@ -1,59 +1,49 @@
 import { useMemo } from 'react';
 import {
-  estimateFromGeometry,
+  estimatePlates,
+  objectLayers,
   type LayerGeometry,
+  type ObjectInput,
+  type ObjectLayers,
   type PrintEstimate,
   type Process,
 } from '../lib/printEstimate';
 import { filamentRows, type FilamentRow } from '../lib/printSummary';
-import type { LoadedModel, Recipe } from '../lib/types';
+
+export interface EstimateObject extends Omit<ObjectInput, 'process'> {
+  /** the slicing of the object as it lies on the bed (lib/orient/job.ts); null until there is one */
+  geometry: LayerGeometry | null;
+  /** the plate it prints on */
+  plate: number;
+}
 
 export interface PrintEstimateInput {
-  /** the slicing of the model as it lies on the bed (lib/orient/job.ts); null until there is one */
-  geometry: LayerGeometry | null;
-  groupKinds: LoadedModel['groupKinds'];
+  objects: readonly EstimateObject[];
   process: Process;
   /** the palette's recipes belong to another table: nothing is estimated */
   stale: boolean;
-  recipes: Record<number, Recipe>;
-  /** `topRecipesOf(...).tops` */
-  topRecipes: Record<number, Recipe>;
-  /** `topRecipesOf(...).mids` */
-  midRecipes: Record<number, Recipe>;
   filaments: Parameters<typeof filamentRows>[1];
 }
 
 /**
- * The print estimate of the open model: the slicing of the mesh (slow) does not depend on the mixes and comes with
- * the orientation; the estimate itself follows every recipe change.
+ * The print estimate of the open objects: the slicing of the meshes (slow) does not depend on the mixes and comes with
+ * the orientation; the estimate itself follows every recipe change. `objects` must keep its identity while nothing in
+ * it changes.
  */
 export function usePrintEstimate(i: PrintEstimateInput): {
   estimate: PrintEstimate | null;
   rows: FilamentRow[];
 } {
-  const {
-    geometry,
-    groupKinds,
-    process,
-    stale,
-    recipes,
-    topRecipes,
-    midRecipes,
-    filaments,
-  } = i;
-  const estimate = useMemo(
-    () =>
-      geometry && !stale
-        ? estimateFromGeometry(geometry, {
-            recipes,
-            topRecipes,
-            midRecipes,
-            groupKinds,
-            process,
-          })
-        : null,
-    [geometry, stale, recipes, topRecipes, midRecipes, groupKinds, process],
-  );
+  const { objects, process, stale, filaments } = i;
+  const estimate = useMemo(() => {
+    if (stale || !objects.length) return null;
+    const plates: ObjectLayers[][] = [];
+    for (const { geometry, plate, ...inp } of objects) {
+      if (!geometry) return null;
+      (plates[plate] ??= []).push(objectLayers(geometry, { ...inp, process }));
+    }
+    return estimatePlates(plates, process);
+  }, [objects, stale, process]);
   const rows = useMemo(
     () => (estimate ? filamentRows(estimate, filaments) : []),
     [estimate, filaments],

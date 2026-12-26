@@ -8,6 +8,7 @@ import {
   type OptimizerParams,
   DEFAULT_PARAMS,
 } from './optimizer';
+import { MAX_STUDIO_MIXED } from './printerLimits';
 import type { Recipe } from './types';
 
 import {
@@ -373,6 +374,20 @@ export function solve(
   const recipes: Record<number, Recipe> = {};
   for (const g of groups)
     for (const e of g.members) recipes[e] = chosen.get(g.id)!;
+  // one file holds at most that many mixed filaments, over all its plates: many colours (several objects) share more
+  if (distinctMixed(chosen.values()).length > MAX_STUDIO_MIXED) {
+    const taken = new Set(free.map((g) => g.id));
+    const pinned = [...chosen]
+      .filter(([id, r]) => !taken.has(id) && isMixed(r))
+      .map(([, r]) => r);
+    const room = Math.max(0, MAX_STUDIO_MIXED - distinctMixed(pinned).length);
+    // kept mixes are solved again when they alone are too many
+    if (size === null || room < size)
+      return solve({ ...state, size: room }, areas, params, {
+        ...opts,
+        force: true,
+      });
+  }
   // assigned onto the summary, not spread: a spread would work out its lazy numbers
   return Object.assign(
     summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),

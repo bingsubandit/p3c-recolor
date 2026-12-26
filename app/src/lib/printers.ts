@@ -8,6 +8,7 @@ import {
   MAX_PHYSICAL_SLOTS,
   MAX_STUDIO_MIXED,
   MAX_STUDIO_TOTAL,
+  firstValue,
 } from './printerLimits';
 import { PRINTER_CATALOGUE } from './printers/catalogue';
 import { bedOf, type BedParams } from './printers/bed';
@@ -93,7 +94,7 @@ export const P3C_PROFILE: PrinterProfile = {
   builtin: true,
 };
 
-export { MAX_PHYSICAL_SLOTS, MAX_STUDIO_MIXED, MAX_STUDIO_TOTAL };
+export { MAX_PHYSICAL_SLOTS, MAX_STUDIO_MIXED, MAX_STUDIO_TOTAL, firstValue };
 
 /** Printer ids of the removed head-count setting; saved data naming one means the P3C. */
 export const isRetiredPrinterId = (id: unknown): boolean =>
@@ -135,10 +136,6 @@ export function modelTemplate(modelId?: string): ProjectTemplate {
 /** An uploaded template keeps its own; else the active catalogue model's; else the P3C's. */
 export const templateOf = (p: PrinterProfile): ProjectTemplate =>
   p.template ?? modelTemplate(p.modelId);
-
-/** Bambu stores most project settings as one-element lists: the value itself, or the first element of a list. */
-export const firstValue = (v: unknown): unknown =>
-  Array.isArray(v) ? v[0] : v;
 
 /** What the print process of a printer's template says about the layers, read once. */
 export interface ProcessSettings {

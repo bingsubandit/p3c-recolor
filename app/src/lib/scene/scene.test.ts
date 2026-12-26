@@ -9,6 +9,8 @@ import {
   localIds,
   localRecord,
   newObjectId,
+  ownSeeThrough,
+  type PlacedObject,
   placedObject,
   sameObjects,
   sceneAreas,
@@ -123,5 +125,37 @@ describe('the plate', () => {
     ).toBe(false);
     expect(sameObjects([o], [{ ...o, source: { ...A } }])).toBe(false);
     expect(sameObjects([o], [])).toBe(false);
+  });
+});
+
+describe('see-through colours', () => {
+  it('are never shared: a later object gets its own id with the same target, mix and setting', () => {
+    const t = { kind: 'clear' as const };
+    const mix = { slots: [6], ratios: [1] };
+    const objects = [
+      { id: 1, colours: { 1: 1, 2: 2 } },
+      { id: 2, colours: { 1: 1, 2: 2, 3: 3 } },
+    ] as unknown as PlacedObject[];
+    const pal = {
+      targets: { 1: '#112233', 2: '#445566', 3: '#778899' },
+      recipes: { 1: mix, 2: mix },
+      locked: [1],
+      links: [[1, 2] as [number, number]],
+      separated: [],
+      transparency: { 1: t, 2: t },
+    };
+    const out = ownSeeThrough(objects, pal);
+    expect(out.objects[0]).toBe(objects[0]);
+    expect(out.objects[1].colours).toEqual({ 1: 4, 2: 5, 3: 3 });
+    expect(out.pal.targets[4]).toBe('#112233');
+    expect(out.pal.recipes[5]).toEqual(mix);
+    expect(out.pal.transparency).toEqual({ 1: t, 2: t, 4: t, 5: t });
+    expect(out.pal.locked).toEqual([1, 4]);
+    expect(out.pal.links).toEqual([
+      [1, 2],
+      [4, 5],
+    ]);
+    // done once
+    expect(ownSeeThrough(out.objects, out.pal).pal).toBe(out.pal);
   });
 });

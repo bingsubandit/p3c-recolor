@@ -432,3 +432,23 @@ describe('match mode (params.matchMode)', () => {
     }
   });
 });
+
+describe('the file limit of mixed filaments', () => {
+  it('many colours (several objects) share at most 64 mixes', () => {
+    const ids = Array.from({ length: 160 }, (_, i) => i + 1);
+    const hex = (i: number) =>
+      '#' +
+      [(i * 37) % 256, (i * 101) % 256, (i * 173) % 256]
+        .map((v) => v.toString(16).padStart(2, '0'))
+        .join('');
+    const state = emptyState(
+      ids,
+      Object.fromEntries(ids.map((i) => [i, hex(i)])),
+    );
+    const shares = Object.fromEntries(ids.map((i) => [i, 1 / ids.length]));
+    const out = solve(state, shares);
+    expect(Object.keys(out.recipes)).toHaveLength(160);
+    expect(out.mixedCount).toBeLessThanOrEqual(64);
+    expect(out.mixedCount).toBeGreaterThan(30);
+  });
+});

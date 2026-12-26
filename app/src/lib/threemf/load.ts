@@ -67,7 +67,7 @@ const isS = (c: number): boolean =>
   c === 0x20 || c === 0x09 || c === 0x0d || c === 0x0a;
 const isNameEnd = (c: number): boolean => isS(c) || c === 0x2f || c === 0x3e; // S / >
 
-interface Tag {
+export interface Tag {
   name: string;
   /** index of the opening `<` */
   start: number;
@@ -103,7 +103,7 @@ function malformed(text: string, at: number, why: string): never {
  * are skipped). Names end at XML whitespace (space, tab, CR, LF), `/` or `>`; attributes are
  * `S+ name S* = S* "value"|'value'`. Returns undefined at the end of the text.
  */
-function nextTag(text: string, from: number): Tag | undefined {
+export function nextTag(text: string, from: number): Tag | undefined {
   let p = from;
   for (;;) {
     p = text.indexOf('<', p);
