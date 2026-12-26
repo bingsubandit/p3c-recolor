@@ -105,7 +105,7 @@ describe('which swatch a photo is read as', () => {
     fireEvent.click(screen.getByText('read photo'));
     expect(screen.getByTestId('swatch-unsaved').textContent).toContain('60%');
     expect(apply().disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText(/matches the legend/));
+    fireEvent.click(screen.getByLabelText(/Matches my swatch legend/));
     expect(apply().disabled).toBe(false);
   });
 
@@ -118,7 +118,7 @@ describe('which swatch a photo is read as', () => {
     fireEvent.click(cells());
     expect(planSwatch([colour(0.6)], 1)!.cards[0].plan.cols).toBe(1);
     fireEvent.click(screen.getByText('read photo'));
-    fireEvent.click(screen.getByLabelText(/matches the legend/));
+    fireEvent.click(screen.getByLabelText(/Matches my swatch legend/));
     fireEvent.click(apply());
     expect(Corr.isCorrected(recipeKey(colour(0.6).recipe))).toBe(true);
   });
@@ -181,7 +181,7 @@ describe('a swatch plan on another device', () => {
       );
     }
     await expect(importSwatchPlan('a.md', '# nothing')).rejects.toThrow(
-      /does not say which swatch/,
+      /Unknown swatch/,
     );
   });
 

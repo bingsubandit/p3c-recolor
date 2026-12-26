@@ -48,7 +48,7 @@ for (const [device, viewport] of [
       if (d.suggestedFilename().endsWith('.md'))
         files.push(readFileSync((await d.path())!, 'utf8'));
     });
-    await pickMenu(page, 'Calibrate', /Print a swatch of this model/);
+    await pickMenu(page, 'Calibrate', /Print a swatch/);
     await expect.poll(() => files.length).toBe(1);
     const printed = [...files[0].matchAll(/^\| \d+ \|.*?\| ([^|]*%) \(/gm)].map(
       (m) => m[1],
@@ -81,7 +81,7 @@ for (const [device, viewport] of [
     const read = await rows.locator('td:nth-child(2)').allTextContents();
     expect([...read].sort()).toEqual([...printed].sort());
     // the fixture photo is not of this palette's colours
-    await dlg.getByLabel(/patches are right/).check();
+    await dlg.getByLabel(/Patches are right/).check();
     await dlg.getByRole('button', { name: 'Apply measured colours' }).click();
     await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();
     // the re-solve leaves the printed mixes and the readings as they were

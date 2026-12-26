@@ -39,7 +39,7 @@ async function calibrate(page: Page) {
   const useCurrent = dlg.getByTestId('card-plan-use-current');
   if (await useCurrent.isVisible()) await useCurrent.click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
-  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
+  await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Use these colours' }).click();
   await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
     timeout: 240_000,
@@ -304,7 +304,7 @@ test('storage failure: the app keeps working in the session and says plainly tha
   await expect(setupState(page)).toHaveText('Not saved');
   await expect(rings).toHaveCount(0);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /cannot save: closing loses your work/,
+    /closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);
@@ -330,7 +330,7 @@ test('blocked storage (cookies off): reading window.localStorage throws, the app
     page.getByTestId('setup-chip').locator('.spool.solid'),
   ).toHaveCount(5);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /cannot save: closing loses your work/,
+    /closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);
@@ -350,9 +350,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
     mimeType: 'text/plain',
     buffer: Buffer.from('not a photo'),
   });
-  await expect(
-    dlg.getByText(/Couldn't read that file as a photo/),
-  ).toBeVisible();
+  await expect(dlg.getByText(/Not a photo\./)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
 
   const noise = new PNG({ width: 600, height: 400 });

@@ -827,10 +827,10 @@ export const cardReadings = (
     : m.nubs;
 
 export const NO_COLOUR_TEXT =
-  'This photo is black and white. Turn the filter off and take it again.';
+  'Black-and-white photo. Turn the filter off and retake.';
 
 const STRIPS_RETAKE =
-  'Retake with the whole card in frame and every strip uncovered, lit like the patches and without glare.';
+  'Retake: whole card in frame, strips uncovered and evenly lit, no glare.';
 
 /** Issues of a card photo (same shape as photoQuality's, so the dialog shows them the same way). */
 export function cardQuality(
@@ -849,7 +849,7 @@ export function cardQuality(
       message: m,
       retake: printed
         ? STRIPS_RETAKE
-        : 'Retake with the whole card in frame and its black and white strips lit like the patches, or put a white sheet of paper in the photo and click it.',
+        : 'Retake with the whole card and its strips evenly lit, or add white paper and click it.',
     });
     return issues;
   }
@@ -870,7 +870,7 @@ export function cardQuality(
       severity: 'block',
       nubs: [],
       message: 'A corner of the card is outside the photo.',
-      retake: 'Retake with the whole card in frame, or mark the corners again.',
+      retake: 'Retake with the whole card in frame, or re-mark the corners.',
     });
   if (m.stripsSwapped)
     issues.push({
@@ -878,8 +878,7 @@ export function cardQuality(
       severity: 'block',
       nubs: [],
       message: STRIPS_SWAPPED_TEXT,
-      retake:
-        'Place the corners again, with number 1 on the first patch of the card.',
+      retake: 'Place the corners again, number 1 on the first patch.',
     });
   // the white too bright for the camera: the existing clipping verdicts (a white strip at the clip level, over its
   // full height or beside a cell), said once instead of as failed strips and unreadable patches
@@ -892,8 +891,7 @@ export function cardQuality(
       code: 'clipped-highlights',
       severity: failedBright || washed.length ? 'block' : 'warn',
       nubs: washed.sort((a, b) => a - b),
-      message:
-        'The white is too bright in this photo: take a new one with the brightness turned down.',
+      message: 'White too bright: retake with brightness down.',
       retake: EXPOSURE_NOTE,
     });
   if (failedBright) {
@@ -903,7 +901,7 @@ export function cardQuality(
       code: 'no-reference',
       severity: 'block',
       nubs: [],
-      message: `The card's black and white strips cannot be read in this photo (${m.reasons.join('; ')}), so its colours cannot be used. Take a new photo.`,
+      message: `The card's black and white strips cannot be read in this photo (${m.reasons.join('; ')}), so its colours cannot be used.`,
       retake: STRIPS_RETAKE,
     });
   else if (m.refusal)
@@ -913,7 +911,7 @@ export function cardQuality(
       nubs: [],
       message: LOW_CONTRAST_MESSAGE,
       retake:
-        'Retake with the card strips in frame and lit like the patches, or put a white sheet of paper in the photo and click it.',
+        'Retake with the strips evenly lit, or add white paper and click it.',
     });
   else if (m.method === 'paper')
     issues.push({
@@ -921,8 +919,7 @@ export function cardQuality(
       severity: 'warn',
       nubs: [],
       message: `The card's black and white strips cannot both be used (${m.reasons.join('; ')}); it is normalized by ${NORM_LABEL[m.method]} instead, which is less accurate.`,
-      retake:
-        'Retake with all strips in frame, lit like the patches and not glared.',
+      retake: 'Retake: all strips in frame, evenly lit, no glare.',
     });
   else if (m.method !== 'kw')
     issues.push({
@@ -931,7 +928,7 @@ export function cardQuality(
       nubs: [],
       message: `The card's black and white strips cannot both be used (${m.reasons.join('; ')}) and no paper is marked, so the colours cannot be scaled.`,
       retake:
-        'Retake with all strips in frame, lit like the patches and not glared, or put a white sheet of paper in the photo and click it.',
+        'Retake with all strips evenly lit and unglared, or add white paper and click it.',
     });
   const rest = [...m.unreadable].filter(
     ([, why]) => why !== WHITE_CLIPPED_TEXT,
@@ -944,7 +941,7 @@ export function cardQuality(
       nubs: idx,
       message: `${idx.length} patch${idx.length === 1 ? '' : 'es'} could not be read from this photo (${[...new Set(rest.map(([, why]) => why))].join('; ')}). ${idx.length === 1 ? 'It is' : 'They are'} left out, and no other strips are used in ${idx.length === 1 ? 'its' : 'their'} place.`,
       retake:
-        'Retake the photo with the whole card in frame, square on and in even, diffuse light with no glare, and with the corners marked precisely.',
+        'Retake: whole card, square on, even soft light, no glare; mark corners precisely.',
     });
   }
   if (m.patchPx > 0 && m.patchPx < 12)

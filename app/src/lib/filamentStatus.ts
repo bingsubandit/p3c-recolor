@@ -82,8 +82,8 @@ export function calibrationSummary(
 export function calTip(c: FilamentCal, printerName?: string): string {
   if (c.state === 'calibrated') return `${c.name} is calibrated.`;
   if (c.state === 'elsewhere')
-    return `${c.name} was calibrated on ${printerName ? `a ${printerName}` : 'another printer'}. It still works; calibration on this printer is more accurate.`;
-  return `${c.name} is not calibrated. Its colours are estimated from its hex colour and TD, so predictions are less certain.`;
+    return `${c.name}: calibrated on ${printerName ? `a ${printerName}` : 'another printer'}. Calibrating on this one is more accurate.`;
+  return `${c.name}: not calibrated, less certain (estimated from colour and TD).`;
 }
 
 export const CAL_LABEL: Record<CalState, string> = {

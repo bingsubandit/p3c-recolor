@@ -105,7 +105,8 @@ const fitButton = () =>
   screen.getByRole<HTMLButtonElement>('button', {
     name: 'Use these colours',
   });
-const box = () => screen.getByRole('checkbox', { name: /Use it anyway/ });
+const box = () =>
+  screen.getByRole('checkbox', { name: /Use despite photo problems/ });
 
 async function expectFitOn(cells: number[]) {
   await screen.findByText(/Calibration applied/);

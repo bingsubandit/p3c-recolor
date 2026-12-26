@@ -1,10 +1,6 @@
 // Presentational pieces of the calibration dialog: the photo tips' text, the agreement bar and the check rows.
 // No state; the dialog (CalibrationDialog.tsx) owns the flow.
-import {
-  PHOTO_COUNT,
-  CARD_BACKING,
-  FRONT_NOTE,
-} from '../lib/calibration/photoText';
+import { CARD_BACKING, FRONT_NOTE } from '../lib/calibration/photoText';
 import { DIFFERENT_DE, matchLevel } from '../lib/matchLevel';
 import { ScaleBar } from '../ui';
 import { Icon, type IconName } from './Icon';
@@ -22,17 +18,17 @@ export const PHOTO_TIPS: readonly Tip[] = [
   {
     id: 'filters',
     title: 'Filters off',
-    text: 'Live Photo, HDR and beauty modes off.',
+    text: 'Live Photo, HDR, beauty off.',
   },
   {
     id: 'light',
     title: 'Soft, even light',
-    text: 'A window or a lamp bounced off a white wall. No lamp at the mirror angle.',
+    text: 'Window or bounced lamp. No lamp reflection.',
   },
   {
     id: 'paper',
     title: 'White paper in the frame',
-    text: 'Lay a sheet beside the card. It anchors white.',
+    text: 'A sheet beside the card.',
   },
   {
     id: 'raw',
@@ -46,17 +42,17 @@ export const PHOTO_WIDE: readonly Tip[] = [
   {
     id: 'exposure',
     title: 'White not glaring',
-    text: 'Press and hold a white strip, then slide the brightness down.',
+    text: 'Hold on a white strip, slide brightness down.',
   },
   {
     id: 'flat',
     title: 'Card upright and flat, straight on',
-    text: `Front side, camera level, the card filling most of the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
+    text: `Camera level, card filling the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
   },
   {
     id: 'many',
     title: 'One photo or more',
-    text: PHOTO_COUNT,
+    text: 'One per card; more are better.',
   },
 ];
 
@@ -93,10 +89,10 @@ export function FitChange({
         );
       })}
       <p>
-        Colour error, shorter is closer. Right of the line (
-        {DIFFERENT_DE.toFixed(1)}) a colour counts as different.
+        Shorter is closer. Past the line ({DIFFERENT_DE.toFixed(1)}): visibly
+        different.
       </p>
-      <p>Measured on the card’s own patches; new mixes can be further off.</p>
+      <p>Measured on card patches; new mixes may be further off.</p>
     </div>
   );
 }

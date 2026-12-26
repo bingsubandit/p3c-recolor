@@ -114,13 +114,11 @@ function SwatchPhotos({
       Corr.setFromMeasurement(r.key, r.lin, swatchTarget),
     );
     if (ok.includes(false)) {
-      setMsg(
-        'You changed filaments after this swatch was made, so nothing was saved. Open the swatch again.',
-      );
+      setMsg('Filaments changed, not saved. Reopen the swatch.');
       return;
     }
     setMsg(
-      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; your palette is updated.`,
+      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} applied.`,
     );
     onApplied?.();
   };
@@ -129,7 +127,7 @@ function SwatchPhotos({
     <>
       {!recorded && (
         <div data-testid="swatch-unsaved">
-          <p className="note">Check this list against your swatch's legend.</p>
+          <p className="note">Compare with your swatch's legend.</p>
           <table className="legend" aria-label="Mixes assumed on the swatch">
             <thead>
               <tr>
@@ -215,12 +213,12 @@ function SwatchPhotos({
       )}
       {blocked && (
         <div className="note bad" role="alert">
-          <p>The photo has a problem. Take it again if you can.</p>
+          <p>Photo problem. Retake if you can.</p>
           <Checkbox
             checked={photoOk}
             onChange={(e) => setOverride(e.target.checked)}
           >
-            Use it anyway
+            Use anyway
           </Checkbox>
         </div>
       )}
@@ -235,7 +233,7 @@ function SwatchPhotos({
             checked={vouched === readings}
             onChange={(e) => setVouched(e.target.checked ? readings : null)}
           >
-            The patches are right, use them
+            Patches are right, use them
           </Checkbox>
         </div>
       )}
@@ -244,10 +242,10 @@ function SwatchPhotos({
           checked={confirmed}
           onChange={(e) => setConfirmed(e.target.checked)}
         >
-          This list matches the legend of my swatch
+          Matches my swatch legend
         </Checkbox>
       )}
-      <p className="note">Colours you have not kept get new mixes.</p>
+      <p className="note">Unkept colours get new mixes.</p>
       <div className="actions wrap">
         <Button
           variant="main"
@@ -350,7 +348,7 @@ export function SwatchCalibration({
         : await file.text();
       setChosen(await importSwatchPlan(file.name, data));
       setRecords(printedSwatches());
-      setMsg('Loaded the printed swatch from the file.');
+      setMsg('Swatch loaded.');
     } catch (e) {
       fail(e);
     }
@@ -398,7 +396,7 @@ export function SwatchCalibration({
         </>
       ) : (
         <p className="note" data-testid="swatch-none">
-          Your palette has no mixes to print right now.
+          No mixes to print.
         </p>
       )}
       <h4>2. Photograph</h4>
@@ -426,9 +424,7 @@ export function SwatchCalibration({
                 </option>
               ))}
               {current && !records.some((r) => r.id === currentId) && (
-                <option value={currentId}>
-                  Another one: use my palette as it is now
-                </option>
+                <option value={currentId}>Other: current palette</option>
               )}
             </SelectField>
           </Field>
@@ -460,16 +456,15 @@ export function SwatchCalibration({
       {msg && <p className="note">{msg}</p>}
       {shown && changed.length > 0 && (
         <p className="note bad" role="alert" data-testid="swatch-other-set">
-          Printed with other filaments than your slots hold now (slot
+          Printed with other filaments (slot
           {changed.length === 1 ? '' : 's'}{' '}
-          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Set up
-          those filaments, or pick another swatch.
+          {changed.map((s) => `${s}, now ${slotName(s)}`).join('; ')}). Load
+          those or pick another swatch.
         </p>
       )}
       {shown && !changed.length && !readable && (
         <p className="note bad" role="alert">
-          Your printer and filament settings cannot make every mix on this
-          swatch, so it cannot be read now.
+          Current settings can't make this swatch's mixes, so it can't be read.
         </p>
       )}
       {shown && readable && (

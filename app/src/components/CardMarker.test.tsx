@@ -49,17 +49,13 @@ describe('CardMarker file errors', () => {
         screen.getByText(DNG_USER_MESSAGE['unsupported-compression']),
       ).toBeTruthy(),
     );
-    expect(screen.queryByText(/Couldn't read that file/)).toBeNull();
+    expect(screen.queryByText(/Not a photo\./)).toBeNull();
   });
 
   it('keeps the generic message for other errors', async () => {
     loadShot.mockRejectedValue(new Error('browser wording'));
     pick('a.jpg');
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Couldn't read that file as a photo/),
-      ).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText(/Not a photo\./)).toBeTruthy());
   });
 });
 
@@ -140,7 +136,7 @@ describe('CardMarker: which face of the card is in the photo', () => {
     await waitFor(() =>
       expect(
         screen.queryByTestId('card-found') ??
-          screen.queryByText(/back of the card/),
+          screen.queryByText(/Back of the card/),
       ).toBeTruthy(),
     );
     return cells;
@@ -148,18 +144,18 @@ describe('CardMarker: which face of the card is in the photo', () => {
 
   it('says a photo of the back is the back and takes no readings from it, unless the user insists', async () => {
     const cells = await open(true);
-    expect(screen.getByText(/This is the back of the card/)).toBeTruthy();
+    expect(screen.getByText(/Back of the card/)).toBeTruthy();
     expect(cells.at(-1)).toBe(0);
     fireEvent.click(
       screen.getByRole('checkbox', { name: /sure this is the front/ }),
     );
-    expect(screen.queryByText(/This is the back of the card/)).toBeNull();
+    expect(screen.queryByText(/Back of the card/)).toBeNull();
     expect(cells.at(-1)).toBeGreaterThan(16);
   });
 
   it('says nothing of the back for a photo of the front', async () => {
     const cells = await open(false);
-    expect(screen.queryByText(/back of the card/)).toBeNull();
+    expect(screen.queryByText(/Back of the card/)).toBeNull();
     expect(screen.queryByTestId('card-side-unknown')).toBeNull();
     expect(cells.at(-1)).toBeGreaterThan(16);
   });

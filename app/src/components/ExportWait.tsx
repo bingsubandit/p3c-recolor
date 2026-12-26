@@ -18,9 +18,7 @@ export function ExportWait({
   const slopes = useSyncExternalStore(subscribeBakeProgress, getBakeProgress);
   const estimate = stage === 'estimate';
   const frac = estimate ? (p?.frac ?? 0) : slopes;
-  const label = estimate
-    ? 'Finishing the colour estimate'
-    : 'Colouring the sloped faces';
+  const label = estimate ? 'Finishing colours' : 'Colouring the sloped faces';
   return (
     <Dialog
       title={label}
@@ -35,7 +33,7 @@ export function ExportWait({
         {estimate ? 'Finishing your colours' : label}: {Math.round(frac * 100)}%
       </p>
       <progress value={frac} max={1} aria-label={label} />
-      <p className="xp-small">A few minutes for new filaments, once.</p>
+      <p className="xp-small">New filaments: a few minutes, once.</p>
     </Dialog>
   );
 }

@@ -43,7 +43,7 @@ export async function saveFile(
         : {
             filename: framed,
             renameTo: filename,
-            note: `Saved as ${framed}. Rename the file to end in .${ext} (remove ".zip"), then open it in Bambu Studio.`,
+            note: `Saved as ${framed}. Rename to end in .${ext} (drop ".zip"), then open in Bambu Studio.`,
           };
     }
   }

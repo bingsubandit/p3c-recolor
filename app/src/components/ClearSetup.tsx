@@ -47,10 +47,9 @@ function Row({ mark, text }: { mark: ReactNode; text: string }) {
 const icon = (name: IconName) => <Icon name={name} size={20} />;
 
 const WHY_NOT: Record<Exclude<Clear.Readiness, 'ok'>, string> = {
-  'no-copy': 'This browser cannot keep a copy, so nothing can be cleared.',
-  tabs: 'Close the other tabs of this app to clear.',
-  unsupported:
-    'This browser cannot clear safely: it cannot see your other tabs.',
+  'no-copy': "Can't clear: this browser can't keep a copy.",
+  tabs: 'Close other tabs to clear.',
+  unsupported: "Can't clear safely: other tabs can't be detected.",
 };
 
 /** Exactly what a clear removes and what stays, with the file as a way to keep it. */
@@ -193,10 +192,7 @@ function ClearDialog({
           <h3>Stays</h3>
           <ul className="gone" aria-label="Stays">
             {modelName && (
-              <Row
-                mark={icon('box')}
-                text={`${modelName}, its mixes worked out again`}
-              />
+              <Row mark={icon('box')} text={`${modelName}, mixes redone`} />
             )}
             <Row
               mark={icon('layers')}
@@ -206,9 +202,8 @@ function ClearDialog({
           </ul>
           {!blocked && (
             <p>
-              You can restore it from Setup.
-              {p.earlier &&
-                ` This replaces the copy cleared on ${shortDate(p.earlier)}.`}
+              Restore from Setup.
+              {p.earlier && ` Replaces the copy from ${shortDate(p.earlier)}.`}
             </p>
           )}
         </>
@@ -218,12 +213,12 @@ function ClearDialog({
 }
 
 const TEXT: Record<Clear.ClearFailure, string> = {
-  'no-copy': 'Nothing was changed: this browser cannot keep a copy',
-  tabs: 'Nothing was changed: close the other tabs of this app first',
-  changed: 'Nothing was changed: the setup changed meanwhile. Try again',
-  failed: 'Nothing was changed',
-  kept: 'The setup changed meanwhile. The earlier one is kept: restore it from Setup',
-  unfinished: 'Not finished: reload the page to put the setup back',
+  'no-copy': 'Nothing changed: this browser cannot keep a copy',
+  tabs: 'Nothing changed: close other tabs first',
+  changed: 'Nothing changed: the setup changed meanwhile. Try again',
+  failed: 'Nothing changed',
+  kept: 'Setup changed. Earlier one kept: restore from Setup',
+  unfinished: 'Not finished: reload to restore the setup',
 };
 
 /**
@@ -321,8 +316,7 @@ export function useClearSetup({
           }
         >
           <p>
-            It takes the place of what is here now. That is kept: Restore brings
-            it back.
+            Replaces the current setup, which is kept: Restore brings it back.
           </p>
         </Dialog>
       ) : null,

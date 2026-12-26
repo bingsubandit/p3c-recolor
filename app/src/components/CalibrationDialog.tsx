@@ -129,7 +129,7 @@ function CardCalibration({
       setPrintedVersion((v) => v + 1);
       say(
         'done',
-        `Loaded the printed card from the file${isDebug() ? ` (plan ${p.planId}, ${p.design})` : ''}.`,
+        `Card loaded${isDebug() ? ` (plan ${p.planId}, ${p.design})` : ''}.`,
       );
     } catch (e) {
       fail(e);
@@ -219,16 +219,13 @@ function CardCalibration({
       if (outcome === 'undetermined')
         say(
           'warn',
-          'These patches do not determine any filament on their own. Photograph the card again.',
+          'No filament can be worked out. Photograph the card again.',
         );
     } catch (e) {
       if ((e as Error).name === 'AbortError')
-        say('warn', 'Cancelled. Nothing was changed.');
+        say('warn', 'Cancelled. Nothing changed.');
       else if (e instanceof Sets.StaleResultError)
-        say(
-          'warn',
-          'The filament set or printer changed meanwhile. Nothing was changed.',
-        );
+        say('warn', 'Filaments or printer changed. Nothing applied.');
       else fail(e);
     } finally {
       setBusy(false);
@@ -403,9 +400,7 @@ function CardCalibration({
         <>
           <h3>Print this card</h3>
           {downloaded && (
-            <Message kind="done">
-              Print it, then come back: your place is kept.
-            </Message>
+            <Message kind="done">Print it. Your place is kept.</Message>
           )}
           <CardPrintPane
             printPlan={printPlan}
@@ -433,9 +428,7 @@ function CardCalibration({
         />
         {mustChoose ? (
           <>
-            <p data-testid="card-plan-choose">
-              Choose the design of your card above before the photo is read.
-            </p>
+            <p data-testid="card-plan-choose">Choose your card design above.</p>
             <PhotoGuide plan={cardPlan} />
           </>
         ) : (
@@ -470,7 +463,7 @@ function CardCalibration({
                   )}
                   <p role="status">
                     {readCells.length
-                      ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
+                      ? `${readCells.length} of ${cardPlan.cells} patches read${enough ? '' : `; ${minCells} needed`}.`
                       : `Choose a photo; at least ${minCells} patches must be read.`}
                   </p>
                   {spreadMedian !== null && (
@@ -496,7 +489,7 @@ function CardCalibration({
             checked={photoOk}
             onChange={(e) => setOverride(e.target.checked)}
           >
-            Use it anyway, I know the photo has problems
+            Use despite photo problems
           </Checkbox>
         )}
         {hasPhoto ? (
@@ -562,7 +555,7 @@ function CardCalibration({
                     {nRecipe < readCells.length ? `, ${nRecipe} accepted` : ''}
                   </CheckRow>
                   {wallIssues.length === 0 && (
-                    <CheckRow state="ok">No photo problems found</CheckRow>
+                    <CheckRow state="ok">No photo problems</CheckRow>
                   )}
                   {wallIssues.map((i, k) => (
                     <CheckRow

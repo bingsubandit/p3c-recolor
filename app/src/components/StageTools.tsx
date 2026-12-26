@@ -23,7 +23,7 @@ export type ViewKind = 'painted' | 'predicted';
 export function ViewSwitch({
   mode,
   onMode,
-  modelTip = 'The colours of the model',
+  modelTip = 'Model colours',
 }: {
   mode: ViewKind;
   onMode: (m: ViewKind) => void;
@@ -40,7 +40,7 @@ export function ViewSwitch({
         {
           value: 'predicted',
           label: 'Print',
-          tip: 'How the print will look with your filaments',
+          tip: 'Predicted print',
         },
       ]}
     />

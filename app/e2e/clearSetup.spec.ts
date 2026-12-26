@@ -120,7 +120,7 @@ test('with another tab open nothing is cleared, and the dialog says why', async 
   await openSetup(a);
   await a.getByRole('button', { name: 'Clear…' }).click();
   const dlg = a.getByRole('dialog', { name: 'Clear this setup?' });
-  await expect(dlg).toContainText('Close the other tabs of this app');
+  await expect(dlg).toContainText('Close other tabs');
   await expect(dlg.getByRole('button', { name: 'Clear' })).toHaveCount(0);
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await b.close();

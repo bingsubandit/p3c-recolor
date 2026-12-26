@@ -140,18 +140,17 @@ export function UnmatchedCalibration({
   if (!unmatched) return null;
   return (
     <p role="status">
-      A saved calibration from{' '}
-      {new Date(unmatched.fittedAt).toLocaleDateString()} doesn't match these
-      filaments.{' '}
+      Calibration from {new Date(unmatched.fittedAt).toLocaleDateString()} is
+      for other filaments.{' '}
       <Button
         disabled={busy}
         onClick={() =>
           void Sets.useUnmatchedCalibration()
-            .then(() => onMessage('Saved calibration applied.'))
+            .then(() => onMessage('Calibration applied.'))
             .catch((e) => onMessage(failureText(e)))
         }
       >
-        Use it anyway
+        Use anyway
       </Button>
     </p>
   );

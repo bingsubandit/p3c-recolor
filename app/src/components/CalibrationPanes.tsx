@@ -1,13 +1,7 @@
 // The panes of the card calibration: print the card, how to photograph it, which card a photo is read against.
 import { type CardPlan } from '../lib/calibration/card';
 import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
-import {
-  CARD_BACKING,
-  EXPOSURE_NOTE,
-  FRONT_NOTE,
-  PHOTO_COUNT,
-  PHOTO_PROTOCOL,
-} from '../lib/calibration/photoText';
+import { FRONT_NOTE } from '../lib/calibration/photoText';
 import { isDebug } from '../lib/debug';
 import { CAL_LABEL, filamentCalStates } from '../lib/filamentStatus';
 import type { PrintEstimate } from '../lib/printEstimate';
@@ -146,7 +140,7 @@ export function PhotoGuide({ plan }: { plan: CardPlan }) {
         picture={<PaperBeside />}
         tone={paper ? 'warn' : undefined}
       >
-        White paper beside{paper && '. Required for this set.'}
+        White paper beside{paper && ' (required)'}
       </Tile>
       <Tile testId="tip-filters" picture={<FiltersOff />}>
         Live Photo and filters off
@@ -169,15 +163,16 @@ export function PhotoHelp() {
           ))}
       </ul>
       <p data-testid="card-photo-help">
-        {PHOTO_COUNT} Take each photo straight on (the camera level with the
-        card, square to it), the card filling most of the frame, in diffuse
-        light: a window on a cloudy day, or a lamp bounced off a white wall,
-        with no lamp at the mirror angle (no reflection of a lamp may show on
-        the card). {FRONT_NOTE} {CARD_BACKING} {PHOTO_PROTOCOL} {EXPOSURE_NOTE}{' '}
-        The card is found automatically; if the outline is off, drag a corner,
-        or click the four OUTER corners of the card yourself: top left, top
-        right, bottom right, bottom left (the card itself, not its foot). Take
-        extra photos from slightly different positions and add each one.
+        Straight on, camera level, the card filling most of the frame. Soft,
+        even light from above (a cloudy window, or a lamp bounced off a white
+        wall), no lamp at the mirror angle, no direct sun. {FRONT_NOTE} Put
+        something dark and matt behind it and white paper in the frame. Turn off
+        Live Photo, filters, beauty and HDR; RAW (ProRAW, DNG) is best. If the
+        white glares, press and hold a white strip until it locks (Android: tap,
+        then the padlock) and slide brightness down. Outline off? Drag a corner,
+        or click the four OUTER corners of the card (not its foot): top left,
+        top right, bottom right, bottom left. One card per photo; more photos
+        from slightly different spots help.
       </p>
     </Fold>
   );
@@ -207,23 +202,22 @@ export function CardPlanSource({
       <p>
         {resolved.source === 'printed'
           ? resolved.imported
-            ? 'The photo is read against the card from the legend or 3MF you loaded'
-            : `The photo is read against the card you downloaded on ${new Date(resolved.printedAt ?? 0).toLocaleDateString()}`
+            ? 'Card: from your loaded file'
+            : `Card: downloaded ${new Date(resolved.printedAt ?? 0).toLocaleDateString()}`
           : resolved.source === 'earlier-design'
-            ? 'The photo is read against the earlier version of the card (Dec 15 and earlier)'
-            : 'The photo is read against the current card for these filaments'}
+            ? 'Card: earlier design (to Dec 15)'
+            : 'Card: current design'}
         {code}.
       </p>
       {resolved.unrecorded && (
         <Fold
-          summary="Printed it earlier or on another device?"
+          summary="Printed earlier or elsewhere?"
           open={!!resolved.alternative}
         >
           <p data-testid="card-plan-unrecorded">
-            The app does not know which card you printed.{' '}
             {resolved.alternative
-              ? 'The card has changed since then, so choose the one you printed, or load its legend or 3MF.'
-              : 'If so, load its legend or 3MF.'}
+              ? 'The card design changed: choose yours, or load its legend or 3MF.'
+              : 'Printed card unknown: load its legend or 3MF.'}
           </p>
           <div className="ca-row">
             {resolved.alternative && (
@@ -235,7 +229,7 @@ export function CardPlanSource({
                     onAnswered();
                   }}
                 >
-                  Use the current design
+                  Use current design
                 </Button>
                 <Button
                   data-testid="card-plan-use-earlier"
@@ -244,7 +238,7 @@ export function CardPlanSource({
                     onAnswered();
                   }}
                 >
-                  Use the earlier design (Dec 15 and earlier)
+                  Use earlier design (to Dec 15)
                 </Button>
               </>
             )}

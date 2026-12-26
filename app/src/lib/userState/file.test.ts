@@ -83,7 +83,7 @@ describe('export, clear storage, import', () => {
     expect(plan.conflicts).toEqual([]);
     expect(plan.added.loadouts).toBe(1);
     const msg = await applyImport(plan, false);
-    expect(msg).toContain('Loaded your setup');
+    expect(msg).toContain('Setup loaded');
     expect(msg).toContain('1 filament set');
 
     const set = Sets.allSets().find((s) => s.id === 'my-cmy')!;
@@ -143,7 +143,7 @@ describe('export, clear storage, import', () => {
   it('a file that is not a user state, or is from a newer version, is refused with a reason', () => {
     expect(() => readUserStateFile('{')).toThrow(/not valid JSON/);
     expect(() => readUserStateFile('{"kind":"setup"}')).toThrow(
-      /not a "my setup" file/,
+      /Not a setup file/,
     );
     expect(() =>
       readUserStateFile(
@@ -164,7 +164,7 @@ describe('import asks before it overwrites', () => {
       { kind: 'loadout', id: 'my-cmy', name: cmy().name },
     ]);
     const keep = await applyImport(plan, false);
-    expect(keep).toContain('differ from the file and were kept');
+    expect(keep).toContain('differing from the file kept');
     expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
       'Renamed here',
     );
@@ -172,7 +172,7 @@ describe('import asks before it overwrites', () => {
       await planImport(readUserStateFile(text)),
       true,
     );
-    expect(use).toContain('replaced by the file');
+    expect(use).toContain('replaced from the file');
     expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
       cmy().name,
     );

@@ -30,7 +30,7 @@ export function PhotoIssues({
     i.code === 'back-of-card'
       ? i.message
       : i.code === 'clipped-highlights'
-        ? 'The white is too bright: take it again, darker.'
+        ? 'White too bright: retake darker.'
         : i.retake;
   if (short)
     return (
@@ -62,8 +62,8 @@ export function PhotoIssues({
       <p className={hasBlocking(issues) ? 'note bad' : 'note'}>
         <b>
           {hasBlocking(issues)
-            ? 'Retake this photo before fitting:'
-            : 'This photo can be used, but could be better:'}
+            ? 'Retake this photo:'
+            : 'Usable, but could be better:'}
         </b>
       </p>
       <ul>

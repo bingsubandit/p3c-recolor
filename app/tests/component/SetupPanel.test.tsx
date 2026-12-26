@@ -311,7 +311,7 @@ describe('Setup: spools, printer, colour table and file', () => {
       new File([json], 'setup.json'),
     );
     expect(
-      await screen.findByText(/Loaded your setup: 1 filament set added\./),
+      await screen.findByText(/Setup loaded: 1 filament set added\./),
     ).toBeInTheDocument();
     expect(Sets.allSets().some((s) => s.filaments.length === 4)).toBe(true);
     // the older setup file: nothing differs now, so it loads without a question
@@ -354,7 +354,7 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(Sets.allSets().find((s) => s.id === id)!.name).toBe('Changed here');
     await user.click(screen.getByRole('button', { name: 'Keep mine' }));
     expect(
-      await screen.findByText(/differ from the file and were kept/),
+      await screen.findByText(/differing from the file kept/),
     ).toBeInTheDocument();
     expect(Sets.allSets().find((s) => s.id === id)!.name).toBe('Changed here');
     expect(screen.queryByTestId('mysetup-prompt')).toBeNull();

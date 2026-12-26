@@ -39,9 +39,9 @@ test.describe('phone layout (390x844)', () => {
       ),
     ).toBe(true);
     // the handle folds the sheet down to its header and opens it again
-    await page.getByRole('button', { name: 'Fold the palette down' }).click();
+    await page.getByRole('button', { name: 'Close palette' }).click();
     await expect(page.locator('.palette .row').first()).toBeHidden();
-    await page.getByRole('button', { name: 'Open the palette' }).click();
+    await page.getByRole('button', { name: 'Open palette' }).click();
     await expect(page.locator('.palette .row').first()).toBeVisible();
   });
 

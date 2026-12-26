@@ -34,7 +34,7 @@ test('a calibration table the browser refused: not shown as calibrated after a r
     'this browser could not save its colours',
   );
   await expect(setupState(page)).toHaveText('Not saved');
-  await expectTrust(page, 'Calibrated for this printer');
+  await expectTrust(page, 'Calibrated, ');
 
   await page.evaluate(() => sessionStorage.setItem('hold', '1'));
   await page.reload();
@@ -48,8 +48,5 @@ test('a calibration table the browser refused: not shown as calibrated after a r
   await expect(setupState(page)).not.toHaveText(/^Updating/, {
     timeout: 180_000,
   });
-  await expectTrust(
-    page,
-    'Calibrated for this printer and these filaments, 2026-12-10',
-  );
+  await expectTrust(page, 'Calibrated,  2026-12-10');
 });

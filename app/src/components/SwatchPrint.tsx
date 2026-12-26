@@ -50,5 +50,5 @@ export async function saveSwatch(
 /** The tooltip of the swatch's menu items. */
 export const swatchHint = (swatch: SwatchPlan | null): string =>
   swatch
-    ? `A small upright card with one patch for each of ${swatch.entries.length} mixes${swatch.dropped.length ? `; ${swatch.dropped.length} smaller colour(s) do not fit` : ''}`
+    ? `Upright card, ${swatch.entries.length} mixes${swatch.dropped.length ? `; ${swatch.dropped.length} small colour(s) left out` : ''}`
     : 'No mixes to print yet.';

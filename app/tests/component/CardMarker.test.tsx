@@ -157,7 +157,7 @@ describe('CardMarker automatic detection', () => {
       screen.getByRole('button', { name: 'Place corners by hand' }),
     ).toBeVisible();
     expect(
-      screen.getByRole('checkbox', { name: /Snap corners/ }),
+      screen.getByRole('checkbox', { name: /Snap moved corners/ }),
     ).toBeChecked();
   });
 
@@ -197,7 +197,7 @@ describe('CardMarker automatic detection', () => {
       refused('the card reaches past the edge of the photo'),
     );
     drag(canvas, [1090, 55], [1070, 80]);
-    expect(await screen.findByText(/Kept your corners/)).toHaveTextContent(
+    expect(await screen.findByText(/Corners not snapped/)).toHaveTextContent(
       'part of it is outside the photo',
     );
     // still in the tweak mode, not the four clicks
@@ -212,7 +212,9 @@ describe('CardMarker automatic detection', () => {
     const { canvas, user } = await upload();
     await shown();
     await adjust(user);
-    await user.click(screen.getByRole('checkbox', { name: /Snap corners/ }));
+    await user.click(
+      screen.getByRole('checkbox', { name: /Snap moved corners/ }),
+    );
     drag(canvas, [1090, 55], [1070, 80]);
     await new Promise((r) => setTimeout(r, 30));
     expect(detect).toHaveBeenCalledTimes(1);
@@ -227,10 +229,8 @@ describe('CardMarker automatic detection', () => {
     expect(alert).toHaveTextContent(
       "Couldn't find the card: part of it is outside the photo.",
     );
-    expect(screen.getByText(/Click the top left outer corner/)).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Find the card automatically' }),
-    ).toBeVisible();
+    expect(screen.getByText(/Click top left outer corner/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Find card' })).toBeVisible();
     for (const p of C)
       fireEvent.pointerDown(canvas, {
         clientX: p.x,
@@ -276,7 +276,7 @@ describe('CardMarker automatic detection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Couldn't find the card: automatic detection failed \(worker blocked\)/,
     );
-    expect(screen.getByText(/Click the top left outer corner/)).toBeVisible();
+    expect(screen.getByText(/Click top left outer corner/)).toBeVisible();
   });
 
   it('"Place corners by hand" drops the found outline for the four clicks, and "Find the card automatically" searches again', async () => {
@@ -287,14 +287,12 @@ describe('CardMarker automatic detection', () => {
     await user.click(
       screen.getByRole('button', { name: 'Place corners by hand' }),
     );
-    expect(screen.getByText(/Click the top left outer corner/)).toBeVisible();
+    expect(screen.getByText(/Click top left outer corner/)).toBeVisible();
     expect(
       screen.getAllByRole('button', { name: /Re-pick the .* corner/ }),
     ).toHaveLength(4);
     detect.mockResolvedValueOnce(found());
-    await user.click(
-      screen.getByRole('button', { name: 'Find the card automatically' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Find card' }));
     expect(await shown()).toBeVisible();
     expect(detect).toHaveBeenCalledTimes(2);
   });
@@ -325,7 +323,7 @@ describe('CardMarker automatic detection', () => {
       screen.getByLabelText('Choose photo'),
       new File(['x'], 'notes.txt', { type: 'text/plain' }),
     );
-    const msg = await screen.findByText(/Couldn't read that file as a photo/);
+    const msg = await screen.findByText(/Not a photo\./);
     expect(msg).not.toHaveTextContent(/decoded/);
     expect(detect).not.toHaveBeenCalled();
   });
@@ -339,12 +337,10 @@ describe('card with one column (printed before two columns were the minimum)', (
       1,
     );
     await upload(plan);
-    expect(
-      await screen.findByText(/This card has one column/),
-    ).toHaveTextContent('Click the four outer corners of the card by hand.');
+    expect(await screen.findByText(/One-column cards/)).toHaveTextContent(
+      'Click the four outer corners.',
+    );
     expect(detect).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('button', { name: 'Find the card automatically' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find card' })).toBeNull();
   });
 });

@@ -84,7 +84,7 @@ describe('swatch photo flow', () => {
     expect(Corr.count()).toBe(0);
     // no swatch was exported: the user confirms the listed mixes first
     expect(apply.disabled).toBe(true);
-    await user.click(screen.getByLabelText(/matches the legend/));
+    await user.click(screen.getByLabelText(/Matches my swatch legend/));
     await user.click(apply);
     expect(onApplied).toHaveBeenCalledTimes(1);
     expect(Corr.count()).toBe(2);

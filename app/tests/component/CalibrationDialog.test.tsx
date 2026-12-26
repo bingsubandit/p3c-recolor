@@ -53,7 +53,7 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.getByTestId('set-note-single').textContent).toBe(
-        'Add at least a second filament to calibrate mixes.',
+        'Add a second filament to calibrate mixes.',
       );
     } finally {
       await Sets.resetSetupForTests();
@@ -126,8 +126,8 @@ describe('CalibrationDialog', () => {
     ])
       expect(screen.getByTestId(`tip-${id}`).textContent).toContain(words);
     const help = screen.getByTestId('card-photo-help').textContent!;
-    expect(help).toMatch(/Each photo shows one card\. Take at least one photo/);
-    expect(help).toMatch(/straight on/);
+    expect(help).toMatch(/One card per photo/);
+    expect(help).toMatch(/Straight on/);
     expect(help).toMatch(/Live Photo/);
     expect(help).toMatch(/mirror angle/);
     expect(help).toMatch(/four\s+OUTER corners of the card/);
@@ -157,7 +157,7 @@ describe('CalibrationDialog', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     expect(screen.getByTestId('step-photos')).toBeVisible();
     expect(screen.getByTestId('card-plan-source').textContent).toMatch(
-      /card you downloaded on/,
+      /Card: downloaded/,
     );
   });
   it('the paper tile of the photo step says white paper is required for a set that needs it', async () => {
@@ -178,7 +178,7 @@ describe('CalibrationDialog', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Already printed' }));
       expect(screen.getByTestId('tip-paper').textContent).toMatch(
-        /Required for this set/,
+        /\(required\)/,
       );
     } finally {
       await Sets.resetSetupForTests();
@@ -314,7 +314,7 @@ describe('CalibrationDialog', () => {
       }).disabled,
     ).toBe(true);
     expect(
-      screen.queryByRole('checkbox', { name: /Use it anyway/ }),
+      screen.queryByRole('checkbox', { name: /Use despite photo problems/ }),
     ).toBeNull();
     vi.unstubAllGlobals();
   });

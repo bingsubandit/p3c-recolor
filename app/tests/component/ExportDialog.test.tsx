@@ -145,7 +145,7 @@ describe('Export page', () => {
     const { user } = setup();
     await user.click(screen.getByTestId('export-facts'));
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      /600 layers\. Usually within 10% of Bambu Studio/,
+      /600 layers\. Usually within 10% of Studio/,
     );
   });
 

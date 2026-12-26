@@ -53,10 +53,10 @@ describe('CalibrationDialog photo and slot text', () => {
       screen.getByRole('button', { name: 'Already printed' }),
     );
     const help = within(screen.getByTestId('card-photo-help'));
-    expect(help.getByText(/white paper must be in the frame/)).toBeTruthy();
+    expect(help.getByText(/white paper in the frame/)).toBeTruthy();
     expect(help.queryByText(/paper in frame is optional/)).toBeNull();
     expect(help.getByText(/Live Photo/)).toBeTruthy();
-    expect(help.getByText(/RAW \(ProRAW or DNG\) is preferred/)).toBeTruthy();
+    expect(help.getByText(/RAW \(ProRAW, DNG\) is best/)).toBeTruthy();
     // every tip is there, as a picture or a line
     for (const id of ['filters', 'light', 'paper', 'raw', 'flat', 'many'])
       expect(screen.getByTestId(`tip-${id}`)).toBeTruthy();
@@ -147,13 +147,13 @@ describe('which card plan a photo is read against', () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
     expect(screen.getByTestId('card-plan-unrecorded').textContent).toMatch(
-      /does not know which card you printed/,
+      /Printed card unknown/,
     );
     expect(screen.getByTestId('card-plan-import')).toBeTruthy();
     expect(screen.getByText('Load a legend or 3MF')).toBeTruthy();
     // the design name and plan code are for `?debug` only
     const source = screen.getByTestId('card-plan-source').textContent!;
-    expect(source).toContain('the current card for these filaments.');
+    expect(source).toContain('Card: current design.');
     expect(source).not.toMatch(planCard().planId);
     expect(source).not.toMatch(planCard().design);
   });

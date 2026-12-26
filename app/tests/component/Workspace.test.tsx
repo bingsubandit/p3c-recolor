@@ -161,10 +161,10 @@ describe('palette rows and calibration state', () => {
     const mark = rows[1].querySelector('.calmark')!;
     expect(mark).toHaveAccessibleName('Less certain: Black not calibrated');
     expect(mark.getAttribute('data-tip')).toBe(
-      'Black is not calibrated, so this prediction is less certain.',
+      'Black not calibrated: less certain.',
     );
     expect(rows[1].querySelector('.meter')!.getAttribute('data-tip')).toMatch(
-      /this prediction is less certain\.$/,
+      /not calibrated: less certain\.$/,
     );
     expect(
       rows[0].querySelector('.meter')!.getAttribute('data-tip'),
@@ -417,7 +417,7 @@ describe('PrintSummary', () => {
 
   it('with no colours it says so and draws no bars', () => {
     render(<PrintSummary estimate={null} rows={[]} />);
-    expect(screen.getByText('No colours to print yet.')).toBeInTheDocument();
+    expect(screen.getByText('No colours yet.')).toBeInTheDocument();
     expect(screen.getByTestId('switch-tile')).toHaveTextContent('–');
     expect(screen.getByTestId('estimate-time')).toHaveTextContent('–');
     expect(document.querySelector('.ui-spark')).toBeNull();
