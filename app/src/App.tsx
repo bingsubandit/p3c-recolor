@@ -250,6 +250,7 @@ import {
   type SessionState,
   type StoredFile,
 } from './lib/state/session';
+import { expectedModel, waitOver } from './lib/state/opening';
 
 /** Fresh palette state for a plate, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
 function initPalette(
@@ -400,9 +401,12 @@ export default function App({
     return history.subscribe(sync);
   }, [history, fileSync]);
   const [hover, setHover] = useState<number | null>(null);
-  const [panelWidth, setPanelWidth] = useState(PANEL_DEFAULT);
+  // read once, before the first render: a stored model draws the editor's frame at once
+  const [atStart] = useState(loadSession);
+  const [expected, setExpected] = useState(() => expectedModel(atStart));
+  const [panelWidth, setPanelWidth] = useState(atStart.prefs.panelWidth);
   // the palette panel's width; undefined = the stylesheet's default
-  const [leftWidth, setLeftWidth] = useState<number>();
+  const [leftWidth, setLeftWidth] = useState(atStart.prefs.leftWidth);
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
   // the build plate under the model: a device preference, no undo step
@@ -890,7 +894,6 @@ export default function App({
 
   const openFiles = useCallback(
     async (files: File[], restoring = false) => {
-      const seq = ++loadSeq.current;
       const ok = files.filter((f) => isSupportedName(f.name));
       if (!ok.length) {
         fail(
@@ -900,6 +903,7 @@ export default function App({
         );
         return;
       }
+      const seq = ++loadSeq.current;
       // another model: what is still being converted or restored is not wanted any more
       cancelConversion();
       texSeq.current++;
@@ -915,6 +919,8 @@ export default function App({
       }
       const main = ok.find((f) => isTexturedName(f.name));
       if (!main) {
+        // the read this one replaced does not end it any more
+        setBusy(false);
         fail(
           'Add the model file too',
           'Drop the model together with its textures.',
@@ -1173,8 +1179,22 @@ export default function App({
   // files dragged over an open model: Add to plate or Open
   const [dragging, setDragging] = useState(false);
   const hasModel = !!model;
+  if (
+    expected &&
+    waitOver({
+      drawn: hasModel,
+      started: hydrated,
+      reading: busy || processing,
+      objects: objects.length,
+    })
+  )
+    setExpected(null);
+  /** the stored model that is not there yet */
+  const coming = hasModel ? null : expected;
+  /** the editor's frame: with a model, or waiting for the stored one */
+  const editor = hasModel || !!coming;
   useEffect(() => {
-    if (!hasModel) return;
+    if (!editor) return;
     let quiet: ReturnType<typeof setTimeout> | undefined;
     const over = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return;
@@ -1202,7 +1222,7 @@ export default function App({
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };
-  }, [hasModel]);
+  }, [editor]);
 
   // Startup: restore the printer setup, then the stored session (view prefs, and the last model with its
   // per-project state). Anything unreadable falls back to a clean start; autosave starts afterwards.
@@ -1254,7 +1274,11 @@ export default function App({
         }
       }
       setHydrated(true);
-    })();
+    })().catch((e: unknown) => {
+      // nothing is saved over the stored session, and the user is not left in an empty editor
+      setExpected(null);
+      throw e;
+    });
   }, [setLoaded, openFiles, restoreMany]);
 
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
@@ -2756,15 +2780,46 @@ export default function App({
     setSpoolRequest({ ...action });
     setShowPrinter(true);
   };
+  const loadingNote = (
+    <div className="processing" role="status">
+      Processing…{' '}
+      {onCancelLoading && <Button onClick={onCancelLoading}>Cancel</Button>}
+    </div>
+  );
+  const openTarget = {
+    id: 'open',
+    label: 'Open',
+    icon: 'folder-open' as const,
+    onFiles: (fs: File[]) => void openFiles(fs),
+  };
+  const dropTargets = dragging && (
+    <DropTargets
+      onDone={() => setDragging(false)}
+      // nothing to add to before the stored model is there
+      targets={
+        model
+          ? [
+              {
+                id: 'add',
+                label: 'Add to plate',
+                icon: 'plus',
+                onFiles: addModels,
+              },
+              openTarget,
+            ]
+          : [openTarget]
+      }
+    />
+  );
   return (
     <div className="app shell">
       <TopBar
-        modelName={model ? name : null}
-        modelMore={several ? objects.length - 1 : 0}
+        modelName={model ? name : (coming?.name ?? null)}
+        modelMore={coming ? coming.more : several ? objects.length - 1 : 0}
         menus={menus}
         onOpen={openPicker}
         history={
-          model || canUndo || canRedo || clearUndoable
+          editor || canUndo || canRedo || clearUndoable
             ? {
                 canUndo: canUndo || clearUndoable,
                 canRedo,
@@ -2795,7 +2850,13 @@ export default function App({
                   `Save ${exportBase}${exportSuffix}.3mf for Bambu Studio`,
                 onExport: () => void requestExport(),
               }
-            : null
+            : coming
+              ? {
+                  disabled: true,
+                  tip: `Save ${coming.name}${exportSuffix}.3mf for Bambu Studio`,
+                  onExport: () => {},
+                }
+              : null
         }
       />
       <FilePicker
@@ -2819,8 +2880,8 @@ export default function App({
       />
       {mySetup.input}
       <main
-        className={model ? 'workspace has-model' : 'workspace'}
-        data-inspector={activeRow ? 'open' : 'closed'}
+        className={editor ? 'workspace has-model' : 'workspace'}
+        data-inspector={activeRow || coming?.inspector ? 'open' : 'closed'}
         data-sheet={sheetOpen ? 'open' : 'folded'}
         style={
           {
@@ -3147,7 +3208,8 @@ export default function App({
             </div>
           </aside>
         )}
-        {model && (
+        {coming && <aside className="left" aria-label="Palette" />}
+        {editor && (
           <Splitter
             side="left"
             label="Resize palette"
@@ -3203,33 +3265,8 @@ export default function App({
                   if (g) setActive(g.id);
                 }}
               />
-              {(processing || busy || adding > 0) && (
-                <div className="processing" role="status">
-                  Processing…{' '}
-                  {onCancelLoading && (
-                    <Button onClick={onCancelLoading}>Cancel</Button>
-                  )}
-                </div>
-              )}
-              {dragging && (
-                <DropTargets
-                  onDone={() => setDragging(false)}
-                  targets={[
-                    {
-                      id: 'add',
-                      label: 'Add to plate',
-                      icon: 'plus',
-                      onFiles: addModels,
-                    },
-                    {
-                      id: 'open',
-                      label: 'Open',
-                      icon: 'folder-open',
-                      onFiles: (fs) => void openFiles(fs),
-                    },
-                  ]}
-                />
-              )}
+              {(processing || busy || adding > 0) && loadingNote}
+              {dropTargets}
               <ViewSwitch mode={mode} onMode={setMode} />
               <StageRail
                 onFit={() => setResetTick((t) => t + 1)}
@@ -3275,6 +3312,11 @@ export default function App({
                   onClose={() => setSummaryOpen(false)}
                 />
               </FactsLine>
+            </>
+          ) : coming ? (
+            <>
+              {loadingNote}
+              {dropTargets}
             </>
           ) : (
             <EmptyState
@@ -3322,7 +3364,7 @@ export default function App({
             }}
           />
         </section>
-        {model && activeRow && (
+        {(model ? activeRow : coming?.inspector) && (
           <Splitter
             value={panelWidth}
             min={PANEL_MIN}
@@ -3330,6 +3372,9 @@ export default function App({
             onChange={(w) => setPanelWidth(clampPanel(w))}
             onReset={() => setPanelWidth(PANEL_DEFAULT)}
           />
+        )}
+        {coming?.inspector && (
+          <aside className="right" aria-label="Inspector" />
         )}
         {model && activeRow && (
           <aside className="right" aria-label="Inspector">
