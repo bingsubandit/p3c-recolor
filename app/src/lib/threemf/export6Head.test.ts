@@ -54,12 +54,13 @@ describe('P3C slot count', () => {
 });
 
 // sha256 of project_settings.config, recorded with the build that still had the head-count setting (5 heads for
-// up to five filaments, else the N-head profile without roles). Changes with the bundled P3C template.
+// up to five filaments, else the N-head profile without roles), then updated when each slot took its filament's preset:
+// these sets have no brand, so every slot reads Generic PLA with its values. Changes with the bundled P3C template.
 const SETTINGS_BEFORE: Record<number, string> = {
-  3: 'e6653d4ea02e1a789fcf5010f3450adea10c8eae5e668e692e7a4f15abebab65',
-  5: 'fb615baad3503f7c3c37bc21160234dc01a4e754cd566d57a01d8fc5a4d60fd5',
-  6: 'e87066047589bf4da8c8562e8b2b6eb075e044715a811cdca4eefafd7ea76751',
-  8: '1d1950890a1565f3bff2854157270c92c3f8b8872faaad93af53f59016b7935f',
+  3: 'ab02030339d49d4c45d329b341a4ac36ee378cabafe7527524322cc9d2689bec',
+  5: '0619681298ec1fa9f3c4c91498a4c7792ec0de228f34f0529218cef9643b4a35',
+  6: '33715c859d8d1ba67545f166b24477f2bc0224c79575293c592fc0efa30279a3',
+  8: '52b6cf08fa1f3090a3226da015723ad21daa8dcf27c31167758e1acd68d24acc',
 };
 describe.each([3, 5, 6, 8])('export of a set of %i filaments', (n) => {
   it('writes the same settings as before and passes check_3mf', async () => {

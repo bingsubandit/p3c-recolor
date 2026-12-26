@@ -45,25 +45,26 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step | What                                                         | State |
-| ---- | ------------------------------------------------------------ | ----- |
-| U.1  | New frame, setup always visible                              | done  |
-| U.2  | Setup panel, safe Clear                                      | done  |
-| U.3  | Design system, accent colour, named menus, colour list       | open  |
-| U.4  | Calibration in three steps                                   | done  |
-| U.5  | Export on one page                                           | done  |
-| U.6  | Start page, filament picker, lighthouse                      | done  |
-| U.7  | Swatch check, clean-up; no screen left outside the system    | done  |
-| U.8  | One white scale for matching and preview                     | done  |
-| U.9  | Owner feedback Dec 25                                        | done  |
-| U.10 | No freezing, build plate                                     | done  |
-| U.11 | Several models in one print                                  | open  |
-| U.12 | Short UI text                                                | done  |
-| U.13 | Several built-in example models with picture tiles           | done  |
-| U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
-| U.15 | Calibration as steps (Back, Next), no legend download        | done  |
-| U.16 | Getting started page under Help                              | done  |
-| U.17 | One calibration store per filament                           | open  |
+| Step  | What                                                         | State |
+| ----- | ------------------------------------------------------------ | ----- |
+| U.1   | New frame, setup always visible                              | done  |
+| U.2   | Setup panel, safe Clear                                      | done  |
+| U.3   | Design system, accent colour, named menus, colour list       | open  |
+| U.4   | Calibration in three steps                                   | done  |
+| U.5   | Export on one page                                           | done  |
+| U.6   | Start page, filament picker, lighthouse                      | done  |
+| U.7   | Swatch check, clean-up; no screen left outside the system    | done  |
+| U.8   | One white scale for matching and preview                     | done  |
+| U.9   | Owner feedback Dec 25                                        | done  |
+| U.10  | No freezing, build plate                                     | done  |
+| U.11  | Several models in one print                                  | open  |
+| U.12  | Short UI text                                                | done  |
+| U.13  | Several built-in example models with picture tiles           | done  |
+| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done  |
+| U.14b | Exports name each filament's own preset; small export fixes  | done  |
+| U.15  | Calibration as steps (Back, Next), no legend download        | done  |
+| U.16  | Getting started page under Help                              | done  |
+| U.17  | One calibration store per filament                           | open  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
@@ -72,6 +73,8 @@ U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This 
 3. (L) Export and estimate for several objects and plates, hidden. Done: position, one mix plan (at most 64 mixes), one tower entry per plate, checker error, export built in a worker (also U.10: longest gap opening the export of 500k triangles 3.5 s before, about 0.1 s or less after). Sliced on the command line. The estimate of several objects is each object's own estimate joined; against the slices it is -13 % to +11 % in time and -7 % to +22 % in grams, not tuned. Desktop Studio is step 5.
 4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone. Done: File > Add model… and two drop zones, object list (tabs on a phone), one palette with shared rows, per-object Rotate and texture controls, session restore. With a 500k-triangle object the longest main-thread gap on adding is that of opening it alone (textured about 5 s, painted about 0.8 s: reading the file runs on the page, U.10's kind); selecting and rotating about one redraw (0.3 to 0.6 s in software GL). A two-plate file from the built-in examples sliced on the command line.
 5. (S) Maia opens a joined two-plate file in Bambu Studio; blind test of the estimate.
+
+U.14b: each slot names its filament's preset with that preset's values (the owner's P3C export is unchanged; desktop Studio not checked); with several objects the export title and file name follow the top bar, palette rows show each model once, and the estimate note gives the measured error.
 
 U.17 steps (design: [research/per-filament-calibration.md](research/per-filament-calibration.md), done Dec 26).
 

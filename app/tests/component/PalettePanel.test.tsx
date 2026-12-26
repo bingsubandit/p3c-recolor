@@ -45,6 +45,38 @@ function setup(rows: Row[], selected: number[] = []) {
 }
 
 describe('PalettePanel', () => {
+  it('shows each model once and counts the other objects', () => {
+    const user = (id: number, name: string) => ({
+      id,
+      name,
+      picture: `data:,${name}`,
+    });
+    const { container } = setup([
+      row({
+        users: [1, 2, 3, 4].map((i) => user(i, 'lighthouse')),
+      }),
+      row({
+        id: 2,
+        members: [2],
+        users: [user(1, 'lighthouse'), user(5, 'cube'), user(2, 'lighthouse')],
+      }),
+      row({
+        id: 3,
+        members: [3],
+        users: [user(1, 'lighthouse'), user(5, 'cube')],
+      }),
+    ]);
+    const shown = [...container.querySelectorAll('.rowusers')].map((u) => [
+      u.querySelectorAll('img').length,
+      u.textContent,
+    ]);
+    expect(shown).toEqual([
+      [1, '+3'],
+      [2, '+1'],
+      [2, ''],
+    ]);
+  });
+
   it('renders nothing for no rows', () => {
     const { container } = setup([]);
     expect(container.querySelectorAll('.row')).toHaveLength(0);
