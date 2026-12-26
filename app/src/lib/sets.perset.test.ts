@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
+import { calibrations } from './calibration/recordStore';
 import { PRESETS, type FilamentSet } from './filaments';
 import { cloneModel } from './lightmodel/model';
 import { installMemStorage } from '../../tests/helpers/memStorage';
@@ -62,10 +63,8 @@ describe('a fit made in another set', () => {
       true,
     ]);
     expect(Sets.setFamily(B).family).toBe('v1');
-    // the other set holds the fit; B wrote nothing
-    expect(
-      Object.keys(JSON.parse(mem.get('p3c-recolor.filament-library.v1')!).sets),
-    ).toEqual(['iso-a']);
+    // one calibration, made in A; B wrote none
+    expect(calibrations().records).toHaveLength(1);
     later();
     await fit(40);
     expect(Sets.composeModel(Sets.activeSet()).filaments[0].mut[0]).toBe(40);
@@ -107,7 +106,8 @@ describe('fits follow the filament', () => {
     await fit(3);
     await Sets.saveSet(setB());
     const others = await Sets.resetActiveCalibration();
-    expect(others).toEqual([get('iso-a').name]);
+    // the built-in set holds the same cyan and magenta, and loses them too
+    expect(others).toEqual(['CMYKW', get('iso-a').name]);
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
     // A keeps the yellow only
     expect(
@@ -149,26 +149,20 @@ describe('fits follow the filament', () => {
     expect(Sets.composeModel(get('iso-a')).filaments[0].mut[0]).toBe(40);
   }, 60_000);
 
-  it('a fit records its set and the identity of the calibration that produced it', async () => {
+  it('a fit records its filaments and printer, not the set it was made in', async () => {
     await Sets.saveSet(setA());
     await fit(3);
-    const lib = JSON.parse(mem.get('p3c-recolor.filament-library.v1')!);
-    const e = Object.values(lib.sets['iso-a'].entries)[0] as {
-      setId: string;
-      identity: string;
-    };
-    expect(e.setId).toBe('iso-a');
-    expect(e.identity).toBe(Sets.setIdentity(Sets.activeSet()));
-    expect(lib.entries).toEqual({});
+    const [record] = calibrations().records;
+    expect(record.filaments.map((f) => f.mut[0])).toEqual([3, 4, 5]);
+    expect(record.printerModel).toBe('bambu-p3c');
+    expect(record.setId).toBeUndefined();
   }, 60_000);
 
   it('deleting a set keeps its fits: they belong to the filaments', async () => {
     await Sets.saveSet(setA());
     await fit(3);
     await Sets.deleteSet('iso-a');
-    expect(
-      JSON.parse(mem.get('p3c-recolor.filament-library.v1')!),
-    ).toHaveProperty('sets.iso-a');
+    expect(calibrations().records).toHaveLength(1);
     await Sets.saveSet(setA());
     expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
   }, 60_000);

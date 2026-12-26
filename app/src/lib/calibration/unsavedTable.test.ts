@@ -12,7 +12,6 @@ import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
 import * as Sets from '../sets';
 import { KEYS, storageNotice } from '../state/storage';
-import { latestFit } from '../trust';
 import * as Cal from './store';
 
 const mem = installMemStorage({ enumerable: true });
@@ -121,7 +120,7 @@ describe('a calibration table that cannot be stored', () => {
     expect(Sets.getEstimateState()).toBe('finished');
   }, 120_000);
 
-  it('does not let an older table count as the newer calibration', async () => {
+  it('drops an older table once there is a newer calibration', async () => {
     await Sets.restoreSetup();
     const old = { ...(shipped as unknown as Table) };
     await calibrate('2026-01-01T00:00:00.000Z', old, fitted(1.05));
@@ -129,14 +128,13 @@ describe('a calibration table that cannot be stored', () => {
       fittedAt: '2026-02-02T00:00:00.000Z',
     });
     await reload();
-    expect(Cal.currentCalibration()?.meta.fittedAt).toBe(
-      '2026-01-01T00:00:00.000Z',
-    );
+    // the table is to be baked again from the newer fit
+    expect(Cal.currentCalibration()).toBeNull();
     expect(Sets.tableHoldsFits()).toBe(false);
     expect(shown()).toBe(0);
   });
 
-  it('keeps its own table when another set measures the same filaments later', async () => {
+  it('takes the newer calibration another set measured of the same filaments', async () => {
     await Sets.restoreSetup();
     await calibrate(
       '2026-01-01T00:00:00.000Z',
@@ -148,12 +146,13 @@ describe('a calibration table that cannot be stored', () => {
       fittedAt: '2026-02-02T00:00:00.000Z',
     });
     await Sets.selectSet(BUILTIN_SET.id);
-    expect(Sets.tableHoldsFits()).toBe(true);
-    expect(shown()).toBe(5);
-    expect(latestFit(Sets.shownStatus())).toBe('2026-01-01');
+    expect(Cal.currentCalibration()).toBeNull();
+    expect(Sets.tableHoldsFits()).toBe(false);
+    expect(shown()).toBe(0);
+    expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
   });
 
-  it('does not show a newer fit from another set as part of its table', async () => {
+  it('does not show a newer fit from another set as part of a partial table', async () => {
     await Sets.restoreSetup();
     // the starter's table measured cyan only; another set measures all five later
     await calibrate(
@@ -167,8 +166,9 @@ describe('a calibration table that cannot be stored', () => {
       fittedAt: '2026-02-02T00:00:00.000Z',
     });
     await Sets.selectSet(BUILTIN_SET.id);
-    expect(shown()).toBe(1);
-    expect(latestFit(Sets.shownStatus())).toBe('2026-01-01');
+    // the table holds the older cyan only, until the estimate run replaces it
+    expect(Sets.tableHoldsFits()).toBe(false);
+    expect(shown()).toBe(0);
   });
 
   it('is not missed where a Reset removed it on purpose', async () => {

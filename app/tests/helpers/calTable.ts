@@ -4,7 +4,7 @@ import * as Sets from '../../src/lib/sets';
 /** What a calibration does after `recordFit`: a table for the fits, without which the set does not show as calibrated. */
 export const applyTableOfFits = () =>
   Cal.applyCalibration({
-    model: Cal.currentModel(),
+    model: Sets.composeModel(Sets.activeSet()),
     table: Cal.currentTable(),
     meta: {
       fittedAt: new Date().toISOString(),
