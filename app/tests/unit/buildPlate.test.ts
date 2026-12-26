@@ -8,7 +8,12 @@ import {
 import { bedOf } from '../../src/lib/printers/bed';
 import { emptySession, parseSession } from '../../src/lib/state/session';
 
-const COLOURS = { fill: '#ffffff', line: '#888888', major: '#555555', front: '#bf3199' };
+const COLOURS = {
+  fill: '#ffffff',
+  line: '#888888',
+  major: '#555555',
+  front: '#bf3199',
+};
 
 test('lines every 10 mm, the multiples of 50 stronger', () => {
   const [minor, major] = gridLines(128);
