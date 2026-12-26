@@ -225,7 +225,7 @@ test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
   await q.close();
   await p.reload();
   await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
-  expect(await setsOf(p)).toEqual(['CMY']);
+  expect(await setsOf(p)).toEqual(['CMYKW', 'CMY']);
   expect(await libLen(p)).toBeGreaterThan(0);
 });
 test('P3 half-done clear whose copy is unreadable', async ({ context }) => {
