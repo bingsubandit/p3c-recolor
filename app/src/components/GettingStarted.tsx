@@ -64,8 +64,8 @@ function steps(a: GuideActions): Step[] {
       text: 'Model shows the colours in your file, Print what to expect off the printer. More bars means a closer match. To change a colour, pick it in the list.',
       picture: {
         name: 'colours',
-        width: 820,
-        height: 580,
+        width: 390,
+        height: 720,
         alt: 'The lighthouse example in Print view, with a list of its colours. Each shows the model colour, the print colour, the mix and match bars.',
       },
       actions: [
@@ -81,8 +81,8 @@ function steps(a: GuideActions): Step[] {
       text: 'Until you do, the colours are an estimate. Print the test card, photograph it and load the photo. The app then adjusts its colours to your filaments.',
       picture: {
         name: 'calibrate',
-        width: 760,
-        height: 732,
+        width: 390,
+        height: 796,
         alt: 'The Calibrate window on its Photo step: a photo of the printed test card, found and outlined.',
       },
       actions: [{ label: 'Calibrate…', icon: 'target', run: a.onCalibrate }],
@@ -92,8 +92,8 @@ function steps(a: GuideActions): Step[] {
       text: 'Open the exported file in Bambu Studio and load the filaments in the numbered order. Keep 0.2 mm layers, at least 3 walls and the mixed colours as they are. Turning the model on the plate is fine; tipping it over changes colours.',
       picture: {
         name: 'export',
-        width: 728,
-        height: 574,
+        width: 390,
+        height: 844,
         alt: 'The Export window: which filament goes in which slot, what to keep, and a Download 3MF button.',
       },
       actions: [
