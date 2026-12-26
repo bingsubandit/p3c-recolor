@@ -8,9 +8,15 @@ import type { Recipe } from './types';
 export interface SlopeJob {
   recipe: Recipe;
   side: FlatSide;
+  /** `?calphotons` (debug.ts); absent: planned for accuracy */
+  photons?: number;
 }
 
-export const slopePair = (model: ModelV2, j: SlopeJob): SlopePair => [
-  slopeColour(model, j.recipe, j.side, SLOPE_ANGLES[0]),
-  slopeColour(model, j.recipe, j.side, SLOPE_ANGLES[1]),
-];
+/** Version of the values `slopePair` gives: saved ones of another version are computed again (slopeStore.test). */
+export const SLOPE_VERSION = 1;
+
+export const slopePair = (model: ModelV2, j: SlopeJob): SlopePair => {
+  const at = (angle: number) =>
+    slopeColour(model, j.recipe, j.side, angle, undefined, j.photons);
+  return [at(SLOPE_ANGLES[0]), at(SLOPE_ANGLES[1])];
+};

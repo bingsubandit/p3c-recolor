@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { hexToLin } from '../lib/color';
 import {
+  predictedLinMid,
   predictedLinRegular,
   predictedLinTop,
   predictedLinUnder,
@@ -120,6 +121,8 @@ export function ViewerObject({
     highlight = null,
     tops,
     keepR,
+    mids,
+    keepMidR,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -289,9 +292,10 @@ export function ViewerObject({
   // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
   const mixLuts = useMemo(() => {
     const lut = new Map<number, Float32Array>();
+    const lutMid = new Map<number, Float32Array>();
     const lutRegular = new Map<number, Float32Array>();
     const lutUnder = new Map<number, Float32Array>();
-    if (mode !== 'predicted') return { lut, lutRegular, lutUnder };
+    if (mode !== 'predicted') return { lut, lutMid, lutRegular, lutUnder };
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
     for (const e of regionExtruders(base.usedExtruders)) {
       const a = of.get(e);
@@ -300,6 +304,10 @@ export function ViewerObject({
       for (let k = 0; k < LUT_STEPS; k++)
         t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
       lut.set(e, t);
+      const m = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++)
+        m.set(toDisplayLin(predictedLinMid(a.recipe, k)), k * 3);
+      lutMid.set(e, m);
       const u = new Float32Array(LUT_STEPS * 3);
       for (let k = 0; k < LUT_STEPS; k++)
         u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
@@ -311,8 +319,8 @@ export function ViewerObject({
         lutRegular.set(e, r);
       }
     }
-    return { lut, lutRegular, lutUnder };
-  }, [base, mode, assignments, tops]);
+    return { lut, lutMid, lutRegular, lutUnder };
+  }, [base, mode, assignments, tops, mids]);
 
   // the colour table the shader reads: one row per region for top, regular and downward faces
   useEffect(() => {
@@ -323,9 +331,13 @@ export function ViewerObject({
       const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
       const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
       const regular = mixLuts.lutRegular.get(e) ?? mixLuts.lut.get(e);
-      // a downward face, a thin roof or a colour without a top recipe shows the wall recipe
+      // a downward face, a thin roof or a colour without a mix of its band shows the wall recipe
+      // (the rows of viewerPaint.ts)
       const rows = [
         keepR?.has(e) ? regular : mixLuts.lut.get(e),
+        keepMidR?.has(e)
+          ? regular
+          : (mixLuts.lutMid.get(e) ?? mixLuts.lut.get(e)),
         regular,
         mixLuts.lutUnder.get(e) ?? regular,
       ];
@@ -346,7 +358,17 @@ export function ViewerObject({
     });
     surface.paint.setTable(table);
     world.render();
-  }, [world, surface, base, mode, mixLuts, highlight, seeThrough, keepR]);
+  }, [
+    world,
+    surface,
+    base,
+    mode,
+    mixLuts,
+    highlight,
+    seeThrough,
+    keepR,
+    keepMidR,
+  ]);
 
   return null;
 }

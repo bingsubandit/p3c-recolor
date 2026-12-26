@@ -800,6 +800,13 @@ export function pruneOrphanTables(): void {
 export async function pruneOrphanIdbTables(): Promise<void> {
   try {
     for (const key of await idbKeys('kv')) {
+      // the computed slope colours of a deleted set are a cache: they go without a further check
+      if (key.startsWith(KEYS.slopeColumnsPrefix)) {
+        const slot = key.slice(KEYS.slopeColumnsPrefix.length);
+        const ids = storedSetIds();
+        if (ids && isOrphanSlot(slot, ids)) await idbDelete('kv', key);
+        continue;
+      }
       if (!key.startsWith(SET_CAL_PREFIX)) continue;
       const text = await idbGet<string>('kv', key);
       // read the references after the last wait, so a set made meanwhile counts

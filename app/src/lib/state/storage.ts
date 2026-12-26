@@ -25,6 +25,8 @@ export const KEYS = {
   printedSwatches: 'p3c-recolor.printed-swatches.v1',
   /** readings the calibrations were fitted to (calibration/readings.ts, global; IndexedDB `kv` only) */
   readings: 'p3c-recolor.calibration-readings.v1',
+  /** computed colours of sloped faces, per set slot, a cache keyed by model content (slopeStore.ts; IndexedDB `kv`) */
+  slopeColumnsPrefix: 'p3c-recolor.slope-columns.v1.',
   /** viewer lighting choice (viewerLightPrefs.ts, device preference) */
   viewerLight: 'p3c.viewerLight',
   /** the unified user state: filaments, printers, loadouts, calibrations (userState/, global) */

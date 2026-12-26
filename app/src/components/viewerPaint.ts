@@ -5,8 +5,8 @@ import * as THREE from 'three';
 /** 0..90 degrees in steps of 1 degree */
 export const LUT_STEPS = 91;
 
-/** the rows of the table for one region: a face in the top recipe, the regular recipe, a face turned down */
-export const LUT_ROWS = 3;
+/** the rows of the table for one region: a face in the top mix, in the middle mix, in the wall recipe, turned down */
+export const LUT_ROWS = 4;
 
 export interface Paint {
   uniforms: {
@@ -42,7 +42,7 @@ uniform vec3 uUp;
 const COLOUR = `
 {
   float nz = dot(normal, uUp);
-  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? 2 : (aTop > 0.5 ? 0 : 1));
+  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? 3 : (aTop > 1.5 ? 1 : (aTop > 0.5 ? 0 : 2)));
   float tilt = clamp(degrees(acos(min(1.0, abs(nz)))), 0.0, 90.0);
   int k = int(min(floor(tilt), ${LUT_STEPS - 2}.0));
   vColor.rgb = mix(

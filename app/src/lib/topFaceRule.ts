@@ -1,33 +1,41 @@
-// The one decision "this triangle gets the top recipe", shared by the preview (Viewer) and the
-// export (threemf/topFaces.ts), so the preview shows what the export prints.
+// The one decision "which mix does this triangle get", shared by the preview (Viewer) and the export
+// (threemf/topFaces.ts), so the preview shows what the export prints.
 //
-// A triangle is painted in the top recipe when (a) it faces up and is flatter than TOP_FACE_DEG (a downward face never
-// is: the export and Bambu paint upward faces only), and (b) enough material lies under it: Bambu paints
+// Mixes are designed for the angles of DESIGN_ANGLES: the top mix S (flat), the middle mix M (45 degrees) and the wall
+// mix R. An upward face takes the mix of the nearest design angle. A triangle is painted in S or M when (a) it faces up
+// and is nearer to that angle than to 90 (a downward face never is: the export and Bambu paint upward faces only), and
+// (b) enough material lies under it: Bambu paints
 // `top_color_penetration_layers` (N) layers from the top face down, so the roof needs N layer midplanes between its
 // underside (the next surface straight below, a cavity ceiling) and the top face. Fewer keeps the regular recipe
 // (the safe end). Layers are the slicer's: the first one `initial_layer_print_height` thick, the rest `layer_height`.
 //
-// A triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a triangle that is only
-// partly over a too-shallow cavity keeps the regular recipe.
+// A flat (S) triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a triangle that
+// is only partly over a too-shallow cavity keeps the regular recipe. A sloped (M) triangle is judged at its centroid: the
+// lower corner of a slope sits on a rim where the depth straight below is zero, although the face is backed.
 import type { RepeatedMesh } from './types';
 
-/**
- * Upward faces flatter than this (deg from horizontal) are painted in the top recipe, one angle for every colour
- * (owner, project/decisions.md Dec 25). Seen along the normal, the treads and risers of a sloped face cover it as
- * cos^2 t : sin^2 t, equal at 45 (project/research/s3b-angles-2026-12-25.md).
- */
-export const TOP_FACE_DEG = 45;
+/** Angles from horizontal the mixes are designed for, in the order of the bands: S, M, R (project/decisions.md Dec 25). */
+export const DESIGN_ANGLES = [0, 45, 90] as const;
+
+/** Where the band changes: half way between neighbouring design angles. */
+export const BAND_EDGES_DEG: readonly number[] = DESIGN_ANGLES.slice(1).map(
+  (a, i) => (a + DESIGN_ANGLES[i]) / 2,
+);
 
 /**
- * Angles this close to TOP_FACE_DEG count as TOP_FACE_DEG, so that a 45 degree roof never splits. Assumption: vertex
+ * Angles this close to an edge count as the edge, so that a face exactly on one never splits. Assumption: vertex
  * coordinates are rounded (float32 in the preview, decimals in a 3MF) to about 1e-4 mm, which turns the normal of a
  * 0.1 mm triangle by up to 0.1 degrees.
  */
 export const TOP_ANGLE_TOLERANCE_DEG = 0.1;
 
-/** The angle rule, in one place: whether an upward face `angleDeg` from horizontal prints in the top recipe. */
-export const takesTopRecipe = (angleDeg: number): boolean =>
-  angleDeg < TOP_FACE_DEG - TOP_ANGLE_TOLERANCE_DEG;
+export const BAND_TOP = 0; // S
+export const BAND_MID = 1; // M
+export const BAND_WALL = 2; // R
+
+/** The angle rule, in one place: the band of an upward face `angleDeg` from horizontal (an edge belongs above). */
+export const bandOf = (angleDeg: number): number =>
+  BAND_EDGES_DEG.filter((e) => angleDeg >= e - TOP_ANGLE_TOLERANCE_DEG).length;
 
 /** What the rule needs of the print process (printEstimate.Process has these fields). */
 export interface TopRuleProcess {
@@ -37,9 +45,10 @@ export interface TopRuleProcess {
   topColourLayers: number;
 }
 
-export const TOP_NONE = 0; // not an upward face flatter than TOP_FACE_DEG
-export const TOP_PAINT = 1; // gets the top recipe
+export const TOP_NONE = 0; // not an upward face of the S or M band
+export const TOP_PAINT = 1; // gets the top mix S
 export const TOP_THIN = 2; // a candidate kept in the regular recipe: too little material under it
+export const TOP_MID = 3; // gets the middle mix M
 
 /**
  * `topFaceDecision` as the export applies it to meshes placed more than once (threemf/topFaces.ts): one paint per
@@ -103,7 +112,7 @@ export const midplaneOf = (
 
 /**
  * Decision per triangle of a world-space soup (9 numbers per triangle, z up, counter-clockwise from outside):
- * TOP_PAINT, TOP_THIN or TOP_NONE.
+ * TOP_PAINT, TOP_MID, TOP_THIN or TOP_NONE.
  */
 export function topFaceDecision(
   soup: ArrayLike<number>,
@@ -124,17 +133,21 @@ export function topFaceDecision(
     const ny = e1z * e2x - e1x * e2z;
     const nz = e1x * e2y - e1y * e2x;
     const len = Math.hypot(nx, ny, nz);
-    if (
-      !(len > 0) ||
-      !takesTopRecipe((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI)
-    )
-      continue;
+    if (!(len > 0)) continue;
+    const band = bandOf((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI);
+    if (band === BAND_WALL) continue;
     scene ??= buildScene(soup);
-    out[t] = isThin(scene, soup, o, proc) ? TOP_THIN : TOP_PAINT;
+    const flat = band === BAND_TOP;
+    out[t] = isThin(scene, soup, o, proc, flat ? WEIGHTS : CENTROID)
+      ? TOP_THIN
+      : flat
+        ? TOP_PAINT
+        : TOP_MID;
   }
   return out;
 }
 
+const CENTROID: [number, number, number][] = [[1 / 3, 1 / 3, 1 / 3]];
 const WEIGHTS: [number, number, number][] = [
   [1, 0, 0],
   [0, 1, 0],
@@ -142,7 +155,7 @@ const WEIGHTS: [number, number, number][] = [
   [0.5, 0.5, 0],
   [0, 0.5, 0.5],
   [0.5, 0, 0.5],
-  [1 / 3, 1 / 3, 1 / 3],
+  ...CENTROID,
 ];
 
 function isThin(
@@ -150,8 +163,9 @@ function isThin(
   soup: ArrayLike<number>,
   o: number,
   proc: TopRuleProcess,
+  weights: [number, number, number][],
 ): boolean {
-  for (const [a, b, c] of WEIGHTS) {
+  for (const [a, b, c] of weights) {
     const x = a * soup[o] + b * soup[o + 3] + c * soup[o + 6];
     const y = a * soup[o + 1] + b * soup[o + 4] + c * soup[o + 7];
     const z = a * soup[o + 2] + b * soup[o + 5] + c * soup[o + 8];

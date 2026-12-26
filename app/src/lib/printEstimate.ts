@@ -2,7 +2,7 @@
 // mesh, the recipes and the printer template's process settings. Method and every constant: docs/print-estimates.md.
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
-import { TOP_PAINT } from './topFaceRule';
+import { TOP_MID, TOP_PAINT } from './topFaceRule';
 import { recipeKey } from './optimizer';
 import type { Recipe } from './types';
 
@@ -137,13 +137,30 @@ export interface LayerGeometry {
   present: Map<number, Uint8Array>;
   /** places where the outline changes from one colour to another, per layer, by extruder pair `a * JUNCTION_BASE + b` (a < b) */
   junctions: Map<number, Uint16Array>;
-  /** the faces that may print in a top recipe (topFaceRule.ts), per source extruder: the layers their top colour
-   * takes (not in `present`) and its volume, mm3 */
+  /** the faces that may print in a top or middle mix (topFaceRule.ts), by TOP_KEY or MID_KEY + source extruder:
+   * the layers their top colour takes (not in `present`) and its volume, mm3 */
   tops: Map<number, { layers: Uint8Array; volume: number }>;
 }
 
-/** `LayerFilaments` key of the top recipe of a source extruder. */
+/** `LayerFilaments` key of the top and of the middle mix of a source extruder (added to the extruder). */
 const TOP_KEY = 1 << 20;
+const MID_KEY = 2 << 20;
+
+/** Top and middle mixes by key. */
+const byBand = (
+  top: Record<number, Recipe>,
+  mid: Record<number, Recipe>,
+): Record<number, Recipe> =>
+  Object.fromEntries(
+    (
+      [
+        [TOP_KEY, top],
+        [MID_KEY, mid],
+      ] as const
+    ).flatMap(([key, of]) =>
+      Object.entries(of).map(([e, r]) => [key + +e, r] as const),
+    ),
+  );
 
 export const JUNCTION_BASE = 65536;
 
@@ -213,8 +230,10 @@ export function sliceGeometry(
       const l0 = layerAt(lo);
       if (nz > 0) {
         let into = pres;
-        if (topMask?.[t] === TOP_PAINT) {
-          const top = get(tops, e, () => ({
+        const band = topMask?.[t];
+        if (band === TOP_PAINT || band === TOP_MID) {
+          const key = (band === TOP_PAINT ? TOP_KEY : MID_KEY) + e;
+          const top = get(tops, key, () => ({
             layers: new Uint8Array(layers),
             volume: 0,
           }));
@@ -300,23 +319,23 @@ export interface LayerFilaments {
 }
 
 /**
- * Layers each recipe shows in: by source extruder, and by TOP_KEY + extruder for its top recipe. Faces without a
- * top recipe of their own show in the wall recipe.
+ * Layers each recipe shows in: by source extruder, and by the band keys for its top and middle mix (`banded`). Faces
+ * without a mix of their own show in the wall recipe.
  */
 function shownIn(
   g: LayerGeometry,
-  topRecipes: Record<number, Recipe>,
+  banded: Record<number, Recipe>,
 ): Map<number, Uint8Array> {
   const out = new Map(g.present);
-  for (const [e, { layers }] of g.tops) {
-    const s = topRecipes[e];
-    const own = out.get(e)!;
-    if (s) out.set(TOP_KEY + e, layers);
-    else
+  for (const [k, { layers }] of g.tops) {
+    if (banded[k]) out.set(k, layers);
+    else {
+      const e = k % TOP_KEY;
       out.set(
         e,
-        own.map((v, l) => v | layers[l]),
+        out.get(e)!.map((v, l) => v | layers[l]),
       );
+    }
   }
   return out;
 }
@@ -331,10 +350,12 @@ export function layerSlots(
   recipes: Record<number, Recipe>,
   subLayers = true,
   topRecipes: Record<number, Recipe> = {},
+  midRecipes: Record<number, Recipe> = {},
 ): LayerFilaments[] {
   const out: LayerFilaments[] = [];
-  const cols = [...shownIn(g, topRecipes)].flatMap(([k, pres]) => {
-    const r = k >= TOP_KEY ? topRecipes[k - TOP_KEY] : recipes[k];
+  const banded = byBand(topRecipes, midRecipes);
+  const cols = [...shownIn(g, banded)].flatMap(([k, pres]) => {
+    const r = k >= TOP_KEY ? banded[k] : recipes[k];
     return r ? [[r, pres] as const] : [];
   });
   for (let l = 0; l < g.layers; l++) {
@@ -499,7 +520,9 @@ export interface EstimateInput {
   recipes: Record<number, Recipe>;
   /** the top recipe of the extruders whose top faces are repainted (threemf/export.ts `topRecipesOf`) */
   topRecipes?: Record<number, Recipe>;
-  /** `topFaceDecision` of `positions`; needed with `topRecipes` */
+  /** the middle mix, likewise (`topRecipesOf(...).mids`) */
+  midRecipes?: Record<number, Recipe>;
+  /** `topFaceDecision` of `positions`; needed with `topRecipes` and `midRecipes` */
   topMask?: ArrayLike<number>;
   /** 'part' extruders are closed volumes of their own; the rest share the interior by their outline */
   groupKinds?: Record<number, 'part' | 'paint'>;
@@ -529,22 +552,30 @@ export function estimateFromGeometry(
   g: LayerGeometry,
   inp: Pick<
     EstimateInput,
-    'recipes' | 'topRecipes' | 'groupKinds' | 'process' | 'constants'
+    | 'recipes'
+    | 'topRecipes'
+    | 'midRecipes'
+    | 'groupKinds'
+    | 'process'
+    | 'constants'
   >,
 ): PrintEstimate {
   const p = inp.process;
   const c = inp.constants ?? FIT;
   const n = g.layers;
-  const topRecipes = inp.topRecipes ?? {};
-  // a top recipe equal to the wall recipe repaints nothing
-  const repainted = Object.fromEntries(
-    Object.entries(topRecipes).filter(([e, s]) => {
-      const r = inp.recipes[+e];
-      return r && recipeKey(s) !== recipeKey(r);
-    }),
-  );
-  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers, repainted));
-  const shown = shownIn(g, repainted);
+  // a top or middle mix equal to the wall recipe repaints nothing
+  const repainted = (of: Record<number, Recipe> = {}) =>
+    Object.fromEntries(
+      Object.entries(of).filter(([e, s]) => {
+        const r = inp.recipes[+e];
+        return r && recipeKey(s) !== recipeKey(r);
+      }),
+    );
+  const tops = repainted(inp.topRecipes);
+  const mids = repainted(inp.midRecipes);
+  const banded = byBand(tops, mids);
+  const sw = switchesOf(layerSlots(g, inp.recipes, p.subLayers, tops, mids));
+  const shown = shownIn(g, banded);
   const sOut = lineSpacing(p.outerWidth, p.layerHeight);
   const sIn = lineSpacing(p.innerWidth, p.layerHeight);
   const wallT = sOut + Math.max(0, p.wallLoops - 1) * sIn;
@@ -683,7 +714,7 @@ export function estimateFromGeometry(
     }
     layerSeconds[l] = t;
     for (const [k, pres] of shown) {
-      const r = k >= TOP_KEY ? repainted[k - TOP_KEY] : inp.recipes[k];
+      const r = k >= TOP_KEY ? banded[k] : inp.recipes[k];
       if (pres[l] && r) layerPasses[l] += first ? 1 : r.slots.length;
     }
     tExtrude += t;
@@ -698,10 +729,14 @@ export function estimateFromGeometry(
   for (const [e, v] of vol) {
     const r = inp.recipes[e];
     if (!r) continue;
-    const s = repainted[e];
-    const top = s ? Math.min(v, g.tops.get(e)?.volume ?? 0) : 0;
-    portions.push([r, v - top]);
-    if (top > 0) portions.push([s, top]);
+    let rest = v;
+    for (const k of [TOP_KEY + e, MID_KEY + e]) {
+      const s = banded[k];
+      const top = s ? Math.min(rest, g.tops.get(k)?.volume ?? 0) : 0;
+      if (top > 0) portions.push([s, top]);
+      rest -= top;
+    }
+    portions.push([r, rest]);
   }
   for (const [r, v] of portions) {
     r.slots.forEach((slot, i) => {

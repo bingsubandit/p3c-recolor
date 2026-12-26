@@ -8,9 +8,16 @@ import {
   type RawModel,
 } from './load';
 import { remapPaintString, type PaintDialect } from './paint';
-import { previewHex, recipeKey, topRecipeFor } from '../optimizer';
+import {
+  midRecipeFor,
+  previewHex,
+  recipeKey,
+  topRecipeFor,
+  type TopChoice,
+} from '../optimizer';
 import { processOf } from '../printEstimate';
-import { paintTopFaces, type TopFaceReport } from './topFaces';
+import { TOP_MID, TOP_PAINT } from '../topFaceRule';
+import { paintTopFaces, type BandSlots, type TopFaceReport } from './topFaces';
 import { applyOrientation } from './orient';
 import { buildTexturedPackage } from '../textured/export3mf';
 import type { TexturedRaw } from '../textured/types';
@@ -342,7 +349,7 @@ export interface ExportContext {
    */
   seeThroughExtruders?: readonly number[];
   /**
-   * Paint the faces that take the top recipe (topFaceRule.ts) in it (`optimizer.topRecipeFor`; `ensureTopRecipes`
+   * Paint the upward faces in the mix of their band (topFaceRule.ts; `optimizer.topRecipeFor`; `ensureTopRecipes`
    * first). The app's export of a model turns it on; calibration and test prints print exactly the recipes they are
    * given, so it is off unless asked for. Not for textured models.
    */
@@ -361,15 +368,22 @@ export interface TopExportReport extends TopFaceReport {
 }
 
 /**
- * Stage 3B: give each used wall recipe its top recipe (`topRecipeFor`) a slot: a single filament keeps its slot, a recipe already in the plan shares its slot, any other
- * is appended as a mixed slot while Bambu Studio's limits allow, largest predicted gain first.
- * Returns the extended plan and the map wall slot -> top slot.
+ * Stage 3B: give each used wall recipe its top mix S (`topRecipeFor`) and middle mix M (`midRecipeFor`) a slot: a
+ * single filament keeps its slot, a recipe already in the plan shares its slot, any other is appended as a mixed slot
+ * while Bambu Studio's limits allow. All S come before all M, so M is dropped first; within each, largest predicted
+ * gain first. With `used` (the slots on faces of each band) only mixes some face takes get a slot. Returns the extended plan and the maps wall slot -> top slot and wall slot -> middle slot.
  */
 export function planTopSlots(
   plan: SlotPlan,
   assignments: readonly ColorAssignment[],
   seeThrough: ReadonlySet<number> = new Set(),
-): { plan: SlotPlan; topOf: Map<number, number>; overBudget: number } {
+  used?: BandSlots,
+): {
+  plan: SlotPlan;
+  topOf: Map<number, number>;
+  midOf: Map<number, number>;
+  overBudget: number;
+} {
   const mixed = [...plan.mixed];
   const slotOfKey = new Map<string, number>();
   mixed.forEach((a, i) =>
@@ -386,81 +400,123 @@ export function planTopSlots(
     )
       wall.set(slot, a);
   }
-  const wanted = [...wall]
-    .map(([slot, a]) => ({ slot, a, c: topRecipeFor(a.recipe) }))
-    .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
-    .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
-  const topOf = new Map<number, number>();
   let overBudget = 0;
-  for (const { slot, a, c } of wanted) {
-    const s = c!.recipe;
-    if (s.slots.length === 1) {
-      topOf.set(slot, s.slots[0]);
-      continue;
-    }
-    const k = recipeKey(s);
-    let sl = slotOfKey.get(k);
-    if (sl === undefined) {
-      if (
-        mixed.length + 1 > MAX_STUDIO_MIXED ||
-        plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
-      ) {
-        overBudget++;
+  const place = (
+    choose: (r: Recipe) => TopChoice | undefined,
+    onFaces?: ReadonlySet<number>,
+  ): Map<number, number> => {
+    const wanted = [...wall]
+      .filter(([slot]) => !onFaces || onFaces.has(slot))
+      .map(([slot, a]) => ({ slot, a, c: choose(a.recipe) }))
+      .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
+      .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
+    const of = new Map<number, number>();
+    for (const { slot, a, c } of wanted) {
+      const s = c!.recipe;
+      if (s.slots.length === 1) {
+        of.set(slot, s.slots[0]);
         continue;
       }
-      mixed.push({
-        sourceExtruder: a.sourceExtruder,
-        recipe: s,
-        previewHex: previewHex(s),
-      });
-      sl = plan.physical + mixed.length;
-      slotOfKey.set(k, sl);
+      const k = recipeKey(s);
+      let sl = slotOfKey.get(k);
+      if (sl === undefined) {
+        if (
+          mixed.length + 1 > MAX_STUDIO_MIXED ||
+          plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
+        ) {
+          overBudget++;
+          continue;
+        }
+        mixed.push({
+          sourceExtruder: a.sourceExtruder,
+          recipe: s,
+          previewHex: previewHex(s),
+        });
+        sl = plan.physical + mixed.length;
+        slotOfKey.set(k, sl);
+      }
+      of.set(slot, sl);
     }
-    topOf.set(slot, sl);
-  }
+    return of;
+  };
+  const topOf = place(topRecipeFor, used?.top);
+  const midOf = place(midRecipeFor, used?.mid);
   return {
     plan: { ...plan, mixed, total: plan.physical + mixed.length },
     topOf,
+    midOf,
     overBudget,
   };
 }
 
 /**
- * The top recipes of a model export, for the preview and the print estimate: `tops` maps a source extruder to its S
- * where faces are repainted; `keepR` lists the extruders whose tops stay in the wall recipe (textured model,
- * see-through, no slot left within Studio's limits). The same plan as `exportP3C` with `topRecipe`.
+ * The top and middle mixes of a model export, for the preview and the print estimate: `tops` maps a source extruder to
+ * its S where faces are repainted; `keepR` lists the extruders whose S faces stay in the wall recipe (textured model,
+ * see-through, no slot left within Studio's limits). `mids` and `keepMidR` are the same for M. The same plan as
+ * `exportP3C` with `topRecipe`, given the preview's decision per triangle `topMask` (without it every colour counts as
+ * on faces of both bands).
  */
 export function topRecipesOf(
-  model: Pick<LoadedModel, 'raw' | 'usedExtruders'>,
+  model: Pick<LoadedModel, 'raw' | 'usedExtruders'> &
+    Partial<Pick<LoadedModel, 'states'>>,
   assignments: readonly ColorAssignment[],
   seeThroughExtruders: Iterable<number> = [],
   printer: PrinterProfile = getActivePrinter(),
-): { tops: Record<number, Recipe>; keepR: Set<number> } {
-  const tops: Record<number, Recipe> = {};
-  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured')
-    return {
-      tops,
-      keepR: new Set(assignments.map((a) => a.sourceExtruder)),
-    };
+  topMask?: ArrayLike<number>,
+): {
+  tops: Record<number, Recipe>;
+  keepR: Set<number>;
+  mids: Record<number, Recipe>;
+  keepMidR: Set<number>;
+} {
+  if ((model.raw as { kind?: string } | undefined)?.kind === 'textured') {
+    const all = () => new Set(assignments.map((a) => a.sourceExtruder));
+    return { tops: {}, keepR: all(), mids: {}, keepMidR: all() };
+  }
   const seeThrough = new Set(seeThroughExtruders);
   const base = planSlots(
     [...assignments],
     printer.physicalSlots,
     model.usedExtruders,
   );
-  const { plan, topOf } = planTopSlots(base, assignments, seeThrough);
-  const keepR = new Set(seeThrough);
-  for (const a of assignments) {
-    const slot = base.map.get(a.sourceExtruder);
-    const to = slot === undefined ? undefined : topOf.get(slot);
-    const s = topRecipeFor(a.recipe)?.recipe;
-    if (!s || seeThrough.has(a.sourceExtruder)) continue;
-    if (to !== undefined)
-      tops[a.sourceExtruder] =
-        to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
-    else if (recipeKey(s) !== recipeKey(a.recipe)) keepR.add(a.sourceExtruder);
+  let used: BandSlots | undefined;
+  if (topMask && model.states) {
+    used = { top: new Set(), mid: new Set() };
+    for (let t = 0; t < topMask.length; t++) {
+      const band = topMask[t];
+      if (band !== TOP_PAINT && band !== TOP_MID) continue;
+      const slot = base.map.get(model.states[t] || model.usedExtruders[0]);
+      if (slot !== undefined)
+        (band === TOP_MID ? used.mid : used.top).add(slot);
+    }
   }
-  return { tops, keepR };
+  const { plan, topOf, midOf } = planTopSlots(
+    base,
+    assignments,
+    seeThrough,
+    used,
+  );
+  const painted = (
+    of: ReadonlyMap<number, number>,
+    choose: (r: Recipe) => TopChoice | undefined,
+  ) => {
+    const recipes: Record<number, Recipe> = {};
+    const keep = new Set(seeThrough);
+    for (const a of assignments) {
+      const slot = base.map.get(a.sourceExtruder);
+      const to = slot === undefined ? undefined : of.get(slot);
+      const s = choose(a.recipe)?.recipe;
+      if (!s || seeThrough.has(a.sourceExtruder)) continue;
+      if (to !== undefined)
+        recipes[a.sourceExtruder] =
+          to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
+      else if (recipeKey(s) !== recipeKey(a.recipe)) keep.add(a.sourceExtruder);
+    }
+    return { recipes, keep };
+  };
+  const s = painted(topOf, topRecipeFor);
+  const m = painted(midOf, midRecipeFor);
+  return { tops: s.recipes, keepR: s.keep, mids: m.recipes, keepMidR: m.keep };
 }
 
 /**
@@ -610,13 +666,12 @@ export function applyHeadCount(settings: Settings, heads: number): void {
 }
 
 /** Settings/identity files shared by both export paths (painted-3mf and from-scratch textured). */
-async function writeProject(
-  zip: JSZip,
+function projectSettingsOf(
   plan: SlotPlan,
   printer: PrinterProfile,
   set?: FilamentSet,
   overrides?: ExportContext['projectOverrides'],
-): Promise<void> {
+): Settings {
   const tpl = templateOf(printer);
   const settings = buildProjectSettings(
     tpl,
@@ -628,6 +683,18 @@ async function writeProject(
   if (!printer.template && (printer.modelId ?? P3C_ID) === P3C_ID)
     applyHeadCount(settings, printer.physicalSlots);
   if (overrides) Object.assign(settings, overrides);
+  return settings;
+}
+
+async function writeProject(
+  zip: JSZip,
+  plan: SlotPlan,
+  printer: PrinterProfile,
+  set?: FilamentSet,
+  overrides?: ExportContext['projectOverrides'],
+): Promise<void> {
+  const tpl = templateOf(printer);
+  const settings = projectSettingsOf(plan, printer, set, overrides);
   zip.file(
     'Metadata/project_settings.config',
     JSON.stringify(settings, null, 4),
@@ -654,10 +721,7 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   );
   const textured = (model.raw as { kind?: string }).kind === 'textured';
   const topOn = !textured && ctx?.topRecipe === true;
-  const tops = topOn
-    ? planTopSlots(basePlan, assignments, new Set(ctx?.seeThroughExtruders))
-    : undefined;
-  const plan = tops?.plan ?? basePlan;
+  const plan = basePlan;
   if (plan.mixed.length > MAX_STUDIO_MIXED)
     throw new Error(
       `Bambu Studio takes at most ${MAX_STUDIO_MIXED} mixed filaments, this export needs ${plan.mixed.length}. Reduce the number of mixed filaments (Max mixed filaments).`,
@@ -707,14 +771,16 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
     if (f.dir) zip.file(name, null, { dir: true, date: f.date });
     else zip.file(name, await f.async('uint8array'), { date: f.date });
 
-  // 1. project settings + template identity files
-  await writeProject(
-    zip,
-    plan,
-    printer,
-    ctx?.set ?? getActiveFilamentSet(),
-    ctx?.projectOverrides,
-  );
+  // 1. project settings + template identity files; with top and middle mixes after step 5, which decides the slots
+  const writeFinal = (final: SlotPlan) =>
+    writeProject(
+      zip,
+      final,
+      printer,
+      ctx?.set ?? getActiveFilamentSet(),
+      ctx?.projectOverrides,
+    );
+  if (!topOn) await writeFinal(plan);
   // 2. paint_color remap in every model file; a PrusaSlicer slic3rpe:mmu_segmentation becomes a Bambu paint_color
   const caches = {
     bambu: new Map<string, string>(),
@@ -815,26 +881,42 @@ export const exportP3C: ExportFn = async (model, assignments, ctx) => {
   // paintTopFaces is the oriented one
   await applyOrientation(zip, model.orient);
 
-  if (tops) {
-    // the process of the project written above (template plus overrides), as the preview reads it
-    const projSettings = JSON.parse(
-      (await zip.file('Metadata/project_settings.config')!.async('string')) ||
-        '{}',
-    ) as Settings;
-    const rep = tops.topOf.size
-      ? await paintTopFaces(
-          zip,
-          tops.topOf,
-          processOf(
-            projSettings,
-            (model.raw as { settings?: Record<string, string> }).settings,
-          ),
-          ctx?.topCapCounts,
-        )
-      : { repainted: 0, candidates: 0, thin: 0, shared: 0, capCounts: [] };
+  if (topOn) {
+    const see = new Set(ctx?.seeThroughExtruders);
+    let tops = planTopSlots(plan, assignments, see);
+    let rep: TopFaceReport = {
+      repainted: 0,
+      mid: 0,
+      candidates: 0,
+      thin: 0,
+      shared: 0,
+      capCounts: [],
+    };
+    if (tops.topOf.size + tops.midOf.size) {
+      // the process of the project (template plus overrides; the mixed slots do not change it), as the preview reads it
+      const settings = projectSettingsOf(
+        plan,
+        printer,
+        ctx?.set ?? getActiveFilamentSet(),
+        ctx?.projectOverrides,
+      );
+      rep = await paintTopFaces(
+        zip,
+        (used) => {
+          tops = planTopSlots(plan, assignments, see, used);
+          return { top: tops.topOf, mid: tops.midOf };
+        },
+        processOf(
+          settings,
+          (model.raw as { settings?: Record<string, string> }).settings,
+        ),
+        ctx?.topCapCounts,
+      );
+    }
+    await writeFinal(tops.plan);
     ctx?.onTopReport?.({
       ...rep,
-      recipes: tops.topOf.size,
+      recipes: new Set([...tops.topOf.keys(), ...tops.midOf.keys()]).size,
       overBudget: tops.overBudget,
     });
   }

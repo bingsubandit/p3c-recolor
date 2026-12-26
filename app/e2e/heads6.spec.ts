@@ -15,51 +15,104 @@ const FIX = join(
   'files',
 );
 const SHOTS = process.env.SHOT_DIR;
+/**
+ * For the sloped case only: the export waits for the estimate of the new 6-filament set and then for the middle mixes
+ * of three colours (?calphotons=100). The bake itself took at most 4.4 s on 4 cores; with 2 cores and two tests at once
+ * the estimate alone passed 15 s and the whole sloped test took up to 36 s.
+ */
+const BAKE_BUDGET_MS = 120_000;
 
-test('6 filaments on the P3C: no head count is asked, the export declares 6', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the count, not the colours
-  await page
-    .locator('.stage input[type=file]')
-    .setInputFiles(join(FIX, 'sphere_vertex_colors.ply'));
-  await expect(page.locator('.palette .row').first()).toBeVisible();
-  await openSetup(page);
-  await expect(page.getByLabel('Print heads')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add filament' }).click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByText(/print heads/)).toHaveCount(0);
-  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'heads6.png') });
+/** The painted cube with a corner up, so that three faces in three colours slope at 55 degrees. */
+async function tippedCube() {
+  const zip = await JSZip.loadAsync(
+    readFileSync(join(FIX, 'painted_cube.3mf')),
+  );
+  const model = await zip.file('3D/3dmodel.model')!.async('string');
+  zip.file(
+    '3D/3dmodel.model',
+    model.replace(
+      /(<item [^>]*transform=")[^"]*"/,
+      '$10.707107 0.408248 -0.57735 -0.707107 0.408248 -0.57735 0 0.816497 0.57735 100 100 40"',
+    ),
+  );
+  return {
+    name: 'tipped_cube.3mf',
+    mimeType: 'model/3mf',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  };
+}
 
-  await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await expect(
-    dlg.getByRole('list', { name: 'Filaments to load' }).locator('li'),
-  ).toHaveCount(6);
-  await dlg.getByRole('button', { name: 'Studio settings' }).click();
-  await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
-    'should show 6 filaments',
-  );
-  await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
-    'your 5 spools',
-  );
-  await dlg.getByRole('button', { name: 'Studio settings' }).click();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    dlg.getByRole('button', { name: /^Download 3MF: sphere/ }).click(),
-  ]);
-  const path = await download.path();
-  const out = execFileSync(
-    'python3',
-    [join(FIX, '..', '..', '..', '..', 'tools', 'check_3mf.py'), path],
-    { encoding: 'utf8' },
-  );
-  expect(out).toMatch(/OK/);
-  const zip = await JSZip.loadAsync(readFileSync(path));
-  const ps = JSON.parse(
-    await zip.file('Metadata/project_settings.config')!.async('string'),
-  );
-  expect(ps.extruder_nozzle_count).toEqual(['6']);
-});
+// Twice. The sphere (vertex colours, a textured model) keeps its wall mixes, so its export is there at once. The tipped
+// cube has sloped faces, so its export first waits for their middle mixes, which a new set has to compute.
+for (const sloped of [false, true])
+  test(`6 filaments on the P3C${sloped ? ', sloped faces' : ''}: no head count is asked, the export declares 6`, async ({ page }) => {
+    if (sloped) test.setTimeout(60_000 + BAKE_BUDGET_MS);
+    const reports: { mid: number }[] = [];
+    page.on('console', async (m) => {
+      if (m.text().startsWith('top recipe export'))
+        reports.push((await m.args()[1].jsonValue()) as { mid: number });
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?calphotons=100'); // a quick estimate: the test is about the count, not the colours
+    await page
+      .locator('.stage input[type=file]')
+      .setInputFiles(
+        sloped ? await tippedCube() : join(FIX, 'sphere_vertex_colors.ply'),
+      );
+    await expect(page.locator('.palette .row').first()).toBeVisible();
+    await openSetup(page);
+    await expect(page.getByLabel('Print heads')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add filament' }).click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByText(/print heads/)).toHaveCount(0);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'heads6.png') });
+
+    await page.getByRole('button', { name: /^Export 3MF/ }).click();
+    const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
+    if (sloped) {
+      const wait = page.getByRole('dialog', {
+        name: 'Colouring the sloped faces',
+      });
+      await expect(wait).toBeVisible({ timeout: BAKE_BUDGET_MS });
+      await expect(wait.getByRole('progressbar')).toBeVisible();
+      await expect(wait.getByRole('status')).toContainText(/\d+%/);
+      await expect(wait).toBeHidden({ timeout: BAKE_BUDGET_MS });
+    }
+    await expect(
+      dlg.getByRole('list', { name: 'Filaments to load' }).locator('li'),
+    ).toHaveCount(6);
+    await dlg.getByRole('button', { name: 'Studio settings' }).click();
+    await expect(dlg.getByLabel('Checks in Bambu Studio')).toContainText(
+      'should show 6 filaments',
+    );
+    await expect(dlg.getByLabel('Checks in Bambu Studio')).not.toContainText(
+      'your 5 spools',
+    );
+    await dlg.getByRole('button', { name: 'Studio settings' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      dlg
+        .getByRole('button', {
+          name: sloped ? /^Download 3MF: tipped_cube/ : /^Download 3MF: sphere/,
+        })
+        .click(),
+    ]);
+    const path = await download.path();
+    const out = execFileSync(
+      'python3',
+      [join(FIX, '..', '..', '..', '..', 'tools', 'check_3mf.py'), path],
+      { encoding: 'utf8' },
+    );
+    expect(out).toMatch(/OK/);
+    const zip = await JSZip.loadAsync(readFileSync(path));
+    const ps = JSON.parse(
+      await zip.file('Metadata/project_settings.config')!.async('string'),
+    );
+    expect(ps.extruder_nozzle_count).toEqual(['6']);
+    // the sloped faces are painted in their middle mixes (the textured sphere has none to report)
+    if (sloped)
+      await expect.poll(() => reports.at(-1)?.mid ?? 0).toBeGreaterThan(0);
+  });
 
 test('fit to view: a large sphere is fully in view; reset view restores it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

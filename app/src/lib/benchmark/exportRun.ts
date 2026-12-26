@@ -19,7 +19,7 @@ import {
 import { solve as paletteSolve } from '../palette';
 import { load } from '../threemf/load';
 import { exportP3C } from '../threemf/export';
-import { ensureTopRecipes } from '../topRecipe';
+import { ensureTopRecipes, hurryBackground } from '../topRecipe';
 import type { ColorAssignment } from '../types';
 import { predictRecordOf, resetOptimizerState, type ArmDef } from './arms';
 import type { PredictRecord } from '../lightmodel/predictApi';
@@ -115,7 +115,8 @@ export async function exportCube(
     for (const e of model.usedExtruders)
       attempt.assignments[e] = recipeKey(a.recipes[e]);
     // as the app exports: the top recipes on
-    await ensureTopRecipes(assignments.map((x) => x.recipe));
+    const release = hurryBackground();
+    await ensureTopRecipes(assignments.map((x) => x.recipe)).finally(release);
     const bytes = await exportP3C(model, assignments, {
       set,
       topRecipe: true,

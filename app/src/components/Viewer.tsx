@@ -69,6 +69,9 @@ export interface ViewObject {
   tops?: Record<number, Recipe>;
   /** extruders whose tops the export keeps in the wall recipe */
   keepR?: ReadonlySet<number>;
+  /** `tops` and `keepR` for the middle mix */
+  mids?: Record<number, Recipe>;
+  keepMidR?: ReadonlySet<number>;
 }
 
 interface Props {
