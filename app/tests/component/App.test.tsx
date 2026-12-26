@@ -644,7 +644,7 @@ describe('painted 3mf', () => {
     });
     expect(print).toHaveAttribute(
       'title',
-      expect.stringMatching(/Upright card/),
+      expect.stringMatching(/upright card/),
     );
     expect(
       screen.getByRole('menuitem', { name: /Photograph a printed swatch/ }),
