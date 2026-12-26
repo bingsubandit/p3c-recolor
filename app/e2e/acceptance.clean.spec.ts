@@ -233,6 +233,8 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page.getByRole('button', { name: 'Close setup' }).click();
+  // Forget is offered once the new set's colours are worked out
+  await setupReaches(page, 'partial');
   await resetCal(page);
   await expect(setupState(page)).toHaveText('Estimate');
 
