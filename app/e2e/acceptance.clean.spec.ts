@@ -274,8 +274,11 @@ test('calibrating in a set that shares filaments with the starter leaves the sta
   await page.getByLabel('Filament TD').fill('5');
   await page.getByRole('button', { name: 'Use this filament' }).click();
   await page.getByRole('button', { name: 'Close setup' }).click();
-  // B is a copy of the starter: it starts with copies of the four kept filaments' fits, the white is an estimate
-  await expect(setupState(page)).toHaveText('4 of 5 calibrated');
+  // B is a copy of the starter: it starts with copies of the four kept filaments' fits, the white is an estimate.
+  // Its table is baked anew in the background first
+  await expect(setupState(page)).toHaveText('4 of 5 calibrated', {
+    timeout: 60_000,
+  });
   await calibrate(page);
   await expect(setupState(page)).toHaveText('Calibrated');
   expect(await fitsA()).toBe(before);

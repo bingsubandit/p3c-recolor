@@ -51,18 +51,21 @@ test('Node assignments and export equal the browser for the same table', async (
 
   // the browser starts on the shipped table (no calibration, no bake): the same table as the Node arm
   await loadCube(page, '/');
-  const rows = await page
-    .locator('.palette .row .mixbar')
-    .evaluateAll((els) =>
-      els.map((e) =>
-        [...e.querySelectorAll('.seg')]
-          .map((s) => s.getAttribute('title'))
-          .join(' · '),
-      ),
-    );
-  expect(rows).toHaveLength(node.rows.length);
-  // the rows are in palette order; compare as lists sorted by text so a row order change is not a false alarm
-  expect([...rows].sort()).toEqual(node.rows.map((r) => r.text).sort());
+  const rows = () =>
+    page
+      .locator('.palette .row .mixbar')
+      .evaluateAll((els) =>
+        els.map((e) =>
+          [...e.querySelectorAll('.seg')]
+            .map((s) => s.getAttribute('title'))
+            .join(' · '),
+        ),
+      );
+  // the rows are in palette order; compare as lists sorted by text so a row order change is not a false alarm.
+  // Polled: the old set's table is fetched at start, and a model opened before it arrives is solved again then
+  await expect
+    .poll(async () => (await rows()).sort())
+    .toEqual(node.rows.map((r) => r.text).sort());
 
   const { path } = await exportOk(page);
   const browserFile = new Uint8Array(readFileSync(path));

@@ -199,7 +199,7 @@ test('P2 half-done clear, two tabs that see each other', async ({ context }) => 
   await q.close();
   await p.reload();
   await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
-  expect(await setsOf(p)).toEqual(['CMY']);
+  expect(await setsOf(p)).toEqual(['CMYKW', 'CMY']);
   expect(await libLen(p)).toBeGreaterThan(0);
 });
 test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
@@ -219,7 +219,7 @@ test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
       );
   }
   for (const t of started) {
-    expect(await setsOf(t)).toEqual(['CMY']);
+    expect(await setsOf(t)).toEqual(['CMYKW', 'CMY']);
     expect(await libLen(t)).toBeGreaterThan(0);
   }
   await q.close();

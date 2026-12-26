@@ -47,12 +47,15 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
 
   // B's undo takes back B's set only
   await closePanels(b);
+  // B's two steps: the copy and its edit
+  await b.keyboard.press('Control+z');
   await b.keyboard.press('Control+z');
   await openSetup(b);
   await expect(savedRows(b)).toHaveCount(1);
   await openSetup(a);
   await expect(savedRows(a)).toHaveCount(1);
   await closePanels(b);
+  await b.keyboard.press('Control+Shift+z');
   await b.keyboard.press('Control+Shift+z');
   await openSetup(b);
   await expect(savedRows(b)).toHaveCount(2);
