@@ -115,11 +115,30 @@ const uuid = (n: number, tail: string) =>
   `${n.toString(16).padStart(8, '0')}-${tail}`;
 
 /** The number of plates of a source file that hold an object. */
-async function platesOf(zip: JSZip): Promise<number> {
+export async function platesOf(zip: JSZip): Promise<number> {
   const ms = (await zip.file(SETTINGS)?.async('string')) ?? '';
   return (ms.match(/<plate>[\s\S]*?<\/plate>/g) ?? []).filter((p) =>
     p.includes('<model_instance'),
   ).length;
+}
+
+/** Whether a source file prints some object or height range at another layer height than `layerHeight`. */
+export async function ownHeights(
+  zip: JSZip,
+  layerHeight: string,
+): Promise<boolean> {
+  const text = async (f: string) => (await zip.file(f)?.async('string')) ?? '';
+  const found = [
+    ...configMetadata(await text(SETTINGS)).flatMap((m) =>
+      m.attrs.key === 'layer_height' ? [m.attrs.value] : [],
+    ),
+    ...[
+      ...(await text(RANGES)).matchAll(
+        /<option opt_key="layer_height">([^<]*)<\/option>/g,
+      ),
+    ].map((m) => m[1]),
+  ];
+  return found.some((v) => Number(v) !== Number(layerHeight));
 }
 
 export async function assembleProject(

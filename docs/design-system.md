@@ -36,6 +36,7 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `Icon`                                     | Lucide icons (decorative: the control carries the name)                                                                         |
 | `Toggle`                                   | Which view is shown: buttons side by side, one pressed                                                                          |
 | `Toolbar`                                  | A floating group of tools or settings over the stage                                                                            |
+| `DropTargets`                              | While files are dragged: the places they can be dropped, side by side                                                           |
 | `Dial`                                     | The light direction                                                                                                             |
 | `ListRow`                                  | A list row that opens details and holds its own buttons                                                                         |
 | `Stat`, `ShareBar`, `Sparkline`            | A figure with its name; shares of a whole; a small series                                                                       |

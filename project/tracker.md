@@ -70,7 +70,7 @@ U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This 
 1. Checker and tower sizes. Done.
 2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
 3. (L) Export and estimate for several objects and plates, hidden. Done: position, one mix plan (at most 64 mixes), one tower entry per plate, checker error, export built in a worker (also U.10: longest gap opening the export of 500k triangles 3.5 s before, about 0.1 s or less after). Sliced on the command line. The estimate of several objects is each object's own estimate joined; against the slices it is -13 % to +11 % in time and -7 % to +22 % in grams, not tuned. Desktop Studio is step 5.
-4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone.
+4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone. Done: File > Add model… and two drop zones, object list (tabs on a phone), one palette with shared rows, per-object Rotate and texture controls, session restore. With a 500k-triangle object the longest main-thread gap on adding is that of opening it alone (textured about 5 s, painted about 0.8 s: reading the file runs on the page, U.10's kind); selecting and rotating about one redraw (0.3 to 0.6 s in software GL). A two-plate file from the built-in examples sliced on the command line.
 5. (S) Maia opens a joined two-plate file in Bambu Studio; blind test of the estimate.
 
 U.17 steps (design: [research/per-filament-calibration.md](research/per-filament-calibration.md), done Dec 26).

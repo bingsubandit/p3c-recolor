@@ -76,6 +76,7 @@ export function place(
 const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
 const FADE = 0.7;
 const EMPTY: number[] = [];
+const NO_OFFSET: readonly [number, number] = [0, 0];
 
 /**
  * three.js multiplies the transmitted light by the diffuse colour as well as by the attenuation colour.
@@ -182,14 +183,21 @@ export function ViewerObject({
   }, [world, sc]);
 
   // where the model lies: the mesh's matrix follows it
+  const [dx, dy] = object.offset ?? NO_OFFSET;
   useEffect(() => {
-    sc.t = pose.t;
-    sc.bs.center.set(...pose.bounds.center);
+    const t = dx || dy ? [...pose.t] : pose.t;
+    if (t !== pose.t) {
+      (t as number[])[9] += dx;
+      (t as number[])[10] += dy;
+    }
+    sc.t = t;
+    const [x, y, z] = pose.bounds.center;
+    sc.bs.center.set(x + dx, y + dy, z);
     sc.bs.radius = pose.bounds.radius;
     sc.zMin = pose.bounds.zMin;
-    place(sc.mesh, pose.t);
+    place(sc.mesh, t);
     world.render();
-  }, [world, sc, pose.t]);
+  }, [world, sc, pose.t, dx, dy]);
 
   // the finished orientation: the faces in the top recipe and the angle of every corner to the bed
   useEffect(() => {

@@ -47,12 +47,19 @@ export function FactsLine({
         aria-expanded={open}
         onClick={onToggle}
       >
-        <Icon name="clock" />
-        <b>{time}</b>
-        <Icon name="weight" />
-        <b>{grams}</b>
-        <Icon name="repeat-2" />
-        <b>{changes}</b>
+        {/* a symbol and its value stay on one line when the pill wraps */}
+        <span className="fact">
+          <Icon name="clock" />
+          <b>{time}</b>
+        </span>
+        <span className="fact">
+          <Icon name="weight" />
+          <b>{grams}</b>
+        </span>
+        <span className="fact">
+          <Icon name="repeat-2" />
+          <b>{changes}</b>
+        </span>
         <Icon name="chevron-down" className="flip up" />
       </Button>
       {open && (

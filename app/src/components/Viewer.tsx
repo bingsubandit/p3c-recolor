@@ -72,11 +72,33 @@ export interface ViewObject {
   /** `tops` and `keepR` for the middle mix */
   mids?: Record<number, Recipe>;
   keepMidR?: ReadonlySet<number>;
+  /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
+  offset?: readonly [number, number];
+}
+
+/** What a project of several is framed by: the corners of a box, and how many plates there are. */
+export interface Focus {
+  lo: readonly [number, number, number];
+  hi: readonly [number, number, number];
+  plates: number;
+}
+
+/** The ring under the selected object of several. */
+export interface Mark {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
 }
 
 interface Props {
-  /** the build plate to draw under the models; none when switched off */
-  plate?: PlateSpec;
+  /** the build plates to draw under the models; none when switched off */
+  plates?: readonly PlateSpec[];
+  /** several objects: what Fit view frames; absent: the models themselves */
+  focus?: Focus;
+  mark?: Mark;
+  /** several objects: a click on another object while the rotate tool is on */
+  onSelectObject?: (id: number) => void;
   /** empty until something can be drawn */
   objects: readonly ViewObject[];
   /** the object the rotate tool turns */
@@ -133,13 +155,20 @@ function checkerFloor(
   };
 }
 
+/** Margin of a framed box of several objects: less than a sphere needs, its corners are exact. */
+const FOCUS_MARGIN = 1.08;
+/** width of the selected object's ring, mm */
+const MARK_MM = 1.2;
 /** Margin around the bounding sphere in the fit-to-view distance. */
 const FIT_MARGIN = 1.15;
 
 export function Viewer({
   objects,
   selectedId,
-  plate,
+  plates,
+  focus,
+  mark,
+  onSelectObject,
   mode,
   optics,
   transparency = false,
@@ -153,6 +182,10 @@ export function Viewer({
   const applyLight = useRef<() => void>(() => {});
   const pickRef = useRef(onPickRegion);
   pickRef.current = onPickRegion;
+  const selectRef = useRef(onSelectObject);
+  selectRef.current = onSelectObject;
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
   /** the objects that draw something see-through */
   const [seeThroughDrawn, setSeeThroughDrawn] = useState<ReadonlySet<number>>(
     new Set(),
@@ -176,7 +209,7 @@ export function Viewer({
   const stopDrag = useRef<() => void>(() => {});
   const rotating = !!rotate;
   const host = useRef<HTMLDivElement>(null);
-  const bed = useRef<ReturnType<typeof createBuildPlate> | null>(null);
+  const beds = useRef<ReturnType<typeof createBuildPlate>[]>([]);
   const render = useRef<() => void>(() => {});
   const resetView = useRef<() => void>(() => {});
   /** show the models: fit new ones, keep the view of ones that were only turned */
@@ -448,6 +481,13 @@ export function Viewer({
         return;
       castRay(e);
       if (tool) {
+        const other = selectRef.current && surfaceHit();
+        if (other && other.sc !== selected()) {
+          // the next click picks its face
+          unhover();
+          shown = null;
+          return selectRef.current!(other.sc.id);
+        }
         const face = hover();
         request();
         if (!face) return tool.onLeave();
@@ -501,18 +541,51 @@ export function Viewer({
     // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
     // half-angles, distance r / sin(half-angle), plus 15% margin.
     const viewDir = new THREE.Vector3(1, -1.6, 1.1).normalize();
+    /** the box's corners just inside the frustum, plus the margin */
+    const fitBox = ({ lo, hi }: Focus) => {
+      const centre = new THREE.Vector3(...lo)
+        .add(new THREE.Vector3(...hi))
+        .multiplyScalar(0.5);
+      const side = new THREE.Vector3()
+        .crossVectors(camera.up, viewDir)
+        .normalize();
+      const above = new THREE.Vector3().crossVectors(viewDir, side);
+      const v = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const h = v * camera.aspect;
+      let dist = 1;
+      for (let k = 0; k < 8; k++) {
+        const p = new THREE.Vector3(
+          k & 1 ? hi[0] : lo[0],
+          k & 2 ? hi[1] : lo[1],
+          k & 4 ? hi[2] : lo[2],
+        ).sub(centre);
+        dist = Math.max(
+          dist,
+          p.dot(viewDir) +
+            Math.max(Math.abs(p.dot(side)) / h, Math.abs(p.dot(above)) / v),
+        );
+      }
+      return { centre, dist: dist * FOCUS_MARGIN };
+    };
+    const look = (centre: THREE.Vector3, dist: number) => {
+      camera.position.copy(centre).addScaledVector(viewDir, dist);
+      camera.near = dist / 100;
+      camera.far = dist * 20;
+      camera.updateProjectionMatrix();
+      controls.target.copy(centre);
+      controls.update();
+    };
     const fit = () => {
+      if (focusRef.current) {
+        const to = fitBox(focusRef.current);
+        return look(to.centre, to.dist);
+      }
       const bs = unionOf(meshes.current.values()) ?? lastBs;
       if (!bs) return;
       const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
       const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
       const dist = (bs.radius / Math.sin(Math.min(vHalf, hHalf))) * FIT_MARGIN;
-      camera.position.copy(bs.center).addScaledVector(viewDir, dist);
-      camera.near = dist / 100;
-      camera.far = dist * 20;
-      camera.updateProjectionMatrix();
-      controls.target.copy(bs.center);
-      controls.update();
+      look(bs.center, dist);
     };
     let touched = false; // once the user orbits or zooms, a resize no longer re-fits
     controls.addEventListener('start', () => (touched = true));
@@ -528,7 +601,8 @@ export function Viewer({
         lastBs = bs.clone();
         touched = false;
         fit();
-      } else {
+      } else if (!focusRef.current) {
+        // (several objects keep the view: a plate does not move when an object is turned)
         const moved = bs.center.clone().sub(lastBs.center);
         lastBs = bs.clone();
         camera.position.add(moved);
@@ -616,11 +690,28 @@ export function Viewer({
         });
       }
       for (const d of dirs) d.target.position.copy(tg);
-      if (bed.current)
-        el.dataset.plate = bed.current.seenFrom(camera.position.z)
-          ? 'shown'
-          : 'below';
-      else delete el.dataset.plate;
+      if (beds.current.length) {
+        // one height: all of them are seen, or none
+        for (const b of beds.current)
+          el.dataset.plate = b.seenFrom(camera.position.z) ? 'shown' : 'below';
+        el.dataset.plates = String(beds.current.length);
+      } else {
+        delete el.dataset.plate;
+        delete el.dataset.plates;
+      }
+      // read-only for tests: where each of several objects is seen
+      if (meshes.current.size > 1)
+        el.dataset.objects = JSON.stringify(
+          [...meshes.current.values()].map((m) => {
+            const q = m.bs.center.clone().project(camera);
+            return [
+              m.id,
+              Math.round(((q.x + 1) / 2) * el.clientWidth),
+              Math.round(((1 - q.y) / 2) * el.clientHeight),
+            ];
+          }),
+        );
+      else delete el.dataset.objects;
       renderer.render(threeScene, camera);
       report();
     };
@@ -682,47 +773,91 @@ export function Viewer({
   const shapes = useShallow(
     objects.flatMap((o) => [o.frame.base, o.frame.prepared]),
   );
-  const poses = useShallow(objects.map((o) => o.frame.pose.t));
+  const poses = useShallow(
+    objects.flatMap((o) => [o.frame.pose.t, o.offset?.[0], o.offset?.[1]]),
+  );
   const bases = useShallow(objects.map((o) => o.frame.base));
   const drawn = objects.length > 0;
+
+  const framedBases = useRef<object>(null);
+  const framedPlates = useRef<number>(undefined);
+  const frameKey = useRef({});
 
   // where the models lie (each ViewerObject has placed its mesh): the camera's target and the rings follow
   useEffect(() => {
     const bs = unionOf(meshes.current.values());
     if (!bs) return;
-    frame.current(bases, bs);
+    // another object, or another number of plates: framed anew
+    if (focus?.plates !== framedPlates.current) {
+      framedPlates.current = focus?.plates;
+      frameKey.current = {};
+    }
+    if (bases !== framedBases.current) {
+      framedBases.current = bases;
+      frameKey.current = {};
+    }
+    frame.current(frameKey.current, bs);
     render.current();
-  }, [world, shapes, poses]);
+  }, [world, shapes, poses, focus?.plates]);
 
-  // the build plate, at the lowest point of the models
+  // the build plates, at the lowest point of the models
+  const bedKey = plates?.map((p) => [p.origin, p.size].join()).join('|');
   useEffect(() => {
-    if (!plate || !world || !drawn) return;
+    if (!plates || !world || !drawn) return;
     const css = getComputedStyle(host.current!);
     const token = (name: string, fallback: string) =>
       css.getPropertyValue(name).trim() || fallback;
-    const made = createBuildPlate(plate, {
-      fill: token('--surface', '#ffffff'),
-      line: token('--border-strong', '#8a8a8a'),
-      major: token('--text-2', '#514c51'),
-      front: token('--accent-base', '#bf3199'),
-    });
-    world.scene.add(made.group);
-    bed.current = made;
+    const made = plates.map((plate) =>
+      createBuildPlate(plate, {
+        fill: token('--surface', '#ffffff'),
+        line: token('--border-strong', '#8a8a8a'),
+        major: token('--text-2', '#514c51'),
+        front: token('--accent-base', '#bf3199'),
+      }),
+    );
+    for (const m of made) world.scene.add(m.group);
+    beds.current = made;
     return () => {
-      world.scene.remove(made.group);
-      made.dispose();
-      bed.current = null;
+      for (const m of made) {
+        world.scene.remove(m.group);
+        m.dispose();
+      }
+      beds.current = [];
       render.current();
     };
-  }, [world, bases, plate?.origin.join(), plate?.size.join()]);
+  }, [world, bases, bedKey]);
 
   useEffect(() => {
-    if (meshes.current.size)
-      bed.current?.under(
-        Math.min(...[...meshes.current.values()].map((m) => m.zMin)),
-      );
+    if (meshes.current.size) {
+      const z = Math.min(...[...meshes.current.values()].map((m) => m.zMin));
+      for (const b of beds.current) b.under(z);
+    }
     render.current();
-  }, [world, bases, plate?.origin.join(), plate?.size.join(), poses]);
+  }, [world, bases, bedKey, poses]);
+
+  // the ring under the selected object
+  useEffect(() => {
+    if (!world || !mark) return;
+    const accent = getComputedStyle(host.current!)
+      .getPropertyValue('--accent-base')
+      .trim();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(mark.r, mark.r + MARK_MM, 96),
+      new THREE.MeshBasicMaterial({
+        color: accent || '#bf3199',
+        side: THREE.DoubleSide,
+      }),
+    );
+    ring.position.set(mark.x, mark.y, mark.z);
+    world.scene.add(ring);
+    render.current();
+    return () => {
+      world.scene.remove(ring);
+      ring.geometry.dispose();
+      ring.material.dispose();
+      render.current();
+    };
+  }, [world, mark?.x, mark?.y, mark?.z, mark?.r]);
 
   // the rotate tool's rings, and once found the faces the model can stand on
   const turned = objects.find((o) => o.frame.id === selectedId) ?? objects[0];
@@ -765,7 +900,14 @@ export function Viewer({
         delete el.dataset[k];
       render.current();
     };
-  }, [rotating, world, turned?.frame.base, turned?.frame.prepared]);
+  }, [
+    rotating,
+    world,
+    turned?.frame.base,
+    turned?.frame.prepared,
+    turned?.offset?.[0],
+    turned?.offset?.[1],
+  ]);
 
   // the floor behind see-through parts lies under the models wherever they stand
   const floorShown = seeThroughDrawn.size > 0;

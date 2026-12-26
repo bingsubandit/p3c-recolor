@@ -234,6 +234,7 @@ export function ExportDialog({
   build,
   save,
   onClose,
+  note,
 }: {
   list: Checklist;
   estimate: PrintEstimate | null;
@@ -251,6 +252,8 @@ export function ExportDialog({
   /** hands the file to the browser; resolves with a note to show, rejects when the user declines */
   save: (bytes: Uint8Array) => Promise<{ note?: string } | void>;
   onClose: () => void;
+  /** said on the layers tile: a file's own layer heights are dropped */
+  note?: string | null;
 }) {
   const [built, setBuilt] = useState<Built>({ status: 'building' });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -494,6 +497,9 @@ export function ExportDialog({
               <Keep
                 picture={<Layers />}
                 title={`${layerHeight.value} layers`}
+                note={note ?? undefined}
+                warn={!!note}
+                testId="cl-layers"
               />
             )}
           </ul>
