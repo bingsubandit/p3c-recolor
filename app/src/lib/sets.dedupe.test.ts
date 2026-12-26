@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { BUILTIN_SET, type FilamentSet, type SetFilament } from './filaments';
 import { calibrationSummary } from './filamentStatus';
 import * as Cal from './calibration/store';
@@ -10,7 +12,7 @@ const mem = installMemStorage();
 beforeEach(() => mem.clear());
 afterEach(async () => {
   Sets.setSetupObserver(null);
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const rename =

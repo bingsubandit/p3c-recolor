@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BUILTIN_SET,
@@ -52,7 +54,7 @@ const mem = installMemStorage();
 
 afterEach(async () => {
   mem.clear(); // includes the filament library
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('recipe enumeration for any filament count', () => {
@@ -725,7 +727,7 @@ describe('printer model and filament count', () => {
 
 describe('editing a filament keeps the table entries that do not use it', () => {
   it('only recipes with the changed slot fall back to the estimate; the re-bake touches only those', async () => {
-    await Sets.resetSetupForTests();
+    await Sets.resetSetupForTests({ old: true });
     const before = Cal.currentTable();
     const key = (r: { c: number[]; r: number[] }) =>
       r.c.join(',') + '|' + r.r.join(',');
@@ -760,7 +762,7 @@ describe('editing a filament keeps the table entries that do not use it', () => 
       if (!r.c.includes(5))
         expect(r).toBe(seeded.recipes.find((x) => key(x) === key(r)));
     expect(built.table.recipes.length).toBe(seeded.recipes.length);
-    await Sets.resetSetupForTests();
+    await Sets.resetSetupForTests({ old: true });
     // 109 s on the CI runner before Dec 10 (limit 120 s); the re-bake time is unrelated to the optimiser
   }, 300_000);
   it('a filament named by its product line gets its colour as label, not the first letter', () => {

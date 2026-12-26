@@ -926,7 +926,7 @@ export async function restoreSetup(): Promise<void> {
       stored?.v === SETUP_VERSION ? false : await usedBefore(),
     ) as Partial<SetupState> | null;
     if (j) oldMasks = cleanResetMasks(j.resetMasks);
-    state = upgraded ? readSetup(upgraded) : emptySetup();
+    if (upgraded) state = readSetup(upgraded);
     // the sets an older version had built in are stored from now on
     if (upgraded && stored?.v !== SETUP_VERSION) writeSetup(state);
   } catch {

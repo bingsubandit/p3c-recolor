@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import * as Sets from './sets';
 
 const cmy: Sets.SetupState['sets'][number] = {
@@ -13,7 +15,7 @@ const cmy: Sets.SetupState['sets'][number] = {
 
 afterEach(async () => {
   Sets.setSetupObserver(null);
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('setup changes seen by the undo history', () => {

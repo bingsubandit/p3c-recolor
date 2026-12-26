@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Cal from '../../src/lib/calibration/store';
-import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
+import { BUILTIN_SET, GENERIC_SET, modelFromSet } from '../../src/lib/filaments';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
 import {
   flatGeometry,
@@ -108,7 +108,14 @@ describe.each(['estimate', 'card'] as const)(
   },
 );
 
-const engineModel = flatTopModel(estimate);
+// the registered tiles are about the old spools; the shipped column is the unbranded set's
+const engineModel = flatTopModel(
+  modelFromSet(GENERIC_SET, {
+    kernel: 'engine',
+    mcTarget: BAKE_TARGET_DE00,
+    seed: ESTIMATE_SEED,
+  }),
+);
 const under = () =>
   defaultTable.recipes.map((r) =>
     flatTopColour(

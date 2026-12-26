@@ -145,13 +145,10 @@ export function upgradeSetup<T extends StoredSetup>(
         }
       : null;
   const sets = Array.isArray(stored.sets) ? stored.sets : [];
-  const printers = Array.isArray(stored.printers) ? stored.printers : [];
   const setId = stored.setId ?? LEGACY_SET_ID;
-  // what "Clear my setup" wrote: nothing of the user's
-  const empty = !sets.length && !printers.length;
   const legacy =
     used ||
-    (setId === LEGACY_SET_ID && !empty) ||
+    setId === LEGACY_SET_ID ||
     sets.some((s) => {
       const fs = (s as { filaments?: unknown } | null)?.filaments;
       return Array.isArray(fs) && fs.some(isSpool);

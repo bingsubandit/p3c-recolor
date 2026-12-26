@@ -547,6 +547,10 @@ export async function applyImport(
       name: l.name,
       filaments: fs.map((f, i) => ({
         ...f!,
+        // the file keeps no short labels; the old built-in set had its own
+        ...(l.id === LEGACY_SET_ID && l.heads[i] === LEGACY_KEYS_OF_SPOOLS[i]
+          ? { abbr: BUILTIN_SET.filaments[i].abbr }
+          : {}),
         slot: i + 1,
         ...(l.calibrationOnly?.includes(i) ? { calibrationOnly: true } : {}),
       })),

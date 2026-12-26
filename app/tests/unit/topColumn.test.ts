@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import column from '../../src/assets/generic_top_lin.json';
-import { BUILTIN_SET, modelFromSet } from '../../src/lib/filaments';
+import { GENERIC_SET, modelFromSet } from '../../src/lib/filaments';
 import { ESTIMATE_SEED } from '../../src/lib/genericOptics';
 import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import { defaultTable } from '../../src/lib/optimizer';
@@ -12,7 +12,7 @@ import { bakeTopColumn, flatTopModel } from '../../src/lib/topColumnBake';
 import { shippedTopColumn } from '../../src/lib/topRecipe';
 
 const bake = () => {
-  const v1 = modelFromSet(BUILTIN_SET, {
+  const v1 = modelFromSet(GENERIC_SET, {
     kernel: 'engine',
     mcTarget: BAKE_TARGET_DE00,
     seed: ESTIMATE_SEED,
@@ -24,7 +24,7 @@ describe('shipped flat-top column', () => {
   it.skipIf(!process.env.WRITE_TOP_COLUMN)('writes the asset', () => {
     const asset = {
       table: defaultTable.version,
-      model: `top_lin by adding-doubling (topLinV2), printed sub-layer order, 0.2 mm layers, modelFromSet(BUILTIN_SET, engine kernel, mcTarget ${BAKE_TARGET_DE00}, seed ${ESTIMATE_SEED}) in the v2 engine with every v2-only term null (flatTopModel)`,
+      model: `top_lin by adding-doubling (topLinV2), printed sub-layer order, 0.2 mm layers, modelFromSet(GENERIC_SET, engine kernel, mcTarget ${BAKE_TARGET_DE00}, seed ${ESTIMATE_SEED}) in the v2 engine with every v2-only term null (flatTopModel)`,
       top_lin: bake(),
     };
     writeFileSync(

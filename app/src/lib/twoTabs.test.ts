@@ -1,5 +1,6 @@
 // Two open tabs over one browser storage: each `openTab` is its own copy of the app's modules (its own memory),
 // so a tab keeps what it read at start until it writes or hears from the other one.
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 import type { FilamentSet } from './filaments';
@@ -47,7 +48,14 @@ const names = (t: Awaited<ReturnType<typeof openTab>>) =>
     .filter((s) => !s.builtin)
     .map((s) => s.id);
 
-beforeEach(() => mem.clear());
+// these tests are about the old built-in spools: a browser that has them
+beforeEach(() => {
+  mem.clear();
+  mem.set(
+    'p3c-recolor.setup.v1',
+    JSON.stringify({ printers: [], sets: [], setId: 'cmykw' }),
+  );
+});
 afterEach(() => vi.resetModules());
 
 describe('two tabs', () => {

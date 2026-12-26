@@ -1,4 +1,6 @@
 // "Reset to default calibration" forgets the fit of the active set's filaments, not only its stored table.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
@@ -14,7 +16,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 const mem = installMemStorage();
 beforeEach(() => mem.clear());
 afterEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 /** a fit of every filament of `set`, stored as that set's own */
