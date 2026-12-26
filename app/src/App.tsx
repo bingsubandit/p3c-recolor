@@ -53,7 +53,7 @@ import { TextField } from './ui/Field';
 import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
-import { fetchExample, type ExampleModel } from './lib/examples';
+import { EXAMPLES, fetchExample, type ExampleModel } from './lib/examples';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
@@ -68,6 +68,7 @@ import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
 import { Credits } from './components/Credits';
+import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
 import { LIGHT_PRESETS } from './lib/viewerLighting';
@@ -399,6 +400,7 @@ export default function App({
   // flat tops of the preview: the layer model of the recipe printed there (the export is not affected)
   useEffect(() => installFlatTop(), []);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
   const [showPrinter, setShowPrinter] = useState(false);
   useExclusive(showPrinter, () => setShowPrinter(false));
@@ -2203,6 +2205,12 @@ export default function App({
       label: 'Help',
       items: [
         {
+          id: 'guide',
+          label: 'Getting started',
+          icon: 'circle-help',
+          onSelect: () => setGuideOpen(true),
+        },
+        {
           id: 'credits',
           label: 'Credits and version',
           icon: 'info',
@@ -2679,6 +2687,7 @@ export default function App({
                 />
               }
               onOpen={() => fileInput.current?.click()}
+              onGuide={() => setGuideOpen(true)}
               onExample={(e) => void loadExample(e)}
               onFiles={(fs) => void openFiles(fs)}
             />
@@ -2970,6 +2979,22 @@ export default function App({
           swatch={stale ? null : swatch}
           onApplied={() => reoptimizeAll('Update colours for the calibration')}
           onClose={() => setShowSwatchCal(false)}
+        />
+      )}
+      {guideOpen && (
+        <GettingStarted
+          hasModel={!!model}
+          canExport={canExport}
+          onClose={() => setGuideOpen(false)}
+          onOpen={openPicker}
+          onExamples={() => setShowExamples(true)}
+          onSetup={() => setShowPrinter(true)}
+          onColours={() => {
+            setMode('predicted');
+            if (!model) void loadExample(EXAMPLES[0]);
+          }}
+          onCalibrate={() => setShowCal(true)}
+          onExport={() => void requestExport()}
         />
       )}
       {creditsOpen && (

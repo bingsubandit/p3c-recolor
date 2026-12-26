@@ -3,12 +3,14 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { ExampleModel } from '../lib/examples';
 import { ExampleTiles } from './ExamplePicker';
 import { Button, Icon } from '../ui';
+import { LinkButton } from '../ui/Button';
 
 /** Empty state: the drop zone with the examples, then what is loaded. */
 export function EmptyState({
   status,
   setup,
   onOpen,
+  onGuide,
   onExample,
   onFiles,
 }: {
@@ -16,6 +18,8 @@ export function EmptyState({
   status: string | null;
   setup: ReactNode;
   onOpen: () => void;
+  /** Help > Getting started */
+  onGuide: () => void;
   onExample: (example: ExampleModel) => void;
   onFiles: (files: File[]) => void;
 }) {
@@ -50,6 +54,7 @@ export function EmptyState({
           </Button>
         </div>
         <ExampleTiles onPick={onExample} />
+        <LinkButton onClick={onGuide}>New here? Getting started</LinkButton>
       </div>
       {setup}
     </div>
