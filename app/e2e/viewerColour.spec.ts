@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { oldSpools } from './helpers';
 import JSZip from 'jszip';
 
 // From prediction to pixel (docs/generic-optics.md): a face toward the light shows its swatch's colour, a face
@@ -166,6 +167,7 @@ for (const colour of ['#FFFFFF', '#D9261C', '#3FA535', '#8C8A87'])
   });
 
 test('white is printed white on every face as far as predicted, and is not out of reach', async ({ page }) => {
+  await oldSpools(page);
   await load(page, '#FFFFFF', false);
   await page.locator('.palette .row .rowhead').first().click();
   await expect(page.getByTestId('out-of-reach')).toHaveCount(0);

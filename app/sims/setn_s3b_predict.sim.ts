@@ -3,7 +3,7 @@
 // (project/research/s3b-setN-prereg-2026-12-18.md). Reads no photo and no measurement.
 // Arms (all from the shipped generic estimate of the built-in CMYKW set, no owner fit):
 //   T10  tops: the shipped table's 10 degree entry (assets/generic_table.json; the flat-face preview with ?toprecipe off)
-//   TL   tops: the shipped flat-top column (assets/generic_top_lin.json; adding-doubling, printed sub-layer order)
+//   TL   tops: the shipped flat-top column (public/legacy/top_lin.json; adding-doubling, printed sub-layer order)
 //   TLg  tops, descriptive: adding-doubling of the same model over plate A''s as-printed top chain (5 shell layers,
 //        6 mm cavity, 1 mm far wall, mean of the 4 mm K and W core chains, 1 mm K, paper 0.9)
 //   R90  roofs: the shipped table's 90 degree entry (today's rule: faces at 30 degrees or more are walls, roof weight 0)
@@ -29,7 +29,7 @@ import {
   setTable,
 } from '../src/lib/optimizer';
 import table from '../src/assets/generic_table.json' with { type: 'json' };
-import topCol from '../src/assets/generic_top_lin.json' with { type: 'json' };
+import topCol from '../public/legacy/top_lin.json' with { type: 'json' };
 import { PHOTON_SEEDS } from './plateALib';
 import {
   K_MAT,
@@ -193,9 +193,7 @@ it('all or merge', () => {
     appCommit: execSync('git rev-parse HEAD').toString().trim(),
     inputs: {
       'app/src/assets/generic_table.json': sha('src/assets/generic_table.json'),
-      'app/src/assets/generic_top_lin.json': sha(
-        'src/assets/generic_top_lin.json',
-      ),
+      'app/public/legacy/top_lin.json': sha('public/legacy/top_lin.json'),
     },
     model:
       'modelFromSet(BUILTIN_SET, engine kernel, mcTarget BAKE_TARGET_DE00, seed ESTIMATE_SEED) -> v1ToV2, physical black, NO_BLACK, deposit 0 (the model of generic_top_lin.json)',

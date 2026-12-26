@@ -41,7 +41,7 @@ export function genericShared(): GenericShared {
 }
 
 /**
- * Work budget of the pre-baked generic table of the built-in CMYKW set (assets/generic_table.json) and of the
+ * Work budget of the pre-baked generic table of the default CMYKW set (assets/generic_table.json) and of the
  * generic model used as the last resort of calibration/store.ts. Photons per simulation and the Monte Carlo seed;
  * the in-browser estimate of any set defaults to the same seed (ModelFromSetOptions.seed). The test
  * tests/unit/genericTable.test.ts rebuilds the model and sampled recipes at exactly this budget.

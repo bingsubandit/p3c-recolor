@@ -1,4 +1,6 @@
 // WS9: model families in the library, sets and calibration store; migration of v1 data.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from './filaments';
 import { builtinModel } from '../../tests/fixtures/historical/ownerFit';
@@ -30,7 +32,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 const mem = installMemStorage();
 beforeEach(() => mem.clear());
 afterEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const cmy = (): FilamentSet =>

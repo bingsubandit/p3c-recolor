@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 /** The historical owner fit as an explicit calibration file (project/calibrations/): the e2e way to a calibrated set. */
 export const OWNER_CALIBRATION = join(
@@ -12,6 +12,19 @@ export const OWNER_CALIBRATION = join(
   'calibrations',
   'owner-p3c-2026-12-10.json',
 );
+
+/**
+ * A browser that used the old built-in spools: they are its set "CMYKW" (id `cmykw`), with the shipped table. The
+ * owner's calibration and the tests about these filaments start from it; a new visitor gets the unbranded set.
+ */
+export const oldSpools = (target: Page | BrowserContext) =>
+  target.addInitScript(() => {
+    if (!localStorage.getItem('p3c-recolor.setup.v1'))
+      localStorage.setItem(
+        'p3c-recolor.setup.v1',
+        JSON.stringify({ printers: [], sets: [], setId: 'cmykw' }),
+      );
+  });
 
 /** The top bar's setup chip: what is loaded. Its words say how far it can be trusted. */
 export const setupState = (page: Page) => page.getByTestId('setup-state');

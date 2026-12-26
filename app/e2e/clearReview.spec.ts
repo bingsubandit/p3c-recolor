@@ -6,7 +6,10 @@ import {
   newSet,
   openSetup,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 const OLD = '/home/user/work/clearreview/old/app/dist';
 const state = (p: Page) => p.getByTestId('setup-state');
 const dump = (p: Page) =>
@@ -39,6 +42,7 @@ const clear = async (p: Page, b = 'Clear') => {
 
 test('E1 no room for a copy: only Save file is offered', async ({ browser }) => {
   const ctx = await browser.newContext();
+  await oldSpools(ctx);
   await ctx.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (v: any, k: any) {
@@ -199,7 +203,7 @@ test('E4 a locked mix across a clear', async ({ page: p }) => {
     .click({ timeout: 5000 });
   await log('undone');
   await openSetup(p);
-  await setRow(p, 'Starter set').click();
+  await setRow(p, 'CMYKW').click();
   await log('plain set switch');
 });
 test('E5 undo and redo around a clear', async ({ page: p }) => {

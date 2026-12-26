@@ -192,7 +192,7 @@ const mkSet = (c: Case, tag: string): FilamentSet => ({
 });
 async function fresh(c: Case, tag: string) {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
   Sets.configureEstimate({
     auto: false,
     delayMs: 600_000,

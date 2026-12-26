@@ -1,6 +1,7 @@
 // Release plan 0B-C: every set gets the TD-aware generic estimate automatically; the quick preview is shown
 // as provisional meanwhile; export waits for the estimate; a reload restores or restarts it; a failure is
 // disclosed. Small bakes (a few hundred photons, no workers), so the whole file runs in seconds.
+import { DEFAULT_SET_ID } from './filaments';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BuiltTable, FilamentSet } from './filaments';
 import { buildSetTable as realBuild } from './filaments';
@@ -262,7 +263,7 @@ describe('automatic TD-aware estimate', () => {
     h.fail = true;
     await Sets.saveSet(unfamiliar('stale', 3));
     await until(() => h.builds === 1);
-    await Sets.selectSet('cmykw'); // the set it was started for is gone
+    await Sets.selectSet(DEFAULT_SET_ID); // the set it was started for is gone
     h.fail = false;
     h.gate = null;
     open();

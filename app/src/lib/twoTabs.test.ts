@@ -44,7 +44,7 @@ const set = (id: string): FilamentSet => ({
 });
 const names = (t: Awaited<ReturnType<typeof openTab>>) =>
   t.Sets.allSets()
-    .filter((s) => !s.builtin)
+    .filter((s) => s.id !== 'cmykw-generic')
     .map((s) => s.id);
 
 beforeEach(() => mem.clear());
@@ -87,7 +87,7 @@ describe('two tabs', () => {
     await a.Sets.deleteSet('one');
     await b.Sets.syncFromOtherTab(SETUP);
     expect(names(b)).toEqual(['two']);
-    expect(b.Sets.activeSet().builtin).toBe(true);
+    expect(b.Sets.activeSet().id).toBe('cmykw-generic');
   });
 
   it('lets the last change of one item win, for that item only', async () => {

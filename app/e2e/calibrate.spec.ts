@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
-import { openCalibrate, setupState } from './helpers';
+import { openCalibrate, setupState, oldSpools } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -36,6 +36,8 @@ async function fitAndOpenNumbers(dlg: Locator) {
   });
   await dlg.getByRole('button', { name: 'Numbers' }).click();
 }
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 test('calibration: card photo -> automatic outline -> fit -> table applied -> preview changes', async ({ page }) => {
   test.setTimeout(600_000);

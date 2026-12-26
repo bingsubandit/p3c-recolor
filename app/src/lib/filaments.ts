@@ -1,7 +1,7 @@
 // Filament sets: the list of filaments the user prints with (any count), their roles derived from color
 // (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
-// calibration, and the recipe tables built from them. The built-in CMYKW set is estimated like any other
-// set (generic optics from hex + TD); its first table is the pre-baked generic one (assets/generic_table.json).
+// calibration, and the recipe tables built from them. Every set is estimated the same way (generic optics from
+// hex + TD); the tables of the two factory sets are pre-baked (shippedTables.ts).
 import {
   ESTIMATE_SEED,
   genericShared,
@@ -89,7 +89,13 @@ export interface FilamentSet {
   builtin?: boolean;
 }
 
-export const DEFAULT_SET_ID = 'cmykw';
+/** The unbranded CMYKW set a new user starts with. */
+export const DEFAULT_SET_ID = 'cmykw-generic';
+/**
+ * The set the app shipped with before (BUILTIN_SET). Its calibration keeps the storage slot it had then, and stored
+ * data names it by this id.
+ */
+export const LEGACY_SET_ID = 'cmykw';
 /** Reference TD (mm): assumed when a filament has no published TD; also the UI placeholder. */
 export const DEFAULT_TD = 2.5;
 /** Pre-calibration extinction prior (research/precalibration-prior.md): mu_t = MU_A (TD/DEFAULT_TD)^-MU_TD_POW (MU_TMAX_OFF - t_max)^-MU_TMAX_POW. */
@@ -359,8 +365,12 @@ export function normalizeSet(set: FilamentSet): FilamentSet {
   };
 }
 
+/**
+ * The filaments the app shipped with before every user got the unbranded set: kept for the browsers that used them
+ * (defaultSets.ts) and for the benchmarks, sims and tests that are about these spools.
+ */
 export const BUILTIN_SET: FilamentSet = {
-  id: DEFAULT_SET_ID,
+  id: LEGACY_SET_ID,
   name: 'CMYKW (Cyan, Magenta, Yellow, Black, White)',
   builtin: true,
   filaments: [
@@ -381,9 +391,18 @@ export const BUILTIN_SET: FilamentSet = {
   })),
 };
 
+/** The unbranded CMYKW set: typical process colours, no brand, no TD. */
+export const GENERIC_SET: FilamentSet = mk(DEFAULT_SET_ID, 'CMYKW', [
+  ['Cyan', '#0086D6'],
+  ['Magenta', '#EC008C'],
+  ['Yellow', '#F4EE2A'],
+  ['Black', '#000000'],
+  ['White', '#FFFFFF'],
+]);
+
 /** Presets: only the filament lists (no optics claims); colors are typical process-color hexes. */
 export const PRESETS: FilamentSet[] = [
-  BUILTIN_SET,
+  GENERIC_SET,
   mk('cmy', 'CMY', [
     ['Cyan', '#0086D6'],
     ['Magenta', '#EC008C'],

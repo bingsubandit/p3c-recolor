@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loadCube, newSet, openSetup, setRow } from './helpers';
+import { loadCube, newSet, openSetup, setRow, oldSpools } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 const palette = (page: Page) =>
   page.evaluate(() => {
@@ -30,7 +32,7 @@ test('a kept mix is released when its filaments leave the set, and undo brings i
   const before = await palette(page);
   await openSetup(page);
   // the starter set holds none of red, green or blue
-  await setRow(page, 'Starter set').click();
+  await setRow(page, 'CMYKW').click();
   await page.keyboard.press('Escape');
   const kept = before.locked[0];
   const slotsOf = async () =>

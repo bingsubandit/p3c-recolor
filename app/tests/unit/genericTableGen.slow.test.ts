@@ -1,11 +1,11 @@
-// Generator of src/assets/generic_table.json, the pre-baked generic estimate of the built-in CMYKW set.
+// Generator of src/assets/generic_table.json, the pre-baked generic estimate of the unbranded CMYKW set.
 // Skipped unless GEN_GENERIC_TABLE=1 (about 6 CPU-minutes):
 //   GEN_GENERIC_TABLE=1 npx vitest run -c vitest.slow.config.ts tests/unit/genericTableGen.slow.test.ts
 // The same model, photons and seed as the in-browser estimate (buildSetTable with the generic defaults of
 // genericOptics.ts); tests/unit/genericTable.test.ts checks the shipped file against that path.
 import { writeFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
-import { BUILTIN_SET, buildSetTable } from '../../src/lib/filaments';
+import { GENERIC_SET, buildSetTable } from '../../src/lib/filaments';
 import { ESTIMATE_SEED, PREBAKED_PHOTONS } from '../../src/lib/genericOptics';
 import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 
@@ -13,7 +13,7 @@ describe('generic table generator', () => {
   it.skipIf(!process.env.GEN_GENERIC_TABLE)(
     'writes src/assets/generic_table.json',
     async () => {
-      const built = await buildSetTable(BUILTIN_SET, {
+      const built = await buildSetTable(GENERIC_SET, {
         seed: ESTIMATE_SEED,
         workers: 0,
       });

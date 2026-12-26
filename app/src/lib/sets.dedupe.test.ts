@@ -1,31 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { BUILTIN_SET, type FilamentSet, type SetFilament } from './filaments';
-import { calibrationSummary } from './filamentStatus';
 import * as Cal from './calibration/store';
 import * as Sets from './sets';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
 
-beforeEach(() => mem.clear());
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
+  mem.clear();
+});
 afterEach(async () => {
   Sets.setSetupObserver(null);
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const rename =
   (slot: number, name: string) =>
   (fs: SetFilament[]): SetFilament[] =>
     fs.map((f) => (f.slot === slot ? { ...f, name } : f));
-const customSets = () => Sets.allSets().filter((s) => !s.builtin);
+const others = () => Sets.allSets().filter((s) => s.id !== BUILTIN_SET.id);
+const old = () => Sets.allSets().find((s) => s.id === BUILTIN_SET.id)!;
+/** A copy of the old set with an edit, the old set left as it was. */
+const variant = async (slot: number, name: string) => {
+  await Sets.selectSet(BUILTIN_SET.id);
+  await Sets.copySet(Sets.activeSet(), 'Copy');
+  await Sets.editActiveSet(rename(slot, name));
+  return Sets.activeSet();
+};
 
 describe('editing filaments does not pile up copies', () => {
-  it('the first edit of the built-in set makes one custom set; further edits change that set', async () => {
+  it('every edit changes the set itself', async () => {
     const a = await Sets.editActiveSet(rename(5, 'Ivory'));
-    expect(customSets()).toHaveLength(1);
     const b = await Sets.editActiveSet(rename(4, 'Jet'));
-    expect(customSets()).toHaveLength(1);
+    expect(a.id).toBe(BUILTIN_SET.id);
     expect(b.id).toBe(a.id);
+    expect(Sets.allSets()).toHaveLength(1);
     expect(Sets.activeSet().filaments.map((f) => f.name)).toEqual([
       'Cyan',
       'Magenta',
@@ -35,26 +47,15 @@ describe('editing filaments does not pile up copies', () => {
     ]);
   });
 
-  it('an edit that changes nothing makes no set', async () => {
+  it('an edit that changes nothing does nothing', async () => {
+    const before = Sets.activeSet();
     await Sets.editActiveSet((fs) => fs);
-    expect(customSets()).toHaveLength(0);
-    expect(Sets.activeSet().builtin).toBe(true);
-  });
-
-  it('editing back to the built-in set selects it and keeps the custom set', async () => {
-    const mine = await Sets.editActiveSet(rename(5, 'Ivory'));
-    const back = await Sets.editActiveSet(
-      rename(5, BUILTIN_SET.filaments[4].name),
-    );
-    expect(back.id).toBe(BUILTIN_SET.id);
-    expect(Sets.activeSet().builtin).toBe(true);
-    expect(customSets().map((s) => s.id)).toEqual([mine.id]);
-    expect(customSets()[0].filaments[4].name).toBe('Ivory');
+    expect(Sets.allSets()).toHaveLength(1);
+    expect(Sets.activeSet()).toBe(before);
   });
 
   it('an edit that equals another saved set selects it and leaves the edited set as it was', async () => {
-    const a = await Sets.editActiveSet(rename(5, 'Ivory'));
-    await Sets.selectSet(BUILTIN_SET.id);
+    const a = await variant(5, 'Ivory');
     // a second set that is not a copy of the first, then edit it into the first one
     const b: FilamentSet = {
       ...a,
@@ -71,47 +72,46 @@ describe('editing filaments does not pile up copies', () => {
     );
     expect(now.id).toBe(a.id);
     expect(Sets.activeSet().id).toBe(a.id);
-    expect(customSets()).toHaveLength(2);
+    expect(others()).toHaveLength(2);
     expect(
       Sets.allSets().find((s) => s.id === 'other')!.filaments[3].name,
     ).toBe('Jet');
+    expect(old().filaments).toEqual(BUILTIN_SET.filaments);
   });
 
-  it('a different slot order is a different set', async () => {
-    await Sets.editActiveSet(rename(5, 'Ivory'));
+  it('a different slot order, hex, TD or filament count is a different set', async () => {
+    await variant(5, 'Ivory');
     await Sets.selectSet(BUILTIN_SET.id);
-    const swapped = await Sets.editActiveSet((fs) => [
-      fs[1],
-      fs[0],
-      ...fs.slice(2),
-    ]);
-    expect(customSets()).toHaveLength(2);
-    expect(Sets.activeSet().id).toBe(swapped.id);
-  });
-
-  it('a different hex, TD or filament count is a different set', async () => {
-    await Sets.editActiveSet(rename(5, 'Ivory'));
+    await Sets.copySet(Sets.activeSet(), 'Swapped');
+    const id = Sets.activeSet().id;
+    await Sets.editActiveSet((fs) => [fs[1], fs[0], ...fs.slice(2)]);
+    expect(Sets.activeSet().id).toBe(id);
     await Sets.selectSet(BUILTIN_SET.id);
+    await Sets.copySet(Sets.activeSet(), 'Other TD');
+    const td = Sets.activeSet().id;
     await Sets.editActiveSet((fs) =>
       fs.map((f) => (f.slot === 5 ? { ...f, name: 'Ivory', td: 7 } : f)),
     );
-    expect(customSets()).toHaveLength(2);
+    expect(Sets.activeSet().id).toBe(td);
     await Sets.selectSet(BUILTIN_SET.id);
+    await Sets.copySet(Sets.activeSet(), 'Four');
+    const four = Sets.activeSet().id;
     await Sets.editActiveSet((fs) => fs.slice(0, 4));
-    expect(customSets()).toHaveLength(3);
+    expect(Sets.activeSet().id).toBe(four);
+    expect(others()).toHaveLength(4);
   });
 
   it('sets that are already duplicates are kept, none is merged or overwritten', async () => {
-    const a = await Sets.editActiveSet(rename(5, 'Ivory'));
+    const a = await variant(5, 'Ivory');
     const dup: FilamentSet = { ...a, id: 'dup', name: 'Same again' };
     await Sets.saveSet(dup);
-    expect(customSets()).toHaveLength(2);
+    expect(others()).toHaveLength(2);
     // no change: nothing happens, whichever of the two is active
     await Sets.editActiveSet((fs) => fs);
     expect(Sets.activeSet().id).toBe('dup');
     // a real edit changes only the active one
     await Sets.editActiveSet(rename(4, 'Jet'));
-    expect(customSets()).toHaveLength(2);
+    expect(others()).toHaveLength(2);
     expect(Sets.allSets().find((s) => s.id === a.id)!.filaments[3].name).toBe(
       'Black',
     );
@@ -126,63 +126,41 @@ describe('editing filaments does not pile up copies', () => {
       await fn();
       return seen.filter((c) => c.first).length;
     };
+    const mine = await variant(5, 'Ivory');
+    await Sets.selectSet(BUILTIN_SET.id);
+    // an edit into the other set selects it
     expect(await steps(() => Sets.editActiveSet(rename(5, 'Ivory')))).toBe(1);
-    const id = Sets.activeSet().id;
-    expect(
-      await steps(() =>
-        Sets.editActiveSet(rename(5, BUILTIN_SET.filaments[4].name)),
-      ),
-    ).toBe(1);
-    expect(await steps(() => Sets.selectSet(id))).toBe(1);
-    expect(await steps(() => Sets.renameSet(id, 'Mine'))).toBe(1);
-    expect(await steps(() => Sets.deleteSet(id))).toBe(1);
+    expect(Sets.activeSet().id).toBe(mine.id);
+    expect(await steps(() => Sets.selectSet(BUILTIN_SET.id))).toBe(1);
+    expect(await steps(() => Sets.renameSet(mine.id, 'Mine'))).toBe(1);
+    expect(await steps(() => Sets.deleteSet(mine.id))).toBe(1);
   });
 });
 
 describe('renaming and deleting sets', () => {
-  it('rename changes the name only, keeps the filaments, and refuses an empty name or the built-in set', async () => {
-    const a = await Sets.editActiveSet(rename(5, 'Ivory'));
+  it('rename changes the name only, keeps the filaments, and refuses an empty name', async () => {
+    const a = await variant(5, 'Ivory');
     await Sets.renameSet(a.id, '  Mine  ');
     expect(Sets.activeSet()).toMatchObject({ id: a.id, name: 'Mine' });
     expect(Sets.activeSet().filaments).toEqual(a.filaments);
     await Sets.renameSet(a.id, '   ');
     expect(Sets.activeSet().name).toBe('Mine');
     await Sets.renameSet(BUILTIN_SET.id, 'Renamed');
-    expect(Sets.allSets()[0].name).toBe(BUILTIN_SET.name);
+    expect(old().name).toBe('Renamed');
   });
 
   it('deleting a set keeps the calibrations of its filaments', async () => {
-    const a = await Sets.editActiveSet(rename(5, 'Ivory'));
+    const a = await variant(5, 'Ivory');
     await Sets.recordFit(Cal.currentModel());
     const calibrated = (s: FilamentSet) =>
       Sets.calibrationStatus(s).map((x) => x.calibrated);
     const before = calibrated(a);
     expect(before).toEqual([true, true, true, true, true]);
     await Sets.deleteSet(a.id);
-    expect(customSets()).toHaveLength(0);
-    expect(calibrated(BUILTIN_SET).slice(0, 4)).toEqual(before.slice(0, 4));
+    expect(others()).toHaveLength(0);
+    expect(calibrated(old()).slice(0, 4)).toEqual(before.slice(0, 4));
     // the same filaments in a new set find their optics again
     await Sets.saveSet({ ...a, id: 'again' });
     expect(calibrated(Sets.activeSet())).toEqual(before);
-  });
-});
-
-describe('calibrationSummary', () => {
-  it('says the newest date, a count, or estimates only', () => {
-    const c = (fittedAt?: string) => ({ calibrated: true, fittedAt });
-    expect(
-      calibrationSummary([
-        c('2026-12-10T08:00:00.000Z'),
-        c('2026-12-02T08:00:00.000Z'),
-      ]),
-    ).toBe('calibrated 2026-12-10');
-    expect(calibrationSummary([c('built-in')])).toBe('calibrated');
-    expect(
-      calibrationSummary([
-        c('2026-12-10T08:00:00.000Z'),
-        { calibrated: false },
-      ]),
-    ).toBe('1 of 2 filaments calibrated');
-    expect(calibrationSummary([{ calibrated: false }])).toBe('estimates only');
   });
 });

@@ -1,5 +1,7 @@
 // Stage 3B top recipe, flag on and off. The flag-on numbers are the adding-doubling predictions of the design note
 // (project/research/s3b-tops-design-2026-12-17.md, job targets): top of R and of the restricted S against R's wall.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   basePredictedLin,

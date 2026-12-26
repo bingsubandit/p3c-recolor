@@ -1,5 +1,7 @@
 // Saved data of builds that asked for the number of print heads (and which of them print colour) loads without
 // loss: the count and the roles are ignored, the count follows the filament set.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   builtinModel,
@@ -22,7 +24,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 const mem = installMemStorage();
 afterEach(async () => {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const IDS = ['bambu-p3c-heads', 'bambu-p3c-6head', 'bambu-p3c-6head-colour'];
