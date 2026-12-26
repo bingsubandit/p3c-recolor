@@ -2,16 +2,17 @@
 
 The one place that says which step is open and what finishes it. Steps and exits come from [`release-plan-v2.md`](release-plan-v2.md) and [`research/stage2-plan-2026-12-16.md`](research/stage2-plan-2026-12-16.md); evidence and scores stay in their own files. Updated in the same commit as the work.
 
-Updated: Dec 24 2026.
+Updated: Dec 26 2026.
 
 ## Now
 
-| Lane      | Open step                           | Next action                                                                                          | Who    |
-| --------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
-| Main path | **2.4** Job 1: the evaluation print | Printed (about 3 h 56 m), 3 photos of each card, scored once                                         | Maia   |
-| Main path | **3B.1** Flat tops photos           | Scored Dec 24: flat-top preview by the layer model; no top print for users                           | Agents |
-| Main path | **3C.2** See-through print          | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
-| App       | **U.2, U.3** Redesign               | Setup panel with Clear; colours, menus, palette                                                      | Agents |
+| Lane      | Open step                             | Next action                                                                                          | Who    |
+| --------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| Main path | **2.4** Job 1: the evaluation print   | Printed (about 3 h 56 m), 3 photos of each card, scored once                                         | Maia   |
+| Main path | **3C.2** See-through print            | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
+| Main path | **3A.3** Preparation for the 3A score | Tools and draft registration done; the lead answers its questions; plate and predictions after 2.5   | Agents |
+| App       | **U.11** step 5                       | Open a joined two-plate file in Bambu Studio; blind test of the estimate                             | Maia   |
+| App       | **U.17** One calibration store        | The switch-over (plan steps 4, 5, 7, 8)                                                              | Agents |
 
 ## Main path
 
@@ -32,7 +33,7 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 | 3B.4 | **Exit 3B**                                | Tops and walls match on a real model (candidate: the lighthouse)                                                     | 3B.3 done; a real model is looked at by eye, and the top-against-wall comparison is repeated after 2.4 and can reverse the choice                                                                                                                                                                                                                                                                                                                                                                  |
 | 3A.1 | Choose another filament set                | A set from Maia's spools, chosen by which assumptions it tests                                                       | done: eSUN Brown, Overture Matte Skin, Snapmaker Cyan; black and white for calibration only ([decision](decisions.md), Dec 24: 3A set)                                                                                                                                                                                                                                                                                                                                                             |
 | 3A.2 | Make the app work with that set            | Every CMYKW-only assumption found and fixed; estimate, card, fit and export work                                     | done: [engine tests](../app/src/lib/sets3a.test.ts), [Setup panel switch](../app/tests/component/CalibrationOnly.test.tsx); no print yet                                                                                                                                                                                                                                                                                                                                                           |
-| 3A.3 | **Exit 3A**                                | The set calibrated, printed and scored on mixes not used for calibration; tested limits published                    | needs 2.5, 3A.2, then Maia; first generalise the scoring tools (job1Score and friends are fixed to the built-in set)                                                                                                                                                                                                                                                                                                                                                                               |
+| 3A.3 | **Exit 3A**                                | The set calibrated, printed and scored on mixes not used for calibration; tested limits published                    | needs 2.5, then Maia (two prints). Prepared Dec 26: [tools for any set and rehearsal](research/s3a-tools-2026-12-26.md), [draft registration](research/s3a-prereg-draft-2026-12-26.md) (not frozen)                                                                                                                                                                                                                                                                                                |
 | 3C.1 | Freeze the see-through test                | Registration frozen, plate sliced and checked (SUNLU Clear, Clear Blue, Clear Orange; one print)                     | done: [registration](research/s3c-prereg-2026-12-24.md), [plate](test-prints/s3c-seethrough/)                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 3C.2 | See-through print: pure parts and mixtures | Printed, photographed, scored                                                                                        | open: Maia (print, 9 photos); mixture readings need 2.5                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 3C.3 | See-through mixtures in the app            | Preview and export of mixes with a clear filament                                                                    | done: colour added by hand, [tests](../app/src/lib/seeThroughMix.test.ts), sliced solid; estimate not checked on a print                                                                                                                                                                                                                                                                                                                                                                           |
@@ -45,26 +46,27 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step  | What                                                         | State |
-| ----- | ------------------------------------------------------------ | ----- |
-| U.1   | New frame, setup always visible                              | done  |
-| U.2   | Setup panel, safe Clear                                      | done  |
-| U.3   | Design system, accent colour, named menus, colour list       | open  |
-| U.4   | Calibration in three steps                                   | done  |
-| U.5   | Export on one page                                           | done  |
-| U.6   | Start page, filament picker, lighthouse                      | done  |
-| U.7   | Swatch check, clean-up; no screen left outside the system    | done  |
-| U.8   | One white scale for matching and preview                     | done  |
-| U.9   | Owner feedback Dec 25                                        | done  |
-| U.10  | No freezing, build plate                                     | done  |
-| U.11  | Several models in one print                                  | open  |
-| U.12  | Short UI text                                                | done  |
-| U.13  | Several built-in example models with picture tiles           | done  |
-| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done  |
-| U.14b | Exports name each filament's own preset; small export fixes  | done  |
-| U.15  | Calibration as steps (Back, Next), no legend download        | done  |
-| U.16  | Getting started page under Help                              | done  |
-| U.17  | One calibration store per filament                           | open  |
+| Step  | What                                                         | State          |
+| ----- | ------------------------------------------------------------ | -------------- |
+| U.1   | New frame, setup always visible                              | done           |
+| U.2   | Setup panel, safe Clear                                      | done           |
+| U.3   | Design system, accent colour, named menus, colour list       | open           |
+| U.4   | Calibration in three steps                                   | done           |
+| U.5   | Export on one page                                           | done           |
+| U.6   | Start page, filament picker, lighthouse                      | done           |
+| U.7   | Swatch check, clean-up; no screen left outside the system    | done           |
+| U.8   | One white scale for matching and preview                     | done           |
+| U.9   | Owner feedback Dec 25                                        | done           |
+| U.10  | No freezing, build plate                                     | done           |
+| U.11  | Several models in one print                                  | open           |
+| U.12  | Short UI text                                                | done           |
+| U.13  | Several built-in example models with picture tiles           | done           |
+| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done           |
+| U.14b | Exports name each filament's own preset; small export fixes  | done           |
+| U.15  | Calibration as steps (Back, Next), no legend download        | done           |
+| U.16  | Getting started page under Help                              | done           |
+| U.17  | One calibration store per filament                           | open           |
+| U.18  | Calibrations survive app updates                             | design running |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
@@ -87,6 +89,8 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 - Next: the switch-over ([plan](research/per-filament-calibration.md#switch-over-steps-4-5-7-8)).
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
+
+U.18, calibrations survive app updates (design running). Must be done before release (step 6); the build starts after U.17 step 4 lands. Scope: keep enough data with each calibration to recalculate it after an update; version stamps for fit method, light model and photo reading; automatic recalculation; a frozen example of every released format that each build must load. Decision: [ledger](decisions.md), Dec 26.
 
 ## Parked
 

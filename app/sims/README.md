@@ -46,3 +46,8 @@ These ten files are kept as reproducible diagnostics. A grep of the repo docs, `
 - `sims/s3c_hypotheses.sim.ts` + `sims/s3c_cancel_merge.sim.ts` (library `src/lib/benchmark/s3cCancel.ts`): the pre-freeze cancel check of the design's stop rule, on Actions with one job per filament (`ONLY=Clear THICKNESS=1,2,4,6,10`, `ONLY=Teal THICKNESS=1,2,3,4,6`) and the merge command; result `project/test-prints/s3c-job1/pre-freeze-cancel-check.md`. Not a frozen prediction.
 - `sims/s3c_intake.sim.ts` (library `src/lib/calibration/s3c/s3cIntake.ts`, folder runner `sims/lib/s3cIntakeFolder.ts`): the coupon intake from the owner's photos and clicks; writes `project/test-prints/s3c-job1/measurements.json` only when complete; refuses a rehearsal manifest on the real path.
 - `sims/s3c_intake_rehearsal.sim.ts` (`s3cSynth.ts`, `s3cCells.ts`, `s3cDecision.ts`): the rehearsal on synthetic renders, scratch output only; record `project/rehearsals/s3c-2026-12-21.md`.
+
+## Evaluation print of any set (plan 3A.3)
+
+- `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, three fit methods, mixes, plate, freeze, photos, score); env in its header. `FIT=full` takes about an hour.
+- `sims/eval_score.sim.ts` (library `src/lib/benchmark/evalScore.ts`, freeze `evalFreeze.ts`, recipes and cards `evalSet.ts`): the once-only scorer of a frozen evaluation. Job 1 keeps its own files. Assumptions replaced: `project/research/s3a-tools-2026-12-26.md`.
