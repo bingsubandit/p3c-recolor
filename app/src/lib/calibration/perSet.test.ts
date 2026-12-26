@@ -39,7 +39,12 @@ const modelOf = (ks: number[], rback = 0.2): Model => {
   m.rback = rback;
   return m;
 };
-const storeTable = (set: FilamentSet, ks: number[], rback = 0.2) =>
+const storeTable = (
+  set: FilamentSet,
+  ks: number[],
+  rback = 0.2,
+  fittedAt = '2026-11-01T00:00:00.000Z',
+) =>
   mem.set(
     Sets.SET_CAL_PREFIX + set.id,
     JSON.stringify(
@@ -47,7 +52,7 @@ const storeTable = (set: FilamentSet, ks: number[], rback = 0.2) =>
         model: modelOf(ks, rback),
         // a fitted table, not the estimate that is current here
         table: { ...Cal.currentTable(), uncalibrated: false },
-        meta: { fittedAt: '2026-11-01T00:00:00.000Z' },
+        meta: { fittedAt },
       }),
     ),
   );
@@ -194,10 +199,11 @@ describe('per-set migration', () => {
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);
   });
 
-  it('attaching never overwrites a filament that has its own fit: it is kept, named, and the held fit stays', async () => {
+  it('attaching never overwrites a filament that has a newer fit of its own: it is kept, named, and the held fit stays', async () => {
     const x = cmy('mx');
     await Sets.saveSet(x);
-    storeTable(x, [50, 51, 52]); // the set's own fits (adopted from its table)
+    // the set's own fits (adopted from its table), newer than the library's
+    storeTable(x, [50, 51, 52], 0.2, '2026-11-10T00:00:00.000Z');
     oldLibrary(x.filaments.map((f, i) => [f, 10 + i])); // older fits, quarantined
     await reload();
     expect(Sets.quarantinedFitCount()).toBe(3);

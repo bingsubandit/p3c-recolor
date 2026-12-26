@@ -7,6 +7,7 @@ import {
   fileReplaces,
   mergeFileCalibrations,
   replacedId,
+  type IsEstimate,
 } from '../calibration/recordFile';
 import { fitSignature } from '../calibration/records';
 import {
@@ -37,6 +38,8 @@ import {
   LEGACY_SET_ID,
   type FilamentSet,
   type SetFilament,
+  modelFromSet,
+  muPrior,
 } from '../filaments';
 import { P3C_ID } from '../printers';
 import { allSets, restoreSetup } from '../sets';
@@ -331,6 +334,44 @@ function setFilamentOf(
   };
 }
 
+/**
+ * An earlier file lists the estimated filaments of a partial table as calibrated. Such an entry holds the very
+ * numbers the estimate of its filament set gives (the same prior and inversion, seed included).
+ */
+function estimateOf(
+  loadouts: UserState['loadouts'],
+  filaments: ReadonlyMap<string, Filament>,
+): IsEstimate {
+  const near = (a: readonly number[], b: readonly number[]) =>
+    a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  const known = new Map<string, boolean>();
+  return (shared, optics) => {
+    const id = JSON.stringify([shared, optics]);
+    let is = known.get(id);
+    if (is !== undefined) return is;
+    is = loadouts.some((l) => {
+      const fs = l.heads.map((h) => h && setFilamentOf(h, filaments));
+      const i = l.heads.indexOf(optics.key);
+      const f = fs[i];
+      // the prior is cheap and rules out a measured fit before anything is inverted
+      if (!f || fs.some((x) => !x)) return false;
+      if (!near(optics.mut, Array(3).fill(muPrior(f.hex, f.td)))) return false;
+      const set = {
+        id: l.id,
+        name: l.name,
+        filaments: (fs as SetFilament[]).map((x, k) => ({ ...x, slot: k + 1 })),
+      };
+      const model = modelFromSet(
+        set,
+        shared ? { shared: shared as never } : {},
+      );
+      return near(optics.alb, model.filaments[i].alb);
+    });
+    known.set(id, is);
+    return is;
+  };
+}
+
 const profileOf = (p: Printer): Record<string, unknown> => ({
   id: p.id,
   name: p.name,
@@ -440,10 +481,12 @@ export async function applyImport(
     if (l.heads.every((h): h is string => !!h)) heads.set(l.id, l.heads);
   heads.set(LEGACY_SET_ID, headKeys(BUILTIN_SET));
   await migrateStored();
+  const isEstimate = estimateOf(inc.loadouts, filaments);
   const { store: next, tableTexts } = mergeFileCalibrations(
     calibrations(),
     inc,
     replace,
+    isEstimate,
   );
   const had = new Set(calibrations().tables.map((t) => t.id));
   const newTables = next.tables.filter((t) => !had.has(t.id));
@@ -452,7 +495,7 @@ export async function applyImport(
   for (const t of newTables)
     if (await keepTable(t.order, tableTexts[t.id])) tables++;
   changeCalibrations((s) => ({
-    ...mergeFileCalibrations(s, inc, replace).store,
+    ...mergeFileCalibrations(s, inc, replace, isEstimate).store,
     tables: s.tables,
   }));
   // readings are matched to their record by fit time and optics, so they are added whichever version was kept

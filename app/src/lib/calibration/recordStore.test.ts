@@ -372,8 +372,19 @@ describe('damaged and refused storage', () => {
     expect(mem.get(KEYS.library)).toBe('{nope');
   });
 
-  it.each(['{nope', '{"version":2,"records":[]}'])(
-    'never writes over a store it cannot read (%s)',
+  it('sets a damaged store text aside, a copy kept', async () => {
+    await install('one-set');
+    mem.set(KEYS.calibrations, '{nope');
+    expect(updateStore((s) => s)).toBe(false);
+    expect((await migrateStored()).saved).toBe(true);
+    const copies = [...mem.keys()].filter((k) =>
+      k.startsWith(`${KEYS.calibrations}.damaged`),
+    );
+    expect(copies.map((k) => mem.get(k))).toEqual(['{nope']);
+  });
+
+  it.each(['{"version":2,"records":[]}'])(
+    'never writes over the store of a newer version (%s)',
     async (stored) => {
       await install('one-set');
       mem.set(KEYS.calibrations, stored);

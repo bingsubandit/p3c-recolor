@@ -79,8 +79,13 @@ export function useMySetup(
       }
       if (kind === 'calibration') {
         const r = await Sets.importCalibration(parseCalibration(text));
+        const n = Sets.activeSet().filaments.length;
         onMessage(
-          `Calibration loaded: ${r.matched} of ${Sets.activeSet().filaments.length} filaments.`,
+          r.recorded
+            ? `Calibration loaded: ${r.recorded} of ${n} filaments.`
+            : r.tableApplied
+              ? 'Colours loaded. No calibration was stored from this file.'
+              : 'Nothing loaded: this file has no calibration for these filaments.',
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);

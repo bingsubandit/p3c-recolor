@@ -72,6 +72,16 @@ export function lsBlocked(): boolean {
 // reads it back (the filament library, a calibration of another set, the setup) still works until the tab closes,
 // and the app can say plainly that nothing is saved. Writes that succeed again clear the memory copy.
 const memory = new Map<string, string>();
+/** what localStorage held under a key when the write was refused: once that changes, another tab has written since */
+const behind = new Map<string, string | null>();
+function remember(key: string, text: string): void {
+  memory.set(key, text);
+  try {
+    behind.set(key, ls()?.getItem(key) ?? null);
+  } catch {
+    behind.set(key, null);
+  }
+}
 let failed = false;
 let failVersion = 0;
 const failListeners = new Set<() => void>();
@@ -84,7 +94,7 @@ export const subscribeStorageFailure = (fn: () => void): (() => void) => {
 };
 /** Record that a write could not be stored, optionally keeping the text in memory under `key`. */
 export function reportStorageFailure(key?: string, text?: string): void {
-  if (key !== undefined && text !== undefined) memory.set(key, text);
+  if (key !== undefined && text !== undefined) remember(key, text);
   if (failed) return;
   failed = true;
   failVersion++;
@@ -107,7 +117,7 @@ export function reportUnsavedTable(
   tell: boolean,
   rebuilt: boolean,
 ): void {
-  memory.set(key, text);
+  remember(key, text);
   if (tell) unsavedTables.set(key, rebuilt);
   else unsavedTables.delete(key);
   announce();
@@ -153,6 +163,9 @@ export function lsMem(): LocalStore | null {
   if (!s && !lsBlocked()) return null;
   return {
     getItem(key) {
+      const held = memory.get(key);
+      if (held !== undefined && s && s.getItem(key) !== behind.get(key))
+        memory.delete(key);
       return memory.get(key) ?? s?.getItem(key) ?? null;
     },
     setItem(key, value) {
@@ -175,6 +188,17 @@ export function lsMem(): LocalStore | null {
       }
     },
   };
+}
+
+/** Keep a copy of a stored text that cannot be read, beside its key. False when the browser did not take it. */
+export function keepDamaged(key: string, text: string): boolean {
+  const copy = `${key}.damaged.${text.length}-${[...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0)}`;
+  try {
+    ls()?.setItem(copy, text);
+    return ls()?.getItem(copy) === text;
+  } catch {
+    return false;
+  }
 }
 
 export const hasIdb = (): boolean => {

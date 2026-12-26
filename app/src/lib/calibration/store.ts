@@ -73,6 +73,8 @@ export interface CalibrationMeta {
   provenance?: string;
   /** estimates only: key of the inputs (filament colours, TD, optics, process, generic spec) the estimate was computed from (sets.ts estimateKey) */
   estimateKey?: string;
+  /** a table loaded from a file that no calibration was recorded from (sets.ts keeps it) */
+  loaded?: boolean;
   /** the set's fits were made with different shared terms: which fits and terms this table holds (sets.ts) */
   sharedTerms?: string;
 }

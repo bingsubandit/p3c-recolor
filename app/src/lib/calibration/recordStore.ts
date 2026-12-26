@@ -9,18 +9,14 @@ import {
   idbKeys,
   idbWrite,
   ls,
+  keepDamaged,
   lsMem,
+  reportStorageFailure,
 } from '../state/storage';
 import { parseUserState, emptyUserState } from '../userState/schema';
 import type { LegacyTexts } from '../userState/migrate';
 import { readLegacyTexts } from '../userState/store';
-import {
-  addFits,
-  emptyStore,
-  mergeStores,
-  stable,
-  type CalibrationStore,
-} from './records';
+import { addFits, emptyStore, stable, type CalibrationStore } from './records';
 import { hash53 } from './card';
 import {
   migrateToRecords,
@@ -110,8 +106,11 @@ export function readStore(): StoreRead {
   return parsed.read;
 }
 
-/** The store of a session whose migration could not be saved, with the kept tables made in it. */
-let session: CalibrationStore | null = null;
+/**
+ * Changes the browser did not take: `own` is the store as this tab has it, `base` what was stored when it was made.
+ * What `own` added and removed is laid on whatever is stored now, so what another tab stores meanwhile counts too.
+ */
+let session: { base: CalibrationStore; own: CalibrationStore } | null = null;
 const sessionTables = new Map<string, string>();
 export const storeUnsaved = (): boolean => session !== null;
 export function dropSessionStore(): void {
@@ -119,30 +118,113 @@ export function dropSessionStore(): void {
   sessionTables.clear();
 }
 
-/** The store in use. */
-export const calibrations = (): CalibrationStore =>
-  session ?? readStore().store;
-
-/**
- * Change the stored store. False when the change could not be stored: what is stored is not readable (it is left as
- * it is), or storage is full or blocked (the change then holds for this session and the app says so).
- */
-export function updateStore(
-  change: (s: CalibrationStore) => CalibrationStore,
-): boolean {
-  const { store, whole } = readStore();
-  if (!whole) return false;
-  return (
-    lsMem()?.setItem(KEYS.calibrations, JSON.stringify(change(store))) ?? false
-  );
+/** `now` with what `own` added to and removed from `base`. */
+function rebase(
+  base: CalibrationStore,
+  own: CalibrationStore,
+  now: CalibrationStore,
+): CalibrationStore {
+  const change = <T>(
+    id: (x: T) => string,
+    b: readonly T[],
+    o: readonly T[],
+    n: readonly T[],
+  ) => {
+    const before = new Set(b.map(id));
+    const mine = new Set(o.map(id));
+    const added = o.filter((x) => !before.has(id(x)));
+    const fresh = new Set(added.map(id));
+    return {
+      added,
+      rest: n.filter((x) => {
+        const k = id(x);
+        return !fresh.has(k) && (mine.has(k) || !before.has(k));
+      }),
+    };
+  };
+  const records = change((r) => r.id, base.records, own.records, now.records);
+  const retired = change(stable, base.retired, own.retired, now.retired);
+  const tables = change((t) => t.id, base.tables, own.tables, now.tables);
+  const taken = { ...now.taken, ...own.taken };
+  const aside = [
+    ...new Map(
+      [...(now.aside ?? []), ...(own.aside ?? [])].map((x) => [stable(x), x]),
+    ).values(),
+  ];
+  return {
+    version: 1,
+    // new records go first (records.ts recordNew), new tables last (keepTable)
+    records: [...records.added, ...records.rest],
+    retired: [...retired.rest, ...retired.added],
+    aliases: { ...now.aliases, ...own.aliases },
+    tables: [...tables.rest, ...tables.added],
+    ...(Object.keys(taken).length ? { taken } : {}),
+    ...(aside.length ? { aside } : {}),
+  };
 }
 
-/** Change the store in use. */
+/** The store in use. */
+export function calibrations(): CalibrationStore {
+  const { store } = readStore();
+  return session ? rebase(session.base, session.own, store) : store;
+}
+
+/** A store a newer version wrote is not damaged: it stays where it is. */
+const isNewer = (text: string): boolean => {
+  try {
+    return (JSON.parse(text) as { version?: number } | null)!.version! > 1;
+  } catch {
+    return false;
+  }
+};
+
+/** Move a damaged store text out of the way, once a copy of it is stored. */
+function setAsideDamaged(): void {
+  const s = ls();
+  try {
+    const text = s?.getItem(KEYS.calibrations) ?? null;
+    if (text === null || parseStore(text).whole || isNewer(text)) return;
+    if (keepDamaged(KEYS.calibrations, text)) s!.removeItem(KEYS.calibrations);
+  } catch {
+    /* blocked: the text stays, and the session is held in memory */
+  }
+}
+
+/** Write the store and read it back: not through a memory copy, it has to be what the browser keeps. */
+function write(next: CalibrationStore): boolean {
+  if (!readStore().whole) return false;
+  try {
+    const s = ls();
+    const text = JSON.stringify(next);
+    s?.setItem(KEYS.calibrations, text);
+    return s?.getItem(KEYS.calibrations) === text;
+  } catch {
+    return false;
+  }
+}
+
+/** Hold `own` for this session and have the app say that it is not saved. */
+function hold(own: CalibrationStore): void {
+  session = { base: readStore().store, own };
+  reportStorageFailure();
+}
+
+/** Change the stored store now; false when the browser or what is stored does not allow it. */
+export const updateStore = (
+  change: (s: CalibrationStore) => CalibrationStore,
+): boolean => write(change(readStore().store));
+
+/**
+ * Change the store. A change the browser does not take (full, blocked, a newer version's store) is held for this
+ * session, the app says so, and every later change tries to save all of it again.
+ */
 export function changeCalibrations(
   change: (s: CalibrationStore) => CalibrationStore,
 ): void {
-  if (!session && readStore().whole) updateStore(change);
-  else session = change(calibrations());
+  setAsideDamaged();
+  const next = change(calibrations());
+  if (write(next)) session = null;
+  else hold(next);
 }
 
 const tableKey = (id: string) => KEYS.calibrationTablePrefix + id;
@@ -183,6 +265,8 @@ export async function keepTable(
   /** the stored key `text` is in, when the store has its fits: the migration need not read it again */
   from?: string,
 ): Promise<boolean> {
+  // a session the browser refused tries again first, the tables included
+  if (session) await migrateStored();
   const j = JSON.parse(text) as {
     model: { mut: number[][]; albedo: number[][] };
     table: unknown;
@@ -204,7 +288,7 @@ export async function keepTable(
     ],
     ...(from ? { taken: { ...s.taken, [from]: hash53(text) } } : {}),
   }));
-  return !unsaved;
+  return !unsaved && !storeUnsaved();
 }
 
 /** Every legacy text, also a calibration slot in IndexedDB whose set nothing names any more. */
@@ -273,20 +357,13 @@ export interface Migrated {
  * browser does not take is left out and tried again at the next start.
  */
 export async function migrateStored(): Promise<Migrated> {
+  setAsideDamaged();
   const texts = await storedTexts();
   const m = migrateToRecords(texts, calibrations().taken);
-  const current = () => {
-    const { store, whole } = readStore();
-    return {
-      base: session ? mergeStores(store, session) : store,
-      stored: store,
-      whole,
-    };
-  };
   const unsaved = (): Migrated => {
     for (const { id } of m.tables) sessionTables.set(id, m.tableTexts[id]);
-    session = merged(current().base, m);
-    return { store: session, saved: false };
+    hold(merged(calibrations(), m));
+    return { store: calibrations(), saved: false };
   };
   const failed = new Set<string>();
   if (!readStore().whole) return unsaved();
@@ -295,22 +372,11 @@ export async function migrateStored(): Promise<Migrated> {
   for (const [id, text] of sessionTables)
     if (!(await writeTable(id, text))) return unsaved();
   // no wait from here to the write, so what another tab stored meanwhile is built upon
-  const { base, stored, whole } = current();
+  const { store: stored, whole } = readStore();
   if (!whole) return unsaved();
-  const store = merged(base, m, failed);
-  if (JSON.stringify(store) !== JSON.stringify(stored)) {
-    const text = JSON.stringify(store);
-    try {
-      // not through the session's memory copy: what is read back has to be what the browser keeps
-      const s = ls();
-      s?.setItem(KEYS.calibrations, text);
-      if (s?.getItem(KEYS.calibrations) !== text) return unsaved();
-    } catch {
-      return unsaved();
-    }
-    // a copy in memory from an earlier refused write would hide what is stored
-    lsMem()?.setItem(KEYS.calibrations, text);
-  }
+  const store = merged(calibrations(), m, failed);
+  if (JSON.stringify(store) !== JSON.stringify(stored) && !write(store))
+    return unsaved();
   dropSessionStore();
   return { store, saved: true };
 }

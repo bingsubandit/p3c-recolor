@@ -111,8 +111,18 @@ function keptOf(
   }
 }
 
+/** Whether a fit is only the filament's hex/TD estimate under those shared terms. */
+export type IsEstimate = (
+  shared: CalibrationRecord['shared'],
+  optics: FilamentOptics,
+) => boolean;
+
 /** The fits of a file, each retired as the file has it. */
-function fileFits(store: CalibrationStore, file: FileCalibrations): Fit[] {
+function fileFits(
+  store: CalibrationStore,
+  file: FileCalibrations,
+  isEstimate?: IsEstimate,
+): Fit[] {
   const retired = new Map(
     (file.retired ?? []).map((r) => [`${r.record}|${r.key}`, r]),
   );
@@ -166,7 +176,9 @@ function fileFits(store: CalibrationStore, file: FileCalibrations): Fit[] {
           optics,
           retired: !!held || !!off || unsure,
           // a file without its own list is an earlier one, whose held records are offered for use
-          held: unsure || !!off?.held || (!!held && !file.retired),
+          held:
+            (unsure || !!off?.held || (!!held && !file.retired)) &&
+            !isEstimate?.(meta.shared, optics),
           group: id,
         };
         const terms = termsFromReadings(blocks, fit);
@@ -265,8 +277,10 @@ export function mergeFileCalibrations(
   store: CalibrationStore,
   file: FileCalibrations,
   replace = false,
+  /** such a fit is not offered for use */
+  isEstimate?: IsEstimate,
 ): { store: CalibrationStore; tableTexts: Record<string, string> } {
-  const fits = fileFits(store, file);
+  const fits = fileFits(store, file, isEstimate);
   let next = addFits(store, fits);
   for (const [to, from] of Object.entries(file.aliases ?? {}))
     for (const f of from) next = addAlias(next, to, f);

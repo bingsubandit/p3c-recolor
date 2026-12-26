@@ -55,12 +55,13 @@ export async function readLegacyTexts(): Promise<LegacyTexts> {
   take(KEYS.defaults);
   const slots = new Set([KEYS.calibration, ...setSlotKeys()]);
   // a set's slot may exist only in IndexedDB: the sets named by the setup and the library say which to look for
-  const setup = lsReadJSON(KEYS.setup) as { sets?: { id?: unknown }[] } | null;
+  const setup = lsReadJSON(KEYS.setup) as { sets?: unknown } | null;
   const lib = lsReadJSON(KEYS.library) as {
     sets?: Record<string, unknown>;
   } | null;
-  for (const s of setup?.sets ?? [])
-    if (typeof s.id === 'string') slots.add(KEYS.calibrationSetPrefix + s.id);
+  const sets = Array.isArray(setup?.sets) ? setup.sets : [];
+  for (const s of sets as ({ id?: unknown } | null)[])
+    if (typeof s?.id === 'string') slots.add(KEYS.calibrationSetPrefix + s.id);
   for (const id of Object.keys(lib?.sets ?? {}))
     slots.add(KEYS.calibrationSetPrefix + id);
   for (const k of slots) {

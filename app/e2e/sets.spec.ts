@@ -99,3 +99,26 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('set-name')).toHaveText('Winter');
 });
+
+test('renaming a calibrated filament says so, and renaming it back restores the calibration', async ({ page }) => {
+  await page.goto('/?calphotons=100');
+  await importOwnerCalibration(page);
+  await openSetup(page);
+  const state = page.getByTestId('setup-status');
+  await expect(state).toContainText('Calibrated');
+  const rename = async (name: string) => {
+    await page.getByRole('button', { name: /^Slot 1:/ }).click();
+    await page.getByRole('button', { name: 'Edit details' }).click();
+    await page.getByLabel('Filament name').fill(name);
+    await page.getByRole('button', { name: 'Use this filament' }).click();
+  };
+  await rename('Sky');
+  await expect(
+    page.getByText(
+      'Sky is not calibrated. Rename it back to Cyan to restore it.',
+    ),
+  ).toBeVisible();
+  await expect(state).toHaveText('4 of 5 calibrated');
+  await rename('Cyan');
+  await expect(state).toContainText('Calibrated');
+});

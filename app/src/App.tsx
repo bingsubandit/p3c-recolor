@@ -483,6 +483,14 @@ export default function App({
   useEffect(() => {
     if (coloursChanged) setInfo('Colours updated to your newest calibration');
   }, [coloursChanged, setInfo]);
+  const renamed = useSyncExternalStore(Sets.subscribeSetup, Sets.getRenamed);
+  useEffect(() => {
+    if (renamed)
+      setInfo(
+        `${renamed.to} is not calibrated. Rename it back to ${renamed.from} to restore it.`,
+        { sticky: true },
+      );
+  }, [renamed, setInfo]);
   const printer = Sets.activePrinter();
   const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
   const printProcess = processSettings(printer);
@@ -3509,7 +3517,7 @@ export default function App({
                             ? `Added ${n} calibration${n === 1 ? '' : 's'} to ${fset.name}.`
                             : kept.length
                               ? ''
-                              : `No older calibration fits ${fset.name}.`) +
+                              : `No set-aside calibration fits ${fset.name}.`) +
                             keptNote,
                           { sticky: true },
                         );
@@ -3525,7 +3533,7 @@ export default function App({
               </>
             }
           >
-            {fitsHeld} older calibration{fitsHeld === 1 ? '' : 's'}: use for{' '}
+            {fitsHeld} calibration{fitsHeld === 1 ? '' : 's'} set aside: use for{' '}
             {fset.name}?
           </Message>
         )}

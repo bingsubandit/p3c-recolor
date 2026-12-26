@@ -82,6 +82,7 @@ import {
   photonsForTime,
   quickTable,
   recipePlanFor,
+  setRoles,
   tableMeta,
   validateSet,
   type BuildTableOptions,
@@ -113,6 +114,7 @@ import {
   idbDelete,
   idbGet,
   idbKeys,
+  keepDamaged,
   ls,
   lsMem,
   lsReadJSON,
@@ -817,12 +819,24 @@ function holds(c: Cal.Calibration, set: FilamentSet): boolean {
   if (!flags.some(Boolean)) return true;
   const m = family === 'v2' ? c.modelV2 : c.model;
   if (c.meta.uncalibrated || !m) return false;
+  // the black and white roles are inputs of the light model, and follow the colours (a hex edit keeps the key)
+  const { roles } = c.table;
+  const want = setRoles(set);
+  if (
+    roles &&
+    (String(roles.dark) !== String(want.dark) || roles.white !== want.white)
+  )
+    return false;
   const same = (a: readonly number[], b: readonly number[] | undefined) =>
     a.every((v, i) => v === b?.[i]);
   // converted fits are only right under the terms they were converted to
   const t = mixedOf(set) && opts.shared;
   if (t && (c.model.rback !== t.rback || c.model.ri !== t.ri)) return false;
   const keys = setKeys(set);
+  // a slot the table holds as measured has a calibration in use: not so after a rename
+  const calibrated = (i: number) =>
+    keys.some((x, j) => x === keys[i] && flags[j]);
+  if (!derived(c) && !calibratedSlots(c).every(calibrated)) return false;
   const fits = (i: number) =>
     same(filled.filaments[i].optics!.mut, m.filaments[i]?.mut) &&
     same(filled.filaments[i].optics!.alb, m.filaments[i]?.alb);
@@ -876,6 +890,8 @@ function sameEstimates(c: Cal.Calibration, set: FilamentSet): boolean {
 async function keptTable(set: FilamentSet): Promise<string | undefined> {
   const order = JSON.stringify(setKeys(set));
   const whole = composeInputs(set, setFamily(set).family)[2].every(Boolean);
+  // printers differ in how many filaments one mix may have, and so in the recipes of a table
+  const recipes = recipePlanFor(set, activePrinter().maxMixComponents).count;
   for (const t of [...calibrations().tables].reverse()) {
     if (JSON.stringify(t.order) !== order) continue;
     const text = await readTable(t.id);
@@ -884,6 +900,7 @@ async function keptTable(set: FilamentSet): Promise<string | undefined> {
       const c = Cal.parseCalibration(text);
       if (
         !c.meta.uncalibrated &&
+        c.table.recipes.length === recipes &&
         // a table with other optics for a filament that has no calibration holds a forgotten one
         (whole ? !c.meta.partial : sameEstimates(c, set)) &&
         (set.id !== LEGACY_SET_ID || identityMatches(c, set)) &&
@@ -930,6 +947,8 @@ async function readyTable(set: FilamentSet): Promise<void> {
     return;
   const flags = composeInputs(set, setFamily(set).family)[2];
   const any = flags.some(Boolean);
+  // a table loaded from a file that no calibration came with: nothing here can make it again
+  if (stored?.meta.loaded && !any && identityMatches(stored, set)) return;
   if (stored && (any ? holds(stored, set) : !calibratedSlots(stored).length))
     return;
   const kept = any ? await keptTable(set) : undefined;
@@ -942,7 +961,10 @@ async function readyTable(set: FilamentSet): Promise<void> {
   if (
     stored &&
     !derived(stored) &&
-    !(await keepTable(setKeys(set), JSON.stringify(Cal.toFile(stored))))
+    !(await keepTable(
+      identityKeys(stored.meta.identity) ?? setKeys(set),
+      JSON.stringify(Cal.toFile(stored)),
+    ))
   )
     return;
   await holdingRefine(async () => {
@@ -1117,7 +1139,22 @@ async function usedBefore(): Promise<boolean> {
 }
 
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
+/** A stored setup that cannot be read as one is copied aside before the app writes its own over it. */
+function keepDamagedSetup(): void {
+  const text = lsMem()?.getItem(SETUP_KEY);
+  if (!text) return;
+  try {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const lists = ['sets', 'printers'];
+    if (lists.every((k) => j[k] === undefined || Array.isArray(j[k]))) return;
+  } catch {
+    /* not JSON */
+  }
+  keepDamaged(SETUP_KEY, text);
+}
+
 export async function restoreSetup(): Promise<void> {
+  keepDamagedSetup();
   pruneOrphanTables();
   void atPageLoadIfOnlyTab(pruneOrphanIdbTables);
   let oldMasks: Record<string, string[]> | undefined;
@@ -1202,9 +1239,43 @@ async function editActiveSetInner(
     await selectSetInner(same.id);
     return activeSet();
   }
+  const renamed = renamedCalibrated(cur, edited);
+  // the user's own edit needs no word that colours changed
+  if (renamed) toldUpTo = newestFit(cur);
   await saveSet(edited, true);
+  if (renamed && !calibrationStatus()[renamed.slot].calibrated) {
+    lastRename = { ...renamed, n: (lastRename?.n ?? 0) + 1 };
+    notify();
+  }
   return activeSet();
 }
+
+/** The first calibrated filament an edit gives another name, and so another identity, without changing its colour. */
+function renamedCalibrated(
+  cur: FilamentSet,
+  next: FilamentSet,
+): { slot: number; from: string; to: string } | undefined {
+  if (cur.filaments.length !== next.filaments.length) return;
+  const status = calibrationStatus(cur);
+  const slot = cur.filaments.findIndex((f, i) => {
+    const g = next.filaments[i];
+    return (
+      status[i].calibrated &&
+      f.hex === g.hex &&
+      f.name !== g.name &&
+      fitKey(f) !== fitKey(g)
+    );
+  });
+  if (slot < 0) return;
+  return {
+    slot,
+    from: cur.filaments[slot].name,
+    to: next.filaments[slot].name,
+  };
+}
+let lastRename: { from: string; to: string; n: number } | undefined;
+/** The last rename that left a calibrated filament without its calibration. */
+export const getRenamed = (): typeof lastRename => lastRename;
 
 /** `name`, or with the next number after it that no set has: two sets made by the app can be told apart. */
 function freeName(name: string): string {
@@ -2561,14 +2632,15 @@ async function importCalibrationInner(
   };
   // the user asked for this: it needs no word that colours changed
   toldUpTo = newestFit(set);
+  // a table that does not hold the fits now in use (a partial file over more calibrations) is not shown
+  if (report.tableApplied && !holds(c, set)) report.tableApplied = false;
   if (report.tableApplied) {
+    if (!recorded) c = { ...c, meta: { ...c.meta, loaded: true } };
     if (!(await Cal.applyCalibration(c, true, ticket.cal)))
       throw new StaleResultError();
     await keepActiveTable();
-    // a partial file in a set whose other fits have other terms: its table is baked again, converted
-    if (mixedOf(set)) await applyActive();
   } else {
-    // the file's table is for other filaments: the set's own table is composed from the fits and baked again
+    // the file's table is for other filaments or fits: the set's own table is composed from the fits and baked again
     await Cal.dropCalibration(calKey(set));
     seedTables.delete(set.id);
     dirtySlots.delete(set.id);
@@ -2581,8 +2653,8 @@ async function importCalibrationInner(
 export const quarantinedFitCount = (): number =>
   calibrations().retired.filter((r) => r.held).length;
 /**
- * Use the set-aside calibrations of the active set's filaments. A filament that has a calibration keeps it (`kept`
- * names them; theirs stay set aside).
+ * Use the set-aside calibrations of the active set's filaments. A filament whose calibration is as new keeps it
+ * (`kept` names them; the set-aside one stays).
  */
 export async function attachQuarantinedFits(): Promise<{
   attached: number;
@@ -2592,13 +2664,31 @@ export async function attachQuarantinedFits(): Promise<{
   const has = setCalibrationOf(set, 'v1').map(
     (e, i) => !!e || !!setCalibrationOf(set, 'v2')[i],
   );
-  const held = calibrations().retired.filter((r) => r.held);
-  const of = (key: string) => held.filter((r) => r.key === key);
+  const store = calibrations();
+  const printer = printerKey(activePrinter());
+  const at = (id: string) =>
+    Date.parse(store.records.find((r) => r.id === id)?.fittedAt ?? '') || 0;
+  // oldest first: putting one in use retires what is newer
+  const held = store.retired
+    .filter((r) => r.held)
+    .sort((a, b) => at(a.record) - at(b.record));
+  const newer = (r: (typeof held)[number]) => {
+    const record = store.records.find((x) => x.id === r.record);
+    if (!record) return false;
+    const now = lookupFit(store, r.key, printer, record.family).record;
+    return (
+      !!now &&
+      now.printerModel === record.printerModel &&
+      at(record.id) > at(now.id)
+    );
+  };
+  const of = (i: number) =>
+    held.filter(
+      (r) => r.key === fitKey(set.filaments[i]) && (!has[i] || newer(r)),
+    );
+  const attached = set.filaments.flatMap((_, i) => of(i));
   const kept = set.filaments.flatMap((f, i) =>
-    has[i] && of(fitKey(f)).length ? [f.name] : [],
-  );
-  const attached = set.filaments.flatMap((f, i) =>
-    has[i] ? [] : of(fitKey(f)),
+    held.some((r) => r.key === fitKey(f)) && !of(i).length ? [f.name] : [],
   );
   if (!attached.length) return { attached: 0, kept };
   changeCalibrations((s) =>
@@ -2631,6 +2721,7 @@ export async function resetSetupForTests(opts: {
   dropSessionStore();
   toldUpTo = '';
   coloursChanged = 0;
+  lastRename = undefined;
   state = known = opts.old
     ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }
     : emptySetup();
