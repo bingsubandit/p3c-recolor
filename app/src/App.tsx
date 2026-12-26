@@ -121,7 +121,7 @@ import {
   midRecipesNeeded,
   topRecipesReady,
 } from './lib/topRecipe';
-import { topRecipesOf } from './lib/threemf/export';
+import { exportWith, topRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -172,12 +172,12 @@ import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import { resolveSeeThrough } from './lib/seeThrough';
+import { exportInWorker } from './lib/threemf/exportRun';
 import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
 import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
   DEFAULT_CONVERT,
-  exportP3C,
   extOf,
   isSupportedName,
   isTexturedName,
@@ -1789,7 +1789,7 @@ export default function App({
     [showChecklist, fset, printer, printProcess.settings, rowList, trust],
   );
   /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
-  const buildExport = async () => {
+  const buildExport = async (signal: AbortSignal) => {
     // the same top recipes as the preview, also when asked for before they were computed
     const release = hurryBackground();
     try {
@@ -1802,11 +1802,17 @@ export default function App({
     }
     // a plate of one object; several are step 3 of project/research/multi-object.md
     const { colours } = object!;
-    return exportP3C(model!, objectAssignments(colours, assignments), {
-      seeThroughExtruders: objectExtruders(colours, seeExtruders),
-      topRecipe: true,
-      onTopReport: (r) => console.info('top recipe export', r),
-    });
+    signal.throwIfAborted();
+    return exportWith(
+      (job) => exportInWorker(job, signal),
+      model!,
+      objectAssignments(colours, assignments),
+      {
+        seeThroughExtruders: objectExtruders(colours, seeExtruders),
+        topRecipe: true,
+        onTopReport: (r) => console.info('top recipe export', r),
+      },
+    );
   };
   const saveExport = async (bytes: Uint8Array) => {
     const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');

@@ -4,6 +4,11 @@
 // their own printer/preset in Bambu Studio and we reuse its settings and identity files.
 import JSZip from 'jszip';
 import type { FilamentSet } from './filaments';
+import {
+  MAX_PHYSICAL_SLOTS,
+  MAX_STUDIO_MIXED,
+  MAX_STUDIO_TOTAL,
+} from './printerLimits';
 import { PRINTER_CATALOGUE } from './printers/catalogue';
 import { bedOf, type BedParams } from './printers/bed';
 import { modelTemplateFile } from './printers/templates';
@@ -88,10 +93,7 @@ export const P3C_PROFILE: PrinterProfile = {
   builtin: true,
 };
 
-/** Studio's limits at the pinned tag (Model.hpp 718-721): 32 physical and 64 mixed filaments in one project. */
-export const MAX_PHYSICAL_SLOTS = 32;
-export const MAX_STUDIO_MIXED = 64;
-export const MAX_STUDIO_TOTAL = 96;
+export { MAX_PHYSICAL_SLOTS, MAX_STUDIO_MIXED, MAX_STUDIO_TOTAL };
 
 /** Printer ids of the removed head-count setting; saved data naming one means the P3C. */
 export const isRetiredPrinterId = (id: unknown): boolean =>

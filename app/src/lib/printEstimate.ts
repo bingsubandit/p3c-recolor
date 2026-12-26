@@ -3,7 +3,7 @@
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
 import { TOP_MID, TOP_PAINT } from './topFaceRule';
-import { recipeKey } from './optimizer';
+import { recipeKey } from './recipeKey';
 import type { Recipe } from './types';
 
 /** Process and machine settings the estimate reads, from the printer template's project settings. */

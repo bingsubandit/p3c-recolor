@@ -2,6 +2,11 @@
 // of the part (docs/transparency-model.md, predictPart, UNCALIBRATED) and the print setting the export writes.
 // Scope: closed-mesh solid parts through their volume only, never surface alpha.
 import { hexToLin, linToHex, type RGB } from './color';
+import {
+  SEE_THROUGH_INFILL_PATTERN,
+  SEE_THROUGH_INFILL_PCT,
+  SEE_THROUGH_SHELL_LAYERS,
+} from './seeThroughPrint';
 import { genericShared } from './genericOptics';
 import { engineModel } from './lightmodel/engine';
 import type { Model } from './lightmodel/model';
@@ -24,16 +29,12 @@ import type { Transparency } from './palette';
 import { localThickness, type PartThickness } from './partThickness';
 import type { LoadedModel, Recipe } from './types';
 
-/** Infill the export writes on a see-through part (per part in model_settings.config). */
-export const SEE_THROUGH_INFILL_PCT = 100;
-/** Infill pattern of the part: gyroid is invalid at 100% in Bambu Studio (docs/bambu-studio-notes.md). */
-export const SEE_THROUGH_INFILL_PATTERN = 'zig-zag';
-/**
- * Top and bottom shell layers written on the part: so many that the whole part is shell (solid) and keeps its own
- * filament. A part's sparse infill is merged with the infill of touching parts and printed with alternating
- * filaments even at 100% (docs/bambu-studio-notes.md), so 100% infill alone is not enough.
- */
-export const SEE_THROUGH_SHELL_LAYERS = 999;
+export {
+  SEE_THROUGH_INFILL_PATTERN,
+  SEE_THROUGH_INFILL_PCT,
+  SEE_THROUGH_SHELL_LAYERS,
+};
+
 /**
  * Photons of the preview estimate. Measured (4-core box, docs/transparency-model.md): a thick clear part traps light
  * (ri 0.6), so its cost grows with thickness: clear 20 mm over white took 4.0 s at 3000 photons, 0.70 s at 500 and
