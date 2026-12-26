@@ -41,7 +41,7 @@ describe('landing: nothing of the user stored', () => {
   it('shows the set, the printer and that it is an estimate, without a list of filaments, and what the card costs', async () => {
     render(<App />);
     expect(card()).toHaveAttribute('data-state', 'estimate');
-    expect(within(card()).getByText('Starter set')).toBeVisible();
+    expect(within(card()).getByText('CMYKW')).toBeVisible();
     expect(within(card()).getByText('P3C')).toBeVisible();
     expect(within(card()).getByText('Estimate')).toBeVisible();
     expect(card()).not.toHaveTextContent(/cyan|magenta|yellow/i);
@@ -99,6 +99,10 @@ describe('landing: nothing of the user stored', () => {
 });
 
 describe('landing: a calibrated setup', () => {
+  // the owner fit is of the old built-in spools
+  beforeEach(async () => {
+    await Sets.resetSetupForTests({ old: true });
+  });
   it('everything calibrated: says so and offers no Calibrate', async () => {
     await Sets.recordFit(builtinModel());
     await applyTableOfFits();

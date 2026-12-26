@@ -7,7 +7,10 @@ import {
   openSetup,
   removeSpool,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 const LIVE = '/home/user/work/clearreview/app/old/index.html';
 const ask = async (p: Page) => {
   await openSetup(p);
@@ -196,7 +199,7 @@ test('P2 half-done clear, two tabs that see each other', async ({ context }) => 
   await q.close();
   await p.reload();
   await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
-  expect(await setsOf(p)).toEqual(['CMY']);
+  expect(await setsOf(p)).toEqual(['CMYKW', 'CMY']);
   expect(await libLen(p)).toBeGreaterThan(0);
 });
 test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
@@ -216,13 +219,13 @@ test('P2b half-done clear, two tabs reopened together', async ({ context }) => {
       );
   }
   for (const t of started) {
-    expect(await setsOf(t)).toEqual(['CMY']);
+    expect(await setsOf(t)).toEqual(['CMYKW', 'CMY']);
     expect(await libLen(t)).toBeGreaterThan(0);
   }
   await q.close();
   await p.reload();
   await expect(p.getByRole('menuitem', { name: 'File' })).toBeVisible();
-  expect(await setsOf(p)).toEqual(['CMY']);
+  expect(await setsOf(p)).toEqual(['CMYKW', 'CMY']);
   expect(await libLen(p)).toBeGreaterThan(0);
 });
 test('P3 half-done clear whose copy is unreadable', async ({ context }) => {
@@ -335,7 +338,7 @@ test('K2 kept mix: clear, one edit, undo twice', async ({ page: p }) => {
 test('K3 plain switch: is the release said', async ({ page: p }) => {
   await locked(p);
   await openSetup(p);
-  await setRow(p, 'Starter set').click();
+  await setRow(p, 'CMYKW').click();
   await p.waitForTimeout(3000);
   console.log('K3', await pal(p), '| messages:', await msgs(p));
 });

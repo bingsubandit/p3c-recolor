@@ -1,6 +1,6 @@
 // Active printer profile + filament set: state, persistence (localStorage), JSON export/import, and
-// activation (swaps the optimizer table / calibration slot and the exporter's printer). The built-in
-// CMYKW set and the P3C profile are always available and are not stored.
+// activation (swaps the optimizer table / calibration slot and the exporter's printer). The list of sets is never
+// empty (defaultSets.ts); the P3C profile is always available and is not stored.
 import * as Cal from './calibration/store';
 import {
   entryPrinter,
@@ -35,13 +35,30 @@ import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import { DEFAULT_DEPOSIT } from './lightmodel/v2/model';
 import type { RGB } from './color';
+import {
+  genericSet,
+  isUntouchedDefault,
+  legacySet,
+  SETUP_VERSION,
+  upgradeSetup,
+  usedOldSet,
+  withDefault,
+} from './defaultSets';
 import { createEstimateScheduler } from './estimateScheduler';
-import { ESTIMATE_SPEC, genericShared } from './genericOptics';
+import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';
+import { loadLegacyShipped, shippedOf } from './shippedTables';
 import { materialOf, materialTypes } from './materials';
-import { setPrintProcess, setReservedSlots, type Table } from './optimizer';
+import {
+  setPrintProcess,
+  setReservedSlots,
+  type Table,
+  defaultTable,
+} from './optimizer';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,
+  GENERIC_SET,
+  LEGACY_SET_ID,
   buildSetTable,
   clearOnlyByHand,
   mixFilaments,
@@ -77,6 +94,7 @@ import {
 } from './printers/slots';
 import {
   KEYS,
+  hasIdb,
   idbDelete,
   idbGet,
   idbKeys,
@@ -99,12 +117,13 @@ export interface SetupState {
   printerId: string;
   setId: string;
 }
-let state: SetupState = {
+const emptySetup = (): SetupState => ({
   printers: [],
-  sets: [],
+  sets: [genericSet()],
   printerId: P3C_PROFILE.id,
   setId: DEFAULT_SET_ID,
-};
+});
+let state: SetupState = emptySetup();
 
 /** The fit that calibrates a filament and the set that holds it. */
 interface FitMatch {
@@ -172,24 +191,50 @@ export const allPrinters = (): PrinterProfile[] => [
   P3C_PROFILE,
   ...state.printers,
 ];
-export const allSets = (): FilamentSet[] => [BUILTIN_SET, ...state.sets];
+export const allSets = (): FilamentSet[] => state.sets;
 export const activePrinter = (): PrinterProfile =>
   allPrinters().find((p) => p.id === state.printerId) ?? P3C_PROFILE;
-export const activeSet = (): FilamentSet =>
-  allSets().find((s) => s.id === state.setId) ?? BUILTIN_SET;
+const setOf = (s: SetupState): FilamentSet =>
+  s.sets.find((x) => x.id === s.setId) ?? s.sets[0];
+export const activeSet = (): FilamentSet => setOf(state);
 /** Identity of the filament in each slot of the set that is active in `s`. */
-export const slotKeys = (s: SetupState): string[] =>
-  setKeys(
-    [BUILTIN_SET, ...s.sets].find((x) => x.id === s.setId) ?? BUILTIN_SET,
-  );
+export const slotKeys = (s: SetupState): string[] => setKeys(setOf(s));
 /** The filaments of a state's active set, as one comparable string. */
 export const setFilaments = (s: SetupState): string =>
-  JSON.stringify(
-    ([BUILTIN_SET, ...s.sets].find((x) => x.id === s.setId) ?? BUILTIN_SET)
-      .filaments,
-  );
+  JSON.stringify(setOf(s).filaments);
+/** Storage slot of a set's calibration: the set the app shipped with before keeps the one it had. */
 const calKey = (s: FilamentSet) =>
-  s.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + s.id;
+  s.id === LEGACY_SET_ID ? Cal.STORAGE_KEY : SET_CAL_PREFIX + s.id;
+
+/** The factory set whose pre-baked table holds a set's colours: the same filaments, whatever the set is called. */
+const factoryOf = (s: FilamentSet): FilamentSet | undefined =>
+  sameFilaments(s, GENERIC_SET)
+    ? GENERIC_SET
+    : sameFilaments(s, BUILTIN_SET)
+      ? BUILTIN_SET
+      : undefined;
+/**
+ * The old built-in set as it came (`builtin`: the object itself, which sims and tools pass). Its table is fixed, as
+ * it always was: never baked from a partial fit, so that a browser that has it sees what it saw.
+ */
+const isOldSet = (s: FilamentSet): boolean =>
+  (s.id === LEGACY_SET_ID || !!s.builtin) && sameFilaments(s, BUILTIN_SET);
+/**
+ * Whether a set's table is the pre-baked one. A calibration of its own ends that; a fit of the old spools made in
+ * another set never touched their table, while one of the unbranded filaments does, as for any set.
+ */
+export function usesShippedTable(s: FilamentSet = activeSet()): boolean {
+  const f = factoryOf(s);
+  if (!f) return false;
+  if (isOldSet(s)) return true;
+  const lib = loadLibrary();
+  if (f === GENERIC_SET)
+    return calibrationStatus(s).every((x) => !x.calibrated);
+  const own = fitsOf(lib, s.id);
+  return s.filaments.every(
+    (x) => !lookupOptics(x, own, 'v1') && !lookupOptics(x, own, 'v2'),
+  );
+}
 
 /** Problems that block exporting with the active printer + set (empty = fine). */
 export function setupProblems(): string[] {
@@ -224,7 +269,7 @@ let known = state;
  * filaments or one per filament of the set. A stored count is ignored.
  */
 function fitPrinter(s: SetupState): SetupState {
-  const set = s.sets.find((x) => x.id === s.setId) ?? BUILTIN_SET;
+  const set = setOf(s);
   const p = s.printers.find((x) => x.id === s.printerId) ?? P3C_PROFILE;
   const n = set.filaments.length;
   const m = p.template
@@ -257,7 +302,7 @@ function readSetup(j: Partial<SetupState>): SetupState {
   const printerId = j.printerId ?? P3C_PROFILE.id;
   return fitPrinter({
     printers: cleanPrinters(j.printers ?? []),
-    sets: (j.sets ?? []).map(cleanSet),
+    sets: withDefault((j.sets ?? []).map(cleanSet)),
     printerId: isRetiredPrinterId(printerId) ? P3C_PROFILE.id : printerId,
     setId: j.setId ?? DEFAULT_SET_ID,
   });
@@ -271,11 +316,27 @@ function storedSetup(): SetupState | null {
   const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
   if (!j) return null;
   try {
-    return readSetup(j);
+    return readSetup(
+      upgradeSetup(j, usedOldSet(storedTexts())) as Partial<SetupState>,
+    );
   } catch {
     return null;
   }
 }
+
+/** The records `usedOldSet` reads, as far as localStorage (or memory) holds them. */
+const storedTexts = (): Record<string, string | undefined> =>
+  Object.fromEntries(
+    Object.values(KEYS).flatMap((k) => {
+      const t = lsMem()?.getItem(k);
+      return t ? [[k, t]] : [];
+    }),
+  );
+
+/** The setup as it is stored: marked as listing its sets itself. */
+const writeSetup = (s: SetupState): void => {
+  lsWriteJSON(SETUP_KEY, { ...s, v: SETUP_VERSION });
+};
 
 type Rebase = (s: SetupState) => SetupState;
 let rebaseListener: ((rebase: Rebase) => void) | null = null;
@@ -332,7 +393,7 @@ function persist(): void {
   const choice = (k: 'printerId' | 'setId') =>
     mine[k] === before[k] && stored ? stored[k] : state[k];
   // storage unavailable or full: the setup still applies for this session
-  lsWriteJSON(SETUP_KEY, {
+  writeSetup({
     printers: state.printers,
     sets: state.sets,
     printerId: choice('printerId'),
@@ -383,14 +444,7 @@ export async function reloadStoredSetup(): Promise<void> {
   seedTables.clear();
   dirtySlots.clear();
   const stored = storedSetup();
-  const next = takeIn(
-    stored ?? {
-      printers: [],
-      sets: [],
-      printerId: P3C_PROFILE.id,
-      setId: DEFAULT_SET_ID,
-    },
-  );
+  const next = takeIn(stored ?? emptySetup());
   state = fitPrinter({
     ...next,
     printerId: stored?.printerId ?? P3C_PROFILE.id,
@@ -502,7 +556,8 @@ export const exportSetup = (): string =>
       kind: 'setup',
       version: 1,
       printers: state.printers,
-      sets: state.sets,
+      // the default set as it came is every browser's own
+      sets: state.sets.filter((s) => !isUntouchedDefault(s)),
     } satisfies SetupFile,
     null,
     1,
@@ -612,8 +667,9 @@ function readSetupFile(text: string): {
 /** Names of the printers and sets in a setup file that exist here with other content (importing would replace them). */
 export function setupImportConflicts(text: string): string[] {
   const { printers, sets } = readSetupFile(text);
+  // as the file would hold them: no key order, no undefined values
   const same = (a: unknown, b: unknown) =>
-    JSON.stringify(a) === JSON.stringify(b);
+    deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
   // the TD labels are display only: a set that differs in nothing else is not a conflict
   const unlabelled = (s: FilamentSet): FilamentSet => ({
     ...s,
@@ -631,7 +687,12 @@ export function setupImportConflicts(text: string): string[] {
     ...sets
       .filter((s) => {
         const mine = state.sets.find((q) => q.id === s.id);
-        return mine && !same(unlabelled(mine), unlabelled(s));
+        return (
+          mine &&
+          !isUntouchedDefault(mine) &&
+          !isUntouchedDefault(s) &&
+          !same(unlabelled(mine), unlabelled(s))
+        );
       })
       .map((s) => s.name),
   ];
@@ -655,7 +716,10 @@ function importSetupInner(
   const fresh = <T extends { id: string }>(xs: T[], mine: T[]) =>
     keep ? xs.filter((x) => !mine.some((m) => m.id === x.id)) : xs;
   const addP = fresh(ps, state.printers);
-  const addS = fresh(ss, state.sets);
+  const addS = fresh(
+    ss.filter((s) => !isUntouchedDefault(s)),
+    state.sets.filter((s) => !isUntouchedDefault(s)),
+  );
   state = {
     ...state,
     printers: [
@@ -664,7 +728,7 @@ function importSetupInner(
     ],
     sets: [
       ...state.sets.filter((s) => !addS.some((q) => q.id === s.id)),
-      ...addS.filter((s) => s.id !== DEFAULT_SET_ID),
+      ...addS,
     ],
   };
   persist();
@@ -708,19 +772,45 @@ async function activate(): Promise<void> {
     clearOnlyByHand(s),
   );
   setActiveFilamentSet(s);
-  if (s.builtin)
-    await Cal.switchCalibration(Cal.STORAGE_KEY, null, (c) =>
-      identityMatches(c, s),
+  // the old spools' slot was the shared one: a calibration in it made for other filaments is not this set's
+  const accept =
+    s.id === LEGACY_SET_ID
+      ? (c: Cal.Calibration) => identityMatches(c, s)
+      : undefined;
+  const shipped = usesShippedTable(s) ? await shippedTableOf(s) : undefined;
+  if (shipped) {
+    seedTables.delete(s.id);
+    dirtySlots.delete(s.id);
+    let model: Model | null = null;
+    const factory = factoryOf(s)!;
+    await Cal.switchCalibration(
+      calKey(s),
+      {
+        table: shipped,
+        model: () => (model ??= modelFromSet(factory, { seed: ESTIMATE_SEED })),
+      },
+      accept,
     );
-  else {
+  } else {
     // the set's optics when it has no stored calibration: stored per-filament optics where the library
     // has them, hex/TD defaults for the rest (computed once, on first use)
     let cached: Model | null = null;
-    await Cal.switchCalibration(calKey(s), {
-      table: seedTables.get(s.id) ?? quickTable(s, p.maxMixComponents),
-      model: () => (cached ??= composeModel(s)),
-    });
+    await Cal.switchCalibration(
+      calKey(s),
+      {
+        table: seedTables.get(s.id) ?? quickTable(s, p.maxMixComponents),
+        model: () => (cached ??= composeModel(s)),
+      },
+      accept,
+    );
   }
+}
+
+/** The pre-baked table of a set that uses one; undefined when its files cannot be read. */
+async function shippedTableOf(s: FilamentSet): Promise<Table | undefined> {
+  return factoryOf(s) === GENERIC_SET
+    ? defaultTable
+    : (await loadLegacyShipped())?.table;
 }
 
 function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
@@ -819,6 +909,18 @@ export async function pruneOrphanIdbTables(): Promise<void> {
   }
 }
 
+/** `usedOldSet` over everything stored, also the calibration that only IndexedDB holds. */
+async function usedBefore(): Promise<boolean> {
+  const texts = storedTexts();
+  if (!texts[KEYS.calibration] && hasIdb()) {
+    const t = await idbGet<string>('kv', KEYS.calibration).catch(
+      () => undefined,
+    );
+    if (typeof t === 'string') texts[KEYS.calibration] = t;
+  }
+  return usedOldSet(texts);
+}
+
 /** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
   pruneOrphanTables();
@@ -830,13 +932,19 @@ export async function restoreSetup(): Promise<void> {
           resetMasks?: unknown;
         })
       | null;
-    if (j) {
-      oldMasks = cleanResetMasks(j.resetMasks);
-      state = readSetup(j);
-    }
+    const stored = j as { v?: unknown } | null;
+    const upgraded = upgradeSetup(
+      j,
+      stored?.v === SETUP_VERSION ? false : await usedBefore(),
+    ) as Partial<SetupState> | null;
+    if (j) oldMasks = cleanResetMasks(j.resetMasks);
+    if (upgraded) state = readSetup(upgraded);
+    // the sets an older version had built in are stored from now on
+    if (upgraded && stored?.v !== SETUP_VERSION) writeSetup(state);
   } catch {
     /* ignore a malformed setup: fall back to the defaults */
   }
+  lsWriteJSON(KEYS.defaults, SETUP_VERSION);
   known = state;
   await migrateLegacyCalibrations();
   if (oldMasks) persist(); // the per-set fits replaced the reset masks: they are no longer stored
@@ -879,10 +987,8 @@ const sameFilaments = (a: FilamentSet, b: FilamentSet): boolean =>
     JSON.stringify(b.filaments.map((f) => !!f.calibrationOnly));
 
 /**
- * Edit the active set. The built-in (calibrated) set is locked, so its first edit makes one custom copy (named
- * after it) that becomes the active set; further edits change that set. An edit whose result equals another
- * saved set (the built-in one included) selects that set and makes nothing, and leaves the edited set as it was;
- * an edit that changes nothing does nothing.
+ * Edit the active set. An edit whose result equals another saved set selects that set and makes nothing, and leaves
+ * the edited set as it was; an edit that changes nothing does nothing.
  * Returns the set that is active afterwards.
  */
 async function editActiveSetInner(
@@ -901,15 +1007,7 @@ async function editActiveSetInner(
     await selectSetInner(same.id);
     return activeSet();
   }
-  const next: FilamentSet = cur.builtin
-    ? {
-        ...edited,
-        id: newId('set'),
-        builtin: undefined,
-        name: freeName('My filaments (from CMYKW)'),
-      }
-    : edited;
-  await saveSet(next, true, cur.builtin ? cur : undefined);
+  await saveSet(edited, true);
   return activeSet();
 }
 
@@ -921,10 +1019,10 @@ function freeName(name: string): string {
   return free;
 }
 
-/** Give a saved set a new name (the built-in set keeps its own). */
+/** Give a saved set a new name. */
 async function renameSetInner(id: string, name: string): Promise<void> {
   const next = name.trim();
-  if (!next || id === DEFAULT_SET_ID) return;
+  if (!next) return;
   const cur = state.sets.find((s) => s.id === id);
   if (!cur || cur.name === next) return;
   state = {
@@ -1025,20 +1123,22 @@ const seedTables = new Map<string, Table>();
 /** Slots (0-based) changed since the last complete bake of each set's table. */
 const dirtySlots = new Map<string, Set<number>>();
 
-/** Add or update a custom set (and select it when `select`). The built-in set cannot be edited. */
+/** Add or update a set (and select it when `select`). */
 async function saveSetInner(
   set: FilamentSet,
   select = true,
-  /** the set this one was forked from (the active built-in set): its table is the starting point */
+  /** the set this one is a copy of: its table is the starting point */
   from?: FilamentSet,
 ): Promise<void> {
-  if (set.id === DEFAULT_SET_ID || set.builtin)
+  if (set.builtin)
     throw new Error('The built-in set cannot be edited; make a copy');
   const next = normalizeSet({ ...set, builtin: undefined });
   const prev = state.sets.find((s) => s.id === next.id);
   // a baked table in effect for this very set: its unaffected recipes stay valid after the edit
   const oldTable =
-    (prev && activeSet().id === next.id && Cal.currentCalibration()) ||
+    (prev &&
+      activeSet().id === next.id &&
+      (Cal.currentCalibration() || shippedOf(Cal.currentTable()))) ||
     (!prev && from && activeSet().id === from.id)
       ? Cal.currentTable()
       : null;
@@ -1062,7 +1162,7 @@ async function saveSetInner(
     // the library (and found again by identity), then the stored table is dropped and re-baked from
     // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
     if (prev) await adoptStoredCalibration(prev);
-    await Cal.dropCalibration(SET_CAL_PREFIX + next.id);
+    await Cal.dropCalibration(calKey(next));
     const ref = prev ?? from;
     const changed = ref ? changedSlots(ref, next) : null;
     const dirty = dirtySlots.get(next.id) ?? new Set<number>();
@@ -1125,9 +1225,17 @@ function lacksCrossMixes(
   );
 }
 
-/** Whether the active set has what it needs: a calibration, a compatible stored estimate, or (built-in) the pre-baked one. */
+/** Whether the table in effect is a factory set's pre-baked one, so nothing is computed for it. */
+const onShippedTable = (): boolean =>
+  usesShippedTable() &&
+  (Cal.currentCalibration() === null
+    ? shippedOf(Cal.currentTable()) !== undefined
+    : false);
+
+/** Whether the active set has what it needs: a calibration, a compatible stored estimate, or a pre-baked one. */
 function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
-  if (s.builtin) return tableHoldsFits() || !rebuildable();
+  if (isOldSet(s) || onShippedTable())
+    return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
   // the user's own calibration, unless an older table than their latest fit came back and can be baked again
@@ -1184,7 +1292,7 @@ export function subscribeEstimate(fn: () => void): () => void {
   return () => offs.forEach((o) => o());
 }
 
-/** Copy a set (built-in or preset) as a new editable custom set and select it. */
+/** Copy a set or preset as a new set and select it. */
 async function copySetInner(
   src: FilamentSet,
   name?: string,
@@ -1201,11 +1309,17 @@ async function copySetInner(
 }
 
 async function deleteSetInner(id: string): Promise<void> {
-  if (id === DEFAULT_SET_ID) return;
+  if (!state.sets.some((s) => s.id === id)) return;
+  const rest = state.sets.filter((s) => s.id !== id);
+  // a new one, not the deleted one back: it has no calibration or stored table
+  const sets = rest.length ? rest : [genericSet(newId('set'))];
   state = {
     ...state,
-    sets: state.sets.filter((s) => s.id !== id),
-    setId: state.setId === id ? DEFAULT_SET_ID : state.setId,
+    sets,
+    setId:
+      state.setId !== id
+        ? state.setId
+        : (sets.find((s) => s.id === DEFAULT_SET_ID) ?? sets[0]).id,
   };
   persist();
   // the fits stay: they belong to their filaments, which another set may hold now or later. The set's own
@@ -1238,8 +1352,8 @@ async function deletePrinterInner(id: string): Promise<void> {
 
 /**
  * Bake the active custom set's recipe table from default optics (hex + TD) in the worker pool and make
- * it the set's table. Returns the build summary. The built-in set ships its generic table pre-baked
- * (assets/generic_table.json); edit a copy to bake another.
+ * it the set's table. Returns the build summary. A factory set as it came has its table pre-baked
+ * (assets/generic_table.json, public/legacy/table.json).
  */
 export async function rebuildActiveTable(
   opts: BuildTableOptions = {},
@@ -1247,11 +1361,9 @@ export async function rebuildActiveTable(
   // let pending activations settle, so the context captured below is the one the user sees
   await queue.catch(() => undefined);
   const s = activeSet();
-  // the built-in set's table is fixed, except to bring back a calibration whose table was not saved
-  if (s.builtin && (tableHoldsFits() || !rebuildable()))
-    throw new Error(
-      'The built-in set ships a pre-baked generic table; edit a copy to bake another',
-    );
+  // a pre-baked table is what baking would give, except to bring back a calibration whose table was not saved
+  if ((isOldSet(s) || onShippedTable()) && (tableHoldsFits() || !rebuildable()))
+    throw new Error('This set has its pre-baked table already');
   const p = activePrinter();
   const ac = new AbortController();
   const ticket = openTicket(ac);
@@ -1612,7 +1724,7 @@ export function setsSharingCalibration(): string[] {
       (s) =>
         s.id !== activeSet().id && calibratedKeys(s).some((k) => keys.has(k)),
     )
-    .map((s) => (s.builtin ? 'Starter set' : s.name));
+    .map((s) => s.name);
 }
 
 /** A fit made after the table in effect: it came from another set and the table does not have it. */
@@ -1626,8 +1738,8 @@ export const newerFitElsewhere = (): boolean =>
   tableHoldsFits() && calibrationStatus().some(newerThanTable);
 
 /**
- * `calibrationStatus` for display: of the active set, only what the table in effect holds. The starter set without
- * a stored table uses the shipped estimate, whatever is stored (other sets compose their table from the fits).
+ * `calibrationStatus` for display: of the active set, only what the table in effect holds. On a pre-baked table that
+ * is no fit at all, whatever is stored.
  */
 export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
   const status = calibrationStatus(set);
@@ -1638,8 +1750,7 @@ export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
     family,
     calibrated: false,
   });
-  if (!tableHoldsFits() || (set.builtin && !Cal.currentCalibration()))
-    return status.map(none);
+  if (!tableHoldsFits() || onShippedTable()) return status.map(none);
   const lib = loadLibrary();
   return status.map((s, i) => {
     if (!newerThanTable(s)) return s;
@@ -1993,12 +2104,12 @@ export async function resetActiveCalibration(): Promise<string[]> {
 /** Record a set's stored (fitted, complete) calibration as that set's own fits; never overwrites an entry. */
 async function adoptStoredCalibration(
   set: FilamentSet,
-  key = set.builtin ? Cal.STORAGE_KEY : SET_CAL_PREFIX + set.id,
+  key = calKey(set),
   source: 'migrated' = 'migrated',
 ): Promise<void> {
   const c = await Cal.loadStored(key);
-  // the built-in set's slot is the old shared key: a calibration made for other filaments is not its fit
-  if (c && set.builtin && !identityMatches(c, set)) return;
+  // the old spools' slot was the shared one: a calibration made for other filaments is not their fit
+  if (c && set.id === LEGACY_SET_ID && !identityMatches(c, set)) return;
   // a v2 slot carries only a legacy view of its model: never record that as v1 optics
   if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
   if (c.model.filaments.length !== set.filaments.length) return;
@@ -2031,15 +2142,14 @@ async function adoptStoredCalibration(
  */
 export async function migrateLegacyCalibrations(): Promise<void> {
   const inputs: PerSet.MigrationSet[] = [];
-  for (const set of [BUILTIN_SET, ...state.sets])
+  for (const set of state.sets)
     inputs.push({ set, stored: await Cal.loadStored(calKey(set)) });
   // read after the waits: another tab may have saved fits meanwhile
   const lib = loadLibrary();
   if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
     if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
   }
-  for (const set of [BUILTIN_SET, ...state.sets])
-    await adoptStoredCalibration(set);
+  for (const set of state.sets) await adoptStoredCalibration(set);
 }
 
 /**
@@ -2103,9 +2213,9 @@ export async function importCalibration(
   const m = matchCalibration(c);
   if (!m.ok) throw new Error(m.reason);
   const set = activeSet();
-  if (set.builtin && !m.full)
+  if (isOldSet(set) && !m.full)
     throw new Error(
-      'The built-in set has a fixed table: make a copy of the set with these filaments, then import the file there',
+      'This set keeps its pre-baked table: make a copy of it, then load the file there',
     );
   const ticket = captureTicket();
   const keys = identityKeys(c.meta.identity)!;
@@ -2199,9 +2309,9 @@ export async function attachQuarantinedFits(): Promise<{
   const attached = PerSet.attachQuarantine(lib, set, setIdentity(set), report);
   if (!attached) return { attached, kept: report.kept };
   saveLibrary(lib);
-  if (!set.builtin) {
-    // the stored table was made with the old fits: keep what it measured for filaments without a record
-    // (never overwriting), drop it, and let the table be composed from the fits again
+  if (!isOldSet(set)) {
+    // the stored table was made with the old fits: keep what it measured for filaments without a record (never
+    // overwriting), drop it, and let the table be composed from the fits again
     await adoptStoredCalibration(set);
     await Cal.dropCalibration(calKey(set));
     seedTables.delete(set.id);
@@ -2218,17 +2328,16 @@ export function discardQuarantinedFits(): void {
 }
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */
 export const isQuickTable = (): boolean =>
-  !activeSet().builtin && Cal.currentCalibration() === null;
+  Cal.currentCalibration() === null && !onShippedTable();
 
-/** Test hook: back to the built-in setup without touching storage. */
-export async function resetSetupForTests(): Promise<void> {
+/** Test hook: back to a fresh setup without touching storage. */
+export async function resetSetupForTests(opts: {
+  old?: boolean;
+} = {}): Promise<void> {
   estimates.reset();
-  state = known = {
-    printers: [],
-    sets: [],
-    printerId: P3C_PROFILE.id,
-    setId: DEFAULT_SET_ID,
-  };
+  state = known = opts.old
+    ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }
+    : emptySetup();
   await applyActive();
 }
 export { tableMeta };

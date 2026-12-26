@@ -5,11 +5,11 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { it } from 'vitest';
-import { BUILTIN_SET, modelFromSet } from '../src/lib/filaments';
+import { GENERIC_SET, modelFromSet } from '../src/lib/filaments';
 import type { SlopeColumnAsset } from '../src/lib/flatTopPreview';
 import { ESTIMATE_SEED } from '../src/lib/genericOptics';
 import { BAKE_TARGET_DE00 } from '../src/lib/lightmodel/photonBudget';
-import { defaultTable } from '../src/lib/optimizer';
+import table from '../src/assets/generic_table.json';
 import { slopePair } from '../src/lib/slopePair';
 import { flatTopModel } from '../src/lib/topColumnBake';
 
@@ -24,7 +24,7 @@ const r5 = (v: readonly number[]) => v.map((x) => Math.round(x * 1e5) / 1e5);
 it(
   'slope columns',
   () => {
-    const n = defaultTable.recipes.length;
+    const n = table.recipes.length;
     if (process.env.MERGE) {
       const rows = (
         readdirSync(process.env.MERGE, { recursive: true }) as string[]
@@ -34,17 +34,16 @@ it(
           const s = JSON.parse(
             readFileSync(join(process.env.MERGE!, f), 'utf8'),
           ) as Shard;
-          if (s.table !== defaultTable.version)
-            throw new Error('another table: ' + f);
+          if (s.table !== table.version) throw new Error('another table: ' + f);
           return s.rows;
         })
         .sort((a, b) => a.i - b.i);
       if (rows.length !== n || rows.some((r, i) => r.i !== i))
         throw new Error(`incomplete: ${rows.length} of ${n}`);
       const asset: SlopeColumnAsset = {
-        table: defaultTable.version,
+        table: table.version,
         model:
-          'flatTopModel of the estimate model of the built-in set; staircase of lib/flatTopColour at 30 and 60 degrees, photons planned to MC_TARGET_DE00, seed 7',
+          'flatTopModel of the estimate model of the unbranded set; staircase of lib/flatTopColour at 30 and 60 degrees, photons planned to MC_TARGET_DE00, seed 7',
         top: rows.map((r) => r.top as [number[], number[]]),
         under: rows.map((r) => r.under as [number[], number[]]),
       };
@@ -53,15 +52,15 @@ it(
     }
     const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
     const model = flatTopModel(
-      modelFromSet(BUILTIN_SET, {
+      modelFromSet(GENERIC_SET, {
         kernel: 'engine',
         mcTarget: BAKE_TARGET_DE00,
         seed: ESTIMATE_SEED,
       }),
     );
-    const out: Shard = { table: defaultTable.version, rows: [] };
+    const out: Shard = { table: table.version, rows: [] };
     for (let i = k; i < n; i += of) {
-      const t = defaultTable.recipes[i];
+      const t = table.recipes[i];
       const recipe = { slots: t.c, ratios: t.r };
       out.rows.push({
         i,

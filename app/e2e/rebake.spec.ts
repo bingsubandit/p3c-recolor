@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { openSetup } from './helpers';
+import { openSetup, oldSpools } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -11,6 +11,8 @@ const CUBE = join(
   'files',
   'painted_cube.3mf',
 );
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 test('swapping a filament keeps unaffected predictions, shows progress, re-solves when done', async ({ page }) => {
   test.setTimeout(420_000);

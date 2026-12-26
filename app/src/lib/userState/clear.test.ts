@@ -267,7 +267,8 @@ describe('clearing the setup', () => {
 describe('what the dialog lists', () => {
   it('counts what goes', async () => {
     const v = Clear.inventory(await Clear.snapshot());
-    expect(v).toMatchObject({ sets: 2, addedPrinters: 1, kept: true });
+    // the two added sets and the old built-in one, which was used and goes too
+    expect(v).toMatchObject({ sets: 3, addedPrinters: 1, kept: true });
   });
 });
 

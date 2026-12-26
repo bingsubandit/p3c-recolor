@@ -5,5 +5,9 @@ import { defineConfig } from 'vitest/config';
 // `?worker&inline` that need the vite transform. Options by environment: MODE=quick|full, OUT, COMMIT.
 export default defineConfig({
   plugins: [react()],
-  test: { include: ['benchmark/**/*.bench.ts'], testTimeout: 1_800_000 },
+  test: {
+    include: ['benchmark/**/*.bench.ts'],
+    testTimeout: 1_800_000,
+    setupFiles: ['tests/helpers/oldTable.ts'],
+  },
 });

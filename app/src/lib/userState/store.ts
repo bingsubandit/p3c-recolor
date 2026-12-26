@@ -48,6 +48,9 @@ export async function readLegacyTexts(): Promise<LegacyTexts> {
     if (t) texts[k] = t;
   };
   LEGACY_KEYS.forEach(take);
+  // only for telling whether this browser used the old built-in set (defaultSets.ts)
+  take(KEYS.session);
+  take(KEYS.defaults);
   const slots = new Set([KEYS.calibration, ...setSlotKeys()]);
   // a set's slot may exist only in IndexedDB: the sets named by the setup and the library say which to look for
   const setup = lsReadJSON(KEYS.setup) as { sets?: { id?: unknown }[] } | null;

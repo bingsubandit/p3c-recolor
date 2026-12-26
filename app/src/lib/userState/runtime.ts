@@ -91,8 +91,8 @@ export function followOtherTabs(): () => void {
  * that no longer writes them) gets its setup back from it. Returns whether it did.
  */
 export async function hydrateFromStoredUserState(): Promise<boolean> {
-  const stored = loadUserState().state;
-  if (!stored) return false;
+  const saved = loadUserState().state;
+  if (!saved) return false;
   const texts = await readLegacyTexts();
   const legacy = Object.keys(texts).filter(
     (k) =>
@@ -102,11 +102,13 @@ export async function hydrateFromStoredUserState(): Promise<boolean> {
       k.startsWith(KEYS.calibrationSetPrefix),
   );
   if (legacy.length) return false;
+  const plan = await planImport(saved);
+  const stored = plan.state;
   const something =
     stored.printers.some((p) => p.id !== P3C_ID) ||
     stored.loadouts.some((l) => l.id !== DEFAULT_SET_ID) ||
     stored.calibrations.length > 0;
   if (!something) return false;
-  await applyImport(await planImport(stored), false);
+  await applyImport(plan, false);
   return true;
 }

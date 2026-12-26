@@ -1,6 +1,8 @@
 // A calibration stored under the legacy key (the built-in set's slot) is applied only when it was made for the
 // built-in set's filaments. Otherwise it stays stored, is not applied, and the dialog offers "use it anyway",
 // after which the status count and the predictions read the same calibration.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   builtinModel,
@@ -34,7 +36,7 @@ const calibratedCount = () =>
 
 afterEach(async () => {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('legacy-key calibration of the built-in set', () => {

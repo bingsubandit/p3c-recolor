@@ -1,5 +1,7 @@
 // Plan step 3A.2: sets other than CMYKW. Colours of the SUNLU, eSUN and Matte Skin filaments are synthetic
 // (stand-ins, not spool data); black, white and cyan are the built-in set's published values.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +100,7 @@ const plain = (r: Recipe) => r.slots.every((s) => !REFERENCES.includes(s));
 
 afterEach(async () => {
   storage.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe.each(Object.entries(SETS))(
@@ -191,13 +193,13 @@ describe('for calibration only', () => {
     expect(Sets.activeSet().filaments[4]).not.toHaveProperty('calibrationOnly');
 
     storage.clear();
-    await Sets.resetSetupForTests();
+    await Sets.resetSetupForTests({ old: true });
     await Sets.importSetup(setup);
     await Sets.selectSet('toggle');
     expect(usedSlots().sort()).toEqual([1, 2, 3, 4]);
 
     storage.clear();
-    await Sets.resetSetupForTests();
+    await Sets.resetSetupForTests({ old: true });
     await applyImport(await planImport(readUserStateFile(userState)), false);
     await Sets.selectSet('toggle');
     expect(Sets.activeSet().filaments[4].calibrationOnly).toBe(true);

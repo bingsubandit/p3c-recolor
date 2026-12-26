@@ -11,13 +11,7 @@ import { shortDate } from '../lib/userState/fileStatus';
 import { FileRow } from './FileRow';
 import { ForgetDialog } from './ForgetDialog';
 import { PrinterCard } from './PrinterCard';
-import {
-  SetForm,
-  SetList,
-  setMenuItems,
-  setName,
-  type SetEdit,
-} from './SetList';
+import { SetForm, SetList, setMenuItems, type SetEdit } from './SetList';
 import { SpoolTiles } from './SpoolTiles';
 import {
   Button,
@@ -158,7 +152,7 @@ export function SetupPanel({
         <div className="ppbody">
           <header>
             <div className="title">
-              <h2 data-testid="set-name">{setName(set)}</h2>
+              <h2 data-testid="set-name">{set.name}</h2>
               <Button
                 variant="quiet"
                 size="sm"

@@ -26,7 +26,6 @@ import {
   DEFAULT_LAYER_HEIGHT_MM,
   minFractionAt,
   predictedLin,
-  resetTable,
   setLabDeltaHook,
   setPrintProcess,
   setRoofWeight,
@@ -54,17 +53,18 @@ import {
   type Purpose,
   type StrataContext,
 } from './score';
+import { legacyTable } from './legacyTable';
 import { canonicalJson, type MaskTable, type TargetTable } from './targets';
 
 export { LOWER_BOUND_PHOTONS, REFERENCE_PHOTONS, REFERENCE_WORKERS };
 
 /**
- * Put the optimizer's module-global state back to the app's defaults: the built-in table (and its roles), 0.2 mm
+ * Put the optimizer's module-global state back to the app's defaults: the old built-in table (and its roles), 0.2 mm
  * layers with sub-layer mixing, no correction hook, roof weight 0, the app's match level. Risk R3: without it one arm's table, process or
  * corrections would change the next arm's predictions.
  */
 export function resetOptimizerState(): void {
-  resetTable();
+  setTable(legacyTable);
   setPrintProcess(DEFAULT_LAYER_HEIGHT_MM, true);
   setLabDeltaHook(null);
   setRoofWeight(0);

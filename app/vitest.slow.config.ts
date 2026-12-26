@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     testTimeout: 300_000,
-    setupFiles: ['tests/noGitEnv.ts'],
+    setupFiles: ['tests/noGitEnv.ts', 'tests/legacyFiles.ts'],
     include: ['src/**/*.slow.test.{ts,tsx}', 'tests/**/*.slow.test.{ts,tsx}'],
   },
 });

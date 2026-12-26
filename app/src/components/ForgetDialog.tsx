@@ -40,9 +40,8 @@ export function ForgetDialog({
       }
     >
       <p>
-        The spools of{' '}
-        {Sets.activeSet().builtin ? 'the starter set' : Sets.activeSet().name}{' '}
-        go back to estimates. It cannot be undone here; a saved file keeps it.
+        The spools of {Sets.activeSet().name} go back to estimates. It cannot be
+        undone here; a saved file keeps it.
       </p>
       {shared.length > 0 && (
         <p data-testid="forget-shared">Also used in {joinNames(shared)}.</p>

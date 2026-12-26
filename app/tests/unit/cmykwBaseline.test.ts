@@ -1,5 +1,7 @@
 // Stage 3A: CMYKW results of roof, print plan, export and optimizer must stay byte-equal to the outputs captured
 // before the role fixes (tests/fixtures/cmykw/baseline.json). Regenerate only on purpose: UPDATE_CMYKW_BASELINE=1.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../helpers/oldTable';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

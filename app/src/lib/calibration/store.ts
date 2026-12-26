@@ -221,7 +221,7 @@ export const subscribeContext = (fn: () => void): (() => void) => {
   return () => contextListeners.delete(fn);
 };
 
-/** Storage slot of the active filament set's calibration (the built-in CMYKW set keeps the original key). */
+/** Storage slot of the active filament set's calibration (the set the app shipped with before keeps the original key). */
 let activeKey = STORAGE_KEY;
 export const getActiveKey = (): string => activeKey;
 

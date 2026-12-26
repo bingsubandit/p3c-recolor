@@ -206,7 +206,9 @@ test('a filament set that cannot draw the palette: the change and its new colour
   await page.keyboard.press('Escape');
   await undoUntil(page, stepBefore!);
   await page.waitForFunction(() =>
-    /"setId":"cmykw"/.test(localStorage.getItem('p3c-recolor.setup.v1') ?? ''),
+    /"setId":"cmykw-generic"/.test(
+      localStorage.getItem('p3c-recolor.setup.v1') ?? '',
+    ),
   );
   await page.reload();
   await openSetup(page);

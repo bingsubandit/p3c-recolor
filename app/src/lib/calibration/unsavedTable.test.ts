@@ -1,5 +1,7 @@
 // A calibration table the browser refused: IndexedDB takes it when localStorage is full, and when neither does, the
 // status follows the table in use and the built-in set's table is baked again from the stored fits, the same table.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -24,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   storage.setItem = setItem;
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
   await Cal.dropCalibration(KEYS.calibration);
   removeFakeIdb();
 });
@@ -79,7 +81,7 @@ const calibrate = async (
   });
 };
 const reload = async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
   await Sets.restoreSetup();
 };
 const shown = () => Sets.shownStatus().filter((s) => s.calibrated).length;
@@ -202,6 +204,6 @@ describe('a calibration table that cannot be stored', () => {
     await Sets.recordFit(fitted(1.1), [0, 1]);
     expect(Sets.tableHoldsFits()).toBe(false);
     expect(Sets.getEstimateState()).toBe('finished');
-    await expect(Sets.rebuildActiveTable()).rejects.toThrow(/built-in/);
+    await expect(Sets.rebuildActiveTable()).rejects.toThrow(/pre-baked/);
   });
 });

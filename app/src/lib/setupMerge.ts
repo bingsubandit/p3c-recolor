@@ -55,8 +55,10 @@ export function applySetup(
   // the active item may have been deleted meanwhile
   if (printerId !== P3C_ID && !printers.some((p) => p.id === printerId))
     printerId = P3C_ID;
-  if (setId !== DEFAULT_SET_ID && !sets.some((s) => s.id === setId))
-    setId = DEFAULT_SET_ID;
+  if (!sets.some((s) => s.id === setId))
+    setId = sets.some((s) => s.id === DEFAULT_SET_ID)
+      ? DEFAULT_SET_ID
+      : (sets[0]?.id ?? DEFAULT_SET_ID);
   return printers === base.printers &&
     sets === base.sets &&
     printerId === base.printerId &&

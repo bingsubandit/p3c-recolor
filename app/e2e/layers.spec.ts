@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
-import { openSummary } from './helpers';
+import { openSummary, oldSpools } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -167,6 +167,7 @@ test('layers: a see-through part with an added colour is exported solid in the m
 });
 
 test('export checklist opens before export, lists slots and settings, and the download is a valid 3MF', async ({ page }) => {
+  await oldSpools(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await upload(page, 'painted_cube.3mf');

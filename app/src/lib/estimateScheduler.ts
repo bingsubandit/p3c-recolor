@@ -5,7 +5,7 @@
 // Every set starts from the generic, TD-aware estimate (hex + TD through modelFromSet with the generic shared
 // terms of genericOptics.ts), made automatically; no calibration print is ever needed. Until the estimate
 // has finished the table shows the instant linear mix (quickTable) and the preview is labelled provisional
-// (trust.ts). The built-in CMYKW set ships the same estimate pre-baked (assets/generic_table.json). The
+// (trust.ts). The default CMYKW set ships the same estimate pre-baked (assets/generic_table.json). The
 // estimate is stored with the key of the inputs it was computed from (meta.estimateKey) and reused after a
 // reload while that key is unchanged; otherwise it restarts. Every write goes through the request tickets
 // (rebuildActiveTable: openTicket, ticketValid, applyCalibration's context guard).
