@@ -187,9 +187,6 @@
   display: flex;
   gap: var(--s-2);
 }
-.ui-dialog-foot .footstart {
-  margin-right: auto;
-}
 .versions {
   display: grid;
   grid-template-columns: 1fr 1fr;

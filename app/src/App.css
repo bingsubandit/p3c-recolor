@@ -48,7 +48,9 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
-    .ui-pick
+    .ui-pick,
+    .ui-drop,
+    .ui-thumbs *
   ) {
   font: inherit;
   font-size: 13px;
@@ -67,7 +69,9 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
-    .ui-pick
+    .ui-pick,
+    .ui-drop,
+    .ui-thumbs *
   ):hover {
   filter: brightness(1.1);
 }
@@ -221,7 +225,9 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
-    .ui-pick
+    .ui-pick,
+    .ui-drop,
+    .ui-thumbs *
   ):disabled {
   opacity: 0.45;
   cursor: default;
@@ -492,7 +498,9 @@ button:not(
     .popitems *,
     .ui-dd *,
     .ui-toggle *,
-    .ui-pick
+    .ui-pick,
+    .ui-drop,
+    .ui-thumbs *
   ):disabled {
   opacity: 0.5;
   cursor: default;

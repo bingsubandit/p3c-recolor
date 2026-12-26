@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PHOTO_PROTOCOL, CARD_BACKING } from './photoText';
-import { PHOTO_WIDE } from '../../components/CalibrationSteps';
+import { PHOTO_LABELS } from '../../components/CalibrationSteps';
 import { planCard, cardLegendMarkdown } from './card';
 
 describe('photo protocol text', () => {
@@ -11,9 +11,7 @@ describe('photo protocol text', () => {
     expect(PHOTO_PROTOCOL).not.toMatch(/optional/i);
   });
   it('asks for a dark backing where the upright card is photographed, not for every print', () => {
-    expect(PHOTO_WIDE.find((t) => t.id === 'flat')!.text).toContain(
-      CARD_BACKING,
-    );
+    expect(PHOTO_LABELS.dark).toBe('Dark cloth behind');
     expect(cardLegendMarkdown(planCard())).toContain(CARD_BACKING);
     expect(PHOTO_PROTOCOL).not.toContain(CARD_BACKING);
   });

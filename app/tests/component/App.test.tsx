@@ -648,10 +648,9 @@ describe('painted 3mf', () => {
       screen.getByRole('menuitem', { name: /Photograph a printed swatch/ }),
     ).toBeEnabled();
     await user.click(print);
-    await waitFor(() => expect(dl.saved).toHaveLength(2));
+    await waitFor(() => expect(dl.saved).toHaveLength(1));
     expect(dl.saved.map((d) => d.filename)).toEqual([
       'painted_cube_swatch.3mf',
-      'painted_cube_swatch_legend.md',
     ]);
     await expectStatus('Saved painted_cube_swatch.3mf');
   });

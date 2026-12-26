@@ -1331,3 +1331,109 @@ button.linkbtn:not(.ui-btn):disabled {
 .ui-scale-track.bad i {
   background: var(--meter-bad);
 }
+
+/* a footer control that stays at the left: Back of a step-by-step dialog */
+.ui-dialog-foot .footstart {
+  margin-right: auto;
+}
+
+/* ---- drop area ---- */
+.ui-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 9rem;
+  padding: var(--s-4);
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.ui-drop:hover,
+.ui-drop.over {
+  border-style: solid;
+}
+.ui-drop:focus-visible {
+  box-shadow: var(--ring);
+}
+.ui-drop > span {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+/* ---- thumbnails ---- */
+.ui-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.ui-thumbs ul {
+  display: contents;
+  list-style: none;
+}
+.ui-thumbs li {
+  display: flex;
+}
+.ui-thumbs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.ui-thumbs button[aria-current="true"] {
+  border-color: var(--accent);
+}
+.ui-thumbs button:focus-visible {
+  box-shadow: var(--ring);
+}
+.ui-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.ui-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ui-thumb img + svg {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ok);
+}
+.ui-thumb-add .ui-thumb {
+  border: 1px dashed var(--border-strong, var(--border));
+}
+
+/* for screen readers only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

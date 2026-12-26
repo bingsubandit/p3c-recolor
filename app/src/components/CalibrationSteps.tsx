@@ -1,64 +1,24 @@
 // Presentational pieces of the calibration dialog: the photo tips' text, the agreement bar and the check rows.
 // No state; the dialog (CalibrationDialog.tsx) owns the flow.
-import {
-  PHOTO_COUNT,
-  CARD_BACKING,
-  FRONT_NOTE,
-} from '../lib/calibration/photoText';
 import { DIFFERENT_DE, matchLevel } from '../lib/matchLevel';
 import { ScaleBar } from '../ui';
 import { Icon, type IconName } from './Icon';
 
 export const CAL_STEPS = ['Print', 'Photo', 'Result'] as const;
 
-interface Tip {
-  id: string;
-  title: string;
-  text: string;
-}
+/** The words under the pictures of how to take the photo (lib/calibration/photoText.ts has the full protocol). */
+export const PHOTO_LABELS = {
+  front: 'The side with the small tab is the front',
+  dark: 'Dark cloth behind',
+  light: 'Light in front, soft, no reflections',
+  glare: 'Hold on white, then darken until no glare',
+  paper: 'White paper beside',
+  filters: 'Live Photo, HDR, filters off',
+} as const;
 
-/** The tips of the photo protocol (lib/calibration/photoText.ts has the full text). */
-export const PHOTO_TIPS: readonly Tip[] = [
-  {
-    id: 'filters',
-    title: 'Filters off',
-    text: 'Live Photo, HDR and beauty modes off.',
-  },
-  {
-    id: 'light',
-    title: 'Soft, even light',
-    text: 'A window or a lamp bounced off a white wall. No lamp at the mirror angle.',
-  },
-  {
-    id: 'paper',
-    title: 'White paper in the frame',
-    text: 'Lay a sheet beside the card. It anchors white.',
-  },
-  {
-    id: 'raw',
-    title: 'RAW if available',
-    text: 'ProRAW or DNG keeps dark colours true.',
-  },
-];
-
-/** How the card is held, and how many photos. */
-export const PHOTO_WIDE: readonly Tip[] = [
-  {
-    id: 'exposure',
-    title: 'White not glaring',
-    text: 'Press and hold a white strip, then slide the brightness down.',
-  },
-  {
-    id: 'flat',
-    title: 'Card upright and flat, straight on',
-    text: `Front side, camera level, the card filling most of the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
-  },
-  {
-    id: 'many',
-    title: 'One photo or more',
-    text: PHOTO_COUNT,
-  },
-];
+/** The line of the drop area: what no picture shows. */
+export const PHOTO_HINT =
+  'Straight on, card fills the frame. 2+ photos, RAW if you can.';
 
 /**
  * The error on the card's patches before and after the fit, to scale (median dE00, shorter is closer), with the level
@@ -92,11 +52,7 @@ export function FitChange({
           />
         );
       })}
-      <p>
-        Colour error, shorter is closer. Right of the line (
-        {DIFFERENT_DE.toFixed(1)}) a colour counts as different.
-      </p>
-      <p>Measured on the card’s own patches; new mixes can be further off.</p>
+      <p>Colour error on the card: past the line looks different.</p>
     </div>
   );
 }

@@ -44,7 +44,16 @@ import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
-import { Button, Checkbox, Disclosure, FilePicker, Icon, Message } from '../ui';
+import { PHOTO_HINT } from './CalibrationSteps';
+import {
+  Button,
+  Checkbox,
+  Disclosure,
+  DropZone,
+  FilePicker,
+  Icon,
+  Message,
+} from '../ui';
 
 /** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
 const TOUCH_TARGET_PX = 44;
@@ -56,6 +65,7 @@ const READ_AGAINST: Record<NormMethod, string> = {
   white: 'the white strips only',
   black: 'the black strips only',
 };
+const PHOTO_TYPES = 'image/*,.dng,image/x-adobe-dng';
 const ONE_COLUMN_NOTE =
   'This card has one column, which the app cannot find reliably.';
 
@@ -191,12 +201,9 @@ export interface CardMarkerProps {
   /** the thumbnail, phase and cell count, for the photo list of the dialog */
   onInfo?: (info: MarkerInfo) => void;
   canvasLabel?: string;
-  /** the photo is the next thing to do: its button is the main one */
-  primary?: boolean;
 }
 
 export function CardMarker({
-  primary,
   plan,
   bases,
   onMeasured,
@@ -630,24 +637,32 @@ export function CardMarker({
 
   return (
     <>
-      <div className="ca-row">
-        <Button
-          variant={primary ? 'main' : 'plain'}
-          icon={photo ? 'image' : 'upload'}
-          onClick={() => fileIn.current?.click()}
-        >
-          {photo ? 'Replace photo' : 'Choose photo'}
-        </Button>
-      </div>
-      <FilePicker
-        ref={fileIn}
-        accept="image/*,.dng,image/x-adobe-dng"
-        aria-label="Choose photo"
-        onChange={(e) => {
-          void onFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
+      {photo ? (
+        <>
+          <div className="ca-row">
+            <Button icon="image" onClick={() => fileIn.current?.click()}>
+              Replace photo
+            </Button>
+          </div>
+          <FilePicker
+            ref={fileIn}
+            accept={PHOTO_TYPES}
+            aria-label="Choose photo"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </>
+      ) : (
+        <DropZone
+          label="Choose photo"
+          hint={PHOTO_HINT}
+          icon="camera"
+          accept={PHOTO_TYPES}
+          onFile={(f) => void onFile(f)}
+        />
+      )}
       {photo && (
         <div className="canvas-wrap">
           <canvas
@@ -725,7 +740,7 @@ export function CardMarker({
           </>
         )}
       </div>
-      {photo ? (
+      {photo && (
         <>
           {loupeAt && (
             <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
@@ -827,8 +842,6 @@ export function CardMarker({
             </div>
           </Disclosure>
         </>
-      ) : (
-        !primary && <p className="note">No photo yet.</p>
       )}
     </>
   );
