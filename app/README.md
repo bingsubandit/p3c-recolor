@@ -10,7 +10,7 @@ Node 22 (20 or later works), Git LFS, Python 3. The repo has about 1 GB of LFS f
 git lfs install
 GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/bingsubandit/p3c-recolor.git
 cd p3c-recolor
-git config core.hooksPath .githooks   # pre-push: uploads LFS objects, runs `npm run check` before a push to main
+git config core.hooksPath .githooks   # pre-push: uploads LFS objects, runs `npm run check` before a push to main unless CI already passed for that commit
 git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"   # about 1 MB: all the app, its tests and the build read
 cd app && npm ci
 ```
