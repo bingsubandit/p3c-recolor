@@ -1,0 +1,137 @@
+/* The objects of a plate of several: the list above the palette (tabs on a phone), the pictures in the rows. */
+.objhead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: none;
+  padding: var(--s-3) var(--s-4) var(--s-1);
+}
+.objhead h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.objhead .count {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.objhead .grow {
+  flex: 1;
+}
+.objbox {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 34%;
+  border-bottom: 1px solid var(--border);
+}
+.objects {
+  margin: 0;
+  padding: 0 var(--s-3) var(--s-2);
+  overflow-y: auto;
+  list-style: none;
+}
+.objects li {
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+}
+.objects li.on {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.objrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--h-lg);
+  padding: 0 var(--s-2);
+  cursor: pointer;
+}
+.objname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.objpic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.objpic.small {
+  width: 20px;
+  height: 20px;
+}
+.rowusers {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+}
+.rowmore {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+/* the name stays whole: the pictures give way */
+.multi .rowname .name {
+  flex: none;
+}
+.palfilter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  margin-top: var(--s-2);
+}
+.palfilter .objname {
+  flex: 0 1 auto;
+}
+.objtabs {
+  display: none;
+}
+@media (max-width: 719px) {
+  .objtabs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+  }
+  .objtabs .ui-toggle {
+    flex: 1;
+  }
+  .objtabs .ui-toggle button {
+    flex: 1;
+    min-width: 0;
+  }
+  /* the tab says Palette and the count */
+  aside.left.multi .palrow h2,
+  aside.left.multi .palrow .palcount {
+    display: none;
+  }
+  .objbox {
+    max-height: none;
+    border-bottom: 0;
+  }
+  .objbox .objhead {
+    display: none;
+  }
+  .objects {
+    overflow: visible;
+  }
+  aside.left.multi .sheethandle:not(.tabhandle) {
+    display: none;
+  }
+  aside.left.multi[data-tab="objects"] .palhead,
+  aside.left.multi[data-tab="objects"] .leftscroll,
+  aside.left.multi[data-tab="palette"] .objbox {
+    display: none;
+  }
+  main.workspace[data-sheet="folded"] .objbox {
+    display: none;
+  }
+}

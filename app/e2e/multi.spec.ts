@@ -1,0 +1,197 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  exportOk,
+  loadCube,
+  openRotate,
+  pickMenu,
+  turnByKeys,
+} from './helpers';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const example = (name: string) => join(here, '..', 'public', 'examples', name);
+const CUBE = join(here, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
+
+const rows = (page: Page) => page.locator('.palette .row');
+const list = (page: Page) => page.getByRole('list', { name: 'Objects' });
+const objects = (page: Page) => list(page).getByRole('listitem');
+const addInput = (page: Page) => page.getByLabel('Add model', { exact: true });
+const entry = (page: Page, name: string) =>
+  objects(page).filter({ hasText: name }).first();
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
+
+const add = async (page: Page, ...files: string[]) => {
+  await addInput(page).setInputFiles(files);
+};
+
+/** Drop files on a drop zone, the zones opened by dragging over the page. */
+async function drop(page: Page, zone: 'add' | 'open', path: string) {
+  const data = readFileSync(path).toString('base64');
+  const name = path.split('/').pop()!;
+  const transfer = await page.evaluateHandle(
+    ({ data, name }) => {
+      const d = new DataTransfer();
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      d.items.add(new File([bytes], name));
+      return d;
+    },
+    { data, name },
+  );
+  await page.dispatchEvent('.stage', 'dragover', { dataTransfer: transfer });
+  const target = page.locator(`[data-target="${zone}"]`);
+  await expect(target).toBeVisible();
+  await target.dispatchEvent('dragover', { dataTransfer: transfer });
+  await target.dispatchEvent('drop', { dataTransfer: transfer });
+}
+
+const platesIn = async (path: string) => {
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const ms = await zip.file('Metadata/model_settings.config')!.async('string');
+  return (ms.match(/<plate>/g) ?? []).length;
+};
+
+test('one object shows no list; dropping on it offers Add to plate and Open', async ({ page }) => {
+  await loadCube(page);
+  await expect(list(page)).toHaveCount(0);
+  await drop(page, 'add', CUBE);
+  await expect(objects(page)).toHaveCount(2);
+  await expect(page.getByTestId('model-name')).toHaveText('painted_cube + 1');
+  // equal colours share a row, with a picture of each object
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).first().locator('.rowusers img')).toHaveCount(2);
+  await expect(rows(page).first().locator('.rowusers')).toHaveAccessibleName(
+    'painted_cube, painted_cube',
+  );
+  await drop(page, 'open', CUBE);
+  await expect(list(page)).toHaveCount(0);
+});
+
+test('add, select, unmerge, remove and undo', async ({ page }) => {
+  await loadCube(page);
+  await add(page, example('lighthouse.3mf'), CUBE);
+  await expect(objects(page)).toHaveCount(3);
+  const all = await rows(page).count();
+  // the added object is marked, the palette not filtered
+  await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(1);
+  await expect(
+    page.getByRole('button', { name: 'Show all colours' }),
+  ).toHaveCount(0);
+  await entry(page, 'painted_cube').click();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.locator('.palcount')).toHaveText(`3 of ${all}`);
+  await page.getByRole('button', { name: 'Show all colours' }).click();
+  await expect(rows(page)).toHaveCount(all);
+  // Unmerge separates the shared colour
+  await rows(page).first().locator('.rowhead').click();
+  await page.getByRole('button', { name: /^Unmerge/ }).click();
+  await expect(rows(page)).toHaveCount(all + 1);
+  await undo(page).click();
+  await expect(rows(page)).toHaveCount(all);
+  await entry(page, 'lighthouse').click();
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(objects(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Remove model/);
+  await undo(page).click();
+  await expect(objects(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(all);
+  await undo(page).click();
+  await expect(list(page)).toHaveCount(0);
+  await expect(page.getByTestId('model-name')).toHaveText('painted_cube');
+});
+
+test('rotate acts on the selected object; export passes the checker; a reload restores all', async ({ page }) => {
+  test.slow();
+  await loadCube(page);
+  await add(page, example('lighthouse.3mf'), example('beach-ball.glb'));
+  await expect(objects(page)).toHaveCount(3);
+  await entry(page, 'painted_cube').click();
+  await turnByKeys(page, 'X', 'ArrowUp');
+  await expect(undo(page)).toHaveAttribute('data-step', /^Rotate model/);
+  await undo(page).click();
+  await expect(undo(page)).toHaveAttribute('data-step', /^Add model/);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await page.getByRole('button', { name: 'Show all colours' }).click();
+  const before = await rows(page).count();
+  const { path } = await exportOk(page);
+  expect(await platesIn(path)).toBeGreaterThan(0);
+  await page.reload();
+  await expect(objects(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(before);
+  await pickMenu(page, 'File', 'Close model');
+  await expect(list(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /model/ })).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
+});
+
+test('objects that do not fit go to a second plate', async ({ page }) => {
+  await loadCube(page);
+  await add(page, ...Array<string>(6).fill(example('lighthouse.3mf')));
+  await expect(objects(page)).toHaveCount(7);
+  const viewer = page.locator('.viewer');
+  await expect(viewer).toHaveAttribute('data-plates', /^[2-9]$/);
+  const { path, out } = await exportOk(page);
+  expect(await platesIn(path)).toBe(
+    Number(await viewer.getAttribute('data-plates')),
+  );
+  expect(out).not.toContain('ERROR');
+});
+
+test('a file with several plates is refused', async ({ page }) => {
+  await loadCube(page);
+  await add(page, CUBE);
+  await expect(objects(page)).toHaveCount(2);
+  const zip = await JSZip.loadAsync(readFileSync(CUBE));
+  const ms = await zip.file('Metadata/model_settings.config')!.async('string');
+  const plate = '<plate><model_instance></model_instance></plate>';
+  zip.file(
+    'Metadata/model_settings.config',
+    ms.replace('</config>', `${plate}${plate}${plate}</config>`),
+  );
+  await addInput(page).setInputFiles({
+    name: 'vase.3mf',
+    mimeType: 'model/3mf',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  });
+  await expect(page.getByText('vase.3mf has 3 plates')).toBeVisible();
+  await expect(objects(page)).toHaveCount(2);
+});
+
+test('rotate: a click on another object selects it', async ({ page }) => {
+  await loadCube(page);
+  await add(page, CUBE);
+  await expect(objects(page)).toHaveCount(2);
+  const viewer = page.locator('.viewer');
+  await expect(viewer).toHaveAttribute('data-objects', /./);
+  await openRotate(page);
+  const at = async () => {
+    const box = (await viewer.boundingBox())!;
+    const [first] = JSON.parse(
+      (await viewer.getAttribute('data-objects'))!,
+    ) as [number, number, number][];
+    return [box.x + first[1], box.y + first[2]] as const;
+  };
+  const [x, y] = await at();
+  await page.mouse.click(x, y);
+  await expect(list(page).locator('li.on')).toHaveText('painted_cube');
+  await expect(list(page).locator('li').first()).toHaveClass('on');
+});
+
+test('phone: tabs, add from the menu, remove', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadCube(page);
+  await expect(page.getByRole('group', { name: 'Sheet' })).toHaveCount(0);
+  await add(page, CUBE);
+  const tabs = page.getByRole('group', { name: 'Sheet' });
+  await tabs.getByRole('button', { name: 'Objects 2' }).click();
+  await expect(objects(page)).toHaveCount(2);
+  await expect(rows(page).first()).toBeHidden();
+  await entry(page, 'painted_cube').click();
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(tabs).toHaveCount(0);
+  await expect(rows(page).first()).toBeVisible();
+});

@@ -14,6 +14,7 @@ import './styles/workspace.css';
 import './styles/frame.css';
 import './styles/setup.css';
 import './styles/export.css';
+import './styles/objects.css';
 import {
   PalettePanel,
   PaletteTools,
@@ -92,7 +93,25 @@ import {
   sceneColours,
   type PlacedObject,
 } from './lib/scene/scene';
-import { restoredObject, storedFits, storedProject } from './lib/scene/project';
+import {
+  coversModel,
+  restoredObject,
+  storedFits,
+  storedProject,
+} from './lib/scene/project';
+import {
+  joinObject,
+  plateHasEdits,
+  removeObject,
+  unshareSeeThrough,
+} from './lib/scene/join';
+import { layoutOf } from './lib/scene/layout';
+import { modelsIn, platesIn, readModel } from './lib/scene/read';
+import { ownHeights } from './lib/threemf/assemble';
+import type { RawModel } from './lib/threemf/load';
+import { ObjectPicture, ObjectsList } from './components/ObjectsList';
+import { useThumbnails } from './hooks/useThumbnails';
+import { Chip, DropTargets, Toggle } from './ui';
 import { useShallow } from './hooks/useShallow';
 import {
   createProjectHistory,
@@ -124,7 +143,6 @@ import {
   topRecipesReady,
 } from './lib/topRecipe';
 import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
-import { boxOf, placeObjects, plateSettings } from './lib/scene/position';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -149,7 +167,7 @@ import { cancelRefine, requestRefine } from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
-import { freshPalette, paletteHasEdits } from './lib/paletteFresh';
+import { freshPalette } from './lib/paletteFresh';
 import { deepEqual } from './lib/undo/equal';
 import {
   buildGroups,
@@ -251,22 +269,34 @@ function initPalette(
   };
 }
 
-/** The first object with its source replaced by a new conversion of it. */
-const withSource = (
-  objects: readonly PlacedObject[],
+/**
+ * The object `id` with its source replaced by a new conversion of it. Alone it takes the file's own numbers again; of
+ * several its colours leave the palette and join it anew (their mixes are left for `solve`).
+ */
+function withSource(
+  d: Pick<ProjectDoc, 'objects' | 'pal'>,
+  id: number,
   source: ModelRef,
   tex: TexParams | undefined,
-): PlacedObject[] =>
-  objects.map((o, i) =>
-    i === 0
-      ? {
-          ...o,
-          source,
-          tex,
-          colours: identityColours(source.loaded),
-        }
-      : o,
-  );
+): Pick<ProjectDoc, 'objects' | 'pal'> {
+  const at = d.objects.findIndex((o) => o.id === id);
+  if (at < 0) return d;
+  const next = {
+    ...d.objects[at],
+    source,
+    tex,
+    colours: identityColours(source.loaded),
+  };
+  if (d.objects.length === 1) return { objects: [next], pal: d.pal };
+  const r = removeObject(d.objects, d.pal, id);
+  return joinObject(r.objects, r.pal, next, at);
+}
+
+/** A model name without its extension. */
+const stem = (name: string) => name.replace(/\.\w+$/i, '');
+
+/** A file dragged over the page: the zones stay while its events keep coming. */
+const DRAG_QUIET_MS = 300;
 
 // what one object sees of the plate's values (lib/scene/scene.ts)
 const objectAssignments = cachedView(localAssignments);
@@ -323,15 +353,28 @@ export default function App({
     [params.matchMode],
   );
   const gesture = useGesture(history);
-  // the selected object: the only one until the plate has a list of them
-  const object = objects[0] ?? null;
+  // the object picked in the list or on the plate; `filter`: the palette lists its colours only
+  const [pick, setPick] = useState<{ id: number; filter: boolean } | null>(
+    null,
+  );
+  const several = objects.length > 1;
+  const picked = (several && objects.find((o) => o.id === pick?.id)) || null;
+  // what Rotate and the texture controls act on: with none picked, the last one added
+  const object = picked ?? objects[objects.length - 1] ?? null;
   const modelRef = object?.source ?? null;
-  const name = object?.name ?? 'model';
+  // the project's name: files are named after it
+  const name = objects[0]?.name ?? 'model';
+  const [sheetTab, setSheetTab] = useState<'palette' | 'objects'>('palette');
+  // objects being read for the plate
+  const [adding, setAdding] = useState(0);
+  const addQueue = useRef(Promise.resolve());
+  const addAbort = useRef(new AbortController());
   // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
   const rot = object?.rot ?? ROT_IDENT;
   // changes only when an object comes, goes or gets another source or colour map: not when one is turned
   const shapes = useShallow(objects.flatMap((o) => [o.source, o.colours]));
-  const source = modelRef?.source ?? null;
+  // the texture controls belong to the picked object of several
+  const source = several && !picked ? null : (modelRef?.source ?? null);
   const texInfo = modelRef?.texInfo ?? null;
   const [rotating, setRotating] = useState(false);
   // the project store follows the files of the plate's objects, whoever changed them (open, Clear, undo)
@@ -341,11 +384,13 @@ export default function App({
         {
           put: saveProjectFiles,
           delete: (record) =>
-            record === FILES_KEY ? clearProject() : deleteProjectFiles(record),
+            record === FILES_KEY && !history.state.objects.length
+              ? clearProject()
+              : deleteProjectFiles(record),
         },
         FILES_KEY,
       ),
-    [],
+    [history],
   );
   useEffect(() => {
     const sync = () =>
@@ -433,11 +478,14 @@ export default function App({
   const printProcess = processSettings(printer);
   const fset = Sets.activeSet();
   /** the process of one object: the printer's, with what the object's file sets */
-  const processFor = (m: LoadedModel) =>
-    processOf(
-      printProcess.settings,
-      (m.raw as { settings?: Record<string, string> } | undefined)?.settings,
-    );
+  // (several objects print at the printer's layer height: a file's own is dropped, lib/threemf/assemble.ts)
+  const processFor = (m: LoadedModel) => {
+    const own = (m.raw as { settings?: Record<string, string> } | undefined)
+      ?.settings;
+    if (!own || !several) return processOf(printProcess.settings, own);
+    const { layer_height: _dropped, ...rest } = own;
+    return processOf(printProcess.settings, rest);
+  };
   const objectSettings = (
     modelRef?.loaded.raw as { settings?: Record<string, string> } | undefined
   )?.settings;
@@ -463,6 +511,16 @@ export default function App({
     }),
   );
   const model = oriented[0]?.model ?? null;
+  // every object as it lies, known once its orientation is done; where the objects of several go
+  const lying = useShallow(oriented.map((o) => (o.result ? o.model : null)));
+  const layout = useMemo(
+    () => layoutOf(lying, templateOf(printer).settings),
+    [lying, printer],
+  );
+  const loadedModels = useShallow(
+    several ? objects.map((o) => o.source.loaded) : [],
+  );
+  const pictureOf = useThumbnails(loadedModels);
   const setupProblems = Sets.setupProblems();
   const calActive = useSyncExternalStore(
     Cal.subscribe,
@@ -615,6 +673,7 @@ export default function App({
     onKeyDown: () => void (texStep.current.held = true),
   };
   const fileInput = useRef<HTMLInputElement>(null);
+  const addInput = useRef<HTMLInputElement>(null);
 
   /**
    * Install a loaded model with a fresh project document (the stored one on a restore). A normal open is one
@@ -629,6 +688,7 @@ export default function App({
       const saved = restoreRef.current;
       restoreRef.current = null;
       setRotating(false);
+      setPick(null);
       const stored = saved?.objects[0];
       let doc: ProjectDoc;
       if (saved && stored && storedFits(saved, stored, ref)) {
@@ -657,7 +717,7 @@ export default function App({
           active: saved.active,
         };
       } else {
-        const objects = [placedObject(ref, n.replace(/\.\w+$/i, ''), { tex })];
+        const objects = [placedObject(ref, stem(n), { tex })];
         doc = {
           ...emptyDoc(DEFAULT_PARAMS, history.state.setup),
           objects,
@@ -707,7 +767,14 @@ export default function App({
 
   /** Run palette reduction + painting for a textured source and (re)optimize colors. */
   const runTextured = useCallback(
-    async (src: SourceMesh, p: TexParams, n?: string, files?: StoredFile[]) => {
+    async (
+      src: SourceMesh,
+      p: TexParams,
+      /** a file being opened; else the object of the plate converted again */
+      n?: string,
+      files?: StoredFile[],
+      id?: number,
+    ) => {
       const seq = ++texSeq.current;
       texStep.current.queued = false;
       texStep.current.running = true;
@@ -735,17 +802,28 @@ export default function App({
             tris: r.stats.sourceTris,
             warnings: src.warnings,
           },
-          files: files ?? history.state.objects[0]?.source.files ?? null,
+          files:
+            files ??
+            history.state.objects.find((o) => o.id === id)?.source.files ??
+            null,
         };
         if (n !== undefined) setLoaded(ref, n, { tex: p });
         else {
           madeTex.current = p;
           const next = (d: ProjectDoc): ProjectDoc => {
-            const objects = withSource(d.objects, ref, p);
+            const r = withSource(d, id!, ref, p);
             return {
               ...d,
-              objects,
-              pal: initPalette(objects, d.params, d.pal, seeFn),
+              objects: [...r.objects],
+              pal:
+                r.objects.length === 1
+                  ? initPalette(r.objects, d.params, d.pal, seeFn)
+                  : {
+                      ...r.pal,
+                      recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
+                        seeThroughSlot: seeFn,
+                      }).recipes,
+                    },
               selected: [],
             };
           };
@@ -787,6 +865,8 @@ export default function App({
       texStep.current.running = false;
       setProcessing(false);
       if (!restoring) restoreRef.current = null;
+      addAbort.current.abort();
+      addAbort.current = new AbortController();
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
         await openBytes(await threemf.arrayBuffer(), threemf.name, seq);
@@ -849,6 +929,15 @@ export default function App({
     [openFiles, fail],
   );
 
+  const addExample = async ({ file }: ExampleModel) => {
+    setProblem(null);
+    try {
+      addModels([await fetchExample(file)]);
+    } catch {
+      fail('The example is missing', 'Open your own model instead.', true);
+    }
+  };
+
   // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
   // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
   const lastTex = useRef<{ s: number; p: number } | null>(null);
@@ -870,12 +959,209 @@ export default function App({
     if (last.s === tex.sizeMm && last.p === tex.paletteSize) return;
     lastTex.current = { s: tex.sizeMm, p: tex.paletteSize };
     texStep.current.queued = true;
-    const h = setTimeout(() => void runTextured(source, tex), 350);
+    const h = setTimeout(
+      () => void runTextured(source, tex, undefined, undefined, object?.id),
+      350,
+    );
     return () => {
       clearTimeout(h);
       texStep.current.queued = false;
     };
   }, [tex.sizeMm, tex.paletteSize]);
+
+  /** A project of several back from the store: every object whose files can still be read. */
+  const restoreMany = useCallback(
+    async (saved: ProjectState) => {
+      const seq = ++loadSeq.current;
+      setBusy(true);
+      const found: { o: ProjectState['objects'][number]; ref: ModelRef }[] = [];
+      const texOf = new Map<number, TexParams>();
+      for (const o of saved.objects) {
+        try {
+          const files = await loadProjectFiles(o.record);
+          const [m] = files ? modelsIn(files.map(toFile)) : [];
+          if (!m) continue;
+          const r = await readModel(m, {
+            tex: o.tex ?? undefined,
+            mode: o.texMode ?? saved.params.matchMode ?? 'baseline',
+            signal: addAbort.current.signal,
+          });
+          if (!coversModel(saved, o, r.ref)) continue;
+          found.push({ o, ref: r.ref });
+          if (r.tex) texOf.set(o.id, r.tex);
+        } catch (e) {
+          if (seq !== loadSeq.current) return;
+          fail(`${o.name} could not be read`, (e as Error).message, true);
+        }
+        if (seq !== loadSeq.current) return;
+      }
+      setBusy(false);
+      if (!found.length) return;
+      // the colours of an object that is gone leave with it
+      let kept = {
+        objects: saved.objects as Pick<PlacedObject, 'id' | 'colours'>[],
+        pal: saved.palette,
+      };
+      for (const { id } of saved.objects)
+        if (!found.some((f) => f.o.id === id))
+          kept = removeObject(kept.objects, kept.pal, id);
+      const restored = found.map(({ o, ref }) =>
+        restoredObject(o, ref, texOf.get(o.id)),
+      );
+      const complete = Object.keys(kept.pal.targets).every(
+        (id) => kept.pal.recipes[+id],
+      );
+      for (const { o, ref } of found)
+        if (ref.files) fileSync.prime(ref.files, o.record);
+      history.reset({
+        objects: restored,
+        setup: history.state.setup,
+        pal: complete
+          ? kept.pal
+          : {
+              ...kept.pal,
+              recipes: solve(kept.pal, sceneAreas(restored), saved.params, {
+                seeThroughSlot: seeFn,
+              }).recipes,
+            },
+        hidden: saved.hidden,
+        params: saved.params,
+        selected: [],
+        active: saved.active,
+      });
+      installed.current = history.state;
+    },
+    [history, fileSync, fail, seeFn],
+  );
+
+  /** Objects onto the plate, one undo step. A file with several plates cannot be joined: nothing changes then. */
+  const addNow = async (files: File[], seq: number) => {
+    const list = modelsIn(files);
+    if (!list.length) {
+      fail(
+        `${files[0]?.name ?? 'This file'} is not a model`,
+        'Use 3MF, GLB, glTF, OBJ, PLY or FBX.',
+      );
+      return;
+    }
+    const refuse = (file: string, n: number) => fail(`${file} has ${n} plates`);
+    let file = list[0].name;
+    try {
+      for (const o of history.state.objects) {
+        const n = await platesIn(o.source);
+        if (n > 1) return refuse(`${o.name}.3mf`, n);
+      }
+      const read = [];
+      for (const m of list) {
+        file = m.name;
+        const r = await readModel(m, {
+          mode: history.state.params.matchMode ?? 'baseline',
+          signal: addAbort.current.signal,
+        });
+        const n = await platesIn(r.ref);
+        if (n > 1) return refuse(m.name, n);
+        read.push({ ...r, name: stem(m.name) });
+      }
+      const d = history.state;
+      // the model was closed or replaced meanwhile
+      if (seq !== loadSeq.current || !d.objects.length) return;
+      let next = { objects: d.objects, pal: d.pal };
+      for (const r of read)
+        next = joinObject(
+          next.objects,
+          next.pal,
+          placedObject(r.ref, r.name, { tex: r.tex }),
+        );
+      history.commit(
+        {
+          ...d,
+          objects: next.objects,
+          pal: {
+            ...next.pal,
+            recipes: solve(next.pal, sceneAreas(next.objects), d.params, {
+              seeThroughSlot: seeFn,
+            }).recipes,
+          },
+          selected: [],
+        },
+        'Add model',
+      );
+      setPick({
+        id: next.objects[next.objects.length - 1].id,
+        filter: false,
+      });
+    } catch (e) {
+      if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
+        fail(`${file} could not be read`, (e as Error).message);
+    }
+  };
+  const addNowRef = useRef(addNow);
+  addNowRef.current = addNow;
+  /** one after the other: each joins what is there when it is read */
+  const addModels = (files: File[]) => {
+    const seq = loadSeq.current;
+    setProblem(null);
+    setAdding((n) => n + 1);
+    addQueue.current = addQueue.current
+      .then(() => addNowRef.current(files, seq))
+      .finally(() => setAdding((n) => n - 1));
+  };
+  const removeModel = (id: number) => {
+    const d = history.state;
+    const r = removeObject(d.objects, d.pal, id);
+    const row = (x: number) => r.rows(x);
+    history.commit(
+      {
+        ...d,
+        objects: r.objects,
+        pal: {
+          ...r.pal,
+          recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
+            seeThroughSlot: seeFn,
+          }).recipes,
+        },
+        hidden: d.hidden.flatMap((x) => row(x) ?? []),
+        active: d.active === null ? null : (row(d.active) ?? null),
+        selected: [],
+      },
+      'Remove model',
+    );
+    setPick(null);
+  };
+
+  // files dragged over an open model: Add to plate or Open
+  const [dragging, setDragging] = useState(false);
+  const hasModel = !!model;
+  useEffect(() => {
+    if (!hasModel) return;
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      // a dialog has its own place for files
+      if (document.querySelector('dialog[open], .overlay')) return;
+      e.preventDefault();
+      setDragging(true);
+      clearTimeout(quiet);
+      quiet = setTimeout(() => setDragging(false), DRAG_QUIET_MS);
+    };
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return;
+      // beside the zones: the browser must not open the file instead of the app
+      e.preventDefault();
+      clearTimeout(quiet);
+      setDragging(false);
+    };
+    window.addEventListener('dragenter', over);
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      clearTimeout(quiet);
+      setDragging(false);
+      window.removeEventListener('dragenter', over);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, [hasModel]);
 
   // Startup: restore the printer setup, then the stored session (view prefs, and the last model with its
   // per-project state). Anything unreadable falls back to a clean start; autosave starts afterwards.
@@ -912,6 +1198,8 @@ export default function App({
           'stub_model.3mf',
           { initial: true },
         );
+      else if (sess.project && sess.project.objects.length > 1)
+        await restoreMany(sess.project);
       else if (sess.project) {
         const files = await loadProjectFiles(sess.project.objects[0].record);
         if (files) {
@@ -922,7 +1210,7 @@ export default function App({
       }
       setHydrated(true);
     })();
-  }, [setLoaded, openFiles]);
+  }, [setLoaded, openFiles, restoreMany]);
 
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
   const session = useMemo(
@@ -936,11 +1224,12 @@ export default function App({
         ...(showPlate ? {} : { plate: false as const }),
       },
       project:
-        model && modelRef?.files
+        model && objects.every((o) => o.source.files)
           ? storedProject(
               { objects, pal, params, hidden, active },
               tex,
               (ref) => (ref.files ? fileSync.recordOf(ref.files) : FILES_KEY),
+              object?.id,
             )
           : null,
     }),
@@ -951,7 +1240,7 @@ export default function App({
       transparencyPick,
       showPlate,
       model,
-      modelRef?.files,
+      object?.id,
       objects,
       pal,
       params,
@@ -1113,14 +1402,11 @@ export default function App({
   const chooseMatchMode = async (v: MatchMode, text: string) => {
     const label = `Match colours: ${text}`;
     const next = { ...history.state.params, matchMode: v };
-    const o = history.state.objects[0];
-    const m = o?.source;
-    if (
-      !m?.source ||
-      !o.tex ||
-      paletteHasEdits(pal, sceneColours(history.state.objects))
-    ) {
-      if (m?.source) setKeptEdits(v);
+    const textured = history.state.objects.filter(
+      (o) => o.source.source && o.tex,
+    );
+    if (!textured.length || plateHasEdits(history.state.objects, pal)) {
+      if (history.state.objects.some((o) => o.source.source)) setKeptEdits(v);
       edit(label, pal, { solve: 'all', extra: { params: next } });
       noteSame(pal, history.state.pal);
       return;
@@ -1132,32 +1418,47 @@ export default function App({
     setProblem(null);
     await tick();
     try {
-      const r = await convert(m.source, o.tex, v);
-      if (seq !== texSeq.current) return;
+      const made: [number, ModelRef, TexParams][] = [];
+      for (const o of textured) {
+        const m = o.source;
+        const r = await convert(m.source!, o.tex!, v);
+        if (seq !== texSeq.current) return;
+        made.push([
+          o.id,
+          {
+            ...m,
+            loaded: r.model,
+            texMode: v,
+            texInfo: {
+              leaves: r.stats.leaves,
+              tris: r.stats.sourceTris,
+              warnings: m.source!.warnings,
+            },
+          },
+          o.tex!,
+        ]);
+      }
       const d = history.state;
       // the colours were edited meanwhile: decide again from what is there now
-      if (d.pal !== before.pal || d.objects[0]?.source !== m)
+      if (d.pal !== before.pal || d.objects !== before.objects)
         return void chooseRef.current(v, text);
-      const objects = withSource(
-        d.objects,
-        {
-          ...m,
-          loaded: r.model,
-          texMode: v,
-          texInfo: {
-            leaves: r.stats.leaves,
-            tris: r.stats.sourceTris,
-            warnings: m.source.warnings,
-          },
-        },
-        d.objects[0].tex,
-      );
+      let to: Pick<ProjectDoc, 'objects' | 'pal'> = d;
+      for (const [id, ref, t] of made) to = withSource(to, id, ref, t);
       history.commit(
         {
           ...d,
           params: next,
-          objects,
-          pal: initPalette(objects, next, d.pal, seeFn),
+          objects: to.objects,
+          pal:
+            to.objects.length === 1
+              ? initPalette(to.objects, next, d.pal, seeFn)
+              : {
+                  ...to.pal,
+                  recipes: solve(to.pal, sceneAreas(to.objects), next, {
+                    force: true,
+                    seeThroughSlot: seeFn,
+                  }).recipes,
+                },
           selected: [],
         },
         label,
@@ -1175,6 +1476,8 @@ export default function App({
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
     cancelConversion();
+    addAbort.current.abort();
+    addAbort.current = new AbortController();
     texSeq.current++;
     loadSeq.current++;
     texStep.current = {
@@ -1729,6 +2032,11 @@ export default function App({
   /** Clear is one undo step: Undo brings back the model with its colours, orientation and selection. */
   const clearModel = () => {
     cancelConversion();
+    addAbort.current.abort();
+    addAbort.current = new AbortController();
+    setPick(null);
+    setSheetTab('palette');
+    setDroppedHeight(null);
     texSeq.current++;
     loadSeq.current++;
     setBusy(false);
@@ -1843,7 +2151,10 @@ export default function App({
     const printsIn = (x: Transparency) => JSON.stringify(seeFn(x) ?? null);
     if (g && (!t || !was || printsIn(t) !== printsIn(pal.transparency![id])))
       for (const e of g.members) delete recipes[e];
-    const own = ownSeeThrough(history.state.objects, { ...r.state, recipes });
+    const own = ownSeeThrough(
+      history.state.objects,
+      unshareSeeThrough(history.state.objects, { ...r.state, recipes }),
+    );
     edit('Change see-through', own.pal, {
       solve: 'missing',
       extra: { objects: [...own.objects] },
@@ -1909,23 +2220,6 @@ export default function App({
       topMasks,
     ],
   );
-  // the plate of every object: one object stays where it is, several are placed (lib/scene/position.ts)
-  const orientedModels = useShallow(oriented.map((o) => o.model));
-  const boxes = useMemo(
-    () =>
-      objects.length < 2
-        ? []
-        : oriented.map((o) => o.model && boxOf(o.model.positions)),
-    [objects.length, orientedModels],
-  );
-  const plates = useMemo(() => {
-    const known = boxes.flatMap((b) => (b ? [b] : []));
-    return known.length === boxes.length
-      ? placeObjects(known, plateSettings(templateOf(printer).settings)).map(
-          (p) => p.plate,
-        )
-      : [];
-  }, [boxes, printer]);
   const geometries = useShallow(
     oriented.map((o) => o.result?.geometry ?? null),
   );
@@ -1933,17 +2227,22 @@ export default function App({
     () =>
       objects.map((o, i) => ({
         geometry: geometries[i] ?? null,
-        plate: plates[i] ?? 0,
+        plate: layout.objects[i]?.plate ?? 0,
+        ...(several ? { process: processFor(o.source.loaded) } : {}),
         groupKinds: o.source.loaded.groupKinds,
         recipes: objectRecipes(o.colours, pal.recipes),
         topRecipes: objectTops[i]?.tops ?? NO_TOPS,
         midRecipes: objectTops[i]?.mids ?? NO_TOPS,
       })),
-    [shapes, geometries, plates, pal.recipes, objectTops],
+    [shapes, geometries, layout, printer, pal.recipes, objectTops],
+  );
+  const common = useMemo(
+    () => processOf(printProcess.settings),
+    [printProcess.settings],
   );
   const { estimate, rows: useRows } = usePrintEstimate({
     objects: estimated,
-    process: proc,
+    process: several ? common : proc,
     stale,
     filaments: fset.filaments,
   });
@@ -1970,7 +2269,21 @@ export default function App({
   >(null);
   const exportAbort = useRef<AbortController | null>(null);
   const cancelExportWait = () => exportAbort.current?.abort();
+  // a file's own layer heights that a project of several drops
+  const [droppedHeight, setDroppedHeight] = useState<string | null>(null);
+  const droppedNote = async (): Promise<string | null> => {
+    const all = history.state.objects;
+    if (all.length < 2) return null;
+    const height = String(printProcess.layerHeight);
+    for (const o of all) {
+      const zip = (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip;
+      if (zip && (await ownHeights(zip, height)))
+        return `Layer height ${height} mm`;
+    }
+    return null;
+  };
   const requestExport = async () => {
+    setDroppedHeight(await droppedNote());
     let assigned: Record<number, Recipe> | undefined;
     // the export is made of the orientation on screen: its job may still be running
     await settled();
@@ -2056,6 +2369,13 @@ export default function App({
           icon: 'folder-open',
           shortcut: 'Ctrl+O',
           onSelect: openPicker,
+        },
+        {
+          id: 'add',
+          label: 'Add model…',
+          icon: 'plus',
+          disabled: !model,
+          onSelect: () => addInput.current?.click(),
         },
         {
           id: 'example',
@@ -2262,6 +2582,93 @@ export default function App({
       ],
     },
   ];
+  // ---- several objects: the list, the palette's filter and pictures, what the viewer draws ----
+  const usedBy = (o: PlacedObject) => new Set(Object.values(o.colours));
+  const listed = picked && pick?.filter ? usedBy(picked) : null;
+  const only =
+    listed &&
+    new Set(
+      rowList
+        .filter((r) => r.members.some((e) => listed.has(e)))
+        .map((r) => r.id),
+    );
+  const entries = several
+    ? objects.map((o) => ({
+        id: o.id,
+        name: o.name,
+        picture: pictureOf(o.source.loaded),
+        ids: usedBy(o),
+      }))
+    : [];
+  const shownRows = several
+    ? rowList.map((r) => ({
+        ...r,
+        users: entries.filter((o) => r.members.some((e) => o.ids.has(e))),
+      }))
+    : rowList;
+  const selectFromList = (id: number) => {
+    setActive(null);
+    setPick({ id, filter: true });
+  };
+  const views = frames.flatMap((frame) => {
+    // a frame of the model just replaced is still shown until the new one can be drawn
+    const found = objects.findIndex((o) => o.id === frame.id);
+    // an object of several is drawn once it has its place
+    if (several && found >= 0 && !layout.objects[found]) return [];
+    const at = Math.max(0, found);
+    const { colours } = objects[at];
+    const place = several ? layout.objects[at] : undefined;
+    return {
+      frame,
+      assignments: objectAssignments(colours, assignments),
+      seeThrough: viewColors && objectColours(colours, viewColors),
+      hidden: objectExtruders(colours, hiddenExtruders),
+      highlight: highlight && objectExtruders(colours, highlight),
+      tops: objectTops[at]?.tops,
+      keepR: objectTops[at]?.keepR,
+      mids: objectTops[at]?.mids,
+      keepMidR: objectTops[at]?.keepMidR,
+      offset: place && ([place.dx, place.dy] as const),
+    };
+  });
+  const bedSpec = (o: readonly [number, number]) => ({
+    origin: [bedX0 + o[0], bedY0 + o[1]] as [number, number],
+    size: [bedX1 - bedX0, bedY1 - bedY0] as [number, number],
+  });
+  const pickedAt =
+    layout.objects[objects.findIndex((o) => o.id === picked?.id)];
+  const focus = (() => {
+    if (!several || !layout.objects.length) return undefined;
+    // the picked object's plate, or all of them
+    const framed = pickedAt ? [pickedAt.plate] : layout.plates.map((_, i) => i);
+    const beds = framed.map((i) => bedSpec(layout.plates[i]));
+    const on = layout.objects.filter((o) => framed.includes(o.plate));
+    return {
+      lo: [
+        Math.min(...beds.map((b) => b.origin[0])),
+        Math.min(...beds.map((b) => b.origin[1])),
+        Math.min(...on.map((o) => o.lo[2])),
+      ] as const,
+      hi: [
+        Math.max(...beds.map((b) => b.origin[0] + b.size[0])),
+        Math.max(...beds.map((b) => b.origin[1] + b.size[1])),
+        Math.max(...on.map((o) => o.hi[2])),
+      ] as const,
+      plates: layout.plates.length,
+    };
+  })();
+  const mark = pickedAt && {
+    x: (pickedAt.lo[0] + pickedAt.hi[0]) / 2,
+    y: (pickedAt.lo[1] + pickedAt.hi[1]) / 2,
+    z: pickedAt.lo[2] + 0.1,
+    r:
+      Math.hypot(
+        pickedAt.hi[0] - pickedAt.lo[0],
+        pickedAt.hi[1] - pickedAt.lo[1],
+      ) /
+        2 +
+      1,
+  };
   const openSetupAction = (kind: 'stop' | 'retry' | 'save') => {
     if (kind === 'stop') Sets.stopRebake();
     else if (kind === 'save') void mySetup.save();
@@ -2288,7 +2695,9 @@ export default function App({
   return (
     <div className="app shell">
       <TopBar
-        modelName={model ? name : null}
+        modelName={
+          model ? (several ? `${name} + ${objects.length - 1}` : name) : null
+        }
         menus={menus}
         onOpen={openPicker}
         history={
@@ -2316,7 +2725,8 @@ export default function App({
           model
             ? {
                 // not while the model is being converted again: the file would hold the old one
-                disabled: setupProblems.length > 0 || stale || processing,
+                disabled:
+                  setupProblems.length > 0 || stale || processing || adding > 0,
                 tip:
                   setupProblems[0] ??
                   `Save ${name}${exportSuffix}.3mf for Bambu Studio`,
@@ -2345,6 +2755,17 @@ export default function App({
         }}
       />
       {mySetup.input}
+      <FilePicker
+        ref={addInput}
+        accept={ACCEPT}
+        multiple
+        aria-label="Add model"
+        onChange={(e) => {
+          const fs = [...(e.target.files ?? [])];
+          if (fs.length) addModels(fs);
+          e.target.value = '';
+        }}
+      />
       <main
         className={model ? 'workspace has-model' : 'workspace'}
         data-inspector={activeRow ? 'open' : 'closed'}
@@ -2359,17 +2780,75 @@ export default function App({
         }
       >
         {model && (
-          <aside className="left" aria-label="Palette">
+          <aside
+            className={several ? 'left multi' : 'left'}
+            aria-label="Palette"
+            data-tab={several ? sheetTab : undefined}
+          >
+            {several && (
+              <>
+                <div className="objtabs">
+                  <Toggle
+                    name="Sheet"
+                    value={sheetTab}
+                    onChange={(t) => {
+                      setSheetTab(t);
+                      setSheetOpen(true);
+                    }}
+                    options={[
+                      { value: 'palette', label: `Palette ${groups.length}` },
+                      { value: 'objects', label: `Objects ${objects.length}` },
+                    ]}
+                  />
+                  {sheetTab === 'objects' && (
+                    <IconButton
+                      icon="plus"
+                      label="Add model…"
+                      onClick={() => addInput.current?.click()}
+                    />
+                  )}
+                  <IconButton
+                    className="sheethandle tabhandle"
+                    icon="grip-horizontal"
+                    label={sheetOpen ? 'Close palette' : 'Open palette'}
+                    aria-expanded={sheetOpen}
+                    onClick={() => setSheetOpen(!sheetOpen)}
+                  />
+                </div>
+                <div className="objbox">
+                  <div className="objhead">
+                    <h2>Objects</h2>
+                    <span className="count">{objects.length}</span>
+                    <span className="grow" />
+                    <IconButton
+                      icon="plus"
+                      label="Add model…"
+                      tip="Add model…"
+                      tipPos="end"
+                      onClick={() => addInput.current?.click()}
+                    />
+                  </div>
+                  <ObjectsList
+                    objects={entries}
+                    selected={picked?.id ?? null}
+                    onSelect={selectFromList}
+                    onRemove={removeModel}
+                  />
+                </div>
+              </>
+            )}
             <header className="palhead">
               <div className="palrow">
                 <h2>Palette</h2>
-                <span className="palcount">
-                  {groups.length}
-                  <span className="word">
-                    {' '}
-                    colour{groups.length === 1 ? '' : 's'}
+                {!only && (
+                  <span className="palcount">
+                    {groups.length}
+                    <span className="word">
+                      {' '}
+                      colour{groups.length === 1 ? '' : 's'}
+                    </span>
                   </span>
-                </span>
+                )}
                 <PaletteTools
                   rows={rowList}
                   order={order}
@@ -2440,6 +2919,23 @@ export default function App({
                   onClick={() => setSheetOpen(!sheetOpen)}
                 />
               </div>
+              {only && picked && (
+                <div className="palfilter">
+                  <Chip
+                    closeLabel="Show all colours"
+                    onClose={() => setPick(null)}
+                  >
+                    <ObjectPicture
+                      small
+                      src={pictureOf(picked.source.loaded)}
+                    />
+                    <span className="objname">{picked.name}</span>
+                  </Chip>
+                  <span className="palcount">
+                    {only.size} of {groups.length}
+                  </span>
+                </div>
+              )}
               <div className="palctl">
                 <label className="sliderrow">
                   <span className="two">
@@ -2539,7 +3035,8 @@ export default function App({
             </header>
             <div className="leftscroll">
               <PalettePanel
-                rows={rowList}
+                rows={shownRows}
+                only={only}
                 selected={selected}
                 onSelect={select}
                 onLock={onLock}
@@ -2614,34 +3111,17 @@ export default function App({
           {model ? (
             <>
               <Viewer
-                objects={frames.map((frame) => {
-                  // a frame of the model just replaced is still shown until the new one can be drawn
-                  const at = Math.max(
-                    0,
-                    objects.findIndex((o) => o.id === frame.id),
-                  );
-                  const { colours } = objects[at];
-                  return {
-                    frame,
-                    assignments: objectAssignments(colours, assignments),
-                    seeThrough:
-                      viewColors && objectColours(colours, viewColors),
-                    hidden: objectExtruders(colours, hiddenExtruders),
-                    highlight: highlight && objectExtruders(colours, highlight),
-                    tops: objectTops[at]?.tops,
-                    keepR: objectTops[at]?.keepR,
-                    mids: objectTops[at]?.mids,
-                    keepMidR: objectTops[at]?.keepMidR,
-                  };
-                })}
+                objects={views}
                 selectedId={object?.id}
-                plate={
+                plates={
                   showPlate
-                    ? {
-                        origin: [bedX0, bedY0],
-                        size: [bedX1 - bedX0, bedY1 - bedY0],
-                      }
+                    ? (several ? layout.plates : [[0, 0] as const]).map(bedSpec)
                     : undefined
+                }
+                focus={focus}
+                mark={mark}
+                onSelectObject={
+                  several ? (id) => setPick({ id, filter: false }) : undefined
                 }
                 mode={mode}
                 optics={optics}
@@ -2659,14 +3139,40 @@ export default function App({
                     : undefined
                 }
                 onPickRegion={(hit) => {
-                  if (hit === null) return setActive(null);
+                  if (hit === null) {
+                    setPick(null);
+                    return setActive(null);
+                  }
+                  // a click on a model marks it; the palette is not filtered
+                  if (several) setPick({ id: hit.id, filter: false });
                   const of = objects.find((o) => o.id === hit.id) ?? object;
                   const id = of?.colours[hit.extruder] ?? hit.extruder;
                   const g = groups.find((x) => x.members.includes(id));
                   if (g) setActive(g.id);
                 }}
               />
-              {processing && <div className="processing">Processing…</div>}
+              {(processing || adding > 0) && (
+                <div className="processing">Processing…</div>
+              )}
+              {dragging && (
+                <DropTargets
+                  onDone={() => setDragging(false)}
+                  targets={[
+                    {
+                      id: 'add',
+                      label: 'Add to plate',
+                      icon: 'plus',
+                      onFiles: addModels,
+                    },
+                    {
+                      id: 'open',
+                      label: 'Open',
+                      icon: 'folder-open',
+                      onFiles: (fs) => void openFiles(fs),
+                    },
+                  ]}
+                />
+              )}
               <ViewSwitch mode={mode} onMode={setMode} />
               <StageRail
                 onFit={() => setResetTick((t) => t + 1)}
@@ -2970,6 +3476,7 @@ export default function App({
           name={name}
           fileName={`${name}${exportSuffix}.3mf`}
           build={buildExport}
+          note={droppedHeight}
           save={saveExport}
           onClose={() => setShowChecklist(false)}
         />
@@ -2977,6 +3484,7 @@ export default function App({
       {showExamples && (
         <ExamplesDialog
           onPick={(e) => void loadExample(e)}
+          onAdd={model ? (e) => void addExample(e) : undefined}
           onClose={() => setShowExamples(false)}
         />
       )}

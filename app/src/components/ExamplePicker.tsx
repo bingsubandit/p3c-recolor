@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { EXAMPLES, type ExampleModel } from '../lib/examples';
-import { Dialog, PickTile } from '../ui';
+import { Dialog, PickTile, Toggle } from '../ui';
 
 /** The example models as picture tiles. */
 export function ExampleTiles({
@@ -29,20 +30,34 @@ export function ExampleTiles({
   );
 }
 
-/** The same tiles over an open model (File > Examples). */
+/** The same tiles over an open model (File > Examples): the model is opened, or added to the plate. */
 export function ExamplesDialog({
   onPick,
+  onAdd,
   onClose,
 }: {
   onPick: (example: ExampleModel) => void;
+  onAdd?: (example: ExampleModel) => void;
   onClose: () => void;
 }) {
+  const [add, setAdd] = useState(false);
   return (
     <Dialog title="Examples" onClose={onClose}>
+      {onAdd && (
+        <Toggle
+          name="What an example does"
+          value={add ? 'add' : 'open'}
+          onChange={(v) => setAdd(v === 'add')}
+          options={[
+            { value: 'open', label: 'Open' },
+            { value: 'add', label: 'Add to plate' },
+          ]}
+        />
+      )}
       <ExampleTiles
         onPick={(e) => {
           onClose();
-          onPick(e);
+          (add && onAdd ? onAdd : onPick)(e);
         }}
       />
     </Dialog>

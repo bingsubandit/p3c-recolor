@@ -18,6 +18,7 @@ import {
   MixBar,
   SplitSwatch,
 } from '../ui';
+import { ObjectPicture } from './ObjectsList';
 
 export interface Row {
   /** Group id (smallest member extruder). */
@@ -42,6 +43,8 @@ export interface Row {
   mapped?: number;
   /** what the see-through setting resolves to (present whenever `transparency` is) */
   seeThrough?: SeeInfo;
+  /** the objects that use the colour, with their pictures (several objects only) */
+  users?: { id: number; name: string; picture?: string }[];
 }
 
 /** Resolved see-through setting of a layer: the filament it prints in, the thickness used and the estimated colour. */
@@ -104,6 +107,8 @@ interface Props {
   calStates?: FilamentCal[];
   /** keep the rows where they are (a target picker is open: a re-sort would move the row being edited) */
   freezeOrder?: boolean;
+  /** list only these rows (names stay those of the full list) */
+  only?: ReadonlySet<number> | null;
 }
 
 export interface MixFilament {
@@ -119,6 +124,25 @@ export interface MixFilament {
 /** Display name of a row: its place in the model order, so sorting the list never renames a colour. */
 export const rowName = (rows: Row[], id: number): string =>
   `Colour ${rows.findIndex((r) => r.id === id) + 1}`;
+
+/** most pictures a row shows; the rest are counted */
+const MAX_PICTURES = 3;
+
+function RowUsers({ users }: { users: NonNullable<Row['users']> }) {
+  const shown =
+    users.length > MAX_PICTURES ? users.slice(0, MAX_PICTURES - 1) : users;
+  const names = users.map((u) => u.name).join(', ');
+  return (
+    <span className="rowusers" role="img" aria-label={names} title={names}>
+      {shown.map((u) => (
+        <ObjectPicture key={u.id} small src={u.picture} />
+      ))}
+      {shown.length < users.length && (
+        <span className="rowmore">+{users.length - shown.length}</span>
+      )}
+    </span>
+  );
+}
 
 /**
  * The palette: one fixed-height row per colour (name, target to will-print swatches, mix bar, match meter,
@@ -141,6 +165,7 @@ export function PalettePanel({
   mixFilaments,
   calStates = [],
   freezeOrder = false,
+  only = null,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   // a region picked in the viewer brings its row into view
@@ -168,12 +193,13 @@ export function PalettePanel({
     };
     return keep([...rows]).sort((a, b) => at(a) - at(b));
   }, [rows, order, farOnly, freezeOrder]);
+  const listed = only ? shown.filter((r) => only.has(r.id)) : shown;
   // with nothing calibrated the setup chip says so once; a mark per row would only repeat it
   const partly = calStates.some((c) => c.state !== 'uncalibrated');
   return (
     <div className={`palette${selected.length ? ' ticking' : ''}`}>
       <div ref={listRef} className="rows">
-        {shown.map((r) => {
+        {listed.map((r) => {
           const key = recipeKey(r.recipe);
           const corrected = C.isCorrected(key);
           const name = rowName(rows, r.id);
@@ -227,6 +253,7 @@ export function PalettePanel({
                     >
                       {name}
                     </span>
+                    {r.users && <RowUsers users={r.users} />}
                   </div>
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
@@ -283,7 +310,7 @@ export function PalettePanel({
         })}
       </div>
       {partly &&
-        shown.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
+        listed.some((r) => uncalibratedIn(r.recipe, calStates).length) && (
           <p className="marklegend">
             <span className="calmark">
               <Icon name="circle-alert" size={16} />
