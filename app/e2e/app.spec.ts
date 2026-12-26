@@ -200,7 +200,7 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
-  await expect(dialog).toContainText('white paper must be in the frame');
+  await expect(dialog).toContainText('white paper in the frame');
   // the swatch is a grid card like the calibration card: four corners, no nub plate, no roof photo
   await expect(dialog.getByTestId('swatch-description')).toContainText(
     'upright card',

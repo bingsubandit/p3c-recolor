@@ -118,7 +118,7 @@ function SwatchPhotos({
       return;
     }
     setMsg(
-      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} applied.`,
+      `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; your palette is updated.`,
     );
     onApplied?.();
   };

@@ -80,7 +80,7 @@ export function useMySetup(
       if (kind === 'calibration') {
         const r = await Sets.importCalibration(parseCalibration(text));
         onMessage(
-          `Calibration loaded for ${r.matched} of ${Sets.activeSet().filaments.length} filaments.`,
+          `Calibration loaded: ${r.matched} of ${Sets.activeSet().filaments.length} filaments.`,
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);
