@@ -4,7 +4,6 @@ import { recordPrintedSwatch } from '../lib/calibration/cardPlanStore';
 import {
   buildSwatchPrint,
   planSwatch,
-  swatchLegendMarkdown,
   type SwatchColor,
   type SwatchPlan,
 } from '../lib/calibration/swatch';
@@ -22,8 +21,8 @@ export const useSwatchPlan = (
   );
 
 /**
- * Download the model's swatch plate (3MF and legend). Returns the message to show: where the files went, that
- * the download was cancelled, or why it failed.
+ * Download the model's swatch plate (3MF, which carries its plan). Returns the message to show: where the file
+ * went, that the download was cancelled, or why it failed.
  */
 export async function saveSwatch(
   swatch: SwatchPlan,
@@ -31,14 +30,9 @@ export async function saveSwatch(
 ): Promise<string> {
   try {
     const { bytes } = await buildSwatchPrint(swatch);
-    const a = await saveFile(`${name}_swatch.3mf`, bytes, 'model/3mf');
+    const r = await saveFile(`${name}_swatch.3mf`, bytes, 'model/3mf');
     recordPrintedSwatch(swatch);
-    const b = await saveFile(
-      `${name}_swatch_legend.md`,
-      swatchLegendMarkdown(swatch),
-      'text/markdown',
-    );
-    return a.note ?? b.note ?? `Saved ${a.filename} and ${b.filename}.`;
+    return r.note ?? `Saved ${r.filename}.`;
   } catch (e) {
     const er = e as { message?: string; code?: string };
     return er.code === 'declined'

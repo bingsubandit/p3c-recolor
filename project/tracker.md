@@ -58,14 +58,15 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.9  | Owner feedback Dec 25                                     | done  |
 | U.10 | No freezing, build plate                                  | done  |
 | U.11 | Several models in one print                               | open  |
+| U.15 | Calibration as steps (Back, Next), no legend download     | done  |
 
-U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF; plates, auto-arrange, the Move tool (on only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
+U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
 1. Checker and tower sizes. Done.
 2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
-3. Export and estimate for several objects, not reachable from the UI.
-4. Add, list, remove, select, shared palette, position, "not on plate", Rotate and texture controls per object, phone.
-5. Maia opens two joined files in desktop Bambu Studio; blind estimate test on new joined files.
+3. Export and estimate for several objects and plates, not reachable from the UI.
+4. Add, list, remove, select, shared palette, position over several plates, plates side by side, Rotate and texture controls per object, phone.
+5. Maia opens a joined file with two plates in Bambu Studio; blind estimate test on new joined files.
 
 ## Parked
 

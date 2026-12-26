@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import {
   importSwatchPlan,
   printedSwatches,
@@ -14,7 +15,6 @@ import {
   planSwatch,
   swatchId,
   swatchInTable,
-  swatchLegendMarkdown,
   swatchMeasurements,
   swatchOrderDoubt,
   swatchNub,
@@ -30,28 +30,42 @@ import {
   Button,
   Checkbox,
   Dialog,
+  Disclosure,
   Field,
   FileButton,
-  LinkButton,
   SelectField,
+  Stepper,
   StatusSymbol,
 } from '../ui';
-import { PhotoGuide, PhotoHelp } from './CalibrationPanes';
+import { PhotoGuide } from './CalibrationPanes';
+import { CAL_STEPS } from './CalibrationSteps';
 import { CardPhotos } from './CardPhotos';
 import {
   failureText,
   SetNotes,
+  StepFooter,
   useBases,
   usePhotoOverride,
 } from './calibrationShared';
 
-/** Photographs of one printed swatch and the corrections read from them (remounted for another swatch). */
+/**
+ * Photographs of one printed swatch and the corrections read from them: the photo and result steps (remounted for
+ * another swatch; the buttons go into the dialog's footer).
+ */
 function SwatchPhotos({
   swatch,
   recorded,
   target: swatchTarget,
   onApplied,
+  step,
+  setStep,
+  onClose,
+  foot,
 }: {
+  step: number;
+  setStep: (i: number) => void;
+  onClose: () => void;
+  foot: HTMLElement | null;
   swatch: SwatchPlan;
   /** the swatch was exported or loaded, not assumed from the palette */
   recorded: boolean;
@@ -107,6 +121,8 @@ function SwatchPhotos({
   // readings that do not follow the swatch's order: the user says they are right before they are recorded
   const doubt = swatchOrderDoubt(swatch, measured);
   const [vouched, setVouched] = useState<string | null>(null);
+  const [applied, setApplied] = useState(false);
+  const [hasPhoto, setHasPhoto] = useState(false);
   const readings = swatchRows.map((r) => r.measuredHex).join();
   const doubted = doubt && vouched !== readings;
   const applySwatch = () => {
@@ -122,133 +138,25 @@ function SwatchPhotos({
     setMsg(
       `${swatchRows.length} measured colour${swatchRows.length === 1 ? '' : 's'} recorded; your palette is updated.`,
     );
+    setApplied(true);
     onApplied?.();
   };
-
-  return (
-    <>
-      {!recorded && (
-        <div data-testid="swatch-unsaved">
-          <p className="note">Check this list against your swatch's legend.</p>
-          <table className="legend" aria-label="Mixes assumed on the swatch">
-            <thead>
-              <tr>
-                <th>Position</th>
-                <th>Palette colour</th>
-                <th>Mix</th>
-              </tr>
-            </thead>
-            <tbody>
-              {swatch.entries.map((e) => (
-                <tr key={e.nub}>
-                  <td>{swatchPlace(swatch, e)}</td>
-                  <td>{e.colors.map((c) => c.target).join(', ')}</td>
-                  <td>{swatchNub(swatch, e.nub)!.nub.label}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {pieces[0] && <PhotoGuide plan={pieces[0].plan} />}
-      <PhotoHelp />
-      {pieces.map((pc, k) => (
-        <div key={`card-${k}`}>
-          {pieces.length > 1 && (
-            <h5>
-              Card {k + 1} of {pieces.length}: {pc.plan.cells} patches
-            </h5>
-          )}
-          <CardExample plan={pc.plan} cur={-1} />
-          <CardPhotos
-            key={`card-${k}-${pc.plan.nubs.length}`}
-            plan={pc.plan}
-            bases={bases}
-            onMeasured={setAt(setWallBy, k)}
-            onSpread={setAt(setSpreadBy, k)}
-            onQuality={setAt(setWallIssuesBy, k)}
-            canvasLabel={
-              pieces.length > 1 ? `Photo of card ${k + 1}` : 'Photo of the card'
-            }
-          />
-        </div>
-      ))}
-      {swatchRows.length > 0 && (
-        <table className="legend" aria-label="Swatch measurements">
-          <thead>
-            <tr>
-              <th>Colour</th>
-              <th>Mix</th>
-              <th>Preview</th>
-              <th>Your print</th>
-              <th>Difference</th>
-              {spread.size > 0 && <th>Between photos</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {swatchRows.map((r) => (
-              <tr key={r.nub}>
-                <td>{r.colors}</td>
-                <td>{r.label}</td>
-                <td>
-                  <span
-                    className="sw"
-                    style={{ background: r.predictedHex }}
-                  />{' '}
-                  {r.predictedHex}
-                </td>
-                <td>
-                  <span
-                    className="sw"
-                    style={{ background: r.measuredHex }}
-                  />{' '}
-                  {r.measuredHex}
-                </td>
-                <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
-                {spread.size > 0 && (
-                  <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {blocked && (
-        <div className="note bad" role="alert">
-          <p>The photo has a problem. Take it again if you can.</p>
-          <Checkbox
-            checked={photoOk}
-            onChange={(e) => setOverride(e.target.checked)}
-          >
-            Use it anyway
-          </Checkbox>
-        </div>
-      )}
-      {doubt && (
-        <div className="note bad" role="alert" data-testid="swatch-doubt">
-          <p>
-            <StatusSymbol kind="warn" /> These colours do not follow this
-            swatch. Check that it is the one you printed and that number 1 is on
-            the first patch.
-          </p>
-          <Checkbox
-            checked={vouched === readings}
-            onChange={(e) => setVouched(e.target.checked ? readings : null)}
-          >
-            The patches are right, use them
-          </Checkbox>
-        </div>
-      )}
-      {!recorded && (
-        <Checkbox
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
+  const guide = pieces[0] && <PhotoGuide plan={pieces[0].plan} />;
+  const footer = (
+    <StepFooter back={() => setStep(step - 1)}>
+      {step === 1 ? (
+        <Button
+          variant="main"
+          disabled={swatchRows.length === 0 || !photoOk}
+          onClick={() => setStep(2)}
         >
-          This list matches the legend of my swatch
-        </Checkbox>
-      )}
-      <p className="note">Colours you have not kept get new mixes.</p>
-      <div className="actions wrap">
+          Next
+        </Button>
+      ) : applied ? (
+        <Button variant="main" onClick={onClose}>
+          Done
+        </Button>
+      ) : (
         <Button
           variant="main"
           disabled={
@@ -261,8 +169,158 @@ function SwatchPhotos({
         >
           Apply measured colours
         </Button>
+      )}
+    </StepFooter>
+  );
+
+  return (
+    <>
+      {foot && step > 0 && createPortal(footer, foot)}
+      {/* mounted on every step, so the photos survive going back and forth */}
+      <div hidden={step !== 1} className="ca-photo">
+        {!recorded && (
+          <div data-testid="swatch-unsaved">
+            <p className="note">Are these the mixes on your card?</p>
+            <div className="ca-scroll">
+              <table
+                className="legend"
+                aria-label="Mixes assumed on the swatch"
+              >
+                <thead>
+                  <tr>
+                    <th>Position</th>
+                    <th>Palette colour</th>
+                    <th>Mix</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {swatch.entries.map((e) => (
+                    <tr key={e.nub}>
+                      <td>{swatchPlace(swatch, e)}</td>
+                      <td>{e.colors.map((c) => c.target).join(', ')}</td>
+                      <td>{swatchNub(swatch, e.nub)!.nub.label}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        {pieces.map((pc, k) => (
+          <div key={`card-${k}`} className="ca-photo">
+            {pieces.length > 1 && (
+              <h5>
+                Card {k + 1} of {pieces.length}: {pc.plan.cells} patches
+              </h5>
+            )}
+            <div className="ca-card">
+              <CardExample plan={pc.plan} cur={-1} />
+            </div>
+            <CardPhotos
+              key={`card-${k}-${pc.plan.nubs.length}`}
+              plan={pc.plan}
+              bases={bases}
+              onMeasured={setAt(setWallBy, k)}
+              onSpread={setAt(setSpreadBy, k)}
+              onQuality={setAt(setWallIssuesBy, k)}
+              intro={k === 0 ? guide : <></>}
+              onHasPhoto={(has) => {
+                if (has) setHasPhoto(true);
+              }}
+              canvasLabel={
+                pieces.length > 1
+                  ? `Photo of card ${k + 1}`
+                  : 'Photo of the card'
+              }
+            />
+          </div>
+        ))}
+        {blocked && (
+          <div className="note bad" role="alert">
+            <p>The photo has a problem. Take it again if you can.</p>
+            <Checkbox
+              checked={photoOk}
+              onChange={(e) => setOverride(e.target.checked)}
+            >
+              Use it anyway
+            </Checkbox>
+          </div>
+        )}
+        {hasPhoto && <Disclosure title="Photo tips">{guide}</Disclosure>}
       </div>
-      {msg && <p className="note">{msg}</p>}
+      <div hidden={step !== 2} className="ca-result">
+        {swatchRows.length > 0 && (
+          <div className="ca-scroll">
+            <table className="legend" aria-label="Swatch measurements">
+              <thead>
+                <tr>
+                  <th>Colour</th>
+                  <th>Mix</th>
+                  <th>Preview</th>
+                  <th>Your print</th>
+                  <th>Difference</th>
+                  {spread.size > 0 && <th>Between photos</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {swatchRows.map((r) => (
+                  <tr key={r.nub}>
+                    <td>{r.colors}</td>
+                    <td>{r.label}</td>
+                    <td>
+                      <span
+                        className="sw"
+                        style={{ background: r.predictedHex }}
+                      />{' '}
+                      {r.predictedHex}
+                    </td>
+                    <td>
+                      <span
+                        className="sw"
+                        style={{ background: r.measuredHex }}
+                      />{' '}
+                      {r.measuredHex}
+                    </td>
+                    <td className={r.de > 8 ? 'bad' : ''}>{r.de.toFixed(1)}</td>
+                    {spread.size > 0 && (
+                      <td>{spread.get(r.nub)?.toFixed(1) ?? ''}</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {doubt && (
+          <div className="note bad" role="alert" data-testid="swatch-doubt">
+            <p>
+              <StatusSymbol kind="warn" /> These colours do not follow this
+              swatch. Check that it is the one you printed and that number 1 is
+              on the first patch.
+            </p>
+            <Checkbox
+              checked={vouched === readings}
+              onChange={(e) => setVouched(e.target.checked ? readings : null)}
+            >
+              The patches are right, use them
+            </Checkbox>
+          </div>
+        )}
+        {!recorded && (
+          <Checkbox
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          >
+            These are the mixes on my card
+          </Checkbox>
+        )}
+        <p className="note">Colours you have not kept get new mixes.</p>
+        {msg && (
+          <p className="note" role="status">
+            {msg}
+          </p>
+        )}
+      </div>
     </>
   );
 }
@@ -311,6 +369,9 @@ export function SwatchCalibration({
   const readable = !!shown && !changed.length && swatchInTable(shown);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Photograph a printed swatch" opens on the photo
+  const [step, setStep] = useState(1);
+  const [foot, setFoot] = useState<HTMLDivElement | null>(null);
   const fail = (e: unknown) => setMsg(failureText(e));
   const get3mf = async () => {
     if (!swatch) return;
@@ -321,27 +382,13 @@ export function SwatchCalibration({
       const r = await saveFile('p3c_swatch.3mf', bytes, 'model/3mf');
       recordPrintedSwatch(swatch);
       setRecords(printedSwatches());
-      setMsg(r.note ?? `Saved ${r.filename}.`);
+      setMsg(r.note ?? `Saved ${r.filename}. Print it, then come back.`);
     } catch (e) {
       fail(e);
     } finally {
       setBusy(false);
     }
   };
-  const getMd = async () => {
-    if (!swatch) return;
-    try {
-      const r = await saveFile(
-        'p3c_swatch_legend.md',
-        swatchLegendMarkdown(swatch),
-        'text/markdown',
-      );
-      setMsg(r.note ?? `Saved ${r.filename}.`);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
   const load = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -350,12 +397,23 @@ export function SwatchCalibration({
         : await file.text();
       setChosen(await importSwatchPlan(file.name, data));
       setRecords(printedSwatches());
-      setMsg('Loaded the printed swatch from the file.');
+      setMsg('Swatch loaded.');
     } catch (e) {
       fail(e);
     }
   };
 
+  const choices = records.length
+    ? records.length +
+      (current && !records.some((r) => r.id === currentId) ? 1 : 0) +
+      (shown ? 0 : 1)
+    : 0;
+
+  const go = (i: number) => {
+    setMsg(null);
+    setStep(i);
+  };
+  const photos = shown && readable;
   return (
     <Dialog
       title="Calibrate"
@@ -363,52 +421,85 @@ export function SwatchCalibration({
       className="ca cal"
       closeOnScrim={!busy}
       onClose={busy ? () => {} : onClose}
-    >
-      <h4>1. Print</h4>
-      <SetNotes />
-      {swatch ? (
+      footer={
         <>
-          <div className="note" data-testid="swatch-description">
-            <p>
-              {mixes(swatch.entries.length)} on {swatch.cards.length} upright
-              card{swatch.cards.length === 1 ? '' : 's'} (
-              {swatch.cards
-                .map(
-                  (c) =>
-                    `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm`,
-                )
-                .join(', ')}
-              ). Same filaments, at least 3 walls.
-            </p>
-            {swatch.dropped.length > 0 && (
-              <p>
-                The {swatch.dropped.length} smallest colour
-                {swatch.dropped.length === 1 ? ' does' : 's do'} not fit.
-              </p>
-            )}
-          </div>
-          <div className="actions wrap">
-            <Button disabled={busy} onClick={() => void get3mf()}>
-              Download card .3mf
-            </Button>
-            <LinkButton onClick={() => void getMd()}>
-              Download legend .md
-            </LinkButton>
-          </div>
+          <div className="ca-contents" ref={setFoot} />
+          {step === 0 ? (
+            <StepFooter>
+              <Button variant="main" onClick={() => go(1)}>
+                Next
+              </Button>
+            </StepFooter>
+          ) : (
+            !photos && (
+              <StepFooter back={() => go(0)}>
+                <Button variant="main" disabled>
+                  Next
+                </Button>
+              </StepFooter>
+            )
+          )}
         </>
-      ) : (
-        <p className="note" data-testid="swatch-none">
-          Your palette has no mixes to print right now.
-        </p>
-      )}
-      <h4>2. Photograph</h4>
-      <div className="note" data-testid="swatch-source">
+      }
+    >
+      <Stepper
+        steps={CAL_STEPS}
+        step={step}
+        label="Calibration steps"
+        onStep={busy ? undefined : go}
+      />
+      {step === 0 &&
+        (swatch ? (
+          <>
+            <div data-testid="swatch-description">
+              <p>
+                {mixes(swatch.entries.length)} on {swatch.cards.length} upright
+                card{swatch.cards.length === 1 ? '' : 's'} (
+                {swatch.cards
+                  .map(
+                    (c) =>
+                      `${c.plan.width.toFixed(0)} x ${c.plan.height.toFixed(0)} mm`,
+                  )
+                  .join(', ')}
+                ). Same filaments, 3+ walls.
+              </p>
+              {swatch.dropped.length > 0 && (
+                <p>
+                  The {swatch.dropped.length} smallest colour
+                  {swatch.dropped.length === 1 ? ' does' : 's do'} not fit.
+                </p>
+              )}
+            </div>
+            {swatch.cards.map((c, k) => (
+              <div key={k} className="ca-card">
+                <CardExample plan={c.plan} cur={-1} corners={false} />
+              </div>
+            ))}
+            <div className="ca-row ca-center">
+              <Button
+                icon="download"
+                disabled={busy}
+                onClick={() => void get3mf()}
+              >
+                Download card
+              </Button>
+            </div>
+            <SetNotes />
+          </>
+        ) : (
+          <p data-testid="swatch-none">Your palette has no mixes to print.</p>
+        ))}
+      <div
+        hidden={step !== 1}
+        className="ca-source"
+        data-testid="swatch-source"
+      >
         {record ? (
           <p>
             Swatch with {mixes(record.plan.entries.length)}, {whenText(record)}.
           </p>
         ) : null}
-        {records.length > 0 && (
+        {choices > 1 && (
           <Field inline label="Printed swatch">
             <SelectField
               value={shownId ?? ''}
@@ -433,16 +524,17 @@ export function SwatchCalibration({
             </SelectField>
           </Field>
         )}
-        <div className="actions wrap">
+        <div className="ca-row ca-end">
           <FileButton
-            accept=".md,.3mf,text/markdown"
+            accept=".3mf,.md,text/markdown"
             data-testid="swatch-import"
+            title="Load the 3MF of the swatch you printed"
             onChange={(e) => {
               void load(e.target.files?.[0]);
               e.target.value = '';
             }}
           >
-            Load a legend or 3MF
+            Other card
           </FileButton>
         </div>
         {single && !record && (
@@ -453,12 +545,14 @@ export function SwatchCalibration({
               setChosen(undefined);
             }}
           >
-            My printed card has only one patch (an older download)
+            My card has only one patch (an older download)
           </Checkbox>
         )}
       </div>
-      {msg && <p className="note">{msg}</p>}
-      {shown && changed.length > 0 && (
+      {step === 1 && !shown && (
+        <p className="note">No swatch yet: print one first.</p>
+      )}
+      {step > 0 && shown && changed.length > 0 && (
         <p className="note bad" role="alert" data-testid="swatch-other-set">
           Printed with other filaments than your slots hold now (slot
           {changed.length === 1 ? '' : 's'}{' '}
@@ -466,20 +560,29 @@ export function SwatchCalibration({
           those filaments, or pick another swatch.
         </p>
       )}
-      {shown && !changed.length && !readable && (
+      {step > 0 && shown && !changed.length && !readable && (
         <p className="note bad" role="alert">
           Your printer and filament settings cannot make every mix on this
           swatch, so it cannot be read now.
         </p>
       )}
-      {shown && readable && (
+      {photos && (
         <SwatchPhotos
           key={swatchId(shown)}
           swatch={shown}
           recorded={!!record}
           target={swatchTarget}
           onApplied={onApplied}
+          step={step}
+          setStep={go}
+          onClose={onClose}
+          foot={foot}
         />
+      )}
+      {msg && step < 2 && (
+        <p className="note" role="status">
+          {msg}
+        </p>
       )}
     </Dialog>
   );
