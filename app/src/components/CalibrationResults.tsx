@@ -139,7 +139,7 @@ export function UnmatchedCalibration({
   const unmatched = Sets.unmatchedCalibration();
   if (!unmatched) return null;
   return (
-    <p role="status">
+    <p role="status" className="ca-row">
       A saved calibration from{' '}
       {new Date(unmatched.fittedAt).toLocaleDateString()} doesn't match these
       filaments.{' '}

@@ -18,15 +18,13 @@ const swatch = planSwatch([
 ]);
 
 describe('swatch print', () => {
-  it('downloads the 3mf and the legend and says where they went', async () => {
+  it('downloads the 3mf alone and says where it went', async () => {
     const msg = await saveSwatch(swatch!, 'duck');
-    expect(saveFile).toHaveBeenCalledTimes(2);
-    const [a, b] = vi.mocked(saveFile).mock.calls;
+    expect(saveFile).toHaveBeenCalledTimes(1);
+    const [a] = vi.mocked(saveFile).mock.calls;
     expect(a[0]).toBe('duck_swatch.3mf');
     expect((a[1] as Uint8Array).byteLength).toBeGreaterThan(1000);
-    expect(b[0]).toBe('duck_swatch_legend.md');
-    expect(b[1] as string).toContain('#aabbcc');
-    expect(msg).toBe('Saved duck_swatch.3mf and duck_swatch_legend.md.');
+    expect(msg).toBe('Saved duck_swatch.3mf.');
   });
 
   it('reports a cancelled download', async () => {

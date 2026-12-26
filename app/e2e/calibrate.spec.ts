@@ -23,11 +23,11 @@ const corners = JSON.parse(
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
 /** Step 1 is the print: go to the photo step. */
 async function toUpload(dlg: Locator) {
-  await dlg.getByRole('button', { name: 'Already printed' }).click();
+  await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dlg.getByTestId('tip-paper')).toBeVisible();
 }
 const confirm = (dlg: Locator) =>
-  dlg.getByRole('button', { name: 'Use these colours' });
+  dlg.getByRole('button', { name: 'Next', exact: true });
 /** Use the colours and wait for the fit; then open the numbers. */
 async function fitAndOpenNumbers(dlg: Locator) {
   await confirm(dlg).click();
