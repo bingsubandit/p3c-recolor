@@ -73,6 +73,40 @@
   align-items: center;
   gap: var(--s-2);
 }
+.ca-center {
+  justify-content: center;
+}
+.ca-end {
+  justify-content: flex-end;
+}
+.ca-contents {
+  display: contents;
+}
+.ca-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.ca-source[hidden] {
+  display: none;
+}
+.ca-source > *,
+.ca .cal-photos > * {
+  margin: 0;
+}
+.ca-cards svg {
+  width: 100%;
+  height: auto;
+}
+.ca-scroll {
+  overflow-x: auto;
+}
+.ca-result[hidden] {
+  display: none;
+}
+.ca .cal-read {
+  width: min(100%, 22rem);
+}
 .ca-working {
   display: flex;
   flex-direction: column;
@@ -92,4 +126,10 @@
 }
 .ui-dialog.cal .canvas-wrap {
   margin-top: var(--s-3);
+}
+.ca .card-status:empty {
+  display: none;
+}
+.ca-cards svg {
+  max-height: 8rem;
 }

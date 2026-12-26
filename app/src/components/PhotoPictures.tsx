@@ -33,7 +33,7 @@ const Card = ({ x = 30, y = 30, w = 60, h = 26 }) => (
 /** The front of the card to photograph, in its own colours, with the small tab on its foot. */
 export function FrontFacing({ plan }: { plan: CardPlan }) {
   const s = 100 / plan.width;
-  const h = Math.max(plan.height * s, 22);
+  const h = Math.min(Math.max(plan.height * s, 22), 40);
   const sv = h / plan.height;
   return (
     <Scene>

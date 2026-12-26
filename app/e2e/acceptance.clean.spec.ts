@@ -28,8 +28,8 @@ const card = (d: Locator) => d.getByLabel('Choose photo');
 async function openCal(page: Page) {
   const dlg = await openCalibrate(page);
   // a downloaded card that waits for its photo opens on the photo step
-  const printed = dlg.getByRole('button', { name: 'Already printed' });
-  if (await printed.isVisible()) await printed.click();
+  if (await dlg.getByRole('button', { name: 'Download card' }).isVisible())
+    await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   return dlg;
 }
 
@@ -37,14 +37,16 @@ async function openCal(page: Page) {
 async function calibrate(page: Page) {
   const dlg = await openCal(page);
   // a set whose card design differs between versions asks which design the photo shows (nothing is picked silently)
-  // the card-plan note is rendered in the same pass as the button (both follow `resolved`), so once the note is
-  // visible the button's presence is decided and the check below needs no further wait
-  await expect(dlg.getByTestId('card-plan-source')).toBeVisible();
-  const useCurrent = dlg.getByTestId('card-plan-use-current');
-  if (await useCurrent.isVisible()) await useCurrent.click();
+  // the choice and the drop area are rendered in the same pass (both follow `resolved`), so once one of them is
+  // visible the choice's presence is decided
+  const newer = dlg.getByRole('radio', { name: /Newer card/ });
+  await expect(
+    newer.or(dlg.getByRole('button', { name: /Choose photo/ })).first(),
+  ).toBeVisible();
+  if (await newer.isVisible()) await dlg.getByText('Newer card').click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
   await expect(dlg.getByText(/16 patches read/)).toBeVisible();
-  await dlg.getByRole('button', { name: 'Use these colours' }).click();
+  await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
     timeout: 240_000,
   });
@@ -351,7 +353,8 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   await load(page);
   const dlg = await openCal(page);
   const confirmBtn = dlg.getByRole('button', {
-    name: 'Use these colours',
+    name: 'Next',
+    exact: true,
   });
   const input = card(dlg);
 
@@ -391,7 +394,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   await expect(dlg.getByText(/Couldn't find the card: /)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
   await expect(
-    dlg.getByText(/Choose a photo; at least \d+ patches must be read/),
+    dlg.getByText(/No patches read yet; at least \d+ are needed/),
   ).toBeVisible();
 
   await dlg.getByRole('button', { name: /^Close$/ }).click();
