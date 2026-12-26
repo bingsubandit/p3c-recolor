@@ -570,7 +570,12 @@ function slotRecord(
     return null;
   }
   const meta = isObj(j.meta) ? j.meta : {};
-  if (meta.uncalibrated === true || j.table.uncalibrated === true) {
+  // a table of converted fits holds no measurement of its own: the library has the fits it was baked from
+  if (
+    meta.uncalibrated === true ||
+    j.table.uncalibrated === true ||
+    typeof meta.sharedTerms === 'string'
+  ) {
     skip(where, ESTIMATE_SKIPPED);
     return null;
   }
@@ -671,6 +676,8 @@ function libraryRecords(
     source: CalibrationSource;
     printer: string;
     family: 'v1' | 'v2';
+    /** terms kept on the entry: they differ from the set's */
+    own?: LibraryEntry['shared'];
   };
   const fits: Fit[] = [];
   for (const [id, e] of Object.entries(lib.entries ?? {})) {
@@ -690,6 +697,7 @@ function libraryRecords(
       source: LibraryEntry['source'];
       printer?: string;
       family?: 'v1' | 'v2';
+      shared?: LibraryEntry['shared'];
     }) => {
       const mut = rgbOf(r.optics.mut);
       const alb = rgbOf(r.optics.alb);
@@ -709,6 +717,7 @@ function libraryRecords(
         printer:
           typeof r.printer === 'string' && r.printer ? r.printer : P3C_ID,
         family: r.family === 'v2' ? 'v2' : 'v1',
+        ...(r.family !== 'v2' && r.shared ? { own: r.shared } : {}),
       });
     };
     one(e);
@@ -716,7 +725,7 @@ function libraryRecords(
   }
   const groups = new Map<string, Fit[]>();
   for (const f of fits) {
-    const g = `${f.family}|${f.fittedAt}|${f.printer}|${f.source}`;
+    const g = `${f.family}|${f.fittedAt}|${f.printer}|${f.source}${f.own ? `|${JSON.stringify(f.own)}` : ''}`;
     groups.set(g, [...(groups.get(g) ?? []), f]);
   }
   const sharedOf = (family: 'v1' | 'v2') =>
@@ -737,14 +746,20 @@ function libraryRecords(
       fittedAt,
       printerModel: printer,
       family,
-      ...(carries ? { shared: { ...s } } : {}),
+      ...(g[0].own
+        ? { shared: { ...g[0].own, fittedAt } }
+        : carries
+          ? { shared: { ...s } }
+          : {}),
       filaments,
       source,
-      ...(carries && !exact
-        ? { provenance: `shared terms are those fitted at ${s.fittedAt}` }
-        : s && !carries
-          ? { provenance: 'the shared terms of this fit were not stored' }
-          : {}),
+      ...(g[0].own
+        ? {}
+        : carries && !exact
+          ? { provenance: `shared terms are those fitted at ${s.fittedAt}` }
+          : s && !carries
+            ? { provenance: 'the shared terms of this fit were not stored' }
+            : {}),
       ...(held ? { held: true as const } : {}),
       ...(setId ? { setId } : {}),
     };

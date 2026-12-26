@@ -10,7 +10,7 @@ import {
   lookupOptics,
   putOptics,
   saveLibrary,
-  setSharedV1,
+  replaceSharedV1,
   setSharedV2,
   sharedV1,
   sharedV2,
@@ -405,28 +405,42 @@ function recordIntoLibrary(
     return wrote;
   }
   const container = fitsForWrite(lib, r.setId ?? 'imported');
+  const written = new Set<LibraryEntry>();
   for (const fo of r.filaments) {
     const f = setFilamentOf(fo.key, filaments);
     if (!f) continue;
     const old = lookupOptics(f, container, r.family);
     if (old && time(old.fittedAt) >= time(r.fittedAt)) continue;
-    putOptics(container, f, {
-      optics: { mut: fo.mut, alb: fo.alb },
-      ...(fo.base ? { base: fo.base } : {}),
-      fittedAt: r.fittedAt,
-      source: r.source,
-      printer: r.printerModel,
-      family: r.family,
-      ...(fo.g !== undefined ? { g: fo.g } : {}),
-      setId: r.setId ?? 'imported',
-    });
+    written.add(
+      putOptics(container, f, {
+        optics: { mut: fo.mut, alb: fo.alb },
+        ...(fo.base ? { base: fo.base } : {}),
+        fittedAt: r.fittedAt,
+        source: r.source,
+        printer: r.printerModel,
+        family: r.family,
+        ...(fo.g !== undefined ? { g: fo.g } : {}),
+        setId: r.setId ?? 'imported',
+      }),
+    );
     wrote = true;
   }
   if (wrote && r.family === 'v1') {
     const sh = sharedV1Of(r);
     const own = sharedV1(container);
     if (sh && (!own || time(own.fittedAt) <= time(sh.fittedAt)))
-      setSharedV1(container, sh);
+      replaceSharedV1(container, sh, written);
+    else if (sh) {
+      // an older record: its fits keep their own terms where the set's differ
+      const { rback, ri, layer, depth } = sh;
+      if (
+        own!.rback !== rback ||
+        own!.ri !== ri ||
+        own!.layer !== layer ||
+        own!.depth !== depth
+      )
+        for (const e of written) e.shared = { rback, ri, layer, depth };
+    }
   } else if (wrote) {
     const sh = sharedV2Of(r);
     const own = sharedV2(container);

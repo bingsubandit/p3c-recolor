@@ -245,7 +245,7 @@ export function forkFits(
     for (const f of to.filaments) {
       const r = lookupOptics(f, src, fam);
       if (!r) continue;
-      putOptics(fitsForWrite(lib, to.id), f, {
+      const copy = putOptics(fitsForWrite(lib, to.id), f, {
         optics: r.optics,
         ...(r.base ? { base: r.base } : {}),
         fittedAt: r.fittedAt,
@@ -256,6 +256,7 @@ export function forkFits(
         setId: to.id,
         ...(identity ? { identity } : {}),
       });
+      if (r.shared) copy.shared = r.shared;
       n++;
     }
   if (n) {

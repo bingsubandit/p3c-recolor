@@ -64,7 +64,11 @@ export interface LibraryEntry {
   setId?: string;
   /** material identity of that set when the fit was made (sets.ts setIdentity): the calibration that produced it */
   identity?: string;
+  /** the v1 terms of this fit where they differ from the ones its set holds now; absent = the set's */
+  shared?: ShapeTerms;
 }
+/** The shared terms a fit's optics depend on. */
+export type ShapeTerms = Pick<SharedTerms, 'rback' | 'ri' | 'layer' | 'depth'>;
 export interface SharedTerms {
   rback: number;
   ri: number;
@@ -368,6 +372,33 @@ export function setSharedV1(lib: Library, t: SharedTerms): void {
   lib.shared = t;
   lib.sharedByFamily = { ...lib.sharedByFamily, v1: t };
   lib.version = 2;
+}
+const shapeOf = (t: ShapeTerms): ShapeTerms => ({
+  rback: t.rback,
+  ri: t.ri,
+  layer: t.layer,
+  depth: t.depth,
+});
+const sameShape = (a: ShapeTerms, b: ShapeTerms): boolean =>
+  a.rback === b.rback &&
+  a.ri === b.ri &&
+  a.layer === b.layer &&
+  a.depth === b.depth;
+
+/**
+ * Record the v1 terms of a new fit without relabelling the set's other fits: when the terms change, the entries the
+ * new fit did not write (`fitted`) keep the old ones on themselves.
+ */
+export function replaceSharedV1(
+  lib: Library,
+  t: SharedTerms,
+  fitted: ReadonlySet<LibraryEntry>,
+): void {
+  const old = sharedV1(lib);
+  if (old && !sameShape(old, t))
+    for (const e of Object.values(lib.entries))
+      if (!fitted.has(e)) e.shared ??= shapeOf(old);
+  setSharedV1(lib, t);
 }
 export function setSharedV2(lib: Library, t: SharedTermsV2): void {
   lib.sharedByFamily = { ...lib.sharedByFamily, v2: t };
