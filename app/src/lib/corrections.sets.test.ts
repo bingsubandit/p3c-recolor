@@ -1,4 +1,6 @@
 // Release plan 0C: a colour correction recorded for one filament set never reaches another set.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_SET, type FilamentSet } from './filaments';
 import { hexToLin } from './color';
@@ -44,13 +46,13 @@ const otherSet = (): FilamentSet => ({
 
 beforeEach(async () => {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
   C.loadPersisted();
 });
 afterEach(async () => {
   C.clearAll();
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('corrections belong to a filament set', () => {

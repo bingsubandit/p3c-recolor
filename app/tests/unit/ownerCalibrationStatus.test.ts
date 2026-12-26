@@ -1,5 +1,7 @@
 // What importing the owner's Dec 10 fit through the calibration dialog's import path does to the built-in set's
 // per-filament calibration status (the same steps as CalibrationDialog.importCal).
+// these tests are about the old built-in spools: their set and its shipped table
+import '../helpers/oldTable';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -21,11 +23,11 @@ const mem = new Map<string, string>();
   clear: () => mem.clear(),
 };
 beforeEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 afterEach(async () => {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('owner calibration file through the calibration dialog import path', () => {

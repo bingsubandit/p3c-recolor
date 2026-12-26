@@ -26,7 +26,6 @@ import {
   type TopColumnAsset,
 } from './flatTopPreview';
 import {
-  isDefaultTable,
   recipeKey,
   installedTopColumn,
   installedMidColumn,
@@ -41,6 +40,7 @@ import {
   topValuesChanged,
   type FlatSide,
 } from './optimizer';
+import { shippedOf } from './shippedTables';
 import { TOP_MID } from './topFaceRule';
 import TopWorker from './topColumn.worker?worker&inline';
 import type { ModelV2 } from './lightmodel/v2/types';
@@ -198,8 +198,9 @@ export function hurryBackground(): () => void {
 // ---- S --------------------------------------------------------------------------------------------------------
 
 async function fillTop(recipes: readonly Recipe[]): Promise<void> {
-  if (isDefaultTable()) {
-    if (!installedTopColumn()) setTopColumn(shippedTopColumn());
+  const shipped = shippedOf(table);
+  if (shipped) {
+    if (!installedTopColumn()) setTopColumn(shippedTopColumn(shipped));
     return;
   }
   const m = tableFlatModel();
@@ -267,7 +268,7 @@ export function midRecipesNeeded(
 
 /** False while an export needing the M of `recipes` (`midRecipesNeeded`) would have to wait for it. */
 export const topRecipesReady = (recipes: readonly Recipe[]): boolean =>
-  isDefaultTable() ||
+  shippedOf(table) !== undefined ||
   !tableFlatModel() ||
   recipes.every((r) => midRecipeFor(r) !== undefined);
 
@@ -336,8 +337,9 @@ async function runMid(): Promise<void> {
   let done = 0;
   try {
     for (;;) {
-      if (isDefaultTable()) {
-        if (!installedMidColumn()) setMidColumn(shippedMidColumn());
+      const shipped = shippedOf(table);
+      if (shipped) {
+        if (!installedMidColumn()) setMidColumn(shippedMidColumn(shipped));
         return;
       }
       const m = tableFlatModel();
@@ -406,7 +408,7 @@ export async function ensureTopRecipes(
 
 async function fillSlopes(recipes: readonly Recipe[]): Promise<void> {
   // the shipped table has its values prebaked
-  if (isDefaultTable()) return;
+  if (shippedOf(table)) return;
   const m = tableFlatModel();
   if (!m) return;
   const t = table;

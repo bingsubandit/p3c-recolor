@@ -19,12 +19,12 @@ import type { RGB } from '../color';
 import type { FilamentSet } from '../filaments';
 import {
   type Table,
-  defaultTable,
   predictedLin,
   recipeFeasible,
   recipeKey as optimizerKey,
   setTable,
 } from '../optimizer';
+import { legacyTable } from './legacyTable';
 import {
   bakeRefined,
   refined90Table,
@@ -420,7 +420,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
   const calibrations: unknown[] = [];
   mkdirSync(o.outDir, { recursive: true });
   // the default table is what a failed fit leaves (the calibration sim wrote it as `generic` for the 28)
-  const generic = await predictWith(() => defaultTable, all);
+  const generic = await predictWith(() => legacyTable, all);
   for (const a of arms)
     sets.forEach((_, si) => {
       lins[a.slice(4) as Arm][si] = [];

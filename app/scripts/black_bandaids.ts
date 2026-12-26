@@ -12,6 +12,7 @@ import {
   recipeFeasible,
   type Table,
 } from '../src/lib/optimizer.ts';
+import '../tests/helpers/oldTable.ts';
 
 const targets: [string, string][] = [
   ['navy', '#1F2A55'],

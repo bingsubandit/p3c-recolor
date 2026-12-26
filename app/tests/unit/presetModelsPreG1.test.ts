@@ -2,13 +2,21 @@
 // before the transparentInit change. Capture (only to regenerate on purpose): G1_CAPTURE=1 npx vitest run <this file>.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PRESETS, modelFromSet } from '../../src/lib/filaments';
+import {
+  BUILTIN_SET,
+  DEFAULT_SET_ID,
+  PRESETS,
+  modelFromSet,
+} from '../../src/lib/filaments';
 
 const FIXTURE = new URL(
   '../fixtures/preset_models_pre_g1.json',
   import.meta.url,
 );
-const plain = PRESETS.filter((p) => !p.filaments.some((f) => f.transparency));
+// the fixture was captured with the old built-in spools as the CMYKW preset
+const plain = PRESETS.map((p) =>
+  p.id === DEFAULT_SET_ID ? BUILTIN_SET : p,
+).filter((p) => !p.filaments.some((f) => f.transparency));
 
 describe('presets without transparency are unchanged by G1', () => {
   if (process.env.G1_CAPTURE) {

@@ -1,3 +1,4 @@
+import { isUntouchedDefault } from '../defaultSets';
 import type { SetFilament } from '../filaments';
 import * as Sets from '../sets';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
@@ -18,7 +19,11 @@ export function ownFilaments(): OwnFilament[] {
     set.filaments.forEach((filament, i) => {
       const key = filamentKey(identityOfLegacy(filament));
       const calibrated = status[i]?.calibrated === true;
-      if ((set.builtin && !calibrated) || found.get(key)?.calibrated) return;
+      if (
+        (isUntouchedDefault(set) && !calibrated) ||
+        found.get(key)?.calibrated
+      )
+        return;
       found.set(key, { filament, calibrated });
     });
   }

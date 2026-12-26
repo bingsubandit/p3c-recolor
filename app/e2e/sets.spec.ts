@@ -5,7 +5,10 @@ import {
   openSetup,
   setOption,
   setRow,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const calKey = 'p3c-recolor.calibration.v1';
@@ -43,8 +46,8 @@ test('switch to another set and back: fully calibrated again, same stored table,
   );
   await expect(undo(page)).toHaveAttribute('data-step', /^Copy filament set/);
 
-  await setRow(page, 'Starter set').click();
-  await expect(page.getByTestId('set-name')).toHaveText('Starter set');
+  await setRow(page, 'CMYKW').click();
+  await expect(page.getByTestId('set-name')).toHaveText('CMYKW');
   await expect(state).toContainText('Calibrated');
   expect(await stored(page)).toBe(before);
   await expect(undo(page)).toHaveAttribute('data-step', /^Change filament set/);
@@ -54,7 +57,7 @@ test('switch to another set and back: fully calibrated again, same stored table,
   await expect(page.getByTestId('set-name')).toHaveText('CMY');
   await expect(undo(page)).toHaveAttribute('data-step', /^Copy filament set/);
   await page.keyboard.press('Control+z');
-  await expect(page.getByTestId('set-name')).toHaveText('Starter set');
+  await expect(page.getByTestId('set-name')).toHaveText('CMYKW');
   await expect(state).toContainText('Calibrated');
   expect(await stored(page)).toBe(before);
 });
@@ -63,20 +66,22 @@ test('editing twice leaves one custom set', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await setFilament(page, 5, 'Frosty');
   await setFilament(page, 4, 'Jet');
-  // the second edit changed the first custom set: beside it there is the starter set only
+  // both edits changed the copy: beside it there is the other set only
   await expect(otherRows(page)).toHaveCount(1);
   await expect(page.getByTestId('set-status-cmykw')).toContainText(
     /^calibrated/,
   );
-  await expect(page.getByTestId('set-name')).not.toHaveText('Starter set');
+  await expect(page.getByTestId('set-name')).not.toHaveText('CMYKW');
 });
 
 test('rename and delete a set; deleting keeps the calibrations', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await importOwnerCalibration(page);
   await openSetup(page);
+  await setOption(page, 'Duplicate');
   await setFilament(page, 5, 'Frosty');
   await setOption(page, 'Rename');
   await page.getByLabel(/^New name of/).fill('Winter');
@@ -88,7 +93,7 @@ test('rename and delete a set; deleting keeps the calibrations', async ({ page }
     page.getByRole('alert').filter({ hasText: 'stay calibrated' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByTestId('set-name')).toHaveText('Starter set');
+  await expect(page.getByTestId('set-name')).toHaveText('CMYKW');
   await expect(page.getByTestId('setup-status')).toContainText('Calibrated');
   await expect(undo(page)).toHaveAttribute('data-step', /^Delete filament set/);
   await page.keyboard.press('Control+z');

@@ -1,4 +1,6 @@
 // "Reset to default calibration" forgets the fit of the active set's filaments, not only its stored table.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
@@ -12,9 +14,12 @@ import {
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
-beforeEach(() => mem.clear());
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
+  mem.clear();
+});
 afterEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 /** a fit of every filament of `set`, stored as that set's own */
@@ -67,7 +72,7 @@ describe('reset follows the filament into every set that holds it', () => {
     // A's stored table was baked from fits that are about to go
     mem.set(Cal.STORAGE_KEY, '{}');
     const affected = await Sets.resetActiveCalibration();
-    expect(affected).toEqual([BUILTIN_SET.name]);
+    expect(affected).toEqual(['CMYKW']);
     expect(mem.has(Cal.STORAGE_KEY)).toBe(false);
     // nothing is deleted silently: the reset fits are kept as history, out of matching and not offered as held fits
     expect(Object.keys(loadLibrary().history?.entries ?? {})).not.toHaveLength(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, type SetFilament } from './filaments';
+import { BUILTIN_SET, type SetFilament } from './filaments';
 import { linToLab } from './color';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
@@ -8,7 +8,7 @@ import {
   seeThroughFilaments,
 } from './seeThrough';
 
-const cmykw = PRESETS.find((p) => p.builtin)!.filaments;
+const cmykw = BUILTIN_SET.filaments;
 const withClear: SetFilament[] = [
   ...cmykw.slice(0, 4),
   {

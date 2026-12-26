@@ -4,11 +4,11 @@ import {
   settingLines,
   WALLS_NOTE,
 } from '../../src/lib/exportChecklist';
-import { PRESETS } from '../../src/lib/filaments';
+import { BUILTIN_SET } from '../../src/lib/filaments';
 import { trustState } from '../../src/lib/trust';
 import p3c from '../../src/assets/p3c_project_settings.json';
 
-const cmykw = PRESETS.find((p) => p.builtin)!.filaments;
+const cmykw = BUILTIN_SET.filaments;
 const calibrated = trustState(
   cmykw.map((f) => ({
     slot: f.slot,

@@ -7,14 +7,11 @@ import { Menu, type MenuEntry } from '../ui/Menu';
 import { Spool } from '../ui/Spool';
 import { StatusSymbol } from './StatusSymbol';
 
-export const setName = (s: FilamentSet): string =>
-  s.builtin ? 'Starter set' : s.name;
-
 /** For sets of the same name: the filaments of this one that not all of them have. */
 function apart(s: FilamentSet, all: readonly FilamentSet[]): string {
   const named = (f: FilamentSet['filaments'][number]) =>
     [f.brand, f.name].filter(Boolean).join(' ');
-  const twins = all.filter((x) => setName(x) === setName(s));
+  const twins = all.filter((x) => x.name === s.name);
   return s.filaments
     .map(named)
     .filter((n) => !twins.every((t) => t.filaments.some((f) => named(f) === n)))
@@ -45,9 +42,6 @@ export function setMenuItems(
     {
       id: 'rename',
       label: 'Rename',
-      // the starter set is the app's own: it keeps its name
-      disabled: !!s.builtin,
-      ...(s.builtin ? { hint: 'Duplicate the starter set to name it' } : {}),
       onSelect: () => edit({ id: s.id, kind: 'rename' }),
     },
     {
@@ -56,20 +50,16 @@ export function setMenuItems(
       onSelect: () =>
         setStep(
           'Copy filament set',
-          () => Sets.copySet(s, `${setName(s)} copy`),
+          () => Sets.copySet(s, `${s.name} copy`),
           onError,
         ),
     },
-    ...(s.builtin
-      ? []
-      : [
-          {
-            id: 'delete',
-            label: 'Delete set',
-            danger: true,
-            onSelect: () => edit({ id: s.id, kind: 'delete' }),
-          },
-        ]),
+    {
+      id: 'delete',
+      label: 'Delete set',
+      danger: true,
+      onSelect: () => edit({ id: s.id, kind: 'delete' }),
+    },
   ];
 }
 
@@ -188,7 +178,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                       ))}
                     </span>
                     <span className="name">
-                      {setName(s)}
+                      {s.name}
                       {apart(s, Sets.allSets()) && (
                         <small className="ui-field-hint">
                           {apart(s, Sets.allSets())}
@@ -216,7 +206,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
                   </Button>
                   <Menu
                     align="end"
-                    label={`Edit ${setName(s)}`}
+                    label={`Edit ${s.name}`}
                     items={setMenuItems(s, setEdit, onError)}
                   >
                     Edit
@@ -240,7 +230,7 @@ export function SetList({ onError }: { onError: (text: string) => void }) {
       </Button>
       {adding && (
         <ul className="starts" aria-label="Start from">
-          {PRESETS.filter((p) => !p.builtin).map((p) => (
+          {PRESETS.map((p) => (
             <li key={p.id}>
               <Button
                 variant="quiet"

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { createHash } from 'node:crypto';
-import { exportOk, loadCube } from './helpers';
+import { exportOk, loadCube, oldSpools } from './helpers';
 
 // Stage 1 step 10, browser parity: the production scorecard's Node run (app/benchmark/cube.bench.ts: assignModel
 // and exportP3C on the shipped estimate table) and the browser (the public UI: load the bundled painted cube, read
@@ -26,6 +26,8 @@ async function entries(bytes: Uint8Array) {
     if (!f.dir) out[name] = sha(await f.async('uint8array'));
   return out;
 }
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 test('Node assignments and export equal the browser for the same table', async ({ page }) => {
   const out = mkdtempSync(join(tmpdir(), 'bench-parity-'));
@@ -49,18 +51,21 @@ test('Node assignments and export equal the browser for the same table', async (
 
   // the browser starts on the shipped table (no calibration, no bake): the same table as the Node arm
   await loadCube(page, '/');
-  const rows = await page
-    .locator('.palette .row .mixbar')
-    .evaluateAll((els) =>
-      els.map((e) =>
-        [...e.querySelectorAll('.seg')]
-          .map((s) => s.getAttribute('title'))
-          .join(' · '),
-      ),
-    );
-  expect(rows).toHaveLength(node.rows.length);
-  // the rows are in palette order; compare as lists sorted by text so a row order change is not a false alarm
-  expect([...rows].sort()).toEqual(node.rows.map((r) => r.text).sort());
+  const rows = () =>
+    page
+      .locator('.palette .row .mixbar')
+      .evaluateAll((els) =>
+        els.map((e) =>
+          [...e.querySelectorAll('.seg')]
+            .map((s) => s.getAttribute('title'))
+            .join(' · '),
+        ),
+      );
+  // the rows are in palette order; compare as lists sorted by text so a row order change is not a false alarm.
+  // Polled: the old set's table is fetched at start, and a model opened before it arrives is solved again then
+  await expect
+    .poll(async () => (await rows()).sort())
+    .toEqual(node.rows.map((r) => r.text).sort());
 
   const { path } = await exportOk(page);
   const browserFile = new Uint8Array(readFileSync(path));

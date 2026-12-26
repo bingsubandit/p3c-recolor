@@ -1,3 +1,5 @@
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../../tests/helpers/oldTable';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   cpSync,

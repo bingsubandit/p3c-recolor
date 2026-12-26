@@ -69,6 +69,7 @@ describe('Setup: spools, printer, colour table and file', () => {
   });
 
   it('says the built-in set is calibrated once every filament is', async () => {
+    await Sets.resetSetupForTests({ old: true });
     await Sets.recordFit(builtinModel());
     await applyTableOfFits();
     render(<Panel />);
@@ -79,10 +80,10 @@ describe('Setup: spools, printer, colour table and file', () => {
     for (const b of slots()) expect(b).toHaveAccessibleName(/, calibrated\./);
   });
 
-  it('shows the built-in P3C + CMYKW by default', async () => {
+  it('shows P3C and the unbranded CMYKW set by default', async () => {
     const user = userEvent.setup();
     render(<Panel />);
-    expect(screen.getByTestId('set-name')).toHaveTextContent('Starter set');
+    expect(screen.getByTestId('set-name')).toHaveTextContent('CMYKW');
     expect(spools()).toHaveLength(5);
     await openPrinter(user);
     expect(screen.getByLabelText('Printer model')).toHaveValue('bambu-p3c');
@@ -138,23 +139,25 @@ describe('Setup: spools, printer, colour table and file', () => {
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
   });
 
-  it('editing a slot of the built-in set forks a custom copy; the set can be deleted again', async () => {
+  it('editing a slot changes the set itself; deleting the last set brings a fresh CMYKW', async () => {
     const user = userEvent.setup();
     render(<Panel />);
     await openCustom(user, 5);
     await user.clear(screen.getByLabelText('Filament name'));
     await user.type(screen.getByLabelText('Filament name'), 'Snow');
     await user.click(screen.getByRole('button', { name: 'Use this filament' }));
-    await waitFor(() => expect(Sets.activeSet().builtin).toBeUndefined());
-    expect(Sets.activeSet().filaments).toHaveLength(5);
-    expect(Sets.activeSet().filaments[4].name).toBe('Snow');
-    expect(Sets.allSets()[0].filaments[4].name).toBe('White');
-    expect(screen.getByTestId('set-name')).toHaveTextContent(
-      Sets.activeSet().name,
+    await waitFor(() =>
+      expect(Sets.activeSet().filaments[4].name).toBe('Snow'),
     );
+    expect(Sets.activeSet().id).toBe('cmykw-generic');
+    expect(Sets.allSets()).toHaveLength(1);
     await setOption(user, 'Delete set');
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
+    await waitFor(() =>
+      expect(Sets.activeSet().filaments[4].name).toBe('White'),
+    );
+    expect(Sets.allSets()).toHaveLength(1);
+    expect(screen.getByTestId('set-name')).toHaveTextContent('CMYKW');
   });
 
   it('picking a database filament fills the slot with brand, material, colour and TD', async () => {
@@ -210,7 +213,7 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(screen.queryByText(/nozzle prints every colour/i)).toBeNull();
     expect(screen.queryByText(/verified/i)).toBeNull();
     // the set is untouched and still fits
-    expect(Sets.activeSet().id).toBe('cmykw');
+    expect(Sets.activeSet().id).toBe('cmykw-generic');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -371,13 +374,16 @@ describe('Setup: spools, printer, colour table and file', () => {
     );
   });
 
-  it('selecting the calibrated set returns to CMYKW', async () => {
+  it('the New set menu offers CMYKW; its row returns to it', async () => {
     const user = userEvent.setup();
     render(<Panel />);
     await chooseSet(user, /^CMY$/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(3));
-    await user.click(screen.getByRole('button', { name: /^Starter set/ }));
-    await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw'));
+    await user.click(screen.getByRole('button', { name: /^CMYKW.*estimates/ }));
+    await waitFor(() => expect(Sets.activeSet().id).toBe('cmykw-generic'));
+    await chooseSet(user, /^CMY$/);
+    await chooseSet(user, /^CMYKW$/);
+    await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(5));
   });
 
   it('a non-CMYKW set (RGB + White) fills the list and leaves the P3C profile alone', async () => {

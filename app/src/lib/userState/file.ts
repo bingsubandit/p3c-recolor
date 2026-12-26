@@ -26,9 +26,23 @@ import {
 } from '../calibration/cardPlanStore';
 import { addReadings } from '../calibration/readings';
 import * as Corr from '../corrections';
-import { BUILTIN_SET, DEFAULT_SET_ID, type SetFilament } from '../filaments';
+import {
+  isUntouchedDefault,
+  LEGACY_KEYS_OF_SPOOLS,
+  SETUP_VERSION,
+  upgradeSetup,
+  usedOldSet,
+} from '../defaultSets';
+import {
+  BUILTIN_SET,
+  DEFAULT_SET_ID,
+  GENERIC_SET,
+  LEGACY_SET_ID,
+  type FilamentSet,
+  type SetFilament,
+} from '../filaments';
 import { P3C_ID } from '../printers';
-import { SET_CAL_PREFIX, restoreSetup, setIdentity } from '../sets';
+import { SET_CAL_PREFIX, allSets, restoreSetup, setIdentity } from '../sets';
 import { KEYS, lsReadJSON, lsWriteJSON } from '../state/storage';
 import {
   BUILTIN_IDENTITIES,
@@ -40,6 +54,7 @@ import {
   parseUserState,
   type CalibrationRecord,
   type Filament,
+  type Loadout,
   type Printer,
   type UserState,
 } from './schema';
@@ -114,12 +129,58 @@ const canon = (x: unknown): string =>
       : v,
   );
 
-const isBuiltinSet = (id: string): boolean => id === DEFAULT_SET_ID;
+const headKeys = (s: { filaments: readonly SetFilament[] }): string[] =>
+  s.filaments.map((f) => filamentKey(identityOfLegacy(f)));
+
+const untouched = (l: Loadout): boolean =>
+  l.id === DEFAULT_SET_ID &&
+  l.name === GENERIC_SET.name &&
+  !l.calibrationOnly?.length &&
+  canon(l.heads) === canon(headKeys(GENERIC_SET));
+
+/** The filament keys something of the user's holds: a set other than the default as it came, or a calibration. */
+const ownKeys = (s: UserState): Set<string> =>
+  new Set([
+    ...s.loadouts
+      .filter((l) => !untouched(l))
+      .flatMap((l) => l.heads.filter((h): h is string => !!h)),
+    ...s.calibrations.flatMap((r) => r.filaments.map((f) => f.key)),
+  ]);
+
+/**
+ * A file of an earlier version lists the set that was built into the app, used or not. It is read as a set of the
+ * user's when the file shows use of it (`usedOldSet`'s signs), and left out when it does not.
+ */
+function upgradeFile(state: UserState): UserState {
+  const old = state.loadouts.find(
+    (l) => l.id === LEGACY_SET_ID && l.name === BUILTIN_SET.name,
+  );
+  if (!old) return state;
+  const spool = (k: string | null) => !!k && LEGACY_KEYS_OF_SPOOLS.includes(k);
+  const used =
+    state.active?.loadoutId === LEGACY_SET_ID ||
+    state.calibrations.some(
+      (r) => r.setId === LEGACY_SET_ID || r.filaments.some((f) => spool(f.key)),
+    ) ||
+    !!state.corrections?.some(
+      (c) => c.held || c.parts?.some((p) => spool(p.key)),
+    ) ||
+    !!state.printedCards?.length ||
+    !!state.printedSwatches?.length ||
+    state.loadouts.some((l) => l !== old && l.heads.some(spool));
+  return {
+    ...state,
+    loadouts: state.loadouts.flatMap((l) =>
+      l !== old ? [l] : used ? [{ ...l, name: GENERIC_SET.name }] : [],
+    ),
+  };
+}
 const isBuiltinPrinter = (p: Printer): boolean =>
   p.id === P3C_ID || p.builtin === true;
 
 /** What importing a file would do on this device, computed without writing anything. */
-export async function planImport(incoming: UserState): Promise<ImportPlan> {
+export async function planImport(file: UserState): Promise<ImportPlan> {
+  const incoming = upgradeFile(file);
   const { state: cur } = await buildUserStateFromLegacy();
   const plan: ImportPlan = {
     state: incoming,
@@ -139,14 +200,15 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
   const have = <T>(xs: readonly T[] | undefined, id: (t: T) => string) =>
     new Map((xs ?? []).map((x) => [id(x), x]));
 
+  const own = ownKeys(cur);
   const curFil = have(cur.filaments, (f) => f.key);
   let attrs = 0;
   for (const f of incoming.filaments) {
     const c = curFil.get(f.key);
     if (!c) plan.added.filaments++;
     else if (
-      (f.hex ?? null) !== (c.hex ?? null) ||
-      (f.td ?? null) !== (c.td ?? null)
+      own.has(f.key) &&
+      ((f.hex ?? null) !== (c.hex ?? null) || (f.td ?? null) !== (c.td ?? null))
     )
       attrs++;
   }
@@ -165,9 +227,10 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
   }
   const curLoadouts = have(cur.loadouts, (l) => l.id);
   for (const l of incoming.loadouts) {
-    if (isBuiltinSet(l.id)) continue;
+    if (untouched(l)) continue;
     const c = curLoadouts.get(l.id);
-    if (!c) plan.added.loadouts++;
+    // the default set as it came is nothing of this device's: the file's simply takes its place
+    if (!c || (untouched(c) && canon(c) !== canon(l))) plan.added.loadouts++;
     else if (
       canon([c.name, c.heads, c.calibrationOnly ?? []]) ===
       canon([l.name, l.heads, l.calibrationOnly ?? []])
@@ -382,9 +445,8 @@ async function restoreSlot(
   const t = r.legacyTable;
   if (!t || r.held || !r.setId || !headKeys) return false;
   if (canon(headKeys) !== canon(t.order)) return false;
-  const key = isBuiltinSet(r.setId)
-    ? Cal.STORAGE_KEY
-    : SET_CAL_PREFIX + r.setId;
+  const key =
+    r.setId === LEGACY_SET_ID ? Cal.STORAGE_KEY : SET_CAL_PREFIX + r.setId;
   if (await Cal.loadStored(key)) return false;
   const bases = r.filaments.map((f) => f.base);
   const model = {
@@ -450,24 +512,36 @@ export async function applyImport(
   const skipped = new Set(
     replace ? [] : plan.conflicts.map((c) => `${c.kind}:${c.id}`),
   );
+  const own = ownKeys(cur);
   const filaments = new Map<string, Filament>([
     ...inc.filaments.map((f) => [f.key, f] as const),
-    ...cur.filaments.map((f) => [f.key, f] as const), // this device's attributes win
+    // this device's attributes win, except those only the default set as it came has
+    ...cur.filaments
+      .filter(
+        (f) => own.has(f.key) || !inc.filaments.some((x) => x.key === f.key),
+      )
+      .map((f) => [f.key, f] as const),
   ]);
 
   // ---- printers and filament sets (the setup key)
-  const stored = lsReadJSON(KEYS.setup) as {
+  type StoredSets = {
     printers?: Record<string, unknown>[];
     sets?: { id: string; name: string; filaments: SetFilament[] }[];
     printerId?: string;
     setId?: string;
-  } | null;
+  };
+  const raw_ = lsReadJSON(KEYS.setup) as StoredSets | null;
+  const stored = raw_
+    ? (upgradeSetup(raw_, usedOldSet({})) as StoredSets)
+    : null;
   const setup = {
     printers: [...(stored?.printers ?? [])],
-    sets: [...(stored?.sets ?? [])],
+    // nothing stored: the sets this device shows
+    sets: [...(stored?.sets ?? allSets())],
     printerId: stored?.printerId,
     setId: stored?.setId,
   };
+  let added = 0;
   const put = <T extends { id: string }>(xs: T[], x: T) => {
     const i = xs.findIndex((y) => y.id === x.id);
     if (i < 0) xs.push(x);
@@ -478,7 +552,7 @@ export async function applyImport(
     put(setup.printers as { id: string }[], profileOf(p) as { id: string });
   }
   for (const l of inc.loadouts) {
-    if (isBuiltinSet(l.id) || skipped.has(`loadout:${l.id}`)) continue;
+    if (untouched(l) || skipped.has(`loadout:${l.id}`)) continue;
     const fs = l.heads.map((h) =>
       h ? setFilamentOf(h, filaments) : undefined,
     );
@@ -488,27 +562,41 @@ export async function applyImport(
       name: l.name,
       filaments: fs.map((f, i) => ({
         ...f!,
+        // the file keeps no short labels; the old built-in set had its own
+        ...(l.id === LEGACY_SET_ID && l.heads[i] === LEGACY_KEYS_OF_SPOOLS[i]
+          ? { abbr: BUILTIN_SET.filaments[i].abbr }
+          : {}),
         slot: i + 1,
         ...(l.calibrationOnly?.includes(i) ? { calibrationOnly: true } : {}),
       })),
     });
+    added++;
+  }
+  // the old built-in set takes the place of a default set nobody has touched
+  if (
+    inc.loadouts.some((l) => l.id === LEGACY_SET_ID) &&
+    setup.sets.some((s) => s.id === LEGACY_SET_ID)
+  ) {
+    const i = setup.sets.findIndex((s) => isUntouchedDefault(s as FilamentSet));
+    if (i >= 0) {
+      setup.sets.splice(i, 1);
+      if (!setup.setId || setup.setId === DEFAULT_SET_ID)
+        setup.setId = LEGACY_SET_ID;
+    }
   }
   // a device with no setup of its own takes the file's active printer and set
   if (!stored && inc.active) {
     if (inc.active.printerId) setup.printerId = inc.active.printerId;
     if (inc.active.loadoutId) setup.setId = inc.active.loadoutId;
   }
-  if (setup.printers.length || setup.sets.length || stored)
-    lsWriteJSON(KEYS.setup, setup);
+  if (stored || setup.printers.length || added)
+    lsWriteJSON(KEYS.setup, { ...setup, v: SETUP_VERSION });
 
   // ---- calibrations: fits into the library, tables into their slots
   const heads = new Map<string, readonly string[]>();
   for (const l of [...cur.loadouts, ...inc.loadouts])
     if (l.heads.every((h): h is string => !!h)) heads.set(l.id, l.heads);
-  heads.set(
-    DEFAULT_SET_ID,
-    BUILTIN_SET.filaments.map((f) => filamentKey(identityOfLegacy(f))),
-  );
+  heads.set(LEGACY_SET_ID, headKeys(BUILTIN_SET));
   const curCal = new Set(cur.calibrations.map((c) => c.id));
   const incoming = inc.calibrations.filter(
     (r) =>
@@ -521,7 +609,8 @@ export async function applyImport(
   for (const r of incoming) if (recordIntoLibrary(lib, r, filaments)) fits++;
   if (fits) saveLibrary(lib);
   for (const r of incoming) {
-    const sets = [BUILTIN_SET, ...setup.sets] as {
+    // the old spools' slot can be filled whether or not their set is listed
+    const sets = [...setup.sets, BUILTIN_SET] as {
       id: string;
       filaments: SetFilament[];
     }[];

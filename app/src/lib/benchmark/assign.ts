@@ -21,7 +21,6 @@ import {
 } from '../onestep/solve';
 import {
   DEFAULT_PARAMS,
-  defaultTable,
   recipeKey,
   setMatchLevel,
   setTable,
@@ -42,6 +41,7 @@ import {
   type ArmDef,
 } from './arms';
 import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { legacyTable } from './legacyTable';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import { ESTIMATE_SEED } from '../genericOptics';
@@ -231,8 +231,8 @@ export function assignModel(
 // ---- arms of the assignment run ------------------------------------------------------------------------------
 
 /**
- * The estimate arm for the assignment: the whole table of the built-in set, which is the shipped generic table
- * (assets/generic_table.json, the output of the estimate route at the shipped photons and seed). The card run bakes
+ * The estimate arm for the assignment: the whole table of the old built-in set, which is its shipped table
+ * (public/legacy/table.json, the output of the estimate route at the shipped photons and seed). The card run bakes
  * only the 16 card recipes (`estimateArm`); the assignment needs every candidate recipe.
  */
 export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {
@@ -249,12 +249,12 @@ export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {
       'production estimate from hex + TD: the shipped generic table (every recipe)',
     family: 'estimate',
     route:
-      'assets/generic_table.json (optimizer defaultTable), the table the app starts with',
+      'public/legacy/table.json, the table the app shipped with for BUILTIN_SET',
     photons: null,
     workers: REFERENCE_WORKERS,
     seed: ESTIMATE_SEED,
     notes: ['the shipped table, not a new bake'],
-    build: async () => defaultTable,
+    build: async () => legacyTable,
   };
 }
 

@@ -1,5 +1,7 @@
 // Printer key on calibrations, material rules (export refusal, no cross-material mixes), plain set notes
 // and distinct filament labels.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -33,7 +35,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 const mem = installMemStorage();
 beforeEach(() => mem.clear());
 afterEach(async () => {
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const fil = (

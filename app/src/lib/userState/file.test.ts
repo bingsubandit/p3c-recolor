@@ -1,5 +1,7 @@
 // The user-state file and its import: migration from the legacy keys is in userState.test.ts; this covers what the
 // app does with the record (export, clear, import, the question before overwriting, reading it back at startup).
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   builtinModel,
@@ -22,14 +24,15 @@ import { loadUserState } from './store';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 
 const mem = installMemStorage({ enumerable: true });
-beforeEach(() => {
+beforeEach(async () => {
+  await Sets.resetSetupForTests({ old: true });
   mem.clear();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 const cmy = (): FilamentSet =>
@@ -47,7 +50,7 @@ async function fit(k: number) {
 }
 const wipe = async () => {
   mem.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 };
 const view = (s: FilamentSet) => ({
   status: JSON.stringify(Sets.calibrationStatus(s)),
@@ -81,10 +84,11 @@ describe('export, clear storage, import', () => {
     expect(Sets.allSets().some((s) => s.id === 'my-cmy')).toBe(false);
     const plan = await planImport(readUserStateFile(text));
     expect(plan.conflicts).toEqual([]);
-    expect(plan.added.loadouts).toBe(1);
+    // the added set and the old built-in one, which was used
+    expect(plan.added.loadouts).toBe(2);
     const msg = await applyImport(plan, false);
     expect(msg).toContain('Setup loaded');
-    expect(msg).toContain('1 filament set');
+    expect(msg).toContain('2 filament sets');
 
     const set = Sets.allSets().find((s) => s.id === 'my-cmy')!;
     expect(set.filaments).toHaveLength(3);
@@ -190,7 +194,8 @@ describe('import asks before it overwrites', () => {
     expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
       'Renamed here',
     );
-    expect(Sets.importSetup(old)).toEqual({ printers: 0, sets: 1 });
+    // the file holds the old built-in set too
+    expect(Sets.importSetup(old)).toEqual({ printers: 0, sets: 2 });
     expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
       cmy().name,
     );
@@ -211,7 +216,7 @@ describe('the stored user state', () => {
     const userState = mem.get(KEYS.userState)!;
     mem.clear();
     mem.set(KEYS.userState, userState);
-    await Sets.resetSetupForTests();
+    await Sets.resetSetupForTests({ old: true });
     expect(await hydrateFromStoredUserState()).toBe(true);
     const set = Sets.allSets().find((s) => s.id === 'my-cmy')!;
     expect(Sets.calibrationStatus(set).every((f) => f.calibrated)).toBe(true);

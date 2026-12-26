@@ -45,22 +45,23 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step | What                                                      | State |
-| ---- | --------------------------------------------------------- | ----- |
-| U.1  | New frame, setup always visible                           | done  |
-| U.2  | Setup panel, safe Clear                                   | done  |
-| U.3  | Design system, accent colour, named menus, colour list    | open  |
-| U.4  | Calibration in three steps                                | done  |
-| U.5  | Export on one page                                        | done  |
-| U.6  | Start page, filament picker, lighthouse                   | done  |
-| U.7  | Swatch check, clean-up; no screen left outside the system | done  |
-| U.8  | One white scale for matching and preview                  | done  |
-| U.9  | Owner feedback Dec 25                                     | done  |
-| U.10 | No freezing, build plate                                  | done  |
-| U.11 | Several models in one print                               | open  |
-| U.12 | Short UI text                                             | done  |
-| U.13 | Several built-in example models with picture tiles        | done  |
-| U.15 | Calibration as steps (Back, Next), no legend download     | done  |
+| Step | What                                                         | State |
+| ---- | ------------------------------------------------------------ | ----- |
+| U.1  | New frame, setup always visible                              | done  |
+| U.2  | Setup panel, safe Clear                                      | done  |
+| U.3  | Design system, accent colour, named menus, colour list       | open  |
+| U.4  | Calibration in three steps                                   | done  |
+| U.5  | Export on one page                                           | done  |
+| U.6  | Start page, filament picker, lighthouse                      | done  |
+| U.7  | Swatch check, clean-up; no screen left outside the system    | done  |
+| U.8  | One white scale for matching and preview                     | done  |
+| U.9  | Owner feedback Dec 25                                        | done  |
+| U.10 | No freezing, build plate                                     | done  |
+| U.11 | Several models in one print                                  | open  |
+| U.12 | Short UI text                                                | done  |
+| U.13 | Several built-in example models with picture tiles           | done  |
+| U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
+| U.15 | Calibration as steps (Back, Next), no legend download        | done  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 

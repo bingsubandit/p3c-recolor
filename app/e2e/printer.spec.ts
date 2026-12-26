@@ -6,11 +6,14 @@ import {
   openSetup,
   setupState,
   pickMenu,
-  setRow,
+
   openPrinterRow,
   spools,
   removeSpool,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -73,7 +76,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   const slot2 = page.getByRole('button', { name: /^Slot 2:.*Prusament/ });
   await expect(slot2).toBeVisible();
   await expect(slot2).toHaveAccessibleName(/, estimate\./);
-  await expect(page.getByTestId('set-name')).not.toHaveText('Starter set');
+  await expect(page.getByTestId('set-name')).toHaveText('CMYKW');
   await expect(setupState(page)).not.toHaveText(/^Calibrated/);
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await page.getByTestId('setup-status').click();
@@ -120,8 +123,9 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await expect(
     page.getByRole('button', { name: /^Slot 1:.*calibrated/ }),
   ).toBeVisible();
-  // back to the calibrated set: green again
-  await setRow(page, 'Starter set').click();
+  // back to the calibrated filaments: green again
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
   await expect(setupState(page)).toHaveText('Calibrated');
 });
 

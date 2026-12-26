@@ -196,7 +196,7 @@ function ClearDialog({
             )}
             <Row
               mark={icon('layers')}
-              text="Starter set, without its calibration"
+              text="A new CMYKW set"
             />
             <Row mark={icon('sun')} text="The viewer light" />
           </ul>

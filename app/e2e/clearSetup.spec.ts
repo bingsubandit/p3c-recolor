@@ -7,7 +7,10 @@ import {
   openSetup,
   setRow,
   spools,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 const records = (page: Page) =>
   page.evaluate(async () => {

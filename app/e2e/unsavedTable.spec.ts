@@ -4,7 +4,10 @@ import {
   importOwnerCalibration,
   loadCube,
   setupState,
+  oldSpools,
 } from './helpers';
+
+test.beforeEach(({ context }) => oldSpools(context));
 
 /** Every store refuses the built-in set's calibration table, as a full quota does; the hold keeps the rebuild waiting. */
 function refuseTable() {

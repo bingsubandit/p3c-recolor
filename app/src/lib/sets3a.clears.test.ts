@@ -1,5 +1,7 @@
 // The see-through set (three clears beside the references) moved to plan step 3C: here it only has to behave
 // sensibly. Colours and TDs are synthetic stand-ins; the TD is high enough that no card patch can show them.
+// these tests are about the old built-in spools: their set and its shipped table
+import '../../tests/helpers/oldTable';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +43,7 @@ const clears: FilamentSet = {
 const storage = installMemStorage();
 afterEach(async () => {
   storage.clear();
-  await Sets.resetSetupForTests();
+  await Sets.resetSetupForTests({ old: true });
 });
 
 describe('a set of see-through colours', () => {
