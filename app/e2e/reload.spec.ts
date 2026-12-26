@@ -44,9 +44,7 @@ async function openCube(page: Page) {
   await input(page).setInputFiles(CUBE);
   await expect(rows(page)).toHaveCount(3);
   await page.waitForFunction(async () => {
-    if (
-      !/"project":\{/.test(localStorage.getItem('p3c-recolor.session') ?? '')
-    )
+    if (!/"project":\{/.test(localStorage.getItem('p3c-recolor.session') ?? ''))
       return false;
     return (await indexedDB.databases()).some((d) => d.name === 'p3c-recolor');
   });
@@ -85,9 +83,7 @@ for (const [where, size] of [
   ['a desktop', { width: 1440, height: 900 }],
   ['a phone', { width: 390, height: 844 }],
 ] as const)
-  test(`a reload with a stored model never shows the start page, on ${where}`, async ({
-    page,
-  }) => {
+  test(`a reload with a stored model never shows the start page, on ${where}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openCube(page);
     await watch(page);
@@ -99,9 +95,7 @@ for (const [where, size] of [
     expect(s.stages).toHaveLength(1);
   });
 
-test('a selected colour keeps its column while the model is read back', async ({
-  page,
-}) => {
+test('a selected colour keeps its column while the model is read back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openCube(page);
   await rows(page).first().click();
@@ -119,9 +113,7 @@ test('a selected colour keeps its column while the model is read back', async ({
   expect(s.stages).toHaveLength(1);
 });
 
-test('without a stored model the start page is there at once, also after closing one', async ({
-  page,
-}) => {
+test('without a stored model the start page is there at once, also after closing one', async ({ page }) => {
   await watch(page);
   await page.goto('/?calphotons=100');
   await expect(landing(page)).toBeVisible();
@@ -143,9 +135,7 @@ for (const [what, change, message] of [
   ['gone', 'remove', null],
   ['unreadable', 'break', 'painted_cube.3mf could not be read'],
 ] as const)
-  test(`a stored model that is ${what} ends on the start page, once`, async ({
-    page,
-  }) => {
+  test(`a stored model that is ${what} ends on the start page, once`, async ({ page }) => {
     await openCube(page);
     await storedFile(page, change);
     await page.reload();
@@ -161,9 +151,7 @@ for (const [what, change, message] of [
     expect((await seen(page)).editor).toBe(false);
   });
 
-test('a file that is no model leaves a read that is under way alone', async ({
-  page,
-}) => {
+test('a file that is no model leaves a read that is under way alone', async ({ page }) => {
   await page.goto('/?calphotons=100');
   await input(page).setInputFiles({
     name: 'sphere.obj',
