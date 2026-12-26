@@ -38,6 +38,7 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `ListRow`                                  | A list row that opens details and holds its own buttons                                                                         |
 | `Stat`, `ShareBar`, `Sparkline`            | A figure with its name; shares of a whole; a small series                                                                       |
 | `Example`                                  | The picture of a matching choice                                                                                                |
+| `PickTile`                                 | Pick a thing by picture and name (example models), in `.ui-picks`                                                               |
 
 ## Guard
 

@@ -1,8 +1,10 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import type { ExampleModel } from '../lib/examples';
+import { ExampleTiles } from './ExamplePicker';
 import { Button, Icon } from '../ui';
 
-/** Empty state: the drop zone with the example, then what is loaded. */
+/** Empty state: the drop zone with the examples, then what is loaded. */
 export function EmptyState({
   status,
   setup,
@@ -14,7 +16,7 @@ export function EmptyState({
   status: string | null;
   setup: ReactNode;
   onOpen: () => void;
-  onExample: () => void;
+  onExample: (example: ExampleModel) => void;
   onFiles: (files: File[]) => void;
 }) {
   const [drag, setDrag] = useState(false);
@@ -46,10 +48,8 @@ export function EmptyState({
           <Button variant="main" icon="folder-open" onClick={onOpen}>
             Open model…
           </Button>
-          <Button icon="box" onClick={onExample}>
-            Try the lighthouse
-          </Button>
         </div>
+        <ExampleTiles onPick={onExample} />
       </div>
       {setup}
     </div>
