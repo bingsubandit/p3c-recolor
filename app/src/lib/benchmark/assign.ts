@@ -21,7 +21,6 @@ import {
 } from '../onestep/solve';
 import {
   DEFAULT_PARAMS,
-  defaultTable,
   recipeKey,
   setMatchLevel,
   setTable,
@@ -42,6 +41,7 @@ import {
   type ArmDef,
 } from './arms';
 import { BUILTIN_SET, modelFromSet } from '../filaments';
+import { legacyTable } from './legacyTable';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
 import { noPredict, type PredictRecord } from '../lightmodel/predictApi';
 import { ESTIMATE_SEED } from '../genericOptics';
@@ -249,12 +249,12 @@ export function shippedEstimateArm(set: FilamentSet = BUILTIN_SET): ArmDef {
       'production estimate from hex + TD: the shipped generic table (every recipe)',
     family: 'estimate',
     route:
-      'assets/generic_table.json (optimizer defaultTable), the table the app starts with',
+      'public/legacy/table.json, the table the app shipped with for BUILTIN_SET',
     photons: null,
     workers: REFERENCE_WORKERS,
     seed: ESTIMATE_SEED,
     notes: ['the shipped table, not a new bake'],
-    build: async () => defaultTable,
+    build: async () => legacyTable,
   };
 }
 

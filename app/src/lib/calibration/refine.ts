@@ -21,7 +21,6 @@ import { MC_TARGET_DE00 } from '../lightmodel/photonBudget';
 import type { RecipeSpec } from '../lightmodel/bakeCore';
 import { BAKE_TARGET_DE00 } from '../lightmodel/photonBudget';
 import {
-  defaultTable,
   rankedCandidates,
   recipeKey,
   setTable,
@@ -38,6 +37,7 @@ import {
   modelToJson,
   type Calibration,
 } from './store';
+import { shippedOf } from '../shippedTables';
 
 /** Monte Carlo target of the refined entries (dE00 sd per prediction) */
 export const REFINE_TARGET_DE00 = MC_TARGET_DE00;
@@ -67,7 +67,7 @@ export function calibrationKey(c: Calibration): string {
  * own bake.
  */
 export function refinable(c: Calibration | null): c is Calibration {
-  return !!c && !c.modelV2 && !c.meta.uncalibrated && c.table !== defaultTable;
+  return !!c && !c.modelV2 && !c.meta.uncalibrated && !shippedOf(c.table);
 }
 
 /** Refined 90-degree values, keyed `calibration|recipe`. */

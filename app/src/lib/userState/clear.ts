@@ -8,7 +8,8 @@
 //   undone:   take out what was written of the target, put back what is gone of the copy; where the records then
 //             differ, the copy becomes the backup and the copy of the other side is kept too
 import { dropPendingReadings, readingsForSave } from '../calibration/readings';
-import { DEFAULT_SET_ID } from '../filaments';
+import { isUntouchedDefault, SETUP_VERSION } from '../defaultSets';
+import { DEFAULT_SET_ID, type FilamentSet } from '../filaments';
 import { P3C_ID } from '../printers';
 import { asOnlyTab, canSeeTabs } from '../state/tabs';
 import {
@@ -74,6 +75,7 @@ const EMPTY_SETUP = JSON.stringify({
   sets: [],
   printerId: P3C_ID,
   setId: DEFAULT_SET_ID,
+  v: SETUP_VERSION,
 });
 
 /** localStorage records, in the order a clear removes them; the calibration slots go before these. */
@@ -101,6 +103,7 @@ export const CLEARED: readonly string[] = [
 export const KEPT: readonly string[] = [
   KEYS.session,
   KEYS.viewerLight,
+  KEYS.defaults,
   // computed values keyed by model content, nothing the user entered
   KEYS.slopeColumnsPrefix,
 ];
@@ -181,7 +184,6 @@ export interface Inventory {
 export function inventory(s: Snapshot): Inventory {
   const texts = { ...s.ls, ...s.idb };
   const { state } = migrateLegacy(texts, s.at);
-  const sets = state.loadouts.filter((l) => l.id !== DEFAULT_SET_ID);
   const json = <T>(k: string): T | null => {
     try {
       return JSON.parse(texts[k] ?? 'null') as T | null;
@@ -189,6 +191,13 @@ export function inventory(s: Snapshot): Inventory {
       return null;
     }
   };
+  const stored = (json<{ sets?: FilamentSet[] }>(KEYS.setup)?.sets ?? []);
+  const untouched = !stored.some(
+    (s) => s.id === DEFAULT_SET_ID && !isUntouchedDefault(s),
+  );
+  const sets = state.loadouts.filter(
+    (l) => l.id !== DEFAULT_SET_ID || !untouched,
+  );
   const lib = json<{
     history?: { entries?: object };
     quarantine?: { entries?: object };
@@ -238,7 +247,10 @@ function sameEmptySetup(text: string): boolean {
       printers?: unknown[];
       sets?: unknown[];
     };
-    return !j.printers?.length && !j.sets?.length;
+    return (
+      !j.printers?.length &&
+      !j.sets?.some((s) => !isUntouchedDefault(s as FilamentSet))
+    );
   } catch {
     return false;
   }

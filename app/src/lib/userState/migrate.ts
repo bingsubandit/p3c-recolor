@@ -2,8 +2,9 @@
 // writes or deletes anything; a part that cannot be read or mapped is skipped with its reason, never guessed.
 import { validSwatch } from '../calibration/cardPlanStore';
 import type { RGB } from '../color';
+import { upgradeSetup, usedOldSet, withDefault } from '../defaultSets';
 import {
-  BUILTIN_SET,
+  LEGACY_SET_ID,
   parseTdSource,
   type FilamentSet,
   type SetFilament,
@@ -86,7 +87,14 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   const state = emptyUserState(savedAt);
 
   // ---- setup: printers, sets, active ids
-  const setup = read(KEYS.setup);
+  const stored = read(KEYS.setup);
+  const setup =
+    stored === undefined || isObj(stored)
+      ? (upgradeSetup(
+          (stored ?? null) as Record<string, unknown> | null,
+          usedOldSet(texts),
+        ) ?? undefined)
+      : stored;
   const customSets: FilamentSet[] = [];
   let activePrinter: string | undefined;
   let activeSet: string | undefined;
@@ -113,12 +121,9 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
         : setup.printerId;
     if (typeof setup.setId === 'string') activeSet = setup.setId;
   } else if (setup !== undefined) skip(KEYS.setup, 'not an object');
-  const sets = [
-    BUILTIN_SET,
-    ...customSets.filter((s) => s.id !== BUILTIN_SET.id),
-  ];
+  const sets = withDefault(customSets);
 
-  // ---- filaments, from every set (the built-in five first, so their published attributes win)
+  // ---- filaments, from every set (the old built-in set is listed first, so its published attributes win)
   const filaments = new Map<string, Filament>();
   const keyOfLegacy = new Map<string, string>(); // legacy library key -> filament key
   const addFilament = (f: SetFilament): string => {
@@ -217,7 +222,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   for (const k of [...new Set(slotKeys)].sort()) {
     const setId =
       k === KEYS.calibration
-        ? BUILTIN_SET.id
+        ? LEGACY_SET_ID
         : k.slice(KEYS.calibrationSetPrefix.length);
     const r = slotRecord(k, read(k), setId, addFilament, skip);
     if (r) records.push(r);

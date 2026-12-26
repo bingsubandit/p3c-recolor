@@ -15,7 +15,6 @@ import {
   SetForm,
   SetList,
   setMenuItems,
-  setName,
   type SetEdit,
 } from './SetList';
 import { SpoolTiles } from './SpoolTiles';
@@ -158,7 +157,7 @@ export function SetupPanel({
         <div className="ppbody">
           <header>
             <div className="title">
-              <h2 data-testid="set-name">{setName(set)}</h2>
+              <h2 data-testid="set-name">{set.name}</h2>
               <Button
                 variant="quiet"
                 size="sm"

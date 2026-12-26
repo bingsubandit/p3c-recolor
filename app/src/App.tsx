@@ -111,6 +111,7 @@ import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
 import type { SetupState } from './lib/sets';
+import { isUntouchedDefault } from './lib/defaultSets';
 import { useMySetup } from './components/MySetup';
 import {
   followOtherTabs,
@@ -421,7 +422,8 @@ export default function App({
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
       // a set of your own is calibrated filament by filament; the note says so while some filament is an estimate
-      edited: !fset.builtin && status.some((f) => !f.calibrated),
+      edited:
+        !Sets.usesShippedTable(fset) && status.some((f) => !f.calibrated),
     });
   }, [
     fset,
@@ -454,7 +456,7 @@ export default function App({
       ? { progress: null }
       : null;
   const setup = setupStatus({
-    setName: fset.builtin ? 'Starter set' : fset.name,
+    setName: fset.name,
     cal: calStates,
     keys: fset.filaments.map((x) => filamentKey(identityOfLegacy(x))),
     notSaved: !!notStored,
@@ -470,7 +472,7 @@ export default function App({
       lastRings.current = new Map(setup.spools.map((s) => [s.key, s.ring]));
   });
   const hasSetup =
-    !fset.builtin ||
+    !isUntouchedDefault(fset) ||
     !printer.builtin ||
     calStates.some((c) => c.state !== 'uncalibrated');
   const [mode, setMode] = useState<ViewMode>('predicted');

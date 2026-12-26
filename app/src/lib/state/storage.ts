@@ -14,7 +14,7 @@ export const KEYS = {
   correctionsQuarantine: 'p3c-recolor.corrections.quarantine',
   /** printer profiles + filament sets + active ids (sets.ts, global) */
   setup: 'p3c-recolor.setup.v1',
-  /** calibration of the built-in set; per-set ones use `calibrationSetPrefix + set id` (store.ts, global) */
+  /** calibration of the set the app shipped with before (LEGACY_SET_ID); per-set ones use `calibrationSetPrefix + set id` (store.ts, global) */
   calibration: 'p3c-recolor.calibration.v1',
   calibrationSetPrefix: 'p3c-recolor.calibration.v1.set.',
   /** per-filament optics library (calibration/library.ts, global) */
@@ -33,6 +33,8 @@ export const KEYS = {
   userState: 'p3c-recolor.user-state.v1',
   /** when the setup file was last saved and what it held (userState/fileStatus.ts, device-local) */
   savedFile: 'p3c-recolor.setup-file.v1',
+  /** written once this browser has been through defaultSets.ts: what it stores afterwards is the user's own */
+  defaults: 'p3c-recolor.default-sets',
 } as const;
 
 export const IDB_NAME = 'p3c-recolor';
