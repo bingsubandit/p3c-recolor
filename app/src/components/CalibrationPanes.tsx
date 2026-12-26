@@ -1,8 +1,5 @@
-// The panes of the card calibration: print the card, how to photograph it, which card a photo is read against.
+// The panes of the card calibration: print the card, how to photograph it, which card was printed.
 import { type CardPlan } from '../lib/calibration/card';
-import type { resolveCardPlan } from '../lib/calibration/cardPlanStore';
-import { FRONT_NOTE } from '../lib/calibration/photoText';
-import { isDebug } from '../lib/debug';
 import { CAL_LABEL, filamentCalStates } from '../lib/filamentStatus';
 import type { PrintEstimate } from '../lib/printEstimate';
 import { printerComparable, printerKey } from '../lib/printers';
@@ -10,17 +7,15 @@ import { totalGramsText, timeText } from '../lib/printSummary';
 import * as Sets from '../lib/sets';
 import {
   Button,
-  Checkbox,
-  Disclosure,
   FileButton,
-  Fold,
-  LinkButton,
+  Message,
+  Segmented,
   Spool,
   Stat,
   Tile,
 } from '../ui';
 import { CardExample } from './CardMarker';
-import { PHOTO_TIPS, PHOTO_WIDE } from './CalibrationSteps';
+import { PHOTO_LABELS } from './CalibrationSteps';
 import { needsWhitePaper, SetNotes } from './calibrationShared';
 import {
   DarkBehind,
@@ -72,11 +67,17 @@ export function CalSpools({ quiet = false }: { quiet?: boolean }) {
 export function CardPrintPane({
   printPlan,
   estimate,
-  onLegend,
+  downloaded,
+  busy,
+  onDownload,
+  onOpenSetup,
 }: {
   printPlan: CardPlan;
   estimate: PrintEstimate | null;
-  onLegend: () => void;
+  downloaded: boolean;
+  busy: boolean;
+  onDownload: () => void;
+  onOpenSetup?: () => void;
 }) {
   return (
     <>
@@ -84,6 +85,17 @@ export function CardPrintPane({
       <div className="ca-card">
         <CardExample plan={printPlan} cur={-1} corners={false} />
       </div>
+      <div className="ca-row ca-center">
+        <Button icon="download" disabled={busy} onClick={onDownload}>
+          Download card
+        </Button>
+        {onOpenSetup && (
+          <Button variant="quiet" icon="upload" onClick={onOpenSetup}>
+            Load calibration file
+          </Button>
+        )}
+      </div>
+      {downloaded && <Message kind="done">Print it, then come back.</Message>}
       <div className="ca-facts">
         <Stat
           testId="card-time"
@@ -106,14 +118,7 @@ export function CardPrintPane({
         <Tile picture={<SideUp />}>Standing up</Tile>
         <Tile picture={<Walls />}>3+ walls</Tile>
       </div>
-      {needsWhitePaper() ? (
-        <SetNotes />
-      ) : (
-        <Disclosure title="Your filaments">
-          <SetNotes />
-        </Disclosure>
-      )}
-      <LinkButton onClick={onLegend}>Download legend .md</LinkButton>
+      <SetNotes />
     </>
   );
 }
@@ -124,146 +129,89 @@ export function PhotoGuide({ plan }: { plan: CardPlan }) {
   return (
     <div className="ca-tiles">
       <Tile testId="tip-front" picture={<FrontFacing plan={plan} />}>
-        The side with the small tab is the front
+        {PHOTO_LABELS.front}
       </Tile>
       <Tile testId="tip-dark" picture={<DarkBehind />}>
-        Dark cloth behind
+        {PHOTO_LABELS.dark}
       </Tile>
       <Tile testId="tip-light" picture={<LightInFront />}>
-        Light in front
+        {PHOTO_LABELS.light}
       </Tile>
       <Tile testId="tip-glare" picture={<NoGlare />}>
-        Hold on white, then darken until no glare
+        {PHOTO_LABELS.glare}
       </Tile>
       <Tile
         testId="tip-paper"
         picture={<PaperBeside />}
         tone={paper ? 'warn' : undefined}
       >
-        White paper beside{paper && ' (required)'}
+        {PHOTO_LABELS.paper}
+        {paper && '. Required for this set.'}
       </Tile>
       <Tile testId="tip-filters" picture={<FiltersOff />}>
-        Live Photo and filters off
+        {PHOTO_LABELS.filters}
       </Tile>
     </div>
   );
 }
 
-/** The photo instructions in full. */
-export function PhotoHelp() {
-  return (
-    <Fold summary="More about the photo">
-      <ul>
-        {[...PHOTO_TIPS, ...PHOTO_WIDE]
-          .filter((t) => ['raw', 'exposure', 'flat', 'many'].includes(t.id))
-          .map((t) => (
-            <li key={t.id} data-testid={`tip-${t.id}`}>
-              <strong>{t.title}.</strong> {t.text}
-            </li>
-          ))}
-      </ul>
-      <p data-testid="card-photo-help">
-        Straight on, camera level, the card filling most of the frame. Soft,
-        even light from above (a cloudy window, or a lamp bounced off a white
-        wall), no lamp at the mirror angle, no direct sun. {FRONT_NOTE} Put
-        something dark and matt behind it and white paper in the frame. Turn off
-        Live Photo, filters, beauty and HDR; RAW (ProRAW, DNG) is best. If the
-        white glares, press and hold a white strip until it locks (Android: tap,
-        then the padlock) and slide brightness down. Outline off? Drag a corner,
-        or click the four OUTER corners of the card (not its foot): top left,
-        top right, bottom right, bottom left. One card per photo; more photos
-        from slightly different spots help.
-      </p>
-    </Fold>
-  );
-}
-
-/** Which card design the photo is read against, with the ways to correct it. */
-export function CardPlanSource({
-  resolved,
-  earlierDesign,
-  onEarlierDesign,
-  onAnswered,
+/**
+ * Which card was printed, asked only when the app cannot tell: the two designs as pictures when they differ, and
+ * the card's own file (3MF) for any other.
+ */
+export function CardChoice({
+  plans,
+  picked,
+  onPick,
   onImport,
 }: {
-  resolved: ReturnType<typeof resolveCardPlan>;
-  earlierDesign: boolean;
-  onEarlierDesign: (on: boolean) => void;
-  /** the user chose a design when this browser had no record of the printed card */
-  onAnswered: () => void;
+  /** the newer and the older design, when both are possible */
+  plans?: { newer: CardPlan; older: CardPlan };
+  picked?: 'newer' | 'older';
+  onPick: (which: 'newer' | 'older') => void;
   onImport: (file: File | undefined) => void;
 }) {
-  // the design name and plan code mean nothing to a user; `?debug` shows them
-  const code = isDebug()
-    ? ` (plan ${resolved.plan.planId}, ${resolved.plan.design})`
-    : '';
+  const picture = (plan: CardPlan) => (
+    <CardExample plan={plan} cur={-1} corners={false} />
+  );
   return (
-    <div className="ca-source" data-testid="card-plan-source">
-      <p>
-        {resolved.source === 'printed'
-          ? resolved.imported
-            ? 'Card: from your loaded file'
-            : `Card: downloaded ${new Date(resolved.printedAt ?? 0).toLocaleDateString()}`
-          : resolved.source === 'earlier-design'
-            ? 'Card: earlier design (to Dec 15)'
-            : 'Card: current design'}
-        {code}.
-      </p>
-      {resolved.unrecorded && (
-        <Fold
-          summary="Printed earlier or elsewhere?"
-          open={!!resolved.alternative}
-        >
-          <p data-testid="card-plan-unrecorded">
-            {resolved.alternative
-              ? 'The card design changed: choose yours, or load its legend or 3MF.'
-              : 'Printed card unknown: load its legend or 3MF.'}
-          </p>
-          <div className="ca-row">
-            {resolved.alternative && (
-              <>
-                <Button
-                  data-testid="card-plan-use-current"
-                  onClick={() => {
-                    onEarlierDesign(false);
-                    onAnswered();
-                  }}
-                >
-                  Use current design
-                </Button>
-                <Button
-                  data-testid="card-plan-use-earlier"
-                  onClick={() => {
-                    onEarlierDesign(true);
-                    onAnswered();
-                  }}
-                >
-                  Use earlier design (to Dec 15)
-                </Button>
-              </>
-            )}
-            <FileButton
-              accept=".md,.3mf,text/markdown"
-              data-testid="card-plan-import"
-              onChange={(e) => {
-                onImport(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            >
-              Load a legend or 3MF
-            </FileButton>
-          </div>
-        </Fold>
+    <>
+      {plans && (
+        <>
+          <h3>Which card did you print?</h3>
+          <Segmented
+            name="Which card did you print?"
+            className="ca-cards"
+            value={picked ?? ''}
+            options={[
+              {
+                value: 'newer',
+                label: 'Newer card',
+                picture: picture(plans.newer),
+              },
+              {
+                value: 'older',
+                label: 'Older card',
+                picture: picture(plans.older),
+              },
+            ]}
+            onChange={(v) => v && onPick(v)}
+          />
+        </>
       )}
-      {resolved.alternative && !resolved.unrecorded && (
-        <Checkbox
-          checked={earlierDesign}
-          onChange={(e) => onEarlierDesign(e.target.checked)}
+      <div className="ca-row ca-end">
+        <FileButton
+          accept=".3mf,.md,text/markdown"
+          data-testid="card-plan-import"
+          title="Load the 3MF of the card you printed"
+          onChange={(e) => {
+            onImport(e.target.files?.[0]);
+            e.target.value = '';
+          }}
         >
-          My card was printed before the patches were chosen by material (Dec 15
-          and earlier)
-        </Checkbox>
-      )}
-    </div>
+          Other card
+        </FileButton>
+      </div>
+    </>
   );
 }

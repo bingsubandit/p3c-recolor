@@ -23,11 +23,11 @@ const corners = JSON.parse(
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
 /** Step 1 is the print: go to the photo step. */
 async function toUpload(dlg: Locator) {
-  await dlg.getByRole('button', { name: 'Already printed' }).click();
+  await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dlg.getByTestId('tip-paper')).toBeVisible();
 }
 const confirm = (dlg: Locator) =>
-  dlg.getByRole('button', { name: 'Use these colours' });
+  dlg.getByRole('button', { name: 'Next', exact: true });
 /** Use the colours and wait for the fit; then open the numbers. */
 async function fitAndOpenNumbers(dlg: Locator) {
   await confirm(dlg).click();
@@ -71,8 +71,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/Read using/)).toBeVisible();
-  await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
+  await expect(dlg.getByText(/Colours read using/)).toBeVisible();
+  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await expect(
     dlg.getByRole('list', { name: 'What the app read' }).locator('li'),
@@ -204,7 +204,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
+  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   await expect(dlg.getByText(/Couldn't find the card/)).toHaveCount(0);
   await expect(dlg.getByRole('button', { name: /Re-pick the/ })).toHaveCount(0);
   await expect(
@@ -227,17 +227,19 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
   await expect(dlg.getByText(/Snapping the corners/)).toHaveCount(0);
-  await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
-  await expect(dlg.getByText(/Corners not snapped/)).toHaveCount(0);
+  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
+  await expect(dlg.getByText(/Kept your corners/)).toHaveCount(0);
 
   // by hand and back
   await dlg.getByRole('button', { name: 'Place corners by hand' }).click();
-  await expect(dlg.getByText(/Click top left outer corner/)).toBeVisible();
-  await dlg.getByRole('button', { name: 'Find card' }).click();
+  await expect(dlg.getByText(/Click the top left outer corner/)).toBeVisible();
+  await dlg
+    .getByRole('button', { name: 'Find the card automatically' })
+    .click();
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
-  await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
+  await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   // the colours can be used; the numbers (the measured cells with their dE00) come with the result
   await expect(confirm(dlg)).toBeEnabled();
   expect(errors).toEqual([]);
@@ -262,7 +264,7 @@ test.describe('phone', () => {
     await dlg
       .getByLabel('Choose photo')
       .setInputFiles(join(FIX, 'synth_card.png'));
-    await expect(dlg.getByText(/16 of 16 patches read/)).toBeVisible();
+    await expect(dlg.getByText(/16 patches read/)).toBeVisible();
     const canvas = dlg.getByLabel('Photo of the card');
     await canvas.scrollIntoViewIfNeeded();
     const b = (await canvas.boundingBox())!;
@@ -272,7 +274,7 @@ test.describe('phone', () => {
 
     if (browserName !== 'chromium') return; // touch events are sent through the Chromium protocol
     await dlg.getByRole('button', { name: 'Adjust' }).click();
-    await dlg.getByRole('checkbox', { name: /Snap moved corners/ }).uncheck();
+    await dlg.getByRole('checkbox', { name: /Snap corners/ }).uncheck();
     await canvas.scrollIntoViewIfNeeded();
     const r = (await canvas.boundingBox())!;
     const at = (x: number, y: number) => ({
@@ -290,6 +292,6 @@ test.describe('phone', () => {
     await touch('touchStart', { x: from.x - 18, y: from.y });
     await touch('touchMove', at(W / 2, H / 2));
     await touch('touchEnd');
-    await expect(dlg.getByText(/16 of 16 patches read/)).toHaveCount(0);
+    await expect(dlg.getByText(/16 patches read/)).toHaveCount(0);
   });
 });

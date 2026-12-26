@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -40,20 +40,18 @@ for (const [device, viewport] of [
 
     await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
     await expect(dlg.getByTestId('swatch-unsaved')).toBeVisible();
+    // the mixes of the palette's own swatch: the ones the download below prints
+    const printed = await dlg
+      .getByRole('table', { name: 'Mixes assumed on the swatch' })
+      .locator('tbody td:nth-child(3)')
+      .allTextContents();
+    expect(printed).toHaveLength(3);
     await shot(page, `unsaved-${device}`);
     await dlg.getByRole('button', { name: 'Close' }).click();
 
-    const files: string[] = [];
-    page.on('download', async (d) => {
-      if (d.suggestedFilename().endsWith('.md'))
-        files.push(readFileSync((await d.path())!, 'utf8'));
-    });
+    const download = page.waitForEvent('download');
     await pickMenu(page, 'Calibrate', /Print a swatch/);
-    await expect.poll(() => files.length).toBe(1);
-    const printed = [...files[0].matchAll(/^\| \d+ \|.*?\| ([^|]*%) \(/gm)].map(
-      (m) => m[1],
-    );
-    expect(printed).toHaveLength(3);
+    expect((await download).suggestedFilename()).toMatch(/_swatch\.3mf$/);
 
     // another mix for the first colour: the palette's own swatch now differs
     await page.locator('.palette .row .rowhead').first().click();
@@ -74,6 +72,8 @@ for (const [device, viewport] of [
     await expect(dlg.getByTestId('swatch-unsaved')).toHaveCount(0);
     await shot(page, `saved-${device}`);
     await dlg.getByLabel('Choose photo').setInputFiles(PHOTO);
+    await expect(dlg.getByTestId('card-found')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Next', exact: true }).click();
     const rows = dlg
       .getByRole('table', { name: 'Swatch measurements' })
       .locator('tbody tr');
@@ -81,7 +81,7 @@ for (const [device, viewport] of [
     const read = await rows.locator('td:nth-child(2)').allTextContents();
     expect([...read].sort()).toEqual([...printed].sort());
     // the fixture photo is not of this palette's colours
-    await dlg.getByLabel(/Patches are right/).check();
+    await dlg.getByLabel(/patches are right/).check();
     await dlg.getByRole('button', { name: 'Apply measured colours' }).click();
     await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();
     // the re-solve leaves the printed mixes and the readings as they were

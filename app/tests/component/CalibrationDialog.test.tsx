@@ -53,7 +53,7 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       expect(screen.getByTestId('set-note-single').textContent).toBe(
-        'Add a second filament to calibrate mixes.',
+        'Add at least a second filament to calibrate mixes.',
       );
     } finally {
       await Sets.resetSetupForTests();
@@ -83,9 +83,6 @@ describe('CalibrationDialog', () => {
     });
     try {
       render(<CalibrationDialog onClose={() => {}} />);
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Your filaments' }),
-      );
       const area = screen.getByTestId('set-notes').textContent!;
       expect(area).toContain('print it in Clear PETG');
       expect(area).not.toContain('blocked');
@@ -112,9 +109,11 @@ describe('CalibrationDialog', () => {
       within(screen.getByLabelText('Filaments of the set')).getAllByRole('img'),
     ).toHaveLength(5);
     expect(screen.getByTestId('step-photos')).not.toBeVisible();
-    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
-    // step 2: the pictures and the full instructions
-    await user.click(screen.getByRole('button', { name: 'Already printed' }));
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Back' }).disabled,
+    ).toBe(true);
+    // step 2: the drop area and the pictures
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('step-photos')).toBeVisible();
     for (const [id, words] of [
       ['front', 'The side with the small tab is the front'],
@@ -125,26 +124,22 @@ describe('CalibrationDialog', () => {
       ['filters', 'filters off'],
     ])
       expect(screen.getByTestId(`tip-${id}`).textContent).toContain(words);
-    const help = screen.getByTestId('card-photo-help').textContent!;
-    expect(help).toMatch(/One card per photo/);
-    expect(help).toMatch(/Straight on/);
-    expect(help).toMatch(/Live Photo/);
-    expect(help).toMatch(/mirror angle/);
-    expect(help).toMatch(/four\s+OUTER corners of the card/);
+    const drop = screen.getByRole('button', { name: /Choose photo/ });
+    expect(drop.textContent).toContain(
+      'Straight on, card fills the frame. 2+ photos, RAW if you can.',
+    );
     expect(screen.queryByRole('combobox')).toBeNull();
     // nothing can be used before cells are read from a photo
     expect(
       screen.getByText(/Choose a photo; at least 10 patches must be read/),
     ).toBeTruthy();
-    const use = screen.getByRole('button', {
-      name: 'Use these colours',
+    const next = screen.getByRole('button', {
+      name: 'Next',
     }) as HTMLButtonElement;
-    expect(use.disabled).toBe(true);
+    expect(next.disabled).toBe(true);
     // going back keeps the way open
     await user.click(screen.getByRole('button', { name: /Back/ }));
-    expect(
-      screen.getByRole('button', { name: 'Download legend .md' }),
-    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /legend/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Download card' })).toBeTruthy();
   });
   it('opens on the photo step when a downloaded card still waits for its photo', async () => {
@@ -152,13 +147,12 @@ describe('CalibrationDialog', () => {
     const user = userEvent.setup();
     const first = render(<CalibrationDialog onClose={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Download card' }));
-    await screen.findByRole('button', { name: 'Add the photo' });
+    await screen.findByText('Print it, then come back.');
     first.unmount();
     render(<CalibrationDialog onClose={() => {}} />);
     expect(screen.getByTestId('step-photos')).toBeVisible();
-    expect(screen.getByTestId('card-plan-source').textContent).toMatch(
-      /Card: downloaded/,
-    );
+    // the app made this card: it asks nothing
+    expect(screen.queryByTestId('card-plan-source')).toBeNull();
   });
   it('the paper tile of the photo step says white paper is required for a set that needs it', async () => {
     await Sets.saveSet({
@@ -176,9 +170,9 @@ describe('CalibrationDialog', () => {
       expect(screen.getByTestId('low-contrast-note').textContent).toMatch(
         /white paper/i,
       );
-      await user.click(screen.getByRole('button', { name: 'Already printed' }));
+      await user.click(screen.getByRole('button', { name: 'Next' }));
       expect(screen.getByTestId('tip-paper').textContent).toMatch(
-        /\(required\)/,
+        /Required for this set/,
       );
     } finally {
       await Sets.resetSetupForTests();
@@ -224,7 +218,7 @@ describe('CalibrationDialog', () => {
       screen.queryByRole('button', { name: 'Fit roof weight' }),
     ).toBeNull();
   });
-  it('downloads the card 3mf and the legend', async () => {
+  it('downloads the card 3mf, and no legend', async () => {
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Download card' }));
@@ -232,14 +226,9 @@ describe('CalibrationDialog', () => {
     expect(dl.saved[0].filename).toBe('p3c_calibration_card.3mf');
     const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
     expect(zip.file('3D/3dmodel.model')).toBeTruthy();
-    await user.click(
-      screen.getByRole('button', { name: 'Download legend .md' }),
-    );
-    await waitFor(() => expect(dl.saved).toHaveLength(2));
-    const md = await dl.saved[1].blob.text();
-    expect(md).toContain('Each photo shows one card');
-    expect(md).toContain('four OUTER corners');
-    expect(md).toContain('black strip on one side and a white strip');
+    expect(zip.file('Metadata/p3c_card_plan.json')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /legend/i })).toBeNull();
+    expect(dl.saved).toHaveLength(1);
   });
   it('gives no readings for a photo that only one strip colour could scale: a new photo is asked, no override', async () => {
     // a flat grey photo: the black strips are as bright as the white ones (no real black)
@@ -277,7 +266,7 @@ describe('CalibrationDialog', () => {
     }));
     const user = userEvent.setup();
     render(<CalibrationDialog onClose={() => {}} />);
-    await user.click(screen.getByRole('button', { name: 'Already printed' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.upload(
       screen.getByLabelText('Choose photo'),
       new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
@@ -310,11 +299,11 @@ describe('CalibrationDialog', () => {
     expect(document.body.textContent).not.toMatch(/Colours not read/);
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Use these colours',
+        name: 'Next',
       }).disabled,
     ).toBe(true);
     expect(
-      screen.queryByRole('checkbox', { name: /Use despite photo problems/ }),
+      screen.queryByRole('checkbox', { name: /Use it anyway/ }),
     ).toBeNull();
     vi.unstubAllGlobals();
   });

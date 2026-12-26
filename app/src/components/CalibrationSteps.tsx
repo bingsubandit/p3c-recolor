@@ -1,60 +1,24 @@
 // Presentational pieces of the calibration dialog: the photo tips' text, the agreement bar and the check rows.
 // No state; the dialog (CalibrationDialog.tsx) owns the flow.
-import { CARD_BACKING, FRONT_NOTE } from '../lib/calibration/photoText';
 import { DIFFERENT_DE, matchLevel } from '../lib/matchLevel';
 import { ScaleBar } from '../ui';
 import { Icon, type IconName } from './Icon';
 
 export const CAL_STEPS = ['Print', 'Photo', 'Result'] as const;
 
-interface Tip {
-  id: string;
-  title: string;
-  text: string;
-}
+/** The words under the pictures of how to take the photo (lib/calibration/photoText.ts has the full protocol). */
+export const PHOTO_LABELS = {
+  front: 'The side with the small tab is the front',
+  dark: 'Dark cloth behind',
+  light: 'Light in front, soft, no reflections',
+  glare: 'Hold on white, then darken until no glare',
+  paper: 'White paper beside',
+  filters: 'Live Photo, HDR, filters off',
+} as const;
 
-/** The tips of the photo protocol (lib/calibration/photoText.ts has the full text). */
-export const PHOTO_TIPS: readonly Tip[] = [
-  {
-    id: 'filters',
-    title: 'Filters off',
-    text: 'Live Photo, HDR, beauty off.',
-  },
-  {
-    id: 'light',
-    title: 'Soft, even light',
-    text: 'Window or bounced lamp. No lamp reflection.',
-  },
-  {
-    id: 'paper',
-    title: 'White paper in the frame',
-    text: 'A sheet beside the card.',
-  },
-  {
-    id: 'raw',
-    title: 'RAW if available',
-    text: 'ProRAW or DNG keeps dark colours true.',
-  },
-];
-
-/** How the card is held, and how many photos. */
-export const PHOTO_WIDE: readonly Tip[] = [
-  {
-    id: 'exposure',
-    title: 'White not glaring',
-    text: 'Hold on a white strip, slide brightness down.',
-  },
-  {
-    id: 'flat',
-    title: 'Card upright and flat, straight on',
-    text: `Camera level, card filling the frame. ${FRONT_NOTE} ${CARD_BACKING}`,
-  },
-  {
-    id: 'many',
-    title: 'One photo or more',
-    text: 'One per card; more are better.',
-  },
-];
+/** The line of the drop area: what no picture shows. */
+export const PHOTO_HINT =
+  'Straight on, card fills the frame. 2+ photos, RAW if you can.';
 
 /**
  * The error on the card's patches before and after the fit, to scale (median dE00, shorter is closer), with the level
@@ -88,11 +52,7 @@ export function FitChange({
           />
         );
       })}
-      <p>
-        Shorter is closer. Past the line ({DIFFERENT_DE.toFixed(1)}): visibly
-        different.
-      </p>
-      <p>Measured on card patches; new mixes may be further off.</p>
+      <p>Colour error on the card: past the line looks different.</p>
     </div>
   );
 }

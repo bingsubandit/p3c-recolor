@@ -74,17 +74,21 @@ describe('swatch photo flow', () => {
     expect(
       screen.queryByRole('button', { name: /Fit and rebuild/ }),
     ).toBeNull();
+    const next = screen.getByRole('button', {
+      name: 'Next',
+    }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'fake measure' }));
+    await user.click(next);
     const apply = screen.getByRole('button', {
       name: 'Apply measured colours',
     }) as HTMLButtonElement;
-    expect(apply.disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'fake measure' }));
     const table = screen.getByRole('table', { name: 'Swatch measurements' });
     expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(Corr.count()).toBe(0);
     // no swatch was exported: the user confirms the listed mixes first
     expect(apply.disabled).toBe(true);
-    await user.click(screen.getByLabelText(/Matches my swatch legend/));
+    await user.click(screen.getByLabelText(/mixes on my card/));
     await user.click(apply);
     expect(onApplied).toHaveBeenCalledTimes(1);
     expect(Corr.count()).toBe(2);

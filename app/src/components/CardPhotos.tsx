@@ -1,5 +1,5 @@
-// One or more photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. A list of the
-// photos (thumbnail, name, state) sits beside the one shown; the others stay mounted (hidden) so nothing is lost.
+// One or more photos of the same card (see lib/calibration/combine.ts): each has its own CardMarker. Their
+// thumbnails stand above the one shown; the others stay mounted (hidden) so nothing is lost.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   combineMeasurements,
@@ -14,7 +14,7 @@ import {
   type CardMarkerProps,
   type MarkerInfo,
 } from './CardMarker';
-import { Button, Icon } from '../ui';
+import { Thumbs } from '../ui';
 
 export interface CardPhotosProps extends CardMarkerProps {
   /** the combined cells (see lib/calibration/combine.ts) */
@@ -28,9 +28,11 @@ export interface CardPhotosProps extends CardMarkerProps {
   ) => void;
   /** cells of the combined measurement, to draw as "what the app read" next to the list (dialog layout) */
   aside?: React.ReactNode;
-  /** shown while there is no photo yet; the photo list then waits for the first one */
+  /** shown under the drop area while there is no photo yet */
   intro?: React.ReactNode;
   onHasPhoto?: (has: boolean) => void;
+  /** a photo's card was not found (its corners are placed by hand) */
+  onNotFound?: (notFound: boolean) => void;
 }
 
 const STATE_TEXT: Record<MarkerInfo['state'], string> = {
@@ -54,6 +56,7 @@ export function CardPhotos({
   aside,
   intro,
   onHasPhoto,
+  onNotFound,
   canvasLabel = 'Photo of the card',
 }: CardPhotosProps) {
   const [count, setCount] = useState(1);
@@ -89,7 +92,15 @@ export function CardPhotos({
   const hasPhoto = infoBy.some((i) => i && i.state !== 'empty');
   const told = useRef(onHasPhoto);
   told.current = onHasPhoto;
-  useEffect(() => told.current?.(hasPhoto), [hasPhoto]);
+  useEffect(() => {
+    told.current?.(hasPhoto);
+  }, [hasPhoto]);
+  const notFound = infoBy.some((i) => i?.state === 'manual');
+  const toldFound = useRef(onNotFound);
+  toldFound.current = onNotFound;
+  useEffect(() => {
+    toldFound.current?.(notFound);
+  }, [notFound]);
   const waiting = !!intro && !hasPhoto;
   const setAt =
     <T,>(set: (f: (a: T[]) => T[]) => void, k: number) =>
@@ -100,94 +111,67 @@ export function CardPhotos({
         return b;
       });
   return (
-    <div className={`cal-photos${waiting ? ' waiting' : ''}`}>
-      <div className="cal-photo-main">
-        {waiting && intro}
-        {Array.from({ length: count }, (_, k) => (
-          <div key={k} data-testid={`card-photo-${k + 1}`} hidden={k !== shown}>
-            {count > 1 && <h5>Photo {k + 1} of the same card</h5>}
-            <CardMarker
-              primary={waiting}
-              plan={plan}
-              bases={bases}
-              onMeasured={setAt(setNubsBy, k)}
-              onQuality={setAt(setIssuesBy, k)}
-              onInfo={setAt(setInfoBy, k)}
-              canvasLabel={
-                k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
-              }
-            />
-          </div>
-        ))}
-      </div>
-      <div className="cal-photo-side" hidden={waiting}>
-        <h4>Photos</h4>
-        <ul className="cal-photo-list" aria-label="Photos">
-          {Array.from({ length: count }, (_, k) => {
-            const i = infoBy[k];
-            const st = i?.state ?? 'empty';
-            return (
-              <li key={k}>
-                <Button
-                  row
-                  selected={k === shown}
-                  aria-current={k === shown ? 'true' : undefined}
-                  onClick={() => setShown(k)}
-                >
-                  <span className="thumb">
-                    {i?.thumb ? (
-                      <img src={i.thumb} alt="" />
-                    ) : (
-                      <Icon name="image" />
-                    )}
-                  </span>
-                  <span className="meta">
-                    <b>Photo {k + 1}</b>
-                    <small>
-                      {k === shown && st !== 'empty'
-                        ? 'Showing now'
-                        : STATE_TEXT[st]}
-                    </small>
-                  </span>
-                  {st !== 'empty' && st !== 'finding' && i && i.cells > 0 && (
-                    <span className="ok" aria-label="patches read">
-                      <Icon name="circle-check" />
-                    </span>
-                  )}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-        <Button
-          block
-          icon="camera"
-          onClick={() => {
+    <div className="cal-photos">
+      {!waiting && (
+        <Thumbs
+          name="Photos"
+          selected={shown}
+          onSelect={setShown}
+          addLabel="Add another photo"
+          onAdd={() => {
             setCount((c) => c + 1);
             setShown(count);
           }}
+          items={Array.from({ length: count }, (_, k) => {
+            const i = infoBy[k];
+            const st = i?.state ?? 'empty';
+            return {
+              label: `Photo ${k + 1}`,
+              note: STATE_TEXT[st],
+              src: i?.thumb,
+              done: st !== 'empty' && st !== 'finding' && !!i && i.cells > 0,
+            };
+          })}
+        />
+      )}
+      {Array.from({ length: count }, (_, k) => (
+        <div
+          key={k}
+          className="cal-photo-main"
+          data-testid={`card-photo-${k + 1}`}
+          hidden={k !== shown}
         >
-          Add another photo
-        </Button>
-        {photoCountWarning(count) && (
-          <p className="note" role="status" data-testid="photo-count-warning">
-            {photoCountWarning(count)}
-          </p>
-        )}
-        {combined.notes.map((t) => (
-          <p key={t} className="note" role="status">
-            {t}
-          </p>
-        ))}
-        {combined.unreadable.length > 0 && !refused && (
-          <p className="note bad" role="status">
-            {combined.unreadable.length} patch
-            {combined.unreadable.length === 1 ? '' : 'es'} could not be read.{' '}
-            {UNREADABLE_NOTE}
-          </p>
-        )}
-        {aside}
-      </div>
+          <CardMarker
+            plan={plan}
+            bases={bases}
+            onMeasured={setAt(setNubsBy, k)}
+            onQuality={setAt(setIssuesBy, k)}
+            onInfo={setAt(setInfoBy, k)}
+            canvasLabel={
+              k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
+            }
+          />
+        </div>
+      ))}
+      {waiting && intro}
+      {photoCountWarning(count) && (
+        <p className="note" role="status" data-testid="photo-count-warning">
+          {photoCountWarning(count)}
+        </p>
+      )}
+      {combined.notes.map((t) => (
+        <p key={t} className="note" role="status">
+          {t}
+        </p>
+      ))}
+      {combined.unreadable.length > 0 && !refused && (
+        <p className="note bad" role="status">
+          {combined.unreadable.length} patch
+          {combined.unreadable.length === 1 ? '' : 'es'} could not be read.{' '}
+          {UNREADABLE_NOTE}
+        </p>
+      )}
+      <div hidden={waiting}>{aside}</div>
     </div>
   );
 }

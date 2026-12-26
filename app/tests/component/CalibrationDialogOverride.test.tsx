@@ -97,16 +97,15 @@ const block: QualityIssue = {
 async function toPhoto(issues: QualityIssue[]) {
   const user = userEvent.setup();
   render(<CalibrationDialog onClose={() => {}} />);
-  await user.click(screen.getByRole('button', { name: 'Already printed' }));
+  await user.click(screen.getByRole('button', { name: 'Next' }));
   if (issues.length) act(() => report(issues));
   return user;
 }
 const fitButton = () =>
   screen.getByRole<HTMLButtonElement>('button', {
-    name: 'Use these colours',
+    name: 'Next',
   });
-const box = () =>
-  screen.getByRole('checkbox', { name: /Use despite photo problems/ });
+const box = () => screen.getByRole('checkbox', { name: /Use it anyway/ });
 
 async function expectFitOn(cells: number[]) {
   await screen.findByText(/Calibration applied/);

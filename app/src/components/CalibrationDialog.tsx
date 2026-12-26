@@ -7,11 +7,7 @@ import {
 } from 'react';
 import './Calibration.css';
 import '../styles/calibrate.css';
-import {
-  buildCardPrint,
-  cardLegendMarkdown,
-  planCard,
-} from '../lib/calibration/card';
+import { buildCardPrint, planCard } from '../lib/calibration/card';
 import { holdBackground } from '../lib/topRecipe';
 import {
   acceptedRecipeCells,
@@ -51,10 +47,9 @@ import { defaultWorkerCount } from '../lib/workers';
 import { CalibrationStatus } from './CalibrationStatus';
 import {
   CalSpools,
-  CardPlanSource,
+  CardChoice,
   CardPrintPane,
   PhotoGuide,
-  PhotoHelp,
 } from './CalibrationPanes';
 import {
   CoverageList,
@@ -68,7 +63,12 @@ import {
   CheckRow,
   FitChange,
 } from './CalibrationSteps';
-import { failureText, useBases, usePhotoOverride } from './calibrationShared';
+import {
+  failureText,
+  StepFooter,
+  useBases,
+  usePhotoOverride,
+} from './calibrationShared';
 import { CardPhotos } from './CardPhotos';
 import { PlatePhotos } from './PlatePhotos';
 import { SwatchCalibration } from './SwatchCalibration';
@@ -78,7 +78,6 @@ import {
   Dialog,
   Disclosure,
   Divider,
-  LinkButton,
   Message,
   type MessageKind,
   Stepper,
@@ -107,7 +106,7 @@ function CardCalibration({
   const printPlan = useMemo(() => planCard(), [epoch]);
   const [earlierDesign, setEarlierDesign] = useState(false);
   const [printedVersion, setPrintedVersion] = useState(0);
-  // a plan picked by importing a legend or 3MF from another device, and the user's answer to "which design?"
+  // a plan picked from the printed card's file (another device), and the user's answer to "which card?"
   const [chosenPlanId, setChosenPlanId] = useState<string>();
   const [designAnswered, setDesignAnswered] = useState(false);
   const resolved = useMemo(
@@ -161,20 +160,6 @@ function CardCalibration({
 
   const fail = (e: unknown) => say('error', failureText(e));
 
-  const getMd = async () => {
-    try {
-      // a legend is not a print: only the exported 3MF records the plan as printed
-      const r = await saveFile(
-        'p3c_calibration_card_legend.md',
-        cardLegendMarkdown(printPlan),
-        'text/markdown',
-      );
-      say('done', r.note ?? `Saved ${r.filename}.`);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
   // accepted readings; only the accepted COLOUR cells count toward the minimum (the K and W strips are measured too
   // and are used in the fit, but they are not colour cells)
   const accepted = useMemo(
@@ -219,13 +204,16 @@ function CardCalibration({
       if (outcome === 'undetermined')
         say(
           'warn',
-          'No filament can be worked out. Photograph the card again.',
+          'These patches do not determine any filament on their own. Photograph the card again.',
         );
     } catch (e) {
       if ((e as Error).name === 'AbortError')
-        say('warn', 'Cancelled. Nothing changed.');
+        say('warn', 'Cancelled. Nothing was changed.');
       else if (e instanceof Sets.StaleResultError)
-        say('warn', 'Filaments or printer changed. Nothing applied.');
+        say(
+          'warn',
+          'The filament set or printer changed meanwhile. Nothing was changed.',
+        );
       else fail(e);
     } finally {
       setBusy(false);
@@ -258,6 +246,7 @@ function CardCalibration({
   };
   const [downloaded, setDownloaded] = useState(false);
   const [hasPhoto, setHasPhoto] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const printer = Sets.activePrinter();
   // the card print is built once per filament set (the download saves these bytes); its estimate fills the tiles
   const printP = useRef<ReturnType<typeof buildCardPrint> | null>(null);
@@ -284,7 +273,7 @@ function CardCalibration({
       recordPrintedCard(printPlan);
       setPrintedVersion((v) => v + 1);
       const r = await saveFile('p3c_calibration_card.3mf', bytes, 'model/3mf');
-      say('done', r.note ?? `Saved ${r.filename}.`);
+      if (r.note) say('done', r.note);
       setDownloaded(true);
     } catch (e) {
       fail(e);
@@ -322,63 +311,51 @@ function CardCalibration({
         ? 'Working out your filaments'
         : 'Updating the colours';
 
+  // the choice of a card is offered only while the app cannot tell which one the photo shows
+  const askCard =
+    !!resolved.unrecorded ||
+    !!resolved.imported ||
+    earlierDesign ||
+    blocked ||
+    notFound;
+  const older = earlierDesign ? resolved.plan : resolved.alternative;
+  const newer = earlierDesign ? resolved.alternative : resolved.plan;
+
+  const main = (label: string, onClick: () => void, off = false) => (
+    <Button variant="main" disabled={off} onClick={onClick}>
+      {label}
+    </Button>
+  );
   const footer =
     step === 0 ? (
-      <>
-        {!downloaded && (
-          <Button onClick={() => setStep(1)}>Already printed</Button>
-        )}
-        <Button
-          variant={downloaded ? 'plain' : 'main'}
-          icon="download"
-          disabled={busy}
-          onClick={() => void downloadCard()}
-        >
-          Download card
-        </Button>
-        {downloaded && (
-          <Button variant="main" icon="camera" onClick={() => setStep(1)}>
-            Add the photo
-          </Button>
-        )}
-      </>
+      <StepFooter>{main('Next', () => setStep(1))}</StepFooter>
     ) : step === 1 ? (
-      <>
-        <Button icon="arrow-left" onClick={() => setStep(0)}>
-          Back
-        </Button>
-        <Button
-          variant="main"
-          icon="check"
-          disabled={!enough || !photoOk || busy}
-          onClick={() => {
+      <StepFooter back={() => setStep(0)}>
+        {main(
+          'Next',
+          () => {
             setStep(2);
             void run();
-          }}
-        >
-          Use these colours
-        </Button>
-      </>
-    ) : busy ? (
-      <Button onClick={() => abort.current?.abort()}>Cancel</Button>
-    ) : applied ? (
-      <>
-        {onSaveSetup && (
-          <Button icon="download" onClick={onSaveSetup}>
-            Save setup file
-          </Button>
+          },
+          !enough || !photoOk || busy,
         )}
-        <Button variant="main" onClick={onClose}>
-          Done
-        </Button>
-      </>
+      </StepFooter>
     ) : (
-      <>
-        <Button icon="arrow-left" onClick={() => setStep(1)}>
-          Back
-        </Button>
-        <Button onClick={onClose}>Done</Button>
-      </>
+      <StepFooter
+        back={() => setStep(1)}
+        left={
+          busy ? (
+            <Button
+              className="footstart"
+              onClick={() => abort.current?.abort()}
+            >
+              Cancel
+            </Button>
+          ) : undefined
+        }
+      >
+        {main('Done', onClose, busy)}
+      </StepFooter>
     );
 
   return (
@@ -397,40 +374,40 @@ function CardCalibration({
       />
 
       {step === 0 && (
-        <>
-          <h3>Print this card</h3>
-          {downloaded && (
-            <Message kind="done">Print it. Your place is kept.</Message>
-          )}
-          <CardPrintPane
-            printPlan={printPlan}
-            estimate={estimate}
-            onLegend={() => void getMd()}
-          />
-          {onOpenSetup && (
-            <p>
-              Have a calibration file?{' '}
-              <LinkButton onClick={onOpenSetup}>Load it in Setup</LinkButton>
-            </p>
-          )}
-        </>
+        <CardPrintPane
+          printPlan={printPlan}
+          estimate={estimate}
+          downloaded={downloaded}
+          busy={busy}
+          onDownload={() => void downloadCard()}
+          onOpenSetup={onOpenSetup}
+        />
       )}
 
       {/* mounted on every step, so the photos survive going back */}
       <div hidden={step !== 1} className="ca-photo" data-testid="step-photos">
-        <h3>Photograph the card</h3>
-        <CardPlanSource
-          resolved={resolved}
-          earlierDesign={earlierDesign}
-          onEarlierDesign={setEarlierDesign}
-          onAnswered={() => setDesignAnswered(true)}
-          onImport={(f) => void importPlan(f)}
-        />
+        {askCard && (
+          <div className="ca-source" data-testid="card-plan-source">
+            <CardChoice
+              plans={older && newer ? { newer, older } : undefined}
+              picked={
+                mustChoose ? undefined : earlierDesign ? 'older' : 'newer'
+              }
+              onPick={(which) => {
+                setEarlierDesign(which === 'older');
+                setDesignAnswered(true);
+              }}
+              onImport={(f) => void importPlan(f)}
+            />
+            {isDebug() && (
+              <p className="note">
+                plan {cardPlan.planId}, {cardPlan.design}
+              </p>
+            )}
+          </div>
+        )}
         {mustChoose ? (
-          <>
-            <p data-testid="card-plan-choose">Choose your card design above.</p>
-            <PhotoGuide plan={cardPlan} />
-          </>
+          <PhotoGuide plan={cardPlan} />
         ) : (
           <CardPhotos
             key={`card-${cardPlan.planId}`}
@@ -438,6 +415,7 @@ function CardCalibration({
             bases={bases}
             intro={<PhotoGuide plan={cardPlan} />}
             onHasPhoto={setHasPhoto}
+            onNotFound={setNotFound}
             onMeasured={setMeasured}
             onPhotos={(photos, dropped) => {
               cardPhotos.current = { photos, dropped };
@@ -448,7 +426,6 @@ function CardCalibration({
             aside={
               blocked && !photoOk && !readCells.length ? null : (
                 <>
-                  <h4>What the app read</h4>
                   {readCells.length > 0 && (
                     <ul className="cal-read" aria-label="What the app read">
                       {readCells.map((m) => (
@@ -461,13 +438,15 @@ function CardCalibration({
                       ))}
                     </ul>
                   )}
-                  <p role="status">
+                  <p className="note" role="status">
                     {readCells.length
-                      ? `${readCells.length} of ${cardPlan.cells} patches read${enough ? '' : `; ${minCells} needed`}.`
-                      : `Choose a photo; at least ${minCells} patches must be read.`}
+                      ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
+                      : hasPhoto
+                        ? `No patches read yet; at least ${minCells} are needed.`
+                        : `Choose a photo; at least ${minCells} patches must be read.`}
                   </p>
                   {spreadMedian !== null && (
-                    <p>
+                    <p className="note">
                       <StatusSymbol
                         kind={
                           spreadMedian <= PRINT_TOLERANCE_DE ? 'done' : 'warn'
@@ -489,16 +468,13 @@ function CardCalibration({
             checked={photoOk}
             onChange={(e) => setOverride(e.target.checked)}
           >
-            Use despite photo problems
+            Use it anyway, I know the photo has problems
           </Checkbox>
         )}
-        {hasPhoto ? (
+        {hasPhoto && !mustChoose && (
           <Disclosure title="Photo tips">
             <PhotoGuide plan={cardPlan} />
-            <PhotoHelp />
           </Disclosure>
-        ) : (
-          <PhotoHelp />
         )}
       </div>
 
@@ -534,6 +510,13 @@ function CardCalibration({
             <>
               <p role="status">Calibration applied.</p>
               <CalSpools quiet />
+              {onSaveSetup && (
+                <div className="ca-row">
+                  <Button icon="download" onClick={onSaveSetup}>
+                    Save setup file
+                  </Button>
+                </div>
+              )}
             </>
           )}
           {undetermined.map((m) => (
@@ -555,7 +538,7 @@ function CardCalibration({
                     {nRecipe < readCells.length ? `, ${nRecipe} accepted` : ''}
                   </CheckRow>
                   {wallIssues.length === 0 && (
-                    <CheckRow state="ok">No photo problems</CheckRow>
+                    <CheckRow state="ok">No photo problems found</CheckRow>
                   )}
                   {wallIssues.map((i, k) => (
                     <CheckRow
@@ -618,7 +601,15 @@ export function CalibrationDialog(
   useEffect(() => holdBackground(), []);
   if (Sets.activeSet().filaments.length < 2)
     return (
-      <Dialog title="Calibrate" onClose={props.onClose}>
+      <Dialog
+        title="Calibrate"
+        onClose={props.onClose}
+        footer={
+          <Button variant="main" onClick={props.onOpenSetup ?? props.onClose}>
+            {props.onOpenSetup ? 'Add a filament' : 'Done'}
+          </Button>
+        }
+      >
         <p data-testid="set-note-single">{SINGLE_FILAMENT_MESSAGE}</p>
       </Dialog>
     );

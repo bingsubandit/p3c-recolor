@@ -12,9 +12,39 @@ import { currentModel, getVersion, subscribe } from '../lib/calibration/store';
 import { printerComparable, printerKey } from '../lib/printers';
 import { calibratedElsewhere, setNotes } from '../lib/setNotes';
 import * as Sets from '../lib/sets';
+import { Button } from '../ui';
 
 export const needsWhitePaper = (): boolean =>
   REQUIRE_PAPER_WHEN_LOW_CONTRAST ? setNeedsPaper(Sets.activeSet()) : false;
+
+/** The footer of every step: Back at the left, the one next thing at the right. */
+export function StepFooter({
+  back,
+  left,
+  children,
+}: {
+  /** absent: there is nothing to go back to */
+  back?: () => void;
+  /** takes the place of Back */
+  left?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      {left ?? (
+        <Button
+          className="footstart"
+          icon="arrow-left"
+          disabled={!back}
+          onClick={back}
+        >
+          Back
+        </Button>
+      )}
+      {children}
+    </>
+  );
+}
 
 /** The low-contrast warning and the plain notes about the active set. */
 export function SetNotes() {

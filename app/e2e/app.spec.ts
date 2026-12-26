@@ -200,22 +200,24 @@ test('swatch dialog is the card format: paper rule, one photo per card, no roof 
   await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
   const dialog = page.getByRole('dialog', { name: 'Calibrate' });
   await expect(dialog.getByTestId('black-slot-reminder')).toHaveCount(0);
-  await expect(dialog).toContainText('white paper in the frame');
+  await expect(dialog.getByTestId('tip-paper')).toContainText(
+    'White paper beside',
+  );
   // the swatch is a grid card like the calibration card: four corners, no nub plate, no roof photo
-  await expect(dialog.getByTestId('swatch-description')).toContainText(
-    'upright card',
-  );
-  await expect(dialog.getByTestId('card-photo-help')).toContainText(
-    'four OUTER corners',
-  );
   await expect(dialog.getByTestId('card-example')).toBeVisible();
   await expect(dialog.getByText(/Roofs/)).toHaveCount(0);
   await expect(dialog.getByText(/Plate photos/)).toHaveCount(0);
+  // the description of the print is one step back
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(dialog.getByTestId('swatch-description')).toContainText(
+    'upright card',
+  );
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dialog.getByRole('radio', { name: /Full plate/ })).toBeHidden();
   await expect(dialog.getByRole('radio', { name: /Quick start/ })).toBeHidden();
   // the photo path applies measured colors as corrections: no optics refit, no 10-cell minimum
   await expect(
-    dialog.getByRole('button', { name: 'Apply measured colours' }),
+    dialog.getByRole('button', { name: 'Next', exact: true }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole('button', { name: /Fit and rebuild/ }),
@@ -234,17 +236,18 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
   // the card is found automatically (the four-click flow is covered by the calibration specs)
   await expect(dlg.getByTestId('card-found')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   const table = dlg.getByRole('table', { name: 'Swatch measurements' });
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(3);
   const apply = dlg.getByRole('button', { name: 'Apply measured colours' });
   // nothing was downloaded here: the user confirms the listed mixes first
   await expect(apply).toBeDisabled();
-  await dlg.getByLabel(/Matches my swatch legend/).check();
+  await dlg.getByLabel(/mixes on my card/).check();
   // the fixture photo is not of this palette's colours: it says so, and lets the user go on
   await expect(dlg.getByTestId('swatch-doubt')).toBeVisible();
   await expect(apply).toBeDisabled();
-  await dlg.getByLabel(/Patches are right/).check();
+  await dlg.getByLabel(/patches are right/).check();
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();

@@ -70,12 +70,18 @@ describe('photo of a printed swatch', () => {
       <CalibrationDialog onClose={() => {}} swatch={planSwatch([today])} />,
     );
     fireEvent.click(screen.getByText('read photo'));
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Apply measured colours'));
     expect(Corr.isCorrected(recipeKey(today.recipe))).toBe(false);
     expect(Corr.isCorrected(recipeKey(printed.recipe))).toBe(true);
   });
 });
 
+/** Read the (stand-in) photo and go on to the result step. */
+const readAndNext = () => {
+  fireEvent.click(screen.getByText('read photo'));
+  fireEvent.click(screen.getByText('Next'));
+};
 const apply = () =>
   screen.getByText('Apply measured colours') as HTMLButtonElement;
 const dialog = (current: ReturnType<typeof planSwatch>) =>
@@ -95,17 +101,17 @@ describe('which swatch a photo is read as', () => {
       target: { value: swatchId(a) },
     });
     expect(screen.getByTestId('swatch-source').textContent).toContain('1 mix,');
-    fireEvent.click(screen.getByText('read photo'));
+    readAndNext();
     fireEvent.click(apply());
     expect(Corr.isCorrected(recipeKey(colour(0.4).recipe))).toBe(true);
   });
 
   it('asks to confirm the listed mixes when none is saved', () => {
     dialog(planSwatch([colour(0.6)]));
-    fireEvent.click(screen.getByText('read photo'));
+    readAndNext();
     expect(screen.getByTestId('swatch-unsaved').textContent).toContain('60%');
     expect(apply().disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText(/Matches my swatch legend/));
+    fireEvent.click(screen.getByLabelText(/mixes on my card/));
     expect(apply().disabled).toBe(false);
   });
 
@@ -117,8 +123,8 @@ describe('which swatch a photo is read as', () => {
     const cells = () => screen.getByText(/only one patch/);
     fireEvent.click(cells());
     expect(planSwatch([colour(0.6)], 1)!.cards[0].plan.cols).toBe(1);
-    fireEvent.click(screen.getByText('read photo'));
-    fireEvent.click(screen.getByLabelText(/Matches my swatch legend/));
+    readAndNext();
+    fireEvent.click(screen.getByLabelText(/mixes on my card/));
     fireEvent.click(apply());
     expect(Corr.isCorrected(recipeKey(colour(0.6).recipe))).toBe(true);
   });
@@ -145,17 +151,20 @@ describe('which swatch a photo is read as', () => {
     expect(screen.queryByText('Apply measured colours')).toBeNull();
   });
 
-  it('does not take a legend that was only downloaded for a print', () => {
+  it('offers no legend download', () => {
     dialog(planSwatch([colour(0.6)]));
-    fireEvent.click(screen.getByText('Download legend .md'));
+    expect(screen.queryByText(/legend/i)).toBeNull();
     expect(printedSwatches()).toEqual([]);
   });
 
   it('keeps the plan exported from the dialog, without losing the reading', async () => {
     dialog(planSwatch([colour(0.6)]));
     fireEvent.click(screen.getByText('read photo'));
-    fireEvent.click(screen.getByText('Download card .3mf'));
+    fireEvent.click(screen.getByText('Back'));
+    fireEvent.click(screen.getByText('Download card'));
     await waitFor(() => expect(printedSwatches()).toHaveLength(1));
+    fireEvent.click(screen.getByText('Next', { selector: 'button' }));
+    fireEvent.click(screen.getByText('Next', { selector: 'button' }));
     await waitFor(() => expect(apply().disabled).toBe(false));
   });
 });
@@ -181,7 +190,7 @@ describe('a swatch plan on another device', () => {
       );
     }
     await expect(importSwatchPlan('a.md', '# nothing')).rejects.toThrow(
-      /Unknown swatch/,
+      /does not say which swatch/,
     );
   });
 

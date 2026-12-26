@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_SET, type FilamentSet } from '../lib/filaments';
-import { planCard } from '../lib/calibration/card';
+import { cardLegendMarkdown, planCard } from '../lib/calibration/card';
 import { planSwatch } from '../lib/calibration/swatch';
 import { saveFile } from '../lib/download';
 import { printedCards } from '../lib/calibration/cardPlanStore';
@@ -43,22 +37,22 @@ const translucentBlack: FilamentSet = {
 };
 
 describe('CalibrationDialog photo and slot text', () => {
-  it('step 2 requires white paper (the help has the full protocol) and names no black slot for the CMYKW set', async () => {
+  it('step 2 asks for white paper and filters off in pictures and names no black slot for the CMYKW set', async () => {
     render(<CalibrationDialog onClose={() => {}} />);
     // the photo instructions live in step 2, not in step 1
-    expect(
-      screen.getByTestId('card-photo-help').closest('[hidden]'),
-    ).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Already printed' }),
+    expect(screen.getByTestId('tip-paper').closest('[hidden]')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('tip-paper').textContent).toContain(
+      'White paper beside',
     );
-    const help = within(screen.getByTestId('card-photo-help'));
-    expect(help.getByText(/white paper in the frame/)).toBeTruthy();
-    expect(help.queryByText(/paper in frame is optional/)).toBeNull();
-    expect(help.getByText(/Live Photo/)).toBeTruthy();
-    expect(help.getByText(/RAW \(ProRAW, DNG\) is best/)).toBeTruthy();
-    // every tip is there, as a picture or a line
-    for (const id of ['filters', 'light', 'paper', 'raw', 'flat', 'many'])
+    expect(screen.getByTestId('tip-filters').textContent).toContain(
+      'Live Photo',
+    );
+    expect(
+      screen.getByRole('button', { name: /Choose photo/ }).textContent,
+    ).toContain('RAW');
+    // every tip is there, as a picture
+    for (const id of ['front', 'dark', 'light', 'glare', 'paper', 'filters'])
       expect(screen.getByTestId(`tip-${id}`)).toBeTruthy();
     expect(screen.queryByTestId('black-slot-reminder')).toBeNull();
     // the user plate follows the piece rule: no legacy note, no old-plate switch
@@ -124,37 +118,36 @@ describe('CalibrationDialog photo and slot text', () => {
 });
 
 describe('which card plan a photo is read against', () => {
-  it('a legend download alone does not record the card as printed; the 3MF does', async () => {
+  it('offers no legend download; the 3MF download records the card', async () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
-    await userEvent.click(
-      screen.getByRole('button', { name: /Download legend/ }),
-    );
-    await waitFor(() =>
-      expect(saveFile).toHaveBeenCalledWith(
-        'p3c_calibration_card_legend.md',
-        expect.any(String),
-        'text/markdown',
-      ),
-    );
+    expect(screen.queryByRole('button', { name: /legend/i })).toBeNull();
     expect(printedCards()).toHaveLength(0);
     await userEvent.click(
       screen.getByRole('button', { name: 'Download card' }),
     );
     await waitFor(() => expect(printedCards()).toHaveLength(1));
+    expect(saveFile).not.toHaveBeenCalledWith(
+      expect.stringMatching(/\.md$/),
+      expect.anything(),
+      expect.anything(),
+    );
   });
-  it('with no record the dialog says so and offers the import', () => {
+  it('with no record the dialog offers the card file, and reads an old legend', async () => {
     localStorage.clear();
     render(<CalibrationDialog onClose={() => {}} />);
-    expect(screen.getByTestId('card-plan-unrecorded').textContent).toMatch(
-      /Printed card unknown/,
-    );
-    expect(screen.getByTestId('card-plan-import')).toBeTruthy();
-    expect(screen.getByText('Load a legend or 3MF')).toBeTruthy();
+    const source = screen.getByTestId('card-plan-source');
+    expect(screen.getByText('Other card')).toBeTruthy();
     // the design name and plan code are for `?debug` only
-    const source = screen.getByTestId('card-plan-source').textContent!;
-    expect(source).toContain('Card: current design.');
-    expect(source).not.toMatch(planCard().planId);
-    expect(source).not.toMatch(planCard().design);
+    expect(source.textContent).not.toMatch(planCard().planId);
+    expect(source.textContent).not.toMatch(planCard().design);
+    await userEvent.upload(
+      screen.getByTestId('card-plan-import'),
+      new File([cardLegendMarkdown(planCard())], 'legend.md', {
+        type: 'text/markdown',
+      }),
+    );
+    await waitFor(() => expect(printedCards()).toHaveLength(1));
+    expect(printedCards()[0].imported).toBe(true);
   });
 });

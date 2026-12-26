@@ -44,7 +44,16 @@ import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
-import { Button, Checkbox, Disclosure, FilePicker, Icon, Message } from '../ui';
+import { PHOTO_HINT } from './CalibrationSteps';
+import {
+  Button,
+  Checkbox,
+  Disclosure,
+  DropZone,
+  FilePicker,
+  Icon,
+  Message,
+} from '../ui';
 
 /** The side of a touch target on a phone (the app's button size there, styles/ui.css). */
 const TOUCH_TARGET_PX = 44;
@@ -56,7 +65,9 @@ const READ_AGAINST: Record<NormMethod, string> = {
   white: 'the white strips only',
   black: 'the black strips only',
 };
-const ONE_COLUMN_NOTE = "One-column cards can't be found automatically.";
+const PHOTO_TYPES = 'image/*,.dng,image/x-adobe-dng';
+const ONE_COLUMN_NOTE =
+  'This card has one column, which the app cannot find reliably.';
 
 type Loaded = Awaited<ReturnType<typeof loadShot>>;
 type Marker = 'paper' | number;
@@ -190,12 +201,9 @@ export interface CardMarkerProps {
   /** the thumbnail, phase and cell count, for the photo list of the dialog */
   onInfo?: (info: MarkerInfo) => void;
   canvasLabel?: string;
-  /** the photo is the next thing to do: its button is the main one */
-  primary?: boolean;
 }
 
 export function CardMarker({
-  primary,
   plan,
   bases,
   onMeasured,
@@ -301,7 +309,8 @@ export function CardMarker({
         code: 'back-of-card',
         severity: 'block',
         nubs: [],
-        message: 'Back of the card: photograph the front.',
+        message:
+          'This is the back of the card (its patches are mirrored): take a photo of the front.',
         retake: FRONT_NOTE,
       });
     return out;
@@ -538,7 +547,7 @@ export function CardMarker({
         setPhase('found');
         setDetectNote(
           d.reasons.length
-            ? `Check corner 1 is top left: ${d.reasons.join('; ')}.`
+            ? `Check that corner 1 is the card's top left: ${d.reasons.join('; ')}.`
             : null,
         );
       } else {
@@ -572,7 +581,7 @@ export function CardMarker({
         setDetectNote(null);
       } else
         setDetectNote(
-          `Corners not snapped (${refusalMessage(d.reasons).replace(/^Couldn't find the card: /, '').replace(/\.$/, '')}).`,
+          `Kept your corners: they could not be snapped to the card edges (${refusalMessage(d.reasons).replace(/^Couldn't find the card: /, '').replace(/\.$/, '')}).`,
         );
       setRefining(false);
     } catch (e) {
@@ -605,7 +614,9 @@ export function CardMarker({
         setErr(e.message);
         return;
       }
-      setErr('Not a photo. Choose a JPEG or PNG.');
+      setErr(
+        "Couldn't read that file as a photo. Choose an image file (JPEG or PNG).",
+      );
     }
   };
 
@@ -614,7 +625,7 @@ export function CardMarker({
       ? 'Click the white paper.'
       : expected === null
         ? 'Drag a marker to fix it.'
-        : `Click ${CORNER_NAMES[expected]} outer corner (${expected + 1} of 4).`;
+        : `Click the ${CORNER_NAMES[expected]} outer corner of the card (corner ${expected + 1} of 4).`;
   const ok = result && typeof result !== 'string' ? result : null;
   const colourNubs = ok?.nubs.filter((n) => n.index < plan.cells) ?? [];
   const beside = colourNubs.filter((n) => n.perNub).length;
@@ -626,24 +637,32 @@ export function CardMarker({
 
   return (
     <>
-      <div className="ca-row">
-        <Button
-          variant={primary ? 'main' : 'plain'}
-          icon={photo ? 'image' : 'upload'}
-          onClick={() => fileIn.current?.click()}
-        >
-          {photo ? 'Replace photo' : 'Choose photo'}
-        </Button>
-      </div>
-      <FilePicker
-        ref={fileIn}
-        accept="image/*,.dng,image/x-adobe-dng"
-        aria-label="Choose photo"
-        onChange={(e) => {
-          void onFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
+      {photo ? (
+        <>
+          <div className="ca-row">
+            <Button icon="image" onClick={() => fileIn.current?.click()}>
+              Replace photo
+            </Button>
+          </div>
+          <FilePicker
+            ref={fileIn}
+            accept={PHOTO_TYPES}
+            aria-label="Choose photo"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </>
+      ) : (
+        <DropZone
+          label="Choose photo"
+          hint={PHOTO_HINT}
+          icon="camera"
+          accept={PHOTO_TYPES}
+          onFile={(f) => void onFile(f)}
+        />
+      )}
       {photo && (
         <div className="canvas-wrap">
           <canvas
@@ -696,12 +715,12 @@ export function CardMarker({
             {!refusal && phase === 'found' && (
               <p className="note found" data-testid="card-found" role="status">
                 <Icon name="circle-check" />
-                Card found. Check 1 is on the first patch.
+                Card found. Check that number 1 is on the first patch.
               </p>
             )}
             {!refusal && side === 'unknown' && (
               <p className="note" data-testid="card-side-unknown">
-                Which side is this? {FRONT_NOTE}
+                The colours cannot tell which side this is. {FRONT_NOTE}
               </p>
             )}
             {detectNote && !(phase === 'manual' && full) && (
@@ -712,7 +731,7 @@ export function CardMarker({
                 {detectNote}
                 {phase === 'manual' &&
                   !/its back/.test(detectNote) &&
-                  ' Click the four outer corners.'}
+                  ' Click the four outer corners of the card by hand.'}
               </p>
             )}
             {(expected === 'paper' || (!refusal && phase === 'manual')) && (
@@ -721,7 +740,7 @@ export function CardMarker({
           </>
         )}
       </div>
-      {photo ? (
+      {photo && (
         <>
           {loupeAt && (
             <Loupe source={photo.canvas} at={loupeAt} pos={loupeBox} />
@@ -730,7 +749,7 @@ export function CardMarker({
             <div className="ca-row">
               {phase === 'manual' && plan.cols >= CARD.minCols && (
                 <Button variant="quiet" onClick={() => void find(photo)}>
-                  Find card
+                  Find the card automatically
                 </Button>
               )}
               {phase !== 'manual' && (
@@ -764,7 +783,7 @@ export function CardMarker({
             </div>
             {!paper && !(hasK && hasW) && needsWhitePaper() && (
               <p className="note" data-testid="paper-hint">
-                Mark the white paper (required).
+                Mark the white paper: this set cannot be read without it.
               </p>
             )}
             {phase === 'found' && (
@@ -776,15 +795,15 @@ export function CardMarker({
                 checked={snap}
                 onChange={(e) => setSnap(e.target.checked)}
               >
-                Snap moved corners to edges
+                Snap corners to the card edges after I move one
               </Checkbox>
             )}
             <div className="rowinfo">
               {!refusal && ok && (
                 <span>
-                  Read using{' '}
+                  Colours read using{' '}
                   {beside
-                    ? `strips beside each patch (${beside} of ${plan.cells}${beside < colourNubs.length ? '; others use all strips' : ''})`
+                    ? `the black and white strips next to each patch (${beside} of ${plan.cells}${beside < colourNubs.length ? "; the others use all the card's strips" : ''})`
                     : READ_AGAINST[ok.method]}
                   {ok.reasons.length > 0 &&
                     ` (fallback: ${ok.reasons.join('; ')})`}
@@ -799,8 +818,9 @@ export function CardMarker({
                 ))}
               {hasK !== hasW && (
                 <p className="note">
-                  Tick only if a strip is covered, damaged or misprinted; then
-                  mark the white paper.
+                  Tick only if a strip on your print is covered, damaged or
+                  misprinted. Colours are then read against the white paper, so
+                  mark it too.
                 </p>
               )}
               {hasK && !hasW && (
@@ -822,8 +842,6 @@ export function CardMarker({
             </div>
           </Disclosure>
         </>
-      ) : (
-        !primary && <p className="note">No photo yet.</p>
       )}
     </>
   );
