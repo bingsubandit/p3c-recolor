@@ -600,7 +600,8 @@ export default function App({
     setName: fset.name,
     cal: calStates,
     keys: fset.filaments.map((x) => filamentKey(identityOfLegacy(x))),
-    notSaved: !!notStored,
+    // a damaged store moved aside loses nothing of this session
+    notSaved: !!notStored && notStored !== 'set-aside',
     updating,
     notInUse: !Sets.tableHoldsFits(),
     rough: estimateState === 'simplified',
