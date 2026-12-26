@@ -6,13 +6,11 @@ import {
   extOf,
   isSupportedName,
   isTexturedName,
-  load,
-  loadSource,
   type InputFile,
 } from '../io';
 import { loadPrepared } from '../orient/run';
 import type { StoredFile } from '../state/session';
-import { convertInWorker } from '../textured/convertRun';
+import { readTextured, readThreemf } from '../load/run';
 import { platesOf } from '../threemf/assemble';
 import type { RawModel } from '../threemf/load';
 import type { ModelRef, TexParams } from '../undo/modelRef';
@@ -53,7 +51,7 @@ export async function readModel(
   const [main] = files;
   if (extOf(main.name) === '3mf') {
     const data = await main.arrayBuffer();
-    const loaded = await load(data);
+    const loaded = await readThreemf(data, o.signal);
     await loadPrepared(loaded);
     return {
       ref: {
@@ -70,18 +68,23 @@ export async function readModel(
       data: new Uint8Array(await f.arrayBuffer()),
     })),
   );
-  const src = await loadSource(inputs);
   o.signal.throwIfAborted();
   const tex = o.tex ?? {
     sizeMm: DEFAULT_CONVERT.sizeMm,
     paletteSize: DEFAULT_CONVERT.paletteSize,
   };
-  const r = await convertInWorker(src, tex, o.mode, o.signal);
-  await loadPrepared(r.model);
+  // before the read: it takes the inputs' buffers
   const stored: StoredFile[] = inputs.map((f) => ({
     name: f.name,
     data: f.data.slice().buffer,
   }));
+  const { src, converted: r } = await readTextured(
+    inputs,
+    tex,
+    o.mode,
+    o.signal,
+  );
+  await loadPrepared(r.model);
   return {
     ref: {
       loaded: r.model,

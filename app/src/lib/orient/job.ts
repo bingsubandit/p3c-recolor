@@ -6,6 +6,7 @@ import {
   orientTransform,
   transformPositions,
 } from '../orientation';
+import { triangleAreas } from '../palette';
 import {
   sliceGeometry,
   type LayerGeometry,
@@ -45,6 +46,8 @@ export interface PreparedMesh {
   /** per corner: index into `regionExtruders` */
   region: Float32Array;
   bounds: Bounds;
+  /** area of every triangle: the colour shares are summed from it */
+  areas: Float64Array;
 }
 
 export function boundsOf(positions: Float32Array): Bounds {
@@ -79,6 +82,7 @@ export function prepareMesh(m: MeshInput): PreparedMesh {
     normals: smoothNormals(m.positions).normals,
     region,
     bounds: boundsOf(m.positions),
+    areas: triangleAreas(m.positions),
   };
 }
 

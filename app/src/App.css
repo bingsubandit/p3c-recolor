@@ -205,6 +205,11 @@ button.primary:not(.ui-btn) {
   border-radius: 8px;
   box-shadow: 0 1px 4px rgb(29 29 28 / 0.13);
 }
+.processing:has(button) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 .controls input[type="number"] {
   display: block;
   width: 100%;
