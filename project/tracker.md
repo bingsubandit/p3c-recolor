@@ -12,7 +12,7 @@ Updated: Dec 26 2026.
 | Main path | **3C.2** See-through print            | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
 | Main path | **3A.3** Preparation for the 3A score | Tools and draft registration done; questions answered Dec 26; plate and predictions after 2.5        | Agents |
 | App       | **U.11** step 5                       | Open a joined two-plate file in Bambu Studio; blind test of the estimate                             | Maia   |
-| App       | **U.17** One calibration store        | The switch-over (plan steps 4, 5, 7, 8)                                                              | Agents |
+| App       | **U.17** One calibration store        | Step 4 live Dec 26; left: spool menu and rename question (7), old code out (8)                       | Agents |
 
 ## Main path
 
@@ -87,7 +87,8 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 - New full calibrations start from the current shared terms: done Dec 26. Partial ones keep the terms of the fits they hold.
 - Step 6, one set of shared terms: done Dec 26, ahead of the store because it was a colour fault. Also: a refinement under way no longer writes its table back into a slot that a loaded file or a filament edit removes.
 - Steps 2 and 3, the store and the migration: done Dec 26, not used by the app yet (`calibration/records*.ts`). On the baseline states the store gives the recorded colours; the one table that changes is `two-sets`, set a, older than set b's calibration.
-- Next: the switch-over ([plan](research/per-filament-calibration.md#switch-over-steps-4-5-7-8)).
+- Step 4, the switch-over: done Dec 26, the app reads and writes calibrations through the one store ([as built](research/per-filament-calibration.md#switch-over-as-built-step-4-dec-26)).
+- Next: the spool menu and rename question (step 7), then removing the old code (step 8).
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 

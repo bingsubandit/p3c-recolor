@@ -48,17 +48,17 @@ export async function computeEstimates(
   try {
     if (typeof Worker === 'undefined')
       return await modelsFor(jobs, setProgress);
-    return await runWorkerOnce<Model[], { frac?: number; models?: Model[] }>(
-      new EstimateWorker(),
-      jobs,
-      {
-        onMessage: (m) => {
-          if (m.models) return { value: m.models };
-          setProgress(m.frac ?? 0);
-          return undefined;
-        },
+    return await runWorkerOnce<
+      Model[],
+      { frac?: number; models?: Model[]; error?: string }
+    >(new EstimateWorker(), jobs, {
+      onMessage: (m) => {
+        if (m.error !== undefined) throw new Error(m.error);
+        if (m.models) return { value: m.models };
+        setProgress(m.frac ?? 0);
+        return undefined;
       },
-    );
+    });
   } finally {
     setProgress(null);
   }

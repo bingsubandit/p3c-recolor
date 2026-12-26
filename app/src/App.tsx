@@ -417,10 +417,11 @@ export default function App({
   const [info, setInfoState] = useState<{
     text: string;
     sticky?: boolean;
+    warn?: boolean;
   } | null>(null);
   const setInfo = useCallback(
-    (text: string | null, o?: { sticky?: boolean }) =>
-      setInfoState(text === null ? null : { text, sticky: o?.sticky }),
+    (text: string | null, o?: { sticky?: boolean; warn?: boolean }) =>
+      setInfoState(text === null ? null : { text, ...o }),
     [],
   );
   // a message that asks for nothing goes by itself
@@ -493,7 +494,7 @@ export default function App({
     Sets.getLostCalibration,
   );
   useEffect(() => {
-    if (lost) setInfo(lostCalibrationText(lost), { sticky: true });
+    if (lost) setInfo(lostCalibrationText(lost), { sticky: true, warn: true });
   }, [lost, setInfo]);
   const printer = Sets.activePrinter();
   const [bedX0, bedY0, bedX1, bedY1] = bedOf(printer).bbox;
@@ -3565,7 +3566,7 @@ export default function App({
                               ? ''
                               : `No set-aside calibration fits ${fset.name}.`) +
                             keptNote,
-                          { sticky: true },
+                          { sticky: true, warn: !n },
                         );
                       },
                     );
@@ -3584,7 +3585,10 @@ export default function App({
           </Message>
         )}
         {info && (
-          <Message kind="done" onClose={() => setInfo(null)}>
+          <Message
+            kind={info.warn ? 'warn' : 'done'}
+            onClose={() => setInfo(null)}
+          >
             {info.text}
           </Message>
         )}

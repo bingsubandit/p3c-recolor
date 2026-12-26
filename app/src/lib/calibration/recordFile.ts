@@ -142,7 +142,11 @@ function fileFits(
   const shown = new Set([
     ...[
       ...file.calibrations.filter((r) => !partial(r)),
-      ...store.records,
+      // not what this browser took out of use: a file loaded before left its estimates there
+      ...store.records.map((r) => ({
+        ...r,
+        filaments: r.filaments.filter((f) => !isRetired(store, r.id, f.key)),
+      })),
     ].flatMap((r) => r.filaments.map((f) => sig(r.family, f))),
     ...blocks.flatMap((b) =>
       b.fitted.map((f) => sig(b.fit.family, f as FilamentOptics)),
@@ -276,7 +280,8 @@ export function fileReplaces(
 export function mergeFileCalibrations(
   store: CalibrationStore,
   file: FileCalibrations,
-  replace = false,
+  /** true, or for which of them (`replacedId`) */
+  replace: boolean | ((id: string) => boolean) = false,
   /** such a fit is not offered for use */
   isEstimate?: IsEstimate,
 ): { store: CalibrationStore; tableTexts: Record<string, string> } {
@@ -285,9 +290,11 @@ export function mergeFileCalibrations(
   for (const [to, from] of Object.entries(file.aliases ?? {}))
     for (const f of from) next = addAlias(next, to, f);
   for (const c of compared(store, fits)) {
-    const theirs = differs(c) ? replace : !c.here && !!c.there;
+    const theirsWins =
+      typeof replace === 'function' ? replace(replacedId(c)) : replace;
+    const theirs = differs(c) ? theirsWins : !c.here && !!c.there;
     const win = theirs ? c.there : c.here;
-    if (differs(c) && replace && c.forgotten) {
+    if (differs(c) && theirsWins && c.forgotten) {
       for (const r of next.records)
         if (r.family === c.family && r.printerModel === c.printerModel)
           next = retire(next, r.id, c.key);

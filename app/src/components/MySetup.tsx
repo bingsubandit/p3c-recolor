@@ -34,7 +34,12 @@ type Pending =
 export function useMySetup(
   onMessage: (
     text: string,
-    o?: { error?: boolean; detail?: string; sticky?: boolean },
+    o?: {
+      error?: boolean;
+      detail?: string;
+      sticky?: boolean;
+      warn?: boolean;
+    },
   ) => void,
 ): {
   /** whether the browser took the file */
@@ -86,6 +91,7 @@ export function useMySetup(
             : r.tableApplied
               ? 'Colours loaded. No calibration was stored from this file.'
               : 'Nothing loaded: this file has no calibration for these filaments.',
+          { warn: !r.recorded },
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);

@@ -417,10 +417,13 @@ export async function applyImport(
   await migrateStored();
   // first: it takes seconds, during which the app stays usable
   const isEstimate = await estimateOf(inc);
+  // what differs may have changed meanwhile: only what the user was asked about is replaced
+  const now = await planImport(inc);
+  const id = (c: ImportConflict) => `${c.kind}:${c.id}`;
+  const agreed = new Set(replace ? plan.conflicts.map(id) : []);
+  const skipped = new Set(now.conflicts.map(id).filter((k) => !agreed.has(k)));
+  const wins = (key: string) => replace && !skipped.has(`calibration:${key}`);
   const { state: cur } = await buildUserStateFromLegacy();
-  const skipped = new Set(
-    replace ? [] : plan.conflicts.map((c) => `${c.kind}:${c.id}`),
-  );
   const own = ownKeys(cur);
   const filaments = new Map<string, Filament>([
     ...inc.filaments.map((f) => [f.key, f] as const),
@@ -510,7 +513,7 @@ export async function applyImport(
   const { store: next, tableTexts } = mergeFileCalibrations(
     calibrations(),
     inc,
-    replace,
+    wins,
     isEstimate,
   );
   const had = new Set(calibrations().tables.map((t) => t.id));
@@ -520,7 +523,7 @@ export async function applyImport(
   for (const t of newTables)
     if (await keepTable(t.order, tableTexts[t.id])) tables++;
   changeCalibrations((s) => ({
-    ...mergeFileCalibrations(s, inc, replace, isEstimate).store,
+    ...mergeFileCalibrations(s, inc, wins, isEstimate).store,
     tables: s.tables,
   }));
   // readings are matched to their record by fit time and optics, so they are added whichever version was kept
@@ -584,14 +587,12 @@ export async function applyImport(
 
   Corr.loadPersisted();
   await restoreSetup();
-  const lines = [`Setup loaded: ${describeAdded(plan.added)} added.`];
+  const lines = [`Setup loaded: ${describeAdded(now.added)} added.`];
   if (tables)
     lines.push(`${tables} colour table${tables === 1 ? '' : 's'} restored.`);
-  if (plan.conflicts.length)
-    lines.push(
-      replace
-        ? `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} replaced from the file.`
-        : `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} differing from the file kept.`,
-    );
+  const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+  if (agreed.size) lines.push(`${items(agreed.size)} replaced from the file.`);
+  if (skipped.size)
+    lines.push(`${items(skipped.size)} differing from the file kept.`);
   return lines.join(' ');
 }
