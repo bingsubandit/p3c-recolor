@@ -28,5 +28,7 @@ coverage
 test-results
 playwright-report
 vitest-report.json
+slow-report.json
+.vitest
 test-results-smoke
 playwright-report-smoke

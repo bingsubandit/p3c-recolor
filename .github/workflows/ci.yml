@@ -22,8 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -38,12 +37,17 @@ jobs:
       - run: npm ci
       - run: npm run check
 
-  # Name kept: the main job (typecheck, unit and component tests, build, e2e).
-  test:
+  # Unit and component tests with coverage, split by vitest shard: every test file runs in exactly one shard.
+  # Each shard writes a blob report; the `test` job merges them.
+  unit:
+    name: unit (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # the coverage step alone took 14 to 20 minutes on Dec 24 and was twice cut off at 20 while tests were still
-    # passing: the limits leave room for a slow runner
+    # the unsharded coverage step took 14 to 20 minutes on Dec 24: the limits leave room for a slow runner
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: app
@@ -51,8 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,10 +68,50 @@ jobs:
           git fetch --no-tags --depth=1 origin "$base"
           echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
-      - run: npm run typecheck
-      - name: Unit and component tests with coverage
+      - name: Unit and component tests with coverage, shard ${{ matrix.shard }}/3
         timeout-minutes: 30
-        run: npm run test:coverage -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+        # no thresholds here: they hold for the whole suite, so the `test` job checks them on the merged coverage
+        run: >-
+          npm run test:coverage -- --shard=${{ matrix.shard }}/3 --reporter=default --reporter=blob
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: app/.vitest/blob
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Name kept: coverage and its thresholds over the merged shards, skipped-test count, scorecard, build.
+  # Skipped when a shard failed (the run fails then anyway).
+  test:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: ./.github/actions/lfs-pull
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-blob-*
+          path: app/.vitest/blob
+          merge-multiple: true
+      - name: Merged test results and coverage thresholds
+        run: |
+          [ "$(ls .vitest/blob/*.json | wc -l)" = 3 ] || { echo "expected 3 blob reports"; ls .vitest/blob; exit 1; }
+          npx vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Skipped vitest tests (visible count)
         if: always()
         run: |
@@ -78,19 +121,26 @@ jobs:
             console.log(`vitest skipped: ${r.numPendingTests} skipped, ${r.numTodoTests} todo, of ${r.numTotalTests} tests (skips come from missing LFS data, VERIFY_SLOW, Studio; see app/README.md)`);
             if (s > 0) { const names = []; for (const f of r.testResults) for (const t of f.assertionResults) if (t.status === "pending" || t.status === "skipped" || t.status === "todo") names.push(f.name.split("/app/")[1] + ": " + t.fullName); console.log(names.join("\n")); }
           '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-report
+          path: app/vitest-report.json
       - name: Production scorecard, quick mode (committed readings, no photos; about 10 s)
         run: npm run benchmark:production
       - run: npm run build
 
-  # End-to-end tests, one job per browser so the unit run, the Chromium run and the WebKit run no longer
-  # share one 25 min budget (they did, and a slow runner cancelled the job in the WebKit step: no hang, no log).
+  # End-to-end tests: one job per browser (sharing one 25 min budget with the unit run, a slow runner cancelled
+  # the job in the WebKit step: no hang, no log), each split into two shards. Every test runs in exactly one.
   e2e:
-    name: e2e (${{ matrix.browser }})
+    name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        browser: [chromium, webkit]
+        shard: [1, 2]
         include:
           - browser: chromium
             projects: --project=chromium --project=chromium-dev
@@ -103,8 +153,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -113,13 +162,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: End-to-end tests (${{ matrix.browser }})
+      - name: End-to-end tests (${{ matrix.browser }}, shard ${{ matrix.shard }}/2)
         timeout-minutes: 20
-        run: npx playwright test --trace off ${{ matrix.projects }}
+        run: npx playwright test --trace off ${{ matrix.projects }} --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             app/playwright-report
             app/test-results
@@ -166,8 +215,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -178,9 +226,16 @@ jobs:
         run: npx vitest run src/lib/lightmodel src/lib/calibration --shard=${{ matrix.shard }}/4
 
   # Slow tier: *.slow.test.ts (vitest.slow.config.ts), see docs/testing.md.
+  # Split by test name, because single files take up to 15 minutes: shards `a` and `b` run the tests matching
+  # A and B, `rest` runs every test matching neither, so a new or renamed test can never fall out.
   slow:
+    name: slow (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b, rest]
     defaults:
       run:
         working-directory: app
@@ -188,16 +243,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - name: Slow tests (big models, card detector accuracy matrix)
-        run: npm run test:slow
+      - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          A: independent estimator|fogra cells
+          B: coverage decision over seed sets|nominal cells
+        run: |
+          case "$SHARD" in
+            a) pattern="$A" ;;
+            b) pattern="$B" ;;
+            rest) pattern="^(?!.*($A|$B))" ;;
+            *) exit 1 ;;
+          esac
+          npm run test:slow -- -t "$pattern" --reporter=default --reporter=json --outputFile.json=slow-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slow-report-${{ matrix.shard }}
+          path: app/slow-report.json
 
   bench:
     runs-on: ubuntu-latest
@@ -209,8 +279,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Pull only the LFS files the job reads (bandwidth quota)
-        run: git lfs install --local && git lfs pull --include="app/public,app/src/assets,app/tests/fixtures"
+      - uses: ./.github/actions/lfs-pull
       - uses: actions/setup-node@v4
         with:
           node-version: 22
