@@ -83,7 +83,7 @@ for (const [device, viewport] of [
     // the fixture photo is not of this palette's colours
     await dlg.getByLabel(/patches are right/).check();
     await dlg.getByRole('button', { name: 'Apply measured colours' }).click();
-    await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();
+    await expect(dlg.getByText(/3 colours recorded/)).toBeVisible();
     // the re-solve leaves the printed mixes and the readings as they were
     expect(await rows.locator('td:nth-child(2)').allTextContents()).toEqual(
       read,

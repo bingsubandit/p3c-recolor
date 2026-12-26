@@ -250,7 +250,7 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await dlg.getByLabel(/patches are right/).check();
   await expect(apply).toBeEnabled();
   await apply.click();
-  await expect(dlg.getByText(/3 measured colours recorded/)).toBeVisible();
+  await expect(dlg.getByText(/3 colours recorded/)).toBeVisible();
   expect(errs).toEqual([]);
 });
 

@@ -222,6 +222,7 @@ describe('EmptyState', () => {
         status={null}
         setup={<div data-testid="setup">setup</div>}
         onOpen={onOpen}
+        onGuide={vi.fn()}
         onExample={onExample}
         onFiles={vi.fn()}
       />,

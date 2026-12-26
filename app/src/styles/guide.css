@@ -1,0 +1,48 @@
+/* Getting started (components/GettingStarted): layout only. */
+.ui-dialog.guide {
+  width: min(640px, 100%);
+}
+.guide p,
+.guide h3 {
+  margin: 0;
+}
+.guide .ui-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  font-size: var(--fs-md);
+}
+.guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-7);
+}
+.guide-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+.guide h3 {
+  font-size: var(--fs-lg);
+}
+.guide img {
+  display: block;
+  align-self: center;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.guide-actions span {
+  color: var(--text-2);
+}

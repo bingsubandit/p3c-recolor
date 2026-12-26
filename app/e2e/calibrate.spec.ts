@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { openCalibrate, setupState, oldSpools } from './helpers';
 
 const FIX = join(
@@ -18,6 +19,13 @@ const H = 420;
 const corners = JSON.parse(
   readFileSync(join(FIX, 'synth_card_clicks.json'), 'utf8'),
 ) as { x: number; y: number }[];
+
+/** A plain grey photo: there is no card in it. */
+function flatPhoto() {
+  const png = new PNG({ width: 1200, height: 900 });
+  png.data.fill(128);
+  return PNG.sync.write(png);
+}
 
 // The whole user path of the first-time calibration: photo -> automatic outline -> fit -> table applied -> preview changes.
 // The fit and the rebake run with 100 photons (`?calphotons`): this checks the code path, not accuracy.
@@ -247,7 +255,7 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   expect(errors).toEqual([]);
 });
 
-// Phone width: the status messages sit outside the photo, the photo takes the dialog's full width, and a finger
+// Phone width: the status messages sit above the photo, the photo takes the dialog's full width, and a finger
 // that lands near a corner handle (inside a touch target) drags it.
 test.describe('phone', () => {
   test.use({ hasTouch: true });
@@ -271,7 +279,7 @@ test.describe('phone', () => {
     await canvas.scrollIntoViewIfNeeded();
     const b = (await canvas.boundingBox())!;
     const m = (await dlg.getByTestId('card-found').boundingBox())!;
-    expect(m.y).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(m.y + m.height).toBeLessThanOrEqual(b.y);
     expect(b.width).toBeCloseTo((await dlg.boundingBox())!.width, 0);
 
     if (browserName !== 'chromium') return; // touch events are sent through the Chromium protocol
@@ -297,3 +305,31 @@ test.describe('phone', () => {
     await expect(dlg.getByText(/16 patches read/)).toHaveCount(0);
   });
 });
+
+// A photo without the card: what to do is said above the picture, on screen without scrolling.
+for (const [screen, width, height] of [
+  ['desktop', 1440, 900],
+  ['phone', 390, 844],
+] as const)
+  test(`${screen}: a card that is not found is said above the photo`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page
+      .locator('.stage input[type=file]')
+      .setInputFiles(join(FIX, 'painted_cube.3mf'));
+    await expect(page.locator('.palette .row')).toHaveCount(3);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const dlg = await openCalibrate(page);
+    await page.setViewportSize({ width, height });
+    await toUpload(dlg);
+    await dlg.getByLabel('Choose photo').setInputFiles({
+      name: 'no-card.png',
+      mimeType: 'image/png',
+      buffer: flatPhoto(),
+    });
+    const message = dlg.getByRole('alert').filter({ hasText: /by hand/ });
+    await expect(message).toBeInViewport({ ratio: 1 });
+    const m = (await message.boundingBox())!;
+    const b = (await dlg.getByLabel('Photo of the card').boundingBox())!;
+    expect(m.y + m.height).toBeLessThanOrEqual(b.y);
+  });

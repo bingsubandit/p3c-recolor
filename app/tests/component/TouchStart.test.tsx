@@ -18,6 +18,7 @@ const start = () => (
     status={null}
     setup={null}
     onOpen={() => {}}
+    onGuide={() => {}}
     onExample={() => {}}
     onFiles={() => {}}
   />

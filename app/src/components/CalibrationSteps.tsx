@@ -52,7 +52,7 @@ export function FitChange({
           />
         );
       })}
-      <p>Colour error on the card: past the line looks different.</p>
+      <p>Past the line, colours look different.</p>
     </div>
   );
 }

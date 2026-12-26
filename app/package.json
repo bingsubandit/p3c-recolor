@@ -15,6 +15,7 @@
     "test:fast": "vitest run --exclude 'src/lib/lightmodel/**' --exclude 'src/lib/calibration/**'",
     "check": "bash ../tools/check.sh",
     "fixtures": "tsx scripts/make_fixtures.ts",
+    "guide:shots": "tsx scripts/guide_shots.ts",
     "config:write": "WRITE_PREDICTION_CONFIG=1 vitest run src/lib/predictionConfigFile.test.ts",
     "config:check": "vitest run src/lib/predictionConfigFile.test.ts",
     "test:coverage": "vitest run --coverage --exclude 'src/lib/lightmodel/**' --exclude 'src/lib/calibration/**'",
