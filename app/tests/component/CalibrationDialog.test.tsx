@@ -131,7 +131,7 @@ describe('CalibrationDialog', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     // nothing can be used before cells are read from a photo
     expect(
-      screen.getByText(/Choose a photo; at least 10 patches must be read/),
+      screen.getByText(/^Choose a photo\.$/),
     ).toBeTruthy();
     const next = screen.getByRole('button', {
       name: 'Next',

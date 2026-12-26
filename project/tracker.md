@@ -62,6 +62,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.13 | Several built-in example models with picture tiles           | done  |
 | U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
 | U.15 | Calibration as steps (Back, Next), no legend download        | done  |
+| U.16 | Getting started page under Help                              | done  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
