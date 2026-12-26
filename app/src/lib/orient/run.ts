@@ -11,6 +11,7 @@ import {
   type Pose,
   type PreparedMesh,
 } from './job';
+import { drawThumbnail, type ThumbInput } from '../thumbnail';
 
 let makeWorker: (() => Worker) | null =
   typeof Worker === 'undefined' ? null : () => new OrientWorker();
@@ -69,5 +70,11 @@ export function runOrient(
 ): Promise<Oriented> {
   return run<Oriented>({ orient: input }, signal, onPose);
 }
+
+/** `drawThumbnail` off the main thread. */
+export const runThumbnail = (input: ThumbInput): Promise<Uint8ClampedArray> =>
+  makeWorker
+    ? run<Uint8ClampedArray>({ thumb: input })
+    : Promise.resolve(drawThumbnail(input));
 
 export const orientNow = (input: OrientInput): Oriented => orientJob(input);

@@ -13,6 +13,8 @@ export function storedProject(
   doc: Pick<ProjectDoc, 'objects' | 'pal' | 'params' | 'hidden' | 'active'>,
   tex: TexParams,
   recordOf: (ref: ModelRef) => string,
+  /** the object the controls belong to (of one object: that one) */
+  texOf?: number,
 ): ProjectState {
   return {
     objects: doc.objects.map(
@@ -22,7 +24,11 @@ export function storedProject(
         colours: o.colours,
         record: recordOf(o.source),
         at: o.at,
-        tex: o.source.source ? tex : null,
+        tex: o.source.source
+          ? doc.objects.length === 1 || o.id === texOf
+            ? tex
+            : (o.tex ?? tex)
+          : null,
         ...(o.source.source && o.source.texMode
           ? { texMode: o.source.texMode }
           : {}),
@@ -36,19 +42,32 @@ export function storedProject(
   };
 }
 
+/** Whether a stored object's colours are those of the model read from its files, all of them in the palette. */
+export function coversModel(
+  saved: ProjectState,
+  o: ObjectState,
+  ref: ModelRef,
+): boolean {
+  const used = ref.loaded.usedExtruders;
+  return (
+    used.length === Object.keys(o.colours).length &&
+    used.every((e) => o.colours[e] !== undefined) &&
+    Object.values(o.colours).every(
+      (id) => saved.palette.targets[id] !== undefined,
+    )
+  );
+}
+
 /** Whether a stored object and palette still describe the model that was read from the object's files. */
 export function storedFits(
   saved: ProjectState,
   o: ObjectState,
   ref: ModelRef,
 ): boolean {
-  const used = ref.loaded.usedExtruders;
-  const ids = new Set(Object.values(o.colours));
   return (
-    used.length === Object.keys(o.colours).length &&
-    used.every((e) => o.colours[e] !== undefined) &&
-    ids.size === Object.keys(saved.palette.targets).length &&
-    [...ids].every((id) => saved.palette.targets[id] !== undefined)
+    coversModel(saved, o, ref) &&
+    new Set(Object.values(o.colours)).size ===
+      Object.keys(saved.palette.targets).length
   );
 }
 

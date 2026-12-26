@@ -15,6 +15,8 @@ export interface EstimateObject extends Omit<ObjectInput, 'process'> {
   geometry: LayerGeometry | null;
   /** the plate it prints on */
   plate: number;
+  /** its own process, where the objects' differ (several objects); absent: the input's */
+  process?: Process;
 }
 
 export interface PrintEstimateInput {
@@ -38,9 +40,11 @@ export function usePrintEstimate(i: PrintEstimateInput): {
   const estimate = useMemo(() => {
     if (stale || !objects.length) return null;
     const plates: ObjectLayers[][] = [];
-    for (const { geometry, plate, ...inp } of objects) {
+    for (const { geometry, plate, process: own, ...inp } of objects) {
       if (!geometry) return null;
-      (plates[plate] ??= []).push(objectLayers(geometry, { ...inp, process }));
+      (plates[plate] ??= []).push(
+        objectLayers(geometry, { ...inp, process: own ?? process }),
+      );
     }
     return estimatePlates(plates, process);
   }, [objects, stale, process]);
