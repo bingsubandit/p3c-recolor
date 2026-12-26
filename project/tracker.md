@@ -64,9 +64,9 @@ U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This 
 
 1. Checker and tower sizes. Done.
 2. Scene inside the app, no visible change. Done: `app/src/lib/scene/`, session v4; restore, estimate and export take the first object.
-3. Export and estimate for several objects and plates, not reachable from the UI.
-4. Add, list, remove, select, shared palette, position over several plates, plates side by side, Rotate and texture controls per object, phone.
-5. Maia opens a joined file with two plates in Bambu Studio; blind estimate test on new joined files.
+3. (L) Export and estimate for several objects and plates, hidden; one tower entry per plate (`wipe_tower_x/y`); checker error when entries are missing. Stable before 5.1, or after 5.2.
+4. (L) Add, list, position over several plates, plates side by side, Rotate per object, phone.
+5. (S) Maia opens a joined two-plate file in Bambu Studio; blind test of the estimate.
 
 ## Parked
 
