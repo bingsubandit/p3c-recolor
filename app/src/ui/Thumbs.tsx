@@ -35,6 +35,7 @@ export function Thumbs({
               type="button"
               aria-current={i === selected ? 'true' : undefined}
               data-tip={t.note}
+              aria-description={t.note}
               onClick={() => onSelect(i)}
             >
               <span className="ui-thumb">
@@ -42,7 +43,6 @@ export function Thumbs({
                 {t.done && <Icon name="circle-check" size={16} />}
               </span>
               <span>{t.label}</span>
-              {t.note && <span className="sr-only">{t.note}</span>}
             </button>
           </li>
         ))}

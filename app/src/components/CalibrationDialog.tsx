@@ -444,7 +444,9 @@ function CardCalibration({
                   <p className="note" role="status">
                     {readCells.length
                       ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; at least ${minCells} accepted colour patches are needed`}.`
-                      : `Choose a photo; at least ${minCells} patches must be read.`}
+                      : hasPhoto
+                        ? `No patches read yet; at least ${minCells} are needed.`
+                        : `Choose a photo; at least ${minCells} patches must be read.`}
                   </p>
                   {spreadMedian !== null && (
                     <p className="note">

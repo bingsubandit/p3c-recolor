@@ -39,7 +39,7 @@ async function calibrate(page: Page) {
   await expect(
     newer.or(dlg.getByRole('button', { name: /Choose photo/ })).first(),
   ).toBeVisible();
-  if (await newer.isVisible()) await newer.check();
+  if (await newer.isVisible()) await dlg.getByText('Newer card').click();
   await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
   await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Next', exact: true }).click();
@@ -384,7 +384,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   await expect(dlg.getByText(/Couldn't find the card: /)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
   await expect(
-    dlg.getByText(/Choose a photo; at least \d+ patches must be read/),
+    dlg.getByText(/No patches read yet; at least \d+ are needed/),
   ).toBeVisible();
 
   await dlg.getByRole('button', { name: /^Close$/ }).click();

@@ -220,7 +220,10 @@ function SwatchPhotos({
               onMeasured={setAt(setWallBy, k)}
               onSpread={setAt(setSpreadBy, k)}
               onQuality={setAt(setWallIssuesBy, k)}
-              onHasPhoto={(has) => has && setHasPhoto(true)}
+              intro={k === 0 ? guide : <></>}
+              onHasPhoto={(has) => {
+                if (has) setHasPhoto(true);
+              }}
               canvasLabel={
                 pieces.length > 1 ? `Photo of card ${k + 1}` : 'Photo of the card'
               }
@@ -238,11 +241,7 @@ function SwatchPhotos({
             </Checkbox>
           </div>
         )}
-        {hasPhoto ? (
-          <Disclosure title="Photo tips">{guide}</Disclosure>
-        ) : (
-          guide
-        )}
+        {hasPhoto && <Disclosure title="Photo tips">{guide}</Disclosure>}
       </div>
       <div hidden={step !== 2} className="ca-result">
         {swatchRows.length > 0 && (

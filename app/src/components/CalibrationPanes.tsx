@@ -164,9 +164,7 @@ export function CardChoice({
   onImport: (file: File | undefined) => void;
 }) {
   const picture = (plan: CardPlan) => (
-    <span aria-hidden="true" className="ca-card">
-      <CardExample plan={plan} cur={-1} corners={false} />
-    </span>
+    <CardExample plan={plan} cur={-1} corners={false} />
   );
   return (
     <>

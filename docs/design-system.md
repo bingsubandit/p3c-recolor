@@ -28,6 +28,8 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `TextField`, `SelectField`, `Field`        | Typing (also number and search, with `unit`), a long list of choices, label with hint and error                                 |
 | `ColorPicker`, `FilePicker`, `FileButton`  | The system colour and file choosers                                                                                             |
 | `Stepper`                                  | Steps of a dialog                                                                                                               |
+| `DropZone`                                 | The place a file goes: a large area that opens the chooser and takes a dropped file                                     |
+| `Thumbs`                                   | Pictures to pick between, ending in a tile that adds one                                                                |
 | `Message`                                  | Errors and results, in the one place                                                                                            |
 | `Chip`, `StatusSymbol`, `Spool`            | State: a word in a pill, one shape per meaning, a filament with its calibration ring                                            |
 | `Swatch`, `SplitSwatch`, `MixBar`, `Meter` | A data colour; model left and print right; a mix; match bars                                                                    |
