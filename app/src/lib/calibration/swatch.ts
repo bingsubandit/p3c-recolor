@@ -346,7 +346,7 @@ export function rebuildSwatchPlan(text: string): SwatchPlan {
     return s;
   } catch {
     throw new Error(
-      'The swatch in this file cannot be read with your filament set. Set up the same filaments in the same slots, then load it again.',
+      'Filaments differ from the swatch. Set up the same filaments in the same slots, then load again.',
     );
   }
 }

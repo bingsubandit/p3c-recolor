@@ -53,14 +53,14 @@ export function useMySetup(
       markSaved(readUserStateFile(text));
       const unread = await unreadRecords();
       const said = unread
-        ? `${r.note ?? 'Setup saved'}. ${unread} stored ${unread === 1 ? 'record' : 'records'} could not be read and ${unread === 1 ? 'is' : 'are'} not in the file`
+        ? `${r.note ?? 'Setup saved'}. ${unread} unreadable ${unread === 1 ? 'record' : 'records'} left out`
         : (r.note ?? 'Setup saved');
       onMessage(said, { sticky: !!r.note || !!unread });
       return true;
     } catch (e) {
       const er = e as { code?: string; message?: string };
       if (er.code !== 'declined')
-        onMessage('Could not save your setup', {
+        onMessage('Setup not saved', {
           error: true,
           detail: er.message,
         });
@@ -80,7 +80,7 @@ export function useMySetup(
       if (kind === 'calibration') {
         const r = await Sets.importCalibration(parseCalibration(text));
         onMessage(
-          `Calibration loaded: ${r.matched} of ${Sets.activeSet().filaments.length} filaments of this set are in the file.`,
+          `Calibration loaded: ${r.matched} of ${Sets.activeSet().filaments.length} filaments.`,
         );
       } else if (kind === 'setup') {
         const conflicts = Sets.setupImportConflicts(text);

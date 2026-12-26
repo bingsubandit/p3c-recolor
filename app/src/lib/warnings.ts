@@ -67,8 +67,8 @@ export function appWarnings({
       severity: 'warn',
       text:
         opaqueSeeThrough === 1
-          ? 'A see-through part will print opaque.'
-          : `${opaqueSeeThrough} see-through parts will print opaque.`,
+          ? 'See-through part prints opaque'
+          : `${opaqueSeeThrough} see-through parts print opaque`,
       slots: held ? [held.slot] : [],
       action: held ? change(held.slot) : add,
     });
@@ -77,7 +77,7 @@ export function appWarnings({
     out.push({
       id: 'one-to-mix',
       severity: 'warn',
-      text: `Only ${usable[0].name} can be mixed.`,
+      text: `Only ${usable[0].name} can be mixed`,
       slots: reserved.map((f) => f.slot),
       action: change(reserved[0].slot),
     });
@@ -91,7 +91,7 @@ export function appWarnings({
     out.push({
       id: 'mixed-types',
       severity: 'warn',
-      text: `Mixed filament types: ${types.join(' + ')} may not stick together well.`,
+      text: `${types.join(' + ')} may bond poorly`,
       slots: odd.map((f) => f.slot),
       action: change(odd[0].slot),
     });
@@ -101,7 +101,7 @@ export function appWarnings({
     out.push({
       id: 'no-white',
       severity: 'warn',
-      text: 'No white filament to mix with.',
+      text: 'No white to mix with',
       slots: [],
       action: add,
     });

@@ -81,7 +81,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await page.getByTestId('setup-status').click();
   await expect(page.getByTestId('trust-detail')).toContainText(
-    'You changed this set',
+    'Edited set: only filaments measured before',
   );
 });
 

@@ -94,7 +94,7 @@ export function SpoolTiles({
                 className={only ? 'tile only' : 'tile'}
                 aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
                 data-tip={[
-                  only && "Don't use in mixes: on the calibration card only",
+                  only && 'Calibration card only',
                   state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
                   f.material,
                   td,

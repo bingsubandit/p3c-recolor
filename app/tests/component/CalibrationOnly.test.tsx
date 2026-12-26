@@ -55,7 +55,7 @@ describe("Setup panel: don't use in mixes", () => {
 
     await user.click(await open(user, 3));
     await waitFor(() =>
-      expect(oneToMix()?.text).toBe('Only Cyan can be mixed.'),
+      expect(oneToMix()?.text).toBe('Only Cyan can be mixed'),
     );
     await user.click(screen.getByRole('button', { name: 'Close' }));
 

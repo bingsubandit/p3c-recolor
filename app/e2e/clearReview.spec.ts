@@ -55,7 +55,7 @@ test('E1 no room for a copy: only Save file is offered', async ({ browser }) => 
   await p.goto('/?calphotons=100');
   await importOwnerCalibration(p);
   const d = await ask(p);
-  await expect(d).toContainText('This browser cannot keep a copy');
+  await expect(d).toContainText("this browser can't keep a copy");
   await expect(
     d.getByRole('button', { name: 'Clear', exact: true }),
   ).toHaveCount(0);
@@ -141,7 +141,7 @@ test('E3 clear twice, sizes, reload', async ({ page: p }) => {
   await newSet(p, 'CMY');
   await p.waitForTimeout(500);
   d = await ask(p);
-  await expect(d).toContainText('replaces the copy');
+  await expect(d).toContainText('Replaces the copy');
   console.log('E3 third dialog:', (await d.innerText()).replace(/\n+/g, ' | '));
 });
 test('E4 a locked mix across a clear', async ({ page: p }) => {

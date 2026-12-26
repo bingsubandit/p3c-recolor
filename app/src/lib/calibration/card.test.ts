@@ -357,7 +357,7 @@ describe('card measurement (synthetic photo)', () => {
     expect(bright).toHaveLength(1);
     expect(bright[0].severity).toBe('block');
     expect(bright[0].message).toBe(
-      'The white is too bright in this photo: take a new one with the brightness turned down.',
+      'White too bright: retake with brightness down.',
     );
     expect(bright[0].retake).toMatch(/slide the brightness/);
     expect(issues.some((i) => i.code === 'no-reference')).toBe(false);

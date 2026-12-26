@@ -79,7 +79,7 @@ describe('FilamentPicker full list', () => {
     ).not.toHaveLength(0);
     expect(box).toHaveValue('fiberlogy');
     expect(box).toHaveFocus();
-    expect(screen.queryByText(/couldn't be loaded/)).toBeNull();
+    expect(screen.queryByText(/full list failed to load/)).toBeNull();
   });
 
   it('keeps the rows on screen in place when the full list arrives', async () => {
@@ -89,7 +89,7 @@ describe('FilamentPicker full list', () => {
     const before = rows().map((b) => b.getAttribute('aria-label'));
     expect(before.length).toBeGreaterThan(0);
     await act(async () => gates[0].resolve());
-    await screen.findByText(/filaments, showing the first 60/);
+    await screen.findByText(/filaments, first 60 shown/);
     const after = rows().map((b) => b.getAttribute('aria-label'));
     expect(after.slice(0, before.length)).toEqual(before);
   });
@@ -102,10 +102,9 @@ describe('FilamentPicker full list', () => {
     expect(n).toBeGreaterThan(0);
     await act(async () => gates[0].reject());
     expect(
-      await screen.findByText(
-        "Showing the short list. The full list couldn't be loaded.",
-        { exact: false },
-      ),
+      await screen.findByText('Short list only: full list failed to load.', {
+        exact: false,
+      }),
     ).toBeInTheDocument();
     expect(rows()).toHaveLength(n);
     expect(screen.getByLabelText('Search filaments')).toHaveValue('prusament');
@@ -113,7 +112,7 @@ describe('FilamentPicker full list', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await act(async () => gates[1].resolve());
     await vi.waitFor(() =>
-      expect(screen.queryByText(/couldn't be loaded/)).toBeNull(),
+      expect(screen.queryByText(/full list failed to load/)).toBeNull(),
     );
     await user.clear(screen.getByLabelText('Search filaments'));
     await user.type(screen.getByLabelText('Search filaments'), 'fiberlogy');

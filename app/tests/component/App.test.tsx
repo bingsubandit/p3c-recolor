@@ -201,7 +201,9 @@ describe('App shell', () => {
       fileInput(container),
       fixtureFile('textured_cube_obj/tex.png'),
     );
-    expect(await screen.findByText(/Drop the model file/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Drop the model together/),
+    ).toBeInTheDocument();
   });
 
   it('"Load example" reports a missing bundled example instead of crashing', async () => {
@@ -218,7 +220,7 @@ describe('App shell', () => {
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Lighthouse' }));
     expect(
-      await screen.findByText(/No bundled example found/),
+      await screen.findByText(/Open your own model instead/),
     ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -374,7 +376,7 @@ describe('painted 3mf', () => {
       // reset
       await user.click(await pick(/Reset 1 print correction/));
       expect(Corr.count()).toBe(0);
-      await expectStatus('All print corrections reset');
+      await expectStatus('Print corrections reset');
     } finally {
       Corr.clearAll();
     }
@@ -606,12 +608,10 @@ describe('painted 3mf', () => {
     Corr.clearAll();
   });
 
-  it('Choose all mixes again keeps the palette; Close model returns to the drop zone', async () => {
+  it('Re-mix all keeps the palette; Close model returns to the drop zone', async () => {
     const { user, container } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Palette settings' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Choose all mixes again' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Re-mix all' }));
     expect(container.querySelectorAll('.palette .row')).toHaveLength(3);
     await closeModel(user);
     expect(screen.getByText(/Drop a model to start/)).toBeInTheDocument();
@@ -648,7 +648,7 @@ describe('painted 3mf', () => {
     // the swatch actions live in the Calibrate menu, with the explanation as their tooltip
     await openMenu(user, 'Calibrate');
     const print = screen.getByRole('menuitem', {
-      name: /Print a swatch of this model/,
+      name: /Print a swatch/,
     });
     expect(print).toHaveAttribute(
       'title',
@@ -1577,7 +1577,7 @@ describe('see-through parts', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
     expect(
       within(dlg).getByTestId('warning-see-through-opaque'),
-    ).toHaveTextContent('will print opaque');
+    ).toHaveTextContent('prints opaque');
   });
 
   it('the exported 3mf marks the part with 100% infill and the clear slot', async () => {

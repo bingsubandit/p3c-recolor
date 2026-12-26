@@ -317,7 +317,7 @@ test('storage failure: the app keeps working in the session and says plainly tha
   await expect(setupState(page)).toHaveText('Not saved');
   await expect(rings).toHaveCount(0);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /cannot save: closing loses your work/,
+    /closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);
@@ -343,7 +343,7 @@ test('blocked storage (cookies off): reading window.localStorage throws, the app
     page.getByTestId('setup-chip').locator('.spool.solid'),
   ).toHaveCount(5);
   await expect(page.getByTestId('storage-notice')).toContainText(
-    /cannot save: closing loses your work/,
+    /closing loses your work/,
   );
   await exportOk(page);
   expect(errors).toEqual([]);

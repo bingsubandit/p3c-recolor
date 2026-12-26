@@ -53,9 +53,8 @@ export function trustState(
   if (opts.stale)
     return {
       kind: 'stale',
-      label: 'Stale: filaments changed since calibration',
-      detail:
-        'A filament changed since it was calibrated, so it is only estimated. Calibrate again.',
+      label: 'Stale: filaments changed',
+      detail: 'Filament changed: estimated until recalibrated.',
       estimatedSlots: est,
     };
   if (opts.estimate === 'simplified')
@@ -63,14 +62,14 @@ export function trustState(
       kind: 'estimate',
       label: 'Rough estimate',
       detail:
-        'The colour estimate did not finish, so the preview is much rougher than usual. Try again, or calibrate.',
+        'Colour estimate did not finish: preview much rougher. Try again or calibrate.',
       estimatedSlots: est,
     };
   if (opts.estimate === 'provisional')
     return {
       kind: 'estimate',
       label: 'Preview not final yet',
-      detail: 'Still working out the colours: the preview may shift.',
+      detail: 'Colours may still shift.',
       estimatedSlots: est,
     };
   if (opts.tableMissing)
@@ -78,35 +77,34 @@ export function trustState(
       kind: 'stale',
       label: 'Latest calibration not in use',
       detail:
-        'Your latest calibration may not have been saved, so the preview does not use it. Calibrate again, or load your file.',
+        'Latest calibration may not be saved, so it is not used. Recalibrate or load your file.',
       estimatedSlots: filaments.map((f) => f.slot),
     };
   const editedNote = opts.edited
-    ? ' You changed this set, so it counts as calibrated only for filaments that match an earlier measurement.'
+    ? ' Edited set: only filaments measured before count as calibrated.'
     : '';
   const newerNote = opts.newerElsewhere
-    ? ' Another set has a newer calibration of these filaments; this set keeps its own.'
+    ? ' Another set has a newer calibration; this one keeps its own.'
     : '';
   if (!filaments.length || est.length === filaments.length)
     return {
       kind: 'estimate',
-      label: 'Estimate only (published colour + TD)',
-      detail: `Guessed from the published colours and TD. Real prints can differ.${editedNote}`,
+      label: 'Estimate only (colour + TD)',
+      detail: `From published colours and TD. Prints can differ.${editedNote}`,
       estimatedSlots: est,
     };
   if (opts.otherPrinter && est.length < filaments.length)
     return {
       kind: 'partial',
       label: `Calibrated on a ${opts.calibratedOn ?? 'P3C'}, not on this printer`,
-      detail:
-        'Treat the preview as an estimate until you calibrate on this printer.',
+      detail: 'Preview is an estimate until calibrated on this printer.',
       estimatedSlots: est,
     };
   if (opts.edited && !est.length)
     return {
       kind: 'partial',
-      label: 'Edited set: not calibrated as a whole',
-      detail: 'Each filament was measured, but not this set together.',
+      label: 'Edited set: calibrated separately',
+      detail: 'Filaments measured separately.',
       estimatedSlots: [],
     };
   if (est.length)
@@ -119,8 +117,8 @@ export function trustState(
   const date = latestFit(filaments) ?? 'shipped fit';
   return {
     kind: 'calibrated',
-    label: `Calibrated for this printer and these filaments, ${date}`,
-    detail: `Measured from a photo of your calibration print.${newerNote}`,
+    label: `Calibrated, ${date}`,
+    detail: `From your calibration photo.${newerNote}`,
     estimatedSlots: [],
   };
 }
