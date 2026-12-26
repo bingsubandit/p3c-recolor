@@ -442,7 +442,7 @@ const same = (a: readonly number[], b: readonly number[]) =>
  * Give each block to the one record of its fit: same fit time and printer, holding optics the block recorded.
  * Returns the blocks of fits that no record holds any more.
  */
-function attachReadings(
+export function attachReadings(
   records: CalibrationRecord[],
   blocks: ReadingsBlock[],
 ): ReadingsBlock[] {
@@ -499,7 +499,7 @@ function printerOf(p: unknown): Printer | undefined {
   };
 }
 
-function setOf(s: unknown): FilamentSet | undefined {
+export function setOf(s: unknown): FilamentSet | undefined {
   if (!isObj(s) || typeof s.name !== 'string' || !Array.isArray(s.filaments))
     return undefined;
   const filaments: SetFilament[] = [];
@@ -539,7 +539,7 @@ function setOf(s: unknown): FilamentSet | undefined {
 type Skip = (where: string, reason: string) => void;
 
 /** A stored calibration slot (the CalibrationFile of store.ts) as one record, or null with a skip reason. */
-function slotRecord(
+export function slotRecord(
   key: string,
   j: unknown,
   setId: string,

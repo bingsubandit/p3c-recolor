@@ -17,6 +17,10 @@ export const KEYS = {
   /** calibration of the set the app shipped with before (LEGACY_SET_ID); per-set ones use `calibrationSetPrefix + set id` (store.ts, global) */
   calibration: 'p3c-recolor.calibration.v1',
   calibrationSetPrefix: 'p3c-recolor.calibration.v1.set.',
+  /** the one calibration store (calibration/recordStore.ts, global; not used by the app yet) */
+  calibrations: 'p3c-recolor.calibrations.v1',
+  /** the tables that came with stored calibrations, `+ table id` (recordStore.ts; IndexedDB `kv` only) */
+  calibrationTablePrefix: 'p3c-recolor.calibration-table.v1.',
   /** per-filament optics library (calibration/library.ts, global) */
   library: 'p3c-recolor.filament-library.v1',
   /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */

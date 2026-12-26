@@ -78,7 +78,8 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 - Step 1, the baseline: done Dec 26. [Stored states and their colours](../app/tests/fixtures/calstore/), tested by `userState/baseline.test.ts`; [swap check](research/per-filament-calibration-swap.json) on development data: swapped filaments stay a median 1.6 dE00 from the fits they were taken from (criterion 4.0).
 - New full calibrations start from the current shared terms: done Dec 26. Partial ones keep the terms of the fits they hold.
 - Step 6, one set of shared terms: done Dec 26, ahead of the store because it was a colour fault. Also: a refinement under way no longer writes its table back into a slot that a loaded file or a filament edit removes.
-- Next: step 2, the store.
+- Steps 2 and 3, the store and the migration: done Dec 26, not used by the app yet (`calibration/records*.ts`). On the baseline states the store gives the recorded colours; the one table that changes is `two-sets`, set a, older than set b's calibration.
+- Next: the switch-over ([plan](research/per-filament-calibration.md#switch-over-steps-4-5-7-8)).
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 

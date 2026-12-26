@@ -200,3 +200,37 @@ The scoring code never reads stored calibrations. No file in `app/src/lib/benchm
 - Conversion for filaments other than CMYKW, for other shared terms, for slopes and flat tops.
 - Whether either set of terms, or the conversion, is closer to a real print.
 - The size of the new key for a user with many calibrations.
+
+## 9. Steps 2 and 3 as built (Dec 26) and the switch-over
+
+Code: `app/src/lib/calibration/records.ts` (pure store), `recordStore.ts` (storage, `migrateStored`), `recordsMigrate.ts` (pure migration), `recordFile.ts` (setup file). Nothing in the app calls them yet.
+
+**Where it differs from the text above**
+
+- Rule 4 of section 3 and "Update colours" are not built (section 6).
+- A fit is one filament's optics. Copies of it (another set, a re-baked table) are one fit, dated by the oldest, so a copy is never "newer" than a calibration made in between. Today the copy's date counts.
+- Kept tables are not on the records: a table calibrated with some filaments held fixed belongs to no single record. They are stored verbatim in IndexedDB and listed as `tables: {id, order}`; one applies when its filament order and optics are those the set composes.
+- Not stored: `scale`, `process`, `method`, `conditionedOn` (nothing computes a colour from them; scale and process stay in the readings, which the store does not remove).
+- Corrections, printed cards and swatches keep their own keys, untouched. No table cache yet (step 5).
+- Fits that only a partial or plate-v3 table holds are kept retired; the app does not use them today.
+
+### Switch-over (steps 4, 5, 7, 8)
+
+| Order | Change                                                                                                                                                                                                                                                                       | Files                                                             |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1     | At start: `migrateStored()` before `restoreSetup`; `followStore` beside `followOtherTabs`. Not saved: compose from the returned store for the session, write nothing.                                                                                                        | `App.tsx`, `userState/runtime.ts`                                 |
+| 2     | `matchSetFits` becomes `lookupFit` per filament; `composeInputs` takes terms from the record; `recordFit`/`recordFitV2` become `addFits`; the v2 vote counts records. `composeModel` then gives the recorded colours (tested: `recordStore.test.ts`).                        | `sets.ts`                                                         |
+| 3     | A set's table: the kept table of its filaments and optics, else a bake, cached by optics, terms, mix limit, photon plan and bake version. Delete the cache, bake, compare bytes at 1 and 4 workers. One short message when a set's table is replaced by a newer calibration. | `sets.ts`, `calibration/store.ts`, `recordStore.ts`               |
+| 4     | Setup file: `toFileCalibrations` / `mergeFileCalibrations` in place of `recordIntoLibrary` and `restoreSlot`; calibration file import becomes `addFits`; the inventory of Clear counts the store.                                                                            | `userState/file.ts`, `userState/clear.ts`, `userState/migrate.ts` |
+| 5     | Spool menu (forget with undo, save, earlier calibrations), rename question (`addAlias`).                                                                                                                                                                                     | components                                                        |
+| 6     | Delete (below). Old keys one release later.                                                                                                                                                                                                                                  |                                                                   |
+
+Deletions, in lines as of this change: `calibration/perSet.ts` (269; kept while the migration calls it, then its placing rule moves into `recordsMigrate.ts`, about 90) and its test (277); `ForgetDialog.tsx` (51); of `library.ts` (450) all but `filamentId`, `fitKey`, `lookupOptics` and the types the migration reads, about 250; in `sets.ts` about 330 (the matching, adopting, reset, quarantine and status functions of section 4); in `userState/file.ts` about 175 (`recordIntoLibrary`, `restoreSlot`, `sharedV1Of`, `sharedV2Of`). `userState/runtime.ts` keeps its hydrate path until the old keys go.
+
+Risks
+
+- A table baked during a calibration with filaments held fixed is not in the setup file (no record owns it). Loading that file elsewhere bakes again; that the bake equals the calibration's table is not verified.
+- Today's setup files can list an estimated filament of a partial table as calibrated (`slotRecord` in `migrate.ts` takes every slot). `mergeFileCalibrations` cannot tell. Fix the export when it moves to the store.
+- `configDigest`, tickets and `estimateKey` read the library today; a stale result must still be refused after step 2.
+- An old tab that resets after the switch is not carried over (the store already has the fit). Clear must remove the old keys too, as it does.
+- An exact tie of two fit times goes to the set that was active at migration, not to whichever set is open.
