@@ -88,8 +88,8 @@ export function readUserStateFile(text: string): UserState {
     const kind = (j as { kind?: unknown } | null)?.kind;
     throw new Error(
       kind === 'user-state'
-        ? 'The file was saved by a newer version of the site. Reload the page to get it and try again.'
-        : 'This is not a "my setup" file.',
+        ? 'File from a newer version. Reload and try again.'
+        : 'Not a setup file.',
     );
   }
   return state;
@@ -679,14 +679,14 @@ export async function applyImport(
 
   Corr.loadPersisted();
   await restoreSetup();
-  const lines = [`Loaded your setup: ${describeAdded(plan.added)} added.`];
+  const lines = [`Setup loaded: ${describeAdded(plan.added)} added.`];
   if (tables)
     lines.push(`${tables} colour table${tables === 1 ? '' : 's'} restored.`);
   if (plan.conflicts.length)
     lines.push(
       replace
-        ? `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} replaced by the file's version.`
-        : `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} on this device differ from the file and were kept.`,
+        ? `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} replaced from the file.`
+        : `${plan.conflicts.length} item${plan.conflicts.length === 1 ? '' : 's'} differing from the file kept.`,
     );
   return lines.join(' ');
 }

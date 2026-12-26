@@ -18,7 +18,7 @@ const FIX = join(
 );
 
 const waitDialog = (page: Page) =>
-  page.getByRole('dialog', { name: 'Finishing the colour estimate' });
+  page.getByRole('dialog', { name: 'Finishing colours' });
 
 async function openCmy(page: Page, force: boolean, hold: boolean) {
   await page.addInitScript(
@@ -97,18 +97,15 @@ test('a table change after the export is offered, Apply takes it and asks to exp
   const notice = page.getByTestId('late-estimate');
   await closeExport(page);
   await swapYellow(page);
-  await expect(notice).toContainText(
-    /\d+ colours? (has|have) a better mix now/,
-    { timeout: 90_000 },
-  );
+  await expect(notice).toContainText(/\d+ colours? (has|have) a better mix/, {
+    timeout: 90_000,
+  });
   // nothing changed on screen while the question is open
   const before = await colours(page);
   expect(before.length).toBe(3);
   await page.waitForTimeout(500);
   expect(await colours(page)).toEqual(before);
-  await notice
-    .getByRole('button', { name: 'Update, then export again' })
-    .click();
+  await notice.getByRole('button', { name: 'Update and re-export' }).click();
   await expect(notice).toHaveCount(0);
   expect(await colours(page)).not.toEqual(before);
   // the export has to be opened again
@@ -123,7 +120,7 @@ test('a table change after the export: Keep what you exported leaves the colours
   await swapYellow(page);
   await expect(notice).toBeVisible({ timeout: 90_000 });
   const before = await colours(page);
-  await notice.getByRole('button', { name: 'Keep what you exported' }).click();
+  await notice.getByRole('button', { name: 'Keep export' }).click();
   await expect(notice).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(await colours(page)).toEqual(before);

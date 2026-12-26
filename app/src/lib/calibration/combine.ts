@@ -56,7 +56,7 @@ export interface Combined {
 
 /** What to tell the user about cells no photo could read. */
 export const UNREADABLE_NOTE =
-  'Some patches could not be read from any photo. Their black or white strip was glared, clipped or unevenly lit, or the measuring spot could not be placed with certainty. They are left out and nothing else stands in for them: retake the photo (whole card in frame, square on, even diffuse light, no glare) and mark the corners precisely.';
+  'Some patches are unreadable in every photo (glare, clipping, uneven light or imprecise corners) and are left out. Retake: whole card, square on, even soft light; mark corners precisely.';
 
 const cellList = (cells: number[]) => {
   const l = cells.map((c) => String(c + 1));

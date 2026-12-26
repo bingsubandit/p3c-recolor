@@ -56,6 +56,6 @@ test('a set without white: the calibration setup and the export both say so', as
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(dlg.getByTestId('warning-no-white')).toContainText(
-    'No white filament',
+    'No white to mix with',
   );
 });

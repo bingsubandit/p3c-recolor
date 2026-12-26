@@ -78,7 +78,7 @@ describe('PalettePanel', () => {
       expect.stringContaining('ΔE00 7.5'),
     );
     expect(
-      screen.getByRole('button', { name: '1 colour cannot be matched well' }),
+      screen.getByRole('button', { name: '1 colour poorly matched' }),
     ).toBeInTheDocument();
     // a row is the same fixed block whatever it holds: no editor, no options, no slider
     expect(container.querySelector('.inspector')).toBeNull();
@@ -103,7 +103,7 @@ describe('PalettePanel', () => {
     const heads = container.querySelectorAll('.rowhead');
     await user.click(heads[0]);
     expect(screen.getByTestId('out-of-reach')).toHaveTextContent(
-      'Out of reach for this set',
+      'Out of reach',
     );
     await user.click(heads[1]);
     expect(screen.queryByTestId('out-of-reach')).toBeNull();
@@ -503,7 +503,7 @@ describe('PalettePanel', () => {
     expect(ids()).toEqual(['3', '2', '1']);
     // the far filter lists only the colours the set cannot reach, and toggles back
     const far = screen.getByRole('button', {
-      name: '1 colour cannot be matched well',
+      name: '1 colour poorly matched',
     });
     expect(far).toHaveAttribute('aria-pressed', 'false');
     await user.click(far);

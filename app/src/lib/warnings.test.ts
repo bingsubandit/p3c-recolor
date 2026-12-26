@@ -28,9 +28,7 @@ describe('warnings', () => {
     const s = set(CYAN, MAGENTA, petg(YELLOW), BLACK, WHITE);
     const [w, ...rest] = appWarnings({ set: s, canAdd: true });
     expect(rest).toEqual([]);
-    expect(w.text).toBe(
-      'Mixed filament types: PLA + PETG may not stick together well.',
-    );
+    expect(w.text).toBe('PLA + PETG may bond poorly');
     expect(w.slots).toEqual([3]);
     expect(w.action).toEqual({ label: 'Change filament', slot: 3 });
     // one type only, PETG or PLA: nothing to say
@@ -60,7 +58,7 @@ describe('warnings', () => {
       canAdd: true,
       opaqueSeeThrough: 2,
     });
-    expect(add.text).toBe('2 see-through parts will print opaque.');
+    expect(add.text).toBe('2 see-through parts print opaque');
     expect(add.action).toEqual({ label: 'Add filament' });
     const held = set(CYAN, WHITE, {
       name: 'Clear',

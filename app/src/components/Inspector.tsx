@@ -57,9 +57,7 @@ export function Inspector({
   const unc = uncalibratedIn(row.recipe, calStates);
   const uncertain = (r: Recipe) => {
     const u = uncalibratedIn(r, calStates);
-    return u.length
-      ? `${joinNames(u)} ${u.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`
-      : '';
+    return u.length ? `${joinNames(u)} not calibrated: less certain.` : '';
   };
   return (
     <div className="inspector" data-layer={row.id}>
@@ -86,7 +84,7 @@ export function Inspector({
           </p>
           {!row.seeThrough && row.mapped !== undefined && (
             <p className="reach" data-testid="out-of-reach">
-              Out of reach for this set
+              Out of reach
             </p>
           )}
           {!row.seeThrough && (
@@ -130,7 +128,7 @@ export function Inspector({
             className={`lockbtn ${row.locked ? 'on' : ''}`}
             icon={row.locked ? 'lock' : 'lock-open'}
             label="Keep this mix"
-            tip={row.locked ? 'Choose automatically again' : 'Keep this mix'}
+            tip={row.locked ? 'Choose automatically' : 'Keep this mix'}
             tipPos="end"
             pressed={row.locked}
             onClick={() => onLock(row.id)}

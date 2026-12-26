@@ -182,7 +182,7 @@ export function PalettePanel({
           const uncText =
             unc.length === 0
               ? ''
-              : `${joinNames(unc)} ${unc.length > 1 ? 'are' : 'is'} not calibrated, so this prediction is less certain.`;
+              : `${joinNames(unc)} not calibrated: less certain.`;
           return (
             <div
               key={r.id}
@@ -343,7 +343,7 @@ export function PaletteTools({
   children?: ReactNode;
 }) {
   const far = rows.filter((r) => matchLevel(r.de).far).length;
-  const label = `${far} ${far === 1 ? 'colour' : 'colours'} cannot be matched well`;
+  const label = `${far} ${far === 1 ? 'colour' : 'colours'} poorly matched`;
   return (
     <span className="paltools">
       {far > 0 && (

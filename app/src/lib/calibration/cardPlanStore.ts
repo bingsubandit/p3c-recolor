@@ -184,7 +184,7 @@ export async function readCardPlanFile(
   const text = await planText(name, data, CARD_PLAN_FILE, CARD_PLAN_FENCE);
   if (!text)
     throw new Error(
-      'This file does not say which card was printed. Use the legend or the 3MF of the card that the app exported (older downloads do not say: choose the version of the card instead).',
+      'Unknown card. Load the legend or 3MF this app exported, or choose the card version (older downloads).',
     );
   return rebuildCardPlan(text);
 }
@@ -260,7 +260,7 @@ export async function importSwatchPlan(
   const text = await planText(name, data, SWATCH_PLAN_FILE, SWATCH_PLAN_FENCE);
   if (!text)
     throw new Error(
-      'This file does not say which swatch was printed. Use the legend or the 3MF of the swatch that the app exported.',
+      'Unknown swatch. Load the legend or 3MF this app exported.',
     );
   return recordPrintedSwatch(rebuildSwatchPlan(text), now, true);
 }

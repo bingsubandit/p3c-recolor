@@ -240,9 +240,7 @@ describe('set notes (plain language)', () => {
   it('a single filament: the plain sentence, nothing technical', () => {
     const n = setNotes(set([fil(1, 'Red', '#f00')]));
     expect(n).toHaveLength(1);
-    expect(n[0].text).toBe(
-      'Add at least a second filament to calibrate mixes.',
-    );
+    expect(n[0].text).toBe('Add a second filament to calibrate mixes.');
   });
   it('the shipped set has no notes', () =>
     expect(setNotes(BUILTIN_SET)).toEqual([]));

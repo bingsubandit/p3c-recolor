@@ -95,7 +95,7 @@ export function PrintSummary({
       </div>
       <h3 className="caps">Filament use</h3>
       {rows.length === 0 ? (
-        <p className="note">No colours to print yet.</p>
+        <p className="note">No colours yet.</p>
       ) : (
         <>
           <ShareBar

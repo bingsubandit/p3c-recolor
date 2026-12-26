@@ -18,10 +18,10 @@ export function CalibrationStatus({
     <div className="calstatus" data-testid="calibration-status">
       <p className="note">
         {n === filaments.length
-          ? `All ${n} filaments are calibrated.`
+          ? `All ${n} calibrated.`
           : n === 0
-            ? 'No filament is calibrated yet (optics are guessed from hex colour and TD).'
-            : `${n} of ${filaments.length} filaments are calibrated; the others use hex + TD defaults.`}
+            ? 'Not calibrated: estimated from colour and TD.'
+            : `${n} of ${filaments.length} calibrated; others estimated.`}
       </p>
       <ul>
         {filaments.map((f) => (

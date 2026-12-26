@@ -210,11 +210,7 @@ export function SetupPanel({
               <p data-testid="trust-detail">
                 <b>{trust.label}.</b> {trust.detail}
               </p>
-              {status.kind === 'apart' && (
-                <p>
-                  Every spool is measured, but not together with the others.
-                </p>
-              )}
+              {status.kind === 'apart' && <p>Spools measured separately.</p>}
               {elsewhere.length > 0 && (
                 <p>
                   {elsewhere.map((c) => c.name).join(', ')}{' '}

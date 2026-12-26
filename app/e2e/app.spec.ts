@@ -109,7 +109,7 @@ test('painted cube: colours listed, options work, export is a valid 3mf', async 
     .getByRole('menuitem', { name: 'Calibrate', exact: true })
     .click();
   await expect(
-    page.getByRole('menuitem', { name: /Print a swatch of this model/ }),
+    page.getByRole('menuitem', { name: /Print a swatch/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -358,7 +358,7 @@ test('switching to a CMY set: bake-free quick table, export uses mixed slots aft
   expect(errs).toEqual([]);
 });
 
-test('the switch slider re-solves by itself, without Choose all mixes again', async ({ page }) => {
+test('the switch slider re-solves by itself, without Re-mix all', async ({ page }) => {
   await page.goto('/');
   await upload(page, TEXTURED.glb);
   await expect(page.locator('.palette .row')).toHaveCount(4, {
@@ -369,6 +369,6 @@ test('the switch slider re-solves by itself, without Choose all mixes again', as
   await expect(cost).toBeVisible();
   const before = await cost.textContent();
   await page.getByLabel(/Simpler mixes or closer colour/).fill('0');
-  // never pressing "Choose all mixes again": the summary follows the slider
+  // never pressing "Re-mix all": the summary follows the slider
   await expect(cost).not.toHaveText(before!, { timeout: 15_000 });
 });

@@ -39,7 +39,7 @@ describe('CalibrationStatus', () => {
     expect(screen.getByLabelText('White: calibrated').textContent).toContain(
       'shipped fit',
     );
-    expect(screen.getByText(/2 of 3 filaments are calibrated/)).toBeTruthy();
+    expect(screen.getByText(/2 of 3 calibrated/)).toBeTruthy();
   });
   it('says so when everything or nothing is calibrated', () => {
     const { rerender } = render(
@@ -47,12 +47,12 @@ describe('CalibrationStatus', () => {
         filaments={[{ slot: 1, name: 'A', calibrated: true }]}
       />,
     );
-    expect(screen.getByText('All 1 filaments are calibrated.')).toBeTruthy();
+    expect(screen.getByText('All 1 calibrated.')).toBeTruthy();
     rerender(
       <CalibrationStatus
         filaments={[{ slot: 1, name: 'A', calibrated: false }]}
       />,
     );
-    expect(screen.getByText(/No filament is calibrated yet/)).toBeTruthy();
+    expect(screen.getByText(/Not calibrated: estimated/)).toBeTruthy();
   });
 });

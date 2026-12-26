@@ -50,7 +50,7 @@ for (const [device, viewport] of [
     await dlg.getByRole('button', { name: 'Close' }).click();
 
     const download = page.waitForEvent('download');
-    await pickMenu(page, 'Calibrate', /Print a swatch of this model/);
+    await pickMenu(page, 'Calibrate', /Print a swatch/);
     expect((await download).suggestedFilename()).toMatch(/_swatch\.3mf$/);
 
     // another mix for the first colour: the palette's own swatch now differs

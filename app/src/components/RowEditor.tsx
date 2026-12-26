@@ -357,7 +357,7 @@ function MixEditor({
               disabled={full && v === 0}
               title={
                 full && v === 0
-                  ? 'At most 3 filaments per mix: set another one to 0% first'
+                  ? 'Max 3 filaments: set one to 0% first'
                   : undefined
               }
               onChange={(e) => {
