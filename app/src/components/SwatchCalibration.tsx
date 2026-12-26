@@ -182,7 +182,10 @@ function SwatchPhotos({
           <div data-testid="swatch-unsaved">
             <p className="note">Are these the mixes on your card?</p>
             <div className="ca-scroll">
-              <table className="legend" aria-label="Mixes assumed on the swatch">
+              <table
+                className="legend"
+                aria-label="Mixes assumed on the swatch"
+              >
                 <thead>
                   <tr>
                     <th>Position</th>
@@ -225,7 +228,9 @@ function SwatchPhotos({
                 if (has) setHasPhoto(true);
               }}
               canvasLabel={
-                pieces.length > 1 ? `Photo of card ${k + 1}` : 'Photo of the card'
+                pieces.length > 1
+                  ? `Photo of card ${k + 1}`
+                  : 'Photo of the card'
               }
             />
           </div>
@@ -310,7 +315,11 @@ function SwatchPhotos({
           </Checkbox>
         )}
         <p className="note">Colours you have not kept get new mixes.</p>
-        {msg && <p className="note" role="status">{msg}</p>}
+        {msg && (
+          <p className="note" role="status">
+            {msg}
+          </p>
+        )}
       </div>
     </>
   );
@@ -480,7 +489,11 @@ export function SwatchCalibration({
         ) : (
           <p data-testid="swatch-none">Your palette has no mixes to print.</p>
         ))}
-      <div hidden={step !== 1} className="ca-source" data-testid="swatch-source">
+      <div
+        hidden={step !== 1}
+        className="ca-source"
+        data-testid="swatch-source"
+      >
         {record ? (
           <p>
             Swatch with {mixes(record.plan.entries.length)}, {whenText(record)}.
@@ -566,7 +579,11 @@ export function SwatchCalibration({
           foot={foot}
         />
       )}
-      {msg && step < 2 && <p className="note" role="status">{msg}</p>}
+      {msg && step < 2 && (
+        <p className="note" role="status">
+          {msg}
+        </p>
+      )}
     </Dialog>
   );
 }

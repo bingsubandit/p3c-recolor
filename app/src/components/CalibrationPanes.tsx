@@ -5,7 +5,15 @@ import type { PrintEstimate } from '../lib/printEstimate';
 import { printerComparable, printerKey } from '../lib/printers';
 import { totalGramsText, timeText } from '../lib/printSummary';
 import * as Sets from '../lib/sets';
-import { Button, FileButton, Message, Segmented, Spool, Stat, Tile } from '../ui';
+import {
+  Button,
+  FileButton,
+  Message,
+  Segmented,
+  Spool,
+  Stat,
+  Tile,
+} from '../ui';
 import { CardExample } from './CardMarker';
 import { PHOTO_LABELS } from './CalibrationSteps';
 import { needsWhitePaper, SetNotes } from './calibrationShared';

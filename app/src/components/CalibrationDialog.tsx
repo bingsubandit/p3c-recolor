@@ -7,10 +7,7 @@ import {
 } from 'react';
 import './Calibration.css';
 import '../styles/calibrate.css';
-import {
-  buildCardPrint,
-  planCard,
-} from '../lib/calibration/card';
+import { buildCardPrint, planCard } from '../lib/calibration/card';
 import { holdBackground } from '../lib/topRecipe';
 import {
   acceptedRecipeCells,

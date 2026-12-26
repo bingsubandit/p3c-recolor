@@ -110,7 +110,11 @@ describe('calibration steps', () => {
   it('the swatch flow has the same footer and no empty expander', async () => {
     const user = userEvent.setup();
     const swatch = planSwatch([
-      { id: 1, target: '#336699', recipe: { slots: [1, 5], ratios: [0.3, 0.7] } },
+      {
+        id: 1,
+        target: '#336699',
+        recipe: { slots: [1, 5], ratios: [0.3, 0.7] },
+      },
     ]);
     render(<CalibrationDialog onClose={() => {}} swatch={swatch} />);
     await noEmptyExpander(user);

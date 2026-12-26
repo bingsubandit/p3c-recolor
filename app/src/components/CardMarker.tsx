@@ -729,6 +729,9 @@ export function CardMarker({
                 role={phase === 'manual' ? 'alert' : 'status'}
               >
                 {detectNote}
+                {phase === 'manual' &&
+                  !/its back/.test(detectNote) &&
+                  ' Click the four outer corners of the card by hand.'}
               </p>
             )}
             {(expected === 'paper' || (!refusal && phase === 'manual')) && (
@@ -755,7 +758,7 @@ export function CardMarker({
                 </Button>
               )}
               {phase === 'manual' &&
-                [0, 1, 2, 3].slice(0, corners.length).map((i) => (
+                [0, 1, 2, 3].map((i) => (
                   <Button
                     key={i}
                     variant="quiet"
@@ -765,6 +768,7 @@ export function CardMarker({
                       setPick(null);
                     }}
                     aria-label={`Re-pick the ${CORNER_NAMES[i]} corner`}
+                    disabled={corners.length <= i}
                   >
                     Re-pick corner {i + 1}
                   </Button>
