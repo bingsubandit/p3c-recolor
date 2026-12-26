@@ -363,6 +363,9 @@ export default function App({
   const modelRef = object?.source ?? null;
   // the project's name: files are named after it
   const name = objects[0]?.name ?? 'model';
+  // as the top bar and the export dialog name it, and the exported file
+  const title = several ? `${name} + ${objects.length - 1}` : name;
+  const exportBase = several ? `${name}+${objects.length - 1}` : name;
   const [sheetTab, setSheetTab] = useState<'palette' | 'objects'>('palette');
   // objects being read for the plate
   const [adding, setAdding] = useState(0);
@@ -2173,7 +2176,11 @@ export default function App({
     );
   };
   const saveExport = async (bytes: Uint8Array) => {
-    const r = await saveFile(`${name}${exportSuffix}.3mf`, bytes, 'model/3mf');
+    const r = await saveFile(
+      `${exportBase}${exportSuffix}.3mf`,
+      bytes,
+      'model/3mf',
+    );
     return { note: r.note };
   };
 
@@ -2785,7 +2792,7 @@ export default function App({
                   setupProblems.length > 0 || stale || processing || adding > 0,
                 tip:
                   setupProblems[0] ??
-                  `Save ${name}${exportSuffix}.3mf for Bambu Studio`,
+                  `Save ${exportBase}${exportSuffix}.3mf for Bambu Studio`,
                 onExport: () => void requestExport(),
               }
             : null
@@ -3294,7 +3301,7 @@ export default function App({
           )}
           {exportWaiting && (
             <ExportWait
-              name={name}
+              name={title}
               stage={exportWaiting}
               onCancel={cancelExportWait}
             />
@@ -3529,8 +3536,8 @@ export default function App({
           cal={calStates}
           warnings={warnings}
           onWarning={onWarning}
-          name={name}
-          fileName={`${name}${exportSuffix}.3mf`}
+          name={title}
+          fileName={`${exportBase}${exportSuffix}.3mf`}
           build={buildExport}
           note={droppedHeight}
           save={saveExport}

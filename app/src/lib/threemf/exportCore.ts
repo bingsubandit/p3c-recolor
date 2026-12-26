@@ -39,6 +39,7 @@ import {
   SEE_THROUGH_SHELL_LAYERS,
 } from '../seeThroughPrint';
 import { applyFilamentTypes } from './filamentTypes';
+import { flushMatrix } from './flushVolumes';
 
 /**
  * Settings without the filament_ prefix that still hold blocks of values per filament (a template with
@@ -300,10 +301,28 @@ export function buildProjectSettings(
     (out.filament_multi_colour as string[])[j] = a.previewHex;
   });
   if (set)
-    applyFilamentTypes(out, set.filaments, [
-      ...Array.from({ length: P }, (_, i) => i),
-      ...plan.mixed.map((a) => Math.min(...a.recipe.slots) - 1),
-    ]);
+    applyFilamentTypes(
+      out,
+      set.filaments,
+      [
+        ...Array.from({ length: P }, (_, i) => i),
+        ...plan.mixed.map((a) => Math.min(...a.recipe.slots) - 1),
+      ],
+      P,
+      legacy ? T : undefined,
+    );
+  // purge volumes follow the colours where filaments share a nozzle; on the P3C each has its own head and the
+  // template's matrix changes nothing in the slice (docs/bambu-studio-notes.md)
+  if (set && legacy && out.printer_model !== 'Bambu Lab P3C') {
+    const block = flushMatrix(
+      String(out.printer_model),
+      out.filament_colour as string[],
+    );
+    const matrix = out.flush_volumes_matrix;
+    // one block per nozzle
+    if (block && Array.isArray(matrix))
+      out.flush_volumes_matrix = matrix.map((_, i) => block[i % block.length]);
+  }
   return out;
 }
 

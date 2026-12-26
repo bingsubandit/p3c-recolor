@@ -125,12 +125,16 @@ export interface MixFilament {
 export const rowName = (rows: Row[], id: number): string =>
   `Colour ${rows.findIndex((r) => r.id === id) + 1}`;
 
-/** most pictures a row shows; the rest are counted */
+/** most pictures a row shows, a count taking the place of one; the objects without a picture of their own are counted */
 const MAX_PICTURES = 3;
 
 function RowUsers({ users }: { users: NonNullable<Row['users']> }) {
-  const shown =
-    users.length > MAX_PICTURES ? users.slice(0, MAX_PICTURES - 1) : users;
+  // one picture per model, however often it was added
+  const models = [
+    ...new Map(users.map((u) => [`${u.name}\n${u.picture}`, u])).values(),
+  ];
+  const all = models.length === users.length && models.length <= MAX_PICTURES;
+  const shown = all ? models : models.slice(0, MAX_PICTURES - 1);
   const names = users.map((u) => u.name).join(', ');
   return (
     <span className="rowusers" role="img" aria-label={names} title={names}>

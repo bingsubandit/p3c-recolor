@@ -151,7 +151,7 @@ describe('Export page', () => {
     const { user } = setup();
     await user.click(screen.getByTestId('export-facts'));
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      /600 layers\. Usually within 10% of Studio/,
+      /600 layers\. Against Studio: time up to 16% off, weight up to 22%/,
     );
   });
 

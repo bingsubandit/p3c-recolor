@@ -45,25 +45,26 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step | What                                                         | State |
-| ---- | ------------------------------------------------------------ | ----- |
-| U.1  | New frame, setup always visible                              | done  |
-| U.2  | Setup panel, safe Clear                                      | done  |
-| U.3  | Design system, accent colour, named menus, colour list       | open  |
-| U.4  | Calibration in three steps                                   | done  |
-| U.5  | Export on one page                                           | done  |
-| U.6  | Start page, filament picker, lighthouse                      | done  |
-| U.7  | Swatch check, clean-up; no screen left outside the system    | done  |
-| U.8  | One white scale for matching and preview                     | done  |
-| U.9  | Owner feedback Dec 25                                        | done  |
-| U.10 | No freezing, build plate                                     | done  |
-| U.11 | Several models in one print                                  | open  |
-| U.12 | Short UI text                                                | done  |
-| U.13 | Several built-in example models with picture tiles           | done  |
-| U.14 | New users get an unbranded CMYKW set, not the owner's spools | done  |
-| U.15 | Calibration as steps (Back, Next), no legend download        | done  |
-| U.16 | Getting started page under Help                              | done  |
-| U.17 | One calibration store per filament                           | open  |
+| Step  | What                                                         | State |
+| ----- | ------------------------------------------------------------ | ----- |
+| U.1   | New frame, setup always visible                              | done  |
+| U.2   | Setup panel, safe Clear                                      | done  |
+| U.3   | Design system, accent colour, named menus, colour list       | open  |
+| U.4   | Calibration in three steps                                   | done  |
+| U.5   | Export on one page                                           | done  |
+| U.6   | Start page, filament picker, lighthouse                      | done  |
+| U.7   | Swatch check, clean-up; no screen left outside the system    | done  |
+| U.8   | One white scale for matching and preview                     | done  |
+| U.9   | Owner feedback Dec 25                                        | done  |
+| U.10  | No freezing, build plate                                     | done  |
+| U.11  | Several models in one print                                  | open  |
+| U.12  | Short UI text                                                | done  |
+| U.13  | Several built-in example models with picture tiles           | done  |
+| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done  |
+| U.14b | Exports name each filament's own preset; small export fixes  | done  |
+| U.15  | Calibration as steps (Back, Next), no legend download        | done  |
+| U.16  | Getting started page under Help                              | done  |
+| U.17  | One calibration store per filament                           | open  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
@@ -75,11 +76,15 @@ U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This 
 
 U.10, speed, second part (Dec 26): model files are read, and textures converted, in workers (`app/src/lib/load/`), with a Cancel; two or more objects no longer prepare each other's mesh for ever. Still on the page: drawing, and putting a model in place (0.25 to 0.45 s without drawing for 500k triangles on the dev box).
 
+U.14b: each slot names its filament's preset with that preset's values (the owner's P3C export is unchanged; desktop Studio not checked); with several objects the export title and file name follow the top bar, palette rows show each model once, and the estimate note gives the measured error.
+
 U.17 steps (design: [research/per-filament-calibration.md](research/per-filament-calibration.md), done Dec 26).
 
 - Step 1, the baseline: done Dec 26. [Stored states and their colours](../app/tests/fixtures/calstore/), tested by `userState/baseline.test.ts`; [swap check](research/per-filament-calibration-swap.json) on development data: swapped filaments stay a median 1.6 dE00 from the fits they were taken from (criterion 4.0).
 - New full calibrations start from the current shared terms: done Dec 26. Partial ones keep the terms of the fits they hold.
-- Next: step 2, the store.
+- Step 6, one set of shared terms: done Dec 26, ahead of the store because it was a colour fault. Also: a refinement under way no longer writes its table back into a slot that a loaded file or a filament edit removes.
+- Steps 2 and 3, the store and the migration: done Dec 26, not used by the app yet (`calibration/records*.ts`). On the baseline states the store gives the recorded colours; the one table that changes is `two-sets`, set a, older than set b's calibration.
+- Next: the switch-over ([plan](research/per-filament-calibration.md#switch-over-steps-4-5-7-8)).
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 

@@ -87,6 +87,7 @@ const LS_KEYS = [
   KEYS.printedCards,
   KEYS.printedSwatches,
   KEYS.savedFile,
+  KEYS.calibrations,
   KEYS.setup,
 ] as const;
 /** Rewritten by the app from the other records, so never compared. */
@@ -97,6 +98,7 @@ export const CLEARED: readonly string[] = [
   KEYS.userState,
   KEYS.calibration,
   KEYS.calibrationSetPrefix,
+  KEYS.calibrationTablePrefix,
   KEYS.readings,
   ...LS_KEYS,
 ];
@@ -109,7 +111,9 @@ export const KEPT: readonly string[] = [
 ];
 
 const isSlotKey = (k: string) =>
-  k === KEYS.calibration || k.startsWith(KEYS.calibrationSetPrefix);
+  k === KEYS.calibration ||
+  k.startsWith(KEYS.calibrationSetPrefix) ||
+  k.startsWith(KEYS.calibrationTablePrefix);
 
 async function idbRead(key: string): Promise<string | undefined> {
   const v = await idbOp('kv', 'readonly', (s) => s.get(key));

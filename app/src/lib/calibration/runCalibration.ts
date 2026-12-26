@@ -136,6 +136,7 @@ export async function runCalibration({
     readings,
   );
   const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
+  const sharedTerms = Sets.sharedTermsKey();
   const applied = await applyCalibration(
     {
       model: res.fit.model,
@@ -150,6 +151,7 @@ export async function runCalibration({
         before: res.summary.before,
         after: res.summary.after,
         nObservations: obs.length,
+        ...(sharedTerms ? { sharedTerms } : {}),
       },
       roofWeight: currentCalibration()?.roofWeight,
     },

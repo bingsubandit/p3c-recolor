@@ -126,6 +126,10 @@ export interface UserState {
   printers: Printer[];
   loadouts: Loadout[];
   calibrations: CalibrationRecord[];
+  /** filaments forgotten from a record (calibration/records.ts) */
+  retired?: { record: string; key: string; at: string }[];
+  /** filament key -> earlier keys of the same spool (calibration/records.ts) */
+  aliases?: Record<string, string[]>;
   corrections?: CorrectionRecord[];
   printedCards?: PrintedCard[];
   printedSwatches?: PrintedSwatch[];
@@ -326,6 +330,17 @@ export function parseUserState(raw: unknown): ParsedUserState {
     (x) => x as unknown as PrintedSwatch,
     (s) => s.id,
   );
+  const retired = list<NonNullable<UserState['retired']>[number]>(
+    'retired',
+    (x) => (str(x.record) && str(x.key) && str(x.at) ? null : 'missing field'),
+    (x) => x as unknown as NonNullable<UserState['retired']>[number],
+    (r) => `${r.record}|${r.key}`,
+  );
+  const aliases = Object.fromEntries(
+    Object.entries(isObj(raw.aliases) ? raw.aliases : {}).flatMap(([k, v]) =>
+      Array.isArray(v) && v.every(str) ? [[k, v as string[]]] : [],
+    ),
+  );
   const active = isObj(raw.active)
     ? {
         ...(str(raw.active.printerId)
@@ -346,6 +361,8 @@ export function parseUserState(raw: unknown): ParsedUserState {
     printers,
     loadouts,
     calibrations,
+    ...(retired.length ? { retired } : {}),
+    ...(Object.keys(aliases).length ? { aliases } : {}),
     ...(corrections.length ? { corrections } : {}),
     ...(printedCards.length ? { printedCards } : {}),
     ...(printedSwatches.length ? { printedSwatches } : {}),
