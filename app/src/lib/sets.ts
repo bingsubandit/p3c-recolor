@@ -2232,8 +2232,22 @@ function holdEntry(lib: Library, fits: Library, e: LibraryEntry): void {
     const r = inFamily(e, fam);
     if (!r) continue;
     const { other: _o, ...rec } = r;
-    h.entries[`${e.id}|${fam}|${r.fittedAt}`] = { ...rec, family: fam };
     const sh = fam === 'v1' ? sharedV1(fits) : sharedV2(fits);
+    // the history's one label is overwritten by every Reset, so a v1 entry keeps its own terms
+    const v1 = fam === 'v1' ? sharedV1(fits) : undefined;
+    const own =
+      rec.shared ??
+      (v1 && {
+        rback: v1.rback,
+        ri: v1.ri,
+        layer: v1.layer,
+        depth: v1.depth,
+      });
+    h.entries[`${e.id}|${fam}|${r.fittedAt}`] = {
+      ...rec,
+      ...(fam === 'v1' && own ? { shared: own } : {}),
+      family: fam,
+    };
     if (sh) h.sharedByFamily = { ...h.sharedByFamily, [fam]: sh } as never;
   }
 }
@@ -2419,7 +2433,9 @@ async function importCalibrationInner(
     source: 'import' as const,
   };
   const free = slots.map((p) => p.slot);
-  if (free.length && !c.meta.uncalibrated) {
+  // a table of converted fits (meta.sharedTerms) holds albedos that no card was read for: none is a measurement
+  const measured = !c.meta.uncalibrated && c.meta.sharedTerms === undefined;
+  if (free.length && measured) {
     if (c.modelV2) {
       const v = c.modelV2;
       const at = (slot: number) =>
@@ -2463,7 +2479,7 @@ async function importCalibrationInner(
     }
   }
   const report: ImportReport = {
-    recorded: c.meta.uncalibrated ? 0 : free.length,
+    recorded: measured ? free.length : 0,
     matched: m.pairs.length,
     tableApplied: m.full,
     unknownFits: !!c.meta.partial && !c.meta.calibratedKeys,
