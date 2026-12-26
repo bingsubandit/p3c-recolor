@@ -190,7 +190,7 @@ describe('a swatch plan on another device', () => {
       );
     }
     await expect(importSwatchPlan('a.md', '# nothing')).rejects.toThrow(
-      /does not say which swatch/,
+      /Unknown swatch/,
     );
   });
 
