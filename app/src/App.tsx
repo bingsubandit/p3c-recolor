@@ -2294,7 +2294,7 @@ export default function App({
                         title="Kept mixes stay as they are"
                         onClick={() => reoptimizeAll()}
                       >
-                        Re-mix all{' '}
+                        Re-mix all
                       </Button>
                     </div>
                   </Popover>
