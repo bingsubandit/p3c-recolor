@@ -3,27 +3,31 @@
 // empty (defaultSets.ts); the P3C profile is always available and is not stored.
 import * as Cal from './calibration/store';
 import {
-  entryPrinter,
   fitKey,
-  fitsForWrite,
-  fitsOf,
-  forgetOptics,
-  inFamily,
-  loadLibrary,
-  lookupOptics,
-  putOptics,
-  saveLibrary,
-  setSharedV1,
-  replaceSharedV1,
-  setSharedV2,
   sharedOf,
-  sharedV1,
-  sharedV2,
   sharedV2Of,
   type Family,
-  type Library,
-  type LibraryEntry,
+  type OpticsSource,
+  type SharedTermsV2,
 } from './calibration/library';
+import { cacheGet, cachePut } from './calibration/cache';
+import {
+  forget,
+  lookupFit,
+  recordNew,
+  unretire,
+  type CalibrationStore,
+  type FitMeta,
+} from './calibration/records';
+import {
+  calibrations,
+  changeCalibrations,
+  dropSessionStore,
+  keepTable,
+  migrateStored,
+  readTable,
+  storeUnsaved,
+} from './calibration/recordStore';
 import {
   chooseTerms,
   convertsInWorker,
@@ -33,13 +37,12 @@ import {
 } from './calibration/sharedTerms';
 import { holdRefine } from './calibration/refine';
 import { sameTerms, type Terms } from './calibration/sharedTermsConvert';
-import * as PerSet from './calibration/perSet';
 import {
   addReadings,
   completeReadings,
   type ReadingsDraft,
 } from './calibration/readings';
-import { matchFilament } from './userState/match';
+import type { CalibrationRecord, FilamentOptics } from './userState/schema';
 import { filamentKey, identityOfLegacy } from './userState/identity';
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
@@ -55,6 +58,7 @@ import {
   withDefault,
 } from './defaultSets';
 import { createEstimateScheduler } from './estimateScheduler';
+import { defaultWorkerCount } from './workers';
 import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';
 import { loadLegacyShipped, shippedOf } from './shippedTables';
 import { materialOf, materialTypes } from './materials';
@@ -75,6 +79,7 @@ import {
   modelFromSet,
   normalizeSet,
   parseTdSource,
+  photonsForTime,
   quickTable,
   recipePlanFor,
   tableMeta,
@@ -135,51 +140,53 @@ const emptySetup = (): SetupState => ({
 });
 let state: SetupState = emptySetup();
 
-/** The fit that calibrates a filament and the set that holds it. */
-interface FitMatch {
-  entry: LibraryEntry;
-  setId: string;
+/** A filament's fit in use (calibration/records.ts). */
+interface FitEntry {
+  optics: { mut: RGB; alb: RGB };
+  base?: RGB;
+  g?: number;
+  fittedAt: string;
+  source: OpticsSource;
+  printer: string;
 }
+interface FitMatch {
+  entry: FitEntry;
+  record: CalibrationRecord;
+}
+
+const entryOf = (r: CalibrationRecord, f: FilamentOptics): FitEntry => ({
+  optics: { mut: f.mut, alb: f.alb },
+  ...(f.base ? { base: f.base } : {}),
+  ...(f.g !== undefined ? { g: f.g } : {}),
+  fittedAt: r.fittedAt,
+  source: r.source,
+  printer: r.printerModel,
+});
 
 /**
  * The one matcher of fits to a set's filaments (userState/match.ts). A fit belongs to a filament, wherever it was made:
  * per filament the newest fit on the active printer's model, else the newest on any printer, else none (the estimate
- * from hex and TD). The set's own fits come first, so equal dates keep the own one. Every status, optics, family and
- * export path goes through here.
+ * from hex and TD). Every status, optics, family and export path goes through here.
  */
 function matchSetFits(
   set: FilamentSet,
-  lib: Library,
   family: Family,
+  store: CalibrationStore = calibrations(),
 ): (FitMatch | undefined)[] {
   const printer = printerKey(activePrinter());
-  const ids = [
-    set.id,
-    ...Object.keys(lib.sets ?? {}).filter((id) => id !== set.id),
-  ];
   return set.filaments.map((f) => {
-    const candidates = ids.flatMap((setId) => {
-      const entry = lookupOptics(f, fitsOf(lib, setId), family);
-      return entry
-        ? [
-            {
-              entry,
-              setId,
-              fittedAt: entry.fittedAt,
-              printerModel: entryPrinter(entry),
-            },
-          ]
-        : [];
-    });
-    return matchFilament(candidates, printer).pick;
+    const m = lookupFit(store, fitKey(f), printer, family);
+    return m.record && m.optics
+      ? { entry: entryOf(m.record, m.optics), record: m.record }
+      : undefined;
   });
 }
 function setCalibrationOf(
   set: FilamentSet,
-  lib: Library,
   family: Family,
-): (LibraryEntry | undefined)[] {
-  return matchSetFits(set, lib, family).map((m) => m?.entry);
+  store?: CalibrationStore,
+): (FitEntry | undefined)[] {
+  return matchSetFits(set, family, store).map((m) => m?.entry);
 }
 
 let version = 0;
@@ -230,20 +237,13 @@ const factoryOf = (s: FilamentSet): FilamentSet | undefined =>
 const isOldSet = (s: FilamentSet): boolean =>
   (s.id === LEGACY_SET_ID || !!s.builtin) && sameFilaments(s, BUILTIN_SET);
 /**
- * Whether a set's table is the pre-baked one. A calibration of its own ends that; a fit of the old spools made in
- * another set never touched their table, while one of the unbranded filaments does, as for any set.
+ * Whether a set's table is the pre-baked one: until its filaments are calibrated, and always for the old built-in set
+ * (its own calibration's table takes its place).
  */
 export function usesShippedTable(s: FilamentSet = activeSet()): boolean {
   const f = factoryOf(s);
   if (!f) return false;
-  if (isOldSet(s)) return true;
-  const lib = loadLibrary();
-  if (f === GENERIC_SET)
-    return calibrationStatus(s).every((x) => !x.calibrated);
-  const own = fitsOf(lib, s.id);
-  return s.filaments.every(
-    (x) => !lookupOptics(x, own, 'v1') && !lookupOptics(x, own, 'v2'),
-  );
+  return isOldSet(s) || calibrationStatus(s).every((x) => !x.calibrated);
 }
 
 /** Problems that block exporting with the active printer + set (empty = fine). */
@@ -418,6 +418,9 @@ export async function syncFromOtherTab(
   key: string | null,
   value: string | null = null,
 ): Promise<void> {
+  // an old tab writes the library, a current one the store: either changes what the active set may show
+  if (key === null || key === KEYS.calibrations || key === KEYS.library)
+    await takeInFits();
   if (key === null || key === SETUP_KEY) {
     const stored = storedSetup();
     if (!stored) return;
@@ -436,8 +439,27 @@ export async function syncFromOtherTab(
     // Another tab's estimate is left alone: tabs on different printers would bake over each other's for ever.
     if (value === null || !Cal.isEstimate(value)) await applyActive();
   }
-  // fits are read from storage on every use: only the display has to catch up
-  else if (key === KEYS.library) notify();
+}
+
+/** The fits in use for the active set, as one comparable string. */
+const fitsInUse = (): string =>
+  JSON.stringify(
+    (['v1', 'v2'] as const).map((family) =>
+      matchSetFits(activeSet(), family).map((m) => m?.entry),
+    ),
+  );
+/** `fitsInUse` when the active set's table was last made active. */
+let appliedFits = '';
+
+async function takeInFits(): Promise<void> {
+  await migrateStored();
+  if (fitsInUse() === appliedFits) return notify();
+  await holdingRefine(() => {
+    cancelRebake();
+    seedTables.delete(activeSet().id);
+    dirtySlots.delete(activeSet().id);
+    return applyActive();
+  });
 }
 
 /** Stop any table being computed: the records it would write to are about to be replaced. */
@@ -453,6 +475,9 @@ export async function reloadStoredSetup(): Promise<void> {
   cancelRebake();
   seedTables.clear();
   dirtySlots.clear();
+  // the records were replaced as a whole, so what only this session held goes with them
+  dropSessionStore();
+  await migrateStored();
   const stored = storedSetup();
   const next = takeIn(stored ?? emptySetup());
   state = fitPrinter({
@@ -771,8 +796,7 @@ async function holdingRefine<T>(work: () => Promise<T>): Promise<T> {
 
 async function doApply(): Promise<void> {
   try {
-    // a set with mixed shared terms may have its stored table removed
-    await (mixedOf(activeSet()) ? holdingRefine(activate) : activate());
+    await activate();
   } finally {
     // before the notification below: a listener must see the table of the setup as in effect
     applying--;
@@ -783,26 +807,139 @@ async function doApply(): Promise<void> {
   ensureEstimate();
 }
 
+/** Whether a stored table holds the fits the set uses now (of its calibrated filaments). */
+function holds(c: Cal.Calibration, set: FilamentSet): boolean {
+  const { family } = setFamily(set);
+  const [filled, opts, flags] = composeInputs(set, family);
+  if (!flags.some(Boolean)) return true;
+  const m = family === 'v2' ? c.modelV2 : c.model;
+  if (c.meta.uncalibrated || !m) return false;
+  const same = (a: readonly number[], b: readonly number[] | undefined) =>
+    a.every((v, i) => v === b?.[i]);
+  // converted fits are only right under the terms they were converted to
+  const t = mixedOf(set) && opts.shared;
+  return (
+    (!t || (c.model.rback === t.rback && c.model.ri === t.ri)) &&
+    filled.filaments.every(
+      (f, i) =>
+        !flags[i] ||
+        (same(f.optics!.mut, m.filaments[i]?.mut) &&
+          same(f.optics!.alb, m.filaments[i]?.alb)),
+    )
+  );
+}
+
+/** A table the app baked from the stored inputs, which it can bake again. */
+const derived = (c: Cal.Calibration): boolean =>
+  !!c.meta.uncalibrated ||
+  c.meta.estimateKey !== undefined ||
+  c.meta.sharedTerms !== undefined;
+
+/** The slots (0-based) a stored table says are calibrated. */
+function calibratedSlots(c: Cal.Calibration): number[] {
+  if (c.meta.uncalibrated) return [];
+  const keys = identityKeys(c.meta.identity);
+  return c.model.filaments
+    .map((_, i) => i)
+    .filter(
+      (i) => !c.meta.partial || c.meta.calibratedKeys?.includes(keys?.[i] ?? ''),
+    );
+}
+
+/** Whether the store has every fit a stored table was made of: only then is replacing it no loss. */
+function storeHas(c: Cal.Calibration): boolean {
+  const have = new Set(
+    calibrations().records.flatMap((r) =>
+      r.filaments.map((f) => JSON.stringify([f.mut, f.alb])),
+    ),
+  );
+  const m = c.modelV2 ?? c.model;
+  return calibratedSlots(c).every((i) =>
+    have.has(JSON.stringify([m.filaments[i]?.mut, m.filaments[i]?.alb])),
+  );
+}
+
+/** The newest kept table of exactly these filaments that holds the fits in use; all of them are calibrated. */
+async function keptTable(set: FilamentSet): Promise<string | undefined> {
+  const order = JSON.stringify(setKeys(set));
+  for (const t of [...calibrations().tables].reverse()) {
+    if (JSON.stringify(t.order) !== order) continue;
+    const text = await readTable(t.id);
+    if (!text) continue;
+    try {
+      const c = Cal.parseCalibration(text);
+      if (
+        !c.meta.uncalibrated &&
+        !c.meta.partial &&
+        (set.id !== LEGACY_SET_ID || identityMatches(c, set)) &&
+        holds(c, set)
+      )
+        return text;
+    } catch {
+      /* a damaged table is no table: it is baked */
+    }
+  }
+  return undefined;
+}
+
+// told once per calibration, however many sets' colours it changes
+let coloursChanged = 0;
+let toldUpTo = '';
+/** Counts the times stored colours were replaced by those of a newer calibration. */
+export const getColoursChanged = (): number => coloursChanged;
+const newestFit = (set: FilamentSet): string =>
+  calibrationStatus(set)
+    .map((s) => s.fittedAt ?? '')
+    .sort()
+    .at(-1) ?? '';
+function tellColoursChanged(set: FilamentSet): void {
+  const at = newestFit(set);
+  if (at <= toldUpTo) return;
+  toldUpTo = at;
+  coloursChanged++;
+}
+
 /**
- * Before a set with mixed shared terms is shown: its conversions are computed, and a stored table that was not baked
- * from these fits and terms is removed, so that it is baked again.
+ * Before a set is shown: a stored table that does not hold the fits in use is replaced by the kept table of these
+ * filaments and fits, or removed so that it is baked. A table whose fits the store lacks is left alone.
  */
-async function readySharedTerms(set: FilamentSet): Promise<void> {
+async function readyTable(set: FilamentSet): Promise<void> {
   const mixed = mixedOf(set);
-  if (!mixed) return;
-  await prepareConversions(mixed.fits);
-  const stored = await Cal.loadStored(calKey(set));
+  if (mixed) await prepareConversions(mixed.fits);
+  // a session that could not save the store replaces no stored table
+  if (!calibrations().records.length || storeUnsaved()) return;
+  const key = calKey(set);
+  const stored = await Cal.loadStored(key);
+  // the old spools' slot was the shared one: a table made for other filaments stays
+  if (stored && set.id === LEGACY_SET_ID && !identityMatches(stored, set))
+    return;
+  const flags = composeInputs(set, setFamily(set).family)[2];
+  const any = flags.some(Boolean);
+  if (stored && (any ? holds(stored, set) : !calibratedSlots(stored).length))
+    return;
+  const kept = flags.every(Boolean) ? await keptTable(set) : undefined;
+  if (!kept) {
+    if (!stored || (!derived(stored) && !storeHas(stored))) return;
+    // an estimate, also a partial one, is replaced by the estimate run, and shows until then
+    if (any && (stored.meta.uncalibrated || stored.meta.partial))
+      return tellColoursChanged(set);
+  }
   if (
     stored &&
-    !stored.modelV2 &&
-    stored.meta.sharedTerms !== termsKey(mixed) &&
-    (set.id !== LEGACY_SET_ID || identityMatches(stored, set))
+    !derived(stored) &&
+    !(await keepTable(setKeys(set), JSON.stringify(Cal.toFile(stored))))
   )
-    await Cal.dropCalibration(calKey(set));
+    return;
+  await holdingRefine(async () => {
+    if (kept) await Cal.storeSlotText(key, kept);
+    else await Cal.dropCalibration(key);
+  });
+  if (stored && any) tellColoursChanged(set);
 }
 
 async function activate(): Promise<void> {
-  if (mixedOf(activeSet())) await readySharedTerms(activeSet());
+  await readyTable(activeSet());
+  appliedFits = fitsInUse();
   const p = activePrinter();
   const s = activeSet();
   setActivePrinter(p);
@@ -989,8 +1126,8 @@ export async function restoreSetup(): Promise<void> {
   }
   lsWriteJSON(KEYS.defaults, SETUP_VERSION);
   known = state;
-  await migrateLegacyCalibrations();
-  if (oldMasks) persist(); // the per-set fits replaced the reset masks: they are no longer stored
+  const { saved } = await migrateStored();
+  if (oldMasks && saved) persist(); // the fits replaced the reset masks: they are no longer stored
   await applyActive();
 }
 
@@ -1193,21 +1330,14 @@ async function saveSetInner(
     setId: select ? next.id : state.setId,
   };
   persist();
-  if (!prev && from) {
-    // a fork or copy starts with its origin's fits of the filaments it kept; the origin stays as it is
-    const lib = loadLibrary();
-    if (PerSet.forkFits(lib, from, next, setIdentity(next))) saveLibrary(lib);
-  }
   const opticsChanged =
     !prev || opticsSignature(prev) !== opticsSignature(next);
   // the stored table is removed below
   const release = opticsChanged ? holdRefine() : undefined;
   try {
     if (opticsChanged) {
-      // keep what the old calibration measured for the filaments that did not change: it is recorded in
-      // the library (and found again by identity), then the stored table is dropped and re-baked from
-      // the composed optics (unchanged filaments + shared terms kept, changed/new ones default)
-      if (prev) await adoptStoredCalibration(prev);
+      // fits belong to their filaments, so the stored table is dropped and re-baked from the composed optics
+      // (unchanged filaments + shared terms kept, changed/new ones default)
       await Cal.dropCalibration(calKey(next));
       const ref = prev ?? from;
       const changed = ref ? changedSlots(ref, next) : null;
@@ -1295,8 +1425,6 @@ function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
     return tableHoldsFits() || !rebuildable();
   const c = Cal.currentCalibration();
   if (!c) return false;
-  if (mixed && !c.modelV2 && c.meta.sharedTerms !== termsKey(mixed))
-    return false;
   // the user's own calibration, unless an older table than their latest fit came back and can be baked again
   if (!c.meta.uncalibrated && !c.meta.partial)
     return (
@@ -1434,18 +1562,28 @@ export async function rebuildActiveTable(
   else outer?.addEventListener('abort', onOuter, { once: true });
   try {
     const [filled, modelOptions, flags] = composeInputs(s);
+    const inputs = JSON.stringify([filled, modelOptions, flags]);
     const sharedTerms = sharedTermsKey(s);
     const any = flags.some(Boolean);
-    const built = await buildSetTable(filled, {
-      maxComponents: p.maxMixComponents,
-      modelOptions,
-      uncalibrated: !any,
-      ...opts,
-      signal: ac.signal,
-    });
+    const of = tableInputs(filled, modelOptions, !any, p, opts);
+    const cached = hasIdb() ? await cacheGet<BuiltTable>(`table|${of}`) : null;
+    const built =
+      cached ??
+      (await buildSetTable(filled, {
+        maxComponents: p.maxMixComponents,
+        modelOptions,
+        uncalibrated: !any,
+        ...opts,
+        signal: ac.signal,
+      }));
     // validate everything immediately before the write; a late result is dropped even if the abort failed
-    if (!ticketValid(ticket)) throw new StaleResultError();
-    const lib = loadLibrary();
+    if (
+      !ticketValid(ticket) ||
+      JSON.stringify(composeInputs(s).slice(0, 3)) !== inputs
+    )
+      throw new StaleResultError();
+    // a table with some slots taken over from another is not what these inputs give
+    if (!cached && !opts.onlySlots) void cachePut(`table|${of}`, built);
     const applied = await Cal.applyCalibration(
       {
         model: built.model,
@@ -1458,9 +1596,9 @@ export async function rebuildActiveTable(
           ...(any && !flags.every(Boolean) ? { partial: true } : {}),
           ...(sharedTerms ? { sharedTerms } : {}),
         },
-        roofWeight: sharedV1(fitsOf(lib, s.id))?.roofWeight,
+        roofWeight: roofWeightOf(s),
       },
-      true,
+      !storeUnsaved(),
       ticket.cal,
     );
     if (!applied) throw new StaleResultError();
@@ -1474,6 +1612,41 @@ export async function rebuildActiveTable(
     outer?.removeEventListener('abort', onOuter);
     inflight.delete(ticket);
   }
+}
+
+/** Everything a baked table depends on. The photons of its calibrated recipes can depend on the device. */
+function tableInputs(
+  set: FilamentSet,
+  modelOptions: object,
+  uncalibrated: boolean,
+  p: PrinterProfile,
+  opts: BuildTableOptions,
+): string {
+  const {
+    workers,
+    signal: _s,
+    onProgress: _p,
+    onOptics: _o,
+    onlySlots: _only,
+    base: _base,
+    ...plan
+  } = opts;
+  const estimated = set.filaments.filter((f) => !f.optics).length;
+  const photons =
+    estimated && estimated < set.filaments.length
+      ? photonsForTime(
+          recipePlanFor(set, p.maxMixComponents).count,
+          workers ?? defaultWorkerCount(),
+        )
+      : null;
+  return JSON.stringify([
+    set.filaments,
+    modelOptions,
+    uncalibrated,
+    p.maxMixComponents,
+    photons,
+    plan,
+  ]);
 }
 
 /** Thrown by a rebuild whose configuration changed meanwhile; its result (or error) was discarded. */
@@ -1699,10 +1872,10 @@ export interface SetFamily {
  */
 export function setFamily(
   set: FilamentSet = activeSet(),
-  lib: Library = loadLibrary(),
+  store: CalibrationStore = calibrations(),
 ): SetFamily {
-  const e1 = setCalibrationOf(set, lib, 'v1');
-  const e2 = setCalibrationOf(set, lib, 'v2');
+  const e1 = setCalibrationOf(set, 'v1', store);
+  const e2 = setCalibrationOf(set, 'v2', store);
   const blockedBy: number[] = [];
   let anyV2 = false;
   set.filaments.forEach((_, i) => {
@@ -1720,10 +1893,9 @@ export function setFamily(
 export function calibrationStatus(
   set: FilamentSet = activeSet(),
 ): FilamentStatus[] {
-  const lib = loadLibrary();
-  const fam = setFamily(set, lib);
-  const entries = setCalibrationOf(set, lib, fam.family);
-  const unused = fam.family === 'v1' ? unconvertible(set, lib) : undefined;
+  const fam = setFamily(set);
+  const entries = setCalibrationOf(set, fam.family);
+  const unused = fam.family === 'v1' ? unconvertible(set) : undefined;
   return set.filaments.map((f, i) => {
     const e = unused?.has(i) ? undefined : entries[i];
     const held = fam.anyV2 && fam.blockedBy.includes(i);
@@ -1732,7 +1904,7 @@ export function calibrationStatus(
       name: f.name,
       calibrated: !!e,
       ...(e
-        ? { fittedAt: e.fittedAt, source: e.source, printer: entryPrinter(e) }
+        ? { fittedAt: e.fittedAt, source: e.source, printer: e.printer }
         : {}),
       family: fam.family,
       ...(held ? { note: RECALIBRATE_V3 } : {}),
@@ -1742,44 +1914,44 @@ export function calibrationStatus(
 
 /**
  * Whether the table in effect holds the active set's fits. False when a fit is stored and its table is not: it was
- * refused by the browser and a reload brought back the default or an older one. A table is compared with the set's own
- * fits only: newer ones of its filaments made in other sets leave it as it is.
+ * refused by the browser and a reload brought back the default or an older one.
  */
 export function tableHoldsFits(): boolean {
   const set = activeSet();
-  const lib = loadLibrary();
   const c = Cal.currentCalibration();
   if (!c) {
-    // a Reset that took part of a fit also removed the tables baked from it, on purpose
+    // forgetting part of a calibration also removes the tables baked from it, on purpose
+    const { records, retired } = calibrations();
     const reset = new Set(
-      Object.values(lib.history?.entries ?? {}).map((e) => e.fittedAt),
+      records
+        .filter((r) => retired.some((x) => x.record === r.id))
+        .map((r) => r.fittedAt),
     );
     return calibrationStatus().every(
       (s) =>
         !s.calibrated || s.fittedAt === 'built-in' || reset.has(s.fittedAt!),
     );
   }
-  const { family } = setFamily(set, lib);
-  const own = set.filaments.flatMap((f) => {
-    const at = lookupOptics(f, fitsOf(lib, set.id), family)?.fittedAt;
-    return at && at !== 'built-in' ? [at] : [];
-  });
-  if (!own.length) return true;
-  if (c.meta.uncalibrated || (family === 'v2' && !c.modelV2)) return false;
-  return own.every((at) => at <= c.meta.fittedAt);
+  const mixed = mixedOf(set);
+  // nothing here may compute a conversion: it runs during a render
+  if (mixed && conversionsPending(mixed)) return true;
+  return holds(c, set);
 }
 
 /**
- * Whether the fits a set uses were measured together: one set's calibration holds every filament of it (a larger set
+ * Whether the fits a set uses were measured together: one calibration holds every filament of it (a larger one
  * counts). False when they come from separate calibrations. The shipped fit alone is one calibration.
  */
 export function measuredTogether(set: FilamentSet = activeSet()): boolean {
-  const lib = loadLibrary();
-  const { family } = setFamily(set, lib);
-  const used = setCalibrationOf(set, lib, family);
+  const { family } = setFamily(set);
+  const used = setCalibrationOf(set, family);
   if (used.every((e) => !e || e.fittedAt === 'built-in')) return true;
-  return [set.id, ...Object.keys(lib.sets ?? {})].some((id) =>
-    set.filaments.every((f) => lookupOptics(f, fitsOf(lib, id), family)),
+  return calibrations().records.some(
+    (r) =>
+      r.family === family &&
+      set.filaments.every((f) =>
+        r.filaments.some((o) => o.key === fitKey(f)),
+      ),
   );
 }
 
@@ -1794,16 +1966,6 @@ export function setsSharingCalibration(): string[] {
     .map((s) => s.name);
 }
 
-/** A fit made after the table in effect: it came from another set and the table does not have it. */
-const newerThanTable = (s: FilamentStatus): boolean => {
-  const at = Cal.currentCalibration()?.meta.fittedAt;
-  return !!at && !!s.fittedAt && s.fittedAt !== 'built-in' && s.fittedAt > at;
-};
-
-/** Whether another set has calibrated filaments of the active set since its table was made. */
-export const newerFitElsewhere = (): boolean =>
-  tableHoldsFits() && calibrationStatus().some(newerThanTable);
-
 /**
  * `calibrationStatus` for display: of the active set, only what the table in effect holds. On a pre-baked table that
  * is no fit at all, whatever is stored.
@@ -1811,27 +1973,14 @@ export const newerFitElsewhere = (): boolean =>
 export function shownStatus(set: FilamentSet = activeSet()): FilamentStatus[] {
   const status = calibrationStatus(set);
   if (set.id !== activeSet().id) return status;
-  const none = ({ slot, name, family }: FilamentStatus): FilamentStatus => ({
-    slot,
-    name,
-    family,
-    calibrated: false,
-  });
-  if (!tableHoldsFits() || onShippedTable()) return status.map(none);
-  const lib = loadLibrary();
-  return status.map((s, i) => {
-    if (!newerThanTable(s)) return s;
-    // the table has the set's own, older fit of this filament, or none
-    const e = lookupOptics(set.filaments[i], fitsOf(lib, set.id), s.family);
-    return e
-      ? {
-          ...s,
-          fittedAt: e.fittedAt,
-          source: e.source,
-          printer: entryPrinter(e),
-        }
-      : none(s);
-  });
+  return tableHoldsFits() && !onShippedTable()
+    ? status
+    : status.map(({ slot, name, family }) => ({
+        slot,
+        name,
+        family,
+        calibrated: false,
+      }));
 }
 
 /**
@@ -1854,10 +2003,9 @@ export const calibratedKeys = (set: FilamentSet = activeSet()): string[] =>
 export function newOnlyV3Check(
   free: number[],
   set: FilamentSet = activeSet(),
-  lib: Library = loadLibrary(),
 ): { ok: true } | { ok: false; reason: string } {
-  const e1 = setCalibrationOf(set, lib, 'v1');
-  const e2 = setCalibrationOf(set, lib, 'v2');
+  const e1 = setCalibrationOf(set, 'v1');
+  const e2 = setCalibrationOf(set, 'v2');
   const bad = set.filaments
     .map((f, i) => (!free.includes(i) && !e2[i] && e1[i] ? f.name : null))
     .filter((x): x is string => x !== null);
@@ -1870,56 +2018,41 @@ export function newOnlyV3Check(
 }
 
 /**
- * The set whose v2 shared terms go with the matched fits: the set that supplies most of them (the own set on a tie,
- * else the one with the newest fit). v1 fits are converted to one set of terms instead (calibration/sharedTerms.ts).
+ * The record whose v2 shared terms go with the matched fits: the one that supplies most of them, then the newest.
+ * v1 fits are converted to one set of terms instead (calibration/sharedTerms.ts).
  */
 function sharedSource(
-  set: FilamentSet,
   matches: readonly (FitMatch | undefined)[],
-): string | undefined {
-  const votes = new Map<string, { n: number; at: number }>();
+): CalibrationRecord | undefined {
+  const votes = new Map<CalibrationRecord, { n: number; at: number }>();
   for (const m of matches) {
     if (!m) continue;
-    const v = votes.get(m.setId) ?? { n: 0, at: -Infinity };
     const at = Date.parse(m.entry.fittedAt);
-    votes.set(m.setId, {
-      n: v.n + 1,
-      at: Math.max(v.at, Number.isFinite(at) ? at : -Infinity),
+    votes.set(m.record, {
+      n: (votes.get(m.record)?.n ?? 0) + 1,
+      at: Number.isFinite(at) ? at : -Infinity,
     });
   }
   return [...votes.entries()].sort(
-    ([ia, a], [ib, b]) =>
-      b.n - a.n || Number(ib === set.id) - Number(ia === set.id) || b.at - a.at,
+    ([, a], [, b]) => b.n - a.n || b.at - a.at,
   )[0]?.[0];
 }
 
-/**
- * The v1 terms a matched fit was made under. A copy of a fit keeps its optics but may sit in a set whose terms are
- * others, so the terms are those of the oldest entry of this filament with these very optics.
- */
-function fitTerms(lib: Library, f: SetFilament, m: FitMatch): Terms {
-  const same = (a: RGB, b: RGB) => a.every((x, i) => x === b[i]);
-  const ids = [
-    m.setId,
-    ...Object.keys(lib.sets ?? {}).filter((id) => id !== m.setId),
-  ];
-  const [first] = ids
-    .flatMap((id) => {
-      const e = lookupOptics(f, fitsOf(lib, id), 'v1');
-      return e &&
-        same(e.optics.mut, m.entry.optics.mut) &&
-        same(e.optics.alb, m.entry.optics.alb)
-        ? [{ e, id }]
-        : [];
-    })
-    .sort(
-      (a, b) =>
-        a.e.fittedAt.localeCompare(b.e.fittedAt) ||
-        Number(!!b.e.shared) - Number(!!a.e.shared),
-    );
+/** The v1 terms a matched fit was made under. */
+function fitTerms(m: FitMatch): Terms {
+  const s = m.record.shared as Partial<Terms> | undefined;
   const t =
-    first.e.shared ?? sharedV1(fitsOf(lib, first.id)) ?? genericShared();
-  return { rback: t.rback, ri: t.ri, layer: t.layer, depth: t.depth };
+    [s?.rback, s?.ri, s?.layer, s?.depth].every(
+      (x) => typeof x === 'number',
+    ) && (s as Terms);
+  const { rback, ri, layer, depth } = t || genericShared();
+  return { rback, ri, layer, depth };
+}
+
+/** The slope weight a computed table takes over from the calibration that gives the set most of its fits. */
+function roofWeightOf(set: FilamentSet): number | undefined {
+  const r = sharedSource(matchSetFits(set, 'v1'));
+  return (r?.shared?.roofWeight as number | undefined) ?? r?.roofWeight;
 }
 
 /** A set's v1 fits with their terms; `slots` gives the filament of each. */
@@ -1929,8 +2062,7 @@ interface SetTerms {
 }
 function termsOfSet(
   set: FilamentSet,
-  lib: Library,
-  matches = matchSetFits(set, lib, 'v1'),
+  matches = matchSetFits(set, 'v1'),
 ): SetTerms {
   const out: SetTerms = { fits: [], slots: [] };
   matches.forEach((m, i) => {
@@ -1939,8 +2071,9 @@ function termsOfSet(
     out.slots.push(i);
     out.fits.push({
       optics: m.entry.optics,
-      terms: fitTerms(lib, set.filaments[i], m),
-      own: m.setId === set.id,
+      terms: fitTerms(m),
+      // a calibration belongs to filaments, not to a set
+      own: false,
       at: Number.isFinite(at) ? at : Number.NEGATIVE_INFINITY,
     });
   });
@@ -1950,12 +2083,9 @@ const isMixed = ({ fits }: SetTerms): boolean =>
   fits.some((f) => !sameTerms(f.terms, fits[0].terms));
 
 /** The set's fits when they were made under different shared terms and its model is v1; else undefined. */
-function mixedOf(
-  set: FilamentSet,
-  lib: Library = loadLibrary(),
-): SetTerms | undefined {
-  const t = termsOfSet(set, lib);
-  return isMixed(t) && setFamily(set, lib).family === 'v1' ? t : undefined;
+function mixedOf(set: FilamentSet): SetTerms | undefined {
+  const t = termsOfSet(set);
+  return isMixed(t) && setFamily(set).family === 'v1' ? t : undefined;
 }
 
 /** Which fits and terms a table of a mixed set holds. */
@@ -1975,8 +2105,8 @@ const preparing = new Set<string>();
  * The filaments (0-based) whose fit cannot be converted to the set's terms: they are estimates. While a worker is
  * still computing none is named; the listeners are told when it has finished.
  */
-function unconvertible(set: FilamentSet, lib: Library): Set<number> {
-  const t = termsOfSet(set, lib);
+function unconvertible(set: FilamentSet): Set<number> {
+  const t = termsOfSet(set);
   if (!isMixed(t)) return new Set();
   if (conversionsPending(t)) {
     const key = termsKey(t);
@@ -2004,15 +2134,14 @@ function composeInputs(
   FilamentSet,
   Pick<BuildTableOptions, 'modelOptions'>['modelOptions'] & object,
   boolean[],
-  (LibraryEntry | undefined)[],
+  (FitEntry | undefined)[],
 ] {
-  const lib = loadLibrary();
-  const matches = matchSetFits(set, lib, family);
+  const matches = matchSetFits(set, family);
   const entries = matches.map((m) => m?.entry);
   let shared:
     { rback?: number; ri: number; layer: number; depth: number } | undefined;
   if (family === 'v1') {
-    const t = termsOfSet(set, lib, matches);
+    const t = termsOfSet(set, matches);
     if (isMixed(t)) {
       const choice = chooseTerms(t.fits);
       shared = choice.terms;
@@ -2033,11 +2162,9 @@ function composeInputs(
     }),
   };
   const bases = entries.map((e) => e?.base);
-  const source = family === 'v2' ? sharedSource(set, matches) : undefined;
-  const own = source ? fitsOf(lib, source) : undefined;
-  if (own) {
+  if (family === 'v2') {
     // only used to invert the prior of uncalibrated filaments; a cavity interior has no rback
-    const sh = sharedV2(own);
+    const sh = sharedSource(matches)?.shared as SharedTermsV2 | undefined;
     if (sh)
       shared = {
         ...(sh.interior.kind === 'mirror' ? { rback: sh.interior.rback } : {}),
@@ -2055,7 +2182,7 @@ function composeInputs(
 }
 
 /**
- * The v1 light model of a set from the library (v1 optics where known, hex/TD defaults elsewhere). "v1" is the model
+ * The v1 light model of a set from the stored calibrations (v1 optics where known, hex/TD defaults elsewhere). "v1" is the model
  * family (use composeModelFor to get the family the set calls for), not the kernel: the estimated filaments are inverted
  * on the engine at BAKE_TARGET_DE00 and ESTIMATE_SEED, exactly as `buildSetTable` inverts them, so the current model
  * and the table of a partly calibrated set agree (stage 2 S1).
@@ -2069,9 +2196,8 @@ export function composeModel(set: FilamentSet): Model {
 export function composeModelV2(set: FilamentSet): ModelV2 {
   const [filled, opts, , entries] = composeInputs(set, 'v2');
   const m1 = modelFromSet(filled, opts);
-  const lib = loadLibrary();
-  const src = sharedSource(set, matchSetFits(set, lib, 'v2')) ?? set.id;
-  const sh = sharedV2(fitsOf(lib, src));
+  const sh = sharedSource(matchSetFits(set, 'v2'))?.shared as
+    SharedTermsV2 | undefined;
   const hasG = entries.some((e) => e?.g !== undefined);
   const physical = sh?.blackModel === 'physical' && !!sh.black;
   return {
@@ -2101,8 +2227,22 @@ export function composeModelFor(set: FilamentSet): Model | ModelV2 {
     : composeModel(set);
 }
 
+/** Keep a new calibration of the active set's filaments `idx` (0-based). */
+function addRecord(
+  meta: FitMeta,
+  set: FilamentSet,
+  idx: readonly number[],
+  optics: (i: number) => Omit<FilamentOptics, 'key'> | undefined,
+): void {
+  const filaments = set.filaments.flatMap((f, i) => {
+    const o = idx.includes(i) ? optics(i) : undefined;
+    return o ? [{ key: fitKey(f), ...o }] : [];
+  });
+  changeCalibrations((s) => recordNew(s, meta, filaments));
+}
+
 /**
- * Record fitted optics of the active set in the library. `free` lists the 0-based filaments that the
+ * Record fitted optics of the active set as a calibration. `free` lists the 0-based filaments that the
  * fit actually moved (default: every filament in the model); shared terms are always recorded. A fit belongs to the
  * filament (its identity key), so it is found again in any set and after a swap out and back.
  */
@@ -2119,32 +2259,31 @@ export async function recordFit(
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
-  const lib = loadLibrary();
-  const own = fitsForWrite(lib, s.id);
-  const identity = setIdentity(s);
   const now = origin?.fittedAt ?? new Date().toISOString();
   const idx = free ?? s.filaments.map((_, i) => i);
-  const written = new Set<LibraryEntry>();
-  s.filaments.forEach((f, i) => {
-    if (!idx.includes(i) || !model.filaments[i]) return;
-    written.add(
-      putOptics(own, f, {
-        optics: model.filaments[i],
-        base: model.measuredBase?.[i] as RGB | undefined,
-        fittedAt: now,
-        source: origin?.source ?? 'calibration',
-        printer: origin?.printer ?? printerKey(activePrinter()),
-        setId: s.id,
-        identity,
-      }),
-    );
-  });
-  replaceSharedV1(
-    own,
-    sharedOf(model, now, roofWeight ?? sharedV1(own)?.roofWeight),
-    written,
+  const weight = roofWeight ?? roofWeightOf(s);
+  addRecord(
+    {
+      fittedAt: now,
+      printerModel: origin?.printer ?? printerKey(activePrinter()),
+      family: 'v1',
+      shared: { ...sharedOf(model, now, weight) },
+      source: origin?.source ?? 'calibration',
+    },
+    s,
+    idx,
+    (i) => {
+      const f = model.filaments[i];
+      const base = model.measuredBase?.[i] as RGB | undefined;
+      return (
+        f && {
+          mut: [...f.mut] as RGB,
+          alb: [...f.alb] as RGB,
+          ...(base ? { base: [...base] as RGB } : {}),
+        }
+      );
+    },
   );
-  saveLibrary(lib);
   // not awaited: a reader waits for the write, and nothing else depends on it
   if (readings) {
     const { layerHeight, wallLoops } = processSettings(activePrinter());
@@ -2172,7 +2311,7 @@ export async function recordFit(
 }
 
 /**
- * Record a plate-v3 fit of the active set in the library as family 'v2' (v1 records stay beside them).
+ * Record a plate-v3 fit of the active set as family 'v2' (v1 calibrations stay beside it).
  * `free` lists the 0-based filaments the fit moved (default: all). `extra.photos` says which photos were
  * RAW; `extra.roofWeight` is kept with the v2 shared terms.
  */
@@ -2191,90 +2330,63 @@ export async function recordFitV2(
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const model = result.model;
   const s = activeSet();
-  const lib = loadLibrary();
-  const own = fitsForWrite(lib, s.id);
-  const identity = setIdentity(s);
   const now = origin?.fittedAt ?? new Date().toISOString();
-  const idx = free ?? s.filaments.map((_, i) => i);
-  s.filaments.forEach((f, i) => {
-    if (!idx.includes(i) || !model.filaments[i]) return;
-    const fo = model.filaments[i];
-    putOptics(own, f, {
-      optics: fo,
-      base: model.measuredBase?.[i],
+  const weight =
+    extra.roofWeight ??
+    (sharedSource(matchSetFits(s, 'v2'))?.shared?.roofWeight as
+      number | undefined);
+  addRecord(
+    {
       fittedAt: now,
-      source: origin?.source ?? 'calibration',
-      printer: origin?.printer ?? printerKey(activePrinter()),
+      printerModel: origin?.printer ?? printerKey(activePrinter()),
       family: 'v2',
-      ...(fo.g !== undefined ? { g: fo.g } : {}),
-      setId: s.id,
-      identity,
-    });
-  });
-  setSharedV2(
-    own,
-    sharedV2Of(
-      model,
-      now,
-      extra.photos,
-      extra.roofWeight ?? sharedV2(own)?.roofWeight,
-      extra.plate,
-    ),
+      shared: { ...sharedV2Of(model, now, extra.photos, weight, extra.plate) },
+      source: origin?.source ?? 'calibration',
+    },
+    s,
+    free ?? s.filaments.map((_, i) => i),
+    (i) => {
+      const f = model.filaments[i];
+      const base = model.measuredBase?.[i];
+      return (
+        f && {
+          mut: [...f.mut] as RGB,
+          alb: [...f.alb] as RGB,
+          ...(base ? { base: [...base] as RGB } : {}),
+          ...(f.g !== undefined ? { g: f.g } : {}),
+        }
+      );
+    },
   );
-  saveLibrary(lib);
   notify();
 }
 
-/** Keep a fit that a Reset removes in the library's history (both families), with the shared terms it was fitted with. */
-function holdEntry(lib: Library, fits: Library, e: LibraryEntry): void {
-  const h = (lib.history ??= { entries: {} });
-  for (const fam of ['v1', 'v2'] as const) {
-    const r = inFamily(e, fam);
-    if (!r) continue;
-    const { other: _o, ...rec } = r;
-    h.entries[`${e.id}|${fam}|${r.fittedAt}`] = { ...rec, family: fam };
-    const sh = fam === 'v1' ? sharedV1(fits) : sharedV2(fits);
-    if (sh) h.sharedByFamily = { ...h.sharedByFamily, [fam]: sh } as never;
-  }
-}
-function holdFit(lib: Library, fits: Library, f: SetFilament): void {
-  const e = lookupOptics(f, fits, 'v1') ?? lookupOptics(f, fits, 'v2');
-  const raw = e && Object.values(fits.entries).find((x) => x.id === e.id);
-  if (raw) holdEntry(lib, fits, raw);
-}
-
 /**
- * Reset the active set to its automatic estimate: its stored table and model go, and the fits of its filaments are
- * taken out of matching (kept in the library's `history`, never deleted). A fit belongs to the filament, so the other
- * sets that hold one of those filaments lose it too, and so does their stored table (a cache of those fits); the names
- * of those sets are returned for the message.
+ * Forget the calibrations of the active set's filaments and reset it to its automatic estimate: they are taken out of
+ * matching (retired, never deleted). A calibration belongs to the filament, so the other sets that hold one of those
+ * filaments lose it too, and so does their stored table; the names of those sets are returned for the message.
  */
 export async function resetActiveCalibration(): Promise<string[]> {
   const set = activeSet();
-  const lib = loadLibrary();
-  const affected: FilamentSet[] = [];
-  for (const id of Object.keys(lib.sets ?? {})) {
-    if (id === set.id) continue;
-    const fits = fitsOf(lib, id);
-    const hit = set.filaments
-      .map((f) => {
-        holdFit(lib, fits, f);
-        return forgetOptics(f, fits);
-      })
-      .some(Boolean);
-    const other = allSets().find((x) => x.id === id);
-    if (hit && other) affected.push(other);
-  }
-  if (lib.sets) {
-    const own = lib.sets[set.id];
-    for (const e of Object.values(own?.entries ?? {})) holdEntry(lib, own, e);
-    delete lib.sets[set.id];
-    if (!Object.keys(lib.sets).length) delete lib.sets;
-  }
-  saveLibrary(lib);
+  const keys = new Set(set.filaments.map(fitKey));
+  const affected = allSets().filter(
+    (s) =>
+      s.id !== set.id &&
+      s.filaments.some(
+        (f) =>
+          keys.has(fitKey(f)) &&
+          matchSetFits({ ...s, filaments: [f] }, 'v1')
+            .concat(matchSetFits({ ...s, filaments: [f] }, 'v2'))
+            .some(Boolean),
+      ),
+  );
+  cancelRebake();
+  const at = new Date().toISOString();
+  changeCalibrations((store) =>
+    [...keys].reduce((s, k) => forget(s, k, at).store, store),
+  );
   await Cal.resetCalibration();
-  // a stored table of another set was baked from fits that are gone now; it is a cache of them and goes too, so
-  // the next start does not record its optics as fits again
+  // a stored table of another set holds fits that are forgotten now
   for (const o of affected) {
     await Cal.dropCalibration(calKey(o));
     seedTables.delete(o.id);
@@ -2284,61 +2396,9 @@ export async function resetActiveCalibration(): Promise<string[]> {
   return affected.map((o) => o.name);
 }
 
-/** Record a set's stored (fitted, complete) calibration as that set's own fits; never overwrites an entry. */
-async function adoptStoredCalibration(
-  set: FilamentSet,
-  key = calKey(set),
-  source: 'migrated' = 'migrated',
-): Promise<void> {
-  const c = await Cal.loadStored(key);
-  // the old spools' slot was the shared one: a calibration made for other filaments is not their fit
-  if (c && set.id === LEGACY_SET_ID && !identityMatches(c, set)) return;
-  // a v2 slot carries only a legacy view of its model: never record that as v1 optics
-  if (!c || c.modelV2 || c.meta.uncalibrated || c.meta.partial) return;
-  if (c.model.filaments.length !== set.filaments.length) return;
-  // converted optics are no measurement: they must not come back as newer fits
-  if (
-    c.meta.sharedTerms !== undefined ||
-    (c.meta.estimateKey !== undefined && mixedOf(set))
-  )
-    return;
-  const lib: Library = loadLibrary();
-  const own = fitsForWrite(lib, set.id);
-  let changed = false;
-  set.filaments.forEach((f, i) => {
-    if (lookupOptics(f, own, 'v1')) return;
-    putOptics(own, f, {
-      optics: c.model.filaments[i],
-      base: c.model.measuredBase?.[i] as RGB | undefined,
-      fittedAt: c.meta.fittedAt,
-      source,
-      setId: set.id,
-      ...(c.meta.identity ? { identity: c.meta.identity } : {}),
-    });
-    changed = true;
-  });
-  if (!sharedV1(own)) {
-    setSharedV1(own, sharedOf(c.model, c.meta.fittedAt, c.roofWeight));
-    changed = true;
-  }
-  if (changed) saveLibrary(lib);
-}
-
-/**
- * Fits are per set. First the old shared library entries go to the sets whose stored calibration was made with
- * them (calibration/perSet.ts; what no set owns is quarantined), then each set's stored calibration fills
- * the fits it lacks. The stored slots stay where they are, so nothing is lost. Safe to run again.
- */
+/** Bring what earlier versions stored into the calibration store (the start of the app does this). */
 export async function migrateLegacyCalibrations(): Promise<void> {
-  const inputs: PerSet.MigrationSet[] = [];
-  for (const set of state.sets)
-    inputs.push({ set, stored: await Cal.loadStored(calKey(set)) });
-  // read after the waits: another tab may have saved fits meanwhile
-  const lib = loadLibrary();
-  if (Object.keys(lib.entries).length || lib.shared || lib.sharedByFamily) {
-    if (PerSet.migrateToPerSet(lib, inputs)) saveLibrary(lib);
-  }
-  for (const set of state.sets) await adoptStoredCalibration(set);
+  await migrateStored();
 }
 
 /**
@@ -2373,9 +2433,23 @@ export async function useUnmatchedCalibration(): Promise<boolean> {
     });
   if (!(await Cal.applyCalibration(stamped, true, ticket.cal)))
     throw new StaleResultError();
+  await keepActiveTable();
   Cal.clearUnmatched();
   notify();
   return true;
+}
+
+/**
+ * Keep the table of the calibration in effect, where every filament of the set is calibrated: a bake from the stored
+ * fits need not give it again (filaments held fixed, another method). Not one the browser refused to store.
+ */
+export async function keepActiveTable(): Promise<void> {
+  const set = activeSet();
+  const c = Cal.currentCalibration();
+  if (!c || derived(c) || c.meta.partial || !holds(c, set)) return;
+  if (!calibrationStatus(set).every((s) => s.calibrated)) return;
+  const text = await Cal.storedText();
+  if (text) await keepTable(setKeys(set), text);
 }
 
 /** What an imported calibration did, for the message the user reads. */
@@ -2386,6 +2460,8 @@ export interface ImportReport {
   matched: number;
   /** the file's table was applied as it is (the filaments are the set's, in its order) */
   tableApplied: boolean;
+  /** a filament of the file has a newer calibration here, which stays in use */
+  newerKept: boolean;
   /** a partial file that does not say which of its filaments were fitted: no fits were recorded from it */
   unknownFits: boolean;
 }
@@ -2462,15 +2538,25 @@ async function importCalibrationInner(
       await recordFit(model, free, c.roofWeight, ticket, origin);
     }
   }
+  const recorded = c.meta.uncalibrated ? 0 : free.length;
+  const newerKept =
+    recorded > 0 &&
+    matchSetFits(set, c.modelV2 ? 'v2' : 'v1').some(
+      (f, i) => free.includes(i) && f && f.entry.fittedAt > origin.fittedAt,
+    );
   const report: ImportReport = {
-    recorded: c.meta.uncalibrated ? 0 : free.length,
+    recorded,
     matched: m.pairs.length,
-    tableApplied: m.full,
+    tableApplied: m.full && !newerKept,
+    newerKept,
     unknownFits: !!c.meta.partial && !c.meta.calibratedKeys,
   };
-  if (m.full) {
+  // the user asked for this: it needs no word that colours changed
+  toldUpTo = newestFit(set);
+  if (report.tableApplied) {
     if (!(await Cal.applyCalibration(c, true, ticket.cal)))
       throw new StaleResultError();
+    await keepActiveTable();
     // a partial file in a set whose other fits have other terms: its table is baked again, converted
     if (mixedOf(set)) await applyActive();
   } else {
@@ -2483,48 +2569,44 @@ async function importCalibrationInner(
   return report;
 }
 
-/** Old-library fits that no set owns and that wait for the user (see `attachQuarantinedFits`). */
+/** Calibrations that are set aside until the user says so: their filament set was unknown, or they may be estimates. */
 export const quarantinedFitCount = (): number =>
-  PerSet.quarantineCount(loadLibrary());
+  calibrations().retired.filter((r) => r.held).length;
 /**
- * Give the quarantined fits that match a filament of the active set to it. A filament that already has its own fit
- * in the set keeps it (`kept` names them; their held fits stay in quarantine). When something was attached the
- * set's stored table is recorded and dropped and the table is composed and re-baked from the fits, so status,
- * table, composeModel and export agree.
+ * Use the set-aside calibrations of the active set's filaments. A filament that has a calibration keeps it (`kept`
+ * names them; theirs stay set aside).
  */
 export async function attachQuarantinedFits(): Promise<{
   attached: number;
   kept: string[];
 }> {
-  const lib = loadLibrary();
   const set = activeSet();
-  const report = { kept: [] as string[] };
-  const attached = PerSet.attachQuarantine(lib, set, setIdentity(set), report);
-  if (!attached) return { attached, kept: report.kept };
-  saveLibrary(lib);
-  const release = holdRefine();
-  try {
-    await takeAttached(set);
-  } finally {
-    release();
-  }
-  return { attached, kept: report.kept };
-}
-async function takeAttached(set: FilamentSet): Promise<void> {
+  const has = setCalibrationOf(set, 'v1').map(
+    (e, i) => !!e || !!setCalibrationOf(set, 'v2')[i],
+  );
+  const held = calibrations().retired.filter((r) => r.held);
+  const of = (key: string) => held.filter((r) => r.key === key);
+  const kept = set.filaments.flatMap((f, i) =>
+    has[i] && of(fitKey(f)).length ? [f.name] : [],
+  );
+  const attached = set.filaments.flatMap((f, i) =>
+    has[i] ? [] : of(fitKey(f)),
+  );
+  if (!attached.length) return { attached: 0, kept };
+  changeCalibrations((s) => unretire(s, attached));
+  toldUpTo = newestFit(set);
   if (!isOldSet(set)) {
-    // the stored table was made with the old fits: keep what it measured for filaments without a record (never
-    // overwriting), drop it, and let the table be composed from the fits again
-    await adoptStoredCalibration(set);
-    await Cal.dropCalibration(calKey(set));
     seedTables.delete(set.id);
     dirtySlots.delete(set.id);
   }
-  await applyActive();
+  await holdingRefine(applyActive);
+  return { attached: new Set(attached.map((r) => r.key)).size, kept };
 }
 export function discardQuarantinedFits(): void {
-  const lib = loadLibrary();
-  PerSet.discardQuarantine(lib);
-  saveLibrary(lib);
+  changeCalibrations((s) => ({
+    ...s,
+    retired: s.retired.map(({ held: _h, ...r }) => r),
+  }));
   notify();
 }
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */
@@ -2536,6 +2618,8 @@ export async function resetSetupForTests(opts: {
   old?: boolean;
 } = {}): Promise<void> {
   estimates.reset();
+  dropSessionStore();
+  toldUpTo = '';
   state = known = opts.old
     ? { ...emptySetup(), sets: [legacySet()], setId: LEGACY_SET_ID }
     : emptySetup();

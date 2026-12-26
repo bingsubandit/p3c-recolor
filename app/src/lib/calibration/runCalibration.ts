@@ -159,5 +159,6 @@ export async function runCalibration({
     ticket.cal,
   );
   if (!applied) throw new Sets.StaleResultError();
+  await Sets.keepActiveTable();
   return 'applied';
 }

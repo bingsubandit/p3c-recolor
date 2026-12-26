@@ -81,6 +81,7 @@ function libraryFits(
   retired: boolean,
   where: string,
   skipped: Problem[],
+  held = false,
 ): Fit[] {
   return Object.entries(lib.entries ?? {}).flatMap(([at, entry]) => {
     if (!isObj(entry) || typeof entry.name !== 'string') {
@@ -111,7 +112,10 @@ function libraryFits(
         ),
       );
       if (!keys.size) keys.add(filamentKey(identityOfLegacy(e)));
-      return [...keys].map((k) => fitOf(lib, e, family, k, retired));
+      return [...keys].map((k) => ({
+        ...fitOf(lib, e, family, k, retired),
+        ...(held ? { held } : {}),
+      }));
     });
   });
 }
@@ -183,6 +187,8 @@ function tableFits({ meta, record }: Slot): Fit[] {
           : [],
       )
     : undefined;
+  // a table the app baked from the fits (again) holds nothing the fits do not
+  if (meta.estimateKey !== undefined) return [];
   const s = record.shared ?? {};
   const shared =
     record.family === 'v1'
@@ -325,6 +331,7 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
             true,
             name,
             skipped,
+            name === 'quarantine',
           ),
         );
   }

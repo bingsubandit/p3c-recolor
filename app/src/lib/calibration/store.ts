@@ -343,7 +343,7 @@ export async function updateRoofWeight(
 async function savePersisted(c: Calibration, key = activeKey): Promise<void> {
   await storeSlotText(key, JSON.stringify(toFile(c)));
 }
-/** Store a calibration file's text in a slot without activating it (an imported user state); the slot is read again on activation. */
+/** Store a calibration file's text in a slot without activating it (a kept table); the slot is read again on activation. */
 export async function storeSlotText(key: string, text: string): Promise<void> {
   try {
     const store = lsMem();
@@ -401,6 +401,20 @@ async function clearPersisted(key = activeKey): Promise<void> {
     if (hasIdb()) await idbOp('kv', 'readwrite', (s) => s.delete(key));
   } catch {
     /* ignore */
+  }
+}
+
+/** The text of a slot as the browser keeps it: not one it refused and that is only held for the session. */
+export async function storedText(key = activeKey): Promise<string | null> {
+  try {
+    const t = ls()?.getItem(key) ?? null;
+    if (t !== null || !hasIdb()) return t;
+    return (
+      ((await idbOp('kv', 'readonly', (s) => s.get(key))) as
+        string | undefined) ?? null
+    );
+  } catch {
+    return null;
   }
 }
 

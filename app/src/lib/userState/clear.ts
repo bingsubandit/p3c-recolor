@@ -108,6 +108,7 @@ export const KEPT: readonly string[] = [
   KEYS.defaults,
   // computed values keyed by model content, nothing the user entered
   KEYS.slopeColumnsPrefix,
+  KEYS.cachePrefix,
 ];
 
 const isSlotKey = (k: string) =>

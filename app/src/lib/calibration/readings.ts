@@ -22,6 +22,7 @@ import { hash53, type CardPlan } from './card';
 import { readingSes } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
 import { loadLibrary, type Library } from './library';
+import { calibrations } from './recordStore';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
 import { modelToJson } from './store';
@@ -270,6 +271,7 @@ function liveFitTimes(lib: Library, out = new Set<string>()): Set<string> {
       out.add(e.fittedAt);
       if (e.other) out.add(e.other.fittedAt);
     }
+  for (const r of calibrations().records) out.add(r.fittedAt);
   return out;
 }
 

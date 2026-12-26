@@ -4,6 +4,7 @@
 // its own terms. The result is computed when needed and cached; no stored fit is changed.
 import type { RGB } from '../color';
 import { defaultWorkerCount } from '../workers';
+import { cacheGet, cachePut } from './cache';
 import {
   convertFit,
   sameTerms,
@@ -22,11 +23,17 @@ const keyOf = ({ optics, from, to }: Conversion): string =>
     [to.rback, to.ri, to.layer, to.depth],
   ]);
 
+/** Keep a computed conversion, also for the next page load (null: it fails, which is as slow to find out). */
+function remember(k: string, v: RGB | null): void {
+  cache.set(k, v);
+  void cachePut(`conversion|${k}`, { alb: v });
+}
+
 /** `convertFit`, computed here (on this thread) when it is not cached yet. */
 export function converted(c: Conversion): RGB | null {
   const k = keyOf(c);
   let v = cache.get(k);
-  if (v === undefined) cache.set(k, (v = convertFit(c)));
+  if (v === undefined) remember(k, (v = convertFit(c)));
   return v;
 }
 export const clearConversions = (): void => cache.clear();
@@ -121,7 +128,7 @@ function inWorker(c: Conversion): Promise<void> {
         resolve();
       };
       w.onmessage = (e: MessageEvent<RGB | null>) => {
-        cache.set(k, e.data);
+        remember(k, e.data);
         end();
       };
       // the conversion is then computed where it is first needed
@@ -139,10 +146,29 @@ function inWorker(c: Conversion): Promise<void> {
 /** Whether conversions are computed off the main thread (not in Node). */
 export const convertsInWorker = (): boolean => typeof Worker !== 'undefined';
 
+/** Take the conversions these fits need from the stored cache, as far as it has them. */
+async function recall(fits: readonly TermsFit[]): Promise<void> {
+  for (;;) {
+    let found = false;
+    for (const c of missingConversions(fits)) {
+      const k = keyOf(c);
+      const v = await cacheGet<{ alb: RGB | null }>(`conversion|${k}`);
+      if (v) {
+        cache.set(k, v.alb);
+        found = true;
+      }
+    }
+    // a conversion found to fail asks for others
+    if (!found) return;
+  }
+}
+
 /** Compute what `chooseTerms` needs for these fits, off the main thread. Resolves at once when nothing is missing. */
 export async function prepareConversions(
   fits: readonly TermsFit[],
 ): Promise<void> {
+  if (!missingConversions(fits).length) return;
+  await recall(fits);
   if (!convertsInWorker()) return;
   for (;;) {
     const missing = missingConversions(fits);

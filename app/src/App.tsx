@@ -545,7 +545,6 @@ export default function App({
     const status = Sets.shownStatus();
     return trustState(status, {
       tableMissing: !Sets.tableHoldsFits(),
-      newerElsewhere: Sets.newerFitElsewhere(),
       estimate: estimateState,
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
