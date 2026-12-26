@@ -1,4 +1,4 @@
-// The scene: the project's objects, on one or more plates (project/research/multi-object.md). The palette is one,
+// The scene: the objects on the plate (project/research/multi-object.md, section 3). The palette is one per plate,
 // keyed by colour id; every object keeps its file's own extruder numbers (`LoadedModel` is unchanged) and maps them
 // to colour ids with `colours`. Per-model functions get a local view: plate values looked up through that map.
 import type { Rot } from '../orientation';
@@ -21,9 +21,7 @@ export interface PlacedObject {
   readonly colours: ColourMap;
   /** print orientation applied on top of the loaded model */
   readonly rot: Rot;
-  /** which of the project's plates it is on, from 0; the palette is the project's, not a plate's */
-  readonly plate: number;
-  /** footprint centre on its plate's bed; null = as in the file */
+  /** footprint centre on the bed; null = as in the file */
   readonly at: [number, number] | null;
   /** textured only: the size and palette colours its conversion was made with */
   readonly tex?: TexParams;
@@ -43,9 +41,7 @@ export const identityColours = (m: LoadedModel): ColourMap =>
 export function placedObject(
   source: ModelRef,
   name: string,
-  o: Partial<
-    Pick<PlacedObject, 'id' | 'colours' | 'rot' | 'plate' | 'at' | 'tex'>
-  > = {},
+  o: Partial<Pick<PlacedObject, 'id' | 'colours' | 'rot' | 'at' | 'tex'>> = {},
 ): PlacedObject {
   const id = o.id ?? newObjectId();
   reserveObjectId(id);
@@ -55,7 +51,6 @@ export function placedObject(
     source,
     colours: o.colours ?? identityColours(source.loaded),
     rot: o.rot ?? ROT_IDENT,
-    plate: o.plate ?? 0,
     at: o.at ?? null,
     ...(o.tex ? { tex: o.tex } : {}),
   };
@@ -78,7 +73,7 @@ export const sameObjects = (
 
 type Shape = Pick<PlacedObject, 'source' | 'colours'>;
 
-/** Surface-area share (0..1) per colour id over all the objects given (a project's: of every plate): absolute areas are summed, then normalised once. */
+/** Surface-area share (0..1) per colour id over the whole plate: absolute areas are summed, then normalised once. */
 export function sceneAreas(objects: readonly Shape[]): Record<number, number> {
   const sum: AreaSum = { byId: {}, total: 0 };
   for (const o of objects) {

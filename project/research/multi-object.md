@@ -9,7 +9,7 @@ Joined self-made objects slice correctly in the Bambu Studio command-line slicer
 Decisions for the owner (recommendation in brackets while open):
 
 1. Two files use exactly the same colour: one row that changes both? (yes, separable at any time)
-2. How is an object moved? Decided by Maia, 2026-12-26: objects move only while a Move button is on; otherwise dragging turns the view.
+2. How is an object moved? Decided by Maia, 2026-12-26, for the next release: objects move only while a Move button is on; otherwise dragging turns the view.
 3. When? (basic version before the sealed-test freeze, extras after 1.0; 1.0 does not wait)
 
 Status: step 1 adds the checks to `tools/check_3mf.py` and the measured tower sizes (`app/src/lib/towerSizes.json`, `docs/bambu-studio-notes.md`). Section 0 describes the state before that. Correction to section 5: the tower footprint follows the tool changes per layer (not the filament count alone) and is not strictly monotone in them, so the app should read the table by that key.

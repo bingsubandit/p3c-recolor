@@ -318,8 +318,6 @@ export default function App({
   const gesture = useGesture(history);
   // the selected object: the only one until the plate has a list of them
   const object = objects[0] ?? null;
-  // the plate on screen: the selected object's. The palette and its areas are the whole project's
-  const shownPlate = object?.plate ?? 0;
   const modelRef = object?.source ?? null;
   const name = object?.name ?? 'model';
   // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
@@ -2577,33 +2575,26 @@ export default function App({
           {model ? (
             <>
               <Viewer
-                objects={frames
-                  .filter((frame) =>
-                    // (a frame of the model just replaced belongs to no object any more)
-                    objects.every(
-                      (o) => o.id !== frame.id || o.plate === shownPlate,
-                    ))
-                  .map((frame) => {
-                    // a frame of the model just replaced is still shown until the new one can be drawn
-                    const at = Math.max(
-                      0,
-                      objects.findIndex((o) => o.id === frame.id),
-                    );
-                    const { colours } = objects[at];
-                    return {
-                      frame,
-                      assignments: objectAssignments(colours, assignments),
-                      seeThrough:
-                        viewColors && objectColours(colours, viewColors),
-                      hidden: objectExtruders(colours, hiddenExtruders),
-                      highlight:
-                        highlight && objectExtruders(colours, highlight),
-                      tops: objectTops[at]?.tops,
-                      keepR: objectTops[at]?.keepR,
-                      mids: objectTops[at]?.mids,
-                      keepMidR: objectTops[at]?.keepMidR,
-                    };
-                  })}
+                objects={frames.map((frame) => {
+                  // a frame of the model just replaced is still shown until the new one can be drawn
+                  const at = Math.max(
+                    0,
+                    objects.findIndex((o) => o.id === frame.id),
+                  );
+                  const { colours } = objects[at];
+                  return {
+                    frame,
+                    assignments: objectAssignments(colours, assignments),
+                    seeThrough:
+                      viewColors && objectColours(colours, viewColors),
+                    hidden: objectExtruders(colours, hiddenExtruders),
+                    highlight: highlight && objectExtruders(colours, highlight),
+                    tops: objectTops[at]?.tops,
+                    keepR: objectTops[at]?.keepR,
+                    mids: objectTops[at]?.mids,
+                    keepMidR: objectTops[at]?.keepMidR,
+                  };
+                })}
                 selectedId={object?.id}
                 plate={
                   showPlate

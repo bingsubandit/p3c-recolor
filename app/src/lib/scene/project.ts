@@ -1,4 +1,4 @@
-// The scene as the session stores it and as a restore reads it back (state/session.ts).
+// The plate as the session stores it and as a restore reads it back (state/session.ts).
 import { ROT_IDENT, isIdentityRot } from '../orientation';
 import type { ObjectState, ProjectState } from '../state/session';
 import type { ProjectDoc } from '../undo/store';
@@ -21,7 +21,6 @@ export function storedProject(
         name: o.name,
         colours: o.colours,
         record: recordOf(o.source),
-        plate: o.plate,
         at: o.at,
         tex: o.source.source ? tex : null,
         ...(o.source.source && o.source.texMode
@@ -64,7 +63,6 @@ export const restoredObject = (
     id: o.id,
     colours: o.colours,
     rot: o.rot ?? ROT_IDENT,
-    plate: o.plate,
     at: o.at,
     tex,
   });
