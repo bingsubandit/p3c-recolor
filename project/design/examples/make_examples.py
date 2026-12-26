@@ -206,9 +206,7 @@ def details() -> list[Part]:
                 return RED
         return WHITE
 
-    return [
-        blocks(sorted(xs), sorted(ys), sorted(zs), lambda c: True, colour)
-    ]
+    return [blocks(sorted(xs), sorted(ys), sorted(zs), lambda c: True, colour)]
 
 
 # ---- window: a plain frame and a pane, each its own solid part ----------------------------------------------
@@ -282,7 +280,11 @@ def ball():
         for i in range(seg + 1):
             a = 2 * math.pi * (i % seg) / seg
             pos.append(
-                (math.cos(lat) * math.cos(a), math.cos(lat) * math.sin(a), math.sin(lat))
+                (
+                    math.cos(lat) * math.cos(a),
+                    math.cos(lat) * math.sin(a),
+                    math.sin(lat),
+                )
                 if lat < math.pi / 2 - 1e-9
                 else (0.0, 0.0, 1.0)
             )
@@ -332,9 +334,7 @@ def write_glb(out: Path) -> None:
                 ]
             }
         ],
-        "materials": [
-            {"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}
-        ],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
         "textures": [{"source": 0}],
         "images": [{"bufferView": 3, "mimeType": "image/png"}],
         "accessors": [
@@ -377,7 +377,8 @@ def write_3mf(out: Path, name: str, parts: list[Part]) -> None:
     objects, config = [], []
     for k, part in enumerate(parts, 1):
         v = "\n".join(
-            f'<vertex x="{num(x)}" y="{num(y)}" z="{num(z)}"/>' for x, y, z in part.verts
+            f'<vertex x="{num(x)}" y="{num(y)}" z="{num(z)}"/>'
+            for x, y, z in part.verts
         )
         t = "\n".join(
             f'<triangle v1="{a}" v2="{b}" v3="{c}"'
@@ -497,9 +498,7 @@ def render(verts, tris, colour_of, turn: float, pitch: float) -> np.ndarray:
 
 
 def rgb_of(hexes):
-    table = [
-        np.array([int(h[i : i + 2], 16) for i in (1, 3, 5)], float) for h in hexes
-    ]
+    table = [np.array([int(h[i : i + 2], 16) for i in (1, 3, 5)], float) for h in hexes]
     return lambda t, bary: np.broadcast_to(table[t], (len(bary), 3))
 
 
@@ -525,9 +524,7 @@ def preview_ball() -> None:
         y = np.clip((at[:, 1] * h).astype(int), 0, h - 1)
         return tex[y, x].astype(float)
 
-    (OUT / "thumbs/beach-ball.png").write_bytes(
-        png(render(pos, tris, colour, 20, 25))
-    )
+    (OUT / "thumbs/beach-ball.png").write_bytes(png(render(pos, tris, colour, 20, 25)))
 
 
 def main() -> None:

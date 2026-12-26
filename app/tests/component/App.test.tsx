@@ -206,9 +206,7 @@ describe('App shell', () => {
       ),
     );
     render(<App />);
-    await user.click(
-      screen.getByRole('button', { name: 'Lighthouse' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Lighthouse' }));
     expect(
       await screen.findByText(/No bundled example found/),
     ).toBeInTheDocument();
