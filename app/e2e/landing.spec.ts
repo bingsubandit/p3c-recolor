@@ -29,7 +29,7 @@ test('a clean browser shows what is loaded without listing filaments, and offers
 
 test('the example is the lighthouse, with its eight colours', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Try the lighthouse' }).click();
+  await page.getByRole('button', { name: 'Lighthouse' }).click();
   await expect(page.locator('.palette .row')).toHaveCount(8);
 });
 

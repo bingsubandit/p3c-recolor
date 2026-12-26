@@ -58,6 +58,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.9  | Owner feedback Dec 25                                     | done  |
 | U.10 | No freezing, build plate                                  | done  |
 | U.11 | Several models in one print                               | open  |
+| U.13 | Several built-in example models with picture tiles        | done  |
 | U.15 | Calibration as steps (Back, Next), no legend download     | done  |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
