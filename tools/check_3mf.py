@@ -217,7 +217,14 @@ def layer_profiles(z, names, order, ms, base):
     return {
         oid: (
             heights.get(oid, base),
-            tuple(sorted(ranges.get(k, []))),
+            # a range of the object's own height changes nothing (sliced: Bambu Studio accepts it)
+            tuple(
+                sorted(
+                    r
+                    for r in ranges.get(k, [])
+                    if abs(r[2] - heights.get(oid, base)) > EPS
+                )
+            ),
             variable.get(k, ""),
         )
         for k, oid in enumerate(order, 1)
