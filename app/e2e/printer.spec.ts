@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import {
   importOwnerCalibration,
   openSetup,
+  setupReaches,
   setupState,
   pickMenu,
 
@@ -126,6 +127,7 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   // back to the calibrated filaments: green again
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
+  await setupReaches(page, 'calibrated');
   await expect(setupState(page)).toHaveText('Calibrated');
 });
 
