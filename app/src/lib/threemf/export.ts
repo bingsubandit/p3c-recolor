@@ -186,7 +186,11 @@ function choicesFor(assignments: readonly ColorAssignment[]): TopChoices {
     for (const band of ['top', 'mid'] as const) {
       const c = CHOOSER[band](a.recipe);
       if (!c) continue;
-      out[band][recipeKey(a.recipe)] = { recipe: c.recipe, de: c.de, deR: c.deR };
+      out[band][recipeKey(a.recipe)] = {
+        recipe: c.recipe,
+        de: c.de,
+        deR: c.deR,
+      };
       out.hex[recipeKey(c.recipe)] = previewHex(c.recipe);
     }
   return out;
@@ -212,9 +216,8 @@ async function sourceOf(
     orient: model.orient,
     usedExtruders: model.usedExtruders,
     seeThrough,
-    standIns: Array.from(
-      { length: model.sourcePalette.length + 1 },
-      (_, s) => standIn(s),
+    standIns: Array.from({ length: model.sourcePalette.length + 1 }, (_, s) =>
+      standIn(s),
     ),
     standIn: standIn(),
   };
@@ -252,7 +255,8 @@ export async function exportJob(
     );
   const set = ctx?.set ?? getActiveFilamentSet();
   const source = await sourceOf(model, set, ctx?.seeThroughExtruders);
-  const topRecipe = source.content.kind !== 'textured' && ctx?.topRecipe === true;
+  const topRecipe =
+    source.content.kind !== 'textured' && ctx?.topRecipe === true;
   return {
     source,
     assignments,
@@ -270,7 +274,9 @@ export async function exportJob(
     filaments: set?.filaments,
     overrides: ctx?.projectOverrides,
     topRecipe,
-    choices: topRecipe ? choicesFor(assignments) : { top: {}, mid: {}, hex: {} },
+    choices: topRecipe
+      ? choicesFor(assignments)
+      : { top: {}, mid: {}, hex: {} },
     topCapCounts: ctx?.topCapCounts,
   };
 }

@@ -69,19 +69,17 @@ const assignments = () =>
     previewHex: '#808080',
   }));
 const inWorker = (ctx?: ExportContext, signal?: AbortSignal) =>
-  exportWith(
-    (job) => exportInWorker(job, signal),
-    model,
-    assignments(),
-    ctx,
-  );
+  exportWith((job) => exportInWorker(job, signal), model, assignments(), ctx);
 
 describe('export in a worker', () => {
   it('builds the bytes and the report of exportP3C', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     vi.useFakeTimers({ toFake: ['Date'] });
     const reports: unknown[] = [];
-    const ctx = { topRecipe: true, onTopReport: (r: unknown) => reports.push(r) };
+    const ctx = {
+      topRecipe: true,
+      onTopReport: (r: unknown) => reports.push(r),
+    };
     const here = await exportP3C(model, assignments(), ctx);
     const there = await inWorker(ctx);
     expect(workers).toHaveLength(1);

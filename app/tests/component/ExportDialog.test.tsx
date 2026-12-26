@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within,
+import {
+  render,
+  screen,
+  waitFor,
+  within,
   cleanup,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
