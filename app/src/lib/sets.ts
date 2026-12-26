@@ -739,6 +739,9 @@ function importSetupInner(
 // ---- activation -----------------------------------------------------------------------------------
 
 let queue: Promise<void> = Promise.resolve();
+/** Resolves when the activations asked for so far have run, so the active setup's table is in effect. */
+export const setupSettled = (): Promise<unknown> =>
+  queue.catch(() => undefined);
 /** Activations run one after another and always apply the latest state (rapid edits cannot interleave). */
 function applyActive(): Promise<void> {
   applying++;
@@ -1251,7 +1254,7 @@ const estimates = createEstimateScheduler({
   setId: () => activeSet().id,
   digest: () => configDigest(),
   finished: () => estimateFinished(activeSet(), activePrinter()),
-  settled: () => queue.catch(() => undefined),
+  settled: setupSettled,
   open: (setId) => {
     const ticket = captureTicket();
     const dirty = dirtySlots.get(setId);

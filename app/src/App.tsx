@@ -674,6 +674,19 @@ export default function App({
     [seeFn, history, fileSync],
   );
 
+  // A palette is solved on the table in effect, so a model is installed only once the stored setup's table is:
+  // the old spools' table is fetched, and mixes solved before it arrives can be drawn by it too, so nothing
+  // would mark them stale.
+  const [startup] = useState(() => {
+    let done = () => {};
+    const restored = new Promise<void>((resolve) => (done = resolve));
+    return { restored, done };
+  });
+  const setupInEffect = useCallback(async () => {
+    await startup.restored;
+    await Sets.setupSettled();
+  }, [startup]);
+
   const openBytes = useCallback(
     async (bytes: ArrayBuffer, n: string, seq = ++loadSeq.current) => {
       setBusy(true);
@@ -682,6 +695,7 @@ export default function App({
         const loaded = await load(bytes);
         if (seq !== loadSeq.current) return false;
         await loadPrepared(loaded);
+        await setupInEffect();
         if (seq !== loadSeq.current) return false;
         setLoaded(
           {
@@ -702,7 +716,7 @@ export default function App({
         if (seq === loadSeq.current) setBusy(false);
       }
     },
-    [setLoaded, fail],
+    [setLoaded, fail, setupInEffect],
   );
 
   /** Run palette reduction + painting for a textured source and (re)optimize colors. */
@@ -715,6 +729,7 @@ export default function App({
       setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
+        await setupInEffect();
         // another model starts from the default, a restored one from what it was saved with
         const saved = restoreRef.current;
         const mode =
@@ -766,7 +781,7 @@ export default function App({
         }
       }
     },
-    [setLoaded, history, seeFn, fail, convert],
+    [setLoaded, history, seeFn, fail, convert, setupInEffect],
   );
 
   const openFiles = useCallback(
@@ -890,7 +905,11 @@ export default function App({
       if (repaired === 'gone')
         setInfo('Clear interrupted, copy lost. Load your setup file.');
       await hydrateFromStoredUserState();
-      await Sets.restoreSetup();
+      try {
+        await Sets.restoreSetup();
+      } finally {
+        startup.done();
+      }
       // the stored setup is the first state of the timeline, not a step
       history.replace({ ...history.state, setup: Sets.getSetupState() });
       startUserStateMirror();
