@@ -387,19 +387,16 @@ describe('damaged and refused storage', () => {
 
   it('reports a full storage and keeps the old keys for the session', async () => {
     await install('one-set');
-    quota.abortWrites = true;
-    const m = await migrateStored();
-    expect(m.saved).toBe(false);
-    expect(mem.has(KEYS.calibrations)).toBe(false);
-    expect(lookupFit(m.store, cyan, P).state).toBe('calibrated');
-    quota.abortWrites = false;
     const s = globalThis.localStorage;
     const set = s.setItem.bind(s);
     s.setItem = () => {
       throw new Error('full');
     };
     try {
-      expect((await migrateStored()).saved).toBe(false);
+      const m = await migrateStored();
+      expect(m.saved).toBe(false);
+      expect(mem.has(KEYS.calibrations)).toBe(false);
+      expect(lookupFit(m.store, cyan, P).state).toBe('calibrated');
     } finally {
       s.setItem = set;
     }

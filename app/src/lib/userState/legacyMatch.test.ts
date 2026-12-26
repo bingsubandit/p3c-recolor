@@ -78,6 +78,7 @@ describe('a library written before filament keys had no hex', () => {
     set.filaments[1] = { ...set.filaments[1], id: 'stamped-b' };
     mem.set(KEYS.library, JSON.stringify(legacyLibrary(set)));
     await Sets.saveSet(set);
+    await Sets.migrateLegacyCalibrations();
     expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
     const expected = modelFromSet(
       {

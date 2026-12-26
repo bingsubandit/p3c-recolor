@@ -815,10 +815,10 @@
             [0.401, 0.5, 0.6000000000000001]
           ]
         },
-        "current": "5f7ee54466dc726e9345de0a0707eaa7e3e80f0cc9aaac7d8ecc6365d7069a19",
+        "current": "2e59414fc98854d367d6e0bef0ec9077a02ba62f9039aeb9776918c4e1409e10",
         "currentV2": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-        "stored": true,
-        "table": "4f1968b8ee49d8ae96f881675888a88709eab54f4019f93c9437fb136444308e"
+        "stored": false,
+        "table": "a7b6111a49ee155eba2e563530dc6bf23296e441c455e1f2277cd0b28b280d83"
       },
       "cmykw-generic": {
         "calibrated": [true, true, true, false, true],

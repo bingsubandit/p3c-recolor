@@ -18,6 +18,8 @@ export interface KeptTable {
   id: string;
   /** filament keys in the table's head order */
   order: string[];
+  /** hash of the order and the optics it was baked from */
+  of?: string;
 }
 export interface CalibrationStore {
   version: 1;
@@ -26,6 +28,10 @@ export interface CalibrationStore {
   /** filament key -> earlier keys of the same spool (a rename kept as "same spool") */
   aliases: Record<string, string[]>;
   tables: KeptTable[];
+  /** stored key of earlier versions -> hash of the text already taken in ('!' first: its table is still to store) */
+  taken?: Record<string, string>;
+  /** what could not be read, verbatim: it blocks nothing */
+  aside?: unknown[];
 }
 export const emptyStore = (): CalibrationStore => ({
   version: 1,
@@ -47,6 +53,8 @@ export interface Fit {
   retired: boolean;
   /** `Retired.held` of a retired fit */
   held?: boolean;
+  /** known from a baked table only: it counts only where the filament has no other fit in use */
+  tableOnly?: boolean;
   /** fits of one source record stay together */
   group?: string;
   /** its terms were kept on the fit itself, so they are its own for certain */
@@ -73,8 +81,8 @@ const time = (iso: string): number => {
 };
 
 /**
- * Add fits to a store. A fit the store has already is left as it is (retired or not). Among copies of one fit the
- * oldest is the calibration (a copy is not a newer one), an active copy before a retired one, one with its own terms
+ * Add fits to a store. A fit the store has already is left as it is (retired or not). Among copies of one fit an
+ * active one comes before a retired one, then the oldest (a copy is not a newer calibration), one with its own terms
  * first, else the caller's order; it is retired only if every copy is.
  */
 export function addFits(
@@ -94,20 +102,40 @@ export function addFits(
     if (c) c.push(f);
     else copies.set(s, [f]);
   }
-  const groups = new Map<string, Fit[]>();
-  for (const c of copies.values()) {
+  const chosen = [...copies.values()].map((c) => {
     const [first] = [...c].sort(
       (a, b) =>
-        time(a.meta.fittedAt) - time(b.meta.fittedAt) ||
         Number(a.retired) - Number(b.retired) ||
+        time(a.meta.fittedAt) - time(b.meta.fittedAt) ||
         Number(!!b.own) - Number(!!a.own),
     );
-    const fit = {
+    return {
       ...first,
       retired: c.every((x) => x.retired),
       held: c.some((x) => x.held),
+      tableOnly: c.every((x) => x.tableOnly),
     };
-    const g = stable([fit.group ?? null, fit.meta]);
+  });
+  const slot = (family: string, key: string) => `${family}|${key}`;
+  const inUse = new Set([
+    ...store.records.flatMap((r) =>
+      r.filaments
+        .filter((f) => !isRetired(store, r.id, f.key))
+        .map((f) => slot(r.family, f.key)),
+    ),
+    ...chosen
+      .filter((f) => !f.retired && !f.tableOnly)
+      .map((f) => slot(f.meta.family, f.optics.key)),
+  ]);
+  const groups = new Map<string, Fit[]>();
+  for (const fit of chosen) {
+    if (fit.tableOnly && inUse.has(slot(fit.meta.family, fit.optics.key)))
+      fit.retired = true;
+    // a record holds a filament once: it is retired by record and key
+    let n = 0;
+    let g: string;
+    do g = stable([fit.group ?? null, fit.meta, n++]);
+    while (groups.get(g)?.some((x) => x.optics.key === fit.optics.key));
     groups.set(g, [...(groups.get(g) ?? []), fit]);
   }
   const records = [...store.records];
@@ -115,9 +143,7 @@ export function addFits(
   for (const g of groups.values()) {
     const { meta } = g[0];
     const filaments = g.map((f) => f.optics);
-    const id = hash53(
-      stable([meta, [...filaments].map((f) => stable(f)).sort()]),
-    );
+    const id = recordId(meta, filaments);
     records.push({ id, ...meta, filaments });
     for (const f of g)
       if (f.retired)
@@ -131,9 +157,44 @@ export function addFits(
   return { ...store, records, retired };
 }
 
+const recordId = (
+  meta: FitMeta,
+  filaments: readonly FilamentOptics[],
+): string =>
+  hash53(stable([meta, filaments.map((f) => stable(f)).sort()]));
+
 /**
- * A calibration the user has just made or loaded: it is used even where an earlier copy of the same fit was forgotten.
- * New records go first, so that of two with one fit time the one added last counts.
+ * The one way a calibration comes into use by the user's action (just made, loaded from a file, chosen from the
+ * earlier ones): it counts for the filament `key` again, and newer ones on its printer are retired.
+ */
+export function use(
+  store: CalibrationStore,
+  record: string,
+  key: string,
+): CalibrationStore {
+  const r = store.records.find((x) => x.id === record);
+  if (!r) return store;
+  const keys = keysOf(store, key);
+  const at = new Date().toISOString();
+  const retired = store.retired.filter(
+    (x) => !(x.record === record && keys.includes(x.key)),
+  );
+  for (const o of store.records)
+    if (
+      o.id !== record &&
+      o.family === r.family &&
+      o.printerModel === r.printerModel &&
+      time(o.fittedAt) >= time(r.fittedAt)
+    )
+      for (const f of o.filaments)
+        if (keys.includes(f.key) && !isRetired(store, o.id, f.key))
+          retired.push({ record: o.id, key: f.key, at });
+  return { ...store, retired };
+}
+
+/**
+ * A calibration the user has just made or loaded, put in use. New records go first, so that of two with one fit time
+ * the one added last counts.
  */
 export function recordNew(
   store: CalibrationStore,
@@ -142,13 +203,14 @@ export function recordNew(
 ): CalibrationStore {
   const unique = [...new Map(filaments.map((f) => [f.key, f])).values()];
   if (!unique.length) return store;
-  const id = hash53(stable([meta, unique.map((f) => stable(f)).sort()]));
-  return store.records.some((r) => r.id === id)
-    ? { ...store, retired: store.retired.filter((r) => r.record !== id) }
+  const id = recordId(meta, unique);
+  const next = store.records.some((r) => r.id === id)
+    ? store
     : {
         ...store,
         records: [{ id, ...meta, filaments: unique }, ...store.records],
       };
+  return unique.reduce((s, f) => use(s, id, f.key), next);
 }
 
 /** Everything of both stores, `a`'s records and order first. */
@@ -159,8 +221,16 @@ export function mergeStores(
   const have = new Set(a.records.map((r) => r.id));
   const retired = new Set(a.retired.map((r) => `${r.record}|${r.key}`));
   const tables = new Set(a.tables.map((t) => t.id));
+  const aside = [
+    ...new Map(
+      [...(a.aside ?? []), ...(b.aside ?? [])].map((x) => [stable(x), x]),
+    ).values(),
+  ];
+  const taken = { ...a.taken, ...b.taken };
   return {
     version: 1,
+    ...(Object.keys(taken).length ? { taken } : {}),
+    ...(aside.length ? { aside } : {}),
     records: [...a.records, ...b.records.filter((r) => !have.has(r.id))],
     retired: [
       ...a.retired,
@@ -232,6 +302,28 @@ export function forget(
     entries,
   };
 }
+/** Take one filament of one record out of matching. */
+export function retire(
+  store: CalibrationStore,
+  record: string,
+  key: string,
+): CalibrationStore {
+  const r = store.records.find((x) => x.id === record);
+  const keys = keysOf(store, key);
+  const at = new Date().toISOString();
+  return {
+    ...store,
+    retired: [
+      ...store.retired,
+      ...(r?.filaments ?? [])
+        .filter(
+          (f) => keys.includes(f.key) && !isRetired(store, record, f.key),
+        )
+        .map((f) => ({ record, key: f.key, at })),
+    ],
+  };
+}
+
 /** Take retired entries back: what `forget` returned, or those of one record to use it again. */
 export function unretire(
   store: CalibrationStore,

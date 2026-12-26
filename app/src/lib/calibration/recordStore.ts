@@ -18,10 +18,14 @@ import {
   addFits,
   emptyStore,
   mergeStores,
+  stable,
   type CalibrationStore,
-  type KeptTable,
 } from './records';
-import { migrateToRecords, tableId } from './recordsMigrate';
+import {
+  migrateToRecords,
+  tableId,
+  type RecordsMigration,
+} from './recordsMigrate';
 
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -31,10 +35,28 @@ const listOf = <T>(x: unknown, ok: (i: Record<string, unknown>) => boolean) =>
 export interface StoreRead {
   store: CalibrationStore;
   /**
-   * False when something is stored that this version cannot read whole (damaged, or a newer version's): the store
-   * holds what could be read, and nothing is written over the stored text.
+   * False when the stored text is none this version can read (damaged, or a newer version's): nothing is written over
+   * it. A single record that cannot be read is kept aside, verbatim, and blocks nothing.
    */
   whole: boolean;
+}
+
+/** The items the reader of the setup file accepts, and the others. */
+function sorted<T>(
+  items: unknown,
+  name: 'calibrations' | 'retired',
+): { ok: T[]; bad: unknown[] } {
+  const out = { ok: [] as T[], bad: [] as unknown[] };
+  for (const item of Array.isArray(items) ? items : []) {
+    const { state, problems } = parseUserState({
+      ...emptyUserState(''),
+      [name]: [item],
+    });
+    if (state?.[name]?.length && !problems.length)
+      out.ok.push(state[name][0] as T);
+    else out.bad.push(item);
+  }
+  return out;
 }
 
 /** Read a stored text; never throws. */
@@ -48,29 +70,34 @@ export function parseStore(text: string | null): StoreRead {
   }
   if (!isObj(j) || j.version !== 1 || !Array.isArray(j.records))
     return { store: emptyStore(), whole: false };
-  const { state, problems } = parseUserState({
-    ...emptyUserState(''),
-    calibrations: j.records,
-  });
-  const retired = listOf<CalibrationStore['retired'][number]>(
+  const records = sorted<CalibrationStore['records'][number]>(
+    j.records,
+    'calibrations',
+  );
+  const retired = sorted<CalibrationStore['retired'][number]>(
     j.retired,
-    (r) => typeof r.record === 'string' && typeof r.key === 'string',
+    'retired',
   );
   const tables = listOf<CalibrationStore['tables'][number]>(
     j.tables,
     (t) => typeof t.id === 'string' && Array.isArray(t.order),
   );
+  const aside = [
+    ...(Array.isArray(j.aside) ? (j.aside as unknown[]) : []),
+    ...records.bad,
+    ...retired.bad,
+  ];
   return {
     store: {
       version: 1,
-      records: state?.calibrations ?? [],
-      retired,
+      records: records.ok,
+      retired: retired.ok,
       aliases: isObj(j.aliases) ? (j.aliases as Record<string, string[]>) : {},
       tables,
+      ...(isObj(j.taken) ? { taken: j.taken as Record<string, string> } : {}),
+      ...(aside.length ? { aside } : {}),
     },
-    whole:
-      !problems.length &&
-      retired.length === (Array.isArray(j.retired) ? j.retired.length : 0),
+    whole: true,
   };
 }
 
@@ -156,18 +183,21 @@ export async function keepTable(
     model: { mut: number[][]; albedo: number[][] };
     table: unknown;
   };
-  const id = tableId(
-    order,
-    j.model.mut.map((mut, i) => ({ mut, alb: j.model.albedo[i] })),
-    j.table,
-  );
+  const optics = j.model.mut.map((mut, i) => ({
+    mut,
+    alb: j.model.albedo[i],
+  }));
+  const id = tableId(order, optics, j.table);
   const unsaved = storeUnsaved();
   if (unsaved) sessionTables.set(id, text);
   else if (!(await writeTable(id, text))) return false;
   // the latest goes last: of two tables of the same optics it is the one used
   changeCalibrations((s) => ({
     ...s,
-    tables: [...s.tables.filter((t) => t.id !== id), { id, order: [...order] }],
+    tables: [
+      ...s.tables.filter((t) => t.id !== id),
+      { id, order: [...order], of: tableId(order, optics, null) },
+    ],
   }));
   return !unsaved;
 }
@@ -183,21 +213,46 @@ async function storedTexts(): Promise<LegacyTexts> {
   return texts;
 }
 
+/**
+ * `into` with what a migration found. A table of a text that was taken in before is only added where the store has
+ * none of its filaments and optics: the app writes such texts itself, with the same fits.
+ */
+function merged(
+  into: CalibrationStore,
+  m: RecordsMigration,
+  failed: ReadonlySet<string> = new Set(),
+): CalibrationStore {
+  const next = addFits(into, m.fits);
+  const ids = new Set(next.tables.map((t) => t.id));
+  const made = new Set(next.tables.map((t) => t.of));
+  const tables = m.tables.filter(
+    (t) =>
+      !ids.has(t.id) &&
+      !failed.has(t.id) &&
+      !(into.taken?.[m.from[t.id]] && made.has(t.of)),
+  );
+  const taken = { ...into.taken, ...m.hashes };
+  for (const id of failed) taken[m.from[id]] = `!${m.hashes[m.from[id]]}`;
+  const aside = [
+    ...new Map(
+      [...(into.aside ?? []), ...m.aside].map((x) => [stable(x), x]),
+    ).values(),
+  ];
+  return {
+    ...next,
+    tables: [...next.tables, ...tables],
+    ...(Object.keys(taken).length ? { taken } : {}),
+    ...(aside.length ? { aside } : {}),
+  };
+}
+
 /** The store as the legacy keys add to it, without writing anything (for reports and exports). */
 export function withLegacy(texts: LegacyTexts): {
   store: CalibrationStore;
   tableTexts: Record<string, string>;
 } {
-  const m = migrateToRecords(texts);
-  const next = addFits(calibrations(), m.fits);
-  const known = new Set(next.tables.map((t) => t.id));
-  return {
-    store: {
-      ...next,
-      tables: [...next.tables, ...m.tables.filter((t) => !known.has(t.id))],
-    },
-    tableTexts: m.tableTexts,
-  };
+  const m = migrateToRecords(texts, calibrations().taken);
+  return { store: merged(calibrations(), m), tableTexts: m.tableTexts };
 }
 
 export interface Migrated {
@@ -209,36 +264,35 @@ export interface Migrated {
 
 /**
  * Bring what the legacy keys hold into the store, on top of what it holds already (so it may run at every start,
- * and picks up what an old tab wrote since). The tables are written before the records that need them.
+ * and picks up what an old tab wrote since). The tables are written before the records that list them; a table the
+ * browser does not take is left out and tried again at the next start.
  */
 export async function migrateStored(): Promise<Migrated> {
-  const m = migrateToRecords(await storedTexts());
-  const merged = () => {
+  const texts = await storedTexts();
+  const m = migrateToRecords(texts, calibrations().taken);
+  const current = () => {
     const { store, whole } = readStore();
-    const next = addFits(
-      session ? mergeStores(store, session) : store,
-      m.fits,
-    );
-    const known = new Set(next.tables.map((t) => t.id));
-    const added = m.tables.filter((t: KeptTable) => !known.has(t.id));
     return {
-      store: { ...next, tables: [...next.tables, ...added] },
+      base: session ? mergeStores(store, session) : store,
       stored: store,
       whole,
     };
   };
   const unsaved = (): Migrated => {
     for (const { id } of m.tables) sessionTables.set(id, m.tableTexts[id]);
-    session = merged().store;
+    session = merged(current().base, m);
     return { store: session, saved: false };
   };
+  const failed = new Set<string>();
+  if (!readStore().whole) return unsaved();
   for (const { id } of m.tables)
-    if (!(await writeTable(id, m.tableTexts[id]))) return unsaved();
+    if (!(await writeTable(id, m.tableTexts[id]))) failed.add(id);
   for (const [id, text] of sessionTables)
     if (!(await writeTable(id, text))) return unsaved();
   // no wait from here to the write, so what another tab stored meanwhile is built upon
-  const { store, stored, whole } = merged();
+  const { base, stored, whole } = current();
   if (!whole) return unsaved();
+  const store = merged(base, m, failed);
   if (JSON.stringify(store) !== JSON.stringify(stored)) {
     const text = JSON.stringify(store);
     try {

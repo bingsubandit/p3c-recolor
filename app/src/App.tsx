@@ -3450,7 +3450,7 @@ export default function App({
           <Message
             kind="warn"
             testId="fits-held"
-            detail="From an earlier version: filament set unknown."
+            detail="From an earlier version: not sure what it was measured for."
             actions={
               <>
                 <LinkButton

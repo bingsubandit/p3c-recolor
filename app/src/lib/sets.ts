@@ -15,7 +15,7 @@ import {
   forget,
   lookupFit,
   recordNew,
-  unretire,
+  use,
   type CalibrationStore,
   type FitMeta,
 } from './calibration/records';
@@ -807,7 +807,10 @@ async function doApply(): Promise<void> {
   ensureEstimate();
 }
 
-/** Whether a stored table holds the fits the set uses now (of its calibrated filaments). */
+/**
+ * Whether a stored table holds the fits the set uses now (of its calibrated filaments). A filament in several slots has
+ * one calibration, so one of its slots matching is enough (a calibration fits each slot on its own).
+ */
 function holds(c: Cal.Calibration, set: FilamentSet): boolean {
   const { family } = setFamily(set);
   const [filled, opts, flags] = composeInputs(set, family);
@@ -818,14 +821,13 @@ function holds(c: Cal.Calibration, set: FilamentSet): boolean {
     a.every((v, i) => v === b?.[i]);
   // converted fits are only right under the terms they were converted to
   const t = mixedOf(set) && opts.shared;
-  return (
-    (!t || (c.model.rback === t.rback && c.model.ri === t.ri)) &&
-    filled.filaments.every(
-      (f, i) =>
-        !flags[i] ||
-        (same(f.optics!.mut, m.filaments[i]?.mut) &&
-          same(f.optics!.alb, m.filaments[i]?.alb)),
-    )
+  if (t && (c.model.rback !== t.rback || c.model.ri !== t.ri)) return false;
+  const keys = setKeys(set);
+  const fits = (i: number) =>
+    same(filled.filaments[i].optics!.mut, m.filaments[i]?.mut) &&
+    same(filled.filaments[i].optics!.alb, m.filaments[i]?.alb);
+  return keys.every(
+    (k, i) => !flags[i] || keys.some((x, j) => x === k && fits(j)),
   );
 }
 
@@ -2460,8 +2462,6 @@ export interface ImportReport {
   matched: number;
   /** the file's table was applied as it is (the filaments are the set's, in its order) */
   tableApplied: boolean;
-  /** a filament of the file has a newer calibration here, which stays in use */
-  newerKept: boolean;
   /** a partial file that does not say which of its filaments were fitted: no fits were recorded from it */
   unknownFits: boolean;
 }
@@ -2495,7 +2495,9 @@ async function importCalibrationInner(
     source: 'import' as const,
   };
   const free = slots.map((p) => p.slot);
-  if (free.length && !c.meta.uncalibrated) {
+  // a table of converted fits (meta.sharedTerms) holds albedos that no card was read for: none is a measurement
+  const measured = !c.meta.uncalibrated && c.meta.sharedTerms === undefined;
+  if (free.length && measured) {
     if (c.modelV2) {
       const v = c.modelV2;
       const at = (slot: number) =>
@@ -2538,17 +2540,11 @@ async function importCalibrationInner(
       await recordFit(model, free, c.roofWeight, ticket, origin);
     }
   }
-  const recorded = c.meta.uncalibrated ? 0 : free.length;
-  const newerKept =
-    recorded > 0 &&
-    matchSetFits(set, c.modelV2 ? 'v2' : 'v1').some(
-      (f, i) => free.includes(i) && f && f.entry.fittedAt > origin.fittedAt,
-    );
+  const recorded = measured ? free.length : 0;
   const report: ImportReport = {
     recorded,
     matched: m.pairs.length,
-    tableApplied: m.full && !newerKept,
-    newerKept,
+    tableApplied: m.full,
     unknownFits: !!c.meta.partial && !c.meta.calibratedKeys,
   };
   // the user asked for this: it needs no word that colours changed
@@ -2593,7 +2589,9 @@ export async function attachQuarantinedFits(): Promise<{
     has[i] ? [] : of(fitKey(f)),
   );
   if (!attached.length) return { attached: 0, kept };
-  changeCalibrations((s) => unretire(s, attached));
+  changeCalibrations((s) =>
+    attached.reduce((x, r) => use(x, r.record, r.key), s),
+  );
   toldUpTo = newestFit(set);
   if (!isOldSet(set)) {
     seedTables.delete(set.id);

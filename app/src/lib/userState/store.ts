@@ -9,7 +9,9 @@ import {
   lsReadJSON,
   lsWriteJSON,
 } from '../state/storage';
-import { readingsForSave } from '../calibration/readings';
+import { readingsForSave, readingsOfText } from '../calibration/readings';
+import { toFileCalibrations } from '../calibration/recordFile';
+import { readTable, withLegacy } from '../calibration/recordStore';
 import { migrateLegacy, type LegacyTexts, type Migration } from './migrate';
 import { parseUserState, type ParsedUserState, type UserState } from './schema';
 
@@ -73,11 +75,36 @@ export async function readLegacyTexts(): Promise<LegacyTexts> {
   return texts;
 }
 
-/** Build the user state from everything legacy that is stored now (reads only). */
+/**
+ * Build the user state from everything stored now (reads only): the calibrations from the one store, with what the
+ * legacy keys would add to it, everything else from the legacy keys.
+ */
 export async function buildUserStateFromLegacy(
   now: Date = new Date(),
 ): Promise<Migration> {
-  return migrateLegacy(await readLegacyTexts(), now.toISOString());
+  const texts = await readLegacyTexts();
+  const m = migrateLegacy(texts, now.toISOString());
+  const { store, tableTexts } = withLegacy(texts);
+  for (const { id } of store.tables)
+    tableTexts[id] ??= (await readTable(id)) ?? '';
+  const {
+    retired: _r,
+    aliases: _a,
+    supersededReadings: _s,
+    tables: _t,
+    ...state
+  } = m.state;
+  return {
+    ...m,
+    state: {
+      ...state,
+      ...toFileCalibrations(
+        store,
+        tableTexts,
+        readingsOfText(texts[KEYS.readings]),
+      ),
+    },
+  };
 }
 
 /** The stored user state, or null when none is stored or it is not readable. */

@@ -24,6 +24,9 @@ import {
 } from '../state/storage';
 import { withDataLock } from './lock';
 import { migrateLegacy } from './migrate';
+import { addFits } from '../calibration/records';
+import { migrateToRecords } from '../calibration/recordsMigrate';
+import { parseStore } from '../calibration/recordStore';
 
 const META = 'p3c-recolor.cleared-setup.v1';
 const SLOTS = ['a', 'b', 'c'] as const;
@@ -207,6 +210,9 @@ export function inventory(s: Snapshot): Inventory {
     history?: { entries?: object };
     quarantine?: { entries?: object };
   }>(KEYS.library);
+  const was = parseStore(texts[KEYS.calibrations] ?? null).store;
+  const added = migrateToRecords(texts, was.taken);
+  const store = addFits(was, added.fits);
   const setup = json<{
     printers?: { id?: string; modelId?: string; template?: unknown }[];
     printerId?: string;
@@ -216,16 +222,20 @@ export function inventory(s: Snapshot): Inventory {
   return {
     sets: sets.length,
     calibrations: new Set(
-      state.calibrations.flatMap((c) => c.filaments.map((f) => f.key)),
+      store.records.flatMap((r) => r.filaments.map((f) => f.key)),
     ).size,
     corrections: state.corrections?.length ?? 0,
     readings: json<{ blocks?: unknown[] }>(KEYS.readings)?.blocks?.length ?? 0,
     addedPrinters: setup?.printers?.filter((p) => p.template).length ?? 0,
     cards: state.printedCards?.length ?? 0,
     swatches: state.printedSwatches?.length ?? 0,
-    kept: [lib?.history, lib?.quarantine].some(
-      (x) => Object.keys(x?.entries ?? {}).length > 0,
-    ),
+    kept:
+      store.retired.length + (was.aside?.length ?? 0) + added.aside.length > 0 ||
+      // never migrated: what the earlier versions set aside
+      (!texts[KEYS.calibrations] &&
+        [lib?.history, lib?.quarantine].some(
+          (x) => Object.keys(x?.entries ?? {}).length > 0,
+        )),
     ...(chosen?.modelId && chosen.modelId !== 'bambu-p3c'
       ? { printerModel: chosen.modelId }
       : {}),

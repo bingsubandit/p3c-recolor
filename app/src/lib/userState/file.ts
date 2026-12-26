@@ -3,22 +3,19 @@
 // Import never changes what is here without asking: an item that exists with other content is a conflict, listed
 // before anything is written, and kept unless the user chooses the file's version.
 import { BUILD_ID } from '../buildId';
-import * as Cal from '../calibration/store';
 import {
-  fitsForWrite,
-  loadLibrary,
-  lookupOptics,
-  putOptics,
-  saveLibrary,
-  replaceSharedV1,
-  setSharedV2,
-  sharedV1,
-  sharedV2,
-  type Library,
-  type LibraryEntry,
-  type SharedTerms,
-  type SharedTermsV2,
-} from '../calibration/library';
+  fileReplaces,
+  mergeFileCalibrations,
+  replacedId,
+} from '../calibration/recordFile';
+import { fitSignature } from '../calibration/records';
+import {
+  calibrations,
+  changeCalibrations,
+  keepTable,
+  migrateStored,
+  withLegacy,
+} from '../calibration/recordStore';
 import {
   MAX_RECORDS,
   printedCards,
@@ -42,7 +39,7 @@ import {
   type SetFilament,
 } from '../filaments';
 import { P3C_ID } from '../printers';
-import { SET_CAL_PREFIX, allSets, restoreSetup, setIdentity } from '../sets';
+import { allSets, restoreSetup } from '../sets';
 import { KEYS, lsReadJSON, lsWriteJSON } from '../state/storage';
 import {
   BUILTIN_IDENTITIES,
@@ -59,7 +56,7 @@ import {
   type UserState,
 } from './schema';
 import { ESTIMATE_SKIPPED } from './migrate';
-import { buildUserStateFromLegacy } from './store';
+import { buildUserStateFromLegacy, readLegacyTexts } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
 
@@ -98,9 +95,12 @@ export function readUserStateFile(text: string): UserState {
 // ---- plan ---------------------------------------------------------------------------------------------------
 
 export interface ImportConflict {
-  kind: 'printer' | 'loadout' | 'correction';
+  kind: 'printer' | 'loadout' | 'correction' | 'calibration';
   id: string;
   name: string;
+  /** of a calibration: the fit time here and the file's (absent: forgotten there) */
+  mine?: string;
+  file?: string;
 }
 export interface ImportPlan {
   state: UserState;
@@ -238,13 +238,27 @@ export async function planImport(file: UserState): Promise<ImportPlan> {
       plan.present++;
     else plan.conflicts.push({ kind: 'loadout', id: l.id, name: l.name });
   }
-  const curCal = have(cur.calibrations, (c) => c.id);
+  const signatures = (r: CalibrationRecord) =>
+    r.filaments.map((f) => fitSignature(r.family, f));
+  const curCal = new Set(cur.calibrations.flatMap(signatures));
   let unplaced = 0;
   for (const r of incoming.calibrations) {
-    if (curCal.has(r.id)) plan.present++;
-    else if (r.filaments.some((f) => f.key.startsWith('?slot|'))) unplaced++;
+    if (r.filaments.some((f) => f.key.startsWith('?slot|'))) unplaced++;
+    else if (signatures(r).every((s) => curCal.has(s))) plan.present++;
     else plan.added.calibrations++;
   }
+  const names = new Map(
+    [...incoming.filaments, ...cur.filaments].map((f) => [f.key, f.colour]),
+  );
+  const { store } = withLegacy(await readLegacyTexts());
+  for (const r of fileReplaces(store, incoming))
+    plan.conflicts.push({
+      kind: 'calibration',
+      id: replacedId(r),
+      name: names.get(r.key) ?? r.key.split('|')[2],
+      mine: r.mine,
+      ...(r.file ? { file: r.file } : {}),
+    });
   if (unplaced)
     plan.notes.push(
       `${unplaced} calibration${unplaced === 1 ? ' does' : 's do'} not say which filaments ${unplaced === 1 ? 'it was' : 'they were'} made for and cannot be restored.`,
@@ -293,11 +307,6 @@ export function describeAdded(a: ImportPlan['added']): string {
 
 // ---- apply --------------------------------------------------------------------------------------------------
 
-const time = (iso: string | undefined): number => {
-  const t = Date.parse(iso ?? '');
-  return Number.isFinite(t) ? t : -Infinity;
-};
-
 /** The library's view of a filament of the file: its name as the legacy set knew it (the shipped five keep theirs). */
 function setFilamentOf(
   key: string,
@@ -320,187 +329,6 @@ function setFilamentOf(
       : {}),
     ...(f.transparency ? { transparency: f.transparency } : {}),
   };
-}
-
-const num = (x: unknown): x is number =>
-  typeof x === 'number' && Number.isFinite(x);
-
-function sharedV1Of(r: CalibrationRecord): SharedTerms | undefined {
-  const s = r.shared as Partial<SharedTerms> | undefined;
-  if (!s || !num(s.rback) || !num(s.ri) || !num(s.layer) || !num(s.depth))
-    return undefined;
-  const roofWeight = s.roofWeight ?? r.roofWeight;
-  return {
-    rback: s.rback,
-    ri: s.ri,
-    layer: s.layer,
-    depth: s.depth,
-    fittedAt: typeof s.fittedAt === 'string' ? s.fittedAt : r.fittedAt,
-    ...(roofWeight ? { roofWeight } : {}),
-  };
-}
-function sharedV2Of(r: CalibrationRecord): SharedTermsV2 | undefined {
-  const s = r.shared as Partial<SharedTermsV2> | undefined;
-  if (
-    !s ||
-    !num(s.ri) ||
-    !num(s.layer) ||
-    !num(s.depth) ||
-    !s.interior ||
-    !s.blackModel
-  )
-    return undefined;
-  return {
-    ri: s.ri,
-    interior: s.interior,
-    blackModel: s.blackModel,
-    ...(s.black ? { black: s.black } : {}),
-    layer: s.layer,
-    depth: s.depth,
-    fittedAt: typeof s.fittedAt === 'string' ? s.fittedAt : r.fittedAt,
-    plate: s.plate ?? 'v3',
-    photos: Array.isArray(s.photos) ? s.photos : [],
-    ...((s.roofWeight ?? r.roofWeight)
-      ? { roofWeight: s.roofWeight ?? r.roofWeight }
-      : {}),
-    ...(s.deposit !== undefined ? { deposit: s.deposit } : {}),
-  };
-}
-
-/** Put the fits of one record into the library (a set's container, or the held ones). Returns whether anything was written. */
-function recordIntoLibrary(
-  lib: Library,
-  r: CalibrationRecord,
-  filaments: ReadonlyMap<string, Filament>,
-): boolean {
-  let wrote = false;
-  if (r.held) {
-    const q = (lib.quarantine ??= { entries: {} });
-    for (const fo of r.filaments) {
-      const f = setFilamentOf(fo.key, filaments);
-      if (!f) continue;
-      const k = `${fo.key}|${r.family}`;
-      if (q.entries[k]) continue;
-      const e: LibraryEntry = {
-        id: fo.key,
-        ...(f.brand ? { brand: f.brand } : {}),
-        name: f.name,
-        ...(f.material ? { material: f.material } : {}),
-        hex: f.hex,
-        ...(f.td !== undefined ? { td: f.td } : {}),
-        optics: { mut: fo.mut, alb: fo.alb },
-        ...(fo.base ? { base: fo.base } : {}),
-        fittedAt: r.fittedAt,
-        source: r.source,
-        printer: r.printerModel,
-        family: r.family,
-        ...(fo.g !== undefined ? { g: fo.g } : {}),
-      };
-      q.entries[k] = e;
-      wrote = true;
-    }
-    const sh = r.family === 'v1' ? sharedV1Of(r) : sharedV2Of(r);
-    if (sh && wrote)
-      q.sharedByFamily = { ...q.sharedByFamily, [r.family]: sh } as never;
-    return wrote;
-  }
-  const container = fitsForWrite(lib, r.setId ?? 'imported');
-  const written = new Set<LibraryEntry>();
-  for (const fo of r.filaments) {
-    const f = setFilamentOf(fo.key, filaments);
-    if (!f) continue;
-    const old = lookupOptics(f, container, r.family);
-    if (old && time(old.fittedAt) >= time(r.fittedAt)) continue;
-    written.add(
-      putOptics(container, f, {
-        optics: { mut: fo.mut, alb: fo.alb },
-        ...(fo.base ? { base: fo.base } : {}),
-        fittedAt: r.fittedAt,
-        source: r.source,
-        printer: r.printerModel,
-        family: r.family,
-        ...(fo.g !== undefined ? { g: fo.g } : {}),
-        setId: r.setId ?? 'imported',
-      }),
-    );
-    wrote = true;
-  }
-  if (wrote && r.family === 'v1') {
-    const sh = sharedV1Of(r);
-    const own = sharedV1(container);
-    if (sh && (!own || time(own.fittedAt) <= time(sh.fittedAt)))
-      replaceSharedV1(container, sh, written);
-    else if (sh) {
-      // an older record: its fits keep their own terms where the set's differ
-      const { rback, ri, layer, depth } = sh;
-      if (
-        own!.rback !== rback ||
-        own!.ri !== ri ||
-        own!.layer !== layer ||
-        own!.depth !== depth
-      )
-        for (const e of written) e.shared = { rback, ri, layer, depth };
-    }
-  } else if (wrote) {
-    const sh = sharedV2Of(r);
-    const own = sharedV2(container);
-    if (sh && (!own || time(own.fittedAt) <= time(sh.fittedAt)))
-      setSharedV2(container, sh);
-  }
-  return wrote;
-}
-
-/** The calibration slot a record's table came from, written back when that slot is empty and the filaments agree. */
-async function restoreSlot(
-  r: CalibrationRecord,
-  headKeys: readonly string[] | undefined,
-  set: Parameters<typeof setIdentity>[0],
-): Promise<boolean> {
-  const t = r.legacyTable;
-  if (!t || r.held || !r.setId || !headKeys) return false;
-  if (canon(headKeys) !== canon(t.order)) return false;
-  const key =
-    r.setId === LEGACY_SET_ID ? Cal.STORAGE_KEY : SET_CAL_PREFIX + r.setId;
-  if (await Cal.loadStored(key)) return false;
-  const bases = r.filaments.map((f) => f.base);
-  const model = {
-    ...(r.shared ?? {}),
-    mut: r.filaments.map((f) => f.mut),
-    albedo: r.filaments.map((f) => f.alb),
-    ...(bases.every(Boolean) ? { measuredBase: bases } : {}),
-    ...(r.family === 'v2'
-      ? { family: 'v2', g: r.filaments.map((f) => f.g ?? 0) }
-      : {}),
-  };
-  const s = r.summary ?? {};
-  const file = {
-    app: 'p3c-recolor',
-    kind: 'calibration',
-    version: r.family === 'v2' ? 2 : 1,
-    meta: {
-      fittedAt: r.fittedAt,
-      printer: r.printerModel,
-      identity: setIdentity(set),
-      ...(s.before !== undefined ? { before: s.before } : {}),
-      ...(s.after !== undefined ? { after: s.after } : {}),
-      ...(s.nObservations !== undefined
-        ? { nObservations: s.nObservations }
-        : {}),
-      ...(s.partial ? { partial: true } : {}),
-      ...(r.provenance ? { provenance: r.provenance } : {}),
-    },
-    model,
-    table: t.table,
-    ...(r.roofWeight ? { roofWeight: r.roofWeight } : {}),
-  };
-  const text = JSON.stringify(file);
-  try {
-    Cal.parseCalibration(text);
-  } catch {
-    return false;
-  }
-  await Cal.storeSlotText(key, text);
-  return true;
 }
 
 const profileOf = (p: Printer): Record<string, unknown> => ({
@@ -606,32 +434,27 @@ export async function applyImport(
   if (stored || setup.printers.length || added)
     lsWriteJSON(KEYS.setup, { ...setup, v: SETUP_VERSION });
 
-  // ---- calibrations: fits into the library, tables into their slots
+  // ---- calibrations, into the one store
   const heads = new Map<string, readonly string[]>();
   for (const l of [...cur.loadouts, ...inc.loadouts])
     if (l.heads.every((h): h is string => !!h)) heads.set(l.id, l.heads);
   heads.set(LEGACY_SET_ID, headKeys(BUILTIN_SET));
-  const curCal = new Set(cur.calibrations.map((c) => c.id));
-  const incoming = inc.calibrations.filter(
-    (r) =>
-      !curCal.has(r.id) && !r.filaments.some((f) => f.key.startsWith('?slot|')),
+  await migrateStored();
+  const { store: next, tableTexts } = mergeFileCalibrations(
+    calibrations(),
+    inc,
+    replace,
   );
-  // the library is read and written without a wait between, so fits another tab saves are not lost
-  const lib = loadLibrary();
-  let fits = 0;
+  const had = new Set(calibrations().tables.map((t) => t.id));
+  const newTables = next.tables.filter((t) => !had.has(t.id));
+  // the tables first, so that a stop in between leaves no record without its table
   let tables = 0;
-  for (const r of incoming) if (recordIntoLibrary(lib, r, filaments)) fits++;
-  if (fits) saveLibrary(lib);
-  for (const r of incoming) {
-    // the old spools' slot can be filled whether or not their set is listed
-    const sets = [...setup.sets, BUILTIN_SET] as {
-      id: string;
-      filaments: SetFilament[];
-    }[];
-    const set = r.setId ? sets.find((s) => s.id === r.setId) : undefined;
-    if (set && (await restoreSlot(r, heads.get(set.id), set as never)))
-      tables++;
-  }
+  for (const t of newTables)
+    if (await keepTable(t.order, tableTexts[t.id])) tables++;
+  changeCalibrations((s) => ({
+    ...mergeFileCalibrations(s, inc, replace).store,
+    tables: s.tables,
+  }));
   // readings are matched to their record by fit time and optics, so they are added whichever version was kept
   await addReadings([
     ...inc.calibrations.flatMap((r) => r.readings ?? []),

@@ -127,7 +127,9 @@ export interface UserState {
   loadouts: Loadout[];
   calibrations: CalibrationRecord[];
   /** filaments forgotten from a record (calibration/records.ts) */
-  retired?: { record: string; key: string; at: string }[];
+  retired?: { record: string; key: string; at: string; held?: true }[];
+  /** baked tables that came with calibrations: the stored calibration text, verbatim, and its filament order */
+  tables?: { order: string[]; text: string }[];
   /** filament key -> earlier keys of the same spool (calibration/records.ts) */
   aliases?: Record<string, string[]>;
   corrections?: CorrectionRecord[];
@@ -336,6 +338,15 @@ export function parseUserState(raw: unknown): ParsedUserState {
     (x) => x as unknown as NonNullable<UserState['retired']>[number],
     (r) => `${r.record}|${r.key}`,
   );
+  const tables = list<NonNullable<UserState['tables']>[number]>(
+    'tables',
+    (x) =>
+      str(x.text) && Array.isArray(x.order) && x.order.every(str)
+        ? null
+        : 'missing field',
+    (x) => x as unknown as NonNullable<UserState['tables']>[number],
+    (t) => `${t.order.join()}|${t.text}`,
+  );
   const aliases = Object.fromEntries(
     Object.entries(isObj(raw.aliases) ? raw.aliases : {}).flatMap(([k, v]) =>
       Array.isArray(v) && v.every(str) ? [[k, v as string[]]] : [],
@@ -362,6 +373,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
     loadouts,
     calibrations,
     ...(retired.length ? { retired } : {}),
+    ...(tables.length ? { tables } : {}),
     ...(Object.keys(aliases).length ? { aliases } : {}),
     ...(corrections.length ? { corrections } : {}),
     ...(printedCards.length ? { printedCards } : {}),

@@ -35,6 +35,12 @@ export interface RecordsMigration {
   /** kept table id -> the stored calibration it is, verbatim */
   tableTexts: Record<string, string>;
   skipped: Problem[];
+  /** fits that cannot be read, verbatim */
+  aside: unknown[];
+  /** kept table id -> the key of the stored text it is from */
+  from: Record<string, string>;
+  /** stored keys that gave something -> hash of their text */
+  hashes: Record<string, string>;
 }
 
 export const ASSUMED =
@@ -48,6 +54,9 @@ export const tableId = (
   hash53(JSON.stringify([order, optics.map((f) => [f.mut, f.alb]), table]));
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
+const epoch = new Date(0).toISOString();
+const rgb = (x: unknown): boolean =>
+  Array.isArray(x) && x.length === 3 && x.every(Number.isFinite);
 const sameOptics = (
   a: { mut: number[]; alb: number[] },
   b: { mut: number[]; alb: number[] },
@@ -81,6 +90,7 @@ function libraryFits(
   retired: boolean,
   where: string,
   skipped: Problem[],
+  aside: unknown[],
   held = false,
 ): Fit[] {
   return Object.entries(lib.entries ?? {}).flatMap(([at, entry]) => {
@@ -95,13 +105,9 @@ function libraryFits(
       const e = inFamily(entry, family);
       if (!e) return [];
       const { mut, alb } = e.optics ?? {};
-      if (
-        ![mut, alb].every(
-          (x) => Array.isArray(x) && x.every(Number.isFinite),
-        ) ||
-        typeof e.fittedAt !== 'string'
-      ) {
+      if (!rgb(mut) || !rgb(alb) || typeof e.fittedAt !== 'string') {
         skipped.push({ where: `${where} ${at}`, reason: 'bad optics' });
+        aside.push({ where: `${where} ${at}`, entry: e });
         return [];
       }
       const keys = new Set(
@@ -113,7 +119,13 @@ function libraryFits(
       );
       if (!keys.size) keys.add(filamentKey(identityOfLegacy(e)));
       return [...keys].map((k) => ({
-        ...fitOf(lib, e, family, k, retired),
+        ...fitOf(
+          lib,
+          e.fittedAt ? e : { ...e, fittedAt: epoch },
+          family,
+          k,
+          retired,
+        ),
         ...(held ? { held } : {}),
       }));
     });
@@ -168,6 +180,8 @@ function fitOf(
 }
 
 interface Slot {
+  /** storage key of its text */
+  key: string;
   setId: string;
   text: string;
   meta: Record<string, unknown>;
@@ -221,9 +235,17 @@ function tableFits({ meta, record }: Slot): Fit[] {
     }));
 }
 
-/** Read every stored calibration. The fits come in today's order of preference: the active set's first. */
-export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
+/**
+ * Read every stored calibration. The fits come in today's order of preference: the active set's first. `taken` is what
+ * was taken in before (`CalibrationStore.taken`): an unchanged text gives nothing again, so that a table naming no
+ * filaments is never matched by position to a set edited since. Without it this is the first migration.
+ */
+export function migrateToRecords(
+  texts: LegacyTexts,
+  taken: Record<string, string> = {},
+): RecordsMigration {
   const skipped: Problem[] = [];
+  const aside: unknown[] = [];
   const read = (key: string): unknown => {
     const t = texts[key];
     if (t === undefined) return undefined;
@@ -278,8 +300,10 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
         ...f,
         key: fitKey(set.filaments[i]),
       }));
+    record.fittedAt ||= epoch;
     const meta = (j as { meta?: unknown }).meta;
     slots.push({
+      key: k,
       setId,
       text: texts[k]!,
       meta: isObj(meta) ? meta : {},
@@ -310,7 +334,14 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
     );
     for (const id of ids)
       fits.push(
-        ...libraryFits(lib.sets![id], sets, false, `library ${id}`, skipped),
+        ...libraryFits(
+          lib.sets![id],
+          sets,
+          false,
+          `library ${id}`,
+          skipped,
+          aside,
+        ),
       );
     // fits no set owns (quarantine) and fits a Reset took out (history) are kept, out of matching
     for (const [name, held] of [
@@ -331,6 +362,7 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
             true,
             name,
             skipped,
+            aside,
             name === 'quarantine',
           ),
         );
@@ -342,15 +374,55 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
       JSON.stringify([f.meta.family, f.optics.mut, f.optics.alb]),
     ),
   );
-  for (const slot of slots)
-    fits.push(
-      ...tableFits(slot).filter(
+  const fitted = new Set(fits.map((f) => f.optics.key));
+  const from = fits.map(() => KEYS.library as string);
+  const listed = new Set(sets.map((s) => s.id));
+  for (const slot of slots) {
+    const found = tableFits(slot)
+      .filter(
         (f) =>
           !inLibrary.has(
             JSON.stringify([f.meta.family, f.optics.mut, f.optics.alb]),
           ),
-      ),
-    );
+      )
+      .map((f) => ({
+        ...f,
+        tableOnly: true,
+        // of a set that no longer exists, or naming no filament: kept, out of use
+        retired:
+          f.retired ||
+          !listed.has(slot.setId) ||
+          f.optics.key.startsWith('?slot|'),
+      }));
+    fits.push(...found, ...renamed(slot));
+    while (from.length < fits.length) from.push(slot.key);
+  }
+
+  /**
+   * Before the first migration only: a filament renamed in the last session of the earlier version has no fit under
+   * its new name yet; that version would give it the one of its slot at its next start.
+   */
+  function renamed(slot: Slot): Fit[] {
+    if (Object.keys(taken).length) return [];
+    const set = sets.find((s) => s.id === slot.setId);
+    const { meta, record } = slot;
+    if (
+      !set ||
+      slot.setId === LEGACY_SET_ID ||
+      set.filaments.length !== record.filaments.length ||
+      record.family !== 'v1' ||
+      record.held ||
+      meta.partial ||
+      meta.sharedTerms !== undefined
+    )
+      return [];
+    return tableFits(slot).flatMap((f, i) => {
+      const key = fitKey(set.filaments[i]);
+      return f.optics.key === key || fitted.has(key)
+        ? []
+        : [{ ...f, optics: { ...f.optics, key } }];
+    });
+  }
 
   const blocks = readingsOfText(texts[KEYS.readings]);
   for (const f of fits) {
@@ -360,15 +432,38 @@ export function migrateToRecords(texts: LegacyTexts): RecordsMigration {
     if (f.meta.provenance === ASSUMED) delete f.meta.provenance;
   }
 
+  const hashes: Record<string, string> = {};
+  const hashOf = (key: string) => hash53(texts[key] ?? '');
+  const fresh = fits.filter((_, i) => {
+    const key = from[i];
+    hashes[key] = hashOf(key);
+    return taken[key]?.replace('!', '') !== hashes[key];
+  });
   const tables = new Map<string, KeptTable>();
   const tableTexts: Record<string, string> = {};
-  for (const { text, record } of slots) {
+  const tableFrom: Record<string, string> = {};
+  for (const { key, text, record } of slots) {
+    hashes[key] = hashOf(key);
+    if (taken[key] === hashes[key]) continue;
     const order = record.filaments.map((f) => f.key);
     const id = tableId(order, record.filaments, record.legacyTable!.table);
-    tables.set(id, { id, order });
+    tables.set(id, {
+      id,
+      order,
+      of: tableId(order, record.filaments, null),
+    });
     tableTexts[id] ??= text;
+    tableFrom[id] ??= key;
   }
-  return { fits, tables: [...tables.values()], tableTexts, skipped };
+  return {
+    fits: fresh,
+    tables: [...tables.values()],
+    tableTexts,
+    skipped,
+    aside,
+    from: tableFrom,
+    hashes,
+  };
 }
 
 /** A slot as far as the per-set placing reads it: its optics, terms and meta. */

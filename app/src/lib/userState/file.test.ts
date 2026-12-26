@@ -8,9 +8,9 @@ import {
   ownerTable,
 } from '../../../tests/fixtures/historical/ownerFit';
 import * as Cal from '../calibration/store';
-import { loadLibrary, fitsOf } from '../calibration/library';
 import { PRESETS, type FilamentSet } from '../filaments';
 import { cloneModel } from '../lightmodel/model';
+import { calibrations } from '../calibration/recordStore';
 import * as Sets from '../sets';
 import { KEYS } from '../state/storage';
 import {
@@ -220,9 +220,7 @@ describe('the stored user state', () => {
     expect(await hydrateFromStoredUserState()).toBe(true);
     const set = Sets.allSets().find((s) => s.id === 'my-cmy')!;
     expect(Sets.calibrationStatus(set).every((f) => f.calibrated)).toBe(true);
-    expect(Object.keys(fitsOf(loadLibrary(), 'my-cmy').entries)).toHaveLength(
-      3,
-    );
+    expect(calibrations().records.flatMap((r) => r.filaments)).toHaveLength(3);
   }, 60_000);
 
   it('is not read back when the browser still has its older keys, or has nothing worth restoring', async () => {
@@ -273,8 +271,10 @@ describe('calibration files are matched filament by filament', () => {
       false,
     ]);
     // the file's own printer is recorded with the fit, not the active one
-    const own = Object.values(fitsOf(loadLibrary(), 'my-other').entries);
-    expect(own.map((e) => e.printer)).toEqual(['bambu-x1c']);
+    const own = calibrations().records.filter(
+      (r) => r.fittedAt === '2026-12-05T00:00:00.000Z',
+    );
+    expect(own.map((r) => r.printerModel)).toEqual(['bambu-x1c']);
   }, 60_000);
 
   it('a partial file records the fits it says it measured, and none when it does not say', async () => {

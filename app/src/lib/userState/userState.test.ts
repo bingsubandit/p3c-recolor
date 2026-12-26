@@ -606,10 +606,16 @@ describe('reading storage', () => {
       expect.arrayContaining([KEYS.setup, KEYS.calibration, KEYS.viewerLight]),
     );
     const m = await buildUserStateFromLegacy(new Date(AT));
-    expect(m.state.calibrations.map((c) => c.setId).sort()).toEqual([
-      'big',
-      'cmykw',
-    ]);
+    // both slots' filaments, from either storage
+    expect(
+      m.state.calibrations.flatMap((c) => c.filaments.map((f) => f.key)),
+    ).toEqual(
+      expect.arrayContaining([
+        '||red|pla',
+        'snapmaker|translucent|cyan|pla',
+        'bambu|basic|jade white|pla',
+      ]),
+    );
     expect([...mem.entries()]).toEqual(before);
     expect([...stores.get('kv')!.keys()]).toEqual([
       `${KEYS.calibrationSetPrefix}big`,

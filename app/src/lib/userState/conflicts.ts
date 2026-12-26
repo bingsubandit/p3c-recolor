@@ -53,6 +53,10 @@ export async function conflictRows(plan: ImportPlan): Promise<ConflictRow[]> {
     state: UserState,
     c: ImportPlan['conflicts'][number],
   ): Version => {
+    if (c.kind === 'calibration') {
+      const at = state === file ? c.file : c.mine;
+      return { name: c.name, ...(at ? { calibratedAt: at } : {}) };
+    }
     if (c.kind === 'loadout')
       return loadoutVersion(state, c.id) ?? { name: c.name };
     if (c.kind === 'printer')

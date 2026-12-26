@@ -24,6 +24,7 @@ import {
  */
 const withoutTables = ({
   supersededReadings: _s,
+  tables: _tables,
   ...s
 }: UserState): UserState => ({
   ...s,

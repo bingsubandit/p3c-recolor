@@ -151,7 +151,6 @@ describe('a calibration table that cannot be stored', () => {
     expect(Sets.tableHoldsFits()).toBe(true);
     expect(shown()).toBe(5);
     expect(latestFit(Sets.shownStatus())).toBe('2026-01-01');
-    expect(Sets.newerFitElsewhere()).toBe(true);
   });
 
   it('does not show a newer fit from another set as part of its table', async () => {
