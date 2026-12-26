@@ -2755,17 +2755,6 @@ export default function App({
         }}
       />
       {mySetup.input}
-      <FilePicker
-        ref={addInput}
-        accept={ACCEPT}
-        multiple
-        aria-label="Add model"
-        onChange={(e) => {
-          const fs = [...(e.target.files ?? [])];
-          if (fs.length) addModels(fs);
-          e.target.value = '';
-        }}
-      />
       <main
         className={model ? 'workspace has-model' : 'workspace'}
         data-inspector={activeRow ? 'open' : 'closed'}
@@ -3318,6 +3307,17 @@ export default function App({
           </aside>
         )}
       </main>
+      <FilePicker
+        ref={addInput}
+        accept={ACCEPT}
+        multiple
+        aria-label="Add model"
+        onChange={(e) => {
+          const fs = [...(e.target.files ?? [])];
+          if (fs.length) addModels(fs);
+          e.target.value = '';
+        }}
+      />
       {mySetup.prompt}
       {setupClear.dialogs}
       <div className="messages">
