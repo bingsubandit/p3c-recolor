@@ -12,6 +12,8 @@ export function defaultWorkerCount(reserve = 1, cap = 8): number {
 
 export interface RunWorkerOptions<Msg, Out> {
   signal?: AbortSignal;
+  /** Buffers of the job that are given to the worker instead of copied. */
+  transfer?: Transferable[];
   /** Handle one message: return `{ value }` to finish the job, undefined to keep waiting (progress). Default: the first message is the result. A throw rejects. */
   onMessage?: (data: Msg) => { value: Out } | undefined;
   /** The rejection for a worker error event. Default: the event's error or a new Error(message). */
@@ -26,7 +28,7 @@ export interface RunWorkerOptions<Msg, Out> {
 export function runWorkerOnce<Out, Msg = Out>(
   w: Worker,
   job: unknown,
-  { signal, onMessage, onError }: RunWorkerOptions<Msg, Out> = {},
+  { signal, transfer, onMessage, onError }: RunWorkerOptions<Msg, Out> = {},
 ): Promise<Out> {
   return new Promise<Out>((resolve, reject) => {
     const end = () => {
@@ -55,6 +57,7 @@ export function runWorkerOnce<Out, Msg = Out>(
       end();
       reject(onError ? onError(e) : (e.error ?? new Error(e.message)));
     };
-    w.postMessage(job);
+    if (transfer) w.postMessage(job, transfer);
+    else w.postMessage(job);
   });
 }

@@ -1,4 +1,5 @@
-import { convertInWorker } from './lib/textured/convertRun';
+import { LoadError } from './lib/load/job';
+import { convertInWorker, readTextured, readThreemf } from './lib/load/run';
 import {
   type CSSProperties,
   useCallback,
@@ -204,8 +205,6 @@ import {
   extOf,
   isSupportedName,
   isTexturedName,
-  load,
-  loadSource,
   type InputFile,
   type SourceMesh,
 } from './lib/io';
@@ -755,7 +754,7 @@ export default function App({
       setBusy(true);
       setProblem(null);
       try {
-        const loaded = await load(bytes);
+        const loaded = await readThreemf(bytes, addAbort.current.signal);
         if (seq !== loadSeq.current) return false;
         await loadPrepared(loaded);
         await setupInEffect();
@@ -785,7 +784,8 @@ export default function App({
   /** Run palette reduction + painting for a textured source and (re)optimize colors. */
   const runTextured = useCallback(
     async (
-      src: SourceMesh,
+      /** the source of a model that is open, or the files of one being opened */
+      from: SourceMesh | InputFile[],
       p: TexParams,
       /** a file being opened; else the object of the plate converted again */
       n?: string,
@@ -800,6 +800,8 @@ export default function App({
       await tick(); // let "Processing…" paint before the synchronous work
       try {
         await setupInEffect();
+        // a newer open meanwhile: its conversion is not to be ended by this one
+        if (seq !== texSeq.current) return;
         // another model starts from the default, a restored one from what it was saved with
         const saved = restoreRef.current;
         const mode =
@@ -807,7 +809,21 @@ export default function App({
             ? history.state.params.matchMode
             : (saved?.objects[0]?.texMode ?? saved?.params.matchMode)) ??
           'baseline';
-        const r = await convert(src, p, mode);
+        let src: SourceMesh;
+        let r: Awaited<ReturnType<typeof convert>>;
+        if (Array.isArray(from)) {
+          cancelConversion();
+          converting.current = new AbortController();
+          ({ src, converted: r } = await readTextured(
+            from,
+            p,
+            mode,
+            converting.current.signal,
+          ));
+        } else {
+          src = from;
+          r = await convert(src, p, mode);
+        }
         if (seq !== texSeq.current) return;
         await loadPrepared(r.model);
         if (seq !== texSeq.current) return;
@@ -853,7 +869,13 @@ export default function App({
         }
       } catch (e) {
         if (seq === texSeq.current)
-          fail('The model could not be processed', (e as Error).message);
+          fail(
+            (e as Partial<LoadError>).stage === 'read'
+              ? `${n} could not be read`
+              : 'The model could not be processed',
+            (e as Error).message,
+            (e as Partial<LoadError>).stage === 'read',
+          );
       } finally {
         if (seq === texSeq.current) {
           setProcessing(false);
@@ -862,7 +884,7 @@ export default function App({
         }
       }
     },
-    [setLoaded, history, seeFn, fail, convert, setupInEffect],
+    [setLoaded, history, seeFn, fail, convert, cancelConversion, setupInEffect],
   );
 
   const openFiles = useCallback(
@@ -910,19 +932,17 @@ export default function App({
             data: new Uint8Array(await f.arrayBuffer()),
           })),
         );
-        const src = await loadSource(inputs);
         if (seq !== loadSeq.current) return;
         const p = restoreRef.current?.objects[0]?.tex ?? {
           sizeMm: DEFAULT_CONVERT.sizeMm,
           paletteSize: DEFAULT_CONVERT.paletteSize,
         };
-        setTex(p);
-        await runTextured(
-          src,
-          p,
-          main.name,
-          inputs.map((f) => ({ name: f.name, data: f.data.slice().buffer })),
-        );
+        // the copies to store are made first: reading takes the inputs' buffers
+        const stored = inputs.map((f) => ({
+          name: f.name,
+          data: f.data.slice().buffer,
+        }));
+        await runTextured(inputs, p, main.name, stored);
       } catch (e) {
         if (seq !== loadSeq.current) return;
         fail(`${main.name} could not be read`, (e as Error).message, true);
@@ -1054,6 +1074,8 @@ export default function App({
 
   /** Objects onto the plate, one undo step. A file with several plates cannot be joined: nothing changes then. */
   const addNow = async (files: File[], seq: number) => {
+    // cancelled or replaced while it waited its turn
+    if (seq !== loadSeq.current) return;
     const list = modelsIn(files);
     if (!list.length) {
       fail(
@@ -1511,6 +1533,14 @@ export default function App({
     setProcessing(false);
     setBusy(false);
   };
+  /** Stop reading a file: the models on the plate stay as they are. */
+  const cancelLoading = () => {
+    cancelPending();
+    restoreRef.current = null;
+  };
+  // not while the stored session is read back: what is not restored would be saved as gone
+  const onCancelLoading =
+    hydrated && (busy || adding > 0) ? cancelLoading : undefined;
   /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
   const setupToken = useRef<Token | null>(null);
   const solvedRef = useRef(solved);
@@ -3172,8 +3202,13 @@ export default function App({
                   if (g) setActive(g.id);
                 }}
               />
-              {(processing || adding > 0) && (
-                <div className="processing">Processing…</div>
+              {(processing || busy || adding > 0) && (
+                <div className="processing" role="status">
+                  Processing…{' '}
+                  {onCancelLoading && (
+                    <Button onClick={onCancelLoading}>Cancel</Button>
+                  )}
+                </div>
               )}
               {dragging && (
                 <DropTargets
@@ -3243,6 +3278,7 @@ export default function App({
           ) : (
             <EmptyState
               status={processing ? 'Processing…' : busy ? 'Loading…' : null}
+              onCancel={onCancelLoading}
               setup={
                 <SetupCard
                   status={setup}

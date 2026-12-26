@@ -25,18 +25,24 @@ export interface Converted {
   stats: ConvertResult['stats'];
 }
 
-export const convertJob = (
-  src: SourceMesh,
+/** Everything of a conversion job but the source mesh, as of now. */
+export const convertSettings = (
   params: UserParams,
   mappingMode: MappingMode | undefined,
   bedCenter: [number, number],
-): ConvertJob => ({
-  src,
+): Omit<ConvertJob, 'src'> => ({
   params,
   mappingMode: mappingMode ?? getMappingMode(),
   bedCenter,
   candidates: candidateRecipes(),
 });
+
+export const convertJob = (
+  src: SourceMesh,
+  params: UserParams,
+  mappingMode: MappingMode | undefined,
+  bedCenter: [number, number],
+): ConvertJob => ({ src, ...convertSettings(params, mappingMode, bedCenter) });
 
 /** The same conversion as `convertSource`, from the job alone. */
 export function runConvertJob(job: ConvertJob): Converted {
