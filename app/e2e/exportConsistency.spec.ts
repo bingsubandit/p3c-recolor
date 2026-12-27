@@ -60,6 +60,7 @@ const swapYellow = async (page: Page) => {
   await openSetup(page);
   await page.getByRole('button', { name: /^Slot 3:/ }).click();
   await page.getByLabel('Search filaments').fill('Jade White');
+  await expect(page.getByLabel('Search filaments')).toHaveValue('Jade White');
   await page
     .getByRole('button', { name: /Jade White/ })
     .first()
@@ -108,9 +109,12 @@ test('a table change after the export is offered, Apply takes it and asks to exp
   await notice.getByRole('button', { name: 'Update and re-export' }).click();
   await expect(notice).toHaveCount(0);
   expect(await colours(page)).not.toEqual(before);
-  // the export has to be opened again
+  // the export has to be opened again; the notice comes with the quick preview, so this export is the one that
+  // waits for the new filament's estimate
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible({
+    timeout: 120_000,
+  });
 });
 
 test('a table change after the export: Keep what you exported leaves the colours alone', async ({ page }) => {
