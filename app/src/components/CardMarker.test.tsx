@@ -157,6 +157,47 @@ describe('CardMarker: which face of the card is in the photo', () => {
     expect(cells.at(-1)).toBeGreaterThan(16);
   });
 
+  it('takes no readings from an outline that sits a period off, and says the card is cut off', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as never,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('');
+    const plan = planCard();
+    const png = PNG.sync.read(renderCardPhoto(plan).png);
+    const found = detectCard(png, plan);
+    const [a, b] = found.corners!;
+    const step = (plan.strips[2].u0 / plan.width) * (b.x - a.x);
+    // the left part is outside the picture and the outline was fitted a period to the right of the card
+    const dx = Math.round(a.x + 0.8 * step);
+    // the picture starts inside the card and goes on in plain paper to the right
+    const width = png.width - dx + 300;
+    const data = new Uint8ClampedArray(width * png.height * 4);
+    for (let y = 0; y < png.height; y++)
+      for (let x = 0; x < width; x++) {
+        const from = (y * png.width + Math.min(png.width - 1, x + dx)) * 4;
+        data.set(png.data.subarray(from, from + 4), (y * width + x) * 4);
+      }
+    loadShot.mockResolvedValue({
+      canvas: document.createElement('canvas'),
+      image: { width, height: png.height, data },
+    });
+    detect.mockResolvedValue({
+      ...found,
+      corners: found.corners!.map((p) => ({ x: p.x + step - dx, y: p.y })),
+    });
+    const cells: number[] = [];
+    render(
+      <CardMarker plan={plan} onMeasured={(n) => void cells.push(n.length)} />,
+    );
+    fireEvent.change(screen.getByLabelText('Choose photo'), {
+      target: { files: [new File(['x'], 'a.jpg')] },
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/cut off at the left/)).toBeTruthy(),
+    );
+    expect(cells.at(-1)).toBe(0);
+  });
+
   it('says nothing of the back for a photo of the front', async () => {
     const cells = await open(false);
     expect(screen.queryByText(/back of the card/)).toBeNull();
