@@ -263,8 +263,8 @@ jobs:
       - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
         env:
           SHARD: ${{ matrix.shard }}
-          A: independent estimator|fogra cells
-          B: coverage decision over seed sets|nominal cells
+          A: independent estimator|fogra cells|a newer reading method|newer combining
+          B: coverage decision over seed sets|nominal cells|what is left alone|shared filaments
         run: |
           case "$SHARD" in
             a) pattern="$A" ;;
