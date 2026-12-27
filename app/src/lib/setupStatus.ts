@@ -12,7 +12,6 @@ export type SetupKind =
   | 'elsewhere'
   | 'estimate'
   | 'partial'
-  | 'apart'
   | 'calibrated';
 export type Tone = 'ok' | 'warn' | 'mute';
 export type SymbolKind =
@@ -56,8 +55,6 @@ export interface SetupInput {
   rough: boolean;
   /** short name of the other printer the calibrations were made on */
   calibratedOn?: string;
-  /** every filament has a calibration, but never measured together */
-  apart: boolean;
   /** rings of the last state that was not updating, by filament key */
   lastRings?: ReadonlyMap<string, Ring>;
 }
@@ -141,14 +138,6 @@ export function setupStatus(input: SetupInput): SetupStatus {
       'partial',
       'warn',
       next,
-    );
-  if (input.apart)
-    return make(
-      'apart',
-      'Calibrated separately',
-      'partial',
-      'warn',
-      calibrate('Calibrate together'),
     );
   return make('calibrated', 'Calibrated', 'done', 'ok', next);
 }

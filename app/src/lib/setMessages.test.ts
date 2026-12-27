@@ -13,6 +13,7 @@ import {
   type FilamentSet,
 } from './filaments';
 import { materialOf } from './materials';
+import { migrateStored } from './calibration/recordStore';
 import * as Sets from './sets';
 import {
   LIBRARY_KEY,
@@ -81,7 +82,7 @@ describe('printer key on calibrations', () => {
       });
     saveLibrary(lib);
     expect(mem.get(LIBRARY_KEY)).not.toContain('"printer"');
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     expect(Sets.calibrationStatus().every((f) => f.printer === P3C_ID)).toBe(
       true,
     );

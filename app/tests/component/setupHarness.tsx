@@ -35,7 +35,6 @@ export function Panel({
     updating: null,
     notInUse: false,
     rough: estimate === 'simplified',
-    apart: !Sets.measuredTogether(),
   });
   return (
     <>

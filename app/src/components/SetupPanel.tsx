@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as Cal from '../lib/calibration/store';
-import { saveFile } from '../lib/download';
 import type { FilamentCal } from '../lib/filamentStatus';
 import * as Sets from '../lib/sets';
 import { BLACK_MIX_MESSAGE } from '../lib/setNotes';
@@ -9,10 +8,10 @@ import type { SetupAction, SetupStatus } from '../lib/setupStatus';
 import { latestFit, type Trust } from '../lib/trust';
 import { shortDate } from '../lib/userState/fileStatus';
 import { FileRow } from './FileRow';
-import { ForgetDialog } from './ForgetDialog';
 import { PrinterCard } from './PrinterCard';
 import { SetForm, SetList, setMenuItems, type SetEdit } from './SetList';
 import { SpoolTiles } from './SpoolTiles';
+import type { SpoolSay } from './SpoolMenu';
 import {
   Button,
   Icon,
@@ -59,7 +58,7 @@ export function SetupPanel({
   onLoad: () => void;
   onClear: () => void;
   onRestore: () => void;
-  onMessage: (text: string, o?: { error?: boolean; detail?: string }) => void;
+  onMessage: SpoolSay;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
@@ -69,7 +68,6 @@ export function SetupPanel({
   const [about, setAbout] = useState(false);
   const [printerOpen, setPrinterOpen] = useState(false);
   const [edit, setEdit] = useState<SetEdit | null>(null);
-  const [forget, setForget] = useState(false);
   useEffect(() => {
     ref.current?.focus();
   }, []);
@@ -88,7 +86,6 @@ export function SetupPanel({
   }, [onClose]);
 
   const fail = (text: string) => onMessage(text, { error: true });
-  const elsewhere = cal.filter((c) => c.state === 'elsewhere');
   const action = status.action;
   // stopping an update is offered once, by the progress message
   const other =
@@ -99,38 +96,7 @@ export function SetupPanel({
   const fitted = latestFit(statuses);
   const when =
     status.kind === 'calibrated' && fitted ? ` ${shortDate(fitted)}` : '';
-  const current = Cal.currentCalibration();
-  const exportCalibration = async () => {
-    if (!current) return;
-    try {
-      const r = await saveFile(
-        'p3c_calibration.json',
-        JSON.stringify(Cal.toFile(current)),
-        'application/json',
-      );
-      onMessage(r.note ?? `Saved ${r.filename}`);
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'declined')
-        fail('Could not save the file');
-    }
-  };
-  const menu: MenuEntry[] = [
-    ...setMenuItems(set, setEdit, fail),
-    { kind: 'sep', id: 's1' },
-    {
-      id: 'cal-save',
-      label: 'Save this calibration only',
-      disabled: !current,
-      onSelect: () => void exportCalibration(),
-    },
-    {
-      id: 'forget',
-      label: 'Forget calibration…',
-      danger: true,
-      disabled: !statuses.some((s) => s.calibrated),
-      onSelect: () => setForget(true),
-    },
-  ];
+  const menu: MenuEntry[] = setMenuItems(set, setEdit, fail);
 
   return (
     <>
@@ -210,14 +176,6 @@ export function SetupPanel({
               <p data-testid="trust-detail">
                 <b>{trust.label}.</b> {trust.detail}
               </p>
-              {status.kind === 'apart' && <p>Spools measured separately.</p>}
-              {elsewhere.length > 0 && (
-                <p>
-                  {elsewhere.map((c) => c.name).join(', ')}{' '}
-                  {elsewhere.length > 1 ? 'were' : 'was'} calibrated on another
-                  printer.
-                </p>
-              )}
               {blackMix && (
                 <p data-testid="trust-note-black-mix">{BLACK_MIX_MESSAGE}</p>
               )}
@@ -227,6 +185,8 @@ export function SetupPanel({
             rings={status.spools.map((s) => s.ring)}
             warnings={warnings}
             request={request}
+            onSay={onMessage}
+            elsewhere={cal.filter((c) => c.state === 'elsewhere')}
           />
           <div className="printerrow">
             <Button
@@ -247,14 +207,6 @@ export function SetupPanel({
           <SetList onError={fail} />
         </div>
       </Panel>
-      {forget && (
-        <ForgetDialog
-          onClose={() => setForget(false)}
-          onSave={onSave}
-          onError={fail}
-          onForgot={() => onMessage('Calibration forgotten')}
-        />
-      )}
     </>
   );
 }

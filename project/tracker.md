@@ -12,7 +12,7 @@ Updated: Dec 27 2026.
 | Main path | **3C.2** See-through print            | Print the plate (1 h 36 m, 38 g), then 9 photos (`test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md`) | Maia   |
 | Main path | **3A.3** Preparation for the 3A score | Tools and draft registration done; questions answered Dec 26; plate and predictions after 2.5        | Agents |
 | App       | **U.11** step 5                       | Open a joined two-plate file in Bambu Studio; blind test of the estimate                             | Maia   |
-| App       | **U.17** One calibration store        | Step 4 live Dec 26; left: spool menu and rename question (7), old code out (8)                       | Agents |
+| App       | **U.17** One calibration store        | Done Dec 27: spool menu, rename question, old code out                                               | Agents |
 
 ## Main path
 
@@ -65,7 +65,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.14b | Exports name each filament's own preset; small export fixes                                                                     | done                  |
 | U.15  | Calibration as steps (Back, Next), no legend download                                                                           | done                  |
 | U.16  | Getting started page under Help                                                                                                 | done                  |
-| U.17  | One calibration store per filament                                                                                              | open                  |
+| U.17  | One calibration store per filament                                                                                              | done                  |
 | U.18  | Calibrations survive app updates                                                                                                | steps 1 to 3 done     |
 | U.19  | Split a file into its objects                                                                                                   | open                  |
 | U.20  | Every unread patch and strip section is shown                                                                                   | done                  |
@@ -90,7 +90,7 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 - Step 6, one set of shared terms: done Dec 26, ahead of the store because it was a colour fault. Also: a refinement under way no longer writes its table back into a slot that a loaded file or a filament edit removes.
 - Steps 2 and 3, the store and the migration: done Dec 26, not used by the app yet (`calibration/records*.ts`). On the baseline states the store gives the recorded colours; the one table that changes is `two-sets`, set a, older than set b's calibration.
 - Step 4, the switch-over: done Dec 26, the app reads and writes calibrations through the one store ([as built](research/per-filament-calibration.md#switch-over-as-built-step-4-dec-26)).
-- Next: the spool menu and rename question (step 7), then removing the old code (step 8).
+- Dec 27: the spool menu, the rename question and the two-slot fault are live, old code removed (research file, section 9). Left: corrections per recipe (step 9, can wait).
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 

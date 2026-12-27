@@ -14,11 +14,7 @@ import {
   type Family,
   type FitQuarantine,
   type Library,
-  type LibraryEntry,
-  type SharedTerms,
-  type SharedTermsV2,
   fitsForWrite,
-  fitsOf,
   inFamily,
   lookupOptics,
   putOptics,
@@ -166,104 +162,4 @@ export function migrateToPerSet(
   delete lib.sharedByFamily;
   lib.perSet = true;
   return { assigned, quarantined: moved };
-}
-
-/** Number of quarantined fit records. */
-export const quarantineCount = (lib: Library): number =>
-  Object.keys(lib.quarantine?.entries ?? {}).length;
-
-/**
- * Attach the quarantined fits that belong to a filament of `set` (same filament identity) to that set; the
- * others stay in quarantine. Never overwrites: a filament that already has a record of its own in that set and
- * family keeps it, its quarantined entry stays held (nothing is lost) and its name goes to `report.kept`.
- * Returns how many were attached.
- */
-export function attachQuarantine(
-  lib: Library,
-  set: FilamentSet,
-  identity?: string,
-  report?: { kept: string[] },
-): number {
-  const q = lib.quarantine;
-  if (!q) return 0;
-  let n = 0;
-  for (const [k, e] of Object.entries(q.entries)) {
-    const fam: Family = e.family ?? 'v1';
-    const one = { version: 2 as const, entries: { [e.id]: e } };
-    const f = set.filaments.find((x) => lookupOptics(x, one, fam));
-    if (!f) continue;
-    if (lookupOptics(f, fitsOf(lib, set.id), fam)) {
-      if (report && !report.kept.includes(f.name)) report.kept.push(f.name);
-      continue;
-    }
-    const r = lookupOptics(f, one, fam) as LibraryEntry;
-    const sub = fitsForWrite(lib, set.id);
-    putOptics(sub, f, {
-      optics: r.optics,
-      ...(r.base ? { base: r.base } : {}),
-      fittedAt: r.fittedAt,
-      source: r.source,
-      ...(r.printer ? { printer: r.printer } : {}),
-      family: fam,
-      ...(r.g !== undefined ? { g: r.g } : {}),
-      setId: set.id,
-      ...(identity ? { identity } : {}),
-    });
-    if (fam === 'v1' && !sharedV1(sub)) {
-      const t: SharedTerms | undefined = q.sharedByFamily?.v1 ?? q.shared;
-      if (t) setSharedV1(sub, t);
-    }
-    if (fam === 'v2' && !sharedV2(sub)) {
-      const t: SharedTermsV2 | undefined = q.sharedByFamily?.v2;
-      if (t) setSharedV2(sub, t);
-    }
-    delete q.entries[k];
-    n++;
-  }
-  if (!Object.keys(q.entries).length) delete lib.quarantine;
-  return n;
-}
-
-export function discardQuarantine(lib: Library): void {
-  delete lib.quarantine;
-}
-
-/**
- * A set forked or copied from another starts with that set's fits of the filaments it still has (same
- * identity): they are copied into the new set's own fits, stamped with its id, source and dates kept. The origin is
- * not touched, and from here on the two never read each other. Returns how many records were copied.
- */
-export function forkFits(
-  lib: Library,
-  from: FilamentSet,
-  to: FilamentSet,
-  identity?: string,
-): number {
-  const src = fitsOf(lib, from.id);
-  let n = 0;
-  for (const fam of FAMILIES)
-    for (const f of to.filaments) {
-      const r = lookupOptics(f, src, fam);
-      if (!r) continue;
-      const copy = putOptics(fitsForWrite(lib, to.id), f, {
-        optics: r.optics,
-        ...(r.base ? { base: r.base } : {}),
-        fittedAt: r.fittedAt,
-        source: r.source,
-        ...(r.printer ? { printer: r.printer } : {}),
-        family: fam,
-        ...(r.g !== undefined ? { g: r.g } : {}),
-        setId: to.id,
-        ...(identity ? { identity } : {}),
-      });
-      if (r.shared) copy.shared = r.shared;
-      n++;
-    }
-  if (n) {
-    const dst = fitsForWrite(lib, to.id);
-    if (src.shared && !dst.shared) setSharedV1(dst, src.shared);
-    const v2 = sharedV2(src);
-    if (v2 && !sharedV2(dst)) setSharedV2(dst, v2);
-  }
-  return n;
 }
