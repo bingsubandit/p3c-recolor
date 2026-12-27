@@ -382,6 +382,20 @@ describe('the status check before scoring (Amendment 6)', () => {
     expect(scored(o.photoDir)).toBe(false);
   }, 600_000);
 
+  it('more than 3 accepted photos of a card are all used (Amendment 9)', () => {
+    const again = photos.find((p) => p.name === 'A_1.png')!.bytes;
+    const png = PNG.sync.read(Buffer.from(again));
+    png.data[0] ^= 1; // another file, the same picture
+    const o = folder([
+      ...all(),
+      ['A_4.png', new Uint8Array(PNG.sync.write(png))],
+    ]);
+    const s = checkJob1Photos(o);
+    expect(s.cards.A.accepted).toBe(4);
+    expect(s.ready).toBe(true);
+    expect(statusText(s)).not.toMatch(/move accepted/);
+  }, 600_000);
+
   it('one refused photo: take again, and the scorer refuses to score the other two; the retake makes it ready', () => {
     const files = all().filter(([n]) => n !== 'A_2.png');
     const o = folder([...files, ['A_2.png', blank()]]);
