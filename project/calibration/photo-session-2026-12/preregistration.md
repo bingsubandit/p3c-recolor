@@ -275,3 +275,7 @@ The reader's values do not change where no strip is too bright as a whole: targe
 
 - **Commit to score from: `8bf5dcaf`** (replaces `9dedb4cc`). The score and reader pins were re-taken once for Amendment 8's files (`job1Reader.ts`, `ownBlack.ts`, `job1Score.ts`, `job1ReaderPins.ts`). There the pins hold.
 - The four development photos read with the app's rule applied are byte for byte targets-v2, -v3 and -v4: no cell changes, and freeze-3 stands.
+
+## Note, Dec 27 2026: 25 photos of the job 1 cards exist and are not used (before any job 1 colour or score was read)
+
+The owner took 25 RAW photos of the two cards (APC_0075 to APC_0099, Dec 27, 19:07 to 19:12 UTC). The lead saw them only as small grey previews (framing, light, background) and read no colour. None follows the registered setup: no photo has something dark and matt directly behind the card (Amendment 3, decision 2; most have white paper or bedding behind it, some a dark background at a distance), many are taken from above or at an angle, two are held by hand. They are therefore not scored. They were set aside for the setup only, not for any colour. Six new photos in the registered setup are asked for. The 25 stay closed until job 1 is scored; after that they are development data for the renderer (T.1), as examples of difficult light and angles.
