@@ -3,7 +3,7 @@
 // Run:   cardtrace SCENE TEXEL_U TEXEL_V PATHS PITCH_DEG CONE_DEG RIB_DEG SEED OUT [face|top] [SEAM]
 // Card box [0,W] x [0,D] x [0,H]: x along the card, y into it, z up; the face is y = 0. A material is a
 // rectangle in (x, z), constant through the depth. Isotropic scattering, index 1.459. The card stands on a
-// black foot (top at z = 0) on white paper at z = -1.5.
+// black foot (a block, its top at z = 0) on a white paper sheet at z = -1.5, x -600..700, y +-600 mm.
 // Output: per texel and channel the mean weight that leaves into each of EL x AZ bins of the upper sky (bins of
 // equal sin(elevation) and azimuth), so a distant light is a weighted sum of bins; then the same for the first
 // reflection off the face (one channel: Fresnel has no colour here). Scene type "slab": prints R per channel.
@@ -44,7 +44,7 @@ static double W, H, D;
 static int nbox, nmat, slab;
 static struct { double x0, x1, z0, z1; int m; } box[NBOX];
 static double mut[NMAT][3], alb[NMAT][3], majorant[3];
-static const double footF = 4, footB = 4, footS = 2, footT = 1.5, rFoot = .03, rPaper = .8;
+static const double footF = 4, footB = 4, footS = 2, footT = 1.5, rFoot = .03, rPaper = .8, paper = 600;
 // Seams: the planes where two boxes of different material touch. A printed seam is not a perfect join; with
 // probability `seam` light that reaches one is mirrored back (0 = none, the case checked against Mitsuba).
 static double seam = 0, xwall[2 * NBOX], zwall[2 * NBOX];
@@ -98,15 +98,31 @@ static int outside(Rng *r, double *p, double *d, double *w, int *bin) {
       *bin = d[1] < 0 ? 0 : -1;
       return 0;
     }
-    double tf = 1e9, tp = 1e9;
+    // the foot is a solid block on the paper: its top reflects, its sides are black
+    const double flo[3] = {-footS, -footF, -footT}, fhi[3] = {W + footS, D + footB, 0};
+    double f0 = 0, f1 = 1e9, tf = 1e9, tp = 1e9;
+    int face = -1, miss = 0;
+    for (int k = 0; k < 3; k++) {
+      if (fabs(d[k]) < 1e-12) {
+        if (p[k] < flo[k] || p[k] > fhi[k]) miss = 1;
+        continue;
+      }
+      double a = (flo[k] - p[k]) / d[k], c = (fhi[k] - p[k]) / d[k];
+      if (a > c) { double q = a; a = c; c = q; }
+      if (a > f0) { f0 = a; face = k; }
+      if (c < f1) f1 = c;
+    }
+    if (!miss && f1 > f0 && f0 > 1e-9 && face >= 0) tf = f0;
     if (d[2] < 0) {
-      double t = -p[2] / d[2], x = p[0] + t * d[0], y = p[1] + t * d[1];
-      if (t > 1e-9 && x > -footS && x < W + footS && y > -footF && y < D + footB) tf = t;
       tp = (-footT - p[2]) / d[2];
       if (tp <= 1e-9) tp = 1e-9;
+      double x = p[0] + tp * d[0], y = p[1] + tp * d[1]; // the sheet ends: beyond it, nothing
+      if (x < -paper || x > paper + 100 || fabs(y) > paper) tp = 2e9;
     }
     if (tc < tf && tc < tp) { for (int k = 0; k < 3; k++) p[k] += d[k] * tc; return 1; }
+    if (tf < tp && !(face == 2 && d[2] < 0)) break; // a side of the foot block
     if (d[2] >= 0) { *bin = skyBin(d); return 0; }
+    if (tf >= 1e9 && tp >= 1e9) break;
     double t = tf < tp ? tf : tp;
     for (int k = 0; k < 3; k++) p[k] += d[k] * t;
     *w *= tf < tp ? rFoot : rPaper;

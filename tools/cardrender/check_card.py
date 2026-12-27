@@ -89,6 +89,16 @@ def theirs(spp, seeds):
         'to_world': T().translate([(x0 + x1) / 2, z, -(y0 + y1) / 2]).rotate([1, 0, 0], -90).scale([(x1 - x0) / 2, (y1 - y0) / 2, 1]),
         'bsdf': {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': rho}},
     }
+
+    def wall(at, half, turn):
+        """A vertical sheet from the paper to the foot's top, centred at card (x, y) `at`."""
+        x, y = at
+        if turn[1]:  # facing along the card
+            t = T().translate([x, -.75, -y]).rotate([0, 1, 0], turn[0]).scale([half[1], .75, 1])
+        else:  # facing the front (+Z) or the back
+            t = T().translate([x, -.75, -y]).rotate([0, 1, 0], 0 if turn[0] > 0 else 180).scale([half[0], .75, 1])
+        return {'type': 'rectangle', 'to_world': t, 'bsdf': {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': 0}}}
+
     vol = lambda a: {'type': 'gridvolume', 'grid': mi.VolumeGrid(a[None].astype('f4')), 'filter_type': 'nearest',
                      'to_world': T().translate([0, -sunk, -D]).scale([W, H + sunk, D])}
     chans = []
@@ -104,6 +114,9 @@ def theirs(spp, seeds):
             'under': sheet(0, W, 0, D, 0, 0),
             'front': sheet(-2, W + 2, -4, 0, 0, .03), 'back': sheet(-2, W + 2, D, D + 4, 0, .03),
             'left': sheet(-2, 0, 0, D, 0, .03), 'right': sheet(W, W + 2, 0, D, 0, .03),
+            # the sides of the foot block, black, facing outward
+            'side_f': wall([W / 2, -4], [W / 2 + 2, 0], [90, 0]), 'side_b': wall([W / 2, D + 4], [W / 2 + 2, 0], [-90, 0]),
+            'side_l': wall([-2, D / 2], [0, D / 2 + 4], [-90, 1]), 'side_r': wall([W + 2, D / 2], [0, D / 2 + 4], [90, 1]),
             'paper': sheet(-600, 700, -600, 600, -1.5, .8),
             'sky': {'type': 'envmap', 'bitmap': mi.Bitmap(env)},
             'sensor': {'type': 'orthographic',
