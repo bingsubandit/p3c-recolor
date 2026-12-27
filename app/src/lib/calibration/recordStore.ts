@@ -85,8 +85,20 @@ export function parseStore(text: string | null): StoreRead {
     ...records.bad,
     ...retired.bad,
   ];
+  // what a newer build added stays through every rewrite
+  const {
+    version: _v,
+    records: _r,
+    retired: _t,
+    aliases: _a,
+    tables: _b,
+    taken: _k,
+    aside: _s,
+    ...unknown
+  } = j;
   return {
     store: {
+      ...unknown,
       version: 1,
       records: records.ok,
       retired: retired.ok,
@@ -153,6 +165,8 @@ function rebase(
     ).values(),
   ];
   return {
+    ...own,
+    ...now,
     version: 1,
     // new records go first (records.ts recordNew), new tables last (keepTable)
     records: [...records.added, ...records.rest],

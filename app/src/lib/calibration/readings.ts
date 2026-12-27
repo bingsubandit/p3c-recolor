@@ -28,6 +28,7 @@ import { loadLibrary, type Library } from './library';
 import { calibrations } from './recordStore';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import { stamps } from './stages';
 import { modelToJson } from './store';
 
 export const READINGS_SCHEMA = 1;
@@ -89,6 +90,9 @@ export interface ReadingsDraft {
   shots?: ShotFacts[];
   /** the user chose to fit despite a refusal */
   fitAnyway?: boolean;
+  /** versions of the reading and combining methods (stages.ts); absent = 1 */
+  read?: number;
+  combine?: number;
 }
 
 export interface ReadingsBlock extends ReadingsDraft {
@@ -134,6 +138,7 @@ export function draftReadings(a: {
     ...(a.fullPlan ? { plan: a.fullPlan } : {}),
     ...(a.shots?.length ? { shots: a.shots } : {}),
     ...(a.fitAnyway ? { fitAnyway: true } : {}),
+    ...stamps('read', 'combine'),
     scale: {
       ...(a.measured[0]?.whiteBase
         ? { whiteBase: a.measured[0].whiteBase }
