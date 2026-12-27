@@ -156,6 +156,7 @@ class Scene:
         for k, name in enumerate(("cell", "white", "black")):
             x = (
                 texture.field(self.rng, self.tex["texture"][name], kind.shape, FINE)
+                * self.tex["texture_gain"][name]
                 * s["texture_scale"]
             )
             phase = gaussian_filter1d(
@@ -199,7 +200,22 @@ class Scene:
         ut = np.interp(u, self.printed, self.nominal)
         # rows of the transport run from the back to the front edge; here y = 0 is the front edge
         rr, cc = np.meshgrid((D - y) / 0.25 - 0.5, ut / 0.2 - 0.5, indexing="ij")
-        return bilinear(e, rr, cc).astype("f4")
+        f = bilinear(e, rr, cc).astype("f4")
+        # the first reflection off the flat top, seen at a grazing angle: the sky behind the card, low down
+        p = np.radians(max(self.s["pitch"], 1))
+        for light, g in self.lights:
+            back = (
+                fresnel(np.sin(p))
+                * (
+                    light[:, int(EL * np.sin(p)) * AZ + AZ // 2 - 1]
+                    + light[:, int(EL * np.sin(p)) * AZ + AZ // 2]
+                )
+                / 2
+            )
+            f += (back.astype("f4") * self.scale) * self.along(g, u).astype("f4")[
+                None, :, None
+            ]
+        return f
 
     def truth(self):
         """Light leaving an infinitely wide patch of each patch's material, in the light at its place."""
@@ -277,7 +293,7 @@ class Scene:
         corners = [
             self.project(p)
             for x in (-2, W + 2)
-            for p in ((x, -4, 0), (x, D + 4, 0), (x, 0, H), (x, D, H))
+            for p in ((x, -4, -1.5), (x, D + 4, 0), (x, 0, H), (x, D, H))
         ]
         lo = np.maximum(np.floor(np.min(corners, 0)).astype(int) - 4, 0)
         hi = np.minimum(
@@ -313,6 +329,11 @@ class Scene:
                 2,
                 0,
                 lambda x, y, z: (x >= -2) & (x <= W + 2) & (y >= -4) & (y <= D + 4),
+            )
+            col[k] = foot
+            # the foot block's front side, 1.5 mm down to the sheet it stands on
+            k, _, _, _ = plane(
+                1, -4, lambda x, y, z: (x >= -2) & (x <= W + 2) & (z >= -1.5) & (z < 0)
             )
             col[k] = foot
             k, x, y, _ = plane(

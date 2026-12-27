@@ -20,7 +20,7 @@ replaces real photos.
 python3 transport.py t0.npz --seed 0            # on GitHub (sim.yml): about an hour per block at 3000 paths
 python3 run.py t0.npz,t1.npz OUT 1 2:glare 3:coloured 4:series-blur-7
 python3 pilot.py t0.npz,t1.npz draws.json 1 200
-python3 compare.py real_stats.json r0057,r0059 draws.json
+python3 compare.py real_stats.json 0057,0059 draws.json
 ```
 
 `run.py` writes `NAME.dng` (RAW form, read by the app like a real photo) and `NAME.truth.json` (every setting, the true

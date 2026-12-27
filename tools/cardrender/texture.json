@@ -912,5 +912,6 @@
     "white": 0.0018908426629450658,
     "black": 0.0514470651223619
   },
-  "line_gain": { "cell": 5.0, "white": 1.6, "black": 3.0 }
+  "line_gain": { "cell": 4.2, "white": 2.6, "black": 3.9 },
+  "texture_gain": { "cell": 1.0, "white": 1.2, "black": 1.25 }
 }

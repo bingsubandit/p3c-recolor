@@ -1,6 +1,6 @@
 // Reads generated card photos (tools/cardrender) as the app reads a real one: its DNG decode at the photo route's
 // size, its card detector and its card measurement, all unchanged. `npx vite-node scripts/cardrender_read.ts --
-// IN.dng PREFIX` writes PREFIX.json and PREFIX.f32 (linear sRGB, 3 floats per pixel).
+// IN.dng PREFIX [MAXDIM]` writes PREFIX.json and PREFIX.f32 (linear sRGB, 3 floats per pixel).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { planCard } from '../src/lib/calibration/card';
 import { detectInPhoto, layoutOf } from '../src/lib/calibration/cardDetectJob';
@@ -8,14 +8,18 @@ import { measureCard } from '../src/lib/calibration/cardMeasure';
 import { decodeDng } from '../src/lib/calibration/raw/dng';
 import { applyOrientation } from '../src/lib/calibration/raw/orient';
 
-const [src, out] = process.argv.slice(-2);
+const args = process.argv.slice(
+  process.argv.findIndex((a) => a.endsWith('.dng')),
+);
+const [src, out] = args;
+const maxDim = Number(args[2] ?? 2400);
 const bytes = readFileSync(src);
 const raw = decodeDng(
   bytes.buffer.slice(
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength,
   ) as ArrayBuffer,
-  { maxDim: 2400 },
+  { maxDim },
 );
 const image = applyOrientation(raw.image, raw.orientation) as typeof raw.image;
 const plan = planCard();
@@ -34,6 +38,7 @@ writeFileSync(
     h: image.height,
     cm: raw.colourMatrix,
     corners: found.corners,
+    candidate: found.candidate,
     reasons: found.reasons,
     read,
   }),

@@ -12,7 +12,9 @@ import real_stats
 import stats
 import texture
 
-LINE_GAIN = {"cell": 5.0, "white": 1.6, "black": 3.0}
+# set from draws against the build photos' statistics (the camera chain smooths what was measured after it once)
+LINE_GAIN = {"cell": 4.2, "white": 2.6, "black": 3.9}
+TEXTURE_GAIN = {"cell": 1.0, "white": 1.2, "black": 1.25}
 
 if __name__ == "__main__":
     photos, ref = [], []
