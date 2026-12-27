@@ -77,6 +77,9 @@ export interface CalibrationMeta {
   loaded?: boolean;
   /** the set's fits were made with different shared terms: which fits and terms this table holds (sets.ts) */
   sharedTerms?: string;
+  /** versions of the fit method and of the light model that made the table (stages.ts); absent = 1 */
+  fit?: number;
+  model?: number;
 }
 export interface Calibration {
   /**

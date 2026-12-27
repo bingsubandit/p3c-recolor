@@ -227,6 +227,8 @@ export function mergeStores(
   ];
   const taken = { ...a.taken, ...b.taken };
   return {
+    ...b,
+    ...a,
     version: 1,
     ...(Object.keys(taken).length ? { taken } : {}),
     ...(aside.length ? { aside } : {}),
