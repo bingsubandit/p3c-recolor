@@ -4,6 +4,23 @@ import type { ObjectState, ProjectState } from '../state/session';
 import type { ProjectDoc } from '../undo/store';
 import type { ModelRef, TexParams } from '../undo/modelRef';
 import { placedObject, type PlacedObject } from './scene';
+import type { ShareRaw } from './share';
+
+/** A model name without its extension. */
+export const stem = (name: string) => name.replace(/\.\w+$/i, '');
+
+const itemsOf = (o: PlacedObject): number[] | undefined =>
+  (o.source.loaded.raw as Partial<ShareRaw> | null | undefined)?.items;
+
+/** The file every object is a share of, by its name; undefined: they are not all shares of one. */
+export function splitFile(
+  objects: readonly PlacedObject[],
+): string | undefined {
+  const files = objects[0]?.source.files;
+  return files && objects.every((o) => itemsOf(o) && o.source.files === files)
+    ? stem(files[0].name)
+    : undefined;
+}
 
 /**
  * The stored form of the document. `tex` is what the texture controls show, which may be ahead of the conversion
@@ -23,6 +40,10 @@ export function storedProject(
         name: o.name,
         colours: o.colours,
         record: recordOf(o.source),
+        ...(itemsOf(o) ? { items: itemsOf(o) } : {}),
+        ...(itemsOf(o) && o.source.files
+          ? { file: stem(o.source.files[0].name) }
+          : {}),
         at: o.at,
         tex: o.source.source
           ? doc.objects.length === 1 || o.id === texOf

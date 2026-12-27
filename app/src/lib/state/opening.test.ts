@@ -38,6 +38,33 @@ describe('expectedModel', () => {
       inspector: true,
     });
   });
+
+  it('names objects split from one file after it, without a count', () => {
+    const split = (file: string[]) =>
+      parseSession({
+        v: SESSION_VERSION,
+        prefs: {},
+        project: {
+          objects: file.map((f, i) => ({
+            id: i + 1,
+            name: `m${i + 1}`,
+            colours: { 1: 1 },
+            items: [i],
+            file: f,
+            record: `project-files-${f}`,
+          })),
+          palette: { targets: { 1: '#ff0000' } },
+        },
+      });
+    expect(expectedModel(split(['vase', 'vase']))).toMatchObject({
+      name: 'vase',
+      more: 0,
+    });
+    expect(expectedModel(split(['vase', 'lamp']))).toMatchObject({
+      name: 'm1',
+      more: 1,
+    });
+  });
 });
 
 describe('waitOver', () => {

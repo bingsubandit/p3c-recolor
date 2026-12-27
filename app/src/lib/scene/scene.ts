@@ -76,12 +76,17 @@ type Shape = Pick<PlacedObject, 'source' | 'colours'>;
 
 /**
  * See-through colours are never shared between objects: every later object that uses one gets a colour id of its own,
- * with the same target, mix and setting, merged among themselves as the originals are. Nothing to do: the arguments.
+ * with the same target, mix and setting, merged among themselves as the originals are. `copies`: [the id, its copy].
+ * Nothing to do: the arguments.
  */
 export function ownSeeThrough(
   objects: readonly PlacedObject[],
   pal: PaletteState,
-): { objects: readonly PlacedObject[]; pal: PaletteState } {
+): {
+  objects: readonly PlacedObject[];
+  pal: PaletteState;
+  copies: readonly (readonly [number, number])[];
+} {
   let next = Math.max(0, ...Object.keys(pal.targets).map(Number)) + 1;
   const taken = new Set<number>();
   const copies: [number, number][] = [];
@@ -104,7 +109,7 @@ export function ownSeeThrough(
         links.push([renamed.get(a)!, renamed.get(b)!]);
     return renamed.size ? { ...o, colours } : o;
   });
-  if (!copies.length) return { objects, pal };
+  if (!copies.length) return { objects, pal, copies };
   const copied = <T>(of: Record<number, T>): Record<number, T> => ({
     ...of,
     ...Object.fromEntries(
@@ -119,6 +124,7 @@ export function ownSeeThrough(
   ];
   return {
     objects: out,
+    copies,
     pal: {
       ...pal,
       targets: copied(pal.targets),

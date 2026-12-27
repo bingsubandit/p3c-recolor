@@ -109,17 +109,17 @@ describe('session v2 -> v3 (filament material)', () => {
   });
   it('upgrades a stored v2 session; the project becomes a plate of one', () => {
     const s = parseSession(JSON.parse(JSON.stringify(v2)));
-    expect(s.v).toBe(4);
+    expect(s.v).toBe(5);
     expect(s.prefs).toEqual(v2.prefs);
     expect(s.project).toEqual(plate());
   });
   it('upgrades v1 through both steps', () => {
     const s = parseSession({ v: 1, prefs: {}, project: project() });
-    expect(s.v).toBe(4);
+    expect(s.v).toBe(5);
     expect(s.project!.objects[0].name).toBe('cube');
   });
   it('rejects a future version and keeps the clean session', () => {
-    expect(parseSession({ v: 5, prefs: {}, project: plate() })).toEqual(
+    expect(parseSession({ v: 6, prefs: {}, project: plate() })).toEqual(
       emptySession(),
     );
   });
@@ -138,7 +138,7 @@ describe('session v1 -> v2 (transparency)', () => {
   it('upgrades a stored v1 session; groups stay opaque', () => {
     const s = parseSession(JSON.parse(JSON.stringify(v1)));
     expect(s.v).toBe(SESSION_VERSION);
-    expect(SESSION_VERSION).toBe(4);
+    expect(SESSION_VERSION).toBe(5);
     expect(s.project!.palette.transparency).toBeUndefined();
     expect(s.project!.palette.recipes).toEqual(project().palette.recipes);
     expect(s.prefs.panelWidth).toBe(400);
@@ -216,7 +216,7 @@ describe('migrate', () => {
     ['no version', { a: 1 }],
     ['version 0', { v: 0 }],
     ['float version', { v: 1.5 }],
-    ['future version', { v: 4 }],
+    ['future version', { v: 6 }],
   ])('rejects %s', (_n, raw) => expect(migrate(raw, 3, migs)).toBeNull());
   it('rejects a missing step and a throwing step', () => {
     expect(migrate({ v: 1 }, 3, { 1: migs[1] })).toBeNull();
@@ -305,6 +305,29 @@ describe('session v3 -> v4 (a plate of objects)', () => {
       },
     };
     expect(parseSession(JSON.parse(JSON.stringify(two)))).toEqual(two);
+  });
+  it('a v4 session as stored by builds before splitting reads back unchanged', () => {
+    const v4 = { ...full(), v: 4 };
+    expect(parseSession(JSON.parse(JSON.stringify(v4)))).toEqual(full());
+  });
+  it('keeps the items and file name of a share, and nothing unusable of them', () => {
+    const object = (extra: object) =>
+      parseSession({
+        ...full(),
+        project: {
+          ...plate(),
+          objects: [{ ...plate().objects[0], ...extra }],
+        },
+      }).project!.objects[0];
+    expect(object({ items: [1, 0], file: 'vase' })).toMatchObject({
+      items: [1, 0],
+      file: 'vase',
+    });
+    for (const items of [[], [-1], 'x', [0.5]]) {
+      const o = object({ items, file: 'vase' });
+      expect(o.items).toBeUndefined();
+      expect(o.file).toBeUndefined();
+    }
   });
   it('drops an unusable object, and a project left with none', () => {
     const bad = { ...plate().objects[0], colours: {} };
