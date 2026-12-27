@@ -2,16 +2,16 @@
 import * as Cal from './calibration/store';
 import type { RGB } from './color';
 import type { Recipe } from './types';
-import { flatTopColour, SLOPE_ANGLES } from './flatTopColour';
+import { flatTopColour } from './flatTopColour';
 import { bakeModelV2 } from './lightmodel/bakeCoreV2';
 import type { ModelV2 } from './lightmodel/v2/types';
 import {
-  MID_ANGLE_DEG,
   recipeKey,
   setFlatTopSource,
   table,
   type FlatSide,
   type FlatTopSource,
+  type LowSource,
   type SlopeSource,
   type Table,
 } from './optimizer';
@@ -108,31 +108,40 @@ function shippedSlopes(s: Shipped): Map<string, SlopePair> {
   return out;
 }
 
-/**
- * The value at the middle design angle between the two slope values, as the preview interpolates it
- * (optimizer.slopeLin).
- */
-const midOf = ([p, q]: SlopePair): RGB => {
-  const t =
-    (MID_ANGLE_DEG - SLOPE_ANGLES[0]) / (SLOPE_ANGLES[1] - SLOPE_ANGLES[0]);
-  return [0, 1, 2].map((c) => p[c] * (1 - t) + q[c] * t) as RGB;
-};
-
-/** The middle column (`optimizer.setMidColumn`) of the face-up values among `pairs`, keyed by `slopeKey`. */
-export function midColumnOf(
+/** The values at 30 and 60 degrees the bands' mixes are chosen from (`optimizer.setSlopeColumn`): the face-up pairs. */
+export function slopeColumnOf(
   pairs: ReadonlyMap<string, SlopePair>,
-): Map<string, RGB> {
+): Map<string, SlopePair> {
   const prefix = 'top:' satisfies `${FlatSide}:`;
-  const out = new Map<string, RGB>();
+  const out = new Map<string, SlopePair>();
   for (const [k, v] of pairs)
-    if (k.startsWith(prefix)) out.set(k.slice(prefix.length), midOf(v));
+    if (k.startsWith(prefix)) out.set(k.slice(prefix.length), v);
   return out;
 }
 
-/** The middle column of a shipped table, from its pre-baked slope values. */
-export const shippedMidColumn = (
+/** The column of a shipped table, from its pre-baked slope values. */
+export const shippedSlopeColumn = (
   s: Shipped = currentShipped(),
-): Map<string, RGB> => midColumnOf(shippedSlopes(s));
+): Map<string, SlopePair> => slopeColumnOf(shippedSlopes(s));
+
+const lowMaps = new WeakMap<Table, Map<string, RGB>>();
+function shippedLows(s: Shipped): Map<string, RGB> {
+  let out = lowMaps.get(s.table);
+  if (out) return out;
+  lowMaps.set(s.table, (out = new Map()));
+  if (s.slopes.table !== s.table.version) return out;
+  for (const [i, r] of s.table.recipes.entries()) {
+    const recipe = { slots: r.c, ratios: r.r };
+    const top = s.slopes.top_low?.[i],
+      under = s.slopes.under_low?.[i];
+    if (top) out.set(slopeKey(recipe, 'top'), top as RGB);
+    if (under) out.set(slopeKey(recipe, 'under'), under as RGB);
+  }
+  return out;
+}
+
+/** Values at 15 degrees computed for tables without a shipped column, by model object. */
+export const computedLows = new WeakMap<object, Map<string, RGB>>();
 
 export const previewSlopes: SlopeSource = (recipe, side) => {
   const shipped = shippedOf(table);
@@ -141,7 +150,14 @@ export const previewSlopes: SlopeSource = (recipe, side) => {
   return m && computedSlopes.get(m.source)?.get(slopeKey(recipe, side));
 };
 
+export const previewLows: LowSource = (recipe, side) => {
+  const shipped = shippedOf(table);
+  if (shipped) return shippedLows(shipped).get(slopeKey(recipe, side));
+  const m = tableFlatModel();
+  return m && computedLows.get(m.source)?.get(slopeKey(recipe, side));
+};
+
 export function installFlatTop(): () => void {
-  setFlatTopSource(previewFlatTop, previewSlopes);
+  setFlatTopSource(previewFlatTop, previewSlopes, previewLows);
   return () => setFlatTopSource(null);
 }

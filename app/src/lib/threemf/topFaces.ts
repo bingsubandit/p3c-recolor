@@ -1,4 +1,4 @@
-// Stage 3B export: paint the upward faces of the S and M bands (topFaceRule.ts) in the top and middle mix.
+// Stage 3B export: paint the upward faces below the wall band (topFaceRule.ts) in the mix of their band.
 // Design and slice facts: project/research/s3b-tops-design-2026-12-17.md (sections 2, 3 row B, 7 items 4 and 5).
 //   - Bambu carries painted colour down `top_color_penetration_layers` (5 layers = 1.0 mm), so a paint_color on the
 //     triangles of a top gives the top recipe the visible top layers; the walls and the faces of the R band
@@ -22,7 +22,11 @@ import {
   parsePartSubtypes,
 } from './load';
 import {
-  TOP_MID,
+  bandOfSlice,
+  PAINT_BANDS,
+  PAINT_SLICES,
+  paintedSlice,
+  TOP_NONE,
   TOP_THIN,
   topFaceDecision,
   type TopRuleProcess,
@@ -31,11 +35,11 @@ import { capDepthAt, topLayerOf } from './capDepth';
 import { decodePaint, encodePaint, mapPaintStates } from './paint';
 
 export interface TopFaceReport {
-  /** triangles painted in a top or middle mix */
+  /** triangles painted in a mix of their band */
   repainted: number;
-  /** of `repainted`, those painted in a middle mix */
-  mid: number;
-  /** upward triangles of the S and M bands (candidates) */
+  /** `repainted` by band */
+  bands: number[];
+  /** upward triangles below the wall band (candidates) */
   candidates: number;
   /** candidates left in the wall recipe because less than the top shell lies under them */
   thin: number;
@@ -57,19 +61,16 @@ interface Placement {
   ext: number;
 }
 
-/** The slots the painted faces of a band hold before the repaint. */
-export type BandSlots = { top: Set<number>; mid: Set<number> };
+/** The slots the painted faces of each slice (topFaceRule.sliceOf) hold before the repaint. */
+export type BandSlots = Set<number>[];
 
 /**
- * Rewrite the model files of `zip` (paint strings already in the export's slots): every upward triangle of the S or M
- * band gets the slot of its band's map for its current slot (leaf by leaf of a painted tree, the part's extruder for
+ * Rewrite the model files of `zip` (paint strings already in the export's slots): every upward triangle below the wall
+ * band gets the slot of its slice's map for its current slot (leaf by leaf of a painted tree, the part's extruder for
  * unpainted ones). `plan` is asked for the maps once, with the slots that are on such faces, so that no slot is made for
  * a mix no face takes. `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
  */
-export type BandMaps = {
-  top: ReadonlyMap<number, number>;
-  mid: ReadonlyMap<number, number>;
-};
+export type BandMaps = readonly ReadonlyMap<number, number>[];
 
 export async function paintTopFaces(
   zip: JSZip,
@@ -83,7 +84,7 @@ export async function paintTopFaces(
 
 export const noTopFaces = (): TopFaceReport => ({
   repainted: 0,
-  mid: 0,
+  bands: new Array<number>(PAINT_BANDS).fill(0),
   candidates: 0,
   thin: 0,
   shared: 0,
@@ -214,18 +215,21 @@ export async function prepareTopFaces(
     a.ext === b.ext &&
     a.m.slice(0, 9).every((v, i) => Math.abs(v - b.m[i]) < 1e-9);
 
-  const used: BandSlots = { top: new Set(), mid: new Set() };
+  const used: BandSlots = Array.from(
+    { length: PAINT_SLICES },
+    () => new Set<number>(),
+  );
   for (let pi = 0; pi < placed.length; pi++) {
     const p = placed[pi];
     const g = groups.get(p.file + '#' + p.objectId)!;
     if (g[0] !== p || !g.every((q) => same(p, q))) continue;
     for (let t = 0; t < p.mesh.tris.length / 3; t++) {
-      const dec = decision[offs[pi] + t];
-      if (dec === 0 || dec === TOP_THIN) continue;
+      const slice = paintedSlice(decision[offs[pi] + t]);
+      if (slice === undefined) continue;
       const ps = p.mesh.paint[t];
       const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
       mapPaintStates(tree, (s) => {
-        (dec === TOP_MID ? used.mid : used.top).add(s === 0 ? p.ext : s);
+        used[slice].add(s === 0 ? p.ext : s);
         return s;
       });
     }
@@ -241,7 +245,7 @@ export async function prepareTopFaces(
       const tri = new Map<number, string>();
       for (let t = 0; t < nt; t++) {
         const dec = decision[offs[pi] + t];
-        if (dec === 0) continue;
+        if (dec === TOP_NONE) continue;
         report.candidates += g.length;
         if (!ok) {
           report.shared += g.length;
@@ -253,7 +257,8 @@ export async function prepareTopFaces(
         }
         const ps = p.mesh.paint[t];
         const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
-        const of = dec === TOP_MID ? slotOf.mid : slotOf.top;
+        const slice = paintedSlice(dec)!;
+        const of = slotOf[slice];
         const next = mapPaintStates(tree, (s) => {
           const slot = s === 0 ? p.ext : s;
           return of.get(slot) ?? s;
@@ -262,7 +267,7 @@ export async function prepareTopFaces(
         if (enc === (ps ?? '')) continue;
         tri.set(t, enc);
         report.repainted += g.length;
-        if (dec === TOP_MID) report.mid += g.length;
+        report.bands[bandOfSlice(slice)] += g.length;
         if (!withCapCounts) continue;
         const o = (offs[pi] + t) * 9;
         capXY.push(

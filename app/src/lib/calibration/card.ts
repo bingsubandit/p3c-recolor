@@ -58,6 +58,7 @@ import {
 
 import JSZip from 'jszip';
 import { CARD } from './cardGeometry';
+import { cardSizes, NEWER_CARD } from './cardDesigns';
 import { addFrontMark } from './cardFrontMark';
 
 export { CARD };
@@ -443,6 +444,9 @@ export function planCardGrid(
       : undefined;
   // a null entry is a blank at its position (printed in the base filament, never a nub, never measured)
   const cellItems = rows.flat().filter((x): x is Item => x !== null);
+  // a swatch card (swatch.ts) is made by the caller from the palette: its own design id
+  const design = meta.design ?? 'swatch-grid-v1';
+  const size = cardSizes(design);
   const hasK = kSlot !== undefined,
     hasW = wSlot !== undefined;
   const items: Item[] = [...cellItems];
@@ -464,7 +468,7 @@ export function planCardGrid(
   let u = 0;
   for (let i = 0; i <= cols; i++) {
     const black = i % 2 === 0;
-    const w = black ? CARD.kStripW : CARD.wStripW;
+    const w = black ? size.kStripW : size.wStripW;
     const ref = black ? refs.black : refs.white;
     strips.push({
       kind: black ? 'black' : 'white',
@@ -472,11 +476,11 @@ export function planCardGrid(
       u1: u + w,
       nub: ref ?? -1,
     });
-    u += w + (i < cols ? CARD.cellW : 0);
+    u += w + (i < cols ? size.cellW : 0);
   }
   const width = u;
   const nRows = rows.length;
-  const height = nRows * CARD.cellH;
+  const height = nRows * size.cellH;
   const rowOf: number[] = [],
     colOf: number[] = [];
   rows.forEach((row, r) =>
@@ -511,9 +515,9 @@ export function planCardGrid(
       label: recipeText(it.recipe),
       role: it.role,
       u0: left,
-      u1: isCell ? left + CARD.cellW : 0,
-      v0: isCell ? r * CARD.cellH : 0,
-      v1: isCell ? (r + 1) * CARD.cellH : 0,
+      u1: isCell ? left + size.cellW : 0,
+      v0: isCell ? r * size.cellH : 0,
+      v1: isCell ? (r + 1) * size.cellH : 0,
     };
   });
   const blanks: CardPlan['blanks'] = [];
@@ -522,14 +526,12 @@ export function planCardGrid(
       if (row[c]) continue;
       blanks.push({
         u0: strips[c].u1,
-        u1: strips[c].u1 + CARD.cellW,
-        v0: r * CARD.cellH,
-        v1: (r + 1) * CARD.cellH,
+        u1: strips[c].u1 + size.cellW,
+        v0: r * size.cellH,
+        v1: (r + 1) * size.cellH,
       });
     }
   });
-  // a swatch card (swatch.ts) is made by the caller from the palette: its own design id
-  const design = meta.design ?? 'swatch-grid-v1';
   const setFs = (getActiveFilamentSet() ?? BUILTIN_SET).filaments;
   const plan: CardPlan = {
     nubs,
@@ -538,8 +540,8 @@ export function planCardGrid(
     rows: nRows,
     width,
     height,
-    footWidth: width + 2 * CARD.footSide,
-    footDepth: CARD.footFront + CARD.depth + CARD.footBack,
+    footWidth: width + 2 * size.footSide,
+    footDepth: size.footFront + size.depth + size.footBack,
     strips,
     blanks,
     refs,
@@ -603,9 +605,10 @@ export function addCardParts(
 ) {
   const [bx, by] = center;
   const base = st.base;
-  const T = CARD.footThickness;
-  const yFace = by - CARD.depth / 2;
-  const yBack = by + CARD.depth / 2;
+  const size = cardSizes(plan.design);
+  const T = size.footThickness;
+  const yFace = by - size.depth / 2;
+  const yBack = by + size.depth / 2;
   const x0 = bx - plan.width / 2;
   const box = (
     name: string,
@@ -633,10 +636,10 @@ export function addCardParts(
   prismXY(
     s,
     [
-      [bx - plan.footWidth / 2, yFace - CARD.footFront],
-      [bx + plan.footWidth / 2, yFace - CARD.footFront],
-      [bx + plan.footWidth / 2, yBack + CARD.footBack],
-      [bx - plan.footWidth / 2, yBack + CARD.footBack],
+      [bx - plan.footWidth / 2, yFace - size.footFront],
+      [bx + plan.footWidth / 2, yFace - size.footFront],
+      [bx + plan.footWidth / 2, yBack + size.footBack],
+      [bx - plan.footWidth / 2, yBack + size.footBack],
     ],
     0,
     T,
@@ -666,7 +669,7 @@ export function addCardParts(
     box(`blank ${i + 1}`, base, x0 + b.u0, x0 + b.u1, zTop - b.v1, zTop - b.v0),
   );
   // last, so every other part is as without it
-  if (frontMark) addFrontMark(s, bx, yFace - CARD.footFront, base);
+  if (frontMark) addFrontMark(s, bx, yFace - size.footFront, base, size);
 }
 
 /** The soup as the arrays the exporter takes. */
@@ -782,6 +785,9 @@ export async function withPlanFile(
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
+/** Version of the plan text; a reader refuses a newer one. */
+export const CARD_PLAN_VERSION = 1;
+
 /** Name of the fenced block in the legend (and of the file in the 3MF) that carries the whole plan. */
 export const CARD_PLAN_FENCE = 'p3c-card-plan';
 
@@ -802,7 +808,7 @@ export function serializeCardPlan(plan: CardPlan): string {
     });
   return JSON.stringify({
     format: CARD_PLAN_FENCE,
-    version: 1,
+    version: CARD_PLAN_VERSION,
     design: plan.design,
     planId: plan.planId,
     available: plan.available,
@@ -819,6 +825,7 @@ export function serializeCardPlan(plan: CardPlan): string {
 export function rebuildCardPlan(text: string): CardPlan {
   let o: {
     format?: string;
+    version?: number;
     design?: string;
     planId?: string;
     available?: number[];
@@ -837,6 +844,10 @@ export function rebuildCardPlan(text: string): CardPlan {
   } catch {
     throw new Error('This file does not hold a card plan.');
   }
+  if (o?.format === CARD_PLAN_FENCE && (o.version ?? 1) > CARD_PLAN_VERSION)
+    throw new Error(NEWER_CARD);
+  // no file without a design name was written; one would be of the first design
+  if (o?.format === CARD_PLAN_FENCE) o.design ??= CARD_DESIGN_SLOT_V1;
   if (
     o?.format !== CARD_PLAN_FENCE ||
     typeof o.design !== 'string' ||
@@ -868,6 +879,7 @@ export function rebuildCardPlan(text: string): CardPlan {
 }
 
 export function cardLegendMarkdown(plan: CardPlan): string {
+  const size = cardSizes(plan.design);
   const k = plan.refs.black !== undefined,
     w = plan.refs.white !== undefined;
   const kName = k
@@ -881,7 +893,7 @@ export function cardLegendMarkdown(plan: CardPlan): string {
     '',
     `Plan: design ${plan.design}, id ${plan.planId}. Keep it: the app reads the photo against exactly this plan.`,
     '',
-    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. One upright card, ${plan.width.toFixed(0)} mm wide and ${plan.height.toFixed(0)} mm tall (${plan.footWidth.toFixed(0)} x ${(plan.footDepth + CARD.tabDeep).toFixed(0)} mm on the bed with its black foot and small tab), ${plan.cells} colour cells in ${plan.rows} rows of ${plan.cols} (each ${CARD.cellW} x ${CARD.cellH} mm), separated by vertical strips: ${kName} (${CARD.kStripW} mm) and ${wName} (${CARD.wStripW} mm) alternate, so every cell has a black strip on one side and a white strip on the other at its own height.`,
+    `Filaments: ${plan.available.map((s) => slotName(s)).join(', ')}. One upright card, ${plan.width.toFixed(0)} mm wide and ${plan.height.toFixed(0)} mm tall (${plan.footWidth.toFixed(0)} x ${(plan.footDepth + size.tabDeep).toFixed(0)} mm on the bed with its black foot and small tab), ${plan.cells} colour cells in ${plan.rows} rows of ${plan.cols} (each ${size.cellW} x ${size.cellH} mm), separated by vertical strips: ${kName} (${size.kStripW} mm) and ${wName} (${size.wStripW} mm) alternate, so every cell has a black strip on one side and a white strip on the other at its own height.`,
     '',
     `Print it standing up, with your usual process (walls and infill as for a model: the cells are not solid, they have the same walls and sparse infill behind the face as your prints) and the same filaments as your models. Print with 3+ walls. Do not change the settings of the object.`,
     '',

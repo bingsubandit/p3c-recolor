@@ -5,14 +5,17 @@
 // (cardSide.ts). 8 x 4 mm is easy to see and feel in the hand, many extrusion lines wide, and the second card's tab of
 // a multi-card print fits the gap between cards.
 import type { Soup } from '../strip';
+import type { CardSizes } from './cardDesigns';
 import { CARD } from './cardGeometry';
 
 /** Segments of each rounded corner. */
 const ARC = 6;
 
 /** The tab seen from above, counter-clockwise, centred on x = 0, its inner edge on y = 0, sticking out to -y. */
-export function tabOutline(): [number, number][] {
-  const { tabWide: w, tabDeep: d, tabRadius: r } = CARD;
+export function tabOutline(
+  size: Pick<CardSizes, 'tabWide' | 'tabDeep' | 'tabRadius'> = CARD,
+): [number, number][] {
+  const { tabWide: w, tabDeep: d, tabRadius: r } = size;
   const arc = (cx: number, cy: number, from: number) =>
     Array.from({ length: ARC + 1 }, (_, i): [number, number] => {
       const a = from + (i / ARC) * (Math.PI / 2);
@@ -32,11 +35,12 @@ export function addFrontMark(
   cx: number,
   yFront: number,
   state: number,
+  size: CardSizes,
 ) {
   type P = [number, number, number];
-  const ring = tabOutline().map(([x, y]) => [cx + x, yFront + y]);
+  const ring = tabOutline(size).map(([x, y]) => [cx + x, yFront + y]);
   const at = (i: number, z: number): P => [ring[i][0], ring[i][1], z];
-  const top = CARD.footThickness;
+  const top = size.footThickness;
   s.begin('front mark', state);
   for (let i = 1; i + 1 < ring.length; i++) {
     s.add(at(0, top), at(i, top), at(i + 1, top), state);

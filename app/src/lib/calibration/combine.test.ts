@@ -20,6 +20,35 @@ const nub = (index: number, lin: RGB, warning?: string): MeasuredNub => ({
 });
 
 describe('combineMeasurements', () => {
+  it('the reading error of a combined cell is the same in every order of the photos, and that of one photo is kept', () => {
+    const shot = (photo: number, se: number) =>
+      [nub(0, [0.2, 0.3, 0.4]), ...context(photo)].map((n) => ({
+        ...n,
+        se: [se, se, se] as RGB,
+        relSe: [se, 2 * se, se] as RGB,
+      }));
+    const photos = [shot(1, 0.001), shot(2, 0.004), shot(3, 0.02)];
+    expect(combineMeasurements([photos[2]]).nubs[0].relSe).toEqual([
+      0.02, 0.04, 0.02,
+    ]);
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ].map((o) => combineMeasurements(o.map((i) => photos[i])).nubs[0]);
+    const first = orders[0];
+    for (const n of orders)
+      for (let c = 0; c < 3; c++) {
+        expect(n.se![c]).toBeCloseTo(first.se![c], 12);
+        expect(n.relSe![c]).toBeCloseTo(first.relSe![c], 12);
+      }
+    // a weighted mean of the photos' errors: no smaller than the best one's, since they may be fully correlated
+    expect(first.se![0]).toBeGreaterThan(0.001);
+    expect(first.se![0]).toBeLessThan(0.02);
+  });
   it('one photo is returned as is, without a spread', () => {
     const c = combineMeasurements([[nub(0, [0.2, 0.3, 0.4])]]);
     expect(c.nubs[0].lin).toEqual([0.2, 0.3, 0.4]);

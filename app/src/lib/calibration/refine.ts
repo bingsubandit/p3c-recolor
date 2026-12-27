@@ -14,6 +14,7 @@
 //
 // Only the 90-degree column is refined, as the fast bake only moved that column to the engine; the slope columns
 // (60, 30 and 10 degrees) stay as the v1 bake made them.
+import { STAGES, versionOf } from './stages';
 import type { RGB } from '../color';
 import { defaultWorkerCount } from '../workers';
 import { bakeTable } from '../lightmodel/bake';
@@ -67,7 +68,14 @@ export function calibrationKey(c: Calibration): string {
  * own bake.
  */
 export function refinable(c: Calibration | null): c is Calibration {
-  return !!c && !c.modelV2 && !c.meta.uncalibrated && !shippedOf(c.table);
+  // a finer bake of an outdated table would mix two light models
+  return (
+    !!c &&
+    !c.modelV2 &&
+    !c.meta.uncalibrated &&
+    versionOf(c.meta.model) === STAGES.model &&
+    !shippedOf(c.table)
+  );
 }
 
 /** Refined 90-degree values, keyed `calibration|recipe`. */

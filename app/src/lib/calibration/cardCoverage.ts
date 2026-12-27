@@ -22,8 +22,8 @@
 // Noise. The residual of an observation, in the fit's metric (Lab difference scaled so that its norm is dE00,
 // calibrate.ts `residualNow`), is N(0, (sigma_o^2 / 3) I_3) with
 //   sigma_o^2 = sigma_photo,o^2 + sigma_mc,fit^2 + sigma_model^2:
-// sigma_photo,o the cell's own reading error (its relSe through the Lab Jacobian, plus the per-photo capture sd
-// PHOTO_SD_DE00), sigma_mc,fit the fit's own Monte Carlo noise per observation (`fitTarget`), sigma_model the model
+// sigma_photo,o the cell's own reading error (its relSe through the Lab Jacobian, taken as common to the channels:
+// see `noiseOf`; plus the per-photo capture sd PHOTO_SD_DE00), sigma_mc,fit the fit's own Monte Carlo noise per observation (`fitTarget`), sigma_model the model
 // discrepancy (a declared prior value, updated by the card's residuals after the fit: `sigmaModelPosterior`). With
 // J_o the 3 x 3 Jacobian of the metric vector with respect to the reflectance channels, the information over all
 // (channel, filament) parameters is
@@ -837,11 +837,16 @@ export function assemble(
     const jac =
       row.jac ??
       row.kappa.map((k, c) => [0, 1, 2].map((d) => (c === d ? k : 0)));
-    // reading error through the Jacobian: the metric vector's variance is |J diag(se)|_F^2
+    // Reading error through the Jacobian. A cell's error has a part common to the channels (the white line the
+    // channels are divided by, a grey factor: 0.91 to 0.97 correlated between channels on the development photos, and
+    // several times the pixel noise) and a part per channel (the patch's pixels). The reading carries only their
+    // quadrature sum, so all of it is taken as common: e = se z with one z ~ N(0, 1), Cov = se se^T, and the metric
+    // vector's variance is |J se|^2. Limit: the per-channel part is understated in the opponent (hue) directions,
+    // where the columns of J cancel (its own variance would be sum_c se_c^2 |J_c|^2). Adding the channels as
+    // independent instead counts the grey factor as hue noise.
     const read = se
-      ? [0, 1, 2].reduce(
-          (s, c) =>
-            s + se[c] ** 2 * [0, 1, 2].reduce((q, r) => q + jac[r][c] ** 2, 0),
+      ? jac.reduce(
+          (s, r) => s + (r[0] * se[0] + r[1] * se[1] + r[2] * se[2]) ** 2,
           0,
         )
       : 0;
@@ -1147,7 +1152,18 @@ export interface CoverageOptions {
   maxGrowth?: number;
   /** decision rule (default 'legacy', the production rule; 's5' is research code) */
   rule?: 'legacy' | 's5';
+  /** `limitedRows` of this model and plan, computed before (only without the 'filtered' stage) */
+  rows?: Map<string, RecipeRow>;
 }
+
+/**
+ * The rows of the card's cells and references. They depend on the model and the plan alone, not on which readings
+ * are accepted (each row is seeded by its recipe), so the coverage of any accepted set follows from them exactly.
+ */
+export const limitedRows = (
+  model: Model,
+  plan: CardPlan,
+): Map<string, RecipeRow> => sensitivityRows(model, planRecipes(plan));
 
 /**
  * The coverage of a plan at its three stages (filtered candidates, the card's cells, the accepted cells). `model`
@@ -1169,7 +1185,8 @@ export function planCoverage(
   ];
   const limited = planRecipes(plan);
   const all = [...(want.has('filtered') ? filtered : []), ...limited];
-  const rows = sensitivityRows(model, all, opts.photons, opts.seed);
+  const rows =
+    opts.rows ?? sensitivityRows(model, all, opts.photons, opts.seed);
   const refs = {
     ...(plan.refs.black !== undefined
       ? { black: plan.nubs[plan.refs.black].recipe.slots[0] }

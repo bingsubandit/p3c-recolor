@@ -1,13 +1,13 @@
 // One object of the plate in the viewer's scene: its mesh, colour table and materials. Draws no DOM.
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { hexToLin } from '../lib/color';
+import { hexToLin, type RGB } from '../lib/color';
 import {
-  predictedLinMid,
+  predictedLinPainted,
   predictedLinRegular,
-  predictedLinTop,
   predictedLinUnder,
   toDisplayLin,
+  recipeKey,
 } from '../lib/optimizer';
 import {
   previewOptics,
@@ -16,6 +16,7 @@ import {
 } from '../lib/previewOptics';
 import { ROT_IDENT, T_IDENT } from '../lib/orientation';
 import { regionExtruders } from '../lib/orient/job';
+import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
 import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
 import type { ViewMode, ViewObject } from './Viewer';
@@ -120,10 +121,7 @@ export function ViewerObject({
     seeThrough,
     hidden = EMPTY,
     highlight = null,
-    tops,
-    keepR,
-    mids,
-    keepMidR,
+    slices,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -153,6 +151,10 @@ export function ViewerObject({
     geo.setAttribute('position', new THREE.BufferAttribute(base.positions, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(prepared.normals, 3));
     geo.setAttribute('aRegion', new THREE.BufferAttribute(prepared.region, 1));
+    geo.setAttribute(
+      'aFace',
+      new THREE.BufferAttribute(prepared.faces, 4, true),
+    );
     geo.setAttribute(
       'aTop',
       new THREE.BufferAttribute(new Uint8Array(corners), 1),
@@ -299,36 +301,44 @@ export function ViewerObject({
 
   // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
   const mixLuts = useMemo(() => {
-    const lut = new Map<number, Float32Array>();
-    const lutMid = new Map<number, Float32Array>();
+    const sliceLuts = new Map<number, Float32Array[]>();
     const lutRegular = new Map<number, Float32Array>();
     const lutUnder = new Map<number, Float32Array>();
-    if (mode !== 'predicted') return { lut, lutMid, lutRegular, lutUnder };
+    if (mode !== 'predicted') return { sliceLuts, lutRegular, lutUnder };
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
+    const lutOf = (colour: (angle: number) => RGB) => {
+      const t = new Float32Array(LUT_STEPS * 3);
+      for (let k = 0; k < LUT_STEPS; k++) t.set(toDisplayLin(colour(k)), k * 3);
+      return t;
+    };
+    const painted = new Map<string, Float32Array>();
     for (const e of regionExtruders(base.usedExtruders)) {
       const a = of.get(e);
       if (!a) continue;
-      const t = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        t.set(toDisplayLin(predictedLinTop(a.recipe, k)), k * 3);
-      lut.set(e, t);
-      const m = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        m.set(toDisplayLin(predictedLinMid(a.recipe, k)), k * 3);
-      lutMid.set(e, m);
-      const u = new Float32Array(LUT_STEPS * 3);
-      for (let k = 0; k < LUT_STEPS; k++)
-        u.set(toDisplayLin(predictedLinUnder(a.recipe, k)), k * 3);
-      lutUnder.set(e, u);
-      {
-        const r = new Float32Array(LUT_STEPS * 3);
-        for (let k = 0; k < LUT_STEPS; k++)
-          r.set(toDisplayLin(predictedLinRegular(a.recipe, k)), k * 3);
-        lutRegular.set(e, r);
-      }
+      const regular = lutOf((k) => predictedLinRegular(a.recipe, k));
+      lutRegular.set(e, regular);
+      lutUnder.set(
+        e,
+        lutOf((k) => predictedLinUnder(a.recipe, k)),
+      );
+      // the mix the export paints on each slice's faces (slices of a band share it); without one, the wall recipe
+      sliceLuts.set(
+        e,
+        Array.from({ length: PAINT_SLICES }, (_, b) => {
+          const mix = slices?.[b]?.[e];
+          if (!mix) return regular;
+          const key = recipeKey(mix);
+          let lut = painted.get(key);
+          if (!lut) {
+            lut = lutOf((k) => predictedLinPainted(mix, k));
+            painted.set(key, lut);
+          }
+          return lut;
+        }),
+      );
     }
-    return { lut, lutMid, lutRegular, lutUnder };
-  }, [base, mode, assignments, tops, mids]);
+    return { sliceLuts, lutRegular, lutUnder };
+  }, [base, mode, assignments, slices]);
 
   // the colour table the shader reads: one row per region for top, regular and downward faces
   useEffect(() => {
@@ -338,14 +348,12 @@ export function ViewerObject({
     regions.forEach((e, region) => {
       const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
       const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
-      const regular = mixLuts.lutRegular.get(e) ?? mixLuts.lut.get(e);
-      // a downward face, a thin roof or a colour without a mix of its band shows the wall recipe
+      const regular = mixLuts.lutRegular.get(e);
+      // a downward face, a thin roof or a colour without a mix of its slice shows the wall recipe
       // (the rows of viewerPaint.ts)
       const rows = [
-        keepR?.has(e) ? regular : mixLuts.lut.get(e),
-        keepMidR?.has(e)
-          ? regular
-          : (mixLuts.lutMid.get(e) ?? mixLuts.lut.get(e)),
+        ...(mixLuts.sliceLuts.get(e) ??
+          new Array<Float32Array | undefined>(PAINT_SLICES)),
         regular,
         mixLuts.lutUnder.get(e) ?? regular,
       ];
@@ -366,17 +374,7 @@ export function ViewerObject({
     });
     surface.paint.setTable(table);
     world.render();
-  }, [
-    world,
-    surface,
-    base,
-    mode,
-    mixLuts,
-    highlight,
-    seeThrough,
-    keepR,
-    keepMidR,
-  ]);
+  }, [world, surface, base, mode, mixLuts, highlight, seeThrough]);
 
   return null;
 }

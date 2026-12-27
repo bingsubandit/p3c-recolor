@@ -27,6 +27,7 @@ import {
   type CardNub,
   type CardPlan,
 } from './card';
+import { cardSizes, NEWER_CARD } from './cardDesigns';
 import { BUILTIN_SET, type FilamentSet } from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
@@ -270,11 +271,14 @@ export const swatchId = (s: SwatchPlan): string =>
     ]),
   );
 
+/** Version of the swatch plan text; a reader refuses a newer one. */
+export const SWATCH_PLAN_VERSION = 1;
+
 /** The swatch plan as text another device can rebuild it from; each card as `serializeCardPlan` writes it. */
 export function serializeSwatchPlan(s: SwatchPlan): string {
   return JSON.stringify({
     format: SWATCH_PLAN_FENCE,
-    version: 1,
+    version: SWATCH_PLAN_VERSION,
     slots: s.slots,
     capacity: s.capacity,
     cards: s.cards.map((c) => ({
@@ -298,6 +302,7 @@ export function serializeSwatchPlan(s: SwatchPlan): string {
 export function rebuildSwatchPlan(text: string): SwatchPlan {
   let o: {
     format?: string;
+    version?: number;
     slots?: SlotFilament[];
     capacity?: number;
     cards?: { offset: number; plan: string }[];
@@ -313,6 +318,8 @@ export function rebuildSwatchPlan(text: string): SwatchPlan {
   } catch {
     throw new Error('This file does not hold a swatch.');
   }
+  if (o?.format === SWATCH_PLAN_FENCE && (o.version ?? 1) > SWATCH_PLAN_VERSION)
+    throw new Error(NEWER_CARD);
   if (
     o?.format !== SWATCH_PLAN_FENCE ||
     !Array.isArray(o.slots) ||
@@ -344,7 +351,8 @@ export function rebuildSwatchPlan(text: string): SwatchPlan {
       };
     });
     return s;
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message === NEWER_CARD) throw e;
     throw new Error(
       'Filaments differ from the swatch. Set up the same filaments in the same slots, then load again.',
     );
@@ -360,6 +368,7 @@ export function swatchPlace(s: SwatchPlan, e: SwatchEntry): string {
 
 /** Legend: the palette mapping, then the card layout and photo instructions. */
 export function swatchLegendMarkdown(s: SwatchPlan): string {
+  const size = cardSizes(s.cards[0]?.plan.design);
   const cards = s.cards
     .map(
       (c) =>
@@ -369,7 +378,7 @@ export function swatchLegendMarkdown(s: SwatchPlan): string {
   const head = [
     "# Project swatch print: this model's colours",
     '',
-    `Each colour patch is the mix the app chose for one of your palette colours: ${s.entries.length} mix${s.entries.length === 1 ? '' : 'es'} on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'} (${cards}). Black (${CARD.kStripW} mm) and white (${CARD.wStripW} mm) strips between the patches help the app judge the light. Each card stands on its own black foot.`,
+    `Each colour patch is the mix the app chose for one of your palette colours: ${s.entries.length} mix${s.entries.length === 1 ? '' : 'es'} on ${s.cards.length} upright card${s.cards.length === 1 ? '' : 's'} (${cards}). Black (${size.kStripW} mm) and white (${size.wStripW} mm) strips between the patches help the app judge the light. Each card stands on its own black foot.`,
     '',
     '## Print',
     '',

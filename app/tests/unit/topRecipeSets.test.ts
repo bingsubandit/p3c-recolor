@@ -8,12 +8,12 @@ import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   defaultTable,
-  installedMidColumn,
+  installedSlopeColumn,
   installedTopColumn,
-  midRecipeFor,
-  midMissing,
+  slopeMissing,
+  slopeMixesFor,
   recipeKey,
-  setMidColumn,
+  setSlopeColumn,
   resetTable,
   setTable,
   setTopColumn,
@@ -29,7 +29,11 @@ import {
 } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { flatTopModel } from '../../src/lib/topColumnBake';
-import { topFaceDecision } from '../../src/lib/topFaceRule';
+import {
+  bandOfSlice,
+  PAINT_SLICES,
+  topFaceDecision,
+} from '../../src/lib/topFaceRule';
 import { ensureTopRecipes } from '../../src/lib/topRecipe';
 import type { Recipe } from '../../src/lib/types';
 import { installFakeIdb, removeFakeIdb } from '../helpers/fakeIdb';
@@ -59,7 +63,7 @@ const exportCube = async () => {
 
 afterEach(async () => {
   setTopColumn(null);
-  setMidColumn(null);
+  setSlopeColumn(null);
   await Cal.resetCalibration();
   resetTable();
 });
@@ -82,11 +86,12 @@ describe('top recipes by table', () => {
     expect(col.get(recipeKey(s.recipe))).toEqual(
       flatTopColour(flatTopModel(estimate), s.recipe),
     );
-    const m = midRecipeFor(R)!;
-    expect(m.de).toBeLessThanOrEqual(m.deR);
-    // every candidate has its value: none is left out of the search
-    expect(midMissing(R)).toEqual([]);
-    expect(installedMidColumn()!.has(recipeKey(m.recipe))).toBe(true);
+    const m = slopeMixesFor(R)!;
+    expect(m).toHaveLength(4);
+    // every candidate has its values: none is left out of the search
+    expect(slopeMissing(R)).toEqual([]);
+    for (const c of m)
+      expect(installedSlopeColumn()!.has(recipeKey(c.recipe))).toBe(true);
     // only the candidates of the recipes asked for are computed
     expect(col.size).toBeLessThan(defaultTable.recipes.length);
     await Cal.applyCalibration(
@@ -98,10 +103,10 @@ describe('top recipes by table', () => {
       false,
     );
     expect(topRecipeFor(R)).toBeUndefined();
-    expect(midRecipeFor(R)).toBeUndefined();
+    expect(slopeMixesFor(R)).toBeUndefined();
     await ensureTopRecipes([R]);
     expect(topRecipeFor(R)).toEqual(s);
-    expect(midRecipeFor(R)).toEqual(m);
+    expect(slopeMixesFor(R)).toEqual(m);
   }, 120_000);
 
   it('saved values are restored for the same model and computed again for another', async () => {
@@ -117,8 +122,8 @@ describe('top recipes by table', () => {
         slopePair.mockClear();
         await ensureTopRecipes([R]);
         return {
-          m: midRecipeFor(R),
-          // the face-up jobs of the candidates, without the preview's two of R itself and S
+          m: slopeMixesFor(R),
+          // the face-up jobs of the candidates
           runs: slopePair.mock.calls.length,
         };
       };
@@ -148,34 +153,45 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
   it('gives the S that is painted', async () => {
     await ensureTopRecipes([R]);
     const m = await load(fixtureBytes('unpainted_cube.3mf'));
-    const { tops, keepR } = topRecipesOf(m, [assignmentFor(1, R)]);
-    expect(recipeKey(tops[1])).toBe(recipeKey(topRecipeFor(R)!.recipe));
-    const { mids, keepMidR } = topRecipesOf(m, [assignmentFor(1, R)]);
-    expect(recipeKey(mids[1])).toBe(recipeKey(midRecipeFor(R)!.recipe));
-    expect(keepMidR.size).toBe(0);
-    expect(keepR.size).toBe(0);
+    // no sloped face: the flat mix alone, the nearest one
+    const { slices } = topRecipesOf(
+      m,
+      [assignmentFor(1, R)],
+      [],
+      undefined,
+      topFaceDecision(m.positions, processOf({})),
+    );
+    expect(recipeKey(slices[0][1])).toBe(recipeKey(topRecipeFor(R)!.recipe));
+    expect(slices.slice(1)).toEqual(Array(PAINT_SLICES - 1).fill({}));
+    // without a mask every colour counts as on every band: the four mixes chosen together
+    const all = topRecipesOf(m, [assignmentFor(1, R)]).slices;
+    const choices = slopeMixesFor(R)!;
+    all.forEach((of, s) => {
+      const c = choices[bandOfSlice(s)];
+      expect(of[1] && recipeKey(of[1])).toBe(
+        recipeKey(c.recipe) === recipeKey(R) ? undefined : recipeKey(c.recipe),
+      );
+    });
     const { bytes, report } = await exportCube();
     expect(report.repainted).toBe(2);
     const zip = await JSZip.loadAsync(bytes);
     const settings = JSON.parse(
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
-    // R and S as mixed slots; the flat cube has no face for M
+    // R and S as mixed slots; the flat cube has no face for a slope mix
     expect(settings.filament_colour).toHaveLength(7);
   });
 
   it('keeps R for a see-through part and for a textured model', async () => {
     await ensureTopRecipes([R]);
     const m = await load(fixtureBytes('unpainted_cube.3mf'));
-    const clear = topRecipesOf(m, [assignmentFor(1, R)], [1]);
-    expect(clear.tops).toEqual({});
-    expect([...clear.keepR]).toEqual([1]);
+    const none = Array(PAINT_SLICES).fill({});
+    expect(topRecipesOf(m, [assignmentFor(1, R)], [1]).slices).toEqual(none);
     const textured = topRecipesOf(
       { raw: { kind: 'textured' }, usedExtruders: [1] },
       [assignmentFor(1, R)],
     );
-    expect(textured.tops).toEqual({});
-    expect([...textured.keepR]).toEqual([1]);
+    expect(textured.slices).toEqual(none);
     let report: TopExportReport | undefined;
     await exportP3C(m, [assignmentFor(1, R)], {
       topRecipe: true,
@@ -200,7 +216,7 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
       topMask: topFaceDecision(m.positions, proc),
     };
     const before = estimatePrint(inp);
-    const after = estimatePrint({ ...inp, topRecipes: { 1: S } });
+    const after = estimatePrint({ ...inp, bandRecipes: [{ 1: S }] });
     const grams = (e: typeof before, slot: number) =>
       e.filaments.find((f) => f.slot === slot)?.modelGrams ?? 0;
     expect(grams(before, 5)).toBe(0);
@@ -210,7 +226,7 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     expect(Math.abs(after.modelGrams - before.modelGrams)).toBeLessThan(0.03);
     expect(after.switches.total).toBeGreaterThan(before.switches.total);
     // no repaint when S is R: the estimate is unchanged
-    const same = estimatePrint({ ...inp, topRecipes: { 1: R } });
+    const same = estimatePrint({ ...inp, bandRecipes: [{ 1: R }] });
     expect(same.switches.total).toBe(before.switches.total);
     expect(same.seconds).toBeCloseTo(before.seconds, 6);
   });

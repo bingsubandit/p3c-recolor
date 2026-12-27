@@ -16,7 +16,7 @@ const FIX = join(
 );
 const SHOTS = process.env.SHOT_DIR;
 /**
- * For the sloped case only: the export waits for the estimate of the new 6-filament set and then for the middle mixes
+ * For the sloped case only: the export waits for the estimate of the new 6-filament set and then for the slope mixes
  * of three colours (?calphotons=100). The bake itself took at most 4.4 s on 4 cores; with 2 cores and two tests at once
  * the estimate alone passed 15 s and the whole sloped test took up to 36 s.
  */
@@ -43,14 +43,14 @@ async function tippedCube() {
 }
 
 // Twice. The sphere (vertex colours, a textured model) keeps its wall mixes, so its export is there at once. The tipped
-// cube has sloped faces, so its export first waits for their middle mixes, which a new set has to compute.
+// cube has sloped faces, so its export first waits for their slope mixes, which a new set has to compute.
 for (const sloped of [false, true])
   test(`6 filaments on the P3C${sloped ? ', sloped faces' : ''}: no head count is asked, the export declares 6`, async ({ page }) => {
     if (sloped) test.setTimeout(60_000 + BAKE_BUDGET_MS);
-    const reports: { mid: number }[] = [];
+    const reports: { bands: number[] }[] = [];
     page.on('console', async (m) => {
       if (m.text().startsWith('top recipe export'))
-        reports.push((await m.args()[1].jsonValue()) as { mid: number });
+        reports.push((await m.args()[1].jsonValue()) as { bands: number[] });
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?calphotons=100'); // a quick estimate: the test is about the count, not the colours
@@ -109,9 +109,17 @@ for (const sloped of [false, true])
       await zip.file('Metadata/project_settings.config')!.async('string'),
     );
     expect(ps.extruder_nozzle_count).toEqual(['6']);
-    // the sloped faces are painted in their middle mixes (the textured sphere has none to report)
+    // the sloped faces are painted in the mixes of their bands (the textured sphere has none to report)
     if (sloped)
-      await expect.poll(() => reports.at(-1)?.mid ?? 0).toBeGreaterThan(0);
+      await expect
+        .poll(
+          () =>
+            reports
+              .at(-1)
+              ?.bands.slice(1)
+              .reduce((n, x) => n + x) ?? 0,
+        )
+        .toBeGreaterThan(0);
   });
 
 test('fit to view: a large sphere is fully in view; reset view restores it', async ({ page }) => {

@@ -28,6 +28,7 @@ import { loadLibrary, type Library } from './library';
 import { calibrations } from './recordStore';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import { stamps } from './stages';
 import { modelToJson } from './store';
 
 export const READINGS_SCHEMA = 1;
@@ -44,6 +45,8 @@ export interface PhotoReading {
   norm?: string;
   /** it went into the combined value: no warning and not set aside as back light or glare */
   used: boolean;
+  /** set aside as this (combine.ts); absent in blocks of earlier builds */
+  why?: DroppedReading['kind'];
 }
 
 export interface Reading {
@@ -89,6 +92,9 @@ export interface ReadingsDraft {
   shots?: ShotFacts[];
   /** the user chose to fit despite a refusal */
   fitAnyway?: boolean;
+  /** versions of the reading and combining methods (stages.ts); absent = 1 */
+  read?: number;
+  combine?: number;
 }
 
 export interface ReadingsBlock extends ReadingsDraft {
@@ -112,6 +118,15 @@ export interface ReadingsBlock extends ReadingsDraft {
   fitted: { key: string; mut: RGB; alb: RGB }[];
 }
 
+const whyDropped = (
+  dropped: readonly DroppedReading[],
+  cell: number,
+  photo: number,
+): Pick<PhotoReading, 'why'> => {
+  const d = dropped.find((x) => x.cell === cell && x.photo === photo);
+  return d ? { why: d.kind } : {};
+};
+
 /** The draft of one card calibration, from exactly what was handed to the fit. */
 export function draftReadings(a: {
   plan: Pick<CardPlan, 'planId' | 'design' | 'nubs'>;
@@ -134,6 +149,7 @@ export function draftReadings(a: {
     ...(a.fullPlan ? { plan: a.fullPlan } : {}),
     ...(a.shots?.length ? { shots: a.shots } : {}),
     ...(a.fitAnyway ? { fitAnyway: true } : {}),
+    ...stamps('read', 'combine'),
     scale: {
       ...(a.measured[0]?.whiteBase
         ? { whiteBase: a.measured[0].whiteBase }
@@ -155,6 +171,7 @@ export function draftReadings(a: {
         nubs
           .filter((n) => n.index === m.index)
           .map((n) => ({
+            ...whyDropped(a.dropped, m.index, k + 1),
             photo: k + 1,
             lin: n.lin,
             ...(n.rel ? { rel: n.rel } : {}),

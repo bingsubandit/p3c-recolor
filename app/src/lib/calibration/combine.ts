@@ -42,7 +42,7 @@ export interface Combined {
   nubs: MeasuredNub[];
   /** cell (nub index) -> largest dE00 between two photos that contributed; absent with a single contributor */
   spread: Map<number, number>;
-  /** cells with a reading in no photo that had no flaw: unreadable, the photos have to be retaken (plain words in `UNREADABLE_NOTE`) */
+  /** cells with a reading in no photo that had no flaw: unreadable, the photos have to be retaken */
   unreadable: number[];
   /** G6: cells whose photos disagree beyond se^2 + sigma_b^2 (chi-square above its Bonferroni limit); the readings stay */
   disagree: Set<number>;
@@ -53,10 +53,6 @@ export interface Combined {
   /** plain-language, non-blocking notes about `dropped` and `disagree` */
   notes: string[];
 }
-
-/** What to tell the user about cells no photo could read. */
-export const UNREADABLE_NOTE =
-  'Some patches are unreadable in every photo (glare, clipping, uneven light or imprecise corners) and are left out. Retake: whole card, square on, even soft light; mark corners precisely.';
 
 const cellList = (cells: number[]) => {
   const l = cells.map((c) => String(c + 1));
@@ -193,7 +189,32 @@ export function combineMeasurements(
       sigmaB,
     );
     const lin = c.y.map((y) => Math.exp(y)) as RGB;
-    nubs.push({ ...rs[0].nub, lin });
+    // the reading error of the combined value, by the weights of the combination, a_i = w_i / sum w with
+    // w_i = 1 / (s_i^2 + sigma_b^2): sum a_i se_i, the standard error of sum a_i y_i when the readings' errors are
+    // fully correlated between the photos. That is the upper bound: the white line's error is largely the card's and
+    // the light's, common to the photos, and only the pixel noise averages down (the reading does not separate them).
+    // The between-photo part sigma_b, independent between photos, is not added here: it is the capture noise, which
+    // the coverage adds once per cell (cardCoverage.ts, PHOTO_SD_DE00): an upper bound for the mean of photos that scatter
+    // no more than that constant says (guard G6 reports cells that do).
+    const a = [0, 1, 2].map((ch) => {
+      const w = rs.map((r) => 1 / (r.log.s2[ch] + sigmaB ** 2));
+      const sw = w.reduce((x, y) => x + y, 0);
+      return w.map((x) => x / sw);
+    });
+    const mean = (of: (n: MeasuredNub) => RGB | undefined): RGB | undefined =>
+      rs.every((r) => of(r.nub))
+        ? ([0, 1, 2].map((ch) =>
+            rs.reduce((x, r, k) => x + a[ch][k] * of(r.nub)![ch], 0),
+          ) as RGB)
+        : undefined;
+    const se = mean((n) => n.se);
+    const relSe = mean((n) => n.relSe);
+    nubs.push({
+      ...rs[0].nub,
+      lin,
+      ...(se ? { se } : {}),
+      ...(relSe ? { relSe } : {}),
+    });
     // the spread (information only) is over every clean photo, also a reading that was set aside
     let d = 0;
     for (let a = 0; a < all.length; a++)
@@ -254,7 +275,8 @@ function photoNotes(dropped: DroppedReading[]): string[] {
   return notes;
 }
 
-function disagreeNote(disagree: Set<number>): string[] {
+/** The plain note about cells the photos disagree on. */
+export function disagreeNote(disagree: Set<number>): string[] {
   if (!disagree.size) return [];
   const cells = [...disagree].sort((a, b) => a - b);
   return [

@@ -11,6 +11,7 @@ import {
   type SharedTermsV2,
 } from './calibration/library';
 import { cacheGet, cachePut } from './calibration/cache';
+import { STAGES, stamps, versionOf } from './calibration/stages';
 import {
   forget,
   lookupFit,
@@ -846,6 +847,7 @@ function holds(c: Cal.Calibration, set: FilamentSet): boolean {
   const { family } = setFamily(set);
   const [filled, opts, flags] = composeInputs(set, family);
   if (!flags.some(Boolean)) return true;
+  if (!tableCurrent(c) && fitsCurrent(set)) return false;
   const m = family === 'v2' ? c.modelV2 : c.model;
   if (c.meta.uncalibrated || !m) return false;
   if (!rolesFit(c.table, set)) return false;
@@ -866,6 +868,18 @@ function holds(c: Cal.Calibration, set: FilamentSet): boolean {
     (k, i) => !flags[i] || keys.some((x, j) => x === k && fits(j)),
   );
 }
+
+/** Whether a table was baked by today's light model. */
+const tableCurrent = (c: Cal.Calibration): boolean =>
+  versionOf(c.meta.model) === STAGES.model;
+/**
+ * Whether the fits a set uses were made under today's light model. Until one that was not is recalculated, its
+ * table stays in use: the optics give wrong colours in another model, so a new bake of them would be no better.
+ */
+const fitsCurrent = (set: FilamentSet): boolean =>
+  matchSetFits(set, setFamily(set).family).every(
+    (m) => !m || versionOf(m.record.model) === STAGES.model,
+  );
 
 /** A table the app baked from the stored inputs, which it can bake again. */
 const derived = (c: Cal.Calibration): boolean =>
@@ -1497,8 +1511,11 @@ async function saveSetInner(
 export function estimateKey(
   filled: FilamentSet,
   p: PrinterProfile = activePrinter(),
+  model: number = STAGES.model,
 ): string {
   return JSON.stringify({
+    // left out at version 1: the keys stored before versions existed still match
+    ...(model > 1 ? { model } : {}),
     spec: ESTIMATE_SPEC,
     shared: genericShared(),
     mix: p.maxMixComponents,
@@ -1552,7 +1569,9 @@ function estimateFinished(s: FilamentSet, p: PrinterProfile): boolean {
       setFamily(s).family === 'v2' ||
       (tableHoldsFits() && !lacksCrossMixes(s, c.table, p))
     );
-  return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p);
+  // a partial calibration of an older light model is kept until it is recalculated (`fitsCurrent`)
+  const model = fitsCurrent(s) ? STAGES.model : versionOf(c.meta.model);
+  return c.meta.estimateKey === estimateKey(composeInputs(s)[0], p, model);
 }
 
 const estimates = createEstimateScheduler({
@@ -1713,6 +1732,7 @@ export async function rebuildActiveTable(
           fittedAt: new Date().toISOString(),
           identity: setIdentity(s),
           estimateKey: estimateKey(filled, p),
+          ...stamps('model'),
           ...(any ? {} : { uncalibrated: true }),
           ...(any && !flags.every(Boolean) ? { partial: true } : {}),
           ...(sharedTerms ? { sharedTerms } : {}),
@@ -2076,6 +2096,14 @@ export function measuredTogether(set: FilamentSet = activeSet()): boolean {
   );
 }
 
+/**
+ * Whether fits are stored that the colours in use lack and that can be brought in. A table of plate-v3 ('v2') fits
+ * cannot be made here (the bake reads v1 optics), so where one is missing there is nothing to try again: the set is
+ * shown as what its table is, uncalibrated (`shownStatus`).
+ */
+export const fitsNotInUse = (): boolean =>
+  !tableHoldsFits() && setFamily().family !== 'v2';
+
 /** The other sets that use a filament whose calibration the active set has: forgetting it takes it from them too. */
 export function setsSharingCalibration(): string[] {
   const keys = new Set(calibratedKeys());
@@ -2361,6 +2389,14 @@ function addRecord(
   changeCalibrations((s) => recordNew(s, meta, filaments));
 }
 
+/** What an imported calibration says about its own fit. */
+export interface FitOrigin {
+  fittedAt?: string;
+  printer?: string;
+  source?: 'import';
+  stamps?: { fit?: number; model?: number };
+}
+
 /**
  * Record fitted optics of the active set as a calibration. `free` lists the 0-based filaments that the
  * fit actually moved (default: every filament in the model); shared terms are always recorded. A fit belongs to the
@@ -2373,7 +2409,7 @@ export async function recordFit(
   /** origin of the fit (captureTicket before it started): a fit for another configuration is refused */
   ticket?: RequestTicket,
   /** an imported calibration file records its own date, printer and source (default: now, the active printer, 'calibration') */
-  origin?: { fittedAt?: string; printer?: string; source?: 'import' },
+  origin?: FitOrigin,
   /** what the model was fitted to, kept beside the fit */
   readings?: ReadingsDraft,
   /** the photos behind the readings, kept as pictures of the card */
@@ -2394,6 +2430,7 @@ export async function recordFit(
       family: 'v1',
       shared: { ...sharedOf(model, now, weight) },
       source: origin?.source ?? 'calibration',
+      ...(origin?.stamps ?? stamps('fit', 'model')),
     },
     s,
     idx,
@@ -2467,7 +2504,7 @@ export async function recordFitV2(
   } = {},
   ticket?: RequestTicket,
   /** an imported calibration file records its own date, printer and source */
-  origin?: { fittedAt?: string; printer?: string; source?: 'import' },
+  origin?: FitOrigin,
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const model = result.model;
@@ -2484,6 +2521,7 @@ export async function recordFitV2(
       family: 'v2',
       shared: { ...sharedV2Of(model, now, extra.photos, weight, extra.plate) },
       source: origin?.source ?? 'calibration',
+      ...(origin?.stamps ?? stamps('fit', 'model')),
     },
     s,
     free ?? s.filaments.map((_, i) => i),
@@ -2568,11 +2606,7 @@ export async function useUnmatchedCalibration(): Promise<boolean> {
     meta: { ...c.meta, identity: setIdentity() },
   };
   if (!c.modelV2 && !c.meta.uncalibrated && !c.meta.partial)
-    await recordFit(c.model, undefined, c.roofWeight, ticket, {
-      fittedAt: c.meta.fittedAt,
-      printer: c.meta.printer ?? P3C_ID,
-      source: 'import',
-    });
+    await recordFit(c.model, undefined, c.roofWeight, ticket, originOf(c.meta));
   if (!(await Cal.applyCalibration(stamped, true, ticket.cal)))
     throw new StaleResultError();
   await keepActiveTable();
@@ -2606,6 +2640,18 @@ export interface ImportReport {
   unknownFits: boolean;
 }
 
+const originOf = ({
+  fittedAt,
+  printer,
+  fit,
+  model,
+}: Cal.CalibrationMeta): FitOrigin => ({
+  fittedAt,
+  printer: printer ?? P3C_ID,
+  source: 'import',
+  stamps: { ...(fit ? { fit } : {}), ...(model ? { model } : {}) },
+});
+
 /**
  * Use a calibration file for the active set, filament by filament: the fits of the filaments the file shares with the
  * set are recorded under the file's own date and printer (an absent printer is the P3C, not the active one), also for
@@ -2629,11 +2675,7 @@ async function importCalibrationInner(
   const slots = m.pairs.filter(
     (p) => !c.meta.partial || c.meta.calibratedKeys?.includes(keys[p.file]),
   );
-  const origin = {
-    fittedAt: c.meta.fittedAt,
-    printer: c.meta.printer ?? P3C_ID,
-    source: 'import' as const,
-  };
+  const origin = originOf(c.meta);
   const free = slots.map((p) => p.slot);
   // a table of converted fits (meta.sharedTerms) holds albedos that no card was read for: none is a measurement
   const measured = !c.meta.uncalibrated && c.meta.sharedTerms === undefined;

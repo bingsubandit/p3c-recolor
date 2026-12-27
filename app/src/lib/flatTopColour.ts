@@ -19,8 +19,11 @@ import {
 import { adPredict } from './lightmodel/v2/hybrid';
 import { predictObs } from './lightmodel/v2/predict';
 import type { ModelV2, ObsGeometry, RecipeRef } from './lightmodel/v2/types';
+import { LOW_SLOPE_ANGLE, SLOPE_ANGLES } from './slopeAngles';
 import type { FlatSide } from './optimizer';
 import type { Recipe } from './types';
+
+export { LOW_SLOPE_ANGLE, SLOPE_ANGLES };
 
 const ref = (r: Recipe, side: FlatSide = 'top'): RecipeRef => ({
   comps: r.slots.map((s) => s - 1),
@@ -54,9 +57,6 @@ export function flatTopColour(
   );
   return a.exact ? a.value : undefined;
 }
-
-/** Angles (deg from horizontal) of the engine knots between the flat face (0) and the wall (90). */
-export const SLOPE_ANGLES = [30, 60] as const;
 
 /**
  * A sloped face as sliced: a staircase of treads w = layer / tan(angle) wide. Behind the visible step lie its own

@@ -1,0 +1,42 @@
+{
+  "model": 1,
+  "loaded": {
+    "card-first-design.3mf": {
+      "planId": "10aced42420a11",
+      "design": "card-slot-v1",
+      "size": [
+        119,
+        20,
+        123,
+        14
+      ],
+      "cells": 16,
+      "mesh": "d0169611be20fddc"
+    },
+    "card.3mf": {
+      "planId": "1ee1412ffcba9a",
+      "design": "card-material-v2",
+      "size": [
+        119,
+        20,
+        123,
+        14
+      ],
+      "cells": 16,
+      "mesh": "d0169611be20fddc"
+    },
+    "card.md": {
+      "planId": "1ee1412ffcba9a",
+      "design": "card-material-v2",
+      "size": [
+        119,
+        20,
+        123,
+        14
+      ],
+      "cells": 16,
+      "mesh": "d0169611be20fddc"
+    }
+  },
+  "colours": {}
+}

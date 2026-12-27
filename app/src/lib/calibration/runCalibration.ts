@@ -20,6 +20,7 @@ import {
   currentModel,
   currentTable,
 } from './store';
+import { stamps } from './stages';
 
 export type CalibrationStage = 'coverage' | 'fit' | 'bake';
 
@@ -166,6 +167,7 @@ export async function runCalibration({
         after: res.summary.after,
         nObservations: obs.length,
         ...(sharedTerms ? { sharedTerms } : {}),
+        ...stamps('fit', 'model'),
       },
       roofWeight: currentCalibration()?.roofWeight,
     },

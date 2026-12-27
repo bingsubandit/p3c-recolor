@@ -26,7 +26,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 
 - V1 targets the P3C with Bambu Studio. Built first for her, designed for more printers and presets later. Recolor only. Client-side in the browser strongly preferred. Black is allowed but controlled by the optimiser. Calibration by eye from a photo (no colorimeter), depth up to the user. One switch-count slider (no exact purge or time math). Palette swaps re-solve automatically. Done means a preview she can trust.
 - The light simulation (Monte Carlo wall slice) is the colour model, chosen over per-channel Yule-Nielsen on a real print.
-- Each upward face takes the mix of the nearest of three design angles (0 top mix, 45 middle mix, 90 wall), so the edges are 22.5 and 67.5 degrees for every colour; undersides print the wall mix; sloped faces are predicted at their true angle ([research](../project/research/s3b-bands-2026-12-25.md); Maia, Dec 25: the same angles for all colours). Textured models keep the wall mix everywhere. On a calibrated or custom set the middle mix is computed on demand, only for colours with a face painted in it, saved per set; background work gives way (one worker; nothing starts during an estimate or while the calibration dialog is open), and an export that needs a missing middle mix waits with progress and Cancel. Evidence for the slopes is simulation and development data only, confidence moderate. This replaces "steeper than 30 degrees are walls" (45 degree roofs looked like walls on the calibration check, by eye; later readings and the engine say mixes on roofs do not). Two prints: a general calibration strip for first-time setup, and a project-specific palette print for by-eye adjustment.
+- Each upward face takes the mix of the nearest of five design angles (0, 22.5, 45, 67.5, 90 wall), so the edges are 11.25, 33.75, 56.25 and 78.75 degrees for every colour (owner, Dec 27; the flat mix is the one nearest the wall mix, the three between are chosen together for a small step, [research](../project/research/s3b-five-mixes-2026-12-27.md); not proven on a printed slope); undersides print the wall mix; sloped faces are predicted at their true angle ([research](../project/research/s3b-bands-2026-12-25.md); Maia, Dec 25: the same angles for all colours). Textured models keep the wall mix everywhere. On a calibrated or custom set the slope mixes are computed on demand, only for colours with a face painted in one, saved per set; background work gives way (one worker; nothing starts during an estimate or while the calibration dialog is open), and an export that needs a missing slope mix waits with progress and Cancel. Evidence for the slopes is simulation and development data only, confidence moderate. This replaces "steeper than 30 degrees are walls" (45 degree roofs looked like walls on the calibration check, by eye; later readings and the engine say mixes on roofs do not). Two prints: a general calibration strip for first-time setup, and a project-specific palette print for by-eye adjustment.
 - Work autonomously through the plan; report results, do not block on her. Real-model test step skipped; slug print deferred, site first.
 - Sea slug (third-party) is scrubbed from git history: keep it only in gitignored `reference/samples/` (tests skip when absent). The bundled example is a self-made painted lighthouse (`project/design/lighthouse/`); the painted cube stays in `app/public/examples` for sims and tests.
 - Every sudsy bug gets a minimal repro in `project/sudsy-bugs/README.md`. Unit, component and e2e tests are all wanted.
@@ -77,6 +77,17 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 ## 3MF validation rule
 
 Run `python3 tools/check_3mf.py FILE` on every 3MF before giving it to Maia (app export, hand-built or merged). It must print OK, then still verify the slice. Why: a hand splice reused object ids across model files, so Bambu pulled the nub mesh into the wedge object, and the app exporter wrote triangle soup with open edges. The checker also warns for any piece longer than 130 mm.
+
+## Saved data (Maia, Dec 26)
+
+An update never forces a new print or photo, and an old calibration keeps working. Design: U.18 in [`project/tracker.md`](../project/tracker.md).
+
+- Every format a release wrote stays readable: each folder of `app/tests/fixtures/released/` is loaded by `userState/released.test.ts`. A new format is a new folder (save it with the new build, `WRITE_RELEASED=1` writes its `expect.json`), and the old reader stays.
+- What is committed there, and every entry of `calibration/stageLedger.json` and `calibration/cardDesigns.json`, is only added to (`tools/check_frozen.py`, in `check.sh` and CI; it needs the full history). Get a new file right before its first commit, or squash before pushing.
+- If the ledger test fails, the output of a stage changed: add a version, never adjust an old entry.
+- New card sizes need a new design name in `cardDesigns.json`; `cardPlanId` never changes. Until the photo reader takes its window sizes from the plan (after job 1), a new design keeps `cellH`, `patch`, `kWindowW` and `wWindowW`.
+- A card from a newer version is refused in plain words.
+- Keep unknown fields when rewriting stored data.
 
 ## Evaluation protocol (honest evaluation)
 
