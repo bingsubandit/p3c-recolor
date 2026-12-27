@@ -1,11 +1,18 @@
 // Synthetic card photos with sensor noise, JPEG- and RAW-like, for the tests of the stored card picture
 // (lib/calibration/photos.ts).
 import { linearToSrgb, srgbToLinear } from '../../src/lib/color';
-import { planCard } from '../../src/lib/calibration/card';
 import {
+  planCard,
+  type CardNub,
+  type CardPlan,
+} from '../../src/lib/calibration/card';
+import {
+  cardHomography,
   measureCard,
+  project,
   type Corners,
 } from '../../src/lib/calibration/cardMeasure';
+import { encodedToLinearSrgb } from '../../src/lib/calibration/photoDecode';
 import type { ImageLike } from '../../src/lib/calibration/measure';
 import type { PictureRecord } from '../../src/lib/calibration/photos';
 import { mulberry32 } from '../../src/lib/rng';
@@ -44,8 +51,8 @@ export interface Base {
   lin: Float32Array;
   corners: Corners;
 }
-export function base(o: SceneOpts): Base {
-  const s = renderScene(plan, { noise: 0, light: 0.1, lightDir: 20, ...o });
+export function base(o: SceneOpts, p: CardPlan = plan): Base {
+  const s = renderScene(p, { noise: 0, light: 0.1, lightDir: 20, ...o });
   const { width: w, height: h, data } = s.image;
   const lut = Array.from({ length: 256 }, (_, v) => srgbToLinear(v / 255));
   const lin = new Float32Array(w * h * 3);
@@ -90,7 +97,7 @@ export function shoot(
 }
 
 /** The reading without the camera's rounding: the mean over six noisy shots left as floats. */
-export function truthOf(b: Base, raw: boolean, level: number) {
+export function truthOf(b: Base, raw: boolean, level: number, p = plan) {
   const sum = new Map<number, number[]>();
   for (let seed = 101; seed <= 106; seed++) {
     const z = noiseField(b.w, b.h, seed);
@@ -107,7 +114,12 @@ export function truthOf(b: Base, raw: boolean, level: number) {
       data[o] = 255 * linearToSrgb(Math.min(1, dataF32[o]));
     }
     const m = cells(
-      read({ width: b.w, height: b.h, data, linear: true, dataF32 }, b.corners),
+      read(
+        { width: b.w, height: b.h, data, linear: true, dataF32 },
+        b.corners,
+        p,
+      ),
+      p,
     );
     for (const [i, n] of m) {
       const e = sum.get(i) ?? [0, 0, 0, 0];
@@ -119,12 +131,57 @@ export function truthOf(b: Base, raw: boolean, level: number) {
   );
 }
 
-export const read = (image: ImageLike, corners: Corners) =>
-  measureCard({ image, corners, cornerCov: COV }, plan);
-export const cells = (m: ReturnType<typeof read>) =>
-  new Map(m.nubs.filter((n) => n.index < plan.cells).map((n) => [n.index, n]));
+export const read = (image: ImageLike, corners: Corners, p = plan) =>
+  measureCard({ image, corners, cornerCov: COV }, p);
+export const cells = (m: ReturnType<typeof read>, p = plan) =>
+  new Map(m.nubs.filter((n) => n.index < p.cells).map((n) => [n.index, n]));
 export const bytes = (p: PictureRecord) =>
   [p.card, p.paper].reduce(
     (s, r) => s + (r ? r.data.length + (r.clipped?.length ?? 0) : 0),
     0,
   );
+
+/** The photo px of the middle half of a cell. */
+export function cellWindow(
+  b: { corners: Corners },
+  n: CardNub,
+  p: CardPlan = plan,
+): [number, number][] {
+  const H = cardHomography(p.width, p.height, b.corners)!;
+  const at = (u: number, v: number): [number, number] => {
+    const q = project(H, u, v);
+    return [Math.round(q.x), Math.round(q.y)];
+  };
+  const du = (n.u1 - n.u0) / 4,
+    dv = (n.v1 - n.v0) / 4;
+  // every pixel of the upright rectangle inside it
+  const [p0, p1, p2, p3] = [
+    at(n.u0 + du, n.v0 + dv),
+    at(n.u1 - du, n.v0 + dv),
+    at(n.u1 - du, n.v1 - dv),
+    at(n.u0 + du, n.v1 - dv),
+  ];
+  const out: [number, number][] = [];
+  for (let y = Math.max(p0[1], p1[1]); y <= Math.min(p2[1], p3[1]); y++)
+    for (let x = Math.max(p0[0], p3[0]); x <= Math.min(p1[0], p2[0]); x++)
+      out.push([x, y]);
+  return out;
+}
+
+/** Mean linear light of each window, three channels each. */
+export function meanLight(
+  img: ImageLike,
+  windows: [number, number][][],
+): number[] {
+  return windows.flatMap((w) => {
+    const sum = [0, 0, 0];
+    for (const [x, y] of w) {
+      const o = (y * img.width + x) * 4;
+      const v = img.dataF32
+        ? [img.dataF32[o], img.dataF32[o + 1], img.dataF32[o + 2]]
+        : encodedToLinearSrgb(img.data[o], img.data[o + 1], img.data[o + 2]);
+      for (let c = 0; c < 3; c++) sum[c] += v[c] / w.length;
+    }
+    return sum;
+  });
+}

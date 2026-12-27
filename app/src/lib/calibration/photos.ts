@@ -445,12 +445,18 @@ export async function savePictures(
   }
 }
 
-/** Delete the pictures of readings blocks that are not in `keep`. */
-export async function prunePictures(keep: ReadonlySet<string>): Promise<void> {
-  for (const key of await idbKeys('kv'))
-    if (
-      key.startsWith(KEYS.photoPrefix) &&
-      !keep.has(pictureKeyParts(key).block)
-    )
+/** How the `block` part of a swatch photo's picture key starts (swatchPhotos.ts). */
+export const SWATCH_BLOCK = 'swatch-';
+
+/** Delete the pictures of blocks that are not in `keep`; `swatchOnly`: of swatch photos alone. */
+export async function prunePictures(
+  keep: ReadonlySet<string>,
+  swatchOnly = false,
+): Promise<void> {
+  for (const key of await idbKeys('kv')) {
+    if (!key.startsWith(KEYS.photoPrefix)) continue;
+    const { block } = pictureKeyParts(key);
+    if (!keep.has(block) && (!swatchOnly || block.startsWith(SWATCH_BLOCK)))
       await idbDelete('kv', key);
+  }
 }
