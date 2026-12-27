@@ -91,6 +91,26 @@ describe('one filament in two slots', () => {
   });
 });
 
+describe('a renamed spool that stays the same spool', () => {
+  it.each([
+    ['every filament fitted', [0, 1, 2]],
+    ['filaments held fixed', [0, 1]],
+  ])('keeps the calibration’s own table (%s)', async (_, free) => {
+    await calibrate(free);
+    const table = JSON.stringify(Cal.currentTable());
+    const calibrated = Sets.calibrationStatus().map((s) => s.calibrated);
+    const next = { ...Sets.activeSet().filaments[0], name: 'Sky' };
+    expect(Sets.losesCalibration(0, next)).toBe(true);
+    await Sets.keepSpool(0, next);
+    expect(Sets.activeSet().filaments[0].name).toBe('Sky');
+    expect(Sets.calibrationStatus().map((s) => s.calibrated)).toEqual(
+      calibrated,
+    );
+    expect(JSON.stringify(Cal.currentTable())).toBe(table);
+    expect(Sets.getLostCalibration()).toBeUndefined();
+  });
+});
+
 describe('save, clear, load', () => {
   it.each([
     ['every filament fitted', [0, 1, 2]],

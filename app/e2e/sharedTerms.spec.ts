@@ -90,7 +90,7 @@ test('converts fits of different terms without stopping the page', async ({ page
   );
   const start = Date.now();
   await loadCube(page);
-  await setupReaches(page, 'apart');
+  await setupReaches(page, 'calibrated');
   console.log(
     `shared terms: ready after ${Date.now() - start} ms, longest gap ${Math.round(await longestGap(page))} ms`,
   );

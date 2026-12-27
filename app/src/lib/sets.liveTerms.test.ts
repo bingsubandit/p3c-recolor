@@ -10,6 +10,7 @@ vi.mock('./filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
+import { forgetSet } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { calibrations } from './calibration/recordStore';
@@ -49,9 +50,9 @@ describe('forgetting', () => {
     await install('one-set');
     await Sets.selectSet('one');
     await calibrate(day(10), 0.6);
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await calibrate(day(20), 0.571);
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     const at = (d: number) =>
       calibrations().records.filter((r) => r.fittedAt === day(d));
     expect(at(10).map((r) => r.shared?.ri)).toEqual([0.6]);
@@ -69,9 +70,9 @@ describe('forgetting', () => {
         meta: { fittedAt: day(10), identity: Sets.setIdentity() },
       }),
     );
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await calibrate(day(20), 0.571);
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await Sets.importCalibration(Cal.parseCalibration(file));
     expect(Sets.composeModel(Sets.activeSet()).ri).toBe(0.6);
   });

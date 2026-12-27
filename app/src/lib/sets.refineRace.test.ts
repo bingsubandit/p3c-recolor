@@ -2,6 +2,7 @@
 // file or a forgotten calibration is just replacing.
 import '../../tests/legacyFiles';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { forgetSet } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import {
@@ -108,7 +109,7 @@ describe('a running refinement', () => {
   it('does not write a forgotten calibration back', async () => {
     await refining();
     endOnRemoval();
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await settled();
     expect(mem.get(SLOT) ?? null).toBeNull();
     expect(Cal.currentCalibration()).toBeNull();

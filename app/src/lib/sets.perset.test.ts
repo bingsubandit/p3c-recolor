@@ -2,6 +2,7 @@
 // (no set reads another set's fits). The invariant now: calibrating or resetting X changes exactly the sets that contain X;
 // the newest fit of a filament wins, ties go to the set's own.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetSet } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { calibrations } from './calibration/recordStore';
@@ -105,7 +106,7 @@ describe('fits follow the filament', () => {
     await Sets.saveSet(setA());
     await fit(3);
     await Sets.saveSet(setB());
-    const others = await Sets.resetActiveCalibration();
+    const others = await forgetSet();
     // the built-in set holds the same cyan and magenta, and loses them too
     expect(others).toEqual(['CMYKW', get('iso-a').name]);
     expect(Sets.calibrationStatus().some((f) => f.calibrated)).toBe(false);

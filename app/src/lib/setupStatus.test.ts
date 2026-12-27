@@ -14,7 +14,6 @@ const status = (over: Partial<SetupInput> = {}) =>
     updating: null,
     notInUse: false,
     rough: false,
-    apart: false,
     ...over,
   });
 const rings = (s: ReturnType<typeof status>) => s.spools.map((x) => x.ring);
@@ -70,13 +69,6 @@ describe('setupStatus: every row of the setup chip table', () => {
       action: { kind: 'calibrate', label: 'Calibrate on this printer' },
     });
     expect(rings(s)).toEqual(['solid', 'solid']);
-  });
-
-  it('every filament calibrated but never as this set', () => {
-    expect(status({ apart: true })).toMatchObject({
-      words: 'Calibrated separately',
-      action: { label: 'Calibrate together' },
-    });
   });
 
   it('updating: keeps the last true rings, shows progress and Stop', () => {

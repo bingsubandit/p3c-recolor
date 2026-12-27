@@ -31,8 +31,6 @@ export function trustState(
     stale?: boolean;
     /** fits are stored whose table is not the one in use (sets.ts tableHoldsFits) */
     tableMissing?: boolean;
-    /** another set has calibrated these filaments since the table in use was made (sets.ts newerFitElsewhere) */
-    newerElsewhere?: boolean;
     /**
      * The set was edited (a custom set that was not fitted as a whole): filaments that still match a
      * stored calibration reuse its optics, but the set itself is never reported as calibrated.
@@ -83,9 +81,6 @@ export function trustState(
   const editedNote = opts.edited
     ? ' Edited set: only filaments measured before count as calibrated.'
     : '';
-  const newerNote = opts.newerElsewhere
-    ? ' Another set has a newer calibration; this one keeps its own.'
-    : '';
   if (!filaments.length || est.length === filaments.length)
     return {
       kind: 'estimate',
@@ -100,25 +95,18 @@ export function trustState(
       detail: 'Preview is an estimate until calibrated on this printer.',
       estimatedSlots: est,
     };
-  if (opts.edited && !est.length)
-    return {
-      kind: 'partial',
-      label: 'Edited set: calibrated separately',
-      detail: 'Filaments measured separately.',
-      estimatedSlots: [],
-    };
   if (est.length)
     return {
       kind: 'partial',
       label: `Partly calibrated: ${est.length} filament${est.length === 1 ? '' : 's'} estimated`,
-      detail: `Mixes with slot${est.length === 1 ? '' : 's'} ${est.join(', ')} are less certain.${editedNote}${newerNote}`,
+      detail: `Mixes with slot${est.length === 1 ? '' : 's'} ${est.join(', ')} are less certain.${editedNote}`,
       estimatedSlots: est,
     };
   const date = latestFit(filaments) ?? 'shipped fit';
   return {
     kind: 'calibrated',
     label: `Calibrated, ${date}`,
-    detail: `From your calibration photo.${newerNote}`,
+    detail: 'From your calibration photo.',
     estimatedSlots: [],
   };
 }

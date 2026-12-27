@@ -78,6 +78,50 @@ export async function exportUserStateText(now = new Date()): Promise<string> {
   });
 }
 
+/**
+ * A setup file with the calibrations of one filament only. A record made together with other filaments is saved whole,
+ * because its readings need them.
+ */
+export async function exportFilamentText(
+  key: string,
+  now = new Date(),
+): Promise<string> {
+  const { state } = await buildUserStateFromLegacy(now);
+  const keys = [key, ...(state.aliases?.[key] ?? [])];
+  const calibrations = state.calibrations.filter((r) =>
+    r.filaments.some((f) => keys.includes(f.key)),
+  );
+  const ids = new Set(calibrations.map((r) => r.id));
+  const held = new Set([
+    ...keys,
+    ...calibrations.flatMap((r) => r.filaments.map((f) => f.key)),
+  ]);
+  const printers = new Set(calibrations.map((r) => r.printerModel));
+  const mine: UserState = {
+    app: state.app,
+    version: state.version,
+    kind: state.kind,
+    savedAt: state.savedAt,
+    filaments: state.filaments.filter((f) => held.has(f.key)),
+    printers: state.printers.filter(
+      (p) => printers.has(p.modelId ?? p.id) || printers.has(p.id),
+    ),
+    loadouts: [],
+    calibrations,
+    retired: state.retired?.filter((r) => ids.has(r.record)),
+    aliases: state.aliases?.[key] && { [key]: state.aliases[key] },
+    supersededReadings: state.supersededReadings?.filter((b) =>
+      b.fitted.some((f) => keys.includes(f.key)),
+    ),
+  };
+  const pictures = await savedPictures(mine);
+  return JSON.stringify({
+    ...mine,
+    appBuild: BUILD_ID,
+    ...(pictures.length ? { pictures } : {}),
+  });
+}
+
 /** How many stored records a saved file leaves out because they cannot be read. */
 export async function unreadRecords(): Promise<number> {
   const { report } = await buildUserStateFromLegacy();
