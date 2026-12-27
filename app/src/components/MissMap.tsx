@@ -107,12 +107,14 @@ function Picture({
             })}
             {marks.sections.map((m) => {
               const st = plan.strips[m.strip];
+              // a black strip is too narrow for its mark: at least 14 drawing units
+              const w = Math.max(14, (st.u1 - st.u0) * s);
               return (
                 <Mark
                   key={`${m.strip}:${m.row}`}
-                  x={st.u0 * s}
+                  x={((st.u0 + st.u1) * s - w) / 2}
                   y={m.row * rowH * s + 2}
-                  w={(st.u1 - st.u0) * s}
+                  w={w}
                   h={rowH * s - 4}
                   out={isOut}
                   badge={false}
