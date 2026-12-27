@@ -31,43 +31,49 @@ export interface ModelRef {
   readonly files: readonly StoredFile[] | null;
 }
 
-const bytesOf = (a: ArrayBufferView | undefined): number => a?.byteLength ?? 0;
+type Buffers = Map<ArrayBufferLike, number>;
 
-/**
- * Bytes a model holds: the typed arrays of the render mesh and the source mesh, decoded textures and the stored
- * files. The opaque `raw` handle of the loader is not counted (its size is not known to us).
- */
-export function modelBytes(ref: ModelRef | null): number {
-  if (!ref) return 0;
+/** The buffers a model holds. Shares of one file hold the same ones: each counts once. */
+function addBuffers(of: Buffers, ref: ModelRef): void {
+  const add = (b: ArrayBufferLike) => of.set(b, b.byteLength);
+  const view = (a: ArrayBufferView | undefined) => a && add(a.buffer);
   const m = ref.loaded;
-  let n = bytesOf(m.positions) + bytesOf(m.states) + bytesOf(m.partIds);
+  view(m.positions);
+  view(m.states);
+  view(m.partIds);
   const s = ref.source;
   if (s) {
-    n +=
-      bytesOf(s.pos) +
-      bytesOf(s.uv) +
-      bytesOf(s.uv1) +
-      bytesOf(s.color) +
-      bytesOf(s.tris) +
-      bytesOf(s.triMat);
-    for (const mat of s.materials) n += bytesOf(mat.tex?.rgb);
+    for (const a of [s.pos, s.uv, s.uv1, s.color, s.tris, s.triMat]) view(a);
+    for (const mat of s.materials) view(mat.tex?.rgb);
   }
-  for (const f of ref.files ?? []) n += f.data.byteLength;
-  return n;
+  for (const f of ref.files ?? []) add(f.data);
 }
+
+const sumBytes = (refs: Iterable<ModelRef>): number => {
+  const buffers: Buffers = new Map();
+  for (const r of refs) addBuffers(buffers, r);
+  let n = 0;
+  for (const bytes of buffers.values()) n += bytes;
+  return n;
+};
+
+/**
+ * Bytes a model holds: the buffers of the render mesh and the source mesh, decoded textures and the stored
+ * files. The opaque `raw` handle of the loader is not counted (its size is not known to us).
+ */
+export const modelBytes = (ref: ModelRef | null): number =>
+  ref ? sumBytes([ref]) : 0;
 
 /** The distinct sources (by identity) of one state of the plate. */
 const sourcesOf = (doc: ProjectDoc): Set<ModelRef> =>
   new Set(doc.objects.map((o) => o.source));
 
-const sumBytes = (refs: Iterable<ModelRef>): number => {
-  let n = 0;
-  for (const r of refs) n += modelBytes(r);
-  return n;
-};
+/** The meshes among these sources: the shares of a file have the states of one. */
+const meshesOf = (refs: Iterable<ModelRef>): Set<ArrayBufferLike> =>
+  new Set([...refs].map((r) => r.loaded.states.buffer));
 
 /**
- * Sources held only by history may total at most the bytes of the largest state in the timeline, and be no more
+ * Meshes held only by history may add at most the bytes of the largest state in the timeline, and be no more
  * than that state has. Derived from the app's own peak: a replace already holds two plates while the new one is
  * installed, so history may hold as much at rest. For plates of one object that is one model besides the open one
  * (also after a Clear: it can be brought back). A step over the bound is dropped with everything before it; steps
@@ -75,21 +81,24 @@ const sumBytes = (refs: Iterable<ModelRef>): number => {
  */
 export const retainModels: Retain<ProjectDoc> = (past, present) => {
   const held = sourcesOf(present);
-  const besides = new Set<ModelRef>();
-  let bytes = sumBytes(held);
-  let count = held.size;
+  const all = new Set(held);
+  const heldBytes = sumBytes(held);
+  const heldMeshes = meshesOf(held);
+  let bytes = heldBytes;
+  let count = heldMeshes.size;
   for (let i = past.length - 1; i >= 0; i--) {
     const there = sourcesOf(past[i].before);
-    for (const m of there) if (!held.has(m)) besides.add(m);
+    for (const m of there) all.add(m);
     bytes = Math.max(bytes, sumBytes(there));
-    count = Math.max(count, there.size);
-    if (besides.size > count || sumBytes(besides) > bytes)
+    count = Math.max(count, meshesOf(there).size);
+    const besides = [...meshesOf(all)].filter((m) => !heldMeshes.has(m));
+    if (besides.length > count || sumBytes(all) - heldBytes > bytes)
       return past.slice(i + 1);
   }
   return past;
 };
 
-/** Bytes of every distinct model the timeline holds, for the `?debug` counter and the tests. */
+/** Bytes of every distinct buffer the timeline holds, for the `?debug` counter and the tests. */
 export function retainedModelBytes(
   past: readonly PastStep<ProjectDoc>[],
   present: ProjectDoc,
