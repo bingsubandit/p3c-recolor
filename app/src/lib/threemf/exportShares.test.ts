@@ -57,13 +57,14 @@ const gate = (bytes: Uint8Array) => {
 afterEach(() => vi.useRealTimers());
 
 describe('an export without shares', () => {
-  // SHA-256 of these exports as main e45dbec2 wrote them, before shares: a change of export bytes shows here
+  // SHA-256 of these exports as main e45dbec2 wrote them, before shares: a change of export bytes shows here.
+  // `plates` since then: one tower position per plate.
   const BEFORE: Record<string, string> = {
     painted: '953d3c851c8201a6f280ddc85964cdb9437b0ef210002246db1fd7130f83e3d0',
     modifier:
       '43b97db9e5c8cbf9ad527b4a4611c5b4113dd7eb3e4cc2528778af27698e5b3e',
     copies: '6d3ca74bd654c887774c2d1bbbe90c44980ba817eea2b6e742b46d4590213952',
-    plates: '29f032784c35c5b25171fc7d711857c4cdda2f2aa15538f7e36ecbaa9b98a3fa',
+    plates: 'f9a8232d2c21257c9eaf56cc68a74cda5705cfb7ac17fec5d69b813a47bb38c8',
     inlay: 'bded44f8c352b12c030ba8d0cf4caca9c2f50748562f52fb661f577af6f77f8a',
     stacked: 'd1da0aff8cf8f23b6b81da16ad814622cf70d405f05093004bbe582b6c0cede1',
     ranges: 'e46ee5fc51411d80ea6847df9348027f29d39c2865cc60cb630a0d6a765c2e91',
@@ -173,6 +174,24 @@ function itemOf(m: LoadedModel, k: number) {
   };
 }
 
+describe('a file with several plates, opened alone', () => {
+  it('gets a tower position per plate', async () => {
+    const model = await loaded('plates');
+    const colours = Object.fromEntries(model.usedExtruders.map((e) => [e, e]));
+    const bytes = await exportScene(
+      [{ model, name: 'plates', colours }],
+      assign(model.usedExtruders, own),
+    );
+    gate(bytes);
+    const zip = await JSZip.loadAsync(bytes);
+    const settings = JSON.parse(
+      await zip.file('Metadata/project_settings.config')!.async('string'),
+    ) as Record<string, string[]>;
+    expect(settings.wipe_tower_x).toHaveLength(3);
+    expect(settings.wipe_tower_y).toHaveLength(3);
+  });
+});
+
 describe('an export of shares', () => {
   const names = Object.keys(SPECS).filter((n) => n !== 'big');
   it.each(names)(
@@ -250,7 +269,7 @@ describe('what a joined project does without', () => {
   const dropped = async (extra: Record<string, string>) =>
     droppedByJoin([await zipOf(extra)], '0.2');
 
-  it('names variable layer height, pauses, colour changes and brim ears', async () => {
+  it('names variable layer height, pauses, colour changes, custom G-code and brim ears', async () => {
     expect(await dropped({})).toEqual({ layerHeight: false, left: [] });
     expect(await dropped(VARIABLE_HEIGHTS)).toEqual({
       layerHeight: true,
@@ -259,6 +278,8 @@ describe('what a joined project does without', () => {
     expect((await dropped(byHeight(1))).left).toEqual(['No pauses']);
     expect((await dropped(byHeight(0))).left).toEqual(['No colour changes']);
     expect((await dropped(byHeight(2))).left).toEqual(['No colour changes']);
+    expect((await dropped(byHeight(3))).left).toEqual(['No custom G-code']);
+    expect((await dropped(byHeight(4))).left).toEqual(['No custom G-code']);
     expect((await dropped(BRIM_EARS)).left).toEqual(['No brim ears']);
     expect((await dropped(EXTRAS)).left).toEqual(['No pauses', 'No brim ears']);
   });

@@ -867,8 +867,13 @@ async function packageOf(
   zips: JSZip[],
   plan: SlotPlan,
 ): Promise<{ zip: JSZip; plates: number }> {
-  // only a source with a box is placed; the other keeps its place in its file
-  if (!job.sources[0].box) return { zip: zips[0], plates: 1 };
+  // only a source with a box is placed; the other keeps its place in its file, with the plates of its file
+  if (!job.sources[0].box) {
+    const ms = await zips[0]
+      .file('Metadata/model_settings.config')
+      ?.async('string');
+    return { zip: zips[0], plates: ms?.match(/<plate>/g)?.length ?? 1 };
+  }
   const settings = projectSettingsOf(plan, job);
   const bed = plateSettings(settings);
   const boxes = job.sources.map((s) => s.box!);

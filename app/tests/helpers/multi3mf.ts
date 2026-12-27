@@ -45,7 +45,7 @@ export interface FileSpec {
 export const VARIABLE_HEIGHTS: Record<string, string> = {
   'Metadata/layer_heights_profile.txt': 'object_id=1|0;0.2;5;0.12;10;0.2\n',
 };
-export const byHeight = (type: 0 | 1 | 2): Record<string, string> => ({
+export const byHeight = (type: 0 | 1 | 2 | 3 | 4): Record<string, string> => ({
   'Metadata/custom_gcode_per_layer.xml': `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id="1"/>\n<layer top_z="4" type="${type}" extruder="${type === 1 ? 1 : 2}" color="" extra="" gcode=""/>\n<mode value="MultiExtruder"/>\n</plate>\n</custom_gcodes_per_layer>\n`,
 });
 export const BRIM_EARS: Record<string, string> = {
