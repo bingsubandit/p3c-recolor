@@ -1,0 +1,53 @@
+name: Card render test folder
+# Builds the folder for the owner's Windows PC (portable Python, Mitsuba, LLVM) and runs it once the way she would.
+# Start by hand, or by a push to the cardrender-render branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [cardrender-render]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = "cardrender-test"
+          New-Item -ItemType Directory -Force "$d/app", "$d/llvm" | Out-Null
+          Invoke-WebRequest https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -OutFile py.zip
+          Expand-Archive py.zip "$d/python"
+          Set-Content "$d/python/python312._pth" "python312.zip`n.`nLib/site-packages"
+          pip install --target "$d/python/Lib/site-packages" --only-binary=:all: mitsuba==3.10.0 numpy
+          Copy-Item "C:/Program Files/LLVM/bin/LLVM-C.dll" "$d/llvm/"
+          foreach ($n in "msvcp140.dll", "msvcp140_1.dll", "vcruntime140_1.dll") { Copy-Item "$env:SystemRoot/System32/$n" "$d/python/" }
+          $src = "tools/cardrender/render"
+          Copy-Item "$src/geometry.py", "$src/render.py", "$src/pc/machine.py", "$src/pc/run_test.py", "$src/pc/test_scene.json" "$d/app/"
+          Copy-Item "$src/pc/run.bat", "$src/pc/README.txt" "$d/"
+      - name: Run it as she would
+        shell: cmd
+        env:
+          NOPAUSE: "1"
+        run: |
+          xcopy /e /i /q cardrender-test "%RUNNER_TEMP%\try folder" >nul
+          set "PATH=%SystemRoot%\System32;%SystemRoot%"
+          call "%RUNNER_TEMP%\try folder\run.bat"
+          type "%RUNNER_TEMP%\try folder\results\machine.json"
+          if exist "%RUNNER_TEMP%\try folder\results\error.txt" (type "%RUNNER_TEMP%\try folder\results\error.txt" & exit /b 1)
+          type "%RUNNER_TEMP%\try folder\results\timing.json"
+      - name: Size
+        shell: pwsh
+        run: |
+          Get-ChildItem cardrender-test -Recurse | Measure-Object -Sum Length | ForEach-Object { "folder MB: {0:N0}" -f ($_.Sum / 1MB) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cardrender-test
+          path: cardrender-test
+          retention-days: 30
