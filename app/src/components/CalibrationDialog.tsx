@@ -381,7 +381,7 @@ function CardCalibration({
     ) : step === 1 ? (
       <>
         {!cannot && stay.length > 0 && (
-          <p className="ca-why" id="ca-why" role="status">
+          <p className="footnote" id="ca-why" role="status">
             <StatusSymbol kind="warn" tone="warn" />
             {`Without another photo, ${listed(stay)} ${stay.length > 1 ? 'stay estimates' : 'stays an estimate'}.`}
           </p>
@@ -398,6 +398,7 @@ function CardCalibration({
               </Button>
               <Button
                 variant="main"
+                className="footfull"
                 icon="camera"
                 onClick={() => addPhoto.current?.()}
               >

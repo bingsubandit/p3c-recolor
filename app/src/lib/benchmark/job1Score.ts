@@ -19,6 +19,11 @@
 // the freeze is the one made from targets-v3. Also written, deciding nothing: the white-only check on the same photos
 // (job1WhiteCheck.ts), and the first freeze scored with the photos read by card-rel-v1 (the sensitivity).
 //
+// Amendment 6 (bookkeeping, before any job-1 photo): `checkJob1Photos` reports status only (accepted or refused with the
+// reason, the cells no photo reads, "ready" or "take again": no colour, error or method result; it writes nothing) and
+// the run refuses unless it says ready. Only the registered names enter the pool, the same content is never taken twice,
+// and every file the score depends on is pinned by hash (job1ScorePins.ts).
+//
 // What it refuses (it writes nothing then): a freeze whose manifest or any file hash does not verify; a rehearsal
 // manifest (unless `allowRehearsal`); a plate record that does not belong to the freeze's recipes-v2 or whose stop rule
 // failed; a photo it cannot attribute to card A or B; any cell of the 32 that no accepted photo reads ("a failed capture
@@ -69,6 +74,7 @@ import {
 import type { Corners } from '../calibration/cardMeasure';
 import { whiteLineCheck, type WhiteCheck } from './job1WhiteCheck';
 import { verifyReaderPins } from './job1ReaderPins';
+import { SCORE_PINS_FILE, verifyScorePins } from './job1ScorePins';
 import { TARGETS_V3_SHA256 } from './job1CaptureSets';
 
 export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
@@ -81,7 +87,12 @@ export const SCORER_FILES = [
   'app/src/lib/benchmark/job1WhiteCheck.ts',
   'app/src/lib/benchmark/job1ReaderPins.ts',
   'app/src/lib/benchmark/cardMeasureV1.ts',
+  'app/sims/job1_check.sim.ts',
+  'app/src/lib/benchmark/job1ScorePins.ts',
+  SCORE_PINS_FILE,
 ];
+/** Amendment 4: photos per card. */
+export const PHOTOS_PER_CARD = 3;
 const N_FIXED = 28;
 const N_SEEDED = 24;
 
@@ -206,17 +217,22 @@ export interface ScoreInput {
   allowRehearsal?: boolean;
   /** another reader than the app's (the sensitivity: card-rel-v1) */
   reader?: Pick<IntakeOptions, 'measure' | 'measureVersion'>;
+  /** refuse, before any scoring, a photo set the status check does not call ready (the registered run) */
+  requireReady?: boolean;
 }
 
-/** The card of a photo from its file name: `A_...` or `B_...` (case-insensitive prefix). */
+/** The card of a photo from its registered file name, `A_<n>.<ext>` or `B_<n>.<ext>` (either case). */
 export function cardOfName(name: string): 'A' | 'B' {
-  const m = /^([AB])[_-]/i.exec(name);
+  const m = /^([AB])_\d+\.[a-z]+$/i.exec(name);
   if (!m)
     throw new Error(
       `photo ${name}: not named A_<n>.dng or B_<n>.dng, so it cannot be attributed to a card`,
     );
   return m[1].toUpperCase() as 'A' | 'B';
 }
+
+/** A grey-card photo, `grey_A.<ext>` or `grey_B.<ext>`: it stays in the folder and never enters the pool. */
+const isGreyName = (name: string) => /^grey_[AB]\.[a-z]+$/i.test(name);
 
 export const CARD_SHEET_FILE = 'sheet.csv';
 
@@ -240,6 +256,64 @@ export function parseCardSheet(csv: string): Map<string, 'A' | 'B'> {
     out.set(file, card);
   });
   return out;
+}
+
+/**
+ * The photos of a folder that enter the pool. Every entry must be a registered name (`A_<n>`, `B_<n>`, or listed in
+ * `sheet.csv`), a grey-card photo (`grey_A`, `grey_B`) or the sheet itself; no two files may hold the same bytes.
+ * Throws, naming every offending entry: nothing is skipped silently.
+ */
+export function loadJob1Photos(
+  photoDir: string,
+  extensions: readonly string[] = ['.dng'],
+): ScoreInput['photos'] {
+  const sheetPath = join(photoDir, CARD_SHEET_FILE);
+  const sheet = existsSync(sheetPath)
+    ? parseCardSheet(readFileSync(sheetPath, 'utf8'))
+    : null;
+  const entries = readdirSync(photoDir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const problems: string[] = [];
+  const photos: ScoreInput['photos'] = [];
+  const byHash = new Map<string, string>();
+  for (const e of entries) {
+    const name = e.name;
+    if (name === CARD_SHEET_FILE && e.isFile()) continue;
+    const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
+    const grey = isGreyName(name);
+    const named = /^([AB])_\d+\./i.exec(name)?.[1].toUpperCase();
+    const listed = sheet?.get(name);
+    if (
+      !e.isFile() ||
+      !extensions.includes(ext) ||
+      (grey ? listed : sheet ? !listed : !/^[AB]_\d+\.[a-z]+$/i.test(name))
+    ) {
+      problems.push(
+        `unknown file ${name}: not A_<n>.dng, B_<n>.dng, grey_A.dng or grey_B.dng${sheet ? `, or not listed in ${CARD_SHEET_FILE}` : ''}`,
+      );
+      continue;
+    }
+    if (listed && named && listed !== named)
+      problems.push(
+        `${name} is listed as card ${listed} in ${CARD_SHEET_FILE} but named for card ${named}`,
+      );
+    const bytes = new Uint8Array(readFileSync(join(photoDir, name)));
+    const hash = sha256Hex(bytes);
+    const same = byHash.get(hash);
+    if (same) problems.push(`${name} is the same photo as ${same}`);
+    byHash.set(hash, name);
+    if (!grey) photos.push({ card: listed ?? cardOfName(name), name, bytes });
+  }
+  for (const f of sheet?.keys() ?? [])
+    if (!entries.some((e) => e.name === f))
+      problems.push(
+        `${CARD_SHEET_FILE} lists a file that is not in the folder: ${f}`,
+      );
+  if (problems.length)
+    throw new Error(`photo folder ${photoDir}:\n${problems.join('\n')}`);
+  if (!photos.length) throw new Error(`no photo of a card in ${photoDir}`);
+  return photos;
 }
 
 const cellId = (i: number) => `cell${i + 1}`;
@@ -317,8 +391,8 @@ export interface JobScore {
   whiteCheck: (WhiteCheck & { card: string; photo: string })[];
 }
 
-/** Reads the photos, builds targets-v2 per card and scores every frozen prediction. Pure apart from the decode. */
-export function scoreJob1(input: ScoreInput): JobScore {
+/** The photos read, the side check applied and targets-v2 built per card: everything before the first prediction is scored. */
+function readCards(input: ScoreInput) {
   const { freeze, plate } = input;
   if (plate.schema !== PLATE_RECORD_SCHEMA)
     throw new Error(`plate record schema ${plate.schema}`);
@@ -407,19 +481,104 @@ export function scoreJob1(input: ScoreInput): JobScore {
     });
   }
 
-  const built = {} as Record<'A' | 'B', BuiltTargetsV2>;
+  const built = {} as Record<'A' | 'B', BuiltTargetsV2 | null>;
+  /** per card, the cells that no accepted photo reads */
+  const unread = {} as Record<'A' | 'B', string[]>;
   for (const n of names) {
-    if (!sides[n].length)
-      throw new Error(`card ${n}: no photo; nothing is scored`);
-    built[n] = buildTargetsV2(pieces[n], sides[n]);
-    const missing = built[n].targets.regions
-      .filter((r) => !r.combined)
-      .map((r) => r.regionId);
-    if (missing.length)
-      throw new Error(
-        `card ${n}: ${missing.length} cell(s) unreadable in every accepted photo (${missing.join(', ')}): reshoot, nothing is substituted`,
+    built[n] = sides[n].length ? buildTargetsV2(pieces[n], sides[n]) : null;
+    unread[n] = built[n]
+      ? built[n].targets.regions
+          .filter((r) => !r.combined)
+          .map((r) => r.regionId)
+      : pieces[n].regions!.map((r) => r.regionId);
+  }
+  return { plans, pieces, cellRecipe, readings, sides, built, unread, decode };
+}
+
+/** What may be said about a photo set before it is scored: no colour, error or method result. */
+export interface PhotoStatus {
+  cards: Record<
+    'A' | 'B',
+    {
+      photos: { name: string; accepted: boolean; reasons: string[] }[];
+      accepted: number;
+      unread: string[];
+    }
+  >;
+  /** exactly PHOTOS_PER_CARD accepted photos per card and every cell read by at least one */
+  ready: boolean;
+}
+
+function statusOf(read: ReturnType<typeof readCards>): PhotoStatus {
+  const card = (n: 'A' | 'B') => ({
+    photos: read.sides[n].map((r) => ({
+      name: r.photo,
+      accepted: r.status === 'accepted',
+      reasons: r.status === 'accepted' ? [] : r.reasons,
+    })),
+    accepted: read.sides[n].filter((r) => r.status === 'accepted').length,
+    unread: read.unread[n],
+  });
+  const cards = { A: card('A'), B: card('B') };
+  return {
+    cards,
+    ready: Object.values(cards).every(
+      (c) => c.accepted === PHOTOS_PER_CARD && !c.unread.length,
+    ),
+  };
+}
+
+/** The status as text, ending in "ready" or "take again". */
+export function statusText(s: PhotoStatus): string {
+  const lines: string[] = [];
+  for (const n of ['A', 'B'] as const) {
+    const c = s.cards[n];
+    lines.push(
+      `card ${n}: ${c.accepted} accepted, ${PHOTOS_PER_CARD} are needed`,
+    );
+    for (const p of c.photos)
+      lines.push(
+        `  ${p.name}: ${p.accepted ? 'accepted' : `refused (${p.reasons.join('; ')})`}`,
+      );
+    if (c.unread.length)
+      lines.push(
+        `  no photo reads ${c.unread.join(', ')}: take 3 new photos of card ${n} and move the old ones out of the folder`,
+      );
+    else if (c.accepted < PHOTOS_PER_CARD)
+      lines.push(
+        `  take ${PHOTOS_PER_CARD - c.accepted} more, with the next numbers`,
+      );
+    else if (c.accepted > PHOTOS_PER_CARD)
+      lines.push(
+        `  move accepted photos out of the folder, lowest numbers first, until ${PHOTOS_PER_CARD} are left`,
       );
   }
+  lines.push(s.ready ? 'ready' : 'take again');
+  return lines.join('\n');
+}
+
+/** Reads the photos, builds targets-v2 per card and scores every frozen prediction. Pure apart from the decode. */
+export function scoreJob1(input: ScoreInput): JobScore {
+  const { freeze } = input;
+  const names = ['A', 'B'] as const;
+  const read = readCards(input);
+  const { plans, pieces, cellRecipe, readings, sides, decode } = read;
+  if (input.requireReady) {
+    const status = statusOf(read);
+    if (!status.ready) throw new Error(`not scored:\n${statusText(status)}`);
+  }
+  const built = {} as Record<'A' | 'B', BuiltTargetsV2>;
+  for (const n of names) {
+    const b = read.built[n];
+    if (!b) throw new Error(`card ${n}: no photo; nothing is scored`);
+    if (read.unread[n].length)
+      throw new Error(
+        `card ${n}: ${read.unread[n].length} cell(s) unreadable in every accepted photo (${read.unread[n].join(', ')}): reshoot, nothing is substituted`,
+      );
+    built[n] = b;
+  }
+  const nRecipes =
+    N_FIXED + freeze.recipesV2.slots.filter((s) => s.c && s.r).length;
 
   // 2. every frozen prediction against the targets, by the production scorer
   const strata = strataContextFor(BUILTIN_SET, 0.2);
@@ -668,14 +827,8 @@ function gitCommittedAndClean(root: string, files: string[]) {
   if (dirty) throw new Error(`modified since the commit:\n${dirty}`);
 }
 
-export function runJob1Score(o: RunScoreOptions): RunScoreResult {
-  const outDir = resultDirOf(o.freezeDir);
-  const resultFile = join(outDir, 'job1_score.json');
-  // once: before anything is read or computed
-  if (existsSync(resultFile))
-    throw new Error(
-      `${resultFile} exists: the scoring is done once (no overwrite)`,
-    );
+/** Everything the status check and the scoring share: the verified freeze, pins, plate and photo folder. */
+function prepare(o: RunScoreOptions) {
   const read =
     (dir: string) =>
     (f: string) =>
@@ -704,6 +857,8 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
       throw new Error(
         'the freeze was not made from targets-v3 (Amendment 5): not the primary freeze',
       );
+    // after the checks of where the files are: main may have moved on since the pins (job1ScorePins.ts)
+    verifyScorePins(o.repoRoot);
   } else if (!o.allowRehearsal)
     throw new Error('a real scoring needs repoRoot (committed-file check)');
   const plate = JSON.parse(read(o.plateDir)('plate.json')) as PlateRecord;
@@ -711,28 +866,27 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     A: read(o.plateDir)(plate.cards.find((c) => c.name === 'A')!.planFile),
     B: read(o.plateDir)(plate.cards.find((c) => c.name === 'B')!.planFile),
   };
-  const sheetPath = join(o.photoDir, CARD_SHEET_FILE);
-  const sheet = existsSync(sheetPath)
-    ? parseCardSheet(readFileSync(sheetPath, 'utf8'))
-    : null;
-  const exts = o.extensions ?? ['.dng'];
-  const files = readdirSync(o.photoDir)
-    .filter((f) => exts.includes(f.slice(f.lastIndexOf('.')).toLowerCase()))
-    .sort();
-  if (!files.length)
-    throw new Error(`no ${exts.join('/')} photo in ${o.photoDir}`);
-  if (sheet) {
-    const missing = [...sheet.keys()].filter((f) => !files.includes(f));
-    if (missing.length)
-      throw new Error(
-        `${CARD_SHEET_FILE} lists files that are not in the folder: ${missing.join(', ')}`,
-      );
-  }
-  const photos = files.map((name) => ({
-    card: sheet?.get(name) ?? cardOfName(name),
-    name,
-    bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),
-  }));
+  const photos = loadJob1Photos(o.photoDir, o.extensions);
+  return { read, freeze, plate, planTexts, photos };
+}
+
+/** The status check, to be run before the scoring: which photos pass and which cells none reads. Writes nothing. */
+export function checkJob1Photos(o: RunScoreOptions): PhotoStatus {
+  const { freeze, plate, planTexts, photos } = prepare(o);
+  return statusOf(
+    readCards({ freeze, plate, planTexts, photos, decode: o.decode }),
+  );
+}
+
+export function runJob1Score(o: RunScoreOptions): RunScoreResult {
+  const outDir = resultDirOf(o.freezeDir);
+  const resultFile = join(outDir, 'job1_score.json');
+  // once: before anything is read or computed
+  if (existsSync(resultFile))
+    throw new Error(
+      `${resultFile} exists: the scoring is done once (no overwrite)`,
+    );
+  const { read, freeze, plate, planTexts, photos } = prepare(o);
   // each photo is decoded once, for the reading, the check and the sensitivity
   const decoded = new Map<Uint8Array, Decoded>();
   const base = o.decode ?? decodeDngPhoto;
@@ -748,6 +902,7 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     photos,
     decode,
     allowRehearsal: o.allowRehearsal,
+    requireReady: true,
   });
   // the sensitivity never blocks the registered scoring: a refusal of it is recorded instead
   let oldReader: JobScore | { error: string } | null = null;

@@ -43,6 +43,8 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `Example`                                  | The picture of a matching choice                                                                                                |
 | `PickTile`                                 | Pick a thing by picture and name (example models), in `.ui-picks`                                                               |
 
+A dialog footer: `.footstart` keeps a button at the left (Back); `.footnote` is a line about the buttons, above them; `.footfull` gives the main button the first row on a phone.
+
 ## Guard
 
 `tests/unit/designGuard.test.ts` (part of `npm run check`) reports raw `button`, `input`, `select`, `textarea`, `details`, `summary`, `dialog` and role-made controls outside `src/ui/`, and hand-written colours, type, radii, shadows, spacing and control heights outside the tokens. Files not yet migrated are listed in `app/design-debt.json` with their counts. `npm run design:debt` writes the list and only lowers it; new files never enter it, and it is to be empty when the redesign ends.

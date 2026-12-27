@@ -45,6 +45,8 @@ export interface PhotoReading {
   norm?: string;
   /** it went into the combined value: no warning and not set aside as back light or glare */
   used: boolean;
+  /** set aside as this (combine.ts); absent in blocks of earlier builds */
+  why?: DroppedReading['kind'];
 }
 
 export interface Reading {
@@ -116,6 +118,15 @@ export interface ReadingsBlock extends ReadingsDraft {
   fitted: { key: string; mut: RGB; alb: RGB }[];
 }
 
+const whyDropped = (
+  dropped: readonly DroppedReading[],
+  cell: number,
+  photo: number,
+): Pick<PhotoReading, 'why'> => {
+  const d = dropped.find((x) => x.cell === cell && x.photo === photo);
+  return d ? { why: d.kind } : {};
+};
+
 /** The draft of one card calibration, from exactly what was handed to the fit. */
 export function draftReadings(a: {
   plan: Pick<CardPlan, 'planId' | 'design' | 'nubs'>;
@@ -160,6 +171,7 @@ export function draftReadings(a: {
         nubs
           .filter((n) => n.index === m.index)
           .map((n) => ({
+            ...whyDropped(a.dropped, m.index, k + 1),
             photo: k + 1,
             lin: n.lin,
             ...(n.rel ? { rel: n.rel } : {}),
