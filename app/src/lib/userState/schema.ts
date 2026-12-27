@@ -82,6 +82,9 @@ export interface CalibrationRecord {
   printerModel: string;
   process?: Record<string, unknown>;
   family: 'v1' | 'v2';
+  /** versions of the fit method and the light model (calibration/stages.ts); absent = 1 */
+  fit?: number;
+  model?: number;
   /** shared terms of the fit (v1: rback, ri, layer, depth; v2: its own set); absent when not stored */
   shared?: Record<string, unknown>;
   filaments: FilamentOptics[];
