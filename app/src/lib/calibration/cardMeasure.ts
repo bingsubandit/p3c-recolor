@@ -400,6 +400,8 @@ export function measureCard(
   shot: CardShot,
   plan: CardPlan,
   bases?: { whiteBase?: RGB; blackBase?: RGB },
+  /** filled with the guard verdict of every guarded window ('' = passed), by its key */
+  verdicts?: Record<string, string>,
 ): CardMeasurement {
   const img = shot.image;
   const H = cardHomography(plan.width, plan.height, shot.corners);
@@ -515,7 +517,7 @@ export function measureCard(
   const nW = guardWins.length;
   const failed = { g3: 0, g4: 0, g5: 0 };
   /** Read a guarded window; `bad` says why it must not be used (undefined: usable). */
-  const guarded = (
+  const check = (
     key: string,
     w: Win,
   ): { read: WinRead; bad?: keyof typeof GUARD_TEXT } => {
@@ -535,6 +537,12 @@ export function measureCard(
       return { read, bad: 'g5' };
     }
     return { read };
+  };
+
+  const guarded = (key: string, w: Win) => {
+    const r = check(key, w);
+    if (verdicts) verdicts[key] = r.bad ?? '';
+    return r;
   };
 
   // card-wide references: every usable strip over its full height

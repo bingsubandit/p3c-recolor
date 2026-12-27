@@ -5,8 +5,12 @@
 //   clear:    copy what is here to the spare slot -> marker {was: copy} -> remove -> the copy becomes the backup
 //   restore:  copy what is here to the spare slot -> marker {was: copy, target: backup} -> remove, write the
 //             backup's records -> the copy becomes the backup
+// The pictures of calibration photos (calibration/photos.ts) are not copied: they are large, and stay where they are
+// until neither the readings here nor those of the backup name their block.
+//
 //   undone:   take out what was written of the target, put back what is gone of the copy; where the records then
 //             differ, the copy becomes the backup and the copy of the other side is kept too
+import { prunePictures } from '../calibration/photos';
 import { dropPendingReadings, readingsForSave } from '../calibration/readings';
 import { isUntouchedDefault, SETUP_VERSION } from '../defaultSets';
 import { DEFAULT_SET_ID, type FilamentSet } from '../filaments';
@@ -103,6 +107,8 @@ export const CLEARED: readonly string[] = [
   KEYS.calibrationSetPrefix,
   KEYS.calibrationTablePrefix,
   KEYS.readings,
+  // removed by `prunePhotos` once the backup that could bring them back is replaced
+  KEYS.photoPrefix,
   ...LS_KEYS,
 ];
 export const KEPT: readonly string[] = [
@@ -543,6 +549,26 @@ export async function readiness(): Promise<Readiness> {
   }
 }
 
+/** Delete for good the pictures that neither the setup nor its backup can use any more. */
+async function prunePhotos(): Promise<void> {
+  try {
+    const meta = await readMeta();
+    const slots = [meta.slot, meta.also].filter((s) => s !== undefined);
+    const texts = [await readingsForSave()];
+    for (const s of slots)
+      texts.push((await readSlot(s)).idb[KEYS.readings] ?? null);
+    const keep = new Set<string>();
+    for (const t of texts) {
+      if (t === null) continue;
+      const j = JSON.parse(t) as { blocks?: { id?: unknown }[] };
+      for (const b of j.blocks ?? []) keep.add(String(b.id));
+    }
+    await prunePictures(keep);
+  } catch {
+    /* what cannot be read for certain deletes nothing */
+  }
+}
+
 /** Clear the setup. False when there was nothing to clear; throws `ClearError`. */
 export function clearSetup(): Promise<boolean> {
   return alone(async () => {
@@ -553,6 +579,7 @@ export function clearSetup(): Promise<boolean> {
     // should this fail, the marker stays and the next start puts everything back
     if (!(await writeMeta({ slot: copy })))
       throw new ClearError('unfinished', 'The marker could not be written');
+    await prunePhotos();
     return true;
   });
 }
@@ -572,6 +599,7 @@ export function restoreCleared(): Promise<boolean> {
     const also = meta.also;
     if (!(await writeMeta({ slot, ...(also ? { also } : {}) })))
       throw new ClearError('unfinished', 'The marker could not be written');
+    await prunePhotos();
     return true;
   });
 }

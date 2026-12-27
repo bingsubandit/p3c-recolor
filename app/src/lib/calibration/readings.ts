@@ -1,8 +1,10 @@
 // The readings a calibration was fitted to, kept beside the fit so that a later fit can pool them with new ones.
 // A block is self-contained: the filaments by identity in slot order, the model the fit started from, the options
 // it ran with and the values it consumed. `refitInputs` gives back the arguments of `fitAll`; numbers are stored
-// in full precision, so the same build reproduces the fit bit for bit. Nothing of a photo itself is kept.
+// in full precision, so the same build reproduces the fit bit for bit. The numbers of every photo's reading are kept
+// too (`shots`); its pixels are not here but in a picture of the card (photos.ts).
 import type { RGB } from '../color';
+import type { FilamentTransparency } from '../filaments';
 import { BUILD_ID } from '../buildId';
 import {
   defaultFitSearch,
@@ -19,6 +21,7 @@ import {
   setReadingsUnsaved,
 } from '../state/storage';
 import { hash53, type CardPlan } from './card';
+import type { ShotFacts } from './photos';
 import { readingSes } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
 import { loadLibrary, type Library } from './library';
@@ -61,6 +64,8 @@ export interface ReadingsFilament {
   key: string;
   hex: string;
   td?: number;
+  material?: string;
+  transparency?: FilamentTransparency;
 }
 
 /** What the calibration run knows; `completeReadings` adds what recording the fit knows. */
@@ -78,6 +83,12 @@ export interface ReadingsDraft {
   >;
   /** in the order the fit consumed them (the order seeds the Monte Carlo) */
   readings: Reading[];
+  /** the whole plan of the printed card (absent in blocks of earlier builds, like `shots`) */
+  plan?: CardPlan;
+  /** every photo's own reading of every cell, with what it took to make it */
+  shots?: ShotFacts[];
+  /** the user chose to fit despite a refusal */
+  fitAnyway?: boolean;
 }
 
 export interface ReadingsBlock extends ReadingsDraft {
@@ -88,7 +99,13 @@ export interface ReadingsBlock extends ReadingsDraft {
   appBuild: string;
   fit: { family: 'v1'; forward: string; search: string };
   printer: string;
-  process: { layerHeight?: number; wallLoops?: number };
+  process: {
+    layerHeight?: number;
+    wallLoops?: number;
+    lineWidth?: number;
+    mixedSublayer?: boolean;
+    infill?: string;
+  };
   /** in slot order */
   filaments: ReadingsFilament[];
   /** optics this fit recorded */
@@ -105,12 +122,18 @@ export function draftReadings(a: {
   dropped: readonly DroppedReading[];
   start: Model;
   options: ReadingsDraft['options'] & { signal?: unknown };
+  fullPlan?: CardPlan;
+  shots?: ShotFacts[];
+  fitAnyway?: boolean;
 }): ReadingsDraft {
   const obs = buildObservations(a.plan, a.measured);
   const se = new Map(readingSes(a.measured));
   const { rounds, free, freePairs, photons, finalPhotons } = a.options;
   return {
     card: { planId: a.plan.planId, design: a.plan.design },
+    ...(a.fullPlan ? { plan: a.fullPlan } : {}),
+    ...(a.shots?.length ? { shots: a.shots } : {}),
+    ...(a.fitAnyway ? { fitAnyway: true } : {}),
     scale: {
       ...(a.measured[0]?.whiteBase
         ? { whiteBase: a.measured[0].whiteBase }

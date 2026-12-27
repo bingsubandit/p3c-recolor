@@ -25,6 +25,7 @@ import type { DroppedReading } from '../lib/calibration/combine';
 import type { FitSummary } from '../lib/calibration/fit';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
+import type { ShotInput } from '../lib/calibration/photos';
 import {
   runCalibration,
   type CalibrationStage,
@@ -142,6 +143,7 @@ function CardCalibration({
     photos: MeasuredNub[][];
     dropped: readonly DroppedReading[];
   }>({ photos: [], dropped: [] });
+  const shots = useRef<(ShotInput | undefined)[]>([]);
   const [wallIssues, setWallIssues] = useState<QualityIssue[]>([]);
   const [spread, setSpread] = useState<Map<number, number>>(new Map());
   const { blocked, overridden, photoOk, setOverride } =
@@ -190,6 +192,8 @@ function CardCalibration({
         measured,
         accepted,
         cardPhotos: cardPhotos.current,
+        shots: shots.current,
+        fitAnyway: overridden,
         photons: calPhotonsOverride(),
         workers,
         signal: ac.signal,
@@ -420,6 +424,7 @@ function CardCalibration({
             onPhotos={(photos, dropped) => {
               cardPhotos.current = { photos, dropped };
             }}
+            shots={shots}
             onSpread={setSpread}
             onQuality={setWallIssues}
             canvasLabel="Photo of the card"
@@ -471,6 +476,10 @@ function CardCalibration({
             Use it anyway, I know the photo has problems
           </Checkbox>
         )}
+        <p className="note">
+          Photos are not uploaded. A small picture of the card is saved in this
+          browser.
+        </p>
         {hasPhoto && !mustChoose && (
           <Disclosure title="Photo tips">
             <PhotoGuide plan={cardPlan} />

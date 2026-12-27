@@ -42,6 +42,7 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
+import type { ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { PHOTO_HINT } from './CalibrationSteps';
@@ -201,6 +202,8 @@ export interface CardMarkerProps {
   /** the thumbnail, phase and cell count, for the photo list of the dialog */
   onInfo?: (info: MarkerInfo) => void;
   canvasLabel?: string;
+  /** the photo as it is read now, for the picture a calibration keeps; null while there is none */
+  onShot?: (shot: ShotInput | null) => void;
 }
 
 export function CardMarker({
@@ -210,6 +213,7 @@ export function CardMarker({
   onQuality,
   onInfo,
   canvasLabel = 'Photo of the card',
+  onShot,
 }: CardMarkerProps) {
   const [thumb, setThumb] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Loaded | null>(null);
@@ -252,10 +256,28 @@ export function CardMarker({
   const hasK = plan.refs.black !== undefined,
     hasW = plan.refs.white !== undefined;
 
-  const live = useMemo<CardMeasurement | string | null>(() => {
+  /** the reading with what it was made from, for the picture a calibration keeps */
+  type Live = {
+    result: CardMeasurement | string;
+    shot: Omit<ShotInput, 'front' | 'side' | 'issues' | 'result'>;
+  };
+  const liveShot = useMemo<Live | null>(() => {
     if (!photo || !full) return null;
+    const verdicts: Record<string, string> = {};
+    const shot = {
+      image: photo.image,
+      below: photo.below,
+      corners: corners as Corners,
+      cornerCov,
+      paper,
+      missing: { black: missingK, white: missingW },
+      verdicts,
+      raw: photo.raw,
+      warnings: photo.warnings,
+    };
+    let result: CardMeasurement | string;
     try {
-      return measureCard(
+      result = measureCard(
         {
           image: photo.image,
           corners: corners as Corners,
@@ -265,10 +287,12 @@ export function CardMarker({
         },
         plan,
         { whiteBase: white, blackBase: black },
+        verdicts,
       );
     } catch (e) {
-      return (e as Error).message;
+      result = (e as Error).message;
     }
+    return { result, shot };
   }, [
     photo,
     full,
@@ -285,10 +309,11 @@ export function CardMarker({
   // would fail G3 at once and the table below the photo would collapse and move the photo under the pointer. The
   // last settled reading stays on screen until the snap has finished; a snap that fails leaves the hand corners, which
   // are then read (and refused) on their own.
-  const settled = useRef<typeof live>(null);
+  const settled = useRef<Live | null>(null);
   const pending = dragging || refining;
-  if (!pending || settled.current === null) settled.current = live;
-  const result = pending ? settled.current : live;
+  if (!pending || settled.current === null) settled.current = liveShot;
+  const current = pending ? settled.current : liveShot;
+  const result = current?.result ?? null;
   /** the user says the photo shows the front, against the colours */
   const [isFront, setIsFront] = useState(false);
   const read = useMemo(
@@ -322,6 +347,24 @@ export function CardMarker({
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
   useEffect(() => onMeasuredRef.current(nubs), [nubs]);
+  const onShotRef = useRef(onShot);
+  onShotRef.current = onShot;
+  useEffect(
+    () =>
+      onShotRef.current?.(
+        current
+          ? {
+              ...current.shot,
+              result: current.result,
+              front: isFront,
+              side,
+              issues,
+            }
+          : null,
+      ),
+    [current, isFront, side, issues],
+  );
+  useEffect(() => () => onShotRef.current?.(null), []);
   const onInfoRef = useRef(onInfo);
   onInfoRef.current = onInfo;
   useEffect(
