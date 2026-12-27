@@ -39,9 +39,13 @@ import { holdRefine } from './calibration/refine';
 import { sameTerms, type Terms } from './calibration/sharedTermsConvert';
 import {
   addReadings,
+  readingsOfText,
+  readingsText,
   completeReadings,
   type ReadingsDraft,
 } from './calibration/readings';
+import { savePictures } from './calibration/photos';
+import './calibration/pictureOrder';
 import type { CalibrationRecord, FilamentOptics } from './userState/schema';
 import {
   LEGACY_MATERIAL,
@@ -2372,6 +2376,11 @@ export async function recordFit(
   origin?: { fittedAt?: string; printer?: string; source?: 'import' },
   /** what the model was fitted to, kept beside the fit */
   readings?: ReadingsDraft,
+  /** the photos behind the readings, kept as small pictures of the card */
+  pictures?: {
+    shots: Parameters<typeof savePictures>[1];
+    plan: Parameters<typeof savePictures>[2];
+  },
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
@@ -2402,24 +2411,41 @@ export async function recordFit(
   );
   // not awaited: a reader waits for the write, and nothing else depends on it
   if (readings) {
-    const { layerHeight, wallLoops } = processSettings(activePrinter());
-    void addReadings([
-      completeReadings(readings, {
-        fittedAt: now,
-        printer: origin?.printer ?? printerKey(activePrinter()),
-        process: { layerHeight, wallLoops },
-        filaments: s.filaments.map((f) => ({
-          key: fitKey(f),
-          hex: f.hex,
-          ...(f.td !== undefined ? { td: f.td } : {}),
-        })),
-        fitted: s.filaments.flatMap((f, i) =>
-          idx.includes(i) && model.filaments[i]
-            ? [{ key: fitKey(f), ...model.filaments[i] }]
-            : [],
-        ),
-      }),
-    ]);
+    const { layerHeight, wallLoops, mixedSublayer, settings } = processSettings(
+      activePrinter(),
+    );
+    const first = (v: unknown) =>
+      String((Array.isArray(v) ? (v[0] as unknown) : v) ?? '');
+    const block = completeReadings(readings, {
+      fittedAt: now,
+      printer: origin?.printer ?? printerKey(activePrinter()),
+      process: {
+        layerHeight,
+        wallLoops,
+        lineWidth: Number(first(settings.outer_wall_line_width)) || undefined,
+        mixedSublayer,
+        infill: first(settings.sparse_infill_density) || undefined,
+      },
+      filaments: s.filaments.map((f) => ({
+        key: fitKey(f),
+        hex: f.hex,
+        ...(f.td !== undefined ? { td: f.td } : {}),
+        ...(f.material !== undefined ? { material: f.material } : {}),
+        ...(f.transparency ? { transparency: f.transparency } : {}),
+      })),
+      fitted: s.filaments.flatMap((f, i) =>
+        idx.includes(i) && model.filaments[i]
+          ? [{ key: fitKey(f), ...model.filaments[i] }]
+          : [],
+      ),
+    });
+    // the pictures after their block, and only if it was stored
+    void addReadings([block]).then(async () => {
+      if (!pictures?.shots.length) return;
+      const stored = readingsOfText((await readingsText()) ?? undefined);
+      if (stored.some((b) => b.id === block.id))
+        await savePictures(block, pictures.shots, pictures.plan);
+    });
   }
   const mixed = mixedOf(s);
   if (mixed) await prepareConversions(mixed.fits);

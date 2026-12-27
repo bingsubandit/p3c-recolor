@@ -9,6 +9,7 @@ import {
 import type { MeasuredNub } from '../lib/calibration/measure';
 import { photoCountWarning } from '../lib/calibration/photoBudget';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
+import type { ShotInput } from '../lib/calibration/photos';
 import {
   CardMarker,
   type CardMarkerProps,
@@ -26,6 +27,8 @@ export interface CardPhotosProps extends CardMarkerProps {
     photos: MeasuredNub[][],
     dropped: readonly DroppedReading[],
   ) => void;
+  /** filled with every photo as its marker holds it, by position */
+  shots?: React.RefObject<(ShotInput | undefined)[]>;
   /** cells of the combined measurement, to draw as "what the app read" next to the list (dialog layout) */
   aside?: React.ReactNode;
   /** shown under the drop area while there is no photo yet */
@@ -53,6 +56,7 @@ export function CardPhotos({
   onQuality,
   onSpread,
   onPhotos,
+  shots,
   aside,
   intro,
   onHasPhoto,
@@ -147,6 +151,9 @@ export function CardPhotos({
             onMeasured={setAt(setNubsBy, k)}
             onQuality={setAt(setIssuesBy, k)}
             onInfo={setAt(setInfoBy, k)}
+            onShot={(s) => {
+              if (shots?.current) shots.current[k] = s ?? undefined;
+            }}
             canvasLabel={
               k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
             }

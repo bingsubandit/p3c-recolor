@@ -2,6 +2,7 @@ import { supportsDisplayP3Canvas, type PhotoColorSpace } from './photoDecode';
 import { readDngFile } from './raw/file';
 import type { ImageLike, Pt } from './measure';
 import type { LensWarp } from './raw/lens';
+import type { Below, ShotInput } from './photos';
 
 export const MAX_PX = 2400;
 
@@ -23,6 +24,9 @@ export interface Photo {
   rows: RowMarks[];
   /** DNG lens warp on the grid of `image`, for a camera fit */
   lens?: LensWarp;
+  /** DNG: the values cut at zero and the colour transform, for the stored picture (photos.ts) */
+  below?: Below;
+  raw?: ShotInput['raw'];
   /** decode warnings the user must see (a required DNG correction this page cannot apply) */
   warnings?: string[];
 }
@@ -57,7 +61,8 @@ export async function loadShot(
 
 /** RAW path: a DNG is decoded to linear floats (no sRGB curve downstream); the canvas shows an sRGB copy. */
 export async function loadDngShot(file: File, rows: number): Promise<Photo> {
-  const { image, warnings, lens } = await readDngFile(file, MAX_PX);
+  const { image, warnings, lens, below, colourMatrix, whiteBalance } =
+    await readDngFile(file, MAX_PX, true);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -72,5 +77,11 @@ export async function loadDngShot(file: File, rows: number): Promise<Photo> {
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
     warnings,
     ...(lens ? { lens } : {}),
+    below,
+    raw: {
+      matrix: colourMatrix,
+      whiteBalance,
+      ...(lens ? { lens } : {}),
+    },
   };
 }

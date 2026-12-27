@@ -31,6 +31,8 @@ export const KEYS = {
   printedSwatches: 'p3c-recolor.printed-swatches.v1',
   /** readings the calibrations were fitted to (calibration/readings.ts, global; IndexedDB `kv` only) */
   readings: 'p3c-recolor.calibration-readings.v1',
+  /** the small pictures of calibration photos, `+ fit time|readings id|photo` (calibration/photos.ts; IndexedDB `kv`) */
+  photoPrefix: 'p3c-recolor.calibration-photo.v1.',
   /** computed colours of sloped faces, per set slot, a cache keyed by model content (slopeStore.ts; IndexedDB `kv`) */
   slopeColumnsPrefix: 'p3c-recolor.slope-columns.v1.',
   /** viewer lighting choice (viewerLightPrefs.ts, device preference) */
@@ -252,7 +254,8 @@ export async function idbOp<T>(
 /**
  * Put one value and wait for the transaction: a full quota aborts it, possibly after the request has succeeded.
  * False when it was not stored; unlike `idbPut` this is not reported as a storage failure. The cache never takes
- * room from stored data: where a write of anything else fails, the cache is dropped and the write tried again.
+ * room from stored data: where a write of anything else fails, the cache is dropped and the write tried again. Nor
+ * do the pictures of calibration photos: where a `kv` write still fails, they are given up one by one.
  */
 export async function idbWrite(
   store: Store,
@@ -261,12 +264,36 @@ export async function idbWrite(
 ): Promise<boolean> {
   if (await putOne(store, key, value)) return true;
   if (key.startsWith(KEYS.cachePrefix)) return false;
-  const cached = (await idbKeys('kv')).filter((k) =>
-    k.startsWith(KEYS.cachePrefix),
-  );
-  if (!cached.length) return false;
-  for (const k of cached) await idbDelete('kv', k);
-  return putOne(store, key, value);
+  const keys = await idbKeys('kv');
+  const cached = keys.filter((k) => k.startsWith(KEYS.cachePrefix));
+  if (cached.length) {
+    for (const k of cached) await idbDelete('kv', k);
+    if (await putOne(store, key, value)) return true;
+  }
+  // then the pictures of calibration photos, for readings, calibrations and their copies only
+  if (store !== 'kv' || key.startsWith(KEYS.slopeColumnsPrefix)) return false;
+  const pictures = keys.filter((k) => k.startsWith(KEYS.photoPrefix)).sort();
+  let victims: string[];
+  try {
+    victims = pictureOrder(pictures, key.startsWith(KEYS.photoPrefix));
+  } catch {
+    victims = key.startsWith(KEYS.photoPrefix) ? [] : pictures;
+  }
+  for (const k of victims) {
+    await idbDelete('kv', k);
+    if (await putOne(store, key, value)) return true;
+  }
+  return false;
+}
+
+/**
+ * Which pictures make room for a write, in the order they go. `forPicture`: another picture is being written, which
+ * never pushes out one of a calibration in use. Set by calibration/pictureOrder.ts.
+ */
+let pictureOrder = (keys: string[], forPicture: boolean): string[] =>
+  forPicture ? [] : keys;
+export function setPictureOrder(order: typeof pictureOrder): void {
+  pictureOrder = order;
 }
 
 async function putOne(

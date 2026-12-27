@@ -283,6 +283,8 @@ export function straddleTest(
   pixelsPerSample = 1,
   lsb = 0,
   nTests = 1,
+  /** correlated area of this image's pixels (`ImageLike.pixCorr`) */
+  pixCorr = PIX_CORR,
 ): Straddle {
   const z = normalUpper(GUARD_ALPHA / (2 * Math.max(1, nWindows) * nTests));
   if (ring.length < 8 || core.length < 8)
@@ -295,7 +297,7 @@ export function straddleTest(
     const sigma = MAD_TO_SIGMA * median(v.map((x) => Math.abs(x - m)));
     return Math.hypot(
       (MEDIAN_SE_FACTOR * sigma) /
-        Math.sqrt((v.length * pixelsPerSample) / PIX_CORR),
+        Math.sqrt((v.length * pixelsPerSample) / pixCorr),
       quant,
     );
   };
@@ -328,6 +330,8 @@ export function homogeneity(
   nWindows: number,
   pixelsPerSample = 1,
   lsb = 0,
+  /** correlated area of this image's pixels (`ImageLike.pixCorr`) */
+  pixCorr = PIX_CORR,
 ): Straddle {
   const nTests = 3;
   const z = normalUpper(GUARD_ALPHA / (2 * Math.max(1, nWindows) * nTests));
@@ -341,6 +345,7 @@ export function homogeneity(
       pixelsPerSample,
       lsb,
       nTests,
+      pixCorr,
     );
   })();
   const step = (key: 's' | 't') => {
@@ -357,7 +362,7 @@ export function homogeneity(
         MAD_TO_SIGMA * median(v.map((x) => Math.abs(x - median(v))));
       return Math.hypot(
         (MEDIAN_SE_FACTOR * sigma) /
-          Math.sqrt((v.length * pixelsPerSample) / PIX_CORR),
+          Math.sqrt((v.length * pixelsPerSample) / pixCorr),
         quant,
       );
     });
@@ -392,9 +397,11 @@ export function clippingTest(
   n: number,
   q: number,
   nWindows: number,
+  /** correlated area of this image's pixels (`ImageLike.pixCorr`) */
+  pixCorr = PIX_CORR,
 ): Clipping {
   const z = normalUpper(GUARD_ALPHA / Math.max(1, nWindows));
-  const nEff = Math.max(1, n / PIX_CORR);
+  const nEff = Math.max(1, n / pixCorr);
   const limit = 1 - q - z * Math.sqrt((q * (1 - q)) / nEff);
   return { clipFrac, limit, pass: clipFrac === 0 || clipFrac <= limit };
 }

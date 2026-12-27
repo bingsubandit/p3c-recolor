@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
+import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
 import { openCalibrate, setupState, oldSpools } from './helpers';
 
@@ -19,6 +20,34 @@ const H = 420;
 const corners = JSON.parse(
   readFileSync(join(FIX, 'synth_card_clicks.json'), 'utf8'),
 ) as { x: number; y: number }[];
+
+/** The PNG photo as a JPEG with an EXIF block holding a camera name, a time and a GPS directory. */
+function jpegWithExif(path: string): Buffer {
+  const png = PNG.sync.read(readFileSync(path));
+  const image = jpeg.encode(
+    { data: png.data, width: png.width, height: png.height },
+    98,
+  ).data;
+  const text = Buffer.from('SecretCam\0' + '2031:07:04 12:00:00\0GPS\0');
+  // TIFF header, one IFD with Make (ASCII) and the GPS directory pointer, then the strings
+  const tiff = Buffer.alloc(38);
+  tiff.write('II*\0', 0, 'latin1');
+  tiff.writeUInt32LE(8, 4);
+  tiff.writeUInt16LE(2, 8);
+  [
+    [0x010f, 2, text.length, 38],
+    [0x8825, 4, 1, 8],
+  ].forEach(([tag, type, count, value], i) => {
+    tiff.writeUInt16LE(tag, 10 + 12 * i);
+    tiff.writeUInt16LE(type, 12 + 12 * i);
+    tiff.writeUInt32LE(count, 14 + 12 * i);
+    tiff.writeUInt32LE(value, 18 + 12 * i);
+  });
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff, text]);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([image.subarray(0, 2), head, body, image.subarray(2)]);
+}
 
 /** A plain grey photo: there is no card in it. */
 function flatPhoto() {
@@ -71,11 +100,18 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await toUpload(dlg);
   // nothing is read yet: there are no colours to use
   await expect(confirm(dlg)).toBeDisabled();
+  await expect(
+    dlg.getByText(
+      'Photos are not uploaded. A small picture of the card is saved in this browser.',
+    ),
+  ).toBeVisible();
 
   // the photo of the card: the card is found automatically (16 cells + 2 strips >= the 10 a fit needs)
-  await dlg
-    .getByLabel('Choose photo')
-    .setInputFiles(join(FIX, 'synth_card.png'));
+  await dlg.getByLabel('Choose photo').setInputFiles({
+    name: 'holiday-at-home.jpg',
+    mimeType: 'image/jpeg',
+    buffer: jpegWithExif(join(FIX, 'synth_card.png')),
+  });
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await dlg.getByRole('button', { name: 'Adjust' }).click();
   await expect(
@@ -126,6 +162,57 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   expect(readings.sameFit).toBe(true);
   expect(readings.n).toBe(readings.observations);
   expect(readings.photos).toBe(true);
+  // the small picture of the photo and the numbers of its reading are kept, without the photo's EXIF
+  const stored = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open('p3c-recolor');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => resolve(open.result);
+      });
+      const request = <T>(r: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+        });
+      const kv = () => db.transaction('kv').objectStore('kv');
+      const keys = (await request(kv().getAllKeys())) as string[];
+      const pictures = keys.filter((k) =>
+        k.startsWith('p3c-recolor.calibration-photo.v1.'),
+      );
+      const text = (await request(
+        kv().get('p3c-recolor.calibration-readings.v1'),
+      )) as string;
+      let all = text;
+      let bytes = 0;
+      for (const k of pictures) {
+        const p = await request(kv().get(k));
+        for (const r of [p.card, p.paper].filter(Boolean)) {
+          bytes += r.data.length + r.clip.length;
+          all += new TextDecoder('latin1').decode(r.data);
+        }
+        all += JSON.stringify(p, (_k, v) =>
+          v instanceof Uint8Array ? undefined : v,
+        );
+      }
+      const [block] = JSON.parse(text).blocks;
+      return {
+        pictures: pictures.length,
+        bytes,
+        cells: block.shots?.[0]?.measured.nubs.length ?? 0,
+        plan: block.plan?.planId === block.card.planId,
+        found: ['holiday', 'SecretCam', '2031:07:04', 'GPS'].filter((w) =>
+          all.includes(w),
+        ),
+      };
+    });
+  await expect.poll(async () => (await stored()).pictures).toBe(1);
+  const kept = await stored();
+  expect(kept.bytes).toBeGreaterThan(1000);
+  expect(kept.bytes).toBeLessThan(300_000);
+  expect(kept.cells).toBeGreaterThanOrEqual(16);
+  expect(kept.plan).toBe(true);
+  expect(kept.found).toEqual([]);
   // the recipes the palette uses are re-baked at the finer target in the background (refine.ts) and stored with the
   // calibration; the note is gone when it is done. The photons are the same 100, so only the code path is checked.
   const refined = () =>

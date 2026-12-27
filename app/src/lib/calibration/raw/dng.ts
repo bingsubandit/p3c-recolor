@@ -57,6 +57,10 @@ export interface DngResult {
   crop: { x: number; y: number; width: number; height: number };
   /** WarpRectilinear lens distortion in the pixel grid of `image` (as decoded, before orientation); absent without the opcode */
   lens?: LensWarp;
+  /** camera RGB (before white balance) to linear sRGB, row-major 3 x 3 */
+  colourMatrix: number[];
+  /** with `keepBelow`: `by[i]` is the value `image.dataF32[at[i]]` held before the cut at zero */
+  below?: { at: Uint32Array; by: Float32Array };
   /** opcodes applied, e.g. 'OpcodeList3:FixVignetteRadial' */
   opcodesApplied: string[];
   /** problems the user must see: a required opcode this decoder cannot apply (the light would be uneven) */
@@ -65,6 +69,8 @@ export interface DngResult {
 export interface DngOptions {
   /** longest side of the output in px (default 2400) */
   maxDim?: number;
+  /** also return the values below zero that the cut at zero removes (`DngResult.below`) */
+  keepBelow?: boolean;
 }
 
 const T = {
@@ -680,12 +686,18 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
   const dataF32 = new Float32Array(ow * oh * 4);
   const data = new Uint8ClampedArray(ow * oh * 4);
   const cam = [0, 0, 0];
+  const at: number[] = [],
+    by: number[] = [];
   for (let p = 0; p < ow * oh; p++) {
     for (let c = 0; c < 3; c++)
       cam[c] = cnt[p * 3 + c] ? sum[p * 3 + c] / cnt[p * 3 + c] : 0;
     const rgb = apply(mat, cam);
     for (let c = 0; c < 3; c++) {
       const v = Math.max(0, rgb[c]);
+      if (opts.keepBelow && rgb[c] < 0) {
+        at.push(p * 4 + c);
+        by.push(rgb[c]);
+      }
       dataF32[p * 4 + c] = v;
       data[p * 4 + c] = Math.round(255 * linearToSrgb(Math.min(1, v)));
     }
@@ -716,5 +728,9 @@ export function decodeDng(buf: ArrayBuffer, opts: DngOptions = {}): DngResult {
     opcodesApplied,
     warnings,
     ...(lens ? { lens } : {}),
+    colourMatrix: [...mat],
+    ...(opts.keepBelow
+      ? { below: { at: Uint32Array.from(at), by: Float32Array.from(by) } }
+      : {}),
   };
 }

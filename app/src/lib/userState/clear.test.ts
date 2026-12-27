@@ -143,6 +143,25 @@ describe('clearing the setup', () => {
     expect(local.get(KEYS.userState)).toBe('{"derived":true}');
   });
 
+  it('keeps the pictures of photos while the backup can bring their readings back, then deletes them', async () => {
+    const picture = (block: string) =>
+      `${KEYS.photoPrefix}2026-12-20T00:00:00.000Z|${block}|1`;
+    Map.prototype.set.call(kv, KEYS.readings, '{"blocks":[{"id":"old"}]}');
+    Map.prototype.set.call(kv, picture('old'), 'pixels');
+    await Clear.clearSetup();
+    expect(kv.get(picture('old'))).toBe('pixels');
+    await Clear.restoreCleared();
+    expect(kv.get(picture('old'))).toBe('pixels');
+    // cleared again, then other work: the next clear replaces the backup that named the old block
+    await Clear.clearSetup();
+    expect(kv.get(picture('old'))).toBe('pixels');
+    Map.prototype.set.call(kv, KEYS.readings, '{"blocks":[{"id":"new"}]}');
+    Map.prototype.set.call(kv, picture('new'), 'pixels');
+    await Clear.clearSetup();
+    expect(kv.has(picture('old'))).toBe(false);
+    expect(kv.get(picture('new'))).toBe('pixels');
+  });
+
   it('can be restored after a reload', async () => {
     const before = stored();
     await Clear.clearSetup();

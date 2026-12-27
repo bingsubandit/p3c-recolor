@@ -400,6 +400,8 @@ export function measureCard(
   shot: CardShot,
   plan: CardPlan,
   bases?: { whiteBase?: RGB; blackBase?: RGB },
+  /** filled with the guard verdict of every guarded window ('' = passed), by its key */
+  verdicts?: Record<string, string>,
 ): CardMeasurement {
   const img = shot.image;
   const H = cardHomography(plan.width, plan.height, shot.corners);
@@ -515,7 +517,7 @@ export function measureCard(
   const nW = guardWins.length;
   const failed = { g3: 0, g4: 0, g5: 0 };
   /** Read a guarded window; `bad` says why it must not be used (undefined: usable). */
-  const guarded = (
+  const check = (
     key: string,
     w: Win,
   ): { read: WinRead; bad?: keyof typeof GUARD_TEXT } => {
@@ -525,16 +527,28 @@ export function measureCard(
       failed.g3++;
       return { read, bad: 'g3' };
     }
-    const g4 = homogeneity(read.luma, nW, read.pxPerSample, read.lumaLsb);
+    const g4 = homogeneity(
+      read.luma,
+      nW,
+      read.pxPerSample,
+      read.lumaLsb,
+      img.pixCorr,
+    );
     if (!g4.pass) {
       failed.g4++;
       return { read, bad: 'g4' };
     }
-    if (!clippingTest(read.clipFrac, read.areaPx, 0.5, nW).pass) {
+    if (!clippingTest(read.clipFrac, read.areaPx, 0.5, nW, img.pixCorr).pass) {
       failed.g5++;
       return { read, bad: 'g5' };
     }
     return { read };
+  };
+
+  const guarded = (key: string, w: Win) => {
+    const r = check(key, w);
+    if (verdicts) verdicts[key] = r.bad ?? '';
+    return r;
   };
 
   // card-wide references: every usable strip over its full height
@@ -765,7 +779,7 @@ function patchRelErr(img: ImageLike, H: Homography, w: Win): number {
   return m > 0
     ? (MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad) /
         m /
-        Math.sqrt(Math.max(1, r.areaPx / PIX_CORR))
+        Math.sqrt(Math.max(1, r.areaPx / (img.pixCorr ?? PIX_CORR)))
     : 0;
 }
 

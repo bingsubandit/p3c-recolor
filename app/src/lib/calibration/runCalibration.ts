@@ -12,6 +12,7 @@ import { fitAndBake, type FitSummary } from './fit';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import { shotFacts, type ShotInput } from './photos';
 import { draftReadings } from './readings';
 import {
   applyCalibration,
@@ -33,6 +34,9 @@ export interface CalibrationInput {
     photos: MeasuredNub[][];
     dropped: readonly DroppedReading[];
   };
+  /** the photos as their markers hold them, by position (holes allowed): pictures and numbers are kept */
+  shots?: readonly (ShotInput | undefined)[];
+  fitAnyway?: boolean;
   /** photons of every Monte Carlo step (`?calphotons`, a code-path test); null: planned from the noise target */
   photons?: number;
   workers: number;
@@ -54,6 +58,8 @@ export async function runCalibration({
   measured,
   accepted,
   cardPhotos,
+  shots,
+  fitAnyway,
   photons,
   workers,
   signal,
@@ -62,6 +68,10 @@ export async function runCalibration({
   onSummary,
 }: CalibrationInput): Promise<'applied' | 'undetermined'> {
   const ticket = Sets.captureTicket();
+  // taken now, with the readings: the dialog's photos may change while the fit runs
+  const pictures = (shots ?? []).flatMap((input, k) =>
+    input ? [{ photo: k + 1, input }] : [],
+  );
   const fitted = measured.filter((m) => accepted.has(m.index));
   const obs = buildObservations(plan, fitted);
   // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
@@ -105,6 +115,9 @@ export async function runCalibration({
     ...cardPhotos,
     start,
     options: fit,
+    fullPlan: plan,
+    shots: pictures.map((p) => shotFacts(p.input, p.photo, plan)),
+    fitAnyway,
   });
   let stage: CalibrationStage = 'fit';
   const progress = (fraction: number) => onProgress?.(stage, fraction);
@@ -134,6 +147,7 @@ export async function runCalibration({
     ticket,
     { fittedAt },
     readings,
+    { shots: pictures, plan },
   );
   const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
   const sharedTerms = Sets.sharedTermsKey();
