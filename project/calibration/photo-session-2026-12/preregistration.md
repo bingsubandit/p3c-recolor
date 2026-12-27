@@ -219,3 +219,31 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 **Commit to score from** (the commit named in item 3): `c934648b`. There the pins hold, CI is green, and a synthetic photo set scored byte for byte as before the amendment. A card-coverage fix that was not yet on main then (`cardCoverage.ts`; the side check takes one unchanged constant from it) makes the scorer refuse on a later main, which is intended.
 
 Correction, Dec 27 (nothing above is rewritten): where Amendment 5 says standard errors of single readings grow "about 6 to 12 times", the measured growth on the four development photos is a median of 2.8 to 5.5 times per photo, at most 17 times.
+
+## Amendment 7, Dec 27 2026: the card reader's black (before any job 1 photo exists)
+
+**Reason.** `cardMeasure.ts` subtracts from each patch the level its own black strip reads. That level includes the sheen on the strip's surface. On the development card the sheen fades steeply from the end strip into the patch, so at patches 8 and 16 about half as much falls on the patch as the strip shows, and too much is subtracted: about 3 to 5 dE00 in 0056 and 0059, about 1 dE00 in 0057 and 0060.
+
+**Known when this was written.** No job 1 photo exists (none taken, none read), and no job 1 score; no method score was looked at for this change. Seen, all on the opened development photos 0056, 0057, 0059, 0060 of the Dec 13 card: the levels of the strips and patches, and several candidate blacks. With the rule below, patches 8 and 16 differ between photos of the same card by 2.8 dE00 rms instead of 4.9, the other 14 patches stay at 1.7, and the calibration inputs change by about 1.5 to 2.7 dE00 at patches 8 and 16 and by less at the others (rms 0.4 to 0.7, largest 1.9). Interpolation of ln K was preferred after linear interpolation of K did worse on the same four photos (3.4 dE00), so **the form was chosen on development data**.
+
+**The rule (card-rel-v3).** For a patch in the two-point path, at position t (from the left) between the two black strips that enclose it, on the same row window:
+
+- ln K at the patch = (1 - t) ln K_left + t ln K_right, per channel. Model: ln K along the card is a random field with a linear variogram, E[(ln K(a) - ln K(b))^2] = s^2 |a - b| / h, h the distance between neighbouring black strips. The interpolation is its best linear prediction and its error variance is s^2 t (1 - t).
+- s^2 is the photo's mean squared step between neighbouring black strips, per channel as for the white, over all rows read. Where an unusable strip lies between two usable ones, their step counts as (step)^2 h / distance, by the same variogram.
+- The variance of ln K enters the reading's standard errors (`se`, `relSe`) like the white line's: the black is shifted by the factor 1 + sigma and the change is added in quadrature.
+- The other enclosing strip is used only if it is usable on that row: its window passes G3 and G4 and reads at most 0.1, the strip as a whole does not read too bright, and every channel is above zero. Otherwise, and where there is no second strip, the patch takes its own strip alone; the variance is then the variogram at the distance d of the patch's centre from the strip's, s^2 d / h.
+- s^2 cannot be estimated only when no row has two usable black strips. No patch then has a second strip: each takes its own, and no black variance is added (the standard errors are then too small; no limit replaces this).
+
+The own-strip guard (a patch whose own black strip is flawed is unreadable), the 0.1 limit, the card-wide references and everything about white are unchanged. No refusal limit is added; no other part of the reader changes.
+
+**What stays wrong.** Light that falls on a strip and not on the patch beside it is only reduced, not removed, and its stated error is then too small (seen on synthetic scenes with known truth). The evidence is one card, four photos and two clearly raised ones.
+
+**What changes besides the reader.** Pairs A and B are read again (`targets-v4.json`), the 30 calibrations are run again from it (`eval-2b/calibrations-3/`) and frozen (`eval-2b/freeze-3/`), which is the primary freeze. **What does not change:** the print file, the printed recipes (byte copy), arms, seeds, settings, plates, metrics, choice rule, method order, side check, combine rule.
+
+**Sensitivities, decide nothing.** As before the first freeze scored with card-rel-v1 readings; also freeze-2 scored with card-rel-v2 readings (a pinned copy of today's reader, `cardMeasureV2.ts`).
+
+**Descriptive report on job 1's own photos, decides nothing.** (a) On each row each inner black strip is predicted from its two neighbours (ln K, halfway) and compared with what it reads: relative differences per photo (rms, largest), beside the sqrt(s^2 / 2) the variogram states for them (s^2 is estimated from the same strips, so this is no independent test of its size). (b) The dE00 between the photos of one card at patches 8 and 16 and at the other patches, under card-rel-v3 and under card-rel-v2.
+
+**What would prove the rule wrong.** On job 1's photos: patches 8 and 16 differing between photos more under card-rel-v3 than under card-rel-v2, or inner strips missed by their neighbours far beyond the stated spread. Either is reported; neither changes job 1's scoring.
+
+**Expectation, not verified:** patches 8 and 16 repeat closer to the others; S and R move little.
