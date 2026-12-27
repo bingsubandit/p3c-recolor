@@ -24,6 +24,7 @@ import {
 } from '../calibration/cardPlanStore';
 import { loadPictures, savedPictures } from '../calibration/pictureFile';
 import { addReadings } from '../calibration/readings';
+import { addSwatchReadings, swatchReadings } from '../calibration/swatchPhotos';
 import * as Corr from '../corrections';
 import {
   isUntouchedDefault,
@@ -43,7 +44,7 @@ import {
 } from '../filaments';
 import { P3C_ID } from '../printers';
 import { allSets, restoreSetup } from '../sets';
-import { KEYS, lsReadJSON, lsWriteJSON } from '../state/storage';
+import { KEYS, lsMem, lsReadJSON, lsWriteJSON } from '../state/storage';
 import {
   BUILTIN_IDENTITIES,
   LEGACY_MATERIAL,
@@ -60,19 +61,70 @@ import {
 } from './schema';
 import { ESTIMATE_SKIPPED } from './migrate';
 import { computeEstimates, type EstimateJob } from './estimates';
+import { withDataLock } from './lock';
 import { buildUserStateFromLegacy, readLegacyTexts } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
 
 /**
  * The whole user state as file text: printers, filaments, loadouts, calibrations (with their tables, readings and
- * card pictures), corrections.
+ * card pictures), corrections
+ * (with what was read from swatch photos).
  */
 export async function exportUserStateText(now = new Date()): Promise<string> {
   const { state } = await buildUserStateFromLegacy(now);
-  const pictures = await savedPictures(state);
+  const corrections = lsMem()?.getItem(KEYS.correctionsBySet);
+  const swatches = (await swatchReadings().catch(() => [])).filter((r) =>
+    Corr.holdsAny(corrections, r.applied),
+  );
+  const pictures = await savedPictures(state, swatches);
   return JSON.stringify({
     ...state,
+    appBuild: BUILD_ID,
+    ...(swatches.length ? { swatchReadings: swatches } : {}),
+    ...(pictures.length ? { pictures } : {}),
+  });
+}
+
+/**
+ * A setup file with the calibrations of one filament only. A record made together with other filaments is saved whole,
+ * because its readings need them.
+ */
+export async function exportFilamentText(
+  key: string,
+  now = new Date(),
+): Promise<string> {
+  const { state } = await buildUserStateFromLegacy(now);
+  const keys = [key, ...(state.aliases?.[key] ?? [])];
+  const calibrations = state.calibrations.filter((r) =>
+    r.filaments.some((f) => keys.includes(f.key)),
+  );
+  const ids = new Set(calibrations.map((r) => r.id));
+  const held = new Set([
+    ...keys,
+    ...calibrations.flatMap((r) => r.filaments.map((f) => f.key)),
+  ]);
+  const printers = new Set(calibrations.map((r) => r.printerModel));
+  const mine: UserState = {
+    app: state.app,
+    version: state.version,
+    kind: state.kind,
+    savedAt: state.savedAt,
+    filaments: state.filaments.filter((f) => held.has(f.key)),
+    printers: state.printers.filter(
+      (p) => printers.has(p.modelId ?? p.id) || printers.has(p.id),
+    ),
+    loadouts: [],
+    calibrations,
+    retired: state.retired?.filter((r) => ids.has(r.record)),
+    aliases: state.aliases?.[key] && { [key]: state.aliases[key] },
+    supersededReadings: state.supersededReadings?.filter((b) =>
+      b.fitted.some((f) => keys.includes(f.key)),
+    ),
+  };
+  const pictures = await savedPictures(mine);
+  return JSON.stringify({
+    ...mine,
     appBuild: BUILD_ID,
     ...(pictures.length ? { pictures } : {}),
   });
@@ -540,8 +592,6 @@ export async function applyImport(
     ...inc.calibrations.flatMap((r) => r.readings ?? []),
     ...(inc.supersededReadings ?? []),
   ]);
-  // after the readings: a picture is only kept for a block that is stored
-  await loadPictures(inc.pictures ?? []);
 
   // ---- corrections
   let corrections = 0;
@@ -566,6 +616,18 @@ export async function applyImport(
   }
   if (corrections)
     lsWriteJSON(KEYS.correctionsBySet, { version: 2, sets: buckets });
+  // after the corrections: a swatch reading is only kept for a colour that is stored
+  const written = lsMem()?.getItem(KEYS.correctionsBySet);
+  // and under the data lock, so that no tidying comes between a record and its pictures
+  await withDataLock(async () => {
+    await addSwatchReadings(
+      (inc.swatchReadings ?? []).filter((r) =>
+        Corr.holdsAny(written, r.applied),
+      ),
+    );
+    // after the readings: a picture is only kept for a block that is stored
+    await loadPictures(inc.pictures ?? []);
+  });
   const held = (inc.corrections ?? []).filter((c) => c.held && c.slotKey);
   if (held.length) {
     const q = (lsReadJSON(KEYS.correctionsQuarantine) as {

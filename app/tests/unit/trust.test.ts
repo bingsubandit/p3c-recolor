@@ -18,15 +18,6 @@ describe('trustState', () => {
   });
   it('an empty set is an estimate', () =>
     expect(trustState([]).kind).toBe('estimate'));
-  it('says in the popover that another set has a newer calibration', () => {
-    const all = [f(1, true, '2026-11-02T10:00:00Z')];
-    expect(trustState(all).detail).not.toContain('newer');
-    const t = trustState(all, { newerElsewhere: true });
-    expect(t.label).toBe('Calibrated, 2026-11-02');
-    expect(t.detail).toContain(
-      'Another set has a newer calibration; this one keeps its own.',
-    );
-  });
   it('all calibrated: green with the latest fit date', () => {
     const t = trustState([
       f(1, true, '2026-11-02T10:00:00Z'),
@@ -58,14 +49,6 @@ describe('trustState', () => {
   });
 
   describe('edited set', () => {
-    it('never says calibrated: all matching filaments give an amber edited state', () => {
-      const t = trustState([f(1, true, 'built-in'), f(2, true, 'built-in')], {
-        edited: true,
-      });
-      expect(t.kind).toBe('partial');
-      expect(t.label).toBe('Edited set: calibrated separately');
-      expect(t.label).not.toMatch(/^Calibrated/);
-    });
     it('all estimated stays an estimate and says the set was changed', () => {
       const t = trustState([f(1, false), f(2, false)], { edited: true });
       expect(t.kind).toBe('estimate');

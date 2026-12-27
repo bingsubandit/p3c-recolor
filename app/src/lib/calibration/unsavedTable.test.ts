@@ -10,6 +10,7 @@ import { BUILTIN_SET, recipePlanFor } from '../filaments';
 import { CALIBRATED_PHOTONS, bakeTable } from '../lightmodel/bake';
 import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
+import { forgetSet } from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import { KEYS, storageNotice } from '../state/storage';
 import * as Cal from './store';
@@ -196,12 +197,12 @@ describe('a calibration table that cannot be stored', () => {
       fittedAt: '2026-01-01T00:00:00.000Z',
     });
     // takes cyan's fit from the starter too, and the starter's table with it
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await Sets.selectSet(BUILTIN_SET.id);
     expect(Sets.tableHoldsFits()).toBe(true);
-    // the white's fit is kept, but the table it was in is gone: nothing shows as calibrated
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(true);
-    expect(shown()).toBe(0);
+    // the white's fit is kept and counts: the set mixes it with estimates, in a table to be baked
+    expect(shown()).toBe(1);
+    expect(Sets.getEstimateState()).toBe('provisional');
   });
 
   it('for a partial fit of the built-in set stays not in use: the bake would differ', async () => {

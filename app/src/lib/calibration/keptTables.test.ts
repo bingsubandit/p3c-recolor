@@ -37,8 +37,8 @@ beforeEach(wipe);
 afterEach(() => Sets.resetSetupForTests());
 
 /** A calibration of the given slots, the others held at their estimates, as runCalibration applies it. */
-async function calibrate(free: number[]) {
-  await Sets.saveSet(set());
+async function calibrate(free: number[], of: FilamentSet = set()) {
+  await Sets.saveSet(of);
   const m = cloneModel(Cal.currentModel());
   for (const i of free) {
     m.filaments[i].mut = [3 + i, 4 + i, 5 + i];
@@ -72,6 +72,45 @@ const saveClearLoad = async () => {
 };
 const marker = () =>
   (Cal.currentTable() as unknown as { marker?: string }).marker;
+
+describe('one filament in two slots', () => {
+  it('keeps the table of a partly calibrated set, also after switching sets', async () => {
+    const twice = set();
+    twice.filaments[1] = { ...twice.filaments[0], slot: 2 };
+    await calibrate([0, 1], twice);
+    const table = JSON.stringify(Cal.currentTable());
+    const state = Sets.getEstimateState();
+    await Sets.selectSet('cmykw');
+    await Sets.selectSet('iso-a');
+    expect([
+      JSON.stringify(Cal.currentTable()),
+      Sets.getEstimateState(),
+    ]).toEqual([table, state]);
+    await saveClearLoad();
+    expect(marker()).toBe('own');
+    expect(Sets.getEstimateState()).toBe(state);
+  });
+});
+
+describe('a renamed spool that stays the same spool', () => {
+  it.each([
+    ['every filament fitted', [0, 1, 2]],
+    ['filaments held fixed', [0, 1]],
+  ])('keeps the calibration’s own table (%s)', async (_, free) => {
+    await calibrate(free);
+    const table = JSON.stringify(Cal.currentTable());
+    const calibrated = Sets.calibrationStatus().map((s) => s.calibrated);
+    const next = { ...Sets.activeSet().filaments[0], name: 'Sky' };
+    expect(Sets.losesCalibration(0, next)).toBe(true);
+    await Sets.keepSpool(0, next);
+    expect(Sets.activeSet().filaments[0].name).toBe('Sky');
+    expect(Sets.calibrationStatus().map((s) => s.calibrated)).toEqual(
+      calibrated,
+    );
+    expect(JSON.stringify(Cal.currentTable())).toBe(table);
+    expect(Sets.getLostCalibration()).toBeUndefined();
+  });
+});
 
 describe('save, clear, load', () => {
   it.each([

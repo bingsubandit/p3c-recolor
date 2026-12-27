@@ -33,6 +33,8 @@ export const KEYS = {
   readings: 'p3c-recolor.calibration-readings.v1',
   /** the pictures of the card from calibration photos, `+ fit time|readings id|photo` (calibration/photos.ts; IndexedDB `kv`) */
   photoPrefix: 'p3c-recolor.calibration-photo.v1.',
+  /** what each correction read from swatch photos was read from (calibration/swatchPhotos.ts, IndexedDB `kv`) */
+  swatchReadings: 'p3c-recolor.swatch-readings.v1',
   /** computed colours of sloped faces, per set slot, a cache keyed by model content (slopeStore.ts; IndexedDB `kv`) */
   slopeColumnsPrefix: 'p3c-recolor.slope-columns.v1.',
   /** viewer lighting choice (viewerLightPrefs.ts, device preference) */
@@ -292,7 +294,10 @@ export async function idbWrite(
   const pictures = keys.filter((k) => k.startsWith(KEYS.photoPrefix)).sort();
   let victims: string[];
   try {
-    victims = pictureOrder(pictures, key.startsWith(KEYS.photoPrefix));
+    victims = pictureOrder(
+      pictures,
+      key.startsWith(KEYS.photoPrefix) ? key : undefined,
+    );
   } catch {
     victims = key.startsWith(KEYS.photoPrefix) ? [] : pictures;
   }
@@ -304,11 +309,11 @@ export async function idbWrite(
 }
 
 /**
- * Which pictures make room for a write, in the order they go. `forPicture`: another picture is being written, which
+ * Which pictures make room for a write, in the order they go. `picture`: the key of the picture being written, which
  * never pushes out one of a calibration in use. Set by calibration/pictureOrder.ts.
  */
-let pictureOrder = (keys: string[], forPicture: boolean): string[] =>
-  forPicture ? [] : keys;
+let pictureOrder = (keys: string[], picture?: string): string[] =>
+  picture ? [] : keys;
 export function setPictureOrder(order: typeof pictureOrder): void {
   pictureOrder = order;
 }

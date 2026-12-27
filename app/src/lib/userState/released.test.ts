@@ -23,6 +23,7 @@ import {
   printedSwatches,
 } from '../calibration/cardPlanStore';
 import { STAGES } from '../calibration/stages';
+import { swatchReadings } from '../calibration/swatchPhotos';
 import { readingsOfText, readingsText } from '../calibration/readings';
 import * as Corr from '../corrections';
 import { predictedLin } from '../optimizer';
@@ -178,6 +179,18 @@ const LOADERS: Record<string, (folder: string) => Promise<void>> = {
     await applyImport(await planImport(state), true);
     const h = await held();
     check(folder, h.loaded, h.colours);
+  },
+  async 'swatch-photos'(folder) {
+    await LOADERS.setup(folder);
+    const file = JSON.parse(read(`${folder}/setup.json`)) as {
+      swatchReadings: unknown[];
+      pictures: unknown[];
+    };
+    expect(await swatchReadings()).toEqual(file.swatchReadings);
+    const keys = [...(stores.get('kv')?.keys() ?? [])] as string[];
+    expect(keys.filter((k) => k.startsWith(KEYS.photoPrefix))).toHaveLength(
+      file.pictures.length,
+    );
   },
   async stores(folder) {
     const got: Record<string, object> = {};

@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import type { SetFilament } from '../lib/filaments';
 import {
@@ -59,6 +60,7 @@ export function FilamentPicker({
   onClose,
   lastToMix = false,
   onCalibrationOnly,
+  menu,
 }: {
   /** 1-based slot */
   slot: number;
@@ -70,6 +72,8 @@ export function FilamentPicker({
   /** the only filament of the set still used in mixes: it cannot be kept for calibration only */
   lastToMix?: boolean;
   onCalibrationOnly?: (on: boolean) => void;
+  /** the calibration menu of the filament in the slot */
+  menu?: ReactNode;
 }) {
   const [view, setView] = useState<'list' | 'edit'>('list');
   const [editing, setEditing] = useState<'current' | 'new'>('new');
@@ -298,6 +302,7 @@ export function FilamentPicker({
             <Button variant="quiet" size="sm" onClick={() => edit('current')}>
               Edit details
             </Button>
+            {menu}
           </div>
           <TextField
             ref={search}

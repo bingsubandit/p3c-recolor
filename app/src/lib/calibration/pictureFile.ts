@@ -5,16 +5,20 @@ import { hasIdb, idbKeys, idbOp, idbWrite, KEYS } from '../state/storage';
 import type { UserState } from '../userState/schema';
 import { hash53 } from './card';
 import { pictureKey, pictureKeyParts, pxPerMm, smallCopy } from './photos';
-import type { StoredPicture } from './photos';
+import type { ShotFacts, StoredPicture } from './photos';
 import { inUse } from './pictureOrder';
 import { readingsText, readingsOfText } from './readings';
 import type { SmallPictureRecord, SmallRegion } from './smallPicture';
+import { swatchReadings } from './swatchPhotos';
+import { swatchBlock, type SwatchReading } from './swatchRecord';
 
 /** Longest base64 text of one layer, and longest side of a photo, that a file may bring. */
 const MAX_TEXT = 4e6,
   MAX_SIDE = 8192;
 /** Pictures made at the same time. */
 const AT_ONCE = 3;
+
+type ShotCorners = Pick<ShotFacts, 'photo' | 'corners'>;
 
 type FileRegion = Omit<SmallRegion, 'data' | 'share'> & {
   data: string;
@@ -135,8 +139,11 @@ const stored = async (key: string): Promise<StoredPicture | undefined> =>
   (await idbOp('kv', 'readonly', (s) => s.get(key))) as
     StoredPicture | undefined;
 
-/** The pictures a setup file of `state` carries. */
-export async function savedPictures(state: UserState): Promise<FilePicture[]> {
+/** The pictures a setup file of `state` carries: of the calibrations in use and of its swatch readings. */
+export async function savedPictures(
+  state: UserState,
+  swatches: readonly SwatchReading[] = [],
+): Promise<FilePicture[]> {
   if (!hasIdb()) return [];
   try {
     const used = inUse({
@@ -151,12 +158,24 @@ export async function savedPictures(state: UserState): Promise<FilePicture[]> {
         .filter((b) => used.has(b.fittedAt))
         .map((b) => [b.id, b]),
     );
+    /** block id -> each photo's corners and the card's size */
+    const cards = new Map<
+      string,
+      { plan?: { width: number; height: number }; shots?: ShotCorners[] }
+    >([
+      ...blocks,
+      ...swatches.flatMap((r) =>
+        r.cards.map((c, k) =>
+          [swatchBlock(r.id, k), { plan: c.size, shots: c.shots }] as const,
+        ),
+      ),
+    ]);
     const keys = (await idbKeys('kv')).filter((k) =>
       k.startsWith(KEYS.photoPrefix),
     );
     const one = async (key: string): Promise<FilePicture | undefined> => {
       const { fittedAt, block, photo } = pictureKeyParts(key);
-      const b = blocks.get(block);
+      const b = cards.get(block);
       if (!b) return undefined;
       try {
         const p = await stored(key);
@@ -180,7 +199,7 @@ export async function savedPictures(state: UserState): Promise<FilePicture[]> {
 }
 
 /**
- * Store the pictures of a loaded file, for the readings that are stored. What is there under the same photo stays,
+ * Store the pictures of a loaded file, for the readings and swatch readings that are stored. What is there under the same photo stays,
  * so a small copy never replaces a full-size picture.
  */
 export async function loadPictures(
@@ -191,6 +210,8 @@ export async function loadPictures(
     const blocks = new Set(
       readingsOfText((await readingsText()) ?? undefined).map((b) => b.id),
     );
+    for (const r of await swatchReadings())
+      r.cards.forEach((_, k) => blocks.add(swatchBlock(r.id, k)));
     for (const f of pictures) {
       const key = pictureKey(f.fittedAt, f.block, f.photo);
       try {

@@ -74,12 +74,28 @@ const stored = (page: Page, key: string) =>
   page.evaluate((k) => localStorage.getItem(k) !== null, key);
 const CAL_KEY = 'p3c-recolor.calibration.v1';
 
-/** Reset with Setup's "Forget calibration". */
+/** Forget the calibration of every spool of the loaded set that has one, each from its own menu. */
 async function resetCal(page: Page) {
   const setup = await openSetup(page);
-  await page.getByRole('button', { name: 'Manage set' }).click();
-  await page.getByRole('menuitem', { name: 'Forget calibration…' }).click();
-  await page.getByRole('button', { name: 'Forget', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
+  const forget = page.getByRole('menuitem', { name: 'Forget calibration' });
+  const n = await setup.getByTestId('spool').count();
+  for (let i = 1; i <= n; i++) {
+    await setup
+      .getByRole('button', { name: new RegExp(`^Slot ${i}:`) })
+      .click();
+    const menu = picker.getByRole('button', { name: /^Calibration of / });
+    if (await menu.isVisible()) {
+      await menu.click();
+      if ((await forget.getAttribute('aria-disabled')) !== 'true') {
+        await forget.click();
+        await expect(picker).toBeHidden();
+        continue;
+      }
+      await page.keyboard.press('Escape');
+    }
+    await picker.getByRole('button', { name: 'Close' }).click();
+  }
   await setupReaches(page, 'estimate');
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(setup).toBeHidden();
@@ -238,16 +254,19 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await resetCal(page);
   await expect(setupState(page)).toHaveText('Estimate');
 
-  // back on the starter set: the four shared filaments lost their fit and the table baked from it, the white keeps its own
-  // fit, which no table in use holds
+  // back on the starter set: the four shared filaments lost their fit, the white keeps its own and mixes with their
+  // estimates, in a table baked anew
   const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
+  const starterKeepsWhite = async () => {
+    await setupReaches(page, 'partial');
+    await expect(setupState(page)).toHaveText('1 of 5 calibrated');
+    expect(JSON.parse((await slotA())!).meta.partial).toBe(true);
+    expect(await fitA()).not.toBe(calA);
+  };
   await useStarter(page);
-  await expect(setupState(page)).toHaveText('Estimate');
-  expect(await slotA()).toBeNull();
+  await starterKeepsWhite();
   await page.reload();
-  await expect(setupState(page)).toHaveText('Estimate');
-  expect(await slotA()).toBeNull();
-  expect(calA).toBeTruthy();
+  await starterKeepsWhite();
 });
 
 test('calibrating in a set that shares filaments with the starter applies there too, and keeps the starter\u2019s own calibration stored', async ({ page }) => {

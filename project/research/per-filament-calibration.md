@@ -225,6 +225,19 @@ Code: `app/src/lib/calibration/records.ts` (pure store), `recordStore.ts` (stora
 
 Risk left: a table baked during a calibration with filaments held fixed belongs to no record; it travels in the setup file under `tables`.
 
-### Known fault, for row 5
+### Screens and clean-up as built (steps 7 and 8, Dec 27)
 
-A partly calibrated set that holds one filament in two slots bakes its table again (also on main). A calibration fits each slot on its own and the store keeps one fit per filament, so the other slot's optics in the table never match the composed ones.
+- **Spool menu** (`components/SpoolMenu.tsx`): a "Calibration" menu beside "Edit details" in the filament's dialog, there when the filament has any stored calibration. In use, earlier ones (also forgotten and set-aside ones) with "Use", Save calibration, Forget calibration. Forget is undone from the message; after a reload, with "Use".
+- **Rename question:** "Same spool?" with "Keep calibration" (`sets.keepSpool`: alias, and the table in use moves with it) or "New spool".
+- **Gone:** the Manage menu's two calibration items, `ForgetDialog`, the set-aside banner and its functions, "Calibrated separately" (`measuredTogether`), `resetActiveCalibration`, `setsSharingCalibration`, `migrateLegacyCalibrations`, the unused functions of `perSet.ts`.
+- **Kept although section 4 lists them:** `sharedSource` (v2 and the slope weight), `shownStatus` and `tableHoldsFits` (in use), the mirror in `userState/runtime.ts` (the app writes it). The unused writers in `calibration/library.ts` stay: the file is pinned for job 1.
+
+### Two slots with one filament (fixed Dec 27)
+
+A partly calibrated set holding one filament in two slots lost its own table (the store keeps one of the two fits, so the other slot never matched). Only the estimated filaments are compared now.
+
+### The old built-in set (Dec 27)
+
+Its shipped table is the hex and TD estimate of its five filaments and holds no fit. It was kept until all five were calibrated, so that an update changed no colours; forgetting one filament therefore showed all five as estimates. Now a set where the user forgot a filament's calibration from its menu (`Retired.forgot`) is a set like any other. Without such a forget nothing changes.
+
+Step 9 (corrections per recipe) comes after the release: nothing else depends on it (section 5).

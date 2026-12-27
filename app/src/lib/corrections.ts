@@ -197,6 +197,39 @@ const entryOf = (key: string): Entry | undefined => {
   const c = canonFor(key);
   return c ? activeMap()?.get(c.canon) : undefined;
 };
+/** The stored correction of a recipe: its material recipe and colour (what a swatch record is linked by). */
+export function linkOf(key: string): { recipe: string; lin: RGB } | undefined {
+  const c = canonFor(key);
+  const e = c && activeMap()?.get(c.canon);
+  return e && { recipe: c.canon, lin: e.lin };
+}
+/**
+ * Whether the stored corrections `text` (KEYS.correctionsBySet, of any set) still have one of these colours.
+ * Text that cannot be read counts as having them.
+ */
+export function holdsAny(
+  text: string | null | undefined,
+  links: readonly { recipe: string; lin: RGB }[],
+): boolean {
+  if (!text) return false;
+  try {
+    const j = JSON.parse(text) as {
+      sets?: Record<string, Record<string, Entry>>;
+    };
+    return Object.values(j.sets ?? {}).some((m) =>
+      Object.values(m).some((e) => {
+        const recipe = canonOf(
+          e.parts.map(([id, r]) => [idOfStored(id), r] as Part),
+        );
+        return links.some(
+          (l) => l.recipe === recipe && l.lin.every((v, i) => v === e.lin[i]),
+        );
+      }),
+    );
+  } catch {
+    return true;
+  }
+}
 export const getObserved = (key: string): RGB | undefined => entryOf(key)?.lin;
 export const isCorrected = (key: string): boolean => !!entryOf(key);
 export const count = (): number => activeMap()?.size ?? 0;

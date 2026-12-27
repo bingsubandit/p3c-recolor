@@ -13,12 +13,16 @@ import {
 import { cacheGet, cachePut } from './calibration/cache';
 import { STAGES, stamps, versionOf } from './calibration/stages';
 import {
+  addAlias,
   forget,
   lookupFit,
   recordNew,
+  retire,
+  unretire,
   use,
   type CalibrationStore,
   type FitMeta,
+  type Retired,
 } from './calibration/records';
 import {
   calibrations,
@@ -246,7 +250,24 @@ const factoryOf = (s: FilamentSet): FilamentSet | undefined =>
  * it always was: never baked from a partial fit, so that a browser that has it sees what it saw.
  */
 const isOldSet = (s: FilamentSet): boolean =>
-  (s.id === LEGACY_SET_ID || !!s.builtin) && sameFilaments(s, BUILTIN_SET);
+  (s.id === LEGACY_SET_ID || !!s.builtin) &&
+  sameFilaments(s, BUILTIN_SET) &&
+  !lacksForgotten(s);
+/**
+ * Whether the user forgot the calibration of one of the set's filaments and none counts for it now. Such a set is no
+ * longer as it came: it mixes what is left with an estimate, like any other.
+ */
+function lacksForgotten(s: FilamentSet): boolean {
+  const { retired, aliases } = calibrations();
+  const forgot = new Set(retired.filter((r) => r.forgot).map((r) => r.key));
+  if (!forgot.size) return false;
+  const status = calibrationStatus(s);
+  return setKeys(s).some(
+    (k, i) =>
+      !status[i].calibrated &&
+      [k, ...(aliases[k] ?? [])].some((x) => forgot.has(x)),
+  );
+}
 /**
  * Whether a set's table is the pre-baked one: until its filaments are calibrated, and always for the old built-in set
  * (its own calibration's table takes its place).
@@ -912,13 +933,18 @@ function storeHas(c: Cal.Calibration): boolean {
   );
 }
 
-/** Whether a partial table's held filaments are the estimates the set composes now (of its calibrated ones: `holds`). */
+/**
+ * Whether a partial table's estimated filaments are the estimates the set composes now. The calibrated ones are for
+ * `holds`: a filament in two slots was fitted in each and the store keeps one of the two.
+ */
 function sameEstimates(c: Cal.Calibration, set: FilamentSet): boolean {
   const now = composeModel(set).filaments;
+  const fitted = composeInputs(set)[2];
   return now.every(
     (f, i) =>
+      fitted[i] ||
       JSON.stringify([f.mut, f.alb]) ===
-      JSON.stringify([c.model.filaments[i]?.mut, c.model.filaments[i]?.alb]),
+        JSON.stringify([c.model.filaments[i]?.mut, c.model.filaments[i]?.alb]),
   );
 }
 
@@ -2082,38 +2108,12 @@ export function tableHoldsFits(): boolean {
 }
 
 /**
- * Whether the fits a set uses were measured together: one calibration holds every filament of it (a larger one
- * counts). False when they come from separate calibrations. The shipped fit alone is one calibration.
- */
-export function measuredTogether(set: FilamentSet = activeSet()): boolean {
-  const { family } = setFamily(set);
-  const used = setCalibrationOf(set, family);
-  if (used.every((e) => !e || e.fittedAt === 'built-in')) return true;
-  return calibrations().records.some(
-    (r) =>
-      r.family === family &&
-      set.filaments.every((f) => r.filaments.some((o) => o.key === fitKey(f))),
-  );
-}
-
-/**
  * Whether fits are stored that the colours in use lack and that can be brought in. A table of plate-v3 ('v2') fits
  * cannot be made here (the bake reads v1 optics), so where one is missing there is nothing to try again: the set is
  * shown as what its table is, uncalibrated (`shownStatus`).
  */
 export const fitsNotInUse = (): boolean =>
   !tableHoldsFits() && setFamily().family !== 'v2';
-
-/** The other sets that use a filament whose calibration the active set has: forgetting it takes it from them too. */
-export function setsSharingCalibration(): string[] {
-  const keys = new Set(calibratedKeys());
-  return allSets()
-    .filter(
-      (s) =>
-        s.id !== activeSet().id && calibratedKeys(s).some((k) => keys.has(k)),
-    )
-    .map((s) => s.name);
-}
 
 /**
  * `calibrationStatus` for display: of the active set, only what the table in effect holds. On a pre-baked table that
@@ -2541,44 +2541,143 @@ export async function recordFitV2(
   notify();
 }
 
-/**
- * Forget the calibrations of the active set's filaments and reset it to its automatic estimate: they are taken out of
- * matching (retired, never deleted). A calibration belongs to the filament, so the other sets that hold one of those
- * filaments lose it too, and so does their stored table; the names of those sets are returned for the message.
- */
-export async function resetActiveCalibration(): Promise<string[]> {
-  const set = activeSet();
-  const keys = new Set(set.filaments.map(fitKey));
-  const affected = allSets().filter(
-    (s) =>
-      s.id !== set.id &&
-      s.filaments.some(
-        (f) =>
-          keys.has(fitKey(f)) &&
-          matchSetFits({ ...s, filaments: [f] }, 'v1')
-            .concat(matchSetFits({ ...s, filaments: [f] }, 'v2'))
-            .some(Boolean),
-      ),
-  );
-  cancelRebake();
-  const at = new Date().toISOString();
-  changeCalibrations((store) =>
-    [...keys].reduce((s, k) => forget(s, k, at).store, store),
-  );
-  await Cal.resetCalibration();
-  // a stored table of another set holds fits that are forgotten now
-  for (const o of affected) {
-    await Cal.dropCalibration(calKey(o));
-    seedTables.delete(o.id);
-    dirtySlots.delete(o.id);
-  }
-  await applyActive();
-  return affected.map((o) => o.name);
+/** The key a filament's calibrations are stored under. */
+export const filamentKeyOf = fitKey;
+
+/** One stored calibration of a filament, as its spool menu lists it. */
+export interface FilamentRecord {
+  id: string;
+  fittedAt: string;
+  printer: string;
+  /** the one this printer's colours come from */
+  inUse: boolean;
+}
+/** The calibrations of a filament, newest first: the one in use and the earlier (also forgotten) ones. */
+export function filamentHistory(f: SetFilament): FilamentRecord[] {
+  const store = calibrations();
+  const key = fitKey(f);
+  const keys = [key, ...(store.aliases[key] ?? [])];
+  const { family } = setFamily();
+  const used = lookupFit(store, key, printerKey(activePrinter()), family)
+    .record;
+  const time = (r: CalibrationRecord) => Date.parse(r.fittedAt) || 0;
+  return store.records
+    .filter((r) => r.filaments.some((x) => keys.includes(x.key)))
+    .sort((a, b) => time(b) - time(a))
+    .map((r) => ({
+      id: r.id,
+      fittedAt: r.fittedAt,
+      printer: r.printerModel,
+      inUse: r === used,
+    }));
 }
 
-/** Bring what earlier versions stored into the calibration store (the start of the app does this). */
-export async function migrateLegacyCalibrations(): Promise<void> {
-  await migrateStored();
+/** The names of the other saved sets that hold a filament of this key. */
+export const setsSharing = (f: SetFilament): string[] =>
+  allSets()
+    .filter(
+      (s) =>
+        s.id !== activeSet().id &&
+        s.filaments.some((x) => fitKey(x) === fitKey(f)),
+    )
+    .map((s) => s.name);
+
+/**
+ * Change which calibrations of one filament count. Every table baked from them is dropped, in every set that holds
+ * the filament; the active set gets its kept table of the calibrations now in use back, or is baked.
+ */
+async function changeFits(
+  keys: ReadonlySet<string>,
+  change: (s: CalibrationStore) => CalibrationStore,
+): Promise<void> {
+  const set = activeSet();
+  cancelRebake();
+  changeCalibrations(change);
+  // the user asked for this: it needs no word that colours changed
+  toldUpTo = newestFit(set);
+  await holdingRefine(async () => {
+    for (const s of allSets())
+      if (s.filaments.some((f) => keys.has(fitKey(f)))) {
+        if (s.id === set.id) await Cal.resetCalibration();
+        else await Cal.dropCalibration(calKey(s));
+        seedTables.delete(s.id);
+        dirtySlots.delete(s.id);
+      }
+    await applyActive();
+  });
+}
+
+/** Forget the calibrations of these filaments (they are retired, never deleted); returns what `undoForget` takes back. */
+export async function forgetCalibration(
+  ...filaments: SetFilament[]
+): Promise<Retired[]> {
+  const keys = new Set(filaments.map(fitKey));
+  const at = new Date().toISOString();
+  let entries: Retired[] = [];
+  await changeFits(keys, (store) => {
+    entries = [];
+    return [...keys].reduce((s, k) => {
+      const done = forget(s, k, at);
+      entries.push(...done.entries);
+      return done.store;
+    }, store);
+  });
+  return entries;
+}
+export const undoForget = (entries: readonly Retired[]): Promise<void> =>
+  changeFits(new Set(entries.map((e) => e.key)), (s) => unretire(s, entries));
+
+/** Use this calibration of the filament, also an older, forgotten or set-aside one, or one of another printer. */
+export async function useCalibration(
+  f: SetFilament,
+  record: string,
+): Promise<void> {
+  const key = fitKey(f);
+  const printer = printerKey(activePrinter());
+  await changeFits(new Set([key]), (store) => {
+    const family = store.records.find((r) => r.id === record)?.family;
+    let next = use(store, record, key);
+    // what is used on this printer before another printer's goes too, or the choice would not show
+    for (;;) {
+      const now = lookupFit(next, key, printer, family).record;
+      if (!now || now.id === record) return next;
+      next = retire(next, now.id, key);
+    }
+  });
+}
+
+/** Whether replacing the filament of `slot` (0-based) by `next` leaves a calibration behind that could go with it. */
+export function losesCalibration(slot: number, next: SetFilament): boolean {
+  const cur = activeSet();
+  const filaments = cur.filaments.map((f, i) => (i === slot ? next : f));
+  const lost = droppedCalibration(cur, { ...cur, filaments });
+  return (
+    !!lost &&
+    lost.slot === slot &&
+    !lookupFit(
+      calibrations(),
+      fitKey(next),
+      printerKey(activePrinter()),
+      setFamily().family,
+    ).record
+  );
+}
+
+/** The edit of `losesCalibration` as the same spool: its calibrations, and the colours in use, stay with it. */
+export async function keepSpool(
+  slot: number,
+  next: SetFilament,
+): Promise<void> {
+  const cur = activeSet();
+  const keys = setKeys(cur).map((k, i) => (i === slot ? fitKey(next) : k));
+  const c = Cal.currentCalibration();
+  const text =
+    c && !derived(c) && holds(c, cur) ? await Cal.storedText() : null;
+  changeCalibrations((s) =>
+    addAlias(s, fitKey(next), fitKey(cur.filaments[slot])),
+  );
+  if (text) await keepTable(keys, text);
+  await editActiveSet((fs) => fs.map((f, i) => (i === slot ? next : f)));
 }
 
 /**
@@ -2748,66 +2847,6 @@ async function importCalibrationInner(
   return report;
 }
 
-/** Calibrations that are set aside until the user says so: their filament set was unknown, or they may be estimates. */
-export const quarantinedFitCount = (): number =>
-  calibrations().retired.filter((r) => r.held).length;
-/**
- * Use the set-aside calibrations of the active set's filaments. A filament whose calibration is as new keeps it
- * (`kept` names them; the set-aside one stays).
- */
-export async function attachQuarantinedFits(): Promise<{
-  attached: number;
-  kept: string[];
-}> {
-  const set = activeSet();
-  const has = setCalibrationOf(set, 'v1').map(
-    (e, i) => !!e || !!setCalibrationOf(set, 'v2')[i],
-  );
-  const store = calibrations();
-  const printer = printerKey(activePrinter());
-  const at = (id: string) =>
-    Date.parse(store.records.find((r) => r.id === id)?.fittedAt ?? '') || 0;
-  // oldest first: putting one in use retires what is newer
-  const held = store.retired
-    .filter((r) => r.held)
-    .sort((a, b) => at(a.record) - at(b.record));
-  const newer = (r: (typeof held)[number]) => {
-    const record = store.records.find((x) => x.id === r.record);
-    if (!record) return false;
-    const now = lookupFit(store, r.key, printer, record.family).record;
-    return (
-      !!now &&
-      now.printerModel === record.printerModel &&
-      at(record.id) > at(now.id)
-    );
-  };
-  const of = (i: number) =>
-    held.filter(
-      (r) => r.key === fitKey(set.filaments[i]) && (!has[i] || newer(r)),
-    );
-  const attached = set.filaments.flatMap((_, i) => of(i));
-  const kept = set.filaments.flatMap((f, i) =>
-    held.some((r) => r.key === fitKey(f)) && !of(i).length ? [f.name] : [],
-  );
-  if (!attached.length) return { attached: 0, kept };
-  changeCalibrations((s) =>
-    attached.reduce((x, r) => use(x, r.record, r.key), s),
-  );
-  toldUpTo = newestFit(set);
-  if (!isOldSet(set)) {
-    seedTables.delete(set.id);
-    dirtySlots.delete(set.id);
-  }
-  await holdingRefine(applyActive);
-  return { attached: new Set(attached.map((r) => r.key)).size, kept };
-}
-export function discardQuarantinedFits(): void {
-  changeCalibrations((s) => ({
-    ...s,
-    retired: s.retired.map(({ held: _h, ...r }) => r),
-  }));
-  notify();
-}
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */
 export const isQuickTable = (): boolean =>
   Cal.currentCalibration() === null && !onShippedTable();

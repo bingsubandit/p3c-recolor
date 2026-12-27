@@ -10,6 +10,11 @@ vi.mock('../filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
+import {
+  forgetSet,
+  heldCount,
+  useHeld,
+} from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import { lostCalibrationText } from '../lostCalibrationText';
 import * as Cal from './store';
@@ -26,7 +31,7 @@ import { installFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { fakeLocks } from '../../../tests/helpers/fakeLocks';
 import * as Clear from '../userState/clear';
 import { lookupFit, recordNew } from './records';
-import { calibrations, changeCalibrations } from './recordStore';
+import { calibrations } from './recordStore';
 
 const mem = installMemStorage({ enumerable: true });
 const { stores } = installFakeIdb();
@@ -177,39 +182,9 @@ it('reads what another tab wrote after a refused write, not the text held here (
   expect(lsMem()!.getItem('k')).toBe('theirs');
 });
 
-/** a calibration of another date, set aside until the user says so */
-function setAside(tag: number, at: string): void {
-  changeCalibrations((s) => {
-    const next = recordNew(
-      s,
-      { fittedAt: at, printerModel: P, family: 'v1', source: 'calibration' },
-      [{ key: key('Cyan'), mut: alb(1), alb: alb(tag) }],
-    );
-    const id = next.records[0].id;
-    return {
-      ...s,
-      records: next.records,
-      retired: [...s.retired, { record: id, key: key('Cyan'), at, held: true }],
-    };
-  });
-}
-
-it('"Use" takes a set-aside calibration that is newer, and keeps the newer one over an older (2)', async () => {
-  await start();
-  await calibrate(0.3, day(10));
-  setAside(0.1, day(5));
-  expect(await Sets.attachQuarantinedFits()).toEqual({
-    attached: 0,
-    kept: ['Cyan'],
-  });
-  setAside(0.7, day(15));
-  expect((await Sets.attachQuarantinedFits()).attached).toBe(1);
-  expect(shown('Cyan')).toBe(0.7);
-});
-
 it('does not offer what is only the estimate of the filament (2)', async () => {
   await start();
-  await Sets.resetActiveCalibration();
+  await forgetSet();
   const file = JSON.parse(await exportUserStateText());
   const set = Sets.activeSet();
   const bare = {
@@ -236,11 +211,11 @@ it('does not offer what is only the estimate of the filament (2)', async () => {
   delete file.tables;
   await install();
   await start();
-  await Sets.resetActiveCalibration();
+  await forgetSet();
   const read = readUserStateFile(JSON.stringify(file));
   await applyImport(await planImport(read), true);
-  expect(Sets.quarantinedFitCount()).toBe(1);
-  await Sets.attachQuarantinedFits();
+  expect(heldCount()).toBe(1);
+  await useHeld();
   expect(shown('Cyan')).toBe(0.3);
   expect(shown('Magenta')).toBeUndefined();
 });
@@ -269,7 +244,7 @@ it('keeps the table where the near-black hex is measured see-through, as a bake 
 it('keeps the colours of a converted file that brought no calibration (4)', async () => {
   await start();
   const f = Cal.toFile(Cal.currentCalibration()!);
-  await Sets.resetActiveCalibration();
+  await forgetSet();
   f.meta = { ...f.meta, sharedTerms: 'k', estimateKey: 'e' };
   const report = await Sets.importCalibration(
     Cal.parseCalibration(JSON.stringify(f)),

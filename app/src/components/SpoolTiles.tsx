@@ -7,8 +7,10 @@ import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
 import type { AppWarning, WarningAction } from '../lib/warnings';
 import { shortDate } from '../lib/userState/fileStatus';
+import { printerShortName } from '../lib/setNotes';
 import { FilamentPicker } from './FilamentPicker';
-import { Button, Icon } from '../ui';
+import { SpoolMenu, type SpoolSay } from './SpoolMenu';
+import { Button, Dialog, Icon } from '../ui';
 import { Spool } from '../ui/Spool';
 import { StatusSymbol } from './StatusSymbol';
 
@@ -20,7 +22,13 @@ export function SpoolTiles({
   rings,
   warnings = [],
   request,
+  onSay = () => undefined,
+  elsewhere = [],
 }: {
+  /** what the spool menu did, for the message */
+  onSay?: SpoolSay;
+  /** slots calibrated on another printer, with that printer */
+  elsewhere?: readonly { slot: number; printer?: string }[];
   rings: readonly Ring[];
   /** the warnings: the spools they concern carry their mark */
   warnings?: readonly AppWarning[];
@@ -32,6 +40,10 @@ export function SpoolTiles({
   const set = Sets.activeSet();
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // an edit that would leave a calibration behind: is it the same spool?
+  const [asking, setAsking] = useState<{ i: number; f: SetFilament } | null>(
+    null,
+  );
   const status = Sets.shownStatus(set);
   const n = set.filaments.length;
   const model = printer.template
@@ -57,9 +69,18 @@ export function SpoolTiles({
     setMsg(null);
     Sets.setCalibrationOnly(slot, on).catch(fail);
   };
+  const replace = (i: number, f: SetFilament) =>
+    Sets.editActiveSet((fs) => fs.map((x, k) => (k === i ? f : x))).catch(fail);
   const apply = (i: number, f: SetFilament) => {
     setOpen(null);
-    Sets.editActiveSet((fs) => fs.map((x, k) => (k === i ? f : x))).catch(fail);
+    if (Sets.losesCalibration(i, f)) setAsking({ i, f });
+    else void replace(i, f);
+  };
+  const answer = (same: boolean) => {
+    if (!asking) return;
+    setAsking(null);
+    if (same) Sets.keepSpool(asking.i, asking.f).catch(fail);
+    else void replace(asking.i, asking.f);
   };
   const remove = (i: number) => {
     setOpen(null);
@@ -73,6 +94,11 @@ export function SpoolTiles({
       <ol className="tiles">
         {set.filaments.map((f, i) => {
           const ring = rings[i] ?? 'dashed';
+          const other = elsewhere.find((x) => x.slot === i + 1)?.printer;
+          const on =
+            ring === 'solid' && other
+              ? `calibrated on a ${printerShortName(other)}`
+              : null;
           const state = ring === 'solid' ? 'calibrated' : 'estimate';
           const fitted = status[i]?.fittedAt;
           const when = !fitted
@@ -92,10 +118,11 @@ export function SpoolTiles({
                 variant="quiet"
                 row
                 className={only ? 'tile only' : 'tile'}
-                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${state}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
+                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${on ?? state}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
                 data-tip={[
                   only && 'Calibration card only',
                   state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
+                  on && `On a ${printerShortName(other!)}`,
                   f.material,
                   td,
                 ]
@@ -160,7 +187,33 @@ export function SpoolTiles({
           lastToMix={mixing.length === 1 && mixing[0] === set.filaments[open]}
           onCalibrationOnly={(on) => keep(set.filaments[open].slot, on)}
           onClose={() => setOpen(null)}
+          menu={
+            <SpoolMenu
+              filament={set.filaments[open]}
+              onSay={onSay}
+              onDone={() => setOpen(null)}
+            />
+          }
         />
+      )}
+      {asking && (
+        <Dialog
+          title="Same spool?"
+          onClose={() => setAsking(null)}
+          footer={
+            <>
+              <Button onClick={() => answer(false)}>New spool</Button>
+              <Button variant="main" onClick={() => answer(true)}>
+                Keep calibration
+              </Button>
+            </>
+          }
+        >
+          <p>
+            {set.filaments[asking.i]?.name} is calibrated. Is {asking.f.name}{' '}
+            that spool?
+          </p>
+        </Dialog>
       )}
     </section>
   );

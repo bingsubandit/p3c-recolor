@@ -10,6 +10,7 @@ vi.mock('../filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
+import { forgetSet } from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import * as Cal from './store';
 import { KEYS } from '../state/storage';
@@ -329,7 +330,7 @@ describe('the app after the update', () => {
     await Sets.recordFit(m, undefined, undefined, undefined, {
       fittedAt: day(20),
     });
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     await Sets.restoreSetup();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
     expect(lookupFit(calibrations(), key('Cyan'), P).state).toBe('estimate');
