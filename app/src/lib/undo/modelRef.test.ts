@@ -178,3 +178,45 @@ describe('several objects on the history', () => {
     expect(h.undo()).toBe(false);
   });
 });
+
+describe('shares of one file on the history', () => {
+  const file = ref(2000, 'file');
+  const half = (from: number): ModelRef => ({
+    ...file,
+    loaded: {
+      ...file.loaded,
+      positions: file.loaded.positions.subarray(from * 9, (from + 1000) * 9),
+      states: file.loaded.states.subarray(from, from + 1000),
+    },
+  });
+  const a = placedObject(half(0), 'a', { id: 1 });
+  const b = placedObject(half(1000), 'b', { id: 2 });
+  const whole = placedObject(file, 'file', { id: 3 });
+  const plate = (...objects: PlacedObject[]): ProjectDoc => ({
+    ...emptyDoc(DEFAULT_PARAMS),
+    objects,
+  });
+
+  it('counts the buffers of the file once', () => {
+    expect(retainedModelBytes([], plate(a, b))).toBe(modelBytes(file));
+    expect(modelBytes(a.source)).toBe(modelBytes(file));
+  });
+
+  it('split, remove, undo twice', () => {
+    const h = createProjectHistory(plate(whole));
+    h.commit(plate(a, b), 'Split model');
+    h.commit(plate(a), 'Remove');
+    expect(h.undo()).toBe(true);
+    expect(h.undo()).toBe(true);
+    expect(h.state.objects).toEqual([whole]);
+  });
+
+  it('split, clear, undo twice', () => {
+    const h = createProjectHistory(plate(whole));
+    h.commit(plate(a, b), 'Split model');
+    h.commit(plate(), 'Clear model');
+    expect(h.undo()).toBe(true);
+    expect(h.undo()).toBe(true);
+    expect(h.state.objects).toEqual([whole]);
+  });
+});

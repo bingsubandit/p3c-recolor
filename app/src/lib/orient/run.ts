@@ -2,7 +2,7 @@
 // inline: the single-file build cannot load a separate worker script (see lightmodel/bake.ts)
 import OrientWorker from './orient.worker?worker&inline';
 import { rememberAreas } from '../palette';
-import { runWorkerOnce } from '../workers';
+import { defaultWorkerCount, ownBuffer, runWorkerOnce } from '../workers';
 import {
   orientJob,
   prepareMesh,
@@ -17,29 +17,88 @@ import { drawThumbnail, type ThumbInput } from '../thumbnail';
 let makeWorker: (() => Worker) | null =
   typeof Worker === 'undefined' ? null : () => new OrientWorker();
 
+// as many workers at once as the page's other pools, however many objects ask
+let queue = { running: 0, waiting: [] as (() => void)[] };
+
 /** Tests: run the jobs in this worker (null: on the calling thread). */
 export function setOrientWorker(make: (() => Worker) | null): void {
   makeWorker = make;
+  queue = { running: 0, waiting: [] };
 }
 
 /** Whether jobs run off the calling thread. Without workers (node, jsdom) they run at once. */
 export const orientInWorker = (): boolean => !!makeWorker;
 
+const aborted = () => new DOMException('aborted', 'AbortError');
+
+/** `start` once a worker is free; `first`: ahead of those already waiting. */
+function inTurn<T>(
+  start: () => Promise<T>,
+  signal: AbortSignal | undefined,
+  first: boolean,
+): Promise<T> {
+  const q = queue;
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) return reject(aborted());
+    const go = () => {
+      signal?.removeEventListener('abort', leave);
+      q.running++;
+      void new Promise<T>((r) => r(start()))
+        .finally(() => {
+          q.running--;
+          q.waiting.shift()?.();
+        })
+        .then(resolve, reject);
+    };
+    const leave = () => {
+      q.waiting.splice(q.waiting.indexOf(go), 1);
+      reject(aborted());
+    };
+    if (q.running < defaultWorkerCount()) return go();
+    if (first) q.waiting.unshift(go);
+    else q.waiting.push(go);
+    signal?.addEventListener('abort', leave, { once: true });
+  });
+}
+
+/** A job: one mesh and what to do with it. */
+type Job = Record<string, { positions: Float32Array; states: unknown }>;
+
+/** The job with the arrays of its mesh alone, not of the file they are views into. */
+const alone = (job: Job): Job =>
+  Object.fromEntries(
+    Object.entries(job).map(([kind, m]) => [
+      kind,
+      {
+        ...m,
+        positions: ownBuffer(m.positions),
+        states:
+          m.states instanceof Uint16Array ? ownBuffer(m.states) : m.states,
+      },
+    ]),
+  );
+
 type Msg<T> = { pose?: Pose; done?: T };
 
 const run = <T>(
-  job: unknown,
+  job: Job,
   signal?: AbortSignal,
   onPose?: (p: Pose) => void,
+  first = false,
 ): Promise<T> =>
-  runWorkerOnce<T, Msg<T>>(makeWorker!(), job, {
+  inTurn(
+    () =>
+      runWorkerOnce<T, Msg<T>>(makeWorker!(), alone(job), {
+        signal,
+        onMessage: (d) => {
+          if (d.done) return { value: d.done };
+          if (d.pose) onPose?.(d.pose);
+          return undefined;
+        },
+      }),
     signal,
-    onMessage: (d) => {
-      if (d.done) return { value: d.done };
-      if (d.pose) onPose?.(d.pose);
-      return undefined;
-    },
-  });
+    first,
+  );
 
 // posting copies the mesh: a job that nobody cancels gets a task of its own, so that several copies do not add up
 const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -85,7 +144,8 @@ export function runOrient(
   signal: AbortSignal,
   onPose: (p: Pose) => void,
 ): Promise<Oriented> {
-  return run<Oriented>({ orient: input }, signal, onPose);
+  // somebody is looking at this object
+  return run<Oriented>({ orient: input }, signal, onPose, true);
 }
 
 /** `drawThumbnail` off the main thread. */

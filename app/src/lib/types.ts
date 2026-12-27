@@ -20,6 +20,8 @@ export interface LoadedModel {
   groupKinds?: Record<number, GroupKind>;
   /** Meshes placed more than once (the export writes one paint for all of a mesh's placements). */
   repeats?: RepeatedMesh[];
+  /** The build items that print something, in file order; only of a 3MF with two or more. */
+  items?: ModelItem[];
   /**
    * Print orientation (lib/orientation.ts): the 3MF transform that was applied to `positions` on top of the loaded
    * build transforms. The exporter composes it into every build item. Absent = as loaded.
@@ -27,6 +29,31 @@ export interface LoadedModel {
   orient?: number[];
   /** Opaque handle the exporter needs (raw zip, parsed XML, etc). */
   raw: unknown;
+}
+
+/** A build item of a 3MF: an unbroken run of the render triangles, from the previous item's end to its own. */
+export interface ModelItem {
+  /** index in the file's build */
+  item: number;
+  end: number;
+  /** from the file's settings, else its model file; absent when neither names it */
+  name?: string;
+  usedExtruders: number[];
+  groupKinds: Record<number, GroupKind>;
+  /** its mesh instances, in order */
+  placements: Placement[];
+}
+
+/** One instance of a mesh. */
+export interface Placement {
+  /** the same number for every instance of one mesh of the file */
+  mesh: number;
+  /** the linear part of its transform, 9 numbers */
+  m: number[];
+  /** source extruder */
+  ext: number;
+  /** its render triangles [first, end), counted from the start of its item */
+  range: [number, number];
 }
 
 /** The placements of one mesh. */

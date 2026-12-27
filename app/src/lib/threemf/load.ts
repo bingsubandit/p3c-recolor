@@ -1,5 +1,12 @@
 import JSZip from 'jszip';
-import type { GroupKind, LoadedModel, LoadFn } from '../types';
+import type {
+  GroupKind,
+  LoadedModel,
+  LoadFn,
+  ModelItem,
+  Placement,
+  RepeatedMesh,
+} from '../types';
 import {
   decodePaint,
   expandPaint,
@@ -29,6 +36,7 @@ interface Component {
 }
 interface ObjDef {
   id: string;
+  name?: string;
   mesh?: Mesh;
   comps?: Component[];
 }
@@ -243,7 +251,7 @@ export function parseModelXml(text: string): ParsedModel {
       case 'object': {
         if (cur) malformed(text, at, 'nested <object>');
         if (a.id === undefined) malformed(text, at, '<object> without id');
-        cur = { id: a.id, comps: [] };
+        cur = { id: a.id, name: a.name, comps: [] };
         if (t.selfClose) {
           objects.set(cur.id, cur);
           cur = undefined;
@@ -416,6 +424,7 @@ export function extruderOf(fragment: string): number | undefined {
 }
 
 interface ObjSettings {
+  name?: string;
   objExtruder: number;
   partExtruders: (number | undefined)[]; // by part order
 }
@@ -430,6 +439,9 @@ export function parseModelSettings(
     const firstPart = o.parts.length ? o.parts[0].start : o.closeStart;
     const em = extruderOf(text.slice(o.openEnd, firstPart));
     out.set(o.id, {
+      name: configMetadata(text.slice(o.openEnd, firstPart)).find(
+        (t) => t.attrs.key === 'name',
+      )?.attrs.value,
       objExtruder: em ?? 1,
       partExtruders: o.parts.map((pt) =>
         pt.selfClose
@@ -544,6 +556,32 @@ export function prusaColours(text: string): string[] | undefined {
   return undefined;
 }
 
+const kindsOf = (
+  solid: ReadonlyMap<number, boolean>,
+): Record<number, GroupKind> =>
+  Object.fromEntries(
+    [...solid].map(([e, isSolid]) => [e, isSolid ? 'part' : 'paint']),
+  );
+
+/** The meshes placed more than once among these instances. */
+export function repeatsOf(placements: readonly Placement[]): RepeatedMesh[] {
+  const byMesh = new Map<number, Placement[]>();
+  for (const p of placements) {
+    const of = byMesh.get(p.mesh);
+    if (of) of.push(p);
+    else byMesh.set(p.mesh, [p]);
+  }
+  return [...byMesh.values()]
+    .filter((ps) => ps.length > 1)
+    .map((ps) => ({
+      ranges: ps.map((p) => p.range),
+      exts: ps.map((p) => p.ext),
+      turned: ps.some((p) =>
+        p.m.some((v, i) => Math.abs(v - ps[0].m[i]) >= 1e-9),
+      ),
+    }));
+}
+
 export const load: LoadFn = async (bytes) => {
   const zip = await JSZip.loadAsync(bytes);
   const getText = async (name: string): Promise<string | undefined> => {
@@ -601,17 +639,16 @@ export const load: LoadFn = async (bytes) => {
   let n = 0;
   let curPart = 0;
   let nextPart = 0;
-  // extruder -> false once any triangle of it is not from a closed, unpainted mesh
+  // every used extruder -> false once any triangle of it is not from a closed, unpainted mesh
   const solid = new Map<number, boolean>();
-  const used = new Set<number>();
   const treeCache = new Map<string, PaintNode>();
   const prusaCache = new Map<string, PaintNode>();
 
   let curSolid = false;
-  const placed = new Map<
-    Mesh,
-    { m: number[]; ext: number; range: [number, number] }[]
-  >();
+  const meshIds = new Map<Mesh, number>();
+  const placements: Placement[] = [];
+  // of the item being read
+  let itemUsed = new Map<number, boolean>();
   const push = (a: Vec3, b: Vec3, c: Vec3, s: number) => {
     if (n === cap) {
       cap *= 2;
@@ -637,9 +674,7 @@ export const load: LoadFn = async (bytes) => {
     pos[o + 8] = c[2];
     pid[n] = curPart;
     st[n++] = s;
-    used.add(s);
-    if (!curSolid) solid.set(s, false);
-    else if (!solid.has(s)) solid.set(s, true);
+    itemUsed.set(s, curSolid && (itemUsed.get(s) ?? true));
   };
 
   const emitMesh = (mesh: Mesh, m: number[], ext: number) => {
@@ -699,10 +734,9 @@ export const load: LoadFn = async (bytes) => {
     if (def.mesh) {
       const first = n;
       emitMesh(def.mesh, m, ext);
-      const p = { m, ext, range: [first, n] as [number, number] };
-      const of = placed.get(def.mesh);
-      if (of) of.push(p);
-      else placed.set(def.mesh, [p]);
+      let mesh = meshIds.get(def.mesh);
+      if (mesh === undefined) meshIds.set(def.mesh, (mesh = meshIds.size));
+      placements.push({ mesh, m: m.slice(0, 9), ext, range: [first, n] });
       return;
     }
     const comps = def.comps ?? [];
@@ -732,8 +766,12 @@ export const load: LoadFn = async (bytes) => {
   const allObjs = [...files.values()].flatMap((f) => [...f.objects.values()]);
   if (allObjs.length > 0 && !allObjs.some((o) => o.mesh))
     throw new Error('3mf has objects but none contains a mesh');
-  for (const item of root.items) {
+  const items: ModelItem[] = [];
+  for (const [index, item] of root.items.entries()) {
     const s = settings.get(item.objectId);
+    const first = n;
+    const from = placements.length;
+    itemUsed = new Map();
     await emitObject(
       root,
       item.objectId,
@@ -743,29 +781,36 @@ export const load: LoadFn = async (bytes) => {
       0,
       item.objectId,
     );
+    if (n === first) continue;
+    const def = root.objects.get(item.objectId);
+    const name = s?.name || def?.name;
+    items.push({
+      item: index,
+      end: n,
+      ...(name ? { name } : {}),
+      usedExtruders: [...itemUsed.keys()].sort((a, b) => a - b),
+      groupKinds: kindsOf(itemUsed),
+      placements: placements.slice(from).map((p) => ({
+        ...p,
+        range: [p.range[0] - first, p.range[1] - first],
+      })),
+    });
+    for (const [e, isSolid] of itemUsed)
+      solid.set(e, isSolid && (solid.get(e) ?? true));
   }
 
-  const groupKinds: Record<number, GroupKind> = {};
-  for (const e of used) groupKinds[e] = solid.get(e) ? 'part' : 'paint';
-
-  const repeats = [...placed.values()]
-    .filter((ps) => ps.length > 1)
-    .map((ps) => ({
-      ranges: ps.map((p) => p.range),
-      exts: ps.map((p) => p.ext),
-      turned: ps.some((p) =>
-        p.m.slice(0, 9).some((v, i) => Math.abs(v - ps[0].m[i]) >= 1e-9),
-      ),
-    }));
+  const groupKinds = kindsOf(solid);
+  const repeats = repeatsOf(placements);
 
   return {
     ...(repeats.length ? { repeats } : {}),
+    ...(items.length > 1 ? { items } : {}),
     positions: pos.slice(0, n * 9),
     states: st.slice(0, n),
     partIds: pid.slice(0, n),
     groupKinds,
     sourcePalette,
-    usedExtruders: [...used].sort((a, b) => a - b),
+    usedExtruders: [...solid.keys()].sort((a, b) => a - b),
     raw: { zip, nSource: sourcePalette.length } satisfies RawModel,
   } satisfies LoadedModel;
 };

@@ -61,3 +61,7 @@ export function runWorkerOnce<Out, Msg = Out>(
     else w.postMessage(job);
   });
 }
+
+/** A view of part of a larger buffer, as a copy of that part: a message copies the whole buffer behind a view. */
+export const ownBuffer = <T extends Float32Array | Uint16Array>(a: T): T =>
+  a.byteLength === a.buffer.byteLength ? a : (a.slice() as T);

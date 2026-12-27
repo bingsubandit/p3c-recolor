@@ -1,7 +1,7 @@
 import { standingFaces, type Standing } from './standingFaces';
 // inline: the single-file build cannot load a separate worker script (see lightmodel/bake.ts)
 import StandingWorker from './standingFaces.worker?worker&inline';
-import { runWorkerOnce } from './workers';
+import { ownBuffer, runWorkerOnce } from './workers';
 
 const cache = new WeakMap<Float32Array, Promise<Standing>>();
 
@@ -12,7 +12,7 @@ export function loadStanding(positions: Float32Array): Promise<Standing> {
     p =
       typeof Worker === 'undefined'
         ? Promise.resolve(standingFaces(positions))
-        : runWorkerOnce<Standing>(new StandingWorker(), positions);
+        : runWorkerOnce<Standing>(new StandingWorker(), ownBuffer(positions));
     p.catch(() => cache.delete(positions));
     cache.set(positions, p);
   }
