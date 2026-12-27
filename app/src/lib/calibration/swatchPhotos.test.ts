@@ -15,6 +15,7 @@ import {
 import { fakeLocks } from '../../../tests/helpers/fakeLocks';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
+import type { RGB } from '../color';
 import * as Corr from '../corrections';
 import * as Sets from '../sets';
 import { KEYS } from '../state/storage';
@@ -28,6 +29,7 @@ import {
 import { setupFingerprint } from '../userState/fileStatus';
 import { cardReadings, measureCard } from './cardMeasure';
 import { combineMeasurements } from './combine';
+import { recalculateSwatch, undoRecalculation } from './recalculate';
 import { knownDesign } from './cardDesigns';
 import {
   encodePicture,
@@ -182,10 +184,7 @@ describe('the photos behind corrections read from a swatch', () => {
     );
   }, 60_000);
 
-  // photos.slow.test.ts: squared error against the truth at most 11% above that of the photo itself. At ordinary
-  // noise: the guards run again here, and on a noisy RAW photo of this small card one strip near their limit can be
-  // refused the second time, which leaves a photo without a black reference (a later reading method has to take the
-  // stored verdicts, smallPicture.ts).
+  // photos.slow.test.ts: squared error against the truth at most 11% above that of the photo itself
   it('RAW: read again as close to the truth, no mix lost', async () => {
     const noise = 1;
     const b = sceneOf(),
@@ -210,6 +209,35 @@ describe('the photos behind corrections read from a swatch', () => {
     }
     expect(stored / full).toBeLessThan(1.11);
   }, 400_000);
+
+  it('a newer reading method gives the corrections its values, and Undo the old ones', async () => {
+    const photos = [shot(false, 1, 1), shot(false, 1, 2)];
+    // an older reader: every patch a tenth too light
+    const rows = await apply(
+      photos.map((p) => ({
+        ...p,
+        nubs: p.nubs.map((n) => ({
+          ...n,
+          lin: n.lin.map((v) => v * 1.1) as RGB,
+        })),
+      })),
+    );
+    const honest = swatchMeasurements(
+      swatch(),
+      combineMeasurements(photos.map((p) => p.nubs)).nubs,
+    );
+    const shown = () => rows.map((r) => Corr.getObserved(r.key));
+    const old = shown();
+    const record = await only();
+    const change = (await recalculateSwatch(record))!;
+    expect(shown()).toEqual(honest.map((r) => r.lin));
+    expect((await only()).applied.map((a) => a.lin)).toEqual(shown());
+    // nothing left to change
+    expect(await recalculateSwatch(await only())).toBeNull();
+    await undoRecalculation({ cards: [], swatches: [change] });
+    expect(shown()).toEqual(old);
+    expect(await only()).toEqual(record);
+  }, 60_000);
 
   it('goes through a setup file, with the small copy of its pictures', async () => {
     const rows = await apply([shot(false, 1, 1), shot(false, 1, 2)]);

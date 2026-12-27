@@ -1,6 +1,9 @@
 // One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
 // record in the filament library, apply. The dialog only shows its progress and its outcome.
 import * as Sets from '../sets';
+import type { FilamentSet } from '../filaments';
+import type { Model } from '../lightmodel/model';
+import type { Table } from '../optimizer';
 import { genericShared } from '../genericOptics';
 import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
 import { printerKey } from '../printers';
@@ -12,7 +15,7 @@ import { fitAndBake, type FitSummary } from './fit';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
-import { shotFacts, type ShotInput } from './photos';
+import { shotFacts, type ShotFacts, type ShotInput } from './photos';
 import { draftReadings } from './readings';
 import {
   applyCalibration,
@@ -74,67 +77,26 @@ export async function runCalibration({
     input ? [{ photo: k + 1, input }] : [],
   );
   const fitted = measured.filter((m) => accepted.has(m.index));
-  const obs = buildObservations(plan, fitted);
-  // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
-  // and marked calibrated; the others keep their estimate
-  onProgress?.('coverage', 0);
-  const cov = (
-    await runCoverage(
-      await cleanEstimate(Sets.activeSet(), signal),
-      plan,
-      accepted,
-      ['limited', 'accepted'],
-      signal,
-      { relSe: readingSes(fitted) },
-    )
-  ).accepted!;
-  onCoverage?.(cov);
-  // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
-  const pairs = cov.rule === 's5' ? cov.free : undefined;
-  const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
-  if (!free.length) return 'undetermined';
-  // the clean estimate, not the last fit: a second calibration is path independent
-  // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
-  // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
-  const inUse = currentModel();
-  const start = await cleanStartModel(
-    free.length === Sets.activeSet().filaments.length
-      ? { ...inUse, ...genericShared() }
-      : inUse,
-    Sets.activeSet(),
-    free,
-    { photons, signal },
-  );
-  const fit = calibrationInputs(start, Sets.activeSet()).fitOptions(
-    free,
-    photons,
-    pairs,
-  );
-  const readings = draftReadings({
+  const run = await fitCard({
+    set: Sets.activeSet(),
+    // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
+    // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
+    inUse: currentModel,
+    base: currentTable,
     plan,
-    measured: fitted,
-    ...cardPhotos,
-    start,
-    options: fit,
-    fullPlan: plan,
+    fitted,
+    accepted,
+    cardPhotos,
     shots: pictures.map((p) => shotFacts(p.input, p.photo, plan)),
     fitAnyway,
-  });
-  let stage: CalibrationStage = 'fit';
-  const progress = (fraction: number) => onProgress?.(stage, fraction);
-  const res = await fitAndBake(start, obs, currentTable(), {
-    fit,
-    photons: photons ?? CALIBRATED_PHOTONS,
-    engine90: photons ? { photons } : {},
+    photons,
     workers,
     signal,
-    onStage: (s) => {
-      stage = s;
-      progress(0);
-    },
-    onFit: progress,
-    onBake: (d, t) => progress(d / t),
+    onProgress,
+    onCoverage,
   });
+  if (!run) return 'undetermined';
+  const { res, readings, obs, free } = run;
   onSummary?.(res.summary);
   // the filaments this fit moved become calibrated in the filament library
   const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
@@ -177,4 +139,102 @@ export async function runCalibration({
   if (!applied) throw new Sets.StaleResultError();
   await Sets.keepActiveTable();
   return 'applied';
+}
+
+export interface CardFitInput {
+  set: FilamentSet;
+  /** the model whose shared terms and held filaments the fit starts from, read once the coverage is known */
+  inUse: () => Model;
+  /** the table the new one replaces (its filaments, roles and most filaments per mix) */
+  base: () => Table;
+  plan: CardPlan;
+  /** the readings the fit may use, and which cells they are */
+  fitted: MeasuredNub[];
+  accepted: ReadonlySet<number>;
+  cardPhotos: CalibrationInput['cardPhotos'];
+  shots?: ShotFacts[];
+  fitAnyway?: boolean;
+  photons?: number;
+  workers: number;
+  signal: AbortSignal;
+  onProgress?: CalibrationInput['onProgress'];
+  onCoverage?: CalibrationInput['onCoverage'];
+}
+
+/**
+ * Coverage, clean start, fit and bake of one card's readings; records and applies nothing. Undefined: the accepted
+ * cells determine no filament. A new calibration and a recalculation (recalculate.ts) both run this.
+ */
+export async function fitCard({
+  set,
+  inUse,
+  base,
+  plan,
+  fitted,
+  accepted,
+  cardPhotos,
+  shots,
+  fitAnyway,
+  photons,
+  workers,
+  signal,
+  onProgress,
+  onCoverage,
+}: CardFitInput) {
+  const obs = buildObservations(plan, fitted);
+  // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
+  // and marked calibrated; the others keep their estimate
+  onProgress?.('coverage', 0);
+  const cov = (
+    await runCoverage(
+      await cleanEstimate(set, signal),
+      plan,
+      accepted,
+      ['limited', 'accepted'],
+      signal,
+      { relSe: readingSes(fitted) },
+    )
+  ).accepted!;
+  onCoverage?.(cov);
+  // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
+  const pairs = cov.rule === 's5' ? cov.free : undefined;
+  const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
+  if (!free.length) return undefined;
+  // the clean estimate, not the last fit: a second calibration is path independent
+  const used = inUse();
+  const start = await cleanStartModel(
+    free.length === set.filaments.length
+      ? { ...used, ...genericShared() }
+      : used,
+    set,
+    free,
+    { photons, signal },
+  );
+  const fit = calibrationInputs(start, set).fitOptions(free, photons, pairs);
+  const readings = draftReadings({
+    plan,
+    measured: fitted,
+    ...cardPhotos,
+    start,
+    options: fit,
+    fullPlan: plan,
+    shots,
+    fitAnyway,
+  });
+  let stage: CalibrationStage = 'fit';
+  const progress = (fraction: number) => onProgress?.(stage, fraction);
+  const res = await fitAndBake(start, obs, base(), {
+    fit,
+    photons: photons ?? CALIBRATED_PHOTONS,
+    engine90: photons ? { photons } : {},
+    workers,
+    signal,
+    onStage: (s) => {
+      stage = s;
+      progress(0);
+    },
+    onFit: progress,
+    onBake: (d, t) => progress(d / t),
+  });
+  return { res, readings, obs, free, start };
 }

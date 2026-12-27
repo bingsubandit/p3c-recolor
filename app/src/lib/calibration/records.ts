@@ -34,6 +34,10 @@ export interface CalibrationStore {
   taken?: Record<string, string>;
   /** what could not be read, verbatim: it blocks nothing */
   aside?: unknown[];
+  /** record or swatch reading id -> the stages it was last recalculated, or left as it is, under */
+  tried?: Record<string, string>;
+  /** recalculated records the user took back with Undo */
+  undone?: string[];
 }
 export const emptyStore = (): CalibrationStore => ({
   version: 1,
@@ -361,3 +365,57 @@ export function addAlias(
   all.delete(to);
   return { ...store, aliases: { ...store.aliases, [to]: [...all] } };
 }
+
+/**
+ * `meta` and `filaments` take the place of record `old`, under its date, so that a later calibration still counts
+ * before it: the new record is retired wherever the old one was, and the old one is retired everywhere. `entries`
+ * are those added to the old record, which `takeBack` removes again.
+ */
+export function replaceRecord(
+  store: CalibrationStore,
+  old: string,
+  meta: FitMeta,
+  filaments: FilamentOptics[],
+): { store: CalibrationStore; id: string; entries: Retired[] } {
+  const full = { ...meta, replaces: old };
+  const id = recordId(full, filaments);
+  if (store.records.some((r) => r.id === id))
+    return { store, id, entries: [] };
+  const record = store.records.find((r) => r.id === old);
+  const at = new Date().toISOString();
+  const entries: Retired[] = (record?.filaments ?? [])
+    .filter((f) => !isRetired(store, old, f.key))
+    .map((f) => ({ record: old, key: f.key, at }));
+  const carried = store.retired
+    .filter((r) => r.record === old)
+    .map((r) => ({ ...r, record: id }));
+  return {
+    id,
+    entries,
+    store: {
+      ...store,
+      records: [{ id, ...full, filaments }, ...store.records],
+      retired: [...store.retired, ...carried, ...entries],
+    },
+  };
+}
+
+/** Undo `replaceRecord`: the old record counts as before, and the new one not at all. */
+export function takeBack(
+  store: CalibrationStore,
+  id: string,
+  entries: readonly Retired[],
+): CalibrationStore {
+  const record = store.records.find((r) => r.id === id);
+  if (!record) return store;
+  const next = unretire(store, entries);
+  return {
+    ...record.filaments.reduce((s, f) => retire(s, id, f.key), next),
+    undone: [...(store.undone ?? []), id],
+  };
+}
+
+/** Whether a record is not to be offered again: recalculated since, or a recalculation that was taken back. */
+export const hiddenRecord = (store: CalibrationStore, id: string): boolean =>
+  store.undone?.includes(id) ||
+  store.records.some((r) => r.replaces === id && !store.undone?.includes(r.id));

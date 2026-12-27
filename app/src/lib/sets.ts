@@ -15,6 +15,9 @@ import { STAGES, stamps, versionOf } from './calibration/stages';
 import {
   addAlias,
   forget,
+  hiddenRecord,
+  replaceRecord,
+  takeBack,
   lookupFit,
   recordNew,
   retire,
@@ -2278,13 +2281,14 @@ function unconvertible(set: FilamentSet): Set<number> {
 function composeInputs(
   set: FilamentSet,
   family: Family = 'v1',
+  store?: CalibrationStore,
 ): [
   FilamentSet,
   Pick<BuildTableOptions, 'modelOptions'>['modelOptions'] & object,
   boolean[],
   (FitEntry | undefined)[],
 ] {
-  const matches = matchSetFits(set, family);
+  const matches = matchSetFits(set, family, store);
   const entries = matches.map((m) => m?.entry);
   let shared:
     { rback?: number; ri: number; layer: number; depth: number } | undefined;
@@ -2562,7 +2566,11 @@ export function filamentHistory(f: SetFilament): FilamentRecord[] {
     .record;
   const time = (r: CalibrationRecord) => Date.parse(r.fittedAt) || 0;
   return store.records
-    .filter((r) => r.filaments.some((x) => keys.includes(x.key)))
+    .filter(
+      (r) =>
+        r.filaments.some((x) => keys.includes(x.key)) &&
+        !hiddenRecord(store, r.id),
+    )
     .sort((a, b) => time(b) - time(a))
     .map((r) => ({
       id: r.id,
@@ -2916,3 +2924,238 @@ export const addPrinter = (
 
 export const deletePrinter = (id: string): Promise<void> =>
   setupStep('Delete printer', () => deletePrinterInner(id));
+
+// ---- recalculation (calibration/recalculate.ts) -------------------------------------------------------
+
+/** The calibrations whose optics the active set shows. */
+export const recordsInUse = (): CalibrationRecord[] => [
+  ...new Set(
+    matchSetFits(activeSet(), 'v1').flatMap((m) => (m ? [m.record] : [])),
+  ),
+];
+
+/** A table of a set as the recalculated calibration gives it, with what it was composed from. */
+export interface PlannedTable {
+  set: string;
+  calibration: Cal.Calibration;
+  inputs: string;
+}
+
+const inputsUnder = (set: FilamentSet, store: CalibrationStore): string =>
+  JSON.stringify([
+    set.filaments,
+    activePrinter().id,
+    composeInputs(set, 'v1', store).slice(0, 3),
+  ]);
+
+/**
+ * The tables every saved set that shows record `old` needs once `meta` and `filaments` take its place. `fitted` is
+ * the fit's own model and table: a set whose calibrated filaments have exactly its optics takes it, as after a new
+ * calibration; another is baked from its calibrations. Nothing is stored or shown.
+ */
+export async function planReplacement(
+  old: string,
+  meta: FitMeta,
+  filaments: FilamentOptics[],
+  fitted: {
+    keys: string[];
+    model: Model;
+    table: Cal.Calibration['table'];
+    before: number;
+    after: number;
+    n: number;
+  },
+  opts: { signal?: AbortSignal; workers?: number; onProgress?: (f: number) => void },
+): Promise<PlannedTable[]> {
+  const store = replaceRecord(calibrations(), old, meta, filaments).store;
+  const uses = (s: FilamentSet) =>
+    setFamily(s).family === 'v1' &&
+    matchSetFits(s, 'v1').some((m) => m?.record.id === old);
+  const affected = allSets().filter(uses);
+  const out: PlannedTable[] = [];
+  for (const [at, s] of affected.entries()) {
+    const matches = matchSetFits(s, 'v1', store);
+    const terms = termsOfSet(s, matches);
+    if (isMixed(terms)) await prepareConversions(terms.fits);
+    const flags = matches.map(Boolean);
+    const all = flags.every(Boolean);
+    const keys = setKeys(s);
+    const same = (a: readonly number[], b: readonly number[]) =>
+      a.every((v, i) => v === b[i]);
+    const own =
+      !isMixed(terms) &&
+      JSON.stringify(keys) === JSON.stringify(fitted.keys) &&
+      matches.every((m, i) => {
+        const f = fitted.model.filaments[i];
+        return (
+          !m ||
+          (same(m.entry.optics.mut, f.mut) && same(m.entry.optics.alb, f.alb))
+        );
+      });
+    let calibration: Cal.Calibration;
+    if (own)
+      calibration = {
+        model: fitted.model,
+        table: fitted.table,
+        meta: {
+          identity: setIdentity(s),
+          printer: printerKey(activePrinter()),
+          ...(all
+            ? {}
+            : {
+                partial: true,
+                calibratedKeys: keys.filter((_, i) => flags[i]),
+              }),
+          fittedAt: meta.fittedAt,
+          before: fitted.before,
+          after: fitted.after,
+          nObservations: fitted.n,
+          ...stamps('fit', 'model'),
+        },
+        roofWeight: roofWeightOf(s),
+      };
+    else {
+      const [filled, modelOptions] = composeInputs(s, 'v1', store);
+      const built = await buildSetTable(filled, {
+        maxComponents: activePrinter().maxMixComponents,
+        modelOptions,
+        uncalibrated: false,
+        signal: opts.signal,
+        workers: opts.workers,
+        onProgress: (done, total) =>
+          opts.onProgress?.((at + done / total) / affected.length),
+      });
+      calibration = {
+        model: built.model,
+        table: built.table,
+        meta: {
+          fittedAt: meta.fittedAt,
+          identity: setIdentity(s),
+          estimateKey: estimateKey(filled, activePrinter()),
+          ...stamps('model'),
+          ...(all ? {} : { partial: true }),
+          ...(isMixed(terms) ? { sharedTerms: termsKey(terms) } : {}),
+        },
+        roofWeight: roofWeightOf(s),
+      };
+    }
+    out.push({ set: s.id, calibration, inputs: inputsUnder(s, store) });
+  }
+  return out;
+}
+
+/** What `undoReplacement` needs. */
+export interface Replacement {
+  id: string;
+  old: string;
+  entries: Retired[];
+  /** the stored table of each affected set before, by slot */
+  before: { slot: string; text: string | null }[];
+}
+
+/** The slot's stored table (null: none) back in place, and the active set made active again. */
+async function putTables(tables: Replacement['before']): Promise<void> {
+  for (const { slot, text } of tables)
+    if (text === null) await Cal.dropCalibration(slot);
+    else await Cal.storeSlotText(slot, text);
+}
+
+/**
+ * Put a recalculated calibration in use, with its tables: the old colours stay until then. Null, and nothing
+ * changed, when what it was computed from has changed meanwhile.
+ */
+export async function applyReplacement(
+  old: string,
+  meta: FitMeta,
+  filaments: FilamentOptics[],
+  tables: readonly PlannedTable[],
+  /** stores the readings behind the new record, before it is recorded; false: they were not taken */
+  readings: () => Promise<boolean>,
+): Promise<Replacement | null> {
+  await queue.catch(() => undefined);
+  const current = () => {
+    const store = calibrations();
+    const record = store.records.find((r) => r.id === old);
+    if (
+      storeUnsaved() ||
+      !record ||
+      !recordsInUse().some((r) => r.id === old)
+    )
+      return false;
+    const next = replaceRecord(store, old, meta, filaments).store;
+    return tables.every((t) => {
+      const s = allSets().find((x) => x.id === t.set);
+      return !!s && inputsUnder(s, next) === t.inputs;
+    });
+  };
+  if (!current() || !(await readings())) return null;
+  return holdingRefine(async () => {
+    const before = [];
+    for (const t of tables) {
+      const set = allSets().find((x) => x.id === t.set)!;
+      const slot = calKey(set);
+      before.push({ slot, text: await Cal.storedText(slot) });
+      // kept before the record counts: a tab that sees the record finds its table
+      if (
+        !(await keepTable(
+          setKeys(set),
+          JSON.stringify(Cal.toFile(t.calibration)),
+        ))
+      )
+        return null;
+    }
+    if (!current()) return null;
+    let id = '';
+    let entries: Retired[] = [];
+    changeCalibrations((s) => {
+      const done = replaceRecord(s, old, meta, filaments);
+      ({ id, entries } = done);
+      return done.store;
+    });
+    for (const t of tables) {
+      const set = allSets().find((x) => x.id === t.set)!;
+      await Cal.storeSlotText(
+        calKey(set),
+        JSON.stringify(Cal.toFile(t.calibration)),
+      );
+      seedTables.delete(set.id);
+      dirtySlots.delete(set.id);
+    }
+    // the app says itself that colours changed
+    toldUpTo = newestFit(activeSet());
+    cancelRebake();
+    await applyActive();
+    return { id, old, entries, before };
+  });
+}
+
+/** Bring the old calibration and its colours back. `tried` marks it, so that it is not recalculated again. */
+export async function undoReplacement(
+  done: readonly Replacement[],
+  tried: Record<string, string>,
+): Promise<void> {
+  await queue.catch(() => undefined);
+  cancelRebake();
+  await holdingRefine(async () => {
+    for (const r of [...done].reverse()) {
+      changeCalibrations((s) => {
+        const next = takeBack(s, r.id, r.entries);
+        return { ...next, tried: { ...next.tried, ...tried } };
+      });
+      await putTables(r.before);
+    }
+    seedTables.clear();
+    dirtySlots.clear();
+    toldUpTo = newestFit(activeSet());
+    await applyActive();
+  });
+}
+
+/** The table a set shows, as the base of a new bake of it (its filaments, roles and most filaments per mix). */
+export async function tableBase(set: FilamentSet): Promise<Cal.Calibration['table']> {
+  return (
+    (allSets().some((s) => s.id === set.id)
+      ? (await Cal.loadStored(calKey(set)))?.table
+      : undefined) ?? quickTable(set, activePrinter().maxMixComponents)
+  );
+}

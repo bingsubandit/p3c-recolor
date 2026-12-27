@@ -11,6 +11,10 @@ import {
   subscribeBakeProgress,
 } from '../lib/topRecipe';
 import { Message } from '../ui/Message';
+import {
+  getProgress,
+  subscribeProgress,
+} from '../lib/calibration/recalculate';
 
 /** The same indicator while a setup file that is being loaded is checked, and nothing to stop. */
 function LoadBanner() {
@@ -50,10 +54,27 @@ function SlopeBanner() {
   );
 }
 
+/** The same indicator while a saved calibration is brought up to date. */
+function RecalculationBanner() {
+  const frac = useSyncExternalStore(subscribeProgress, getProgress);
+  if (frac === null) return <LoadBanner />;
+  return (
+    <Message kind="working" testId="recalculation-progress">
+      Updating colours {Math.round(frac * 100)}%
+      <progress
+        className="vh"
+        value={frac}
+        max={1}
+        aria-label="Updating colours"
+      />
+    </Message>
+  );
+}
+
 /** Progress of the background re-bake after a filament change, with a stop button. */
 export function RebakeBanner() {
   const p = useSyncExternalStore(Sets.subscribeRebake, Sets.getRebake);
-  if (!p) return <LoadBanner />;
+  if (!p) return <RecalculationBanner />;
   const pct = Math.round(p.frac * 100);
   return (
     <Message

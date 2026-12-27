@@ -278,6 +278,69 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   expect(errors).toEqual([]);
 });
 
+// A calibration saved by an older fit method is brought up to date from what was kept (`?recalc`: the recalculation
+// is off otherwise), announced once, and Undo brings the old one back.
+test('calibration: an older fit is recalculated in the background and Undo brings it back', async ({ page }) => {
+  test.setTimeout(600_000);
+  page.setDefaultTimeout(30_000);
+  await page.goto('/?calphotons=100');
+  const dlg = await openCalibrate(page);
+  await toUpload(dlg);
+  await dlg
+    .getByLabel('Choose photo')
+    .setInputFiles(join(FIX, 'synth_card.png'));
+  await expect(dlg.getByTestId('card-found')).toBeVisible();
+  await fitAndOpenNumbers(dlg);
+  await dlg.getByRole('button', { name: 'Done' }).click();
+  const records = () =>
+    page.evaluate(() => {
+      const store = JSON.parse(
+        localStorage.getItem('p3c-recolor.calibrations.v1') ?? '{}',
+      ) as {
+        records: { id: string; fit?: number; replaces?: string }[];
+        retired: { record: string }[];
+      };
+      return store.records.map((r) => ({
+        replaces: !!r.replaces,
+        fit: r.fit ?? 1,
+        out: store.retired.some((x) => x.record === r.id),
+      }));
+    });
+  // as an older build stored it: a fit without a stamp
+  const age = () =>
+    page.evaluate(() => {
+      const key = 'p3c-recolor.calibrations.v1';
+      const store = JSON.parse(localStorage.getItem(key)!);
+      for (const r of store.records) delete r.fit;
+      localStorage.setItem(key, JSON.stringify(store));
+    });
+  await age();
+  await page.reload();
+  await expect(setupState(page)).toBeVisible();
+  // off: nothing happens without the flag
+  expect(await records()).toEqual([{ replaces: false, fit: 1, out: false }]);
+
+  await page.goto('/?recalc&calphotons=100');
+  const said = page.getByText('Colours updated', { exact: true });
+  await expect(said).toBeVisible({ timeout: 540_000 });
+  expect(await records()).toEqual([
+    { replaces: true, fit: 2, out: false },
+    { replaces: false, fit: 1, out: true },
+  ]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .poll(records)
+    .toEqual([
+      { replaces: true, fit: 2, out: true },
+      { replaces: false, fit: 1, out: false },
+    ]);
+  // taken back: not done again
+  await page.reload();
+  await expect(setupState(page)).toBeVisible();
+  await expect(page.getByTestId('recalculation-progress')).toHaveCount(0);
+  await expect(said).toHaveCount(0);
+});
+
 // Two photos of the same card under different light: each is marked on its own, the cells are combined, the
 // table shows the spread between the photos.
 test('calibration: a second photo of the card (by hand) is combined with the first (automatic) and the spread is shown', async ({ page }) => {

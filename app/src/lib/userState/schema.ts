@@ -86,6 +86,8 @@ export interface CalibrationRecord {
   printerModel: string;
   process?: Record<string, unknown>;
   family: 'v1' | 'v2';
+  /** the record this one was recalculated from (calibration/recalculate.ts): same pictures, newer methods */
+  replaces?: string;
   /** versions of the fit method and the light model (calibration/stages.ts); absent = 1 */
   fit?: number;
   model?: number;

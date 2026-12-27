@@ -447,18 +447,20 @@ export function attachReadings(
   blocks: ReadingsBlock[],
 ): ReadingsBlock[] {
   return blocks.filter((b) => {
-    const r = records.find(
-      (c) =>
-        !c.readings &&
-        c.family === b.fit.family &&
-        c.fittedAt === b.fittedAt &&
-        c.printerModel === b.printer &&
-        b.fitted.some((f) =>
-          c.filaments.some(
-            (o) => o.key === f.key && same(o.mut, f.mut) && same(o.alb, f.alb),
-          ),
+    // a recalculation keeps the date: the record with all of the block's optics before one that shares some
+    const fits = (c: CalibrationRecord, part: 'every' | 'some') =>
+      !c.readings &&
+      c.family === b.fit.family &&
+      c.fittedAt === b.fittedAt &&
+      c.printerModel === b.printer &&
+      b.fitted[part]((f) =>
+        c.filaments.some(
+          (o) => o.key === f.key && same(o.mut, f.mut) && same(o.alb, f.alb),
         ),
-    );
+      );
+    const r =
+      records.find((c) => b.fitted.length && fits(c, 'every')) ??
+      records.find((c) => fits(c, 'some'));
     if (r) r.readings = b;
     return !r;
   });

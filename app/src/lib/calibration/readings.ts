@@ -112,6 +112,8 @@ export interface ReadingsBlock extends ReadingsDraft {
     mixedSublayer?: boolean;
     infill?: string;
   };
+  /** of a recalculated block: the block id the pictures of its photos are stored under */
+  picturesOf?: string;
   /** in slot order */
   filaments: ReadingsFilament[];
   /** optics this fit recorded */

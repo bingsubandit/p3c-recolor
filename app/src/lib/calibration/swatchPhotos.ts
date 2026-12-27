@@ -4,17 +4,13 @@
 // to its corrections by their value: it lasts while one of the stored corrections, or of those of the Clear backup,
 // still has a colour it recorded. A colour typed in, imported or recorded before has no record.
 import { hash53 } from './card';
-import { cardReadings, measureCard, type Corners } from './cardMeasure';
-import { cardSide } from './cardSide';
 import { combineMeasurements, type DroppedReading } from './combine';
+import { rereadShot } from './reread';
 import type { MeasuredNub } from './measure';
 import {
-  readPicture,
   shotFacts,
-  withOwnBlackStrips,
   savePictures,
   pictureKey,
-  type ShotFacts,
   type ShotInput,
   type StoredPicture,
 } from './photos';
@@ -171,8 +167,7 @@ const storedPicture = async (key: string): Promise<StoredPicture | undefined> =>
 
 /**
  * Read the stored pictures of a record again with today's reading, as the dialog did: the mixes' measured colours
- * (`swatchMeasurements`). Undefined when a picture is gone. For full-size pictures; a small copy from a setup file
- * is read by the rules of smallPicture.ts, which this does not follow.
+ * (`swatchMeasurements`). Undefined when a picture is gone or cannot be used.
  */
 export async function rereadSwatch(r: SwatchReading) {
   const swatch = rebuildSwatchPlan(r.plan);
@@ -183,8 +178,9 @@ export async function rereadSwatch(r: SwatchReading) {
       const p = await storedPicture(
         pictureKey(r.takenAt, swatchBlock(r.id, k), shot.photo),
       );
-      if (!p) return undefined;
-      photos.push(await readShot(p, shot, plan, r.scale));
+      const read = p && (await rereadShot(p, shot, plan, r.scale));
+      if (!read) return undefined;
+      photos.push(read);
     }
     const asked = plan.nubs
       .filter((n) => n.kind === 'recipe')
@@ -199,31 +195,10 @@ export async function rereadSwatch(r: SwatchReading) {
   return swatchMeasurements(swatch, measured);
 }
 
-async function readShot(
-  picture: StoredPicture,
-  shot: ShotFacts,
-  plan: SwatchPlan['cards'][number]['plan'],
-  scale: SwatchReading['scale'],
-): Promise<MeasuredNub[]> {
-  const image = await readPicture(picture);
-  const input = {
-    image,
-    corners: shot.corners as Corners,
-    cornerCov: shot.cornerCov,
-    paper: shot.paper,
-    missing: shot.missing,
-  };
-  const verdicts: Record<string, string> = {};
-  try {
-    const m = measureCard(input, plan, scale, verdicts);
-    // a cell the original reading refused stays refused
-    const had = new Set(shot.measured?.nubs.map((n) => n.index));
-    const read = cardReadings(
-      withOwnBlackStrips(m, { ...input, verdicts }, plan),
-      plan,
-    ).filter((n) => had.has(n.index));
-    return !shot.front && cardSide(read, plan).side === 'back' ? [] : read;
-  } catch {
-    return [];
-  }
-}
+/** Put a record in the place of the one with its id. */
+export const putSwatchReading = (record: SwatchReading): Promise<boolean> =>
+  change((have) =>
+    have.map((x) =>
+      (x as { id?: unknown }).id === record.id ? record : x,
+    ),
+  );
