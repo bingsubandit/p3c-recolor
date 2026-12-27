@@ -20,6 +20,10 @@ async function openHeld(page: Page) {
 const count = (page: Page) =>
   page.getByRole('dialog', { name: 'Filament for slot 1' }).getByRole('status');
 
+// more brands in the filter: the full list is in
+const brands = (page: Page) =>
+  page.getByLabel('Brand').locator('option').count();
+
 for (const [device, size] of [
   ['desktop', { width: 1280, height: 720 }],
   ['phone', { width: 390, height: 844 }],
@@ -52,9 +56,9 @@ for (const [device, size] of [
       const release = await openHeld(page);
       const search = page.getByLabel('Search filaments');
       await search.fill('Jade White');
-      const before = await count(page).textContent();
+      const short = await brands(page);
       release();
-      await expect(count(page)).not.toHaveText(before!);
+      await expect.poll(() => brands(page)).toBeGreaterThan(short);
       await expect(
         page.getByRole('button', { name: /Jade White/ }).first(),
       ).toBeVisible();
@@ -66,15 +70,13 @@ for (const [device, size] of [
       const release = await openHeld(page);
       const search = page.getByLabel('Search filaments');
       await expect(search).toBeFocused();
-      const short = await page.getByLabel('Brand').locator('option').count();
+      const short = await brands(page);
       const typed = search.pressSequentially('Bambu Lab Jade White', {
         delay: 20,
       });
       setTimeout(release, 100);
       await typed;
-      await expect
-        .poll(() => page.getByLabel('Brand').locator('option').count())
-        .toBeGreaterThan(short);
+      await expect.poll(() => brands(page)).toBeGreaterThan(short);
       await expect(search).toHaveValue('Bambu Lab Jade White');
       await expect(search).toBeFocused();
     });
