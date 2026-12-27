@@ -35,7 +35,8 @@ import {
 import { READER_PINS, verifyReaderPins } from './job1ReaderPins';
 import { sha256Hex } from './registrationCache';
 import { measureCard as measureCardV1 } from './cardMeasureV1';
-import { TARGETS_V3_SHA256 } from './job1CaptureSets';
+import { TARGETS_V3_SHA256, TARGETS_V4_SHA256 } from './job1CaptureSets';
+import { measureCard as measureCardV2 } from './cardMeasureV2';
 
 const ROOT = resolve(__dirname, '../../../..');
 const K: [number, number, number] = [0.03, 0.03, 0.03];
@@ -611,7 +612,7 @@ describe('the card other face (Amendment 4)', () => {
   }, 600_000);
 });
 
-describe('the committed second freeze and the final plate (Amendment 5)', () => {
+describe('the committed freezes and the final plate (Amendments 5 and 7)', () => {
   const folder =
     (p: string) =>
     (f: string) =>
@@ -619,10 +620,15 @@ describe('the committed second freeze and the final plate (Amendment 5)', () => 
   const EVAL = 'data/benchmark/production/eval-2b';
   const PLATE = 'project/test-prints/eval-2b-job1/final';
 
-  it('freeze-2 is made from targets-v3 with the printed slots, and both freezes score synthetic photos', () => {
-    const freeze = verifyFreeze(folder(`${EVAL}/freeze-2`));
+  it('freeze-3 and freeze-2 are made from targets-v4 and -v3 with the printed slots, and all three score synthetic photos', () => {
+    const freeze = verifyFreeze(folder(`${EVAL}/freeze-3`));
+    const second = verifyFreeze(folder(`${EVAL}/freeze-2`));
     const first = verifyFreeze(folder(`${EVAL}/freeze`));
-    expect(freeze.manifest.targetsSha256).toBe(TARGETS_V3_SHA256);
+    expect(freeze.manifest.targetsSha256).toBe(TARGETS_V4_SHA256);
+    expect(second.manifest.targetsSha256).toBe(TARGETS_V3_SHA256);
+    expect(folder(`${EVAL}/freeze-3`)('recipes-v2.json')).toBe(
+      folder(`${EVAL}/freeze`)('recipes-v2.json'),
+    );
     expect(folder(`${EVAL}/freeze-2`)('recipes-v2.json')).toBe(
       folder(`${EVAL}/freeze`)('recipes-v2.json'),
     );
@@ -661,6 +667,7 @@ describe('the committed second freeze and the final plate (Amendment 5)', () => 
     });
     for (const [f, reader] of [
       [freeze, undefined],
+      [second, { measure: measureCardV2, measureVersion: 'card-rel-v2' }],
       [first, { measure: measureCardV1, measureVersion: 'card-rel-v1' }],
     ] as const) {
       const s = scoreJob1({
