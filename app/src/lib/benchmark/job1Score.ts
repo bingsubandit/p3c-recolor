@@ -15,6 +15,10 @@
 // Primary recipes: the 24 seeded unseen ones (indices 0-23). The 28 (24 + the 4 repeats) are the sensitivity and B's set.
 // The 4 optimizer-slot recipes (indices 28-31) are scored separately, descriptively (target-to-print error; section 5.2).
 //
+// Amendment 5 (before any job-1 photo): the photos are read by card-rel-v2, whose files are pinned (job1ReaderPins.ts);
+// the freeze is the one made from targets-v3. Also written, deciding nothing: the white-only check on the same photos
+// (job1WhiteCheck.ts), and the first freeze scored with the photos read by card-rel-v1 (the sensitivity).
+//
 // What it refuses (it writes nothing then): a freeze whose manifest or any file hash does not verify; a rehearsal
 // manifest (unless `allowRehearsal`); a plate record that does not belong to the freeze's recipes-v2 or whose stop rule
 // failed; a photo it cannot attribute to card A or B; any cell of the 32 that no accepted photo reads ("a failed capture
@@ -39,7 +43,9 @@ import { recipeIndexOf } from './evalPlate';
 import {
   decodeDngPhoto,
   intakePhoto,
+  type Decoded,
   type Decoder,
+  type IntakeOptions,
   type IntakePiece,
   type PhotoReading,
 } from './intake';
@@ -56,6 +62,14 @@ import {
 import { strataContextFor } from './arms';
 import { buildTargetsV2, type BuiltTargetsV2 } from './targetsV2';
 import { canonicalJson } from './targets';
+import {
+  measureCard as measureCardV1,
+  MEASURE_VERSION_V1,
+} from './cardMeasureV1';
+import type { Corners } from '../calibration/cardMeasure';
+import { whiteLineCheck, type WhiteCheck } from './job1WhiteCheck';
+import { verifyReaderPins } from './job1ReaderPins';
+import { TARGETS_V3_SHA256 } from './job1CaptureSets';
 
 export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
 /** The scorer's own source files: a run requires them committed and unmodified (the void rule). */
@@ -64,6 +78,9 @@ export const SCORER_FILES = [
   'app/src/lib/benchmark/job1Side.ts',
   'app/src/lib/calibration/cardSide.ts',
   'app/sims/job1_score.sim.ts',
+  'app/src/lib/benchmark/job1WhiteCheck.ts',
+  'app/src/lib/benchmark/job1ReaderPins.ts',
+  'app/src/lib/benchmark/cardMeasureV1.ts',
 ];
 const N_FIXED = 28;
 const N_SEEDED = 24;
@@ -73,6 +90,7 @@ const N_SEEDED = 24;
 interface FreezeManifest {
   schema: string;
   rehearsal?: boolean;
+  targetsSha256?: string;
   recipesV2: { file: string; sha256: string };
   captureSets: { id: string }[];
   calibrations: {
@@ -186,6 +204,8 @@ export interface ScoreInput {
   }[];
   decode?: Decoder;
   allowRehearsal?: boolean;
+  /** another reader than the app's (the sensitivity: card-rel-v1) */
+  reader?: Pick<IntakeOptions, 'measure' | 'measureVersion'>;
 }
 
 /** The card of a photo from its file name: `A_...` or `B_...` (case-insensitive prefix). */
@@ -293,6 +313,8 @@ export interface JobScore {
   >;
   /** the recipe index of every cell, per card, 1-based cell number */
   cellRecipe: Record<string, number[]>;
+  /** the white-only check of each photo the detector found a card in (descriptive) */
+  whiteCheck: (WhiteCheck & { card: string; photo: string })[];
 }
 
 /** Reads the photos, builds targets-v2 per card and scores every frozen prediction. Pure apart from the decode. */
@@ -354,7 +376,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
         pieces[p.card],
         { name: p.name, storedSha256: sha256Hex(p.bytes) },
         p.bytes,
-        { plan: plans[p.card], cache, decode },
+        { plan: plans[p.card], cache, decode, ...input.reader },
       ),
     );
   }
@@ -563,6 +585,32 @@ export function scoreJob1(input: ScoreInput): JobScore {
     R: freeze.manifest.R,
     cards,
     cellRecipe,
+    whiteCheck: input.reader
+      ? []
+      : input.photos.flatMap((p) => {
+          const r = readings[p.card].find(
+            (x) => x.storedSha256 === sha256Hex(p.bytes),
+          )!;
+          const { corners, cov } = r.registration;
+          if (!corners) return [];
+          try {
+            const shot = {
+              image: decode(p.bytes).image,
+              corners: corners as Corners,
+              cornerCov: cov ?? undefined,
+            };
+            return [
+              {
+                card: p.card,
+                photo: p.name,
+                ...whiteLineCheck(shot, plans[p.card]),
+              },
+            ];
+          } catch {
+            // a photo the measurement refuses has no check
+            return [];
+          }
+        }),
   };
 }
 
@@ -594,6 +642,8 @@ export interface RunScoreOptions {
   /** the repository root: the scorer, the freeze and the plate files must be committed and unmodified there. REQUIRED for a real run. */
   repoRoot: string | null;
   allowRehearsal?: boolean;
+  /** the first freeze (card-rel-v1 inputs), scored with card-rel-v1 readings as the registered sensitivity */
+  sensitivityFreezeDir?: string;
 }
 
 export interface RunScoreResult {
@@ -634,6 +684,7 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     allowRehearsal: o.allowRehearsal,
   });
   if (o.repoRoot) {
+    verifyReaderPins(o.repoRoot);
     const rel = (p: string) => {
       const r = resolve(p).replace(`${resolve(o.repoRoot!)}/`, '');
       if (r.startsWith('/') || r.startsWith('..'))
@@ -644,7 +695,15 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
       ...SCORER_FILES,
       rel(o.freezeDir),
       rel(o.plateDir),
+      ...(o.sensitivityFreezeDir ? [rel(o.sensitivityFreezeDir)] : []),
     ]);
+    if (
+      !freeze.manifest.rehearsal &&
+      freeze.manifest.targetsSha256 !== TARGETS_V3_SHA256
+    )
+      throw new Error(
+        'the freeze was not made from targets-v3 (Amendment 5): not the primary freeze',
+      );
   } else if (!o.allowRehearsal)
     throw new Error('a real scoring needs repoRoot (committed-file check)');
   const plate = JSON.parse(read(o.plateDir)('plate.json')) as PlateRecord;
@@ -674,14 +733,43 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     name,
     bytes: new Uint8Array(readFileSync(join(o.photoDir, name))),
   }));
+  // each photo is decoded once, for the reading, the check and the sensitivity
+  const decoded = new Map<Uint8Array, Decoded>();
+  const base = o.decode ?? decodeDngPhoto;
+  const decode: Decoder = (bytes) => {
+    let d = decoded.get(bytes);
+    if (!d) decoded.set(bytes, (d = base(bytes)));
+    return d;
+  };
   const score = scoreJob1({
     freeze,
     plate,
     planTexts,
     photos,
-    decode: o.decode,
+    decode,
     allowRehearsal: o.allowRehearsal,
   });
+  // the sensitivity never blocks the registered scoring: a refusal of it is recorded instead
+  let oldReader: JobScore | { error: string } | null = null;
+  if (o.sensitivityFreezeDir)
+    try {
+      oldReader = scoreJob1({
+        freeze: verifyFreeze(read(o.sensitivityFreezeDir), {
+          allowRehearsal: o.allowRehearsal,
+        }),
+        plate,
+        planTexts,
+        photos,
+        decode,
+        allowRehearsal: o.allowRehearsal,
+        reader: {
+          measure: measureCardV1,
+          measureVersion: MEASURE_VERSION_V1,
+        },
+      });
+    } catch (e) {
+      oldReader = { error: String((e as Error).message) };
+    }
   mkdirSync(outDir, { recursive: true });
   const ins = analyseInputs(score);
   const text = canonicalJson({
@@ -698,6 +786,19 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
   writeFileSync(a2, `${JSON.stringify(ins.dark28Sensitivity)}\n`, {
     flag: 'wx',
   });
+  if (oldReader) {
+    writeFileSync(
+      join(outDir, 'job1_score_oldreader.json'),
+      canonicalJson(oldReader),
+      { flag: 'wx' },
+    );
+    if (!('error' in oldReader))
+      writeFileSync(
+        join(outDir, 'analyse_input_oldreader.json'),
+        `${JSON.stringify(analyseInputs(oldReader).primary)}\n`,
+        { flag: 'wx' },
+      );
+  }
   return {
     resultFile,
     resultSha256: sha256Hex(text),

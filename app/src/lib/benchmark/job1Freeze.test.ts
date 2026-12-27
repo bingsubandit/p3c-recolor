@@ -152,6 +152,7 @@ function writeCalibrations(
           seed,
           smoke: null,
           captureSetsSha256: sha256Hex(cloth1Text),
+          targetsSha256: sha256Hex(targetsText),
           recipeListSha256: sha256Hex(recipesText),
           configV1: predictionConfigRecord(),
           commit: 'abc1234',
@@ -398,6 +399,47 @@ describe('S10 freeze, end to end on synthetic inputs', () => {
       /refusing to overwrite 1 /,
     );
     expect(readdirSync(out2)).toEqual(['recipes-v2.json']);
+  });
+
+  it('a second freeze keeps the printed slot recipes byte for byte (Amendment 5)', async () => {
+    const v2 = JSON.parse(
+      readFileSync(join(outDir, 'recipes-v2.json'), 'utf8'),
+    );
+    // a printed plate whose first two slots are not what these calibrations would fill
+    const printed = canonicalJson({
+      ...v2,
+      slots: [v2.slots[1], v2.slots[0], v2.slots[2], v2.slots[3]],
+    });
+    const out = mkdtempSync(join(tmpdir(), 'freeze-printed-'));
+    await runFreeze({
+      ...opts(calDir, out, cloth1Text),
+      printedRecipesText: printed,
+    });
+    expect(readFileSync(join(out, 'recipes-v2.json'), 'utf8')).toBe(printed);
+    const m = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    expect(m.recipesV2.sha256).toBe(sha256Hex(printed));
+    expect(m.printedRecipes).toBe(true);
+    expect(m.targetsSha256).toBe(sha256Hex(targetsText));
+    expect(Object.keys(m.modalPickPerArmOfTheseCalibrations)).toHaveLength(3);
+    const p = JSON.parse(
+      readFileSync(join(out, m.calibrations[0].file), 'utf8'),
+    );
+    expect(p.keys[28]).toBe(v2.slots[1].key);
+  });
+
+  it('a second freeze refuses calibrations made from another targets file', async () => {
+    await expect(
+      runFreeze({
+        ...opts(calDir, mkdtempSync(join(tmpdir(), 'f-')), cloth1Text),
+        targetsText: readFileSync(
+          resolve(
+            ROOT,
+            'data/benchmark/production/targets/dec13/targets-v3.json',
+          ),
+          'utf8',
+        ),
+      }),
+    ).rejects.toThrow(/another targets file/);
   });
 
   it('refuses incomplete, tampered or too-failed calibrations', async () => {

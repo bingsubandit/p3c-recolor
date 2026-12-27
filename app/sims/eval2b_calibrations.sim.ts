@@ -1,6 +1,7 @@
 // Job-1 calibrations (stage 2, 2B; project/research/s9-amend-lmmap-arm-2026-12-17.md, section 6 item 1): one Actions job
 // per (ARM x SET), five fit seeds each, 45 calibrations in all (30 without cloth1). Not run before cloth1 exists and S8 is frozen.
-// Env: ARM = coord | lmeb | lmmap; SET = pairA | pairB | cloth1; CAPTURES = path to `cloth1.json`
+// Env: ARM = coord | lmeb | lmmap; SET = pairA | pairB | cloth1; TARGETS = v3 (default, Amendment 5) or v2 (the first
+// freeze's inputs, for a control refit); CAPTURES = path to `cloth1.json`
 // (sims/cloth1_intake.sim.ts). benchmark/job1CaptureSets gives the registered sets: the two existing photo pairs from
 // the committed targets-v2 and cloth1, with the photo sha256 values, which go into every
 // output below. No hand step. bake photons = CALIBRATED_PHOTONS (the app's fixed count); SIM_OUT = output directory; SMOKE_FIT_PHOTONS = code-path test only (marks the run `smoke`).
@@ -96,7 +97,10 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
 
   const capText = readFileSync(resolve(CAPTURES), 'utf8');
   const targetsText = readFileSync(
-    resolve(ROOT, 'data/benchmark/production/targets/dec13/targets-v2.json'),
+    resolve(
+      ROOT,
+      `data/benchmark/production/targets/dec13/targets-${process.env.TARGETS ?? 'v3'}.json`,
+    ),
     'utf8',
   );
   const cs = job1CaptureSets(capText, targetsText).find((s) => s.id === SET_ID);
@@ -163,7 +167,7 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
     priorSigma: def.priorSigma ?? null,
     set: cs.id,
     captureSetsSha256: sha256Hex(capText),
-    targetsV2Sha256: sha256Hex(targetsText),
+    targetsSha256: sha256Hex(targetsText),
     capturePhotos: cs.photos,
     recipeListSha256: sha256Hex(listText),
     photons: PHOTONS,

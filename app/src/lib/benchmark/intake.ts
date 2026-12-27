@@ -33,7 +33,7 @@ export const DETECTOR_VERSION = 'back-lit-dll-2026-12-15-gn-converged';
 /** Version id of the frozen test-only copy of the detector at c8d0bf1^ (tests/fixtures/frozenDetector). */
 export const DETECTOR_VERSION_PRE_C8D0BF1 =
   'back-lit-dll-2026-12-15-pre-c8d0bf1';
-export const MEASURE_VERSION = 'card-rel-v1';
+export const MEASURE_VERSION = 'card-rel-v2';
 
 export interface Decoded {
   image: ImageLike;
@@ -79,6 +79,8 @@ export interface PhotoReading {
   registrationKey: string;
   detectorVersion: string;
   registration: Registration;
+  /** only set when a custom measurement made the reading (else MEASURE_VERSION) */
+  measureVersion?: string;
   decodeWarnings: string[];
   method: string | null;
   guards: unknown;
@@ -101,6 +103,9 @@ export interface IntakeOptions {
   /** a detector other than the production one (a frozen copy, for continuity tests), with its own version id */
   detect?: (image: ImageLike, layout: CardLayout) => PhotoDetection;
   detectorVersion?: string;
+  /** a measurement other than the production one (job 1's pinned old reader, for its sensitivity), with its version */
+  measure?: typeof measureCard;
+  measureVersion?: string;
 }
 
 export type IntakePiece = Pick<Piece, 'pieceId' | 'design' | 'regions'>;
@@ -141,6 +146,8 @@ export function intakePhoto(
   const detectorVersion = opts.detectorVersion ?? DETECTOR_VERSION;
   if (opts.detect && !opts.detectorVersion)
     throw new Error('a custom detector needs its own detectorVersion');
+  if (opts.measure && !opts.measureVersion)
+    throw new Error('a custom measurement needs its own measureVersion');
   const { image, warnings } = (opts.decode ?? decodeDngPhoto)(bytes);
   const key = registrationKey(stored, piece.design.sha256, detectorVersion);
   const hit = opts.cache?.get(key);
@@ -175,6 +182,7 @@ export function intakePhoto(
     registrationKey: key,
     registration,
     decodeWarnings: warnings,
+    ...(opts.measure ? { measureVersion: opts.measureVersion } : {}),
     unreadable: [],
     cells: [],
     fitInput: { bases: opts.bases ?? {}, lin: [] },
@@ -189,7 +197,7 @@ export function intakePhoto(
       method: null,
       guards: null,
     };
-  const meas = measureCard(
+  const meas = (opts.measure ?? measureCard)(
     {
       image,
       corners: registration.corners as Corners,

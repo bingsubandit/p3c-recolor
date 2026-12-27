@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { planCard } from '../calibration/card';
-import { intakePhoto, type PhotoReading } from './intake';
+import { intakePhoto, type IntakeOptions, type PhotoReading } from './intake';
 import { memoryCache, sha256Hex } from './registrationCache';
 import { loadRegistry, type Piece } from './registry';
 import { buildTargets, type BuiltTargets } from './targets';
@@ -28,6 +28,11 @@ export const FROZEN_FILES_V2 = {
   targets: `${FROZEN_DIR}/dec13/targets-v2.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v2.json`,
 } as const;
+/** targets-v3: the reader card-rel-v2 (job 1 Amendment 5), the combine rule of v2; the job-1 calibration inputs. */
+export const FROZEN_FILES_V3 = {
+  targets: `${FROZEN_DIR}/dec13/targets-v3.json`,
+  mask: `${FROZEN_DIR}/dec13/mask-v3.json`,
+} as const;
 export const HASHES_FILE = `${FROZEN_DIR}/HASHES.md`;
 
 export function loadPiece(root: string): Piece {
@@ -41,7 +46,10 @@ export function loadPiece(root: string): Piece {
 }
 
 /** Decode and measure the four accepted photos with the current detector, then build targets and mask. */
-export function regenerate(root: string): {
+export function regenerate(
+  root: string,
+  reader: Pick<IntakeOptions, 'measure' | 'measureVersion'> = {},
+): {
   piece: Piece;
   readings: PhotoReading[];
   built: BuiltTargets;
@@ -55,7 +63,7 @@ export function regenerate(root: string): {
       piece,
       piece.photos.find((p) => p.name === name)!,
       new Uint8Array(readFileSync(resolve(root, 'data/photos', name))),
-      { plan, cache },
+      { plan, cache, ...reader },
     ),
   );
   return {
@@ -86,7 +94,7 @@ export interface Frozen {
 /** The committed files, hashed from their bytes; throws when a hash differs from HASHES.md. */
 export function loadFrozen(
   root: string,
-  files: typeof FROZEN_FILES | typeof FROZEN_FILES_V2 = FROZEN_FILES,
+  files: { targets: string; mask: string } = FROZEN_FILES,
 ): Frozen {
   const hashes = parseHashes(readFileSync(resolve(root, HASHES_FILE), 'utf8'));
   const one = (path: string) => {

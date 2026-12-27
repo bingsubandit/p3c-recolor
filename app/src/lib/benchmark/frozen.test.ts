@@ -7,10 +7,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { realLfsFile } from '../../../tests/helpers/lfsFile';
-import { DETECTOR_VERSION } from './intake';
+import { DETECTOR_VERSION, MEASURE_VERSION } from './intake';
+import { measureCard, MEASURE_VERSION_V1 } from './cardMeasureV1';
 import {
   FROZEN_FILES,
   FROZEN_FILES_V2,
+  FROZEN_FILES_V3,
   FROZEN_PHOTOS,
   HASHES_FILE,
   loadFrozen,
@@ -36,6 +38,8 @@ describe('frozen files are pinned by HASHES.md', () => {
         FROZEN_FILES.targets,
         FROZEN_FILES_V2.mask,
         FROZEN_FILES_V2.targets,
+        FROZEN_FILES_V3.mask,
+        FROZEN_FILES_V3.targets,
       ].sort(),
     );
     expect(hashes.get(FROZEN_FILES.targets)).toBe(
@@ -54,6 +58,10 @@ describe('frozen files are pinned by HASHES.md', () => {
       '5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86',
     );
     loadFrozen(ROOT, FROZEN_FILES_V2); // throws on any difference
+    const v3 = JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V3).targetsJson) as {
+      header: { measureVersion: string };
+    };
+    expect(v3.header.measureVersion).toBe(MEASURE_VERSION);
     expect(sha256Hex(f.targetsJson)).toBe(hashes.get(FROZEN_FILES.targets));
     expect(sha256Hex(f.maskJson)).toBe(hashes.get(FROZEN_FILES.mask));
   });
@@ -128,7 +136,18 @@ describe.skipIf(!present)('regeneration from the four accepted DNGs', () => {
   it('equals the committed targets and mask within 1e-9 (twice: deterministic)', () => {
     const frozen = loadFrozen(ROOT);
     for (let run = 0; run < 2; run++) {
-      const { built, builtV2 } = regenerate(ROOT);
+      // versions 1 and 2 were read by card-rel-v1: its pinned copy
+      const { built, builtV2 } = regenerate(ROOT, {
+        measure: measureCard,
+        measureVersion: MEASURE_VERSION_V1,
+      });
+      const v3 = regenerate(ROOT).builtV2;
+      expect(
+        maxNumberDiff(
+          JSON.parse(v3.targetsJson),
+          JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V3).targetsJson),
+        ),
+      ).toBeLessThanOrEqual(1e-9);
       const frozenV2 = loadFrozen(ROOT, FROZEN_FILES_V2);
       expect(
         maxNumberDiff(

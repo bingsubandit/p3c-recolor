@@ -29,6 +29,7 @@ import {
   verifyFreeze,
   type PlateRecord,
 } from './job1Score';
+import { READER_PINS, verifyReaderPins } from './job1ReaderPins';
 import { sha256Hex } from './registrationCache';
 
 const ROOT = resolve(__dirname, '../../../..');
@@ -273,13 +274,33 @@ describe('runJob1Score: once, committed, verified', () => {
       /outside the repository|REHEARSAL|not committed/,
     );
     // the synthetic freeze is not a rehearsal manifest here: the scoring runs and writes into <freeze>/../score
-    const r = runJob1Score({ ...base, repoRoot: null, allowRehearsal: true });
+    const r = runJob1Score({
+      ...base,
+      repoRoot: null,
+      allowRehearsal: true,
+      sensitivityFreezeDir: freezeDir,
+    });
     const res = JSON.parse(readFileSync(r.resultFile, 'utf8'));
     expect(res.schema).toBe('job1-score-v1');
     expect(res.freezeManifestSha256).toBe(
       sha256Hex(readFileSync(join(freezeDir, 'manifest.json'), 'utf8')),
     );
     expect(sha256Hex(readFileSync(r.resultFile, 'utf8'))).toBe(r.resultSha256);
+    // Amendment 5: the white-only check of every photo, and the sensitivity with card-rel-v1 beside the result
+    expect(res.whiteCheck).toHaveLength(photos.length);
+    for (const c of res.whiteCheck) {
+      expect(c.n).toBe(8);
+      // an evenly lit synthetic card: both lines predict a left-out strip within 2 %
+      expect(c.newLine.rms).toBeLessThan(0.02);
+      expect(c.oldLine.rms).toBeLessThan(0.02);
+    }
+    const old = JSON.parse(
+      readFileSync(
+        join(r.resultFile, '..', 'job1_score_oldreader.json'),
+        'utf8',
+      ),
+    );
+    expect(old.estimate).toHaveLength(28);
     // a second run, even with other photos or another folder name for the photos, refuses
     expect(() =>
       runJob1Score({
@@ -291,6 +312,24 @@ describe('runJob1Score: once, committed, verified', () => {
     ).toThrow(/done once/);
     mkdirSync(join(freezeDir, '..', 'unused'), { recursive: true });
   }, 600_000);
+});
+
+describe('the registered reader is pinned (Amendment 5)', () => {
+  it('the files of the reading are the pinned ones', () => {
+    expect(() => verifyReaderPins(ROOT)).not.toThrow();
+    expect(Object.keys(READER_PINS)).toContain(
+      'app/src/lib/calibration/cardMeasure.ts',
+    );
+  });
+  it('a changed file fails loudly, by name', () => {
+    const guards = 'app/src/lib/calibration/guards.ts';
+    expect(() =>
+      verifyReaderPins(ROOT, READER_PINS, (f) => {
+        const t = readFileSync(resolve(ROOT, f), 'utf8');
+        return f === guards ? `${t} ` : t;
+      }),
+    ).toThrow(/registered job-1 reader changed.*guards\.ts/);
+  });
 });
 
 describe("the card sheet (the phone's own photo names)", () => {

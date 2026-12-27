@@ -1,9 +1,11 @@
 // Measuring a photo of the calibration card (card.ts). The user marks the card's four outer corners; a
 // homography from the card face (mm) to the photo places every sample window from the layout. Each cell is
 // normalised two-point ('kw', normalizeLin) with the black and the white strip beside it, read over the same
-// rows of the card (same height, so a vertical lighting gradient cancels). The strips' full-height readings
-// give the K and W nubs and the card-wide references, used when a cell's own strips are unusable (glare,
-// clipped, not brighter than black, uneven light) or the set has none (paper).
+// rows of the card (same height, so a vertical lighting gradient cancels). The white at a cell is the straight line
+// through the row's white strips. The card-wide references, which give the K and W nubs and serve a set without a
+// black or a white (paper), are the black strips' full-height readings and the white strips' row readings.
+// A white strip is judged and read only on the row windows that are used (rows with a readable patch): a shadow
+// elsewhere on the strip (the light falls off steeply near the foot) says nothing about a window that is not read.
 // Measurement guards (set N Amendment 5, guards.ts): a window whose position error (from the corners' covariance) can
 // carry it off its patch (G3), that straddles an edge (G4) or is clipped (G5) is not read; a cell whose own black or
 // white strip is flawed is NOT filled in from the card's other strips (Maia, Dec 13: decisions only from correct
@@ -306,6 +308,56 @@ export function lineAt(pts: { u: number; y: number }[], at: number): number {
   return suu > 0 ? my + (suy / suu) * (at - mu) : my;
 }
 
+/**
+ * The weight of each point's y in `lineAt(pts, at)`: the line's value is sum w_i y_i, with
+ * w_i = 1/n + (u_i - mean)(at - mean) / Suu (least squares). sum w_i^2 = 1/n + (at - mean)^2 / Suu.
+ */
+export function lineWeights(pts: { u: number }[], at: number): number[] {
+  const n = pts.length;
+  const mu = pts.reduce((a, p) => a + p.u, 0) / n;
+  const suu = pts.reduce((a, p) => a + (p.u - mu) ** 2, 0);
+  return pts.map((p) => 1 / n + (suu > 0 ? ((p.u - mu) * (at - mu)) / suu : 0));
+}
+
+/** One white strip's reading on a row: position, linear colour and the relative standard error of its median. */
+export interface WhitePoint {
+  u: number;
+  rgb: RGB;
+  relErr: number;
+}
+
+/**
+ * Relative variance, per channel, of the white read from the line at `at` on the row `pts`: the variance of the
+ * fitted value (not of a new observation: the white at the cell is the line's value), sigma^2 sum w_i^2.
+ * sigma^2 is the relative residual variance of the strips about their rows' lines, pooled over the card's rows
+ * (`rows`), sum r^2 / sum (n - 2): the same camera, light and strips. Without a residual degree of freedom (two
+ * strips or fewer in every row) only the sampling error of the strips' medians is known, and it is propagated
+ * through the weights: sum w_i^2 relErr_i^2.
+ */
+export function whiteLineRelVar(
+  rows: readonly (readonly WhitePoint[])[],
+  pts: readonly WhitePoint[],
+  at: number,
+): RGB {
+  const w = lineWeights([...pts], at);
+  let df = 0;
+  const rss: RGB = [0, 0, 0];
+  for (const row of rows) {
+    if (row.length < 3) continue;
+    df += row.length - 2;
+    for (let c = 0; c < 3; c++) {
+      const line = row.map((p) => ({ u: p.u, y: p.rgb[c] }));
+      for (const p of line) {
+        const fit = lineAt(line, p.u);
+        rss[c] += fit > 0 ? ((p.y - fit) / fit) ** 2 : 0;
+      }
+    }
+  }
+  return rss.map((r) =>
+    w.reduce((a, wi, i) => a + wi * wi * (df ? r / df : pts[i].relErr ** 2), 0),
+  ) as RGB;
+}
+
 // ---- measurement ----------------------------------------------------------------------------------
 
 export interface CardMeasurement extends RowMeasurement {
@@ -396,6 +448,27 @@ interface GuardWin {
   part: Win;
 }
 
+/**
+ * The guard (and verdict) key of each white strip's window on each row with cells: `<strip>:<row>` to the key. A
+ * strip beside a cell shares that cell's `w<cell>` window; one with no neighbouring cell in the row has `s<i>r<row>`.
+ */
+export function whiteWindowKeys(plan: CardPlan): Map<string, string> {
+  const keys = new Map<string, string>();
+  const cells = plan.nubs.filter((n) => n.kind === 'recipe');
+  for (const n of cells) {
+    const { k, w } = cellStrips(plan, n.col);
+    if (k.nub >= 0 && w.nub >= 0)
+      keys.set(`${plan.strips.indexOf(w)}:${n.row}`, `w${n.index}`);
+  }
+  const rows = new Set(cells.map((n) => n.row));
+  plan.strips.forEach((s, i) => {
+    if (s.kind !== 'white' || s.nub < 0) return;
+    for (const row of rows)
+      if (!keys.has(`${i}:${row}`)) keys.set(`${i}:${row}`, `s${i}r${row}`);
+  });
+  return keys;
+}
+
 export function measureCard(
   shot: CardShot,
   plan: CardPlan,
@@ -468,7 +541,7 @@ export function measureCard(
     v1: plan.height,
   });
   plan.strips.forEach((s, i) => {
-    if (s.nub >= 0)
+    if (s.nub >= 0 && s.kind === 'black')
       guardWins.push({
         key: `s${i}`,
         win: stripWin(s, vAll.v0, vAll.v1),
@@ -493,6 +566,20 @@ export function measureCard(
         part: stripPart(w),
       },
     );
+  }
+  // a white strip is guarded on each row window it is read on (one verdict for one window)
+  const whiteKey = whiteWindowKeys(plan);
+  const rowBand = (row: number) =>
+    bandOf({ v0: row * CARD.cellH, v1: (row + 1) * CARD.cellH });
+  for (const [at, key] of whiteKey) {
+    if (!key.startsWith('s')) continue;
+    const [i, row] = at.split(':').map(Number);
+    const band = rowBand(row);
+    guardWins.push({
+      key,
+      win: stripWin(plan.strips[i], band.v0, band.v1),
+      part: stripPart(plan.strips[i]),
+    });
   }
   const z = containmentZ(guardWins.length);
   const g3 = new Map<string, Containment>();
@@ -539,37 +626,71 @@ export function measureCard(
     return { read };
   };
 
+  const done = new Map<string, ReturnType<typeof check>>();
   const guarded = (key: string, w: Win) => {
-    const r = check(key, w);
+    let r = done.get(key);
+    if (!r) done.set(key, (r = check(key, w)));
     if (verdicts) verdicts[key] = r.bad ?? '';
     return r;
   };
 
-  // card-wide references: every usable strip over its full height
-  const fullK: RGB[] = [],
-    fullW: RGB[] = [];
-  const clippedStrips: number[] = [];
-  const stripOk = new Map<number, boolean>();
-  plan.strips.forEach((s, i) => {
-    if (s.nub < 0) return;
-    const { read: rd, bad } = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
-    const r = rd.med;
-    // a strip that fails G3 or G4 is not a reference; a white strip that is clipped is reported as before
-    stripOk.set(i, !bad || bad === 'g5');
-    if (bad === 'g3' || bad === 'g4') return;
-    if (s.kind === 'black') {
-      if (
-        r.reduce((x, y) => x + y, 0) / 3 <= MAX_NUB_BLACK &&
-        !shot.missing?.black
-      )
-        fullK.push(r);
-    } else if (r.some((v) => v >= CLIP_LIN)) clippedStrips.push(i);
-    else if (!shot.missing?.white) fullW.push(r);
-  });
   const med = (l: RGB[]): RGB | undefined =>
     l.length
       ? ([0, 1, 2].map((c) => median(l.map((r) => r[c]))) as RGB)
       : undefined;
+  // the patches first: a row of the card is read only if it has a patch to serve
+  const patches = new Map<number, ReturnType<typeof check>>();
+  const readRows = new Set<number>();
+  for (const n of plan.nubs) {
+    if (n.kind !== 'recipe') continue;
+    const g = guarded(`c${n.index}`, cellWin(n));
+    patches.set(n.index, g);
+    if (!g.bad) readRows.add(n.row);
+  }
+  // card-wide references: every usable black strip over its full height, every usable white strip over the row
+  // windows read (their mean: the median of one or two rows)
+  const fullK: RGB[] = [],
+    fullW: RGB[] = [];
+  const clippedStrips: number[] = [];
+  /** the usable, unclipped white row readings, by row, in strip order */
+  const rowWhites = new Map<number, WhitePoint[]>(
+    [...readRows].map((r) => [r, []]),
+  );
+  plan.strips.forEach((s, i) => {
+    if (s.nub < 0) return;
+    if (s.kind === 'black') {
+      const { read: rd, bad } = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
+      // a strip that fails G3 or G4 is not a reference
+      if (bad === 'g3' || bad === 'g4') return;
+      if (
+        rd.med.reduce((x, y) => x + y, 0) / 3 <= MAX_NUB_BLACK &&
+        !shot.missing?.black
+      )
+        fullK.push(rd.med);
+      return;
+    }
+    const own: RGB[] = [];
+    let clipped = false;
+    for (const row of [...readRows].sort((a, b) => a - b)) {
+      const band = rowBand(row);
+      const win = stripWin(s, band.v0, band.v1);
+      const { read: rd, bad } = guarded(whiteKey.get(`${i}:${row}`)!, win);
+      if (bad === 'g3' || bad === 'g4') continue;
+      // a white strip that is clipped is reported as before
+      if (rd.med.some((v) => v >= CLIP_LIN)) {
+        clipped = true;
+        continue;
+      }
+      own.push(rd.med);
+      rowWhites.get(row)!.push({
+        u: (s.u0 + s.u1) / 2,
+        rgb: rd.med,
+        relErr: patchRelErr(img, H, win),
+      });
+    }
+    if (clipped) clippedStrips.push(i);
+    if (own.length && !shot.missing?.white) fullW.push(med(own)!);
+  });
   const anchors: Anchors = {
     ...bases,
     white: med(fullW),
@@ -599,23 +720,6 @@ export function measureCard(
   const twoPoint = choice.method === 'kw';
   const unreadable = new Map<number, string>();
   const nubs: MeasuredNub[] = [];
-  // flat-field of each row: the white strips' readings at the row's measuring band, usable ones only
-  const rowWhites = new Map<number, { u: number; rgb: RGB }[]>();
-  const whitesOfRow = (row: number) => {
-    let l = rowWhites.get(row);
-    if (!l) {
-      l = [];
-      const b = bandOf({ v0: row * CARD.cellH, v1: (row + 1) * CARD.cellH });
-      plan.strips.forEach((s, i) => {
-        if (s.kind !== 'white' || s.nub < 0 || stripOk.get(i) === false) return;
-        const r = sampleWin(img, H, stripWin(s, b.v0, b.v1));
-        if (!r.some((v) => v >= CLIP_LIN))
-          l!.push({ u: (s.u0 + s.u1) / 2, rgb: r });
-      });
-      rowWhites.set(row, l);
-    }
-    return l;
-  };
   let patchPx = Infinity,
     stripPx = Infinity;
   for (const n of plan.nubs) {
@@ -623,7 +727,7 @@ export function measureCard(
     let patchBad: keyof typeof GUARD_TEXT | undefined;
     if (n.kind === 'recipe') {
       const cw = cellWin(n);
-      const g = guarded(`c${n.index}`, cw);
+      const g = patches.get(n.index)!;
       raw = g.read.med;
       patchBad = g.bad;
       patchPx = Math.min(patchPx, winPx(H, cw));
@@ -699,7 +803,7 @@ export function measureCard(
     }
     // white at the cell's centre: the straight line through the row's white strips (the strip beside the cell
     // when fewer than two are usable, which is also the single-strip case of lineAt)
-    const rowW = whitesOfRow(n.row);
+    const rowW = rowWhites.get(n.row) ?? [];
     const uc = (n.u0 + n.u1) / 2;
     const Wc: RGB =
       rowW.length >= 2
@@ -716,13 +820,31 @@ export function measureCard(
     const rel = relativeToRefs(raw, 'kw', bases2);
     // standard error of the cell's value from the patch alone: the median of n_eff = area / PIX_CORR independent
     // samples (guards.ts straddleTest), per channel, carried through the same normalisation
+    // the white's own standard error: the line's (or the single strip's sampling error when there is no line)
+    const fW = (
+      rowW.length >= 2
+        ? whiteLineRelVar([...rowWhites.values()], rowW, uc).map(Math.sqrt)
+        : Array(3).fill(patchRelErr(img, H, ww))
+    ) as RGB;
+    const bases3 = {
+      ...bases2,
+      white: W.map((v, c) => v * (1 + fW[c])) as RGB,
+    };
     nubs.push({
       index: n.index,
       raw,
       lin,
-      se: patchSe(img, H, cellWin(n), raw, bases2, lin),
+      se: quadrature(
+        patchSe(img, H, cellWin(n), raw, bases2, lin),
+        normalizeLin(raw, 'kw', bases3),
+        lin,
+      ),
       rel,
-      relSe: patchRelSe(img, H, cellWin(n), raw, bases2, rel),
+      relSe: quadrature(
+        patchRelSe(img, H, cellWin(n), raw, bases2, rel),
+        relativeToRefs(raw, 'kw', bases3),
+        rel,
+      ),
       refK: K,
       refW: W,
       stripK: k === plan.strips[n.col] ? n.col : n.col + 1,
@@ -805,6 +927,10 @@ function patchRelSe(
   const rel2 = relativeToRefs(raw.map((v) => v * (1 + f)) as RGB, 'kw', bases);
   return rel2.map((v, c) => Math.abs(v - rel[c])) as RGB;
 }
+
+/** Two independent standard errors, per channel: the patch's and the white's (the shift `shifted - value`). */
+const quadrature = (se: RGB, shifted: RGB, value: RGB): RGB =>
+  se.map((v, c) => Math.hypot(v, shifted[c] - value[c])) as RGB;
 
 // ---- photo quality --------------------------------------------------------------------------------
 
