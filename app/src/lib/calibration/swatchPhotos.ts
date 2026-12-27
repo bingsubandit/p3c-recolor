@@ -198,7 +198,5 @@ export async function rereadSwatch(r: SwatchReading) {
 /** Put a record in the place of the one with its id. */
 export const putSwatchReading = (record: SwatchReading): Promise<boolean> =>
   change((have) =>
-    have.map((x) =>
-      (x as { id?: unknown }).id === record.id ? record : x,
-    ),
+    have.map((x) => ((x as { id?: unknown }).id === record.id ? record : x)),
   );

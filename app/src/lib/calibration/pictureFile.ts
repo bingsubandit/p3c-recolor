@@ -172,8 +172,7 @@ export async function savedPictures(
     ]);
     // a recalculated block reads the pictures of the block it came from
     for (const b of blocks.values())
-      if (b.picturesOf && !cards.has(b.picturesOf))
-        cards.set(b.picturesOf, b);
+      if (b.picturesOf && !cards.has(b.picturesOf)) cards.set(b.picturesOf, b);
     const keys = (await idbKeys('kv')).filter((k) =>
       k.startsWith(KEYS.photoPrefix),
     );

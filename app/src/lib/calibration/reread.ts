@@ -436,13 +436,7 @@ export async function rereadShot(
   if (!pictureFits(picture, shot)) return undefined;
   try {
     const image = await readPicture(picture);
-    const read = readWithVerdicts(
-      image,
-      shot,
-      plan,
-      bases,
-      pixCorrOf(picture),
-    );
+    const read = readWithVerdicts(image, shot, plan, bases, pixCorrOf(picture));
     const had = new Set(shot.measured!.nubs.map((n) => n.index));
     const printed =
       plan.refs.black !== undefined && plan.refs.white !== undefined;
@@ -454,9 +448,7 @@ export async function rereadShot(
     )
       return [];
     const nubs = read.nubs.filter((n) => had.has(n.index));
-    if (
-      !samePatches(nubs, shot.measured!.nubs as MeasuredNub[], plan.cells)
-    )
+    if (!samePatches(nubs, shot.measured!.nubs as MeasuredNub[], plan.cells))
       return undefined;
     return withOwnBlackStrips(
       { nubs, unreadable: new Map() } as unknown as CardMeasurement,

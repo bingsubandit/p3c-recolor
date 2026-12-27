@@ -38,11 +38,7 @@ import { stamps, STAGES, versionOf, type Stage } from './stages';
 import { modelToJson } from './store';
 import type { SwatchReading } from './swatchRecord';
 import { rebuildSwatchPlan } from './swatch';
-import {
-  putSwatchReading,
-  rereadSwatch,
-  swatchReadings,
-} from './swatchPhotos';
+import { putSwatchReading, rereadSwatch, swatchReadings } from './swatchPhotos';
 
 /** Off until the reader of stage `read` 3 is reviewed; `?recalc` turns it on for one page. */
 export const AUTO_RECALCULATE = false;
@@ -153,9 +149,8 @@ export function storedPhotos(
 }
 
 const storedPicture = async (key: string) =>
-  (await idbOp('kv', 'readonly', (s) => s.get(key)).catch(
-    () => undefined,
-  )) as StoredPicture | undefined;
+  (await idbOp('kv', 'readonly', (s) => s.get(key)).catch(() => undefined)) as
+    StoredPicture | undefined;
 
 /**
  * The photos' readings for a recalculation: read again from the pictures when the reading method is newer and every
@@ -185,8 +180,7 @@ export async function photosOf(
     const picture = await storedPicture(
       pictureKey(block.fittedAt, block.picturesOf ?? block.id, s.photo),
     );
-    const nubs =
-      picture && (await rereadShot(picture, s, plan, block.scale));
+    const nubs = picture && (await rereadShot(picture, s, plan, block.scale));
     // with one photo unreadable, fewer photos would be worse than the older reading of all of them
     if (!nubs) return stored;
     photos[s.photo - 1] = nubs;
@@ -203,9 +197,7 @@ function setOf(block: ReadingsBlock): FilamentSet {
       s.filaments.every((f, i) => {
         const b = block.filaments[i];
         return (
-          Sets.filamentKeyOf(f) === b.key &&
-          f.hex === b.hex &&
-          f.td === b.td
+          Sets.filamentKeyOf(f) === b.key && f.hex === b.hex && f.td === b.td
         );
       }),
   );
@@ -461,18 +453,15 @@ export async function recalculateSwatch(
     const entry = swatch.entries.find((e) => e.nub === row.nub)!;
     const card = swatch.cards[entry.card];
     const recipe = card.plan.nubs[row.nub - card.offset].recipe;
-    const parts = recipe.slots.map(
-      (slot, i) =>
-        [
-          swatch.slots.find((s) => s.slot === slot)?.id ?? '',
-          recipe.ratios[i],
-        ] as [string, number],
+    const parts = recipe.slots.map((slot, i) =>
+      [
+        swatch.slots.find((s) => s.slot === slot)?.id ?? '',
+        recipe.ratios[i],
+      ] as [string, number],
     );
     const name = Corr.materialRecipe(parts);
     const applied = r.applied.find((a) => a.recipe === name);
-    return applied
-      ? [{ recipe: name, from: applied.lin, to: row.lin }]
-      : [];
+    return applied ? [{ recipe: name, from: applied.lin, to: row.lin }] : [];
   });
   const values = Corr.replaceValues(changes);
   if (!values.length) return null;

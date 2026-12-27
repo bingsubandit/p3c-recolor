@@ -379,8 +379,7 @@ export function replaceRecord(
 ): { store: CalibrationStore; id: string; entries: Retired[] } {
   const full = { ...meta, replaces: old };
   const id = recordId(full, filaments);
-  if (store.records.some((r) => r.id === id))
-    return { store, id, entries: [] };
+  if (store.records.some((r) => r.id === id)) return { store, id, entries: [] };
   const record = store.records.find((r) => r.id === old);
   const at = new Date().toISOString();
   const entries: Retired[] = (record?.filaments ?? [])

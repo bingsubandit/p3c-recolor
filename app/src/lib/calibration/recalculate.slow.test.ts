@@ -1,6 +1,14 @@
 // Recalculation after an update (recalculate.ts), on synthetic cards whose colours are known: the sets, stores,
 // pictures, fit and bake are real (node, no workers, few photons).
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { fakeLocks } from '../../../tests/helpers/fakeLocks';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -155,8 +163,7 @@ const pictures = () =>
     k.startsWith(KEYS.photoPrefix),
   );
 const inUse = () => Sets.recordsInUse();
-const blocks = async () =>
-  readingsOfText((await readingsText()) ?? undefined);
+const blocks = async () => readingsOfText((await readingsText()) ?? undefined);
 const recalculate = (signal = new AbortController().signal) =>
   recalculateDue({ signal, photons: PHOTONS, workers: 1 });
 const raise = (stage: Stage) => (STAGES[stage] = today[stage] + 1);

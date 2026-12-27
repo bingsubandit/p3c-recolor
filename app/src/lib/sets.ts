@@ -2965,7 +2965,11 @@ export async function planReplacement(
     after: number;
     n: number;
   },
-  opts: { signal?: AbortSignal; workers?: number; onProgress?: (f: number) => void },
+  opts: {
+    signal?: AbortSignal;
+    workers?: number;
+    onProgress?: (f: number) => void;
+  },
 ): Promise<PlannedTable[]> {
   const store = replaceRecord(calibrations(), old, meta, filaments).store;
   const uses = (s: FilamentSet) =>
@@ -3076,11 +3080,7 @@ export async function applyReplacement(
   const current = () => {
     const store = calibrations();
     const record = store.records.find((r) => r.id === old);
-    if (
-      storeUnsaved() ||
-      !record ||
-      !recordsInUse().some((r) => r.id === old)
-    )
+    if (storeUnsaved() || !record || !recordsInUse().some((r) => r.id === old))
       return false;
     const next = replaceRecord(store, old, meta, filaments).store;
     return tables.every((t) => {
@@ -3152,7 +3152,9 @@ export async function undoReplacement(
 }
 
 /** The table a set shows, as the base of a new bake of it (its filaments, roles and most filaments per mix). */
-export async function tableBase(set: FilamentSet): Promise<Cal.Calibration['table']> {
+export async function tableBase(
+  set: FilamentSet,
+): Promise<Cal.Calibration['table']> {
   return (
     (allSets().some((s) => s.id === set.id)
       ? (await Cal.loadStored(calKey(set)))?.table

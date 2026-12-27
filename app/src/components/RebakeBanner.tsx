@@ -11,10 +11,7 @@ import {
   subscribeBakeProgress,
 } from '../lib/topRecipe';
 import { Message } from '../ui/Message';
-import {
-  getProgress,
-  subscribeProgress,
-} from '../lib/calibration/recalculate';
+import { getProgress, subscribeProgress } from '../lib/calibration/recalculate';
 
 /** The same indicator while a setup file that is being loaded is checked, and nothing to stop. */
 function LoadBanner() {
