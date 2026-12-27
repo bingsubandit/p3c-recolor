@@ -1,0 +1,51 @@
+
+ RUN  v5.1.2 /home/user/p3c-keep/job1/checkout/app
+
+card A: 6 accepted, at least 3 are needed
+  APC_0083.dng: accepted
+    black strips, % of white: 6.7, 13.2, 10.3, 6.6, 2.4
+  APC_0084.dng: accepted
+    black strips, % of white: 7.7, 13.6, 9.9, 6.2, 2.9
+  APC_0085.dng: accepted
+    black strips, % of white: 12.1, 9.8, 9.2, 3.9, 2.5
+  APC_0086.dng: accepted
+    black strips, % of white: 10.3, 5.9, 3.3, 3.4, 3.6
+  APC_0087.dng: accepted
+    black strips, % of white: 10.0, 5.8, 3.4, 3.3, 3.4
+  APC_0088.dng: accepted
+    black strips, % of white: 10.0, 6.7, 4.6, 5.6, 5.8
+  APC_0089.dng: refused (no usable white reference (no white reference nub))
+    black strips, % of white: 7.7, 5.9, 3.4, 2.9, 4.5
+  APC_0094.dng: refused (no usable white reference (white reference is not clearly brighter than black))
+    black strips, % of white: 9.4, 6.5, 6.4, 6.2, 9.6
+  APC_0095.dng: refused (the strips change along their length (the card ends are not where the fit put them))
+  APC_0099.dng: refused (only 45 % of the strip edges were found; the card reaches past the edge of the photo; the strips do not read black and white in order)
+card B: 6 accepted, at least 3 are needed
+  APC_0075.dng: refused (only 78 % of the strip edges were found; the card reaches past the edge of the photo; the strips change along their length (the card ends are not where the fit put them); the strips do not read black and white in order)
+  APC_0076.dng: refused (only 55 % of the strip edges were found; only 42 % of the card's top and bottom edge was found; the strips do not read black and white in order)
+  APC_0077.dng: accepted
+    black strips, % of white: 4.5, 3.6, 4.6, 25.8, 10.4
+  APC_0078.dng: accepted
+    black strips, % of white: 4.8, 4.2, 7.8, 8.1, 14.0
+  APC_0079.dng: accepted
+    black strips, % of white: 3.9, 5.8, 3.3, 8.4, 11.8
+  APC_0080.dng: accepted
+    black strips, % of white: 6.8, 15.6, 10.3, 5.2, 2.0
+  APC_0081.dng: accepted
+    black strips, % of white: 10.9, 22.1, 4.0, 3.4, 3.9
+  APC_0082.dng: accepted
+    black strips, % of white: 6.6, 8.2, 11.5, 7.7, 4.0
+  APC_0090.dng: refused (the strips change along their length (the card ends are not where the fit put them))
+  APC_0091.dng: refused (only 50 % of the strip edges were found; only 42 % of the card's top and bottom edge was found; the strips change along their length (the card ends are not where the fit put them); the strips do not read black and white in order)
+  APC_0092.dng: refused (only 69 % of the strip edges were found; the card reaches past the edge of the photo; the strips change along their length (the card ends are not where the fit put them); the strips do not read black and white in order)
+  APC_0093.dng: refused (only 72 % of the strip edges were found; the strips change along their length (the card ends are not where the fit put them); the strips do not read black and white in order)
+  APC_0096.dng: refused (only 45 % of the strip edges were found; the card reaches past the edge of the photo; the strips change along their length (the card ends are not where the fit put them); the strips do not read black and white in order)
+  APC_0097.dng: refused (the strips change along their length (the card ends are not where the fit put them))
+  APC_0098.dng: refused (only 38 % of the strip edges were found; the strips do not read black and white in order)
+ready
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  20:38:00
+   Duration  162.72s (tests 100%)
+
