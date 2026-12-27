@@ -84003,1774 +84003,1362 @@
       "project/test-prints/s3b-flat-tops/scores.json"
     ]
   },
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 1",
-  "recipe": "Magenta 100%",
-  "measured": {
-    "rel": [
-      0.5905130323779346,
-      0.05862113273516064,
-      0.25086932181144517
-    ],
-    "relSe": [
-      0.02028193442077605,
-      0.0009922697590142287,
-      0.007373678147468367
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 1",
+    "recipe": "Magenta 100%",
+    "measured": {
+      "rel": [0.5905130323779346, 0.05862113273516064, 0.25086932181144517],
+      "relSe": [
+        0.02028193442077605,
+        0.0009922697590142287,
+        0.007373678147468367
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 2",
-  "recipe": "Yellow 100%",
-  "measured": {
-    "rel": [
-      0.8997471407162196,
-      0.6026089685514907,
-      -0.037857007081868184
-    ],
-    "relSe": [
-      0.024406350974819014,
-      0.007933940462230409,
-      0.0008755531785851756
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 2",
+    "recipe": "Yellow 100%",
+    "measured": {
+      "rel": [0.8997471407162196, 0.6026089685514907, -0.037857007081868184],
+      "relSe": [
+        0.024406350974819014,
+        0.007933940462230409,
+        0.0008755531785851756
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 3",
-  "recipe": "Black 15% · White 85%",
-  "measured": {
-    "rel": [
-      0.18375328032180416,
-      0.23833296382888242,
-      0.3262181166954215
-    ],
-    "relSe": [
-      0.004261760752777942,
-      0.0029294185030341708,
-      0.006523896755597592
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 3",
+    "recipe": "Black 15% · White 85%",
+    "measured": {
+      "rel": [0.18375328032180416, 0.23833296382888242, 0.3262181166954215],
+      "relSe": [
+        0.004261760752777942,
+        0.0029294185030341708,
+        0.006523896755597592
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 4",
-  "recipe": "Magenta 35% · Yellow 50% · Black 15%",
-  "measured": {
-    "rel": [
-      0.0189032515281255,
-      0.029875251268742537,
-      0.01983524232815168
-    ],
-    "relSe": [
-      0.0004533230795692892,
-      0.00042444196074634984,
-      0.00043751882752259805
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 4",
+    "recipe": "Magenta 35% · Yellow 50% · Black 15%",
+    "measured": {
+      "rel": [0.0189032515281255, 0.029875251268742537, 0.01983524232815168],
+      "relSe": [
+        0.0004533230795692892,
+        0.00042444196074634984,
+        0.00043751882752259805
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 5",
-  "recipe": "Magenta 15% · Yellow 15% · White 70%",
-  "measured": {
-    "rel": [
-      0.8938712959466025,
-      0.5281132474091098,
-      0.3498994064450359
-    ],
-    "relSe": [
-      0.01685415462872036,
-      0.004847255955749385,
-      0.005660199624179866
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 5",
+    "recipe": "Magenta 15% · Yellow 15% · White 70%",
+    "measured": {
+      "rel": [0.8938712959466025, 0.5281132474091098, 0.3498994064450359],
+      "relSe": [0.01685415462872036, 0.004847255955749385, 0.005660199624179866]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": null,
-  "swatch": "cell 6",
-  "recipe": "Yellow 85% · Black 15%",
-  "measured": "unreadable (edge guard, G4)",
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": null,
-  "swatch": "cell 7",
-  "recipe": "Magenta 85% · Black 15%",
-  "measured": "unreadable (edge guard, G4)",
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 8",
-  "recipe": "Black 45% · White 55%",
-  "measured": {
-    "rel": [
-      0.03342335145459655,
-      0.048965789673878914,
-      0.07244594356534315
-    ],
-    "relSe": [
-      0.0017392187441865577,
-      0.0015516631415004936,
-      0.0028546612874876098
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": null,
+    "swatch": "cell 6",
+    "recipe": "Yellow 85% · Black 15%",
+    "measured": "unreadable (edge guard, G4)",
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 9",
-  "recipe": "Cyan 100%",
-  "measured": {
-    "rel": [
-      0.015139484876760088,
-      0.39445372496835146,
-      0.714282189332021
-    ],
-    "relSe": [
-      0.0005725559615721717,
-      0.006625104476257671,
-      0.02106481515061119
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": null,
+    "swatch": "cell 7",
+    "recipe": "Magenta 85% · Black 15%",
+    "measured": "unreadable (edge guard, G4)",
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 10",
-  "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
-  "measured": {
-    "rel": [
-      0.18575742528537942,
-      0.15720511015185626,
-      0.07718905056675736
-    ],
-    "relSe": [
-      0.005128853467140324,
-      0.002175369967196408,
-      0.0018464450841834297
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 8",
+    "recipe": "Black 45% · White 55%",
+    "measured": {
+      "rel": [0.03342335145459655, 0.048965789673878914, 0.07244594356534315],
+      "relSe": [
+        0.0017392187441865577,
+        0.0015516631415004936,
+        0.0028546612874876098
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 11",
-  "recipe": "Cyan 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.003010873059842723,
-      0.022668126480549042,
-      0.04413500411345552
-    ],
-    "relSe": [
-      0.0003078691877156204,
-      0.00045550687407282757,
-      0.0010123320259570743
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 9",
+    "recipe": "Cyan 100%",
+    "measured": {
+      "rel": [0.015139484876760088, 0.39445372496835146, 0.714282189332021],
+      "relSe": [
+        0.0005725559615721717,
+        0.006625104476257671,
+        0.02106481515061119
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 12",
-  "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.2679781220534724,
-      0.08979460931112546,
-      0.10610606065633908
-    ],
-    "relSe": [
-      0.005212065500443697,
-      0.0009615298327177615,
-      0.0018085550446652564
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 10",
+    "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
+    "measured": {
+      "rel": [0.18575742528537942, 0.15720511015185626, 0.07718905056675736],
+      "relSe": [
+        0.005128853467140324,
+        0.002175369967196408,
+        0.0018464450841834297
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 13",
-  "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.12566235712542856,
-      0.14179407795212615,
-      0.11796342673062535
-    ],
-    "relSe": [
-      0.00251147518637273,
-      0.0015549529553072234,
-      0.002050827038048701
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 11",
+    "recipe": "Cyan 85% · Black 15%",
+    "measured": {
+      "rel": [0.003010873059842723, 0.022668126480549042, 0.04413500411345552],
+      "relSe": [
+        0.0003078691877156204,
+        0.00045550687407282757,
+        0.0010123320259570743
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 14",
-  "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
-  "measured": {
-    "rel": [
-      0.3391539651139154,
-      0.20860328255180086,
-      0.02112987604819493
-    ],
-    "relSe": [
-      0.007803653894841341,
-      0.0024758297714043433,
-      0.0005216155272068775
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 12",
+    "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
+    "measured": {
+      "rel": [0.2679781220534724, 0.08979460931112546, 0.10610606065633908],
+      "relSe": [
+        0.005212065500443697,
+        0.0009615298327177615,
+        0.0018085550446652564
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 15",
-  "recipe": "Cyan 25% · Magenta 35% · White 40%",
-  "measured": {
-    "rel": [
-      0.3384026243782636,
-      0.27838529510684396,
-      0.5456632828679815
-    ],
-    "relSe": [
-      0.009436785712847631,
-      0.0039858873216831745,
-      0.013195011825044579
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 13",
+    "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
+    "measured": {
+      "rel": [0.12566235712542856, 0.14179407795212615, 0.11796342673062535],
+      "relSe": [
+        0.00251147518637273,
+        0.0015549529553072234,
+        0.002050827038048701
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0056.dng",
-  "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 16",
-  "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.08027847936715893,
-      0.1720185105502694,
-      0.10281813815018004
-    ],
-    "relSe": [
-      0.0031993648979310387,
-      0.0034661051999078287,
-      0.0036006863823382584
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 14",
+    "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
+    "measured": {
+      "rel": [0.3391539651139154, 0.20860328255180086, 0.02112987604819493],
+      "relSe": [
+        0.007803653894841341,
+        0.0024758297714043433,
+        0.0005216155272068775
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 1",
-  "recipe": "Magenta 100%",
-  "measured": {
-    "rel": [
-      0.6862942456349264,
-      0.056816685710183175,
-      0.27707136985032976
-    ],
-    "relSe": [
-      0.031064842284143253,
-      0.0018317819730379156,
-      0.011913540872852506
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 15",
+    "recipe": "Cyan 25% · Magenta 35% · White 40%",
+    "measured": {
+      "rel": [0.3384026243782636, 0.27838529510684396, 0.5456632828679815],
+      "relSe": [
+        0.009436785712847631,
+        0.0039858873216831745,
+        0.013195011825044579
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 2",
-  "recipe": "Yellow 100%",
-  "measured": {
-    "rel": [
-      1.1185515000519104,
-      0.7530637387226842,
-      -0.07367960717218007
-    ],
-    "relSe": [
-      0.04033184261793765,
-      0.01861091373975773,
-      0.002485269194273762
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0056.dng",
+    "photoSha256": "4dfb2def109be51cfd331600fe4d5e512770562ca9a7f0a0431f0e6c72327c33",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 16",
+    "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
+    "measured": {
+      "rel": [0.08027847936715893, 0.1720185105502694, 0.10281813815018004],
+      "relSe": [
+        0.0031993648979310387,
+        0.0034661051999078287,
+        0.0036006863823382584
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 3",
-  "recipe": "Black 15% · White 85%",
-  "measured": {
-    "rel": [
-      0.1732866282833985,
-      0.23565219688905298,
-      0.3309184370092225
-    ],
-    "relSe": [
-      0.005338696511264922,
-      0.005083341096142305,
-      0.009544832419943446
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 1",
+    "recipe": "Magenta 100%",
+    "measured": {
+      "rel": [0.6862942456349264, 0.056816685710183175, 0.27707136985032976],
+      "relSe": [
+        0.031064842284143253,
+        0.0018317819730379156,
+        0.011913540872852506
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 4",
-  "recipe": "Magenta 35% · Yellow 50% · Black 15%",
-  "measured": {
-    "rel": [
-      0.01542172750960686,
-      0.02321660768873826,
-      0.014283700465640682
-    ],
-    "relSe": [
-      0.0006476906486700693,
-      0.0007368380072875489,
-      0.0007436980915492277
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 2",
+    "recipe": "Yellow 100%",
+    "measured": {
+      "rel": [1.1185515000519104, 0.7530637387226842, -0.07367960717218007],
+      "relSe": [0.04033184261793765, 0.01861091373975773, 0.002485269194273762]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 5",
-  "recipe": "Magenta 15% · Yellow 15% · White 70%",
-  "measured": {
-    "rel": [
-      0.9464870321835197,
-      0.5163285124499634,
-      0.3392140540884581
-    ],
-    "relSe": [
-      0.023563037136605992,
-      0.008854370801748977,
-      0.007981203551062719
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 3",
+    "recipe": "Black 15% · White 85%",
+    "measured": {
+      "rel": [0.1732866282833985, 0.23565219688905298, 0.3309184370092225],
+      "relSe": [
+        0.005338696511264922,
+        0.005083341096142305,
+        0.009544832419943446
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 6",
-  "recipe": "Yellow 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.02283696520822257,
-      0.03537434149970984,
-      0.015697456243338858
-    ],
-    "relSe": [
-      0.0009044170134474265,
-      0.0010675406069113815,
-      0.000859960916769638
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 4",
+    "recipe": "Magenta 35% · Yellow 50% · Black 15%",
+    "measured": {
+      "rel": [0.01542172750960686, 0.02321660768873826, 0.014283700465640682],
+      "relSe": [
+        0.0006476906486700693,
+        0.0007368380072875489,
+        0.0007436980915492277
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 7",
-  "recipe": "Magenta 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.03658886677433638,
-      0.026490924399278734,
-      0.05398584920834714
-    ],
-    "relSe": [
-      0.001536418613307151,
-      0.0010350863200699252,
-      0.002168724287384148
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 5",
+    "recipe": "Magenta 15% · Yellow 15% · White 70%",
+    "measured": {
+      "rel": [0.9464870321835197, 0.5163285124499634, 0.3392140540884581],
+      "relSe": [
+        0.023563037136605992,
+        0.008854370801748977,
+        0.007981203551062719
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 8",
-  "recipe": "Black 45% · White 55%",
-  "measured": {
-    "rel": [
-      0.05569939000143164,
-      0.05186690322506108,
-      0.07870769750525926
-    ],
-    "relSe": [
-      0.00295306506727444,
-      0.002287626353201569,
-      0.004027035573655916
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 6",
+    "recipe": "Yellow 85% · Black 15%",
+    "measured": {
+      "rel": [0.02283696520822257, 0.03537434149970984, 0.015697456243338858],
+      "relSe": [
+        0.0009044170134474265,
+        0.0010675406069113815,
+        0.000859960916769638
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 9",
-  "recipe": "Cyan 100%",
-  "measured": {
-    "rel": [
-      0.019646699606157052,
-      0.46356387486417955,
-      0.9147890203895204
-    ],
-    "relSe": [
-      0.000951253681354234,
-      0.014632208393928876,
-      0.039586429198762825
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 7",
+    "recipe": "Magenta 85% · Black 15%",
+    "measured": {
+      "rel": [0.03658886677433638, 0.026490924399278734, 0.05398584920834714],
+      "relSe": [
+        0.001536418613307151,
+        0.0010350863200699252,
+        0.002168724287384148
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 10",
-  "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
-  "measured": {
-    "rel": [
-      0.2081021034020754,
-      0.16518969990125573,
-      0.07847104556917037
-    ],
-    "relSe": [
-      0.007609731702111723,
-      0.004234508081517132,
-      0.0027975057372447267
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 8",
+    "recipe": "Black 45% · White 55%",
+    "measured": {
+      "rel": [0.05569939000143164, 0.05186690322506108, 0.07870769750525926],
+      "relSe": [0.00295306506727444, 0.002287626353201569, 0.004027035573655916]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 11",
-  "recipe": "Cyan 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.0035335161656812933,
-      0.019802267163970058,
-      0.03823137839511758
-    ],
-    "relSe": [
-      0.0005966929023897921,
-      0.0008274736674851072,
-      0.0015203527516247893
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 9",
+    "recipe": "Cyan 100%",
+    "measured": {
+      "rel": [0.019646699606157052, 0.46356387486417955, 0.9147890203895204],
+      "relSe": [
+        0.000951253681354234,
+        0.014632208393928876,
+        0.039586429198762825
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 12",
-  "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.2844555097226613,
-      0.08914971179411287,
-      0.103090913839824
-    ],
-    "relSe": [
-      0.007385410426698049,
-      0.0017454215585017848,
-      0.0026386712138498124
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 10",
+    "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
+    "measured": {
+      "rel": [0.2081021034020754, 0.16518969990125573, 0.07847104556917037],
+      "relSe": [
+        0.007609731702111723,
+        0.004234508081517132,
+        0.0027975057372447267
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 13",
-  "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.12777757193240516,
-      0.14151803275358593,
-      0.11973201203193036
-    ],
-    "relSe": [
-      0.0033644891271341357,
-      0.002658663009888282,
-      0.003015882178598919
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 11",
+    "recipe": "Cyan 85% · Black 15%",
+    "measured": {
+      "rel": [0.0035335161656812933, 0.019802267163970058, 0.03823137839511758],
+      "relSe": [
+        0.0005966929023897921,
+        0.0008274736674851072,
+        0.0015203527516247893
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 14",
-  "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
-  "measured": {
-    "rel": [
-      0.3614662528802926,
-      0.21593188277580744,
-      0.02716026526785176
-    ],
-    "relSe": [
-      0.010846316149842238,
-      0.004553579766580823,
-      0.0009028251716802904
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 12",
+    "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
+    "measured": {
+      "rel": [0.2844555097226613, 0.08914971179411287, 0.103090913839824],
+      "relSe": [
+        0.007385410426698049,
+        0.0017454215585017848,
+        0.0026386712138498124
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 15",
-  "recipe": "Cyan 25% · Magenta 35% · White 40%",
-  "measured": {
-    "rel": [
-      0.3354168975199893,
-      0.27623280440162495,
-      0.5544513424012422
-    ],
-    "relSe": [
-      0.01218203004593109,
-      0.007030983209916394,
-      0.019028262330363595
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 13",
+    "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
+    "measured": {
+      "rel": [0.12777757193240516, 0.14151803275358593, 0.11973201203193036],
+      "relSe": [
+        0.0033644891271341357,
+        0.002658663009888282,
+        0.003015882178598919
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0057.dng",
-  "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 16",
-  "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.10982355060366933,
-      0.19480343795376084,
-      0.13278006732265574
-    ],
-    "relSe": [
-      0.005212935542562701,
-      0.00647205988478482,
-      0.0060672063381679445
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 14",
+    "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
+    "measured": {
+      "rel": [0.3614662528802926, 0.21593188277580744, 0.02716026526785176],
+      "relSe": [
+        0.010846316149842238,
+        0.004553579766580823,
+        0.0009028251716802904
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 1",
-  "recipe": "Magenta 100%",
-  "measured": {
-    "rel": [
-      0.6583901222514467,
-      0.060365492463632466,
-      0.2681819960052003
-    ],
-    "relSe": [
-      0.040547997356177895,
-      0.002894184231266949,
-      0.015260838612521503
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 15",
+    "recipe": "Cyan 25% · Magenta 35% · White 40%",
+    "measured": {
+      "rel": [0.3354168975199893, 0.27623280440162495, 0.5544513424012422],
+      "relSe": [0.01218203004593109, 0.007030983209916394, 0.019028262330363595]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 2",
-  "recipe": "Yellow 100%",
-  "measured": {
-    "rel": [
-      1.028540501671923,
-      0.6640512112481187,
-      -0.044171498232689684
-    ],
-    "relSe": [
-      0.05025499628717949,
-      0.025016099188927762,
-      0.0019842895771237795
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0057.dng",
+    "photoSha256": "d15b92e9a6390a896c5da75b159290bc3af5c994a9d984f7d11ae829e6fcce3a",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 16",
+    "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
+    "measured": {
+      "rel": [0.10982355060366933, 0.19480343795376084, 0.13278006732265574],
+      "relSe": [
+        0.005212935542562701,
+        0.00647205988478482,
+        0.0060672063381679445
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 3",
-  "recipe": "Black 15% · White 85%",
-  "measured": {
-    "rel": [
-      0.16522886577431092,
-      0.2214917764195922,
-      0.3087309419074935
-    ],
-    "relSe": [
-      0.0068139631436767946,
-      0.007078493118969728,
-      0.011697322216417581
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 1",
+    "recipe": "Magenta 100%",
+    "measured": {
+      "rel": [0.6583901222514467, 0.060365492463632466, 0.2681819960052003],
+      "relSe": [
+        0.040547997356177895,
+        0.002894184231266949,
+        0.015260838612521503
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 4",
-  "recipe": "Magenta 35% · Yellow 50% · Black 15%",
-  "measured": {
-    "rel": [
-      0.016726722015288333,
-      0.027790922192552265,
-      0.02046343610299403
-    ],
-    "relSe": [
-      0.0008185446872711628,
-      0.0009491252215158244,
-      0.0008493856044175948
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 2",
+    "recipe": "Yellow 100%",
+    "measured": {
+      "rel": [1.028540501671923, 0.6640512112481187, -0.044171498232689684],
+      "relSe": [
+        0.05025499628717949,
+        0.025016099188927762,
+        0.0019842895771237795
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 5",
-  "recipe": "Magenta 15% · Yellow 15% · White 70%",
-  "measured": {
-    "rel": [
-      0.9285414373368144,
-      0.5273989997656064,
-      0.3536933433809346
-    ],
-    "relSe": [
-      0.03181186744364621,
-      0.013894552600379301,
-      0.011129245529774229
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 3",
+    "recipe": "Black 15% · White 85%",
+    "measured": {
+      "rel": [0.16522886577431092, 0.2214917764195922, 0.3087309419074935],
+      "relSe": [
+        0.0068139631436767946,
+        0.007078493118969728,
+        0.011697322216417581
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 6",
-  "recipe": "Yellow 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.011522956741506385,
-      0.02719613931037095,
-      -0.0007690586162056982
-    ],
-    "relSe": [
-      0.0008416777313006877,
-      0.0012012209852726695,
-      0.0006559652634157979
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 4",
+    "recipe": "Magenta 35% · Yellow 50% · Black 15%",
+    "measured": {
+      "rel": [0.016726722015288333, 0.027790922192552265, 0.02046343610299403],
+      "relSe": [
+        0.0008185446872711628,
+        0.0009491252215158244,
+        0.0008493856044175948
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 7",
-  "recipe": "Magenta 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.03147954254407373,
-      0.024200520888953553,
-      0.0530031580061725
-    ],
-    "relSe": [
-      0.0019506576671365079,
-      0.001415686436528442,
-      0.0028671465084807325
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 5",
+    "recipe": "Magenta 15% · Yellow 15% · White 70%",
+    "measured": {
+      "rel": [0.9285414373368144, 0.5273989997656064, 0.3536933433809346],
+      "relSe": [0.03181186744364621, 0.013894552600379301, 0.011129245529774229]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 8",
-  "recipe": "Black 45% · White 55%",
-  "measured": {
-    "rel": [
-      0.01879503619681456,
-      0.022004296918776364,
-      0.05031698254209692
-    ],
-    "relSe": [
-      0.002172416282599712,
-      0.0022186342711327293,
-      0.003975486008140775
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 6",
+    "recipe": "Yellow 85% · Black 15%",
+    "measured": {
+      "rel": [
+        0.011522956741506385,
+        0.02719613931037095,
+        -0.0007690586162056982
+      ],
+      "relSe": [
+        0.0008416777313006877,
+        0.0012012209852726695,
+        0.0006559652634157979
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 9",
-  "recipe": "Cyan 100%",
-  "measured": {
-    "rel": [
-      0.011403114145026922,
-      0.41580442835656634,
-      0.8042835017971597
-    ],
-    "relSe": [
-      0.0008013178438086764,
-      0.02008490896315181,
-      0.04621686764558953
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 7",
+    "recipe": "Magenta 85% · Black 15%",
+    "measured": {
+      "rel": [0.03147954254407373, 0.024200520888953553, 0.0530031580061725],
+      "relSe": [
+        0.0019506576671365079,
+        0.001415686436528442,
+        0.0028671465084807325
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 10",
-  "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
-  "measured": {
-    "rel": [
-      0.20544985443177421,
-      0.15932666395910386,
-      0.08053211258261099
-    ],
-    "relSe": [
-      0.01014073620731125,
-      0.006102162701892751,
-      0.0036938379500983747
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 8",
+    "recipe": "Black 45% · White 55%",
+    "measured": {
+      "rel": [0.01879503619681456, 0.022004296918776364, 0.05031698254209692],
+      "relSe": [
+        0.002172416282599712,
+        0.0022186342711327293,
+        0.003975486008140775
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 11",
-  "recipe": "Cyan 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.0035363213215690993,
-      0.019246773281903072,
-      0.04089982220997784
-    ],
-    "relSe": [
-      0.0005862773801061707,
-      0.0009064027123974226,
-      0.0017836970160773878
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 9",
+    "recipe": "Cyan 100%",
+    "measured": {
+      "rel": [0.011403114145026922, 0.41580442835656634, 0.8042835017971597],
+      "relSe": [0.0008013178438086764, 0.02008490896315181, 0.04621686764558953]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 12",
-  "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.2823170812161406,
-      0.08651956332716287,
-      0.10248693664903927
-    ],
-    "relSe": [
-      0.009758513839841894,
-      0.0023594805632993344,
-      0.0032975273700220843
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 10",
+    "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
+    "measured": {
+      "rel": [0.20544985443177421, 0.15932666395910386, 0.08053211258261099],
+      "relSe": [
+        0.01014073620731125,
+        0.006102162701892751,
+        0.0036938379500983747
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 13",
-  "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.135324040707905,
-      0.14103449628460046,
-      0.12066907778911153
-    ],
-    "relSe": [
-      0.0047155150733891905,
-      0.0038257182878743386,
-      0.0038834946173277236
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 11",
+    "recipe": "Cyan 85% · Black 15%",
+    "measured": {
+      "rel": [0.0035363213215690993, 0.019246773281903072, 0.04089982220997784],
+      "relSe": [
+        0.0005862773801061707,
+        0.0009064027123974226,
+        0.0017836970160773878
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 14",
-  "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
-  "measured": {
-    "rel": [
-      0.3449086345335346,
-      0.20433890265108412,
-      0.018969143266243837
-    ],
-    "relSe": [
-      0.014202859665636577,
-      0.006527169947770831,
-      0.0008072086186341651
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 12",
+    "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
+    "measured": {
+      "rel": [0.2823170812161406, 0.08651956332716287, 0.10248693664903927],
+      "relSe": [
+        0.009758513839841894,
+        0.0023594805632993344,
+        0.0032975273700220843
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 15",
-  "recipe": "Cyan 25% · Magenta 35% · White 40%",
-  "measured": {
-    "rel": [
-      0.33794843921674544,
-      0.27403369586042525,
-      0.5465160677167789
-    ],
-    "relSe": [
-      0.016802039437937448,
-      0.010576224199018738,
-      0.025179066344039804
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 13",
+    "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
+    "measured": {
+      "rel": [0.135324040707905, 0.14103449628460046, 0.12066907778911153],
+      "relSe": [
+        0.0047155150733891905,
+        0.0038257182878743386,
+        0.0038834946173277236
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0059.dng",
-  "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 16",
-  "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.059676335668836955,
-      0.15481679415943073,
-      0.07646718942141728
-    ],
-    "relSe": [
-      0.0042026986135869455,
-      0.008225171374976201,
-      0.005043125296701954
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 14",
+    "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
+    "measured": {
+      "rel": [0.3449086345335346, 0.20433890265108412, 0.018969143266243837],
+      "relSe": [
+        0.014202859665636577,
+        0.006527169947770831,
+        0.0008072086186341651
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 1",
-  "recipe": "Magenta 100%",
-  "measured": {
-    "rel": [
-      0.6717731017033098,
-      0.060273186523774655,
-      0.282348630156217
-    ],
-    "relSe": [
-      0.04947922410911238,
-      0.0035243476274171206,
-      0.018355919858894405
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 15",
+    "recipe": "Cyan 25% · Magenta 35% · White 40%",
+    "measured": {
+      "rel": [0.33794843921674544, 0.27403369586042525, 0.5465160677167789],
+      "relSe": [
+        0.016802039437937448,
+        0.010576224199018738,
+        0.025179066344039804
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 2",
-  "recipe": "Yellow 100%",
-  "measured": {
-    "rel": [
-      1.0281919621118552,
-      0.6921184767909118,
-      -0.05602306342796527
-    ],
-    "relSe": [
-      0.05986504125193732,
-      0.031718941749393284,
-      0.0028544706416168894
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0059.dng",
+    "photoSha256": "5515de2b41a3f94541d7657e633cb6953f60b56b5ab7dbc1fa53dd6b82ff9417",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 16",
+    "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
+    "measured": {
+      "rel": [0.059676335668836955, 0.15481679415943073, 0.07646718942141728],
+      "relSe": [
+        0.0042026986135869455,
+        0.008225171374976201,
+        0.005043125296701954
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 3",
-  "recipe": "Black 15% · White 85%",
-  "measured": {
-    "rel": [
-      0.17134765857971307,
-      0.23030308519501574,
-      0.3228982034203376
-    ],
-    "relSe": [
-      0.008330133724433844,
-      0.008807263255400316,
-      0.013724628776622299
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 1",
+    "recipe": "Magenta 100%",
+    "measured": {
+      "rel": [0.6717731017033098, 0.060273186523774655, 0.282348630156217],
+      "relSe": [
+        0.04947922410911238,
+        0.0035243476274171206,
+        0.018355919858894405
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 4",
-  "recipe": "Magenta 35% · Yellow 50% · Black 15%",
-  "measured": {
-    "rel": [
-      0.019012895725431914,
-      0.02428080571314689,
-      0.019507197134466518
-    ],
-    "relSe": [
-      0.0008623966410108123,
-      0.0008927533953001679,
-      0.0008289621837784798
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 2",
+    "recipe": "Yellow 100%",
+    "measured": {
+      "rel": [1.0281919621118552, 0.6921184767909118, -0.05602306342796527],
+      "relSe": [
+        0.05986504125193732,
+        0.031718941749393284,
+        0.0028544706416168894
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 5",
-  "recipe": "Magenta 15% · Yellow 15% · White 70%",
-  "measured": {
-    "rel": [
-      0.897797299728839,
-      0.513045148255542,
-      0.3410822942080843
-    ],
-    "relSe": [
-      0.03607969222800031,
-      0.01630185637960332,
-      0.012060597978080224
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 3",
+    "recipe": "Black 15% · White 85%",
+    "measured": {
+      "rel": [0.17134765857971307, 0.23030308519501574, 0.3228982034203376],
+      "relSe": [
+        0.008330133724433844,
+        0.008807263255400316,
+        0.013724628776622299
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 6",
-  "recipe": "Yellow 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.018620089937679673,
-      0.040721196567419904,
-      0.015511040963759964
-    ],
-    "relSe": [
-      0.0009847899305596146,
-      0.0016327642779011917,
-      0.0008003018339775203
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 4",
+    "recipe": "Magenta 35% · Yellow 50% · Black 15%",
+    "measured": {
+      "rel": [0.019012895725431914, 0.02428080571314689, 0.019507197134466518],
+      "relSe": [
+        0.0008623966410108123,
+        0.0008927533953001679,
+        0.0008289621837784798
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 7",
-  "recipe": "Magenta 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.03753901341876685,
-      0.02626146666664631,
-      0.051187816979763025
-    ],
-    "relSe": [
-      0.00225005001014942,
-      0.0013038306705158837,
-      0.002715508890514926
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 5",
+    "recipe": "Magenta 15% · Yellow 15% · White 70%",
+    "measured": {
+      "rel": [0.897797299728839, 0.513045148255542, 0.3410822942080843],
+      "relSe": [0.03607969222800031, 0.01630185637960332, 0.012060597978080224]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 8",
-  "recipe": "Black 45% · White 55%",
-  "measured": {
-    "rel": [
-      0.049885374761219604,
-      0.06197486426182501,
-      0.08894327323252803
-    ],
-    "relSe": [
-      0.0038338206874851716,
-      0.0037957742634100447,
-      0.005951263312909126
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 6",
+    "recipe": "Yellow 85% · Black 15%",
+    "measured": {
+      "rel": [0.018620089937679673, 0.040721196567419904, 0.015511040963759964],
+      "relSe": [
+        0.0009847899305596146,
+        0.0016327642779011917,
+        0.0008003018339775203
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 9",
-  "recipe": "Cyan 100%",
-  "measured": {
-    "rel": [
-      0.01944838071478906,
-      0.4392508198810013,
-      0.8302011730312703
-    ],
-    "relSe": [
-      0.001479719233530943,
-      0.025658917041042905,
-      0.05434384231626874
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 7",
+    "recipe": "Magenta 85% · Black 15%",
+    "measured": {
+      "rel": [0.03753901341876685, 0.02626146666664631, 0.051187816979763025],
+      "relSe": [
+        0.00225005001014942,
+        0.0013038306705158837,
+        0.002715508890514926
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 10",
-  "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
-  "measured": {
-    "rel": [
-      0.1999103434508161,
-      0.16185689346077195,
-      0.08120770920752138
-    ],
-    "relSe": [
-      0.011644100848669233,
-      0.007490285423830116,
-      0.004212473019575866
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 8",
+    "recipe": "Black 45% · White 55%",
+    "measured": {
+      "rel": [0.049885374761219604, 0.06197486426182501, 0.08894327323252803],
+      "relSe": [
+        0.0038338206874851716,
+        0.0037957742634100447,
+        0.005951263312909126
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 11",
-  "recipe": "Cyan 85% · Black 15%",
-  "measured": {
-    "rel": [
-      0.006334986649450486,
-      0.02002484862132878,
-      0.0400583674446054
-    ],
-    "relSe": [
-      0.000651993586696481,
-      0.0010311427236927731,
-      0.0019648715379376775
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 9",
+    "recipe": "Cyan 100%",
+    "measured": {
+      "rel": [0.01944838071478906, 0.4392508198810013, 0.8302011730312703],
+      "relSe": [0.001479719233530943, 0.025658917041042905, 0.05434384231626874]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 12",
-  "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.2663334390306013,
-      0.08540191049784047,
-      0.09860656881480677
-    ],
-    "relSe": [
-      0.010881180130261616,
-      0.002807137117757671,
-      0.003595540621668307
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 10",
+    "recipe": "Cyan 35% · Magenta 35% · Yellow 30%",
+    "measured": {
+      "rel": [0.1999103434508161, 0.16185689346077195, 0.08120770920752138],
+      "relSe": [
+        0.011644100848669233,
+        0.007490285423830116,
+        0.004212473019575866
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 13",
-  "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.12852632240123224,
-      0.14054317165162425,
-      0.11983895711798154
-    ],
-    "relSe": [
-      0.0052694305071594545,
-      0.004577537512864353,
-      0.004346957062143031
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 11",
+    "recipe": "Cyan 85% · Black 15%",
+    "measured": {
+      "rel": [0.006334986649450486, 0.02002484862132878, 0.0400583674446054],
+      "relSe": [
+        0.000651993586696481,
+        0.0010311427236927731,
+        0.0019648715379376775
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 14",
-  "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
-  "measured": {
-    "rel": [
-      0.3421509563405527,
-      0.21482691440656285,
-      0.029963029777295574
-    ],
-    "relSe": [
-      0.01648592258606647,
-      0.008159545979468878,
-      0.0013023116104049755
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 12",
+    "recipe": "Cyan 15% · Magenta 70% · Yellow 15%",
+    "measured": {
+      "rel": [0.2663334390306013, 0.08540191049784047, 0.09860656881480677],
+      "relSe": [
+        0.010881180130261616,
+        0.002807137117757671,
+        0.003595540621668307
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 15",
-  "recipe": "Cyan 25% · Magenta 35% · White 40%",
-  "measured": {
-    "rel": [
-      0.34047426552358867,
-      0.2846480822788927,
-      0.5534986527018257
-    ],
-    "relSe": [
-      0.019745450532483076,
-      0.013031886493669811,
-      0.02815473786030151
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 13",
+    "recipe": "Cyan 50% · Magenta 35% · Yellow 15%",
+    "measured": {
+      "rel": [0.12852632240123224, 0.14054317165162425, 0.11983895711798154],
+      "relSe": [
+        0.0052694305071594545,
+        0.004577537512864353,
+        0.004346957062143031
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-},
-{
-  "print": "P3C calibration card (Dec 13)",
-  "date": "2026-12-13",
-  "photo": "APC_0060.dng",
-  "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
-  "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
-  "measureVersion": "card-rel-v2",
-  "normalisation": "own black strip; white line through the row's usable white strips",
-  "swatch": "cell 16",
-  "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
-  "measured": {
-    "rel": [
-      0.10709879601839754,
-      0.19785716919730334,
-      0.13421096379271863
-    ],
-    "relSe": [
-      0.008001181822383178,
-      0.01161509156389696,
-      0.008784900182696143
-    ]
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 14",
+    "recipe": "Cyan 15% · Magenta 20% · Yellow 65%",
+    "measured": {
+      "rel": [0.3421509563405527, 0.21482691440656285, 0.029963029777295574],
+      "relSe": [
+        0.01648592258606647,
+        0.008159545979468878,
+        0.0013023116104049755
+      ]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
   },
-  "predicted": null,
-  "dE": null,
-  "source": [
-    "data/benchmark/production/targets/dec13/targets-v3.json"
-  ]
-}
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 15",
+    "recipe": "Cyan 25% · Magenta 35% · White 40%",
+    "measured": {
+      "rel": [0.34047426552358867, 0.2846480822788927, 0.5534986527018257],
+      "relSe": [0.019745450532483076, 0.013031886493669811, 0.02815473786030151]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
+  },
+  {
+    "print": "P3C calibration card (Dec 13)",
+    "date": "2026-12-13",
+    "photo": "APC_0060.dng",
+    "photoSha256": "98f0ceac60d97d7bc1cd917ced999a43e5303edbe8eb7190eb47f9942841d1b9",
+    "detectorVersion": "back-lit-dll-2026-12-15-gn-converged",
+    "measureVersion": "card-rel-v2",
+    "normalisation": "own black strip; white line through the row's usable white strips",
+    "swatch": "cell 16",
+    "recipe": "Cyan 60% · Magenta 25% · Yellow 15%",
+    "measured": {
+      "rel": [0.10709879601839754, 0.19785716919730334, 0.13421096379271863],
+      "relSe": [0.008001181822383178, 0.01161509156389696, 0.008784900182696143]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/benchmark/production/targets/dec13/targets-v3.json"]
+  }
 ]
