@@ -247,3 +247,12 @@ The own-strip guard (a patch whose own black strip is flawed is unreadable), the
 **What would prove the rule wrong.** On job 1's photos: patches 8 and 16 differing between photos more under card-rel-v3 than under card-rel-v2, or inner strips missed by their neighbours far beyond the stated spread. Either is reported; neither changes job 1's scoring.
 
 **Expectation, not verified:** patches 8 and 16 repeat closer to the others; S and R move little.
+
+**Amendment 7, after implementation (Dec 27 2026; no job 1 photo taken or read; nothing above is rewritten).**
+
+- **Commit to score from: `9dedb4cc`** (replaces `c934648b`). The score pins were re-taken once, for the reader and its job 1 files and for the files changed on main since `c934648b`. There the pins hold.
+- On the development photos the implemented rule gives 3.3 dE00 rms between photos at patches 8 and 16 (own strip: 5.1), not the 2.8 above; the other patches 1.68 (1.77). The candidate that gave 2.8 also used a strip window in 0056 that fails G4; the rule does not, so patch 8 of that photo takes its own strip. No cell is newly refused (0056 keeps 14 of 16).
+- Standard errors of single readings grow by a median of 1.5 to 4.3 times per photo (at most 29 times). In targets-v4 the pooled between-photo term is 0 and 2 of 16 regions are flagged (v3: 5).
+- Control: (coord, pairA) refitted from targets-v3 on the new code gives freeze-2's predictions and fitted models byte for byte.
+- freeze-3, S = R as it came out (coord, lmeb, lmmap): 1.99, 1.23, 1.77 (freeze-2: 2.50, 1.10, 2.13). The bar R = S_coord is 1.99. Not used to judge the rule.
+- Rehearsed on synthetic DNGs: normal (ready, scored once, second run refused), a refused photo, a cell no photo reads, a back photo, a duplicate (all not scored). freeze-2 with card-rel-v2 on the new code gives the same errors, estimate and analysis input as the code at `c934648b` on the same photos.
