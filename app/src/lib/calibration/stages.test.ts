@@ -11,6 +11,7 @@ import { bakeTable } from '../lightmodel/bake';
 import { fitAll, type Observation } from '../lightmodel/calibrate';
 import { planRecipes, predict } from '../lightmodel/model';
 import type { CardPlan } from './card';
+import { planCoverage } from './cardCoverage';
 import { detectInPhoto, layoutOf } from './cardDetectJob';
 import { measureCard, type CardMeasurement, type Corners } from './cardMeasure';
 import { combineMeasurements } from './combine';
@@ -44,6 +45,24 @@ const readingOf = (m: CardMeasurement) => ({
   unreadable: [...m.unreadable.keys()].sort((a, b) => a - b),
 });
 
+/** The coverage of the frozen card, every cell read with the same reading error. */
+function coverage() {
+  const cov = planCoverage(
+    start(),
+    plan,
+    new Set(plan.nubs.map((n) => n.index)),
+    {
+      stages: ['accepted'],
+      photons: 8000,
+      relSe: new Map(plan.nubs.map((n) => [n.index, [0.02, 0.02, 0.02]])),
+    },
+  ).accepted!;
+  return {
+    calibrated: cov.calibrated,
+    ratios: cov.materials.map((m) => m.mut.map((p) => p.ratio)),
+  };
+}
+
 /** The estimate of the frozen set: where its fits start. */
 const start = () => modelFromSet(set, photons);
 
@@ -64,17 +83,23 @@ const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
   // one, two and three photos, with light from behind and glare
   combine() {
     const photos = inputs.photos as unknown as MeasuredNub[][];
-    return [1, 2, 3].map((n) => {
-      const c = combineMeasurements(photos.slice(0, n));
-      return {
-        nubs: c.nubs.map((m) => [m.index, m.lin]),
-        dropped: c.dropped,
-        unreadable: c.unreadable,
-        sigmaB: c.sigmaB,
-      };
-    });
+    // the frozen photos carry one error each; unequal ones show how a combined cell's error is made
+    const unequal = photos.map((p, k) =>
+      p.map((m) => ({ ...m, se: m.se!.map((v) => v * (1 + k)) as RGB })),
+    );
+    return [photos.slice(0, 1), photos.slice(0, 2), photos, unequal].map(
+      (of) => {
+        const c = combineMeasurements(of);
+        return {
+          nubs: c.nubs.map((m) => [m.index, m.lin, m.se ?? null]),
+          dropped: c.dropped,
+          unreadable: c.unreadable,
+          sigmaB: c.sigmaB,
+        };
+      },
+    );
   },
-  // the start estimate, a full fit and a partial one
+  // the start estimate, a full fit, a partial one, and which filaments the card's coverage leaves to be fitted
   fit() {
     const obs = inputs.obs as unknown as Observation[];
     const optics = (free?: number[]) =>
@@ -88,6 +113,7 @@ const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
       start: start().filaments.map((f) => [f.mut, f.alb]),
       full: optics(),
       partial: optics([0, 1]),
+      coverage: coverage(),
     };
   },
   // predictions, the recipes of a table and a small bake
