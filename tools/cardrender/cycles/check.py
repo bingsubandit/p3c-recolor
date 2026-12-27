@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Blender Cycles against Mitsuba 3 (criteria: ../CYCLES.md). Each engine runs in its own process.
+"""Blender Cycles against Mitsuba 3 and the exact slab solution (criteria and counts: ../CYCLES.md, its amendment).
 
-python check.py mitsuba|cycles TEST OUT [--only NAME ...] [--threads N]    renders seeds until the standard error
-python check.py report OUT                                                  of every region is small enough
-TEST: caps, slabs, pair, pairdark. Cycles needs `bpy`; for caps above 1024 raise the limit in that copy's properties.py."""
+python check.py mitsuba|cycles TEST OUT [--only NAME ...] [--shard I N] [--threads N]
+python check.py report OUT
+TEST: slabs (1), white and dark (2), rough (3); pilot for the sample counts of 3. Each engine runs in its own process.
+Cycles needs `bpy`, and for its cap of 4000 bounces the limit raised in that copy's properties.py."""
 
 import argparse
 import json
@@ -17,7 +18,10 @@ import numpy as np
 IOR = 1.459
 # half-width of the test slabs, mm. 60 mm across: in a first setup of 2 m Mitsuba (single precision) lost 1 % of white
 SLAB = 30.0
-MIN_SEEDS, MAX_SEEDS, SE_AIM = 16, 64, 0.0008
+CAP = 4000
+# the deciding runs' seeds start here, the pilot's at PILOT (CYCLES.md)
+FIRST, PILOT = 101, 1001
+SEEDS = dict(slabs=64, white=96, dark=64, pilot=4)
 # the plastics' optics (app/tests/fixtures/historical/model_cone.json), per channel
 WHITE = dict(sigma=[7.5, 10.0, 16.0], albedo=[0.99928, 0.99936, 0.99936])
 BLACK = dict(sigma=[21.29, 24.47, 16.98], albedo=[0.271, 0.277, 0.303])
@@ -35,74 +39,110 @@ def channel(m, c):
     return dict(sigma=m["sigma"][c], albedo=m["albedo"][c])
 
 
-def cases(test, engine, cap):
-    """Each case: name (what is compared, the same for both engines), variant and what to render."""
+# C, M, Y, K, W per channel (app/tests/fixtures/historical/model_cone.json)
+INKS = dict(
+    C=([1.8792, 1.50336, 2.16], [0.459844, 0.890178, 0.993945]),
+    M=([1.35, 3.132, 2.25], [0.966207, 0.553677, 0.863317]),
+    Y=([1.62, 2.25, 18.74502], [0.999999, 0.984153, 0.562342]),
+    K=([21.29064, 24.472, 16.98144], [0.271136, 0.277003, 0.303358]),
+    W=([7.5, 10.0, 16.0], [0.999282, 0.999361, 0.999365]),
+)
+# samples a pixel and seeds of test 3, from the pilot (CYCLES.md)
+ROUGH = {}
+# test 3: where the lights are (centre mm, size mm, up), and the camera's angle from the normal, degrees
+LIGHTS = dict(
+    lamp=((-57.36, 0.0, 81.92), (40.0, 40.0), (0, 1, 0)),
+    window=((0.0, 259.81, 150.0), (400.0, 300.0), (0, 0, 1)),
+)
+TILT = 20.0
+
+
+def cases(test):
+    """Each case: the name under which the engines are compared and what to render."""
     out = []
-    if test == "caps":
+    if test == "slabs":
         for c in range(3):
-            base = dict(
-                kind="slab",
-                depth=6.0,
-                mat=channel(WHITE, c),
-                name=f"white6mm-ch{c}",
-                spp=256,
-            )
-            if engine == "mitsuba":
-                out.append(dict(base, variant="ref"))
-            else:
-                out += [
-                    dict(base, variant=f"cap{n}", cap=n) for n in (256, 512, 1024, 4000)
-                ]
-    elif test == "slabs":
-        for i, (s, a, d) in enumerate(SIX):
-            base = dict(
-                kind="slab",
-                depth=d,
-                mat=dict(sigma=s, albedo=a),
-                name=f"slab{i}",
-                spp=256 if a > 0.9 else 4096,
-            )
             out.append(
-                dict(base, variant="ref")
-                if engine == "mitsuba"
-                else dict(base, variant=f"cap{cap}", cap=cap)
+                dict(
+                    kind="slab",
+                    depth=6.0,
+                    mat=channel(WHITE, c),
+                    name=f"white6mm-ch{c}",
+                    spp=256,
+                )
             )
-    elif test in ("pair", "pairdark"):
+        for i, (s, a, d) in enumerate(SIX):
+            mat = dict(sigma=s, albedo=a)
+            out.append(
+                dict(
+                    kind="slab",
+                    depth=d,
+                    mat=mat,
+                    name=f"slab{i}",
+                    spp=256 if a > 0.9 else 4096,
+                )
+            )
+    elif test in ("white", "dark"):
         for c in range(3):
-            base = dict(
-                kind="pair",
-                a=channel(WHITE, c),
-                b=channel(BLACK, c),
-                name=f"pair-ch{c}",
-                spp=256,
+            out.append(
+                dict(
+                    kind=test,
+                    a=channel(WHITE, c),
+                    b=channel(BLACK, c),
+                    name=f"{test}-ch{c}",
+                    spp=1024 if test == "white" else 16384,
+                    geom="A",
+                    gap=1e-3,
+                )
             )
-            if test == "pairdark":
-                base.update(kind="dark", spp=16384, name=f"dark-ch{c}")
-            if engine == "mitsuba":
-                out.append(dict(base, variant="ref"))
-            else:
-                out += [
-                    dict(base, variant=f"A-{g}um", geom="A", gap=g * 1e-3, cap=cap)
-                    for g in (0.5, 1, 2)
-                ]
-                out += [dict(base, variant="B", geom="B", cap=cap)]
-                out += [dict(base, variant="coincident", geom="A", gap=0.0, cap=cap)]
+    else:
+        for ink, (sigma, albedo) in INKS.items():
+            for c in range(3):
+                for surface in ("smooth", "rough"):
+                    for light in LIGHTS:
+                        name = f"rough-{ink}-ch{c}-{surface}-{light}"
+                        spp, seeds = (4096, 4) if test == "pilot" else ROUGH[name]
+                        mat = dict(sigma=sigma[c], albedo=albedo[c])
+                        out.append(
+                            dict(
+                                kind="rough",
+                                depth=6.0,
+                                mat=mat,
+                                surface=surface,
+                                light=light,
+                                name=name,
+                                spp=spp,
+                                seeds=seeds,
+                            )
+                        )
+    for case in out:
+        case.setdefault("seeds", SEEDS.get(test))
     return out
 
 
+def corners(light):
+    """The rectangle of a light of test 3, facing the measured point."""
+    centre, (w, h), up = LIGHTS[light]
+    c = np.array(centre)
+    ahead = -c / np.linalg.norm(c)
+    right = np.cross(ahead, up)
+    right /= np.linalg.norm(right)
+    top = np.cross(right, ahead)
+    return [
+        tuple(c + i * w / 2 * right + j * h / 2 * top)
+        for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ]
+
+
+# columns of the image; white and dark are crops of the 80 columns of the two filaments' block, seam at column 40
 REGIONS = dict(
     slab={"all": (0, 16)},
-    pair={
-        "white": (12, 24),
-        "white-seam": (36, 40),
-        "black-seam": (40, 44),
-        "black": (56, 68),
-    },
-    # columns of the cropped image, which starts at column DARK[0] of the pair's
+    white={"white": (0, 12), "white-seam": (24, 28)},
     dark={"black-seam": (0, 4), "black": (16, 28)},
+    rough={"all": (0, 8)},
 )
-SIZE = dict(slab=(16, 16), pair=(80, 8), dark=(80, 8))
-DARK = (40, 68)
+SIZE = dict(slab=(16, 16), white=(80, 8), dark=(80, 8), rough=(8, 8))
+CROP = dict(white=(12, 40), dark=(40, 68))
 
 
 def mitsuba_render(case, seed, threads):
@@ -114,7 +154,7 @@ def mitsuba_render(case, seed, threads):
         dr.set_thread_count(threads)
     T = mi.ScalarTransform4f
     grey = lambda v: {"type": "uniform", "value": float(v)}
-    if case["kind"] == "slab":
+    if case["kind"] in ("slab", "rough"):
         d = case["depth"]
         box = T().translate([0, 0, -d / 2]).scale([SLAB, SLAB, d / 2])
         interior = {
@@ -146,6 +186,55 @@ def mitsuba_render(case, seed, threads):
         }
         target, half, floor = [10, 5], (10, 1), -7
     w, h = SIZE[case["kind"]]
+    glass = {"type": "dielectric", "int_ior": IOR, "ext_ior": 1.0}
+    if case.get("surface") == "rough":
+        glass = {
+            "type": "roughdielectric",
+            "distribution": "beckmann",
+            "alpha": 0.2,
+            "sample_visible": False,
+        }
+        glass.update(int_ior=IOR, ext_ior=1.0)
+    eye, aim = [*target, 10], [*target, 0]
+    lights = {"sky": {"type": "constant", "radiance": grey(1)}}
+    if case["kind"] == "rough":
+        t = np.radians(TILT)
+        eye = [float(200 * np.sin(t)), 0, float(200 * np.cos(t))]
+        centre, (lw, lh), up = LIGHTS[case["light"]]
+        lights = {
+            "lamp": {
+                "type": "rectangle",
+                "to_world": T()
+                .look_at(origin=list(centre), target=[0, 0, 0], up=list(up))
+                .scale([lw / 2, lh / 2, 1]),
+                "bsdf": {"type": "diffuse", "reflectance": grey(0)},
+                "emitter": {"type": "area", "radiance": grey(1)},
+            }
+        }
+    crop = {}
+    if case["kind"] in CROP:
+        x0, x1 = CROP[case["kind"]]
+        crop = {
+            "crop_offset_x": x0,
+            "crop_offset_y": 0,
+            "crop_width": x1 - x0,
+            "crop_height": h,
+        }
+    film = {
+        "type": "hdrfilm",
+        "width": w,
+        "height": h,
+        "rfilter": {"type": "box"},
+        "pixel_format": "luminance",
+    }
+    sensor = {
+        "type": "orthographic",
+        "to_world": T()
+        .look_at(origin=eye, target=aim, up=[0, 1, 0])
+        .scale([half[0], half[1], 1]),
+        "film": {**film, **crop},
+        "sampler": {"type": "independent"},
+    }
     scene = mi.load_dict(
         {
             "type": "scene",
@@ -153,7 +242,7 @@ def mitsuba_render(case, seed, threads):
             "body": {
                 "type": "cube",
                 "to_world": box,
-                "bsdf": {"type": "dielectric", "int_ior": IOR, "ext_ior": 1.0},
+                "bsdf": glass,
                 "interior": interior,
             },
             "floor": {
@@ -163,31 +252,8 @@ def mitsuba_render(case, seed, threads):
                 .scale([1500, 1500, 1]),
                 "bsdf": {"type": "diffuse", "reflectance": grey(0)},
             },
-            "sky": {"type": "constant", "radiance": grey(1)},
-            "sensor": {
-                "type": "orthographic",
-                "to_world": T()
-                .look_at(origin=[*target, 10], target=[*target, 0], up=[0, 1, 0])
-                .scale([half[0], half[1], 1]),
-                "film": {
-                    "type": "hdrfilm",
-                    "width": w,
-                    "height": h,
-                    "rfilter": {"type": "box"},
-                    "pixel_format": "luminance",
-                    **(
-                        {
-                            "crop_offset_x": DARK[0],
-                            "crop_offset_y": 0,
-                            "crop_width": DARK[1] - DARK[0],
-                            "crop_height": h,
-                        }
-                        if case["kind"] == "dark"
-                        else {}
-                    ),
-                },
-                "sampler": {"type": "independent"},
-            },
+            "sensor": sensor,
+            **lights,
         }
     )
     return np.array(mi.render(scene, spp=case["spp"], seed=seed)).reshape(h, -1)
@@ -200,7 +266,7 @@ def cycles_scene(case, threads):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
 
-    def material(name, glass, medium=None):
+    def material(name, glass, medium=None, rough=False):
         m = bpy.data.materials.new(name)
         m.use_nodes = True
         nodes, links = m.node_tree.nodes, m.node_tree.links
@@ -209,7 +275,7 @@ def cycles_scene(case, threads):
         if glass:
             g = nodes.new("ShaderNodeBsdfGlass")
             g.distribution = "BECKMANN"
-            g.inputs["Roughness"].default_value = 0.0
+            g.inputs["Roughness"].default_value = np.sqrt(0.2) if rough else 0.0
             g.inputs["IOR"].default_value = IOR
             links.new(g.outputs[0], out.inputs["Surface"])
         if medium:
@@ -266,7 +332,7 @@ def cycles_scene(case, threads):
     d.inputs["Color"].default_value = (0, 0, 0, 1)
     o = black.node_tree.nodes.new("ShaderNodeOutputMaterial")
     black.node_tree.links.new(d.outputs[0], o.inputs["Surface"])
-    if case["kind"] == "slab":
+    if case["kind"] in ("slab", "rough"):
         depth = case["depth"]
         box(
             "body",
@@ -276,7 +342,7 @@ def cycles_scene(case, threads):
             SLAB,
             -depth,
             0,
-            material("m", True, [case["mat"]]),
+            material("m", True, [case["mat"]], case.get("surface") == "rough"),
         )
         target, width, floor = (0, 0), 10.0, -depth - 1
     else:
@@ -327,11 +393,26 @@ def cycles_scene(case, threads):
     world.use_nodes = True
     back = world.node_tree.nodes["Background"]
     back.inputs["Color"].default_value = (1, 1, 1, 1)
-    back.inputs["Strength"].default_value = 1.0
+    back.inputs["Strength"].default_value = 0.0 if case["kind"] == "rough" else 1.0
     cam = bpy.data.cameras.new("c")
     cam.type, cam.ortho_scale, cam.clip_end = "ORTHO", width, 1e5
     obj = bpy.data.objects.new("c", cam)
     obj.location = (x, y, 10)
+    if case["kind"] == "rough":
+        t = np.radians(TILT)
+        obj.location = (200 * np.sin(t), 0, 200 * np.cos(t))
+        obj.rotation_euler = (0, t, 0)
+        glow = bpy.data.materials.new("glow")
+        glow.use_nodes = True
+        glow.node_tree.nodes.clear()
+        e = glow.node_tree.nodes.new("ShaderNodeEmission")
+        e.inputs["Strength"].default_value = 1.0
+        eo = glow.node_tree.nodes.new("ShaderNodeOutputMaterial")
+        glow.node_tree.links.new(e.outputs[0], eo.inputs["Surface"])
+        lamp = bpy.data.meshes.new("lamp")
+        lamp.from_pydata(corners(case["light"]), [], [(0, 1, 2, 3)])
+        lamp.materials.append(glow)
+        scene.collection.objects.link(bpy.data.objects.new("lamp", lamp))
     scene.collection.objects.link(obj)
     scene.camera = obj
     w, h = SIZE[case["kind"]]
@@ -341,16 +422,17 @@ def cycles_scene(case, threads):
     r.image_settings.color_depth = "32"
     if threads:
         r.threads_mode, r.threads = "FIXED", threads
-    if case["kind"] == "dark":
+    if case["kind"] in CROP:
+        x0, x1 = CROP[case["kind"]]
         r.use_border, r.use_crop_to_border = True, True
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (
-            DARK[0] / w,
-            DARK[1] / w,
+            x0 / w,
+            x1 / w,
             0.0,
             1.0,
         )
     c = scene.cycles
-    cap = case["cap"]
+    cap = CAP
     for name in (
         "max_bounces",
         "diffuse_bounces",
@@ -394,43 +476,39 @@ def cycles_render(scene, case, seed, tmp):
     return a
 
 
-def render(engine, test, out, only, threads, cap):
+def render(engine, test, out, only, threads, shard):
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for case in cases(test, engine, cap):
-            key = f"{engine}--{case['name']}--{case['variant']}"
-            if only and not any(o in key for o in only):
+        for case in cases(test):
+            if only and not any(o in case["name"] + "-" for o in only):
                 continue
-            path = os.path.join(out, key + ".json")
-            values = []
-            if os.path.exists(path):
-                with open(path) as f:
-                    values = json.load(f)["values"]
+            first = PILOT if test == "pilot" else FIRST
+            seeds = range(first + shard[0], first + case["seeds"], shard[1])
+            key = f"{engine}--{case['name']}--{shard[0]}"
             start = time.time()
             scene = cycles_scene(case, threads) if engine == "cycles" else None
             regions = REGIONS[case["kind"]]
-            while True:
-                v = np.array(values)
-                if len(v) >= MIN_SEEDS:
-                    se = v.std(0, ddof=1) / np.sqrt(len(v)) / v.mean(0)
-                    if se.max() <= SE_AIM or len(v) >= MAX_SEEDS:
-                        break
-                seed = len(values) + 1
+            values = []
+            for seed in seeds:
                 im = (
                     cycles_render(scene, case, seed, tmp)
                     if engine == "cycles"
                     else mitsuba_render(case, seed, threads)
                 )
                 values.append([float(im[:, a:b].mean()) for a, b in regions.values()])
-                with open(path, "w") as f:
-                    json.dump(
-                        dict(regions=list(regions), values=values, spp=case["spp"]), f
+                with open(os.path.join(out, key + ".json"), "w") as f:
+                    data = dict(
+                        regions=list(regions),
+                        values=values,
+                        spp=case["spp"],
+                        seconds=time.time() - start,
                     )
+                    json.dump(data, f)
             print(
                 key,
                 len(values),
                 "seeds",
-                np.round(np.mean(values, 0), 5).tolist(),
+                np.round(np.mean(values, 0), 6).tolist(),
                 f"{time.time() - start:.0f} s",
                 flush=True,
             )
@@ -439,31 +517,70 @@ def render(engine, test, out, only, threads, cap):
 def report(out):
     from scipy.stats import t
 
+    import exact
+
     data = {}
     for name in sorted(os.listdir(out)):
         if name.endswith(".json") and "--" in name:
+            engine, case, _ = name[:-5].split("--")
             with open(os.path.join(out, name)) as f:
-                data[tuple(name[:-5].split("--"))] = json.load(f)
+                d = json.load(f)
+            old = data.setdefault((case, engine), d)
+            if old is not d:
+                old["values"] += d["values"]
+
+    def stats(d):
+        v = np.array(d["values"])
+        return v.mean(0), v.std(0, ddof=1) / np.sqrt(len(v)) / v.mean(0), len(v)
+
+    truth = {
+        name: exact.radiance(*args, 96, 32) for name, args in exact.slabs().items()
+    }
     rows, verdict = [], {}
-    for (engine, case, variant), d in data.items():
-        if engine != "cycles" or ("mitsuba", case, "ref") not in data:
-            continue
-        ref = data[("mitsuba", case, "ref")]
-        a, b = np.array(d["values"]), np.array(ref["values"])
-        sa, sb = (v.std(0, ddof=1) / np.sqrt(len(v)) / v.mean(0) for v in (a, b))
-        diff = a.mean(0) / b.mean(0) - 1
-        half = t.ppf(0.975, min(len(a), len(b)) - 1) * np.hypot(sa, sb) * (1 + diff)
-        for i, region in enumerate(d["regions"]):
-            ok = abs(diff[i]) + half[i] <= 0.003 and max(sa[i], sb[i]) <= 0.001
-            verdict.setdefault(variant, []).append(ok)
-            rows.append(
-                f"{case:14s} {variant:11s} {region:11s} cycles {a.mean(0)[i]:.5f} mitsuba {b.mean(0)[i]:.5f} "
-                f"diff {100 * diff[i]:+.2f} % +-{100 * half[i]:.2f}  se {100 * sa[i]:.2f}/{100 * sb[i]:.2f} % "
-                f"seeds {len(a)}/{len(b)} {'pass' if ok else 'FAIL'}"
-            )
+
+    def judge(group, label, value, ref, se, se_ref, n, other):
+        diff = value / ref - 1
+        half = t.ppf(0.975, n - 1) * np.hypot(se, se_ref) * (1 + diff)
+        ok = abs(diff) + half <= 0.003 and max(se, se_ref) <= 0.001 and n >= 16
+        verdict.setdefault(group, []).append(ok)
+        rows.append(
+            f"{label:42s} {value:.6f} {other} {ref:.6f} diff {100 * diff:+.3f} % +-{100 * half:.3f} "
+            f"se {100 * se:.3f}/{100 * se_ref:.3f} % seeds {n} {'pass' if ok else 'FAIL'}"
+        )
+
+    for case in sorted({c for c, _ in data}):
+        if case in truth:
+            for engine in ("cycles", "mitsuba"):
+                if (case, engine) in data:
+                    mean, se, n = stats(data[case, engine])
+                    judge(
+                        f"test 1 {engine}",
+                        f"{case} {engine}",
+                        mean[0],
+                        truth[case],
+                        se[0],
+                        0.0,
+                        n,
+                        "exact",
+                    )
+        elif (case, "cycles") in data and (case, "mitsuba") in data:
+            a, sa, na = stats(data[case, "cycles"])
+            b, sb, nb = stats(data[case, "mitsuba"])
+            group = "test 3" if case.startswith("rough") else "test 2"
+            for i, region in enumerate(data[case, "cycles"]["regions"]):
+                judge(
+                    group,
+                    f"{case} {region} cycles",
+                    a[i],
+                    b[i],
+                    sa[i],
+                    sb[i],
+                    min(na, nb),
+                    "mitsuba",
+                )
     print("\n".join(rows))
-    for variant, v in verdict.items():
-        print(f"{variant}: {sum(v)} of {len(v)} pass")
+    for group, v in verdict.items():
+        print(f"{group}: {sum(v)} of {len(v)} pass")
 
 
 def main():
@@ -473,11 +590,11 @@ def main():
     ap.add_argument("out", nargs="?")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--threads", type=int, default=0)
-    ap.add_argument("--cap", type=int, default=4000)
+    ap.add_argument("--shard", type=int, nargs=2, default=[0, 1])
     a = ap.parse_args()
     if a.engine == "report":
         return report(a.test)
-    render(a.engine, a.test, a.out, a.only, a.threads, a.cap)
+    render(a.engine, a.test, a.out, a.only, a.threads, a.shard)
 
 
 if __name__ == "__main__":

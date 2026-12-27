@@ -44,7 +44,9 @@ def radiance(sigma_t, albedo, depth, streams=48, doublings=30, n=IOR):
         step = t @ np.linalg.inv(eye - r @ r)
         r, t = r + step @ r @ t, step @ t
     f = np.diag(fresnel_inside(mu, n))
-    below = np.linalg.solve(eye - f @ r, f @ t)  # upward light entering at the bottom, per downward at the top
+    below = np.linalg.solve(
+        eye - f @ r, f @ t
+    )  # upward light entering at the bottom, per downward at the top
     rb = r + t @ below
     source = n * n * (1 - np.diag(f))
     down = np.linalg.solve(eye - f @ rb, source)
@@ -66,4 +68,6 @@ def slabs():
 if __name__ == "__main__":
     for name, args in slabs().items():
         coarse, fine = radiance(*args, 48, 28), radiance(*args, 96, 32)
-        print(f"{name:14s} {fine:.6f}  change from half the streams {abs(fine / coarse - 1):.1e}")
+        print(
+            f"{name:14s} {fine:.6f}  change from half the streams {abs(fine / coarse - 1):.1e}"
+        )
