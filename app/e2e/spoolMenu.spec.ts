@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loadCube, openSetup, setupReaches, setupState } from './helpers';
+import {
+  importOwnerCalibration,
+  loadCube,
+  oldSpools,
+  openSetup,
+  setupReaches,
+  setupState,
+} from './helpers';
 
 // The calibration menu of a spool, on stored synthetic calibrations: two sets that share a filament, one filament
 // with an earlier calibration.
@@ -152,4 +159,21 @@ test('the menu and the same-spool question work by keyboard', async ({ page }) =
   await expect(spool(page, 1)).toHaveAccessibleName(
     /^Slot 1: Sky, calibrated\./,
   );
+});
+
+test('the old built-in set keeps its other four calibrations', async ({ page }) => {
+  await oldSpools(page);
+  await page.goto('/?calphotons=100');
+  await importOwnerCalibration(page);
+  await openSetup(page);
+  await expect(setupState(page)).toHaveText('Calibrated');
+  await spool(page, 1).click();
+  await menuButton(page).click();
+  await item(page, 'Forget calibration').click();
+  await setupReaches(page, 'partial');
+  await expect(spool(page, 1)).toHaveAccessibleName(/, estimate\./);
+  for (const n of [2, 3, 4, 5])
+    await expect(spool(page, n)).toHaveAccessibleName(/, calibrated\./);
+  await page.locator('.message').getByRole('button', { name: 'Undo' }).click();
+  await setupReaches(page, 'calibrated');
 });

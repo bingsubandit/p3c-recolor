@@ -183,6 +183,7 @@ function fileFits(
           held:
             (unsure || !!off?.held || (!!held && !file.retired)) &&
             !isEstimate?.(meta.shared, optics),
+          forgot: !!off?.forgot,
           group: id,
         };
         const terms = termsFromReadings(blocks, fit);
@@ -295,9 +296,10 @@ export function mergeFileCalibrations(
     const theirs = differs(c) ? theirsWins : !c.here && !!c.there;
     const win = theirs ? c.there : c.here;
     if (differs(c) && theirsWins && c.forgotten) {
+      const forgot = fits.some((f) => f.forgot && f.optics.key === c.key);
       for (const r of next.records)
         if (r.family === c.family && r.printerModel === c.printerModel)
-          next = retire(next, r.id, c.key);
+          next = retire(next, r.id, c.key, forgot);
       continue;
     }
     if (!win || (!differs(c) && !theirs)) continue;

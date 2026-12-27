@@ -131,7 +131,13 @@ export interface UserState {
   loadouts: Loadout[];
   calibrations: CalibrationRecord[];
   /** filaments forgotten from a record (calibration/records.ts) */
-  retired?: { record: string; key: string; at: string; held?: true }[];
+  retired?: {
+    record: string;
+    key: string;
+    at: string;
+    held?: true;
+    forgot?: true;
+  }[];
   /** baked tables that came with calibrations: the stored calibration text, verbatim, and its filament order */
   tables?: { order: string[]; text: string }[];
   /** filament key -> earlier keys of the same spool (calibration/records.ts) */

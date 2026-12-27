@@ -90,7 +90,7 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 - Step 6, one set of shared terms: done Dec 26, ahead of the store because it was a colour fault. Also: a refinement under way no longer writes its table back into a slot that a loaded file or a filament edit removes.
 - Steps 2 and 3, the store and the migration: done Dec 26, not used by the app yet (`calibration/records*.ts`). On the baseline states the store gives the recorded colours; the one table that changes is `two-sets`, set a, older than set b's calibration.
 - Step 4, the switch-over: done Dec 26, the app reads and writes calibrations through the one store ([as built](research/per-filament-calibration.md#switch-over-as-built-step-4-dec-26)).
-- Dec 27: the spool menu, the rename question and the two-slot fault are live, old code removed (research file, section 9). Left: corrections per recipe (step 9, can wait).
+- Dec 27: the spool menu, the rename question and the two-slot fault are live, old code removed (research file, section 9). Left: corrections per recipe (step 9), after the release: the design says nothing else depends on it.
 
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 
