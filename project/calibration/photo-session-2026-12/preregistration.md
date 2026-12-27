@@ -270,3 +270,8 @@ The own-strip guard (a patch whose own black strip is flawed is unreadable), the
    - Patches one strip away from a lit strip can move by 0.3 to 1.8 dE00, because their black is interpolated towards it.
 
 The reader's values do not change where no strip is too bright as a whole: targets-v4 and freeze-3 stand if the four development photos read the same, which is checked before the code lands.
+
+**Amendment 8, after implementation (Dec 27 2026; no job 1 photo taken or read).**
+
+- **Commit to score from: `8bf5dcaf`** (replaces `9dedb4cc`). The score and reader pins were re-taken once for Amendment 8's files (`job1Reader.ts`, `ownBlack.ts`, `job1Score.ts`, `job1ReaderPins.ts`). There the pins hold.
+- The four development photos read with the app's rule applied are byte for byte targets-v2, -v3 and -v4: no cell changes, and freeze-3 stands.
