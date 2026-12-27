@@ -84,9 +84,34 @@ for (const [device, viewport] of [
     await dlg.getByLabel(/patches are right/).check();
     await dlg.getByRole('button', { name: 'Apply measured colours' }).click();
     await expect(dlg.getByText(/3 colours recorded/)).toBeVisible();
+    // the photo and its reading are kept with the corrections, also over a reload
+    const kept = () =>
+      page.evaluate(
+        () =>
+          new Promise<string[]>((resolve, reject) => {
+            const open = indexedDB.open('p3c-recolor');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const all = open.result
+                .transaction('kv')
+                .objectStore('kv')
+                .getAllKeys();
+              all.onsuccess = () => {
+                open.result.close();
+                resolve(
+                  (all.result as string[]).filter((k) => k.includes('swatch')),
+                );
+              };
+            };
+          }),
+      );
+    await expect.poll(async () => (await kept()).length).toBe(2);
     // the re-solve leaves the printed mixes and the readings as they were
     expect(await rows.locator('td:nth-child(2)').allTextContents()).toEqual(
       read,
     );
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    expect(await kept()).toHaveLength(2);
     await ctx.close();
   });
