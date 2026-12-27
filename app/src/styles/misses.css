@@ -1,0 +1,63 @@
+/* What a photo of the card did not read (MissMap.tsx). */
+.misses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.misses h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+}
+.misses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--s-4);
+}
+.misses figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  min-width: 0;
+}
+.misses figure svg {
+  width: 100%;
+  height: auto;
+}
+.misses ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* marks are drawings on the card: a light edge under an amber line reads on any patch colour */
+.miss-mark * {
+  fill: none;
+}
+.miss-mark .halo {
+  stroke: var(--surface);
+  stroke-width: 5;
+}
+.miss-mark .line {
+  stroke: var(--warn);
+  stroke-width: 2.5;
+}
+.miss-mark .badge {
+  fill: var(--surface);
+}
+.miss-mark.elsewhere .line {
+  stroke-dasharray: 4 3;
+}
+
+.ca .ui-dialog-foot {
+  flex-wrap: wrap;
+}
+.ca-why {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+}

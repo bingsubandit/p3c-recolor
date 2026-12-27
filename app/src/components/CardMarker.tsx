@@ -66,7 +66,7 @@ const READ_AGAINST: Record<NormMethod, string> = {
   white: 'the white strips only',
   black: 'the black strips only',
 };
-const PHOTO_TYPES = 'image/*,.dng,image/x-adobe-dng';
+export const PHOTO_TYPES = 'image/*,.dng,image/x-adobe-dng';
 const ONE_COLUMN_NOTE =
   'This card has one column, which the app cannot find reliably.';
 
@@ -104,12 +104,20 @@ export function CardExample({
   plan,
   cur,
   corners = true,
+  label,
+  testId = 'card-example',
+  children,
 }: {
   plan: CardPlan;
   /** corner to click now (0-3; others: none) */
   cur: number;
   /** the numbered corner marks */
   corners?: boolean;
+  /** what the drawing shows, when it is not the plain card */
+  label?: string;
+  testId?: string;
+  /** drawn over the card; `s` is drawing units per card mm */
+  children?: (s: number) => React.ReactNode;
 }) {
   const W = 300,
     s = W / plan.width,
@@ -124,13 +132,14 @@ export function CardExample({
     <svg
       role="img"
       aria-label={
-        corners
+        label ??
+        (corners
           ? 'Example: the four outer corners of the card'
-          : 'The calibration card'
+          : 'The calibration card')
       }
       viewBox={`-14 -14 ${W + 28} ${H + 28}`}
       width={W + 28}
-      data-testid="card-example"
+      data-testid={testId}
     >
       {plan.strips.map((st, i) => (
         <rect
@@ -190,6 +199,7 @@ export function CardExample({
             </text>
           </g>
         ))}
+      {children?.(s)}
     </svg>
   );
 }
@@ -204,6 +214,8 @@ export interface CardMarkerProps {
   canvasLabel?: string;
   /** the photo as it is read now, for the picture a calibration keeps; null while there is none */
   onShot?: (shot: ShotInput | null) => void;
+  /** a photo chosen elsewhere, read when the marker mounts */
+  file?: File;
 }
 
 export function CardMarker({
@@ -214,6 +226,7 @@ export function CardMarker({
   onInfo,
   canvasLabel = 'Photo of the card',
   onShot,
+  file,
 }: CardMarkerProps) {
   const [thumb, setThumb] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Loaded | null>(null);
@@ -663,6 +676,10 @@ export function CardMarker({
     }
   };
 
+  const readFile = useRef(onFile);
+  readFile.current = onFile;
+  useEffect(() => void readFile.current(file), [file]);
+
   const hint =
     expected === 'paper'
       ? 'Click the white paper.'
@@ -674,6 +691,12 @@ export function CardMarker({
   const beside = colourNubs.filter((n) => n.perNub).length;
   // a refused photo shows its refusal and nothing that repeats it
   const refusal = issues.find((i) => i.severity === 'block');
+  // unread patches and sections are marked on the picture of the card (MissMap); a refusal still says so here
+  const said = issues.filter(
+    (i) =>
+      i.severity === 'block' ||
+      (i.code !== 'cell-unreadable' && i.code !== 'clipped-highlights'),
+  );
   // open by itself when there is something to do in it
   const adjustOpen =
     adjust ?? (phase === 'manual' || (needsWhitePaper() && !paper));
@@ -710,7 +733,7 @@ export function CardMarker({
       <div className="card-status">
         {photo && (
           <PhotoIssues
-            issues={refusal ? [refusal] : issues}
+            issues={refusal ? [refusal] : said}
             noun="patch"
             short
           />

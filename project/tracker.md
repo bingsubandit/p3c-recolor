@@ -68,6 +68,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.17  | One calibration store per filament                           | open            |
 | U.18  | Calibrations survive app updates                             | steps 1, 3 done |
 | U.19  | Split a file into its objects                                | open            |
+| U.20  | Every unread patch and strip section is shown                | done            |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
@@ -97,6 +98,8 @@ U.18, calibrations survive app updates (design running). Must be done before rel
 U.18 build step 1 (save the data) is in the app: every card calibration keeps each photo's card pixels and the numbers of its reading ([`docs/state.md`](../docs/state.md)). Step 3 (Dec 27): the setup file carries a copy of each picture of the calibrations in use at 6 px per mm, about 0.8 MB per calibration of 3 photos (synthetic pictures: squared change of the 3-photo cell light 0.03 to 0.05 of its repeat variance; on real photos this size does not hold today's reading exactly, decision of Dec 27). Steps 2 and 4 to 7 are open.
 
 U.19, split a file into its objects (in this release). Scope: a Split button for an opened 3MF with more than one object; each becomes its own object on the plate (rotate, remove, own plate), same shared palette, undo puts them back. Decision: [ledger](decisions.md), Dec 26. Build steps 1 to 4 done (Dec 27): Split in the Objects list; an object can be a share of a file's build items (`lib/scene/share.ts`) and is exported from its own cut of the file (`lib/threemf/carve.ts`); exports without shares are byte-identical (except that a file with several plates opened alone now gets a tower position per plate); a joined export names variable layer height, pauses, colour changes by height, custom G-code and brim ears it leaves out. A file with several plates is split when it is added to other models. Objects that fit together in the file are named ("Body and Inlay print apart", `lib/scene/outline.ts`). Session v5. Next: slice check of a split file (step 5); Maia opens one in Studio.
+
+U.20 (Maia, 2026-12-27: "ANY misses should be shown and we decide when to recommend a retake"): the photo step, the result and the saved calibration mark every unread patch and strip section on a picture of the card, with why (`MissMap.tsx`, `lib/calibration/misses.ts`). "Take another photo" is the main button only when a patch is in no photo or a filament would stay an estimate; that check now runs in the background while the photos are open and the run reuses it (same rows, same result).
 
 ## Parked
 

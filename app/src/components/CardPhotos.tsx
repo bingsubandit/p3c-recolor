@@ -3,19 +3,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   combineMeasurements,
-  UNREADABLE_NOTE,
+  disagreeNote,
   type DroppedReading,
 } from '../lib/calibration/combine';
+import { photoMisses, type PhotoMisses } from '../lib/calibration/misses';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import { photoCountWarning } from '../lib/calibration/photoBudget';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
-import type { ShotInput } from '../lib/calibration/photos';
+import { shotFacts, type ShotInput } from '../lib/calibration/photos';
 import {
   CardMarker,
+  PHOTO_TYPES,
   type CardMarkerProps,
   type MarkerInfo,
 } from './CardMarker';
-import { Thumbs } from '../ui';
+import { MissMap } from './MissMap';
+import { FilePicker, Thumbs } from '../ui';
 
 export interface CardPhotosProps extends CardMarkerProps {
   /** the combined cells (see lib/calibration/combine.ts) */
@@ -34,6 +37,12 @@ export interface CardPhotosProps extends CardMarkerProps {
   /** shown under the drop area while there is no photo yet */
   intro?: React.ReactNode;
   onHasPhoto?: (has: boolean) => void;
+  /** what each photo that has a reading did not read */
+  onMisses?: (misses: PhotoMisses[]) => void;
+  /** the cells the calibration uses (default: the combined cells) */
+  used?: ReadonlySet<number>;
+  /** filled with "choose one more photo" (the earlier ones stay) */
+  addRef?: React.RefObject<(() => void) | null>;
   /** a photo's card was not found (its corners are placed by hand) */
   onNotFound?: (notFound: boolean) => void;
 }
@@ -61,6 +70,9 @@ export function CardPhotos({
   intro,
   onHasPhoto,
   onNotFound,
+  onMisses,
+  used,
+  addRef,
   canvasLabel = 'Photo of the card',
 }: CardPhotosProps) {
   const [count, setCount] = useState(1);
@@ -68,6 +80,23 @@ export function CardPhotos({
   const [nubsBy, setNubsBy] = useState<MeasuredNub[][]>([]);
   const [issuesBy, setIssuesBy] = useState<QualityIssue[][]>([]);
   const [infoBy, setInfoBy] = useState<MarkerInfo[]>([]);
+  const [shotBy, setShotBy] = useState<(ShotInput | undefined)[]>([]);
+  const [fileBy, setFileBy] = useState<(File | undefined)[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  if (addRef) addRef.current = () => picker.current?.click();
+  /** one more photo: into the last place if that is still empty */
+  const addFile = (file: File | undefined) => {
+    if (!file) return;
+    const last = count - 1;
+    const at = (infoBy[last]?.state ?? 'empty') === 'empty' ? last : count;
+    setFileBy((a) => {
+      const b = a.slice();
+      b[at] = file;
+      return b;
+    });
+    setCount(at + 1);
+    setShown(at);
+  };
   const asked = useMemo(
     () => plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
     [plan],
@@ -77,10 +106,24 @@ export function CardPhotos({
     [nubsBy, asked],
   );
   const issues = useMemo(() => issuesBy.flat(), [issuesBy]);
-  // the refused photo says so itself
-  const refused = issuesBy[shown]?.some((i) => i.severity === 'block');
-  const refs = useRef({ onMeasured, onQuality, onSpread, onPhotos });
-  refs.current = { onMeasured, onQuality, onSpread, onPhotos };
+  const misses = useMemo(
+    () =>
+      shotBy.flatMap((s, k) =>
+        s
+          ? [photoMisses(plan, shotFacts(s, k + 1, plan), combined.dropped)]
+          : [],
+      ),
+    [shotBy, plan, combined],
+  );
+  const combinedCells = useMemo(
+    () => new Set(combined.nubs.map((n) => n.index)),
+    [combined],
+  );
+  const refs = useRef({ onMeasured, onQuality, onSpread, onPhotos, onMisses });
+  refs.current = { onMeasured, onQuality, onSpread, onPhotos, onMisses };
+  useEffect(() => {
+    refs.current.onMisses?.(misses);
+  }, [misses]);
   useEffect(() => {
     refs.current.onMeasured(combined.nubs);
   }, [combined]);
@@ -153,7 +196,9 @@ export function CardPhotos({
             onInfo={setAt(setInfoBy, k)}
             onShot={(s) => {
               if (shots?.current) shots.current[k] = s ?? undefined;
+              setAt(setShotBy, k)(s ?? undefined);
             }}
+            file={fileBy[k]}
             canvasLabel={
               k === 0 ? canvasLabel : `Extra photo ${k + 1}, ${canvasLabel}`
             }
@@ -166,17 +211,22 @@ export function CardPhotos({
           {photoCountWarning(count)}
         </p>
       )}
-      {combined.notes.map((t) => (
+      {disagreeNote(combined.disagree).map((t) => (
         <p key={t} className="note" role="status">
           {t}
         </p>
       ))}
-      {combined.unreadable.length > 0 && !refused && (
-        <p className="note bad" role="status">
-          {combined.unreadable.length} patch
-          {combined.unreadable.length === 1 ? '' : 'es'} could not be read.{' '}
-          {UNREADABLE_NOTE}
-        </p>
+      <MissMap plan={plan} photos={misses} used={used ?? combinedCells} />
+      {addRef && (
+        <FilePicker
+          ref={picker}
+          accept={PHOTO_TYPES}
+          aria-label="Take another photo"
+          onChange={(e) => {
+            addFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
       )}
       <div hidden={waiting}>{aside}</div>
     </div>

@@ -5,10 +5,14 @@ import { ESTIMATE_SEED } from '../genericOptics';
 import { modelFromSetAsync, type FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { CardPlan } from './card';
-import { planCoverage, type CoverageStage } from './cardCoverage';
+import {
+  planCoverage,
+  type CoverageStage,
+  type RecipeRow,
+} from './cardCoverage';
 import { runWorkerOnce } from '../workers';
 import CoverageWorker from './coverage.worker?worker&inline';
-import type { CoverageJob, CoverageResult } from './coverage.worker';
+import type { CoverageJob, CoverageResult, RowsJob } from './coverage.worker';
 import {
   DEFAULT_BLACK_BASE,
   DEFAULT_WHITE_BASE,
@@ -58,6 +62,54 @@ export interface CoverageExtra {
   sigmaModel?: number;
 }
 
+// The rows of one model and card, computed once: the photo step asks for them in the background and the run that
+// follows uses the same ones.
+let kept:
+  | {
+      key: string;
+      abort: AbortController;
+      rows: Promise<Map<string, RecipeRow>>;
+    }
+  | undefined;
+
+/** Stop and forget the rows (the calibration dialog closed). */
+export function dropCoverageRows(): void {
+  kept?.abort.abort();
+  kept = undefined;
+}
+
+function rowsOf(model: Model, plan: CardPlan) {
+  const key = JSON.stringify([model, plan.planId]);
+  if (kept?.key !== key) {
+    dropCoverageRows();
+    const abort = new AbortController();
+    const rows = runWorkerOnce<Map<string, RecipeRow>>(
+      new CoverageWorker(),
+      { model, plan, rows: true } satisfies RowsJob,
+      { signal: abort.signal },
+    );
+    kept = { key, abort, rows };
+    rows.catch(() => {
+      if (kept?.rows === rows) kept = undefined;
+    });
+  }
+  return kept.rows;
+}
+
+/** `p`, rejecting with an AbortError as soon as `signal` aborts (`p` itself goes on). */
+const unlessAborted = <T>(p: Promise<T>, signal?: AbortSignal): Promise<T> =>
+  !signal
+    ? p
+    : new Promise<T>((resolve, reject) => {
+        const stop = () =>
+          reject(new DOMException('The operation was aborted.', 'AbortError'));
+        if (signal.aborted) return stop();
+        signal.addEventListener('abort', stop, { once: true });
+        p.then(resolve, reject).finally(() =>
+          signal.removeEventListener('abort', stop),
+        );
+      });
+
 export function runCoverage(
   model: Model,
   plan: CardPlan,
@@ -74,6 +126,14 @@ export function runCoverage(
         ...(extra.sigmaModel !== undefined
           ? { sigmaModel: extra.sigmaModel }
           : {}),
+      }),
+    );
+  if (!stages.includes('filtered') && extra.sigmaModel === undefined)
+    return unlessAborted(rowsOf(model, plan), signal).then((rows) =>
+      planCoverage(model, plan, accepted, {
+        stages,
+        rows,
+        ...(extra.relSe ? { relSe: new Map(extra.relSe) } : {}),
       }),
     );
   return runWorkerOnce<CoverageResult>(
