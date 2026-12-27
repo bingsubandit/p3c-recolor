@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { openCalibrate, setupState, oldSpools } from './helpers';
+import { openCalibrate, openSetup, setupState, oldSpools } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -102,7 +102,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(confirm(dlg)).toBeDisabled();
   await expect(
     dlg.getByText(
-      'Photos are not uploaded. A small picture of the card is saved in this browser.',
+      'Photos are not uploaded. A small picture of the card is saved with your setup.',
     ),
   ).toBeVisible();
 
@@ -188,7 +188,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
       for (const k of pictures) {
         const p = await request(kv().get(k));
         for (const r of [p.card, p.paper].filter(Boolean)) {
-          bytes += r.data.length + (r.clipped?.length ?? 0);
+          bytes +=
+            r.data.length + (r.clipped?.length ?? 0) + (r.share?.length ?? 0);
           all += new TextDecoder('latin1').decode(r.data);
         }
         all += JSON.stringify(p, (_k, v) =>
@@ -198,6 +199,9 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
       const [block] = JSON.parse(text).blocks;
       return {
         pictures: pictures.length,
+        small: (
+          (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
+        )?.small,
         bytes,
         cells: block.shots?.[0]?.measured.nubs.length ?? 0,
         plan: block.plan?.planId === block.card.planId,
@@ -229,6 +233,42 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect(page.getByTestId('refining')).toHaveCount(0);
   const done = await refined();
   expect(done.version).toContain(`90 deg refined for ${done.n} recipes`);
+
+  // the setup file carries a small copy of the picture, and gives it to a browser that has nothing
+  const save = async () => {
+    const setup = await openSetup(page);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      setup.getByRole('button', { name: 'Save', exact: true }).click(),
+    ]);
+    await page.getByRole('button', { name: 'Close setup' }).click();
+    const path = await download.path();
+    return { path, file: JSON.parse(readFileSync(path, 'utf8')) };
+  };
+  const first = await save();
+  await expect(page.getByText('Setup saved, with card pictures')).toBeVisible();
+  expect(first.file.pictures).toHaveLength(1);
+  const { picture } = first.file.pictures[0];
+  expect(picture.small).toBe(true);
+  expect(JSON.stringify(first.file.pictures).length).toBeLessThan(400_000);
+  expect(errors).toEqual([]);
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise<void>((res) => {
+      const r = indexedDB.deleteDatabase('p3c-recolor');
+      r.onsuccess = r.onerror = r.onblocked = () => res();
+    });
+  });
+  await page.goto('about:blank');
+  // the storage setup of this file cannot run on a blank page
+  errors.length = 0;
+  await page.goto('/?calphotons=100');
+  await page.getByTestId('mysetup-file').first().setInputFiles(first.path);
+  await expect(page.getByText(/Setup loaded/)).toBeVisible();
+  await expect.poll(async () => (await stored()).pictures).toBe(1);
+  expect((await stored()).small).toBe(true);
+  const again = await save();
+  expect(again.file.pictures).toEqual(first.file.pictures);
   expect(errors).toEqual([]);
 });
 

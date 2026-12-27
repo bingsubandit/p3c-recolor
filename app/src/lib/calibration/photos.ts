@@ -18,6 +18,11 @@ import {
   type Rect,
   type Region,
 } from './pictureCodec';
+import {
+  shrinkPicture,
+  smallPixels,
+  type SmallPictureRecord,
+} from './smallPicture';
 import PictureWorker from './picture.worker?worker&inline';
 import type { QualityIssue } from './photoQuality';
 import type { LensWarp } from './raw/lens';
@@ -81,19 +86,26 @@ export interface ShotFacts {
   error?: string;
 }
 
+/** Photo px per mm of card, from the corners and the card's size. */
+export function pxPerMm(
+  [a, b, c, d]: Corners,
+  plan: Pick<CardPlan, 'width' | 'height'>,
+): number {
+  const len = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.y - q.y);
+  return (
+    ((len(a, b) + len(d, c)) / plan.width +
+      (len(a, d) + len(b, c)) / plan.height) /
+    4
+  );
+}
+
 /** The rectangle of the photo around the card: the corners' bounding box and the margin. */
 export function cropRect(
   corners: Corners,
   image: { width: number; height: number },
   plan: Pick<CardPlan, 'width' | 'height'>,
 ): Rect {
-  const [a, b, c, d] = corners;
-  const len = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.y - q.y);
-  const pxPerMm =
-    ((len(a, b) + len(d, c)) / plan.width +
-      (len(a, d) + len(b, c)) / plan.height) /
-    4;
-  const m = CROP_MARGIN_MM * pxPerMm;
+  const m = CROP_MARGIN_MM * pxPerMm(corners, plan);
   const xs = corners.map((p) => p.x),
     ys = corners.map((p) => p.y);
   return within(
@@ -158,7 +170,12 @@ export function shotFacts(
 
 // ---- the picture --------------------------------------------------------------------------------------------
 
-/** One record per photo, in the `kv` store. */
+/**
+ * One record per photo, in the `kv` store: this full-size one, or, where it was loaded from a setup file, the small
+ * copy of it (smallPicture.ts, which also says how such a copy may be read again).
+ */
+export type StoredPicture = PictureRecord | SmallPictureRecord;
+
 export interface PictureRecord {
   v: 1;
   /** size of the photo the regions are cut from */
@@ -228,33 +245,74 @@ export async function encodePicture(
   return { ...head, card, ...(paper ? { paper } : {}) };
 }
 
-/** Pack in a worker; on the main thread where there are none (tests). */
+/** What the worker is asked: to pack a rectangle, or to make the small copy of a picture. */
+export type PictureJob =
+  { cut: Cut } | { shrink: PictureRecord; pxPerMm: number };
+
+/** In a worker; on the main thread where there are none (tests). */
+async function away<T>(
+  job: PictureJob,
+  here: () => Promise<T>,
+  transfer: Transferable[] = [],
+): Promise<T> {
+  if (typeof Worker === 'undefined') return here();
+  return runWorkerOnce<T, { done?: T; error?: string }>(
+    new PictureWorker(),
+    job,
+    {
+      transfer,
+      onMessage: ({ done, error }) => {
+        if (!done) throw new Error(error);
+        return { value: done };
+      },
+    },
+  );
+}
+
 const encodeAway = (cut: Cut): Promise<Region> =>
-  typeof Worker === 'undefined'
-    ? encodeCut(cut)
-    : runWorkerOnce<Region, { region?: Region; error?: string }>(
-        new PictureWorker(),
-        cut,
-        {
-          transfer: [cut.rgb.buffer],
-          onMessage: ({ region, error }) => {
-            if (!region) throw new Error(error);
-            return { value: region };
-          },
-        },
-      );
+  away({ cut }, () => encodeCut(cut), [cut.rgb.buffer]);
+
+/** The small copy of a stored picture; one that is small already is itself. */
+export const smallCopy = async (
+  p: StoredPicture,
+  px: number,
+): Promise<SmallPictureRecord> =>
+  'small' in p
+    ? p
+    : away({ shrink: p, pxPerMm: px }, () => shrinkPicture(p, px));
 
 /**
  * The picture on the pixel grid of the photo (black outside what was kept). 8-bit photos give their decoded values
- * back; a RAW picture is linear, cut at zero as its decoder cuts the photo, and clipped exactly where it was.
+ * back; a RAW picture is linear, cut at zero as its decoder cuts the photo, and clipped exactly where it was. A
+ * small copy is linear too, and is read by the rules of smallPicture.ts.
  */
-export async function readPicture(p: PictureRecord): Promise<ImageLike> {
+export async function readPicture(p: StoredPicture): Promise<ImageLike> {
   const n = p.width * p.height * 4;
   const data = new Uint8ClampedArray(n);
-  const dataF32 = p.space === 'linear' ? new Float32Array(n) : undefined;
+  const small = 'small' in p;
+  const dataF32 =
+    small || p.space === 'linear' ? new Float32Array(n) : undefined;
   const above = Math.fround(CLIP_LIN * (1 + 1e-6)),
     under = Math.fround(CLIP_LIN * (1 - 1e-6));
-  for (const r of [p.paper, p.card]) {
+  if (small)
+    for (const r of [p.paper, p.card]) {
+      if (!r) continue;
+      const rgb = await smallPixels(r, p.space === 'linear');
+      for (let y = 0; y < r.from.height; y++)
+        for (let x = 0; x < r.from.width; x++) {
+          const i = (y * r.from.width + x) * 3,
+            o = ((y + r.y) * p.width + x + r.x) * 4;
+          for (let c = 0; c < 3; c++) {
+            dataF32![o + c] = rgb[i + c];
+            data[o + c] = Math.round(
+              255 * linearToSrgb(Math.max(0, Math.min(1, rgb[i + c]))),
+            );
+          }
+          data[o + 3] = 255;
+          dataF32![o + 3] = 1;
+        }
+    }
+  for (const r of small ? [] : [p.paper, p.card]) {
     if (!r) continue;
     const { rgb, clipped } = await decodeRegion(r);
     for (let y = 0; y < r.height; y++)
@@ -278,7 +336,7 @@ export async function readPicture(p: PictureRecord): Promise<ImageLike> {
   }
   const size = { width: p.width, height: p.height, data };
   return dataF32
-    ? { ...size, linear: true, dataF32 }
+    ? { ...size, linear: true as const, dataF32 }
     : { ...size, colorSpace: p.space as PhotoColorSpace };
 }
 

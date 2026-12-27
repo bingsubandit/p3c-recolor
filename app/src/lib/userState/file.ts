@@ -22,6 +22,7 @@ import {
   printedCards,
   printedSwatches,
 } from '../calibration/cardPlanStore';
+import { loadPictures, savedPictures } from '../calibration/pictureFile';
 import { addReadings } from '../calibration/readings';
 import * as Corr from '../corrections';
 import {
@@ -63,10 +64,18 @@ import { buildUserStateFromLegacy, readLegacyTexts } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
 
-/** The whole user state as file text: printers, filaments, loadouts, calibrations (with their tables), corrections. */
+/**
+ * The whole user state as file text: printers, filaments, loadouts, calibrations (with their tables, readings and
+ * card pictures), corrections.
+ */
 export async function exportUserStateText(now = new Date()): Promise<string> {
   const { state } = await buildUserStateFromLegacy(now);
-  return JSON.stringify({ ...state, appBuild: BUILD_ID });
+  const pictures = await savedPictures(state);
+  return JSON.stringify({
+    ...state,
+    appBuild: BUILD_ID,
+    ...(pictures.length ? { pictures } : {}),
+  });
 }
 
 /** How many stored records a saved file leaves out because they cannot be read. */
@@ -531,6 +540,8 @@ export async function applyImport(
     ...inc.calibrations.flatMap((r) => r.readings ?? []),
     ...(inc.supersededReadings ?? []),
   ]);
+  // after the readings: a picture is only kept for a block that is stored
+  await loadPictures(inc.pictures ?? []);
 
   // ---- corrections
   let corrections = 0;

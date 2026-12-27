@@ -7,6 +7,7 @@ import {
 } from 'react';
 import './Calibration.css';
 import '../styles/calibrate.css';
+import { askToKeepStorage } from '../lib/state/storage';
 import { buildCardPrint, planCard } from '../lib/calibration/card';
 import { holdBackground } from '../lib/topRecipe';
 import {
@@ -477,8 +478,8 @@ function CardCalibration({
           </Checkbox>
         )}
         <p className="note">
-          Photos are not uploaded. A small picture of the card is saved in this
-          browser.
+          Photos are not uploaded. A small picture of the card is saved with
+          your setup.
         </p>
         {hasPhoto && !mustChoose && (
           <Disclosure title="Photo tips">
@@ -632,6 +633,7 @@ function CalibrationFlow({
 }: Parameters<typeof CalibrationDialog>[0]) {
   // the palette's swatch is fixed for this dialog: solving again after applying must not renumber its nubs
   const [swatch] = useState(swatchProp);
+  useEffect(askToKeepStorage, []);
   return swatch !== undefined ? (
     <SwatchCalibration
       swatch={swatch}
