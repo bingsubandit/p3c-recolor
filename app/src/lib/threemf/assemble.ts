@@ -144,8 +144,8 @@ const BY_HEIGHT = [
   'Metadata/Prusa_Slicer_custom_gcode_per_print_z.xml',
 ];
 const BRIM_EARS = 'Metadata/brim_ear_points.txt';
-/** their custom G-code types: 0 colour change, 1 pause, 2 tool change */
-const BY_HEIGHT_TYPE = /<(?:layer|code)\b[^>]*?\stype="([012])"/g;
+/** their custom G-code types: 0 colour change, 1 pause, 2 tool change, 3 template G-code, 4 custom G-code */
+const BY_HEIGHT_TYPE = /<(?:layer|code)\b[^>]*?\stype="([0-4])"/g;
 
 export async function droppedByJoin(
   zips: readonly JSZip[],
@@ -154,6 +154,7 @@ export async function droppedByJoin(
   let height = false,
     pauses = false,
     colours = false,
+    gcode = false,
     ears = false;
   for (const zip of zips) {
     const text = async (f: string) =>
@@ -173,7 +174,8 @@ export async function droppedByJoin(
     for (const f of BY_HEIGHT)
       for (const [, type] of (await text(f)).matchAll(BY_HEIGHT_TYPE))
         if (type === '1') pauses = true;
-        else colours = true;
+        else if (type === '0' || type === '2') colours = true;
+        else gcode = true;
     ears ||= (await text(BRIM_EARS)).trim() !== '';
   }
   return {
@@ -181,6 +183,7 @@ export async function droppedByJoin(
     left: [
       ...(pauses ? ['No pauses'] : []),
       ...(colours ? ['No colour changes'] : []),
+      ...(gcode ? ['No custom G-code'] : []),
       ...(ears ? ['No brim ears'] : []),
     ],
   };
