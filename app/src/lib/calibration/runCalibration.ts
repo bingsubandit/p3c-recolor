@@ -12,6 +12,7 @@ import type { CardCoverage } from './cardCoverage';
 import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
 import { fitAndBake, type FitSummary } from './fit';
+import { liveSearch } from './fitSearch';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
@@ -155,6 +156,8 @@ export interface CardFitInput {
   shots?: ShotFacts[];
   fitAnyway?: boolean;
   photons?: number;
+  /** Monte Carlo seed of the fit; absent: the library default, which is what the app runs */
+  seed?: number;
   workers: number;
   signal: AbortSignal;
   onProgress?: CalibrationInput['onProgress'];
@@ -176,6 +179,7 @@ export async function fitCard({
   shots,
   fitAnyway,
   photons,
+  seed,
   workers,
   signal,
   onProgress,
@@ -210,7 +214,11 @@ export async function fitCard({
     free,
     { photons, signal },
   );
-  const fit = calibrationInputs(start, set).fitOptions(free, photons, pairs);
+  const fit = {
+    ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
+    ...liveSearch(),
+    ...(seed === undefined ? {} : { seed }),
+  };
   const readings = draftReadings({
     plan,
     measured: fitted,

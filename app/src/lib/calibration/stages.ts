@@ -10,10 +10,20 @@
 // computed again.
 export type Stage = 'read' | 'combine' | 'fit' | 'model';
 
+/**
+ * The `lmmap` search in the app's fit (fitSearch.ts). Off until the owner approves; `?lmmap` turns it on for one page.
+ * Switching it on is stage `fit` version 3: its entry goes into stageLedger.json then.
+ */
+export const LMMAP_FIT = false;
+export const lmmapFit = (): boolean =>
+  LMMAP_FIT ||
+  (typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).has('lmmap'));
+
 export const STAGES: Record<Stage, number> = {
   read: 3,
   combine: 2,
-  fit: 2,
+  fit: lmmapFit() ? 3 : 2,
   model: 1,
 };
 
