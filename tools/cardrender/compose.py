@@ -52,12 +52,12 @@ def fresnel(ci):
     return 0.5 * (a * a + b * b)
 
 
-def reflection(light, pitch, rib, ground):
+def reflection(light, pitch, rib, ground, tilt=0.0):
     """First reflection (3,) off the face: normals tilted up to +-rib degrees, seen from `pitch` degrees above."""
     p = np.radians(pitch)
     d = np.array([0, np.cos(p), -np.sin(p)])
     total = np.zeros(3)
-    alphas = np.radians(rib) * (2 * (np.arange(64) + 0.5) / 64 - 1)
+    alphas = np.radians(tilt) + np.radians(rib) * (2 * (np.arange(64) + 0.5) / 64 - 1)
     for al in alphas:
         n = np.array([0, -np.cos(al), np.sin(al)])
         ci = -(d @ n)
@@ -77,6 +77,21 @@ def reflection(light, pitch, rib, ground):
         else:
             total += fresnel(ci) * ground * light.mean(1)
     return total / len(alphas)
+
+
+# A printed wall is a stack of rounded beads, one per 0.2 mm layer: its normal swings up and down by about this much.
+BEAD_TILT = 10.0
+
+
+def irradiance(light, tilt):
+    """Light falling on a facet tilted by `tilt` degrees (positive = upward), summed over the sky and channels."""
+    a = np.radians(tilt)
+    return float(
+        (
+            light.sum(0)
+            * np.maximum(bin_directions() @ np.array([0, -np.cos(a), np.sin(a)]), 0)
+        ).sum()
+    )
 
 
 def bilinear(grid, row, col):
@@ -147,29 +162,49 @@ class Scene:
         ut = np.interp(self.u, self.printed, self.nominal)
         rr, cc = np.meshgrid(v / 0.25 - 0.5, ut / 0.1 - 0.5, indexing="ij")
         f = bilinear(e, rr, cc).astype("f4")
+        # the height profile of the layers: the facet's tilt at each height, the phase wandering slowly along the card
+        z = H - v
+        phase = gaussian_filter1d(
+            self.rng.standard_normal(len(self.u)), 80, mode="wrap"
+        )
+        wave = np.sin(2 * np.pi * z[:, None] / 0.2 + 0.6 * phase[None, :] / phase.std())
+        tilts = np.linspace(-BEAD_TILT, BEAD_TILT, 13)
+        refl, shade = 0, 0
         for light, g in self.lights:
-            r = reflection(light, s["pitch"], s["rib"], s["ground"]).astype("f4")
-            f += r * self.along(g, self.u).astype("f4")[None, :, None]
+            along = self.along(g, self.u).astype("f4")
+            table = np.array(
+                [reflection(light, s["pitch"], s["rib"], s["ground"], t) for t in tilts]
+            )
+            refl = (
+                refl
+                + np.stack(
+                    [
+                        np.interp(wave * BEAD_TILT, tilts, table[:, c]).astype("f4")
+                        for c in range(3)
+                    ],
+                    -1,
+                )
+                * along[None, :, None]
+            )
+            shade = (
+                shade
+                + np.interp(
+                    wave * BEAD_TILT, tilts, [irradiance(light, t) for t in tilts]
+                ).astype("f4")
+                * along[None, :]
+            )
+        shade = shade / shade.mean(0, keepdims=True) - 1
+        f += refl
         kind = kind_map(self.u, v, self.printed)
         ln = np.zeros(kind.shape, "f4")
-        z = H - v
         for k, name in enumerate(("cell", "white", "black")):
             x = (
                 texture.field(self.rng, self.tex["texture"][name], kind.shape, FINE)
                 * self.tex["texture_gain"][name]
                 * s["texture_scale"]
             )
-            phase = gaussian_filter1d(
-                self.rng.standard_normal(len(self.u)), 80, mode="wrap"
-            )
-            phase = 0.6 * phase / phase.std()
-            x += (
-                self.tex["line"][name]
-                * self.tex["line_gain"][name]
-                * s["line_scale"]
-                * np.sqrt(2)
-                * np.cos(2 * np.pi * z[:, None] / 0.2 + phase[None, :])
-            )
+            # how much of the facet's own light stays in place: much in opaque filament, little in white
+            x += self.tex["shade"][name] * s["line_scale"] * shade
             ln[kind == k] = x[kind == k]
         f *= np.exp(ln - ln.var() / 2)[..., None]
         white = np.median(f[int(5 / FINE) : int(15 / FINE)][:, kind[0] == 1][..., 1])

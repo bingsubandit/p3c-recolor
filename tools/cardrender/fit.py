@@ -12,9 +12,11 @@ import real_stats
 import stats
 import texture
 
-# set from draws against the build photos' statistics (the camera chain smooths what was measured after it once)
-LINE_GAIN = {"cell": 4.2, "white": 2.6, "black": 3.9}
+# set from draws against the build photos' statistics (the camera chain smooths what was measured after it once):
+# SHADE is how much of a layer facet's own light stays in place (the 0.2 mm lines)
+SHADE = {"cell": 0.35, "white": 0.02, "black": 0.4}
 TEXTURE_GAIN = {"cell": 1.0, "white": 1.2, "black": 1.25}
+
 
 if __name__ == "__main__":
     photos, ref = [], []
@@ -50,12 +52,7 @@ if __name__ == "__main__":
             )
     model = dict(
         texture=texture.measure(photos),
-        line={
-            k: float(np.mean([r["line_" + k] for r in ref])) / 100
-            for k in ("cell", "white", "black")
-        },
-        # what the camera chain takes off a 0.2 mm ripple: set from draws against the build photos (README.md)
-        line_gain=LINE_GAIN,
+        shade=SHADE,
     )
     with open(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "texture.json"), "w"
@@ -67,6 +64,4 @@ if __name__ == "__main__":
             k,
             "variance",
             float(psd.sum() * (texture.DF / texture.PPM) ** 2),
-            "line",
-            model["line"][k],
         )

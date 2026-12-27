@@ -41,7 +41,7 @@ first reflection, relative to black and white the same way. Light from neighbour
 
 - Optics: `app/tests/fixtures/historical/model_cone.json`, index 1.459. Foot, paper sheet: fixed in `cardtrace.c`.
 - From APC_0056 and APC_0060 (build photos) only: the surface texture's spectrum and value distribution per patch kind,
-  the 0.2 mm layer ripple (`line_gain` restores what the camera takes off it), the mirrored share at a seam (0.7, from the
+  the strength of the 0.2 mm layer lines (a height profile that tilts the surface: tilt 10 degrees and the `shade` weights), the mirrored share at a seam (0.7, from the
   white level beside an edge), the edge offsets (0.27 mm rms), background colours.
 - Camera: DNG tags and noise profile of an owner photo (calibration numbers, no picture content); focal length, blur and
   colour fringe are assumptions.

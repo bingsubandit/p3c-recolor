@@ -24,9 +24,18 @@ const raw = decodeDng(
 const image = applyOrientation(raw.image, raw.orientation) as typeof raw.image;
 const plan = planCard();
 const found = detectInPhoto(image, layoutOf(plan));
-const read =
-  found.corners &&
-  measureCard({ image, corners: found.corners, cornerCov: found.cov }, plan);
+// the app catches a measurement's own refusal (CardMarker.tsx) and shows its message: keep it as a reason
+let read: ReturnType<typeof measureCard> | undefined;
+let failed: string | undefined;
+if (found.corners)
+  try {
+    read = measureCard(
+      { image, corners: found.corners, cornerCov: found.cov },
+      plan,
+    );
+  } catch (e) {
+    failed = (e as Error).message;
+  }
 const rgb = new Float32Array(image.width * image.height * 3);
 for (let p = 0; p < image.width * image.height; p++)
   for (let c = 0; c < 3; c++) rgb[p * 3 + c] = image.dataF32[p * 4 + c];
@@ -39,7 +48,7 @@ writeFileSync(
     cm: raw.colourMatrix,
     corners: found.corners,
     candidate: found.candidate,
-    reasons: found.reasons,
+    reasons: failed ? [...found.reasons, failed] : found.reasons,
     read,
   }),
 );
