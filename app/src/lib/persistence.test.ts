@@ -4,10 +4,15 @@ import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from './filaments';
 import { builtinModel } from '../../tests/fixtures/historical/ownerFit';
+import { heldCount } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { lookupFit } from './calibration/records';
-import { calibrations, updateStore } from './calibration/recordStore';
+import {
+  migrateStored,
+  calibrations,
+  updateStore,
+} from './calibration/recordStore';
 import {
   LIBRARY_KEY,
   filamentId,
@@ -124,10 +129,10 @@ describe('library migration (v1 data keeps loading)', () => {
     const old = v1Lib();
     mem.set(LIBRARY_KEY, JSON.stringify(old));
     await Sets.saveSet(cmy());
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     // the old keys are only read
     expect(mem.get(LIBRARY_KEY)).toBe(JSON.stringify(old));
-    expect(Sets.quarantinedFitCount()).toBe(3);
+    expect(heldCount()).toBe(3);
     const { records, retired } = calibrations();
     expect(retired.filter((r) => r.held)).toHaveLength(3);
     expect(
@@ -144,7 +149,7 @@ describe('library migration (v1 data keeps loading)', () => {
     mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     const set = cmy();
     await Sets.saveSet(set);
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     expect(Sets.setFamily(set).family).toBe('v1');
     const m = Sets.composeModelFor(set);
     expect('family' in m).toBe(false);
@@ -156,7 +161,7 @@ describe('library migration (v1 data keeps loading)', () => {
   it('a v1 fit recorded after the upgrade writes shared and sharedByFamily.v1', async () => {
     mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
     await Sets.saveSet(cmy());
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     const m = cloneModel(Cal.currentModel());
     m.rback = 0.77;
     await Sets.recordFit(m);
@@ -379,7 +384,7 @@ describe('calibration file', () => {
         }),
       ),
     );
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     expect(
       lookupOptics(set.filaments[0], fitsOf(loadLibrary(), set.id), 'v1'),
     ).toBeUndefined();

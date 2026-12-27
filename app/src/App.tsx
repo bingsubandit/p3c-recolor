@@ -430,10 +430,13 @@ export default function App({
     text: string;
     sticky?: boolean;
     warn?: boolean;
+    undo?: () => void;
   } | null>(null);
   const setInfo = useCallback(
-    (text: string | null, o?: { sticky?: boolean; warn?: boolean }) =>
-      setInfoState(text === null ? null : { text, ...o }),
+    (
+      text: string | null,
+      o?: { sticky?: boolean; warn?: boolean; undo?: () => void },
+    ) => setInfoState(text === null ? null : { text, ...o }),
     [],
   );
   // a message that asks for nothing goes by itself
@@ -623,7 +626,6 @@ export default function App({
     notInUse: Sets.fitsNotInUse(),
     rough: estimateState === 'simplified',
     calibratedOn: calibratedOn && printerShortName(calibratedOn),
-    apart: !Sets.measuredTogether(),
     lastRings: lastRings.current,
   });
   useEffect(() => {
@@ -2414,7 +2416,6 @@ export default function App({
   });
   const corrCount = Corr.count();
   const corrHeld = Corr.quarantineCount();
-  const fitsHeld = Sets.quarantinedFitCount();
   const exportCorrections = async () => {
     try {
       const r = await saveFile(
@@ -3615,49 +3616,22 @@ export default function App({
             {fset.name}?
           </Message>
         )}
-        {fitsHeld > 0 && (
-          <Message
-            kind="warn"
-            testId="fits-held"
-            detail="From an earlier version: not sure what it was measured for."
-            actions={
-              <>
-                <LinkButton
-                  onClick={() => {
-                    void Sets.attachQuarantinedFits().then(
-                      ({ attached: n, kept }) => {
-                        const keptNote = kept.length
-                          ? ` ${kept.join(', ')} kept the newer calibration.`
-                          : '';
-                        setInfo(
-                          (n
-                            ? `Added ${n} calibration${n === 1 ? '' : 's'} to ${fset.name}.`
-                            : kept.length
-                              ? ''
-                              : `No set-aside calibration fits ${fset.name}.`) +
-                            keptNote,
-                          { sticky: true, warn: !n },
-                        );
-                      },
-                    );
-                  }}
-                >
-                  Use
-                </LinkButton>
-                <LinkButton onClick={() => Sets.discardQuarantinedFits()}>
-                  Discard
-                </LinkButton>
-              </>
-            }
-          >
-            {fitsHeld} calibration{fitsHeld === 1 ? '' : 's'} set aside: use for{' '}
-            {fset.name}?
-          </Message>
-        )}
         {info && (
           <Message
             kind={info.warn ? 'warn' : 'done'}
             onClose={() => setInfo(null)}
+            actions={
+              info.undo && (
+                <LinkButton
+                  onClick={() => {
+                    setInfo(null);
+                    info.undo!();
+                  }}
+                >
+                  Undo
+                </LinkButton>
+              )
+            }
           >
             {info.text}
           </Message>
@@ -3709,7 +3683,9 @@ export default function App({
             onClear={setupClear.ask}
             onRestore={setupClear.restore}
             onMessage={(text, o) =>
-              o?.error ? fail(text, o.detail) : setInfo(text)
+              o?.error
+                ? fail(text, o.detail)
+                : setInfo(text, { undo: o?.undo, sticky: !!o?.undo })
             }
             onClose={() => setShowPrinter(false)}
             onCalibrate={() => {

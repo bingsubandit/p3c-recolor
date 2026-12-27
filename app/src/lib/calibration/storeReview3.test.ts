@@ -33,6 +33,7 @@ vi.mock('../userState/estimate.worker?worker&inline', () => ({
   },
 }));
 
+import { forgetSet } from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import * as Cal from './store';
 import { modelFromSet } from '../filaments';
@@ -75,7 +76,7 @@ async function install(): Promise<void> {
   for (const [k, v] of Object.entries(f.idb)) stores.get('kv')!.set(k, v);
   await Sets.restoreSetup();
   await Sets.selectSet('one');
-  await Sets.resetActiveCalibration();
+  await forgetSet();
 }
 
 /** An old partial calibration of the set: the filaments of `measured` were, the others of `listed` are estimates. */
@@ -157,7 +158,7 @@ it('two old backups and a calibration of Cyan between them: it stays, with no co
 it('a filament the user forgot before loading gets no estimate', async () => {
   const file = await oldFile(day(20), [], ['Cyan', 'Magenta']);
   await calibrate(1, 0.5, day(10));
-  await Sets.resetActiveCalibration();
+  await forgetSet();
   await load(file);
   await load(file, true);
   expect(inUse()).toEqual(['estimate', 'estimate', 'estimate']);

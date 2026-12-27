@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { filamentId, type Library } from '../calibration/library';
 import { PRESETS, modelFromSet, type FilamentSet } from '../filaments';
+import { migrateStored } from '../calibration/recordStore';
 import * as Sets from '../sets';
 import * as Corr from '../corrections';
 import { KEYS } from '../state/storage';
@@ -78,7 +79,7 @@ describe('a library written before filament keys had no hex', () => {
     set.filaments[1] = { ...set.filaments[1], id: 'stamped-b' };
     mem.set(KEYS.library, JSON.stringify(legacyLibrary(set)));
     await Sets.saveSet(set);
-    await Sets.migrateLegacyCalibrations();
+    await migrateStored();
     expect(Sets.calibrationStatus().every((f) => f.calibrated)).toBe(true);
     const expected = modelFromSet(
       {

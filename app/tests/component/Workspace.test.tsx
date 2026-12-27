@@ -343,7 +343,6 @@ describe('calibration state per filament', () => {
       updating: null,
       notInUse: false,
       rough: false,
-      apart: false,
     });
     render(
       <SetupChip

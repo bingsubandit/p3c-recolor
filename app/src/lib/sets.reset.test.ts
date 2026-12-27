@@ -2,10 +2,11 @@
 // these tests are about the old built-in spools: their set and its shipped table
 import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { forgetSet, heldCount } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
 import * as Cal from './calibration/store';
-import { calibrations } from './calibration/recordStore';
+import { migrateStored, calibrations } from './calibration/recordStore';
 import {
   fitsForWrite,
   loadLibrary,
@@ -38,14 +39,14 @@ const calibrate = async (set: {
     });
   saveLibrary(lib);
   // as at the start of the app
-  await Sets.migrateLegacyCalibrations();
+  await migrateStored();
 };
 
 describe('resetActiveCalibration', () => {
   it('turns a calibrated set back into an estimate', async () => {
     await calibrate(BUILTIN_SET);
     expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
-    await Sets.resetActiveCalibration();
+    await forgetSet();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
     // retired, not deleted; the old library stays as it was
     expect(calibrations().records).not.toEqual([]);
@@ -75,12 +76,12 @@ describe('reset follows the filament into every set that holds it', () => {
 
     // A's stored table was baked from fits that are about to go
     mem.set(Cal.STORAGE_KEY, '{}');
-    const affected = await Sets.resetActiveCalibration();
+    const affected = await forgetSet();
     expect(affected).toEqual(['CMYKW']);
     expect(mem.has(Cal.STORAGE_KEY)).toBe(false);
     // nothing is deleted silently: the reset fits are kept as history, out of matching and not offered as held fits
     expect(calibrations().retired).not.toHaveLength(0);
-    expect(Sets.quarantinedFitCount()).toBe(0);
+    expect(heldCount()).toBe(0);
     expect(flags(undefined)).toEqual([false, false, false]);
     // A: cyan, magenta and white are reset with B; yellow and black are not in B and keep their fit
     expect(flags(BUILTIN_SET)).toEqual([false, false, true, true, false]);
