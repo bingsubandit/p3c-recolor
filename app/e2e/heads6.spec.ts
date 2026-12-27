@@ -112,7 +112,13 @@ for (const sloped of [false, true])
     // the sloped faces are painted in the mixes of their bands (the textured sphere has none to report)
     if (sloped)
       await expect
-        .poll(() => reports.at(-1)?.bands.slice(1).reduce((n, x) => n + x) ?? 0)
+        .poll(
+          () =>
+            reports
+              .at(-1)
+              ?.bands.slice(1)
+              .reduce((n, x) => n + x) ?? 0,
+        )
         .toBeGreaterThan(0);
   });
 
