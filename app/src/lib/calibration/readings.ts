@@ -89,6 +89,7 @@ export interface ReadingsDraft {
     | 'finalPhotons'
     | 'search'
     | 'priorSigma'
+    | 'seed'
   >;
   /** in the order the fit consumed them (the order seeds the Monte Carlo) */
   readings: Reading[];
@@ -151,8 +152,8 @@ export function draftReadings(a: {
 }): ReadingsDraft {
   const obs = buildObservations(a.plan, a.measured);
   const se = new Map(readingSes(a.measured));
-  const { rounds, free, freePairs, photons, finalPhotons, search, priorSigma } =
-    a.options;
+  const { rounds, free, freePairs, photons, finalPhotons } = a.options;
+  const { search, priorSigma, seed } = a.options;
   return {
     card: { planId: a.plan.planId, design: a.plan.design },
     ...(a.fullPlan ? { plan: a.fullPlan } : {}),
@@ -175,7 +176,7 @@ export function draftReadings(a: {
       freePairs,
       photons,
       finalPhotons,
-      ...(search ? { search, priorSigma } : {}),
+      ...(search ? { search, priorSigma, seed } : {}),
     },
     readings: a.measured.map((m, i) => ({
       cell: m.index,

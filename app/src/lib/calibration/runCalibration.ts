@@ -156,8 +156,6 @@ export interface CardFitInput {
   shots?: ShotFacts[];
   fitAnyway?: boolean;
   photons?: number;
-  /** Monte Carlo seed of the fit; absent: the library default, which is what the app runs */
-  seed?: number;
   workers: number;
   signal: AbortSignal;
   onProgress?: CalibrationInput['onProgress'];
@@ -179,7 +177,6 @@ export async function fitCard({
   shots,
   fitAnyway,
   photons,
-  seed,
   workers,
   signal,
   onProgress,
@@ -217,7 +214,6 @@ export async function fitCard({
   const fit = {
     ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
     ...liveSearch(),
-    ...(seed === undefined ? {} : { seed }),
   };
   const readings = draftReadings({
     plan,

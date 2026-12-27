@@ -40,10 +40,7 @@ it.each(['pairA', 'pairB'])(
   async (id) => {
     expect(sha256Hex(targetsText)).toBe(TARGETS_V4_SHA256);
     const { photos } = CAPTURE_SETS.find((s) => s.id === id)!;
-    const readings = readingsOf(
-      JSON.parse(targetsText) as TargetTable,
-      photos,
-    );
+    const readings = readingsOf(JSON.parse(targetsText) as TargetTable, photos);
     // the dialog's own bases
     const { bases } = calibrationInputs(currentModel(), BUILTIN_SET);
     const fitted: MeasuredNub[] = readings.map((r) => {
@@ -58,7 +55,6 @@ it.each(['pairA', 'pairB'])(
       fitted,
       accepted: new Set(fitted.map((n) => n.index)),
       cardPhotos: { photos: [fitted], dropped: [] },
-      seed,
       workers: 0,
       signal: new AbortController().signal,
     });
