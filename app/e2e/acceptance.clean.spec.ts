@@ -254,16 +254,19 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await resetCal(page);
   await expect(setupState(page)).toHaveText('Estimate');
 
-  // back on the starter set: the four shared filaments lost their fit and the table baked from it, the white keeps its own
-  // fit, which no table in use holds
+  // back on the starter set: the four shared filaments lost their fit, the white keeps its own and mixes with their
+  // estimates, in a table baked anew
   const slotA = () => page.evaluate((k) => localStorage.getItem(k), CAL_KEY);
+  const starterKeepsWhite = async () => {
+    await setupReaches(page, 'partial');
+    await expect(setupState(page)).toHaveText('1 of 5 calibrated');
+    expect(JSON.parse((await slotA())!).meta.partial).toBe(true);
+    expect(await fitA()).not.toBe(calA);
+  };
   await useStarter(page);
-  await expect(setupState(page)).toHaveText('Estimate');
-  expect(await slotA()).toBeNull();
+  await starterKeepsWhite();
   await page.reload();
-  await expect(setupState(page)).toHaveText('Estimate');
-  expect(await slotA()).toBeNull();
-  expect(calA).toBeTruthy();
+  await starterKeepsWhite();
 });
 
 test('calibrating in a set that shares filaments with the starter applies there too, and keeps the starter\u2019s own calibration stored', async ({ page }) => {

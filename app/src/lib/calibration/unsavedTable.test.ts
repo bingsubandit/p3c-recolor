@@ -200,9 +200,9 @@ describe('a calibration table that cannot be stored', () => {
     await forgetSet();
     await Sets.selectSet(BUILTIN_SET.id);
     expect(Sets.tableHoldsFits()).toBe(true);
-    // the white's fit is kept, but the table it was in is gone: nothing shows as calibrated
-    expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(true);
-    expect(shown()).toBe(0);
+    // the white's fit is kept and counts: the set mixes it with estimates, in a table to be baked
+    expect(shown()).toBe(1);
+    expect(Sets.getEstimateState()).toBe('provisional');
   });
 
   it('for a partial fit of the built-in set stays not in use: the bake would differ', async () => {

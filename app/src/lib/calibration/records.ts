@@ -12,6 +12,8 @@ export interface Retired {
   at: string;
   /** not forgotten but set aside (its set was unknown, or it may be an estimate): offered for use */
   held?: true;
+  /** forgotten by the user from the filament's own menu */
+  forgot?: true;
 }
 /** A baked table that came with a calibration; its text is stored apart (recordStore.ts). */
 export interface KeptTable {
@@ -51,8 +53,9 @@ export interface Fit {
   meta: FitMeta;
   optics: FilamentOptics;
   retired: boolean;
-  /** `Retired.held` of a retired fit */
+  /** `Retired.held` and `Retired.forgot` of a retired fit */
   held?: boolean;
+  forgot?: boolean;
   /** known from a baked table only: it counts only where the filament has no other fit in use */
   tableOnly?: boolean;
   /** fits of one source record stay together */
@@ -113,6 +116,7 @@ export function addFits(
       ...first,
       retired: c.every((x) => x.retired),
       held: c.some((x) => x.held),
+      forgot: c.some((x) => x.forgot),
       tableOnly: c.every((x) => x.tableOnly),
     };
   });
@@ -152,6 +156,7 @@ export function addFits(
           key: f.optics.key,
           at: meta.fittedAt,
           ...(f.held ? { held: true as const } : {}),
+          ...(f.forgot ? { forgot: true as const } : {}),
         });
   }
   return { ...store, records, retired };
@@ -293,10 +298,10 @@ export function forget(
   at: string,
 ): { store: CalibrationStore; entries: Retired[] } {
   const keys = keysOf(store, key);
-  const entries = store.records.flatMap((r) =>
+  const entries: Retired[] = store.records.flatMap((r) =>
     r.filaments
       .filter((f) => keys.includes(f.key) && !isRetired(store, r.id, f.key))
-      .map((f) => ({ record: r.id, key: f.key, at })),
+      .map((f) => ({ record: r.id, key: f.key, at, forgot: true })),
   );
   return {
     store: { ...store, retired: [...store.retired, ...entries] },
@@ -308,6 +313,8 @@ export function retire(
   store: CalibrationStore,
   record: string,
   key: string,
+  /** as `Retired.forgot` */
+  forgot = false,
 ): CalibrationStore {
   const r = store.records.find((x) => x.id === record);
   const keys = keysOf(store, key);
@@ -318,7 +325,12 @@ export function retire(
       ...store.retired,
       ...(r?.filaments ?? [])
         .filter((f) => keys.includes(f.key) && !isRetired(store, record, f.key))
-        .map((f) => ({ record, key: f.key, at })),
+        .map((f) => ({
+          record,
+          key: f.key,
+          at,
+          ...(forgot ? { forgot: true as const } : {}),
+        })),
     ],
   };
 }

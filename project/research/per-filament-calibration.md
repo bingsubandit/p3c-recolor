@@ -235,3 +235,9 @@ Risk left: a table baked during a calibration with filaments held fixed belongs 
 ### Two slots with one filament (fixed Dec 27)
 
 A partly calibrated set holding one filament in two slots lost its own table (the store keeps one of the two fits, so the other slot never matched). Only the estimated filaments are compared now.
+
+### The old built-in set (Dec 27)
+
+Its shipped table is the hex and TD estimate of its five filaments and holds no fit. It was kept until all five were calibrated, so that an update changed no colours; forgetting one filament therefore showed all five as estimates. Now a set where the user forgot a filament's calibration from its menu (`Retired.forgot`) is a set like any other. Without such a forget nothing changes.
+
+Step 9 (corrections per recipe) comes after the release: nothing else depends on it (section 5).

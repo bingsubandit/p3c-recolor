@@ -250,7 +250,24 @@ const factoryOf = (s: FilamentSet): FilamentSet | undefined =>
  * it always was: never baked from a partial fit, so that a browser that has it sees what it saw.
  */
 const isOldSet = (s: FilamentSet): boolean =>
-  (s.id === LEGACY_SET_ID || !!s.builtin) && sameFilaments(s, BUILTIN_SET);
+  (s.id === LEGACY_SET_ID || !!s.builtin) &&
+  sameFilaments(s, BUILTIN_SET) &&
+  !lacksForgotten(s);
+/**
+ * Whether the user forgot the calibration of one of the set's filaments and none counts for it now. Such a set is no
+ * longer as it came: it mixes what is left with an estimate, like any other.
+ */
+function lacksForgotten(s: FilamentSet): boolean {
+  const { retired, aliases } = calibrations();
+  const forgot = new Set(retired.filter((r) => r.forgot).map((r) => r.key));
+  if (!forgot.size) return false;
+  const status = calibrationStatus(s);
+  return setKeys(s).some(
+    (k, i) =>
+      !status[i].calibrated &&
+      [k, ...(aliases[k] ?? [])].some((x) => forgot.has(x)),
+  );
+}
 /**
  * Whether a set's table is the pre-baked one: until its filaments are calibrated, and always for the old built-in set
  * (its own calibration's table takes its place).
