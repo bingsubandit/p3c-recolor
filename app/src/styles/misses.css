@@ -10,6 +10,9 @@
   gap: var(--s-2);
   margin: 0;
 }
+.misses p {
+  margin: 0;
+}
 .misses-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));

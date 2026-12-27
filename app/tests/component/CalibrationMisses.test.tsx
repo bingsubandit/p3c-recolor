@@ -132,8 +132,8 @@ describe('unread patches and sections on the photo step', () => {
     const two = within(screen.getByTestId('misses-photo-2'));
     expect(two.getByRole('img', { name: /Photo 2/ })).toBeTruthy();
     expect(two.getByRole('listitem').textContent).toBe('Shadow edge: patch 5');
-    expect(screen.getByTestId('misses-photo-1').textContent).toBe(
-      'Photo 1: everything read',
+    expect(screen.getByTestId('misses-clean').textContent).toBe(
+      'Photos 1, 3: everything read',
     );
     expect(screen.getByTestId('misses-all').textContent).toContain(
       'Read in another photo (dashed): patch 5',

@@ -162,6 +162,9 @@ export function MissMap({
 }) {
   if (!anyMiss(photos)) return null;
   const all = allMisses(plan, photos, used);
+  const clean = photos.filter(
+    (p) => !notUsed(p) && p.cells.size === 0 && p.sections.length === 0,
+  );
   const items = (marks: Marks) =>
     [
       ...(marks.cells.length ? [patches(marks.cells)] : []),
@@ -181,37 +184,44 @@ export function MissMap({
       <h3>
         <StatusSymbol kind="warn" tone="warn" /> {title ?? 'Not read'}
       </h3>
+      {clean.length > 0 && (
+        <p data-testid="misses-clean">
+          {clean.length > 1 ? 'Photos' : 'Photo'}{' '}
+          {clean.map((p) => p.photo).join(', ')}: everything read
+        </p>
+      )}
       <div className="misses-grid">
-        {photos.map((p) => {
-          const unused = notUsed(p);
-          const missed = !unused && (p.cells.size > 0 || p.sections.length > 0);
-          const name = `Photo ${p.photo}`;
-          return (
-            <figure key={p.photo} data-testid={`misses-photo-${p.photo}`}>
-              <figcaption>
-                {name}
-                {unused ? ': not used' : !missed && ': everything read'}
-              </figcaption>
-              {missed && (
-                <>
-                  <Picture
-                    plan={plan}
-                    label={`${name}: what was not read`}
-                    out={{ cells: [...p.cells.keys()], sections: p.sections }}
-                    elsewhere={{ cells: [], sections: [] }}
-                  />
-                  <ul>
-                    {reasons(plan, p).map(([why, what]) => (
-                      <li key={why}>
-                        <b>{upper(why)}:</b> {what}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </figure>
-          );
-        })}
+        {photos
+          .filter((p) => !clean.includes(p))
+          .map((p) => {
+            const unused = notUsed(p);
+            const name = `Photo ${p.photo}`;
+            return (
+              <figure key={p.photo} data-testid={`misses-photo-${p.photo}`}>
+                <figcaption>
+                  {name}
+                  {unused && ': not used'}
+                </figcaption>
+                {!unused && (
+                  <>
+                    <Picture
+                      plan={plan}
+                      label={`${name}: what was not read`}
+                      out={{ cells: [...p.cells.keys()], sections: p.sections }}
+                      elsewhere={{ cells: [], sections: [] }}
+                    />
+                    <ul>
+                      {reasons(plan, p).map(([why, what]) => (
+                        <li key={why}>
+                          <b>{upper(why)}:</b> {what}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </figure>
+            );
+          })}
         {photos.length > 1 &&
           out.cells.length +
             out.sections.length +
