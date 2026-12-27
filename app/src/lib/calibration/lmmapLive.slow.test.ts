@@ -1,6 +1,7 @@
 // The app's card fit with `lmmap` on gives the optics of the scored arm: the frozen job-1 input (targets-v4, one photo
 // pair) through `fitCard`, against the fitted model committed by the calibration run behind the primary freeze. The bake
-// does not change optics and is left out. Exact equality: the fit is deterministic (fixed seed, planned photons).
+// does not change optics and is left out. The input is the arm's (colour cells only); the dialog also passes the reference strips
+// (project/decisions.md, Dec 27). Exact equality: the fit is deterministic (fixed seed, planned photons).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
