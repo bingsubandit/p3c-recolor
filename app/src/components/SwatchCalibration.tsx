@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   importSwatchPlan,
@@ -6,6 +6,9 @@ import {
   recordPrintedSwatch,
   type PrintedSwatch,
 } from '../lib/calibration/cardPlanStore';
+import type { DroppedReading } from '../lib/calibration/combine';
+import type { ShotInput } from '../lib/calibration/photos';
+import { saveSwatchReading } from '../lib/calibration/swatchPhotos';
 import './Calibration.css';
 import type { MeasuredNub } from '../lib/calibration/measure';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
@@ -112,6 +115,12 @@ function SwatchPhotos({
     [wallIssuesBy, pieces],
   );
   const { blocked, photoOk, setOverride } = usePhotoOverride(wallIssues);
+  // what the photos behind the recorded colours are kept from (swatchPhotos.ts)
+  const shots = useMemo(
+    () => pieces.map(() => ({ current: [] as (ShotInput | undefined)[] })),
+    [pieces],
+  );
+  const dropped = useRef<(readonly DroppedReading[])[]>([]);
   const bases = useBases();
   const [msg, setMsg] = useState<string | null>(null);
   // without a saved swatch the user vouches that the listed mixes are the printed ones
@@ -135,6 +144,13 @@ function SwatchPhotos({
       );
       return;
     }
+    void saveSwatchReading({
+      swatch,
+      scale: { whiteBase: bases.whiteBase, blackBase: bases.blackBase },
+      shots: shots.map((r) => r.current),
+      dropped: dropped.current,
+      applied: swatchRows.flatMap((r) => Corr.linkOf(r.key) ?? []),
+    });
     setMsg(
       `${swatchRows.length} colour${swatchRows.length === 1 ? '' : 's'} recorded; palette updated.`,
     );
@@ -222,6 +238,10 @@ function SwatchPhotos({
               bases={bases}
               onMeasured={setAt(setWallBy, k)}
               onSpread={setAt(setSpreadBy, k)}
+              shots={shots[k]}
+              onPhotos={(_, d) => {
+                dropped.current[k] = d;
+              }}
               onQuality={setAt(setWallIssuesBy, k)}
               intro={k === 0 ? guide : <></>}
               onHasPhoto={(has) => {
@@ -246,6 +266,10 @@ function SwatchPhotos({
             </Checkbox>
           </div>
         )}
+        <p className="note">
+          Photos are not uploaded. A small picture of the card is saved with
+          your setup.
+        </p>
         {hasPhoto && <Disclosure title="Photo tips">{guide}</Disclosure>}
       </div>
       <div hidden={step !== 2} className="ca-result">

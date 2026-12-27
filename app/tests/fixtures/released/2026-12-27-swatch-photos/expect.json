@@ -1,0 +1,33 @@
+{
+  "model": 1,
+  "loaded": {
+    "active": "cmykw-generic",
+    "sets": {
+      "cmykw-generic": {
+        "filaments": [
+          "Cyan #0086D6",
+          "Magenta #EC008C",
+          "Yellow #F4EE2A",
+          "Black #000000",
+          "White #FFFFFF"
+        ],
+        "calibrated": [false, false, false, false, false],
+        "file": false
+      }
+    },
+    "printedCards": [],
+    "printedSwatches": [],
+    "readings": [],
+    "pictures": 1
+  },
+  "colours": {
+    "cmykw-generic": {
+      "recipes": [
+        [0.141519, 0.079771, 0.035681],
+        [0.647764, 0.023444, 0.190365],
+        [0.788811, 0.340395, 0.277769]
+      ],
+      "corrections": 6
+    }
+  }
+}

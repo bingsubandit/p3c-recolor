@@ -4,16 +4,14 @@ import {
   base,
   bytes,
   cells,
+  cellWindow,
+  meanLight,
   plan,
   read,
   shoot,
   truthOf,
 } from '../../../tests/helpers/cardPictureScene';
 import type { SceneOpts } from '../../../tests/helpers/cardScene';
-import { cardHomography, project, type Corners } from './cardMeasure';
-import { encodedToLinearSrgb } from './photoDecode';
-import type { CardNub } from './card';
-import type { ImageLike } from './measure';
 import { encodePicture, pxPerMm, readPicture } from './photos';
 import { shrinkPicture } from './smallPicture';
 
@@ -51,44 +49,6 @@ const measure = (m: ReturnType<typeof read>) => ({
   ...m,
   unreadable: [...m.unreadable],
 });
-
-/** The photo px of the middle half of a cell. */
-function cellWindow(b: { corners: Corners }, n: CardNub): [number, number][] {
-  const H = cardHomography(plan.width, plan.height, b.corners)!;
-  const at = (u: number, v: number): [number, number] => {
-    const p = project(H, u, v);
-    return [Math.round(p.x), Math.round(p.y)];
-  };
-  const du = (n.u1 - n.u0) / 4,
-    dv = (n.v1 - n.v0) / 4;
-  // every pixel of the upright rectangle inside it
-  const [p, q, r, t] = [
-    at(n.u0 + du, n.v0 + dv),
-    at(n.u1 - du, n.v0 + dv),
-    at(n.u1 - du, n.v1 - dv),
-    at(n.u0 + du, n.v1 - dv),
-  ];
-  const out: [number, number][] = [];
-  for (let y = Math.max(p[1], q[1]); y <= Math.min(r[1], t[1]); y++)
-    for (let x = Math.max(p[0], t[0]); x <= Math.min(q[0], r[0]); x++)
-      out.push([x, y]);
-  return out;
-}
-
-/** Mean linear light of each window, three channels each. */
-function meanLight(img: ImageLike, windows: [number, number][][]): number[] {
-  return windows.flatMap((w) => {
-    const sum = [0, 0, 0];
-    for (const [x, y] of w) {
-      const o = (y * img.width + x) * 4;
-      const v = img.dataF32
-        ? [img.dataF32[o], img.dataF32[o + 1], img.dataF32[o + 2]]
-        : encodedToLinearSrgb(img.data[o], img.data[o + 1], img.data[o + 2]);
-      for (let c = 0; c < 3; c++) sum[c] += v[c] / w.length;
-    }
-    return sum;
-  });
-}
 
 describe('the picture of a card, read again', () => {
   it.each(SCENES.filter((s) => !s.raw))(
