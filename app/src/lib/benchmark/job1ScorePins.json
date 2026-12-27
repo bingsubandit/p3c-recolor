@@ -148,6 +148,8 @@
   "app/src/lib/topFaceRule.ts": "b339bd4c9e45ad86c27f01d4efe3795f40177e12f7fe1df0e6f9edc5e1bce840",
   "app/src/lib/towerSizes.json": "969b91afbb7d46a82c2afc6d2bab1165fbd27ee595ad4a442bef456fbd495cd3",
   "app/src/lib/undo/equal.ts": "f7124a7935898adf4cc04b46722ccbbe85b89c7d212bc0c342766097f871137c",
+  "app/src/lib/userState/estimate.worker.ts": "8d20d6c80c296cbab9e7e79da91e85984c4050f6099e7ffbd74f994b027930b7",
+  "app/src/lib/userState/estimates.ts": "f94e9bf4c97d1d20a907bf7c9277c6da8370c0abc17707a7b807ae4d4cd1dd97",
   "app/src/lib/userState/identity.ts": "7899ff8086bfdc951689201e81868b5576a814d30ca5d4aca109bb8f550dc8d2",
   "app/src/lib/whiteLevel.ts": "592870b12f0a22207084c8cc2bf0fb0b49779c57b97a6990c4892adbe71f0a10",
   "app/src/lib/workers.ts": "b0a408a7119e47bfdbfe5a60a0600e70d1af274ec411a950cb99866d34872bb0",
