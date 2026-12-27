@@ -17,7 +17,7 @@ import * as Sets from '../../src/lib/sets';
 import './setup';
 
 vi.mock('../../src/lib/calibration/coverage.worker?worker&inline', async () => {
-  const { limitedRows, planCoverage } =
+  const { limitedRows } =
     await import('../../src/lib/calibration/cardCoverage');
   return {
     default: class {
