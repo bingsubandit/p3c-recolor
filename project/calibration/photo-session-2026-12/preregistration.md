@@ -279,3 +279,26 @@ The reader's values do not change where no strip is too bright as a whole: targe
 ## Note, Dec 27 2026: 25 photos of the job 1 cards exist and are not used (before any job 1 colour or score was read)
 
 The owner took 25 RAW photos of the two cards (APC_0075 to APC_0099, Dec 27, 19:07 to 19:12 UTC). The lead saw them only as small grey previews (framing, light, background) and read no colour. None follows the registered setup: no photo has something dark and matt directly behind the card (Amendment 3, decision 2; most have white paper or bedding behind it, some a dark background at a distance), many are taken from above or at an angle, two are held by hand. They are therefore not scored. They were set aside for the setup only, not for any colour. Six new photos in the registered setup are asked for. The 25 stay closed until job 1 is scored; after that they are development data for the renderer (T.1), as examples of difficult light and angles.
+
+## Amendment 9, Dec 27 2026: job 1 is scored on photos already taken, the missing backing an assumption (before any of them is decoded)
+
+This replaces the decision of the Note of Dec 27 above ("not used"); the note itself is left as written.
+
+**Known when this was written.** Of the 25 photos APC_0075 to APC_0099 only small grey previews were seen, by the lead. No file has been decoded; no colour, reading, status check or score exists. None has the registered dark, matt backing; most have white paper or bedding behind the card.
+
+1. **Why it changes.** The owner: "for now work with the photos as taken assuming no light leakage from behind." So **no light from behind is an assumption. It is not measured or verified.** Expected sign if it is wrong: translucent cells read too light (light from behind can only add); the size is unknown. The calibration inputs pairA and pairB were also taken without a cloth (Amendment 3), so part of a leak may be shared by calibration and test, and hide it.
+2. **The photos.** Chosen from the previews by framing, sharpness, light and background only: daylight, the card standing on white paper, its front, fairly level.
+
+   | Card group (which card it is: see below)    | Photos           | Reserves, in this order |
+   | ------------------------------------------- | ---------------- | ----------------------- |
+   | 1: 0075 to 0082, 0090 to 0093, 0096 to 0098 | 0075, 0077, 0080 | 0079, 0081, 0078        |
+   | 2: 0083 to 0089, 0094, 0095, 0099           | 0085, 0086, 0087 | 0084, 0083              |
+
+   A reserve enters only if the status check refuses a photo, and takes its place; the refused photo leaves the folder. For this scoring this replaces the rule that the lowest-numbered photos leave the folder. A photo set aside under Amendment 8, item 2, is not replaced by a reserve: it is taken again.
+
+3. **Which group is card A.** From what is printed, not from how well any method agrees: the owner's A or B under the card's foot, or the layout of the plate record. Where neither can be read, the status check is run with the groups both ways round; its side check (the estimate only, the same for every method; no number about a patch) accepts the right way. If it accepts both or neither, the owner is asked.
+4. **Stop.** If the reserves of a card run out, or a cell stays unread, the result is "take again". Nothing is loosened further.
+5. **What the score may be used for.** The choice of method by the registered rule, marked **"provisional, backing assumed dark"**. If photos in the registered setup (black behind the card) are made later, they are scored once with the same frozen predictions and the same rule, and **that result decides**, whatever either shows. Both are reported.
+6. **Unchanged.** Reader, guards, side check, freeze-3, metrics, choice rule, bar, one scoring per set of photos, the commit to score from (`8bf5dcaf`). No code changes: each set is scored in its own clean checkout of that commit, and its `score/` folder is kept on main under its own name (`eval-2b/score-backing-assumed/` for this one), so neither overwrites the other.
+
+The other photos of the 25 stay closed until job 1 is scored.
