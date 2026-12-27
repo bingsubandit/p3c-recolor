@@ -3,7 +3,7 @@
 
 python check.py mitsuba|cycles TEST OUT [--only NAME ...] [--threads N]    renders seeds until the standard error
 python check.py report OUT                                                  of every region is small enough
-TEST: caps, slabs, pair. Cycles needs `bpy`; for caps above 1024 raise the limit in that copy's properties.py."""
+TEST: caps, slabs, pair, pairdark. Cycles needs `bpy`; for caps above 1024 raise the limit in that copy's properties.py."""
 
 import argparse
 import json
@@ -67,7 +67,7 @@ def cases(test, engine, cap):
                 if engine == "mitsuba"
                 else dict(base, variant=f"cap{cap}", cap=cap)
             )
-    elif test == "pair":
+    elif test in ("pair", "pairdark"):
         for c in range(3):
             base = dict(
                 kind="pair",
@@ -76,6 +76,8 @@ def cases(test, engine, cap):
                 name=f"pair-ch{c}",
                 spp=256,
             )
+            if test == "pairdark":
+                base.update(kind="dark", spp=16384, name=f"dark-ch{c}")
             if engine == "mitsuba":
                 out.append(dict(base, variant="ref"))
             else:
@@ -96,8 +98,11 @@ REGIONS = dict(
         "black-seam": (40, 44),
         "black": (56, 68),
     },
+    # columns of the cropped image, which starts at column DARK[0] of the pair's
+    dark={"black-seam": (0, 4), "black": (16, 28)},
 )
-SIZE = dict(slab=(16, 16), pair=(80, 8))
+SIZE = dict(slab=(16, 16), pair=(80, 8), dark=(80, 8))
+DARK = (40, 68)
 
 
 def mitsuba_render(case, seed, threads):
@@ -170,14 +175,22 @@ def mitsuba_render(case, seed, threads):
                     "height": h,
                     "rfilter": {"type": "box"},
                     "pixel_format": "luminance",
+                    **(
+                        {
+                            "crop_offset_x": DARK[0],
+                            "crop_offset_y": 0,
+                            "crop_width": DARK[1] - DARK[0],
+                            "crop_height": h,
+                        }
+                        if case["kind"] == "dark"
+                        else {}
+                    ),
                 },
                 "sampler": {"type": "independent"},
             },
         }
     )
-    im = np.array(mi.render(scene, spp=case["spp"], seed=seed)).reshape(h, w)
-    # Mitsuba's look_at camera has +x to the left
-    return im[:, ::-1]
+    return np.array(mi.render(scene, spp=case["spp"], seed=seed)).reshape(h, -1)
 
 
 def cycles_scene(case, threads):
@@ -328,6 +341,14 @@ def cycles_scene(case, threads):
     r.image_settings.color_depth = "32"
     if threads:
         r.threads_mode, r.threads = "FIXED", threads
+    if case["kind"] == "dark":
+        r.use_border, r.use_crop_to_border = True, True
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (
+            DARK[0] / w,
+            DARK[1] / w,
+            0.0,
+            1.0,
+        )
     c = scene.cycles
     cap = case["cap"]
     for name in (

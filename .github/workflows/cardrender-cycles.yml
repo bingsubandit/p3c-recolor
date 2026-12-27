@@ -11,14 +11,18 @@ permissions:
   contents: read
 jobs:
   render:
-    name: ${{ matrix.engine }} ${{ matrix.test }}
+    name: ${{ matrix.engine }} ${{ matrix.test }} ${{ matrix.only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
         engine: [mitsuba, cycles]
-        test: [caps, slabs, pair]
+        test: [pairdark]
+        only: [ch0, ch1, ch2]
+        include:
+          - { engine: mitsuba, test: pair, only: ch2 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,10 +35,10 @@ jobs:
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
           sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
           grep -c "max=65536" "$f"
-      - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.test }} out | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
+      - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.test }} out --only ${{ matrix.only }}-- | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: check-${{ matrix.engine }}-${{ matrix.test }}
+          name: check-${{ matrix.engine }}-${{ matrix.test }}-${{ matrix.only }}
           path: out
           retention-days: 14
