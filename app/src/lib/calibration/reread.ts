@@ -378,7 +378,10 @@ export function readWithVerdicts(
   return { nubs, method: choice.method };
 }
 
-/** A photo that gave no readings: the card's back, or an outline that was not on the card. */
+/**
+ * A photo that gave no readings: the card's back, or an outline that was not on the card. The end check
+ * (cardEnds.ts) is taken as stored: it looks a strip period beyond the outline, which a stored picture does not hold.
+ */
 export const gaveNothing = (s: Pick<ShotFacts, 'issues' | 'measured'>) =>
   !s.measured ||
   s.measured.noColour ||
