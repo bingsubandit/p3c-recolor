@@ -170,6 +170,9 @@ export async function savedPictures(
         ),
       ),
     ]);
+    // a recalculated block reads the pictures of the block it came from
+    for (const b of blocks.values())
+      if (b.picturesOf && !cards.has(b.picturesOf)) cards.set(b.picturesOf, b);
     const keys = (await idbKeys('kv')).filter((k) =>
       k.startsWith(KEYS.photoPrefix),
     );
@@ -208,7 +211,10 @@ export async function loadPictures(
   if (!hasIdb() || !pictures.length) return;
   try {
     const blocks = new Set(
-      readingsOfText((await readingsText()) ?? undefined).map((b) => b.id),
+      readingsOfText((await readingsText()) ?? undefined).flatMap((b) => [
+        b.id,
+        ...(b.picturesOf ? [b.picturesOf] : []),
+      ]),
     );
     for (const r of await swatchReadings())
       r.cards.forEach((_, k) => blocks.add(swatchBlock(r.id, k)));

@@ -372,6 +372,13 @@ describe('the status check before scoring (Amendment 6)', () => {
       'A_3.png',
     ]);
     expect(statusText(s).split('\n').pop()).toBe('ready');
+    // Amendment 8: the five black strips of every photo, as % of its white, and no number about a patch
+    for (const card of [s.cards.A, s.cards.B])
+      for (const p of card.photos) {
+        expect(p.blackStrips).toHaveLength(5);
+        for (const v of p.blackStrips!) expect(v).toBeLessThan(40);
+      }
+    expect(statusText(s)).toMatch(/black strips, % of white: \d/);
     expect(scored(o.photoDir)).toBe(false);
   }, 600_000);
 

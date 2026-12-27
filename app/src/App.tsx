@@ -70,6 +70,7 @@ import { lostCalibrationText } from './lib/lostCalibrationText';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
 import { RebakeBanner } from './components/RebakeBanner';
+import { useRecalculation } from './components/useRecalculation';
 import { Credits } from './components/Credits';
 import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
@@ -504,6 +505,11 @@ export default function App({
   useEffect(() => {
     if (coloursChanged) setInfo('Colours updated to your newest calibration');
   }, [coloursChanged, setInfo]);
+  useRecalculation(
+    hydrated ? setupVersion : undefined,
+    showCal || showSwatchCal || showChecklist,
+    (undo) => setInfo('Colours updated', { sticky: true, undo }),
+  );
   const lost = useSyncExternalStore(
     Sets.subscribeSetup,
     Sets.getLostCalibration,

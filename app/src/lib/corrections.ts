@@ -187,6 +187,32 @@ const valid = (lin: unknown): lin is RGB =>
 const clamp01 = (lin: RGB): RGB =>
   [0, 1, 2].map((i) => Math.min(1, Math.max(0, lin[i]))) as RGB;
 
+/** A material recipe as `linkOf` names it: filament keys with their ratios. */
+export const materialRecipe = (parts: [string, number][]): string =>
+  canonOf(parts.map(([id, r]) => [id, r.toFixed(4)]));
+
+/**
+ * Give stored colours that are still `from` the value `to`, in every set's corrections (a swatch photo read again).
+ * Returns the changes made, which undo in reverse.
+ */
+export function replaceValues(
+  changes: readonly { recipe: string; from: RGB; to: RGB }[],
+): { recipe: string; from: RGB; to: RGB }[] {
+  refresh();
+  const done: { recipe: string; from: RGB; to: RGB }[] = [];
+  for (const c of changes)
+    for (const m of store.values()) {
+      const e = m.get(c.recipe);
+      if (!e || !e.lin.every((v, i) => v === c.from[i])) continue;
+      const to = clamp01(c.to);
+      if (to.every((v, i) => v === e.lin[i])) continue;
+      m.set(c.recipe, { ...e, lin: to });
+      done.push({ recipe: c.recipe, from: c.from, to });
+    }
+  if (done.length) changed();
+  return done;
+}
+
 export const getVersion = (): number => version;
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn);

@@ -579,8 +579,14 @@ async function prunePhotos(swatchOnly = false): Promise<void> {
       ...copies.map((c) => c.idb[KEYS.readings] ?? null),
     ]) {
       if (t === null) continue;
-      const j = JSON.parse(t) as { blocks?: { id?: unknown }[] };
-      for (const b of j.blocks ?? []) keep.add(String(b.id));
+      const j = JSON.parse(t) as {
+        blocks?: { id?: unknown; picturesOf?: unknown }[];
+      };
+      for (const b of j.blocks ?? []) {
+        keep.add(String(b.id));
+        // a recalculated block reads the pictures of the block it came from
+        if (typeof b.picturesOf === 'string') keep.add(b.picturesOf);
+      }
     }
     // without localStorage the corrections of this session are in memory only: nothing is judged
     if (ls()) {
