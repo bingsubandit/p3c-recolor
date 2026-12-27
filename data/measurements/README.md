@@ -1597,3 +1597,42 @@ Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measuremen
 | r5c3 | solo | Cyan 100%                            | 8                  | 0.0462 0.2534 0.5009 | 0.0441 0.2518 0.4986 |
 | r5c4 | solo | Magenta 100%                         | 8                  | 0.3503 0.0661 0.2008 | 0.3490 0.0640 0.1964 |
 | r6c1 | solo | Yellow 100%                          | 7                  | 0.4612 0.4014 0.0015 | 0.4602 0.4001 0.0005 |
+
+## Job 1 evaluation cards, photos of Dec 27 (backing assumed dark, provisional)
+
+Photos APC_0075 to 0099; 12 accepted (card A: 0083 to 0088; card B: 0077 to 0082), 13 refused by the reader (no values). Normalisation: each cell between its own black (0) and white (1) strips, linear light, reader card-rel-v3 (commit 913a9bed). One row per accepted photo and cell is in `measurements.json`; the combined values (targets-v2, the values scored) are below. Files: `data/benchmark/production/eval-2b/score-backing-assumed/`.
+
+| Card | Cell   | Recipe                               | rel                     | se                   |
+| ---- | ------ | ------------------------------------ | ----------------------- | -------------------- |
+| A    | cell1  | Cyan 30% · Black 70%                 | -0.0045 -0.0017 -0.0021 | 0.0068 0.0066 0.0074 |
+| A    | cell2  | Cyan 20% · Yellow 35% · White 45%    | 0.4205 0.6017 0.1727    | 0.0047 0.0053 0.0055 |
+| A    | cell3  | Cyan 20% · Magenta 55% · White 25%   | 0.3110 0.1664 0.4241    | 0.0040 0.0041 0.0045 |
+| A    | cell4  | Cyan 20% · Magenta 30% · White 50%   | 0.4019 0.3196 0.6074    | 0.0033 0.0034 0.0043 |
+| A    | cell5  | Cyan 30% · Magenta 70%               | 0.1845 0.0831 0.2807    | 0.0032 0.0032 0.0035 |
+| A    | cell6  | Magenta 30% · White 70%              | 0.8168 0.3918 0.6632    | 0.0042 0.0034 0.0045 |
+| A    | cell7  | Cyan 30% · Magenta 25% · White 45%   | 0.2992 0.3083 0.6023    | 0.0034 0.0034 0.0051 |
+| A    | cell8  | Black 85% · White 15%                | -0.0034 -0.0018 -0.0034 | 0.0035 0.0033 0.0039 |
+| A    | cell9  | Yellow 30% · White 70%               | 0.8890 0.7945 0.2361    | 0.0071 0.0077 0.0059 |
+| A    | cell10 | Yellow 85% · Black 15%               | 0.0224 0.0390 0.0260    | 0.0052 0.0052 0.0058 |
+| A    | cell11 | Cyan 25% · Magenta 20% · Yellow 55%  | 0.2307 0.1902 0.0450    | 0.0038 0.0040 0.0049 |
+| A    | cell12 | Magenta 40% · Yellow 35% · White 25% | 0.6694 0.2108 0.1204    | 0.0034 0.0030 0.0035 |
+| A    | cell13 | Cyan 30% · Yellow 50% · Black 20%    | 0.0102 0.0203 0.0186    | 0.0028 0.0029 0.0034 |
+| A    | cell14 | Cyan 25% · Magenta 50% · Yellow 25%  | 0.2163 0.1132 0.0867    | 0.0028 0.0029 0.0033 |
+| A    | cell15 | Cyan 35% · Yellow 65%                | 0.1825 0.3612 0.0214    | 0.0029 0.0035 0.0034 |
+| A    | cell16 | Cyan 25% · Magenta 30% · Yellow 45%  | 0.2149 0.1422 0.0546    | 0.0031 0.0029 0.0031 |
+| B    | cell1  | Cyan 40% · Magenta 60%               | 0.1531 0.0844 0.2967    | 0.0060 0.0057 0.0071 |
+| B    | cell2  | Cyan 25% · Magenta 35% · White 40%   | 0.3124 0.2456 0.5307    | 0.0066 0.0058 0.0072 |
+| B    | cell3  | Cyan 25% · Magenta 25% · White 50%   | 0.3401 0.3176 0.6082    | 0.0063 0.0057 0.0068 |
+| B    | cell4  | Cyan 30% · Yellow 15% · White 55%    | 0.3326 0.6031 0.2954    | 0.0060 0.0059 0.0063 |
+| B    | cell5  | Cyan 40% · Magenta 30% · White 30%   | 0.1986 0.2263 0.5101    | 0.0062 0.0060 0.0066 |
+| B    | cell6  | Cyan 15% · Magenta 20% · White 65%   | 0.4826 0.4220 0.6957    | 0.0083 0.0070 0.0081 |
+| B    | cell7  | Magenta 15% · Black 40% · White 45%  | 0.0506 0.0629 0.0899    | 0.0090 0.0088 0.0097 |
+| B    | cell8  | Cyan 55% · Yellow 15% · Black 30%    | -0.0010 0.0111 0.0242   | 0.0080 0.0076 0.0080 |
+| B    | cell9  | Yellow 45% · White 55%               | 0.9241 0.7655 0.1288    | 0.0164 0.0110 0.0063 |
+| B    | cell10 | Cyan 35% · Yellow 30% · Black 35%    | -0.0013 0.0034 0.0076   | 0.0064 0.0064 0.0069 |
+| B    | cell11 | Cyan 35% · Magenta 35% · Yellow 30%  | 0.1651 0.1272 0.0677    | 0.0060 0.0059 0.0068 |
+| B    | cell12 | Magenta 25% · Yellow 75%             | 0.5880 0.1811 0.0236    | 0.0070 0.0056 0.0068 |
+| B    | cell13 | Cyan 25% · Magenta 40% · Yellow 35%  | 0.2080 0.1212 0.0563    | 0.0061 0.0060 0.0069 |
+| B    | cell14 | Cyan 30% · Magenta 45% · Yellow 25%  | 0.1731 0.1048 0.0719    | 0.0073 0.0075 0.0086 |
+| B    | cell15 | Cyan 25% · Yellow 45% · White 30%    | 0.2877 0.4859 0.0888    | 0.0080 0.0078 0.0090 |
+| B    | cell16 | Magenta 15% · Yellow 15% · White 70% | 0.8723 0.5192 0.3748    | 0.0159 0.0097 0.0096 |

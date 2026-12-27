@@ -1,0 +1,430 @@
+{
+ "schema": "job1-secondary-v2",
+ "decides": "nothing",
+ "primary": {
+  "coord": 7.606757538517022,
+  "lmeb": 6.612129728784663,
+  "lmmap": 4.726355298300189
+ },
+ "six": {
+  "name": "six",
+  "photos": 6,
+  "cells": 24,
+  "E": {
+   "coord": 7.641959426301292,
+   "lmeb": 6.744641490930703,
+   "lmmap": 4.9568086011113675
+  },
+  "primarySameCells": {
+   "coord": 7.606757538517022,
+   "lmeb": 6.612129728784663,
+   "lmmap": 4.726355298300189
+  },
+  "order": [
+   "lmmap",
+   "lmeb",
+   "coord"
+  ],
+  "orderDiffers": false
+ },
+ "settings": [
+  {
+   "name": "held by hand",
+   "photos": 2,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "lying flat",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 7.819753121890113,
+    "lmeb": 6.94222210881071,
+    "lmmap": 4.9530855798880244
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "low light",
+   "photos": 3,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "stool",
+   "photos": 3,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "wooden floor",
+   "photos": 2,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "paper in daylight",
+   "photos": 14,
+   "cells": 24,
+   "E": {
+    "coord": 7.656093988204842,
+    "lmeb": 6.661572541511298,
+    "lmmap": 4.7858359144589
+   },
+   "primarySameCells": {
+    "coord": 7.606757538517022,
+    "lmeb": 6.612129728784663,
+    "lmmap": 4.726355298300189
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  }
+ ],
+ "photos": [
+  {
+   "name": "APC_0075.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0076.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0077.dng",
+   "photos": 1,
+   "cells": 11,
+   "E": {
+    "coord": 7.9096970235494375,
+    "lmeb": 7.206702023042081,
+    "lmmap": 5.360541059803101
+   },
+   "primarySameCells": {
+    "coord": 7.601559933753952,
+    "lmeb": 6.633940249895553,
+    "lmmap": 4.710325765184897
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0078.dng",
+   "photos": 1,
+   "cells": 11,
+   "E": {
+    "coord": 7.596447791636023,
+    "lmeb": 6.583559052735445,
+    "lmmap": 4.78594464848698
+   },
+   "primarySameCells": {
+    "coord": 7.601559933753952,
+    "lmeb": 6.633940249895553,
+    "lmmap": 4.710325765184897
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0079.dng",
+   "photos": 1,
+   "cells": 11,
+   "E": {
+    "coord": 7.6731026581100386,
+    "lmeb": 6.605297879954534,
+    "lmmap": 4.700575880262489
+   },
+   "primarySameCells": {
+    "coord": 7.601559933753952,
+    "lmeb": 6.633940249895553,
+    "lmmap": 4.710325765184897
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0080.dng",
+   "photos": 1,
+   "cells": 9,
+   "E": {
+    "coord": 8.008425232215805,
+    "lmeb": 7.7523058655850985,
+    "lmmap": 5.514171960578533
+   },
+   "primarySameCells": {
+    "coord": 7.671240206193643,
+    "lmeb": 7.14828900440133,
+    "lmmap": 4.773215592123373
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0081.dng",
+   "photos": 1,
+   "cells": 10,
+   "E": {
+    "coord": 7.583007078238557,
+    "lmeb": 6.585080767704149,
+    "lmmap": 4.826213380443279
+   },
+   "primarySameCells": {
+    "coord": 7.872421452134081,
+    "lmeb": 6.822148543870464,
+    "lmmap": 4.807959900480788
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0082.dng",
+   "photos": 1,
+   "cells": 11,
+   "E": {
+    "coord": 8.599793884377439,
+    "lmeb": 7.282956119125231,
+    "lmmap": 5.613631814776682
+   },
+   "primarySameCells": {
+    "coord": 7.601559933753952,
+    "lmeb": 6.633940249895553,
+    "lmmap": 4.710325765184897
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0083.dng",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 7.693279733615916,
+    "lmeb": 6.654418068330349,
+    "lmmap": 4.870292651085408
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0084.dng",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 7.132425366621728,
+    "lmeb": 6.355505282247156,
+    "lmmap": 4.532884838040949
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0085.dng",
+   "photos": 1,
+   "cells": 12,
+   "E": {
+    "coord": 8.023952253665263,
+    "lmeb": 6.660049398723975,
+    "lmmap": 5.0675874996557395
+   },
+   "primarySameCells": {
+    "coord": 7.736255588375804,
+    "lmeb": 6.400213476915198,
+    "lmmap": 4.785364749755527
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0086.dng",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 8.406114749703663,
+    "lmeb": 7.38249458388707,
+    "lmmap": 5.5584822373349425
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0087.dng",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 7.94719385317512,
+    "lmeb": 6.847276542439558,
+    "lmmap": 4.987209854002153
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0088.dng",
+   "photos": 1,
+   "cells": 13,
+   "E": {
+    "coord": 7.819753121890113,
+    "lmeb": 6.94222210881071,
+    "lmmap": 4.9530855798880244
+   },
+   "primarySameCells": {
+    "coord": 7.611155511778078,
+    "lmeb": 6.593674672460067,
+    "lmmap": 4.739918749397745
+   },
+   "order": [
+    "lmmap",
+    "lmeb",
+    "coord"
+   ],
+   "orderDiffers": false
+  },
+  {
+   "name": "APC_0089.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0090.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0091.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0092.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0093.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0094.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0095.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0096.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0097.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0098.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  },
+  {
+   "name": "APC_0099.dng",
+   "photos": 1,
+   "cells": 0,
+   "E": null
+  }
+ ]
+}
