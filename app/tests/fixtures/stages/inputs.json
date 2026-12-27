@@ -1,0 +1,573 @@
+{
+  "plan": {
+    "nubs": [
+      {
+        "index": 0,
+        "row": 0,
+        "col": 0,
+        "kind": "recipe",
+        "recipe": { "slots": [2], "ratios": [1] },
+        "key": "2@1.0000",
+        "usedBy": [],
+        "slot": 2,
+        "hex": "#DC2782",
+        "lab": [49.740752066746865, 72.07495364551974, -5.427172118988599],
+        "label": "Magenta 100%",
+        "role": "solo",
+        "u0": 3,
+        "u1": 13,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 1,
+        "row": 0,
+        "col": 1,
+        "kind": "recipe",
+        "recipe": { "slots": [3], "ratios": [1] },
+        "key": "3@1.0000",
+        "usedBy": [],
+        "slot": 3,
+        "hex": "#DFDE27",
+        "lab": [85.8895998420348, -18.28496497072973, 79.8209123709347],
+        "label": "Yellow 100%",
+        "role": "solo",
+        "u0": 19,
+        "u1": 29,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 2,
+        "row": 0,
+        "col": 2,
+        "kind": "recipe",
+        "recipe": { "slots": [4, 5], "ratios": [0.15, 0.85] },
+        "key": "4+5@0.1500/0.8500",
+        "usedBy": [],
+        "slot": 6,
+        "hex": "#9D9E9D",
+        "lab": [65.0261599421591, -0.7266096672549072, 0.4763567576525407],
+        "label": "Black 15% · White 85%",
+        "role": "black-mix",
+        "u0": 32,
+        "u1": 42,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 3,
+        "row": 0,
+        "col": 3,
+        "kind": "recipe",
+        "recipe": { "slots": [2, 3, 4], "ratios": [0.35, 0.5, 0.15] },
+        "key": "2+3+4@0.3500/0.5000/0.1500",
+        "usedBy": [],
+        "slot": 7,
+        "hex": "#875940",
+        "lab": [42.19133567933925, 16.360162599966422, 22.321513740178656],
+        "label": "Magenta 35% · Yellow 50% · Black 15%",
+        "role": "black-mix",
+        "u0": 48,
+        "u1": 58,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 4,
+        "row": 0,
+        "col": 4,
+        "kind": "recipe",
+        "recipe": { "slots": [2, 3, 5], "ratios": [0.15, 0.15, 0.7] },
+        "key": "2+3+5@0.1500/0.1500/0.7000",
+        "usedBy": [],
+        "slot": 8,
+        "hex": "#E69996",
+        "lab": [70.76826943527819, 28.39032478456771, 13.717577876253074],
+        "label": "Magenta 15% · Yellow 15% · White 70%",
+        "role": "pair",
+        "u0": 61,
+        "u1": 71,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 5,
+        "row": 0,
+        "col": 5,
+        "kind": "recipe",
+        "recipe": { "slots": [3, 4], "ratios": [0.85, 0.15] },
+        "key": "3+4@0.8500/0.1500",
+        "usedBy": [],
+        "slot": 9,
+        "hex": "#8A8B27",
+        "lab": [56.19675333687931, -13.13418435694852, 50.4278621723459],
+        "label": "Yellow 85% · Black 15%",
+        "role": "black-mix",
+        "u0": 77,
+        "u1": 87,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 6,
+        "row": 0,
+        "col": 6,
+        "kind": "recipe",
+        "recipe": { "slots": [2, 4], "ratios": [0.85, 0.15] },
+        "key": "2+4@0.8500/0.1500",
+        "usedBy": [],
+        "slot": 10,
+        "hex": "#85276D",
+        "lab": [33.02980721703992, 47.6218254114788, -19.485018365851523],
+        "label": "Magenta 85% · Black 15%",
+        "role": "black-mix",
+        "u0": 90,
+        "u1": 100,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 7,
+        "row": 0,
+        "col": 7,
+        "kind": "recipe",
+        "recipe": { "slots": [4, 5], "ratios": [0.45, 0.55] },
+        "key": "4+5@0.4500/0.5500",
+        "usedBy": [],
+        "slot": 11,
+        "hex": "#6D6C6D",
+        "lab": [45.7638619299763, 0.4175371317452492, -0.5514927588442742],
+        "label": "Black 45% · White 55%",
+        "role": "black-mix",
+        "u0": 106,
+        "u1": 116,
+        "v0": 0,
+        "v1": 10
+      },
+      {
+        "index": 8,
+        "row": 1,
+        "col": 0,
+        "kind": "recipe",
+        "recipe": { "slots": [1], "ratios": [1] },
+        "key": "1@1.0000",
+        "usedBy": [],
+        "slot": 1,
+        "hex": "#277CC7",
+        "lab": [50.72098677578501, 1.536628029030207, -45.924013964177405],
+        "label": "Cyan 100%",
+        "role": "solo",
+        "u0": 3,
+        "u1": 13,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 9,
+        "row": 1,
+        "col": 1,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.35, 0.35, 0.3] },
+        "key": "1+2+3@0.3500/0.3500/0.3000",
+        "usedBy": [],
+        "slot": 12,
+        "hex": "#6B5F5E",
+        "lab": [41.46571833104449, 4.306210731868321, 2.358540352831817],
+        "label": "Cyan 35% · Magenta 35% · Yellow 30%",
+        "role": "pair",
+        "u0": 19,
+        "u1": 29,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 10,
+        "row": 1,
+        "col": 2,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 4], "ratios": [0.85, 0.15] },
+        "key": "1+4@0.8500/0.1500",
+        "usedBy": [],
+        "slot": 13,
+        "hex": "#25637D",
+        "lab": [39.1076603588309, -10.772682644205334, -20.360319242991732],
+        "label": "Cyan 85% · Black 15%",
+        "role": "black-mix",
+        "u0": 32,
+        "u1": 42,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 11,
+        "row": 1,
+        "col": 3,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.15, 0.7, 0.15] },
+        "key": "1+2+3@0.1500/0.7000/0.1500",
+        "usedBy": [],
+        "slot": 14,
+        "hex": "#8F3E70",
+        "lab": [38.63726753539283, 40.43412143519009, -12.433513387924089],
+        "label": "Cyan 15% · Magenta 70% · Yellow 15%",
+        "role": "pair",
+        "u0": 48,
+        "u1": 58,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 12,
+        "row": 1,
+        "col": 4,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.5, 0.35, 0.15] },
+        "key": "1+2+3@0.5000/0.3500/0.1500",
+        "usedBy": [],
+        "slot": 15,
+        "hex": "#575A72",
+        "lab": [38.88638844043351, 4.632155413589079, -13.937614253996756],
+        "label": "Cyan 50% · Magenta 35% · Yellow 15%",
+        "role": "pair",
+        "u0": 61,
+        "u1": 71,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 13,
+        "row": 1,
+        "col": 5,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.15, 0.2, 0.65] },
+        "key": "1+2+3@0.1500/0.2000/0.6500",
+        "usedBy": [],
+        "slot": 16,
+        "hex": "#937A42",
+        "lab": [52.289779541955554, 2.7181135708281845, 33.61332588192475],
+        "label": "Cyan 15% · Magenta 20% · Yellow 65%",
+        "role": "pair",
+        "u0": 77,
+        "u1": 87,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 14,
+        "row": 1,
+        "col": 6,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 5], "ratios": [0.25, 0.35, 0.4] },
+        "key": "1+2+5@0.2500/0.3500/0.4000",
+        "usedBy": [],
+        "slot": 17,
+        "hex": "#8169AF",
+        "lab": [49.44949586875268, 24.484486202098697, -33.7923025677832],
+        "label": "Cyan 25% · Magenta 35% · White 40%",
+        "role": "pair",
+        "u0": 90,
+        "u1": 100,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 15,
+        "row": 1,
+        "col": 7,
+        "kind": "recipe",
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.6, 0.25, 0.15] },
+        "key": "1+2+3@0.6000/0.2500/0.1500",
+        "usedBy": [],
+        "slot": 18,
+        "hex": "#4D6375",
+        "lab": [40.79855761817328, -3.44408212558342, -12.756420227366139],
+        "label": "Cyan 60% · Magenta 25% · Yellow 15%",
+        "role": "pair",
+        "u0": 106,
+        "u1": 116,
+        "v0": 10,
+        "v1": 20
+      },
+      {
+        "index": 16,
+        "row": -1,
+        "col": 0,
+        "kind": "black",
+        "recipe": { "slots": [4], "ratios": [1] },
+        "key": "4@1.0000",
+        "usedBy": [],
+        "slot": 4,
+        "hex": "#272727",
+        "lab": [15.48131113743515, -0.05307796947734422, 0.005863764629221446],
+        "label": "Black 100%",
+        "role": "ref",
+        "u0": 0,
+        "u1": 0,
+        "v0": 0,
+        "v1": 0
+      },
+      {
+        "index": 17,
+        "row": -1,
+        "col": 0,
+        "kind": "white",
+        "recipe": { "slots": [5], "ratios": [1] },
+        "key": "5@1.0000",
+        "usedBy": [],
+        "slot": 5,
+        "hex": "#EAEDEC",
+        "lab": [93.41161893915462, -1.2328660341761055, 0.16862491429081583],
+        "label": "White 100%",
+        "role": "ref",
+        "u0": 0,
+        "u1": 0,
+        "v0": 0,
+        "v1": 0
+      }
+    ],
+    "cells": 16,
+    "cols": 8,
+    "rows": 2,
+    "width": 119,
+    "height": 20,
+    "footWidth": 123,
+    "footDepth": 14,
+    "strips": [
+      { "kind": "black", "u0": 0, "u1": 3, "nub": 16 },
+      { "kind": "white", "u0": 13, "u1": 19, "nub": 17 },
+      { "kind": "black", "u0": 29, "u1": 32, "nub": 16 },
+      { "kind": "white", "u0": 42, "u1": 48, "nub": 17 },
+      { "kind": "black", "u0": 58, "u1": 61, "nub": 16 },
+      { "kind": "white", "u0": 71, "u1": 77, "nub": 17 },
+      { "kind": "black", "u0": 87, "u1": 90, "nub": 16 },
+      { "kind": "white", "u0": 100, "u1": 106, "nub": 17 },
+      { "kind": "black", "u0": 116, "u1": 119, "nub": 16 }
+    ],
+    "blanks": [],
+    "refs": { "black": 16, "white": 17 },
+    "available": [1, 2, 3, 4, 5],
+    "baseSlot": 4,
+    "assignments": [
+      {
+        "sourceExtruder": 1,
+        "recipe": { "slots": [2], "ratios": [1] },
+        "previewHex": "#DC2782"
+      },
+      {
+        "sourceExtruder": 2,
+        "recipe": { "slots": [3], "ratios": [1] },
+        "previewHex": "#DFDE27"
+      },
+      {
+        "sourceExtruder": 3,
+        "recipe": { "slots": [4, 5], "ratios": [0.15, 0.85] },
+        "previewHex": "#9D9E9D"
+      },
+      {
+        "sourceExtruder": 4,
+        "recipe": { "slots": [2, 3, 4], "ratios": [0.35, 0.5, 0.15] },
+        "previewHex": "#875940"
+      },
+      {
+        "sourceExtruder": 5,
+        "recipe": { "slots": [2, 3, 5], "ratios": [0.15, 0.15, 0.7] },
+        "previewHex": "#E69996"
+      },
+      {
+        "sourceExtruder": 6,
+        "recipe": { "slots": [3, 4], "ratios": [0.85, 0.15] },
+        "previewHex": "#8A8B27"
+      },
+      {
+        "sourceExtruder": 7,
+        "recipe": { "slots": [2, 4], "ratios": [0.85, 0.15] },
+        "previewHex": "#85276D"
+      },
+      {
+        "sourceExtruder": 8,
+        "recipe": { "slots": [4, 5], "ratios": [0.45, 0.55] },
+        "previewHex": "#6D6C6D"
+      },
+      {
+        "sourceExtruder": 9,
+        "recipe": { "slots": [1], "ratios": [1] },
+        "previewHex": "#277CC7"
+      },
+      {
+        "sourceExtruder": 10,
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.35, 0.35, 0.3] },
+        "previewHex": "#6B5F5E"
+      },
+      {
+        "sourceExtruder": 11,
+        "recipe": { "slots": [1, 4], "ratios": [0.85, 0.15] },
+        "previewHex": "#25637D"
+      },
+      {
+        "sourceExtruder": 12,
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.15, 0.7, 0.15] },
+        "previewHex": "#8F3E70"
+      },
+      {
+        "sourceExtruder": 13,
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.5, 0.35, 0.15] },
+        "previewHex": "#575A72"
+      },
+      {
+        "sourceExtruder": 14,
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.15, 0.2, 0.65] },
+        "previewHex": "#937A42"
+      },
+      {
+        "sourceExtruder": 15,
+        "recipe": { "slots": [1, 2, 5], "ratios": [0.25, 0.35, 0.4] },
+        "previewHex": "#8169AF"
+      },
+      {
+        "sourceExtruder": 16,
+        "recipe": { "slots": [1, 2, 3], "ratios": [0.6, 0.25, 0.15] },
+        "previewHex": "#4D6375"
+      },
+      {
+        "sourceExtruder": 17,
+        "recipe": { "slots": [4], "ratios": [1] },
+        "previewHex": "#272727"
+      },
+      {
+        "sourceExtruder": 18,
+        "recipe": { "slots": [5], "ratios": [1] },
+        "previewHex": "#EAEDEC"
+      },
+      {
+        "sourceExtruder": 19,
+        "recipe": { "slots": [4], "ratios": [1] },
+        "previewHex": "#272727"
+      }
+    ],
+    "design": "card-material-v2",
+    "planId": "1ee1412ffcba9a",
+    "materials": [
+      { "slot": 1, "id": "snapmaker|cyan|#0097da|", "name": "Cyan" },
+      { "slot": 2, "id": "snapmaker|magenta|#d80b7b|", "name": "Magenta" },
+      { "slot": 3, "id": "snapmaker|yellow|#f7e000|", "name": "Yellow" },
+      { "slot": 4, "id": "overture|black|#0d110e|0.7", "name": "Black" },
+      { "slot": 5, "id": "bambu|white|#ffffff|5", "name": "White" }
+    ],
+    "candidates": [
+      { "slots": [1], "ratios": [1] },
+      { "slots": [2], "ratios": [1] },
+      { "slots": [3], "ratios": [1] },
+      { "slots": [1, 2, 3], "ratios": [0.35, 0.35, 0.3] },
+      { "slots": [4, 5], "ratios": [0.15, 0.85] },
+      { "slots": [2, 3, 4], "ratios": [0.35, 0.5, 0.15] },
+      { "slots": [1, 4], "ratios": [0.85, 0.15] },
+      { "slots": [2, 3, 5], "ratios": [0.15, 0.15, 0.7] },
+      { "slots": [1, 2, 3], "ratios": [0.15, 0.7, 0.15] },
+      { "slots": [3, 4], "ratios": [0.85, 0.15] },
+      { "slots": [1, 2, 3], "ratios": [0.5, 0.35, 0.15] },
+      { "slots": [1, 2, 3], "ratios": [0.15, 0.2, 0.65] },
+      { "slots": [2, 4], "ratios": [0.85, 0.15] },
+      { "slots": [4, 5], "ratios": [0.45, 0.55] },
+      { "slots": [1, 2, 5], "ratios": [0.25, 0.35, 0.4] },
+      { "slots": [1, 2, 3], "ratios": [0.6, 0.25, 0.15] }
+    ]
+  },
+  "corners": [
+    { "x": 110, "y": 60 },
+    { "x": 1090, "y": 55 },
+    { "x": 1100, "y": 228.0672268907563 },
+    { "x": 100, "y": 233.0672268907563 }
+  ],
+  "photos": [
+    [
+      { "index": 0, "lin": [0.396, 0.2, 0.101], "se": [0.004, 0.004, 0.004] },
+      { "index": 1, "lin": [0.05, 0.0606, 0.198], "se": [0.004, 0.004, 0.004] },
+      { "index": 2, "lin": [0.303, 0.297, 0.3], "se": [0.004, 0.004, 0.004] },
+      { "index": 3, "lin": [0.594, 0.5, 0.0505], "se": [0.004, 0.004, 0.004] }
+    ],
+    [
+      { "index": 0, "lin": [0.4, 0.202, 0.099], "se": [0.004, 0.004, 0.004] },
+      {
+        "index": 1,
+        "lin": [0.0808, 0.09504, 0.32],
+        "se": [0.004, 0.004, 0.004]
+      },
+      { "index": 2, "lin": [0.297, 0.3, 0.303], "se": [0.004, 0.004, 0.004] },
+      { "index": 3, "lin": [0.6, 0.505, 0.0495], "se": [0.004, 0.004, 0.004] }
+    ],
+    [
+      { "index": 0, "lin": [0.404, 0.198, 0.1], "se": [0.004, 0.004, 0.004] },
+      { "index": 1, "lin": [0.0495, 0.06, 0.202], "se": [0.004, 0.004, 0.004] },
+      { "index": 2, "lin": [0.42, 0.423, 0.417], "se": [0.004, 0.004, 0.004] },
+      { "index": 3, "lin": [0.606, 0.495, 0.05], "se": [0.004, 0.004, 0.004] }
+    ]
+  ],
+  "set": {
+    "id": "stages",
+    "name": "stages",
+    "filaments": [
+      { "slot": 1, "name": "Cyan", "hex": "#0086d6", "td": 4 },
+      { "slot": 2, "name": "Magenta", "hex": "#ec008c", "td": 4 },
+      { "slot": 3, "name": "White", "hex": "#ffffff", "td": 5 },
+      { "slot": 4, "name": "Black", "hex": "#000000", "td": 0.6 },
+      {
+        "slot": 5,
+        "name": "Clear",
+        "hex": "#e8f0f0",
+        "td": 40,
+        "transparency": { "kind": "clear" }
+      }
+    ]
+  },
+  "obs": [
+    {
+      "slots": [0],
+      "ratios": [1],
+      "measuredLin": [0.05, 0.25, 0.55],
+      "angle": 90
+    },
+    {
+      "slots": [1],
+      "ratios": [1],
+      "measuredLin": [0.5, 0.04, 0.2],
+      "angle": 90
+    },
+    {
+      "slots": [2],
+      "ratios": [1],
+      "measuredLin": [0.85, 0.85, 0.83],
+      "angle": 90
+    },
+    {
+      "slots": [0, 2],
+      "ratios": [0.5, 0.5],
+      "measuredLin": [0.2, 0.45, 0.65],
+      "angle": 90
+    },
+    {
+      "slots": [1, 2],
+      "ratios": [0.5, 0.5],
+      "measuredLin": [0.65, 0.2, 0.4],
+      "angle": 90
+    },
+    {
+      "slots": [0, 1],
+      "ratios": [0.6, 0.4],
+      "measuredLin": [0.07, 0.08, 0.3],
+      "angle": 45
+    },
+    {
+      "slots": [2, 3],
+      "ratios": [0.9, 0.1],
+      "measuredLin": [0.2, 0.2, 0.2],
+      "angle": 90
+    },
+    {
+      "slots": [0, 4],
+      "ratios": [0.5, 0.5],
+      "measuredLin": [0.3, 0.55, 0.72],
+      "angle": 45
+    }
+  ]
+}

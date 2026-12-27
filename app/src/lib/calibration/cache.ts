@@ -1,7 +1,6 @@
 // What is slow to compute again and can always be computed again: baked tables and converted fits, in IndexedDB under
 // a key of everything they were computed from. Deleting it changes nothing but time. It never takes room from stored
 // data: a write that does not fit drops the entries used longest ago first.
-import { BUILD_ID } from '../buildId';
 import {
   KEYS,
   hasIdb,
@@ -11,6 +10,7 @@ import {
   idbWrite,
 } from '../state/storage';
 import { hash53 } from './card';
+import { STAGES } from './stages';
 
 interface Entry<T> {
   /** the inputs, whole: a hash collision is no hit */
@@ -19,8 +19,9 @@ interface Entry<T> {
   value: T;
 }
 
-// another build may compute otherwise
-const inputs = (of: string): string => `${BUILD_ID}|${of}`;
+// only another fit method or light model computes otherwise, so a release that has neither keeps the cache
+const inputs = (of: string): string =>
+  `fit ${STAGES.fit} model ${STAGES.model}|${of}`;
 const keyFor = (of: string): string => KEYS.cachePrefix + hash53(of);
 
 export async function cacheGet<T>(of: string): Promise<T | undefined> {
