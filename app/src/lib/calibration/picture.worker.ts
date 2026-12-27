@@ -1,10 +1,16 @@
 /// <reference lib="webworker" />
-// Web Worker that packs the stored picture of a calibration photo, so that the page never waits for it.
-import { encodeCut, type Cut } from './pictureCodec';
+// Web Worker for the stored pictures of calibration photos, so that the page never waits for it.
+import type { PictureJob } from './photos';
+import { encodeCut } from './pictureCodec';
+import { shrinkPicture } from './smallPicture';
 
-self.onmessage = (e: MessageEvent<Cut>) => {
-  encodeCut(e.data).then(
-    (region) => self.postMessage({ region }),
+self.onmessage = (e: MessageEvent<PictureJob>) => {
+  const job = e.data;
+  ('cut' in job
+    ? encodeCut(job.cut)
+    : shrinkPicture(job.shrink, job.pxPerMm)
+  ).then(
+    (done) => self.postMessage({ done }),
     (error: unknown) => self.postMessage({ error: String(error) }),
   );
 };
