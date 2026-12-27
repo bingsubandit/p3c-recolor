@@ -11,7 +11,7 @@
 export type Stage = 'read' | 'combine' | 'fit' | 'model';
 
 export const STAGES: Record<Stage, number> = {
-  read: 2,
+  read: 3,
   combine: 2,
   fit: 2,
   model: 1,

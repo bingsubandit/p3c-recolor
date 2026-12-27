@@ -19,6 +19,10 @@
 // the freeze is the one made from targets-v3. Also written, deciding nothing: the white-only check on the same photos
 // (job1WhiteCheck.ts), and the first freeze scored with the photos read by card-rel-v1 (the sensitivity).
 //
+// Amendment 7 (before any job-1 photo): the photos are read by card-rel-v3 (a patch's black interpolated between the
+// enclosing black strips) and the freeze is the one made from targets-v4. Also deciding nothing: the report on the black reference (job1BlackCheck.ts), and freeze-2
+// scored with the photos read by card-rel-v2 (the second sensitivity).
+//
 // Amendment 6 (bookkeeping, before any job-1 photo): `checkJob1Photos` reports status only (accepted or refused with the
 // reason, the cells no photo reads, "ready" or "take again": no colour, error or method result; it writes nothing) and
 // the run refuses unless it says ready. Only the registered names enter the pool, the same content is never taken twice,
@@ -71,11 +75,21 @@ import {
   measureCard as measureCardV1,
   MEASURE_VERSION_V1,
 } from './cardMeasureV1';
+import {
+  measureCard as measureCardV2,
+  MEASURE_VERSION_V2,
+} from './cardMeasureV2';
+import {
+  blackStripCheck,
+  repeatCheck,
+  type RepeatCheck,
+  type StripCheck,
+} from './job1BlackCheck';
 import type { Corners } from '../calibration/cardMeasure';
 import { whiteLineCheck, type WhiteCheck } from './job1WhiteCheck';
 import { verifyReaderPins } from './job1ReaderPins';
 import { SCORE_PINS_FILE, verifyScorePins } from './job1ScorePins';
-import { TARGETS_V3_SHA256 } from './job1CaptureSets';
+import { TARGETS_V4_SHA256 } from './job1CaptureSets';
 
 export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
 /** The scorer's own source files: a run requires them committed and unmodified (the void rule). */
@@ -87,6 +101,8 @@ export const SCORER_FILES = [
   'app/src/lib/benchmark/job1WhiteCheck.ts',
   'app/src/lib/benchmark/job1ReaderPins.ts',
   'app/src/lib/benchmark/cardMeasureV1.ts',
+  'app/src/lib/benchmark/cardMeasureV2.ts',
+  'app/src/lib/benchmark/job1BlackCheck.ts',
   'app/sims/job1_check.sim.ts',
   'app/src/lib/benchmark/job1ScorePins.ts',
   SCORE_PINS_FILE,
@@ -389,6 +405,11 @@ export interface JobScore {
   cellRecipe: Record<string, number[]>;
   /** the white-only check of each photo the detector found a card in (descriptive) */
   whiteCheck: (WhiteCheck & { card: string; photo: string })[];
+  /** the report on the black reference (descriptive); null under a sensitivity reader */
+  blackCheck: {
+    strips: (StripCheck & { card: string; photo: string })[];
+    repeats: { cardRelV3: RepeatCheck; cardRelV2: RepeatCheck };
+  } | null;
 }
 
 /** The photos read, the side check applied and targets-v2 built per card: everything before the first prediction is scored. */
@@ -770,6 +791,59 @@ export function scoreJob1(input: ScoreInput): JobScore {
             return [];
           }
         }),
+    blackCheck: input.reader ? null : blackReport(input, read),
+  };
+}
+
+/** Amendment 7's descriptive report on the accepted photos. */
+function blackReport(
+  input: ScoreInput,
+  read: ReturnType<typeof readCards>,
+): JobScore['blackCheck'] {
+  const strips: NonNullable<JobScore['blackCheck']>['strips'] = [];
+  const now: PhotoReading[][] = [],
+    before: PhotoReading[][] = [];
+  const cache = memoryCache();
+  for (const card of ['A', 'B'] as const) {
+    const accepted = read.sides[card].filter((r) => r.status === 'accepted');
+    now.push(accepted);
+    before.push(
+      accepted.map((r) => {
+        const p = input.photos.find(
+          (x) => sha256Hex(x.bytes) === r.storedSha256,
+        )!;
+        const { corners, cov } = r.registration;
+        const shot = {
+          image: read.decode(p.bytes).image,
+          corners: corners as Corners,
+          cornerCov: cov ?? undefined,
+        };
+        strips.push({
+          card,
+          photo: p.name,
+          ...blackStripCheck(shot, read.plans[card]),
+        });
+        return intakePhoto(
+          read.pieces[card],
+          { name: p.name, storedSha256: r.storedSha256 },
+          p.bytes,
+          {
+            plan: read.plans[card],
+            cache,
+            decode: read.decode,
+            measure: measureCardV2,
+            measureVersion: MEASURE_VERSION_V2,
+          },
+        );
+      }),
+    );
+  }
+  return {
+    strips,
+    repeats: {
+      cardRelV3: repeatCheck(now),
+      cardRelV2: repeatCheck(before),
+    },
   };
 }
 
@@ -803,6 +877,8 @@ export interface RunScoreOptions {
   allowRehearsal?: boolean;
   /** the first freeze (card-rel-v1 inputs), scored with card-rel-v1 readings as the registered sensitivity */
   sensitivityFreezeDir?: string;
+  /** freeze-2 (card-rel-v2 inputs), scored with card-rel-v2 readings (Amendment 7's sensitivity) */
+  sensitivityV2FreezeDir?: string;
 }
 
 export interface RunScoreResult {
@@ -849,13 +925,14 @@ function prepare(o: RunScoreOptions) {
       rel(o.freezeDir),
       rel(o.plateDir),
       ...(o.sensitivityFreezeDir ? [rel(o.sensitivityFreezeDir)] : []),
+      ...(o.sensitivityV2FreezeDir ? [rel(o.sensitivityV2FreezeDir)] : []),
     ]);
     if (
       !freeze.manifest.rehearsal &&
-      freeze.manifest.targetsSha256 !== TARGETS_V3_SHA256
+      freeze.manifest.targetsSha256 !== TARGETS_V4_SHA256
     )
       throw new Error(
-        'the freeze was not made from targets-v3 (Amendment 5): not the primary freeze',
+        'the freeze was not made from targets-v4 (Amendment 7): not the primary freeze',
       );
     // after the checks of where the files are: main may have moved on since the pins (job1ScorePins.ts)
     verifyScorePins(o.repoRoot);
@@ -904,12 +981,15 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
     allowRehearsal: o.allowRehearsal,
     requireReady: true,
   });
-  // the sensitivity never blocks the registered scoring: a refusal of it is recorded instead
-  let oldReader: JobScore | { error: string } | null = null;
-  if (o.sensitivityFreezeDir)
+  // a sensitivity never blocks the registered scoring: a refusal of it is recorded instead
+  const sensitivity = (
+    dir: string | undefined,
+    reader: NonNullable<ScoreInput['reader']>,
+  ): JobScore | { error: string } | null => {
+    if (!dir) return null;
     try {
-      oldReader = scoreJob1({
-        freeze: verifyFreeze(read(o.sensitivityFreezeDir), {
+      return scoreJob1({
+        freeze: verifyFreeze(read(dir), {
           allowRehearsal: o.allowRehearsal,
         }),
         plate,
@@ -917,14 +997,28 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
         photos,
         decode,
         allowRehearsal: o.allowRehearsal,
-        reader: {
-          measure: measureCardV1,
-          measureVersion: MEASURE_VERSION_V1,
-        },
+        reader,
       });
     } catch (e) {
-      oldReader = { error: String((e as Error).message) };
+      return { error: String((e as Error).message) };
     }
+  };
+  const sensitivities = [
+    [
+      'oldreader',
+      sensitivity(o.sensitivityFreezeDir, {
+        measure: measureCardV1,
+        measureVersion: MEASURE_VERSION_V1,
+      }),
+    ],
+    [
+      'v2reader',
+      sensitivity(o.sensitivityV2FreezeDir, {
+        measure: measureCardV2,
+        measureVersion: MEASURE_VERSION_V2,
+      }),
+    ],
+  ] as const;
   mkdirSync(outDir, { recursive: true });
   const ins = analyseInputs(score);
   const text = canonicalJson({
@@ -941,16 +1035,18 @@ export function runJob1Score(o: RunScoreOptions): RunScoreResult {
   writeFileSync(a2, `${JSON.stringify(ins.dark28Sensitivity)}\n`, {
     flag: 'wx',
   });
-  if (oldReader) {
+  for (const [name, other] of sensitivities) {
+    if (!other) continue;
     writeFileSync(
-      join(outDir, 'job1_score_oldreader.json'),
-      canonicalJson(oldReader),
+      join(outDir, `job1_score_${name}.json`),
+      canonicalJson(other),
       { flag: 'wx' },
     );
-    if (!('error' in oldReader))
+    if (!('error' in other))
       writeFileSync(
-        join(outDir, 'analyse_input_oldreader.json'),
-        `${JSON.stringify(analyseInputs(oldReader).primary)}\n`,
+        join(outDir, `analyse_input_${name}.json`),
+        `${JSON.stringify(analyseInputs(other).primary)}
+`,
         { flag: 'wx' },
       );
   }

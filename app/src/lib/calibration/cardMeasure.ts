@@ -1,8 +1,9 @@
 // Measuring a photo of the calibration card (card.ts). The user marks the card's four outer corners; a
 // homography from the card face (mm) to the photo places every sample window from the layout. Each cell is
-// normalised two-point ('kw', normalizeLin) with the black and the white strip beside it, read over the same
-// rows of the card (same height, so a vertical lighting gradient cancels). The white at a cell is the straight line
-// through the row's white strips. The card-wide references, which give the K and W nubs and serve a set without a
+// normalised two-point ('kw', normalizeLin) with black and white read over the same rows of the card (same height,
+// so a vertical lighting gradient cancels). The white at a cell is the straight line through the row's white strips.
+// The black at a cell is interpolated (in ln) between the two black strips that enclose it (`blackAt`): sheen on a
+// strip's surface can fade across the patch, so one strip's level is not the patch's. The card-wide references, which give the K and W nubs and serve a set without a
 // black or a white (paper), are the black strips' full-height readings and the white strips' row readings.
 // A white strip is judged and read only on the row windows that are used (rows with a readable patch): a shadow
 // elsewhere on the strip (the light falls off steeply near the foot) says nothing about a window that is not read.
@@ -358,6 +359,63 @@ export function whiteLineRelVar(
   ) as RGB;
 }
 
+// ---- the black at a cell --------------------------------------------------------------------------
+
+/** A usable black strip's reading on a row: the strip's centre (card mm) and linear colour, every channel above 0. */
+export interface BlackPoint {
+  u: number;
+  rgb: RGB;
+}
+
+/**
+ * The photo's black variogram. Model: ln K along the card is a random field with a linear variogram,
+ * E[(ln K(a) - ln K(b))^2] = sigma^2 |a - b| (per channel). `rows` hold each row's usable black strips; sigma^2 is
+ * the mean over all rows of the squared steps between consecutive ones, each divided by its distance (with no gap:
+ * the mean squared step between neighbouring strips over their spacing). Undefined when no row has two strips.
+ */
+export function blackVariogram(
+  rows: readonly (readonly BlackPoint[])[],
+): RGB | undefined {
+  const sum: RGB = [0, 0, 0];
+  let n = 0;
+  for (const row of rows) {
+    const pts = [...row].sort((a, b) => a.u - b.u);
+    for (let i = 1; i < pts.length; i++) {
+      const d = pts[i].u - pts[i - 1].u;
+      for (let c = 0; c < 3; c++)
+        sum[c] += Math.log(pts[i].rgb[c] / pts[i - 1].rgb[c]) ** 2 / d;
+      n++;
+    }
+  }
+  return n ? (sum.map((v) => v / n) as RGB) : undefined;
+}
+
+/**
+ * The black at card position `at`, from the cell's own black strip and, when usable, the black strip on the cell's
+ * other side (`other`). With both: ln K is interpolated linearly in position, the best linear prediction under the
+ * linear variogram, with error variance sigma^2 a b / (a + b), a and b the distances to the two strips (a Brownian
+ * bridge). With the own strip alone (no other, or an own reading with no logarithm): its reading, with the variance
+ * the variogram gives for its distance, sigma^2 a. Without sigma^2 no variance can be estimated and none is given.
+ * `relVar` is the variance of ln K, which is the relative variance of K.
+ */
+export function blackAt(
+  own: BlackPoint,
+  other: BlackPoint | undefined,
+  at: number,
+  sigma2: RGB | undefined,
+): { black: RGB; relVar: RGB } {
+  const a = Math.abs(at - own.u);
+  const two = other && own.rgb.every((v) => v > 0) ? other : undefined;
+  const b = two ? Math.abs(two.u - at) : 0;
+  const black = two
+    ? (own.rgb.map((v, c) =>
+        Math.exp((b * Math.log(v) + a * Math.log(two.rgb[c])) / (a + b)),
+      ) as RGB)
+    : own.rgb;
+  const d = two ? (a * b) / (a + b) : a;
+  return { black, relVar: (sigma2?.map((s) => s * d) ?? [0, 0, 0]) as RGB };
+}
+
 // ---- measurement ----------------------------------------------------------------------------------
 
 export interface CardMeasurement extends RowMeasurement {
@@ -448,21 +506,31 @@ interface GuardWin {
   part: Win;
 }
 
+/** `stripWindowKeys` of the white strips. */
+export const whiteWindowKeys = (plan: CardPlan) =>
+  stripWindowKeys(plan, 'white');
+
 /**
- * The guard (and verdict) key of each white strip's window on each row with cells: `<strip>:<row>` to the key. A
- * strip beside a cell shares that cell's `w<cell>` window; one with no neighbouring cell in the row has `s<i>r<row>`.
+ * The guard (and verdict) key of each strip's window of one kind on each row with cells: `<strip>:<row>` to the key.
+ * A strip beside a cell shares that cell's `k<cell>` or `w<cell>` window (a strip between two cells has two such keys
+ * for the same window: one is used); one with no neighbouring cell in the row has `s<i>r<row>`.
  */
-export function whiteWindowKeys(plan: CardPlan): Map<string, string> {
+function stripWindowKeys(
+  plan: CardPlan,
+  kind: 'black' | 'white',
+): Map<string, string> {
   const keys = new Map<string, string>();
   const cells = plan.nubs.filter((n) => n.kind === 'recipe');
   for (const n of cells) {
     const { k, w } = cellStrips(plan, n.col);
-    if (k.nub >= 0 && w.nub >= 0)
-      keys.set(`${plan.strips.indexOf(w)}:${n.row}`, `w${n.index}`);
+    if (k.nub < 0 || w.nub < 0) continue;
+    const s = kind === 'black' ? k : w;
+    const at = `${plan.strips.indexOf(s)}:${n.row}`;
+    keys.set(at, `${kind[0]}${n.index}`);
   }
   const rows = new Set(cells.map((n) => n.row));
   plan.strips.forEach((s, i) => {
-    if (s.kind !== 'white' || s.nub < 0) return;
+    if (s.kind !== kind || s.nub < 0) return;
     for (const row of rows)
       if (!keys.has(`${i}:${row}`)) keys.set(`${i}:${row}`, `s${i}r${row}`);
   });
@@ -475,6 +543,8 @@ export function measureCard(
   bases?: { whiteBase?: RGB; blackBase?: RGB },
   /** filled with the guard verdict of every guarded window ('' = passed), by its key */
   verdicts?: Record<string, string>,
+  /** filled with the usable black strips of each row read, by row */
+  blacks?: Map<number, BlackPoint[]>,
 ): CardMeasurement {
   const img = shot.image;
   const H = cardHomography(plan.width, plan.height, shot.corners);
@@ -567,11 +637,13 @@ export function measureCard(
       },
     );
   }
-  // a white strip is guarded on each row window it is read on (one verdict for one window)
-  const whiteKey = whiteWindowKeys(plan);
+  // a strip is guarded on each row window it is read on (one verdict for one window; a cell's own windows are
+  // listed above)
+  const whiteKey = stripWindowKeys(plan, 'white');
+  const blackKey = stripWindowKeys(plan, 'black');
   const rowBand = (row: number) =>
     bandOf({ v0: row * CARD.cellH, v1: (row + 1) * CARD.cellH });
-  for (const [at, key] of whiteKey) {
+  for (const [at, key] of [...whiteKey, ...blackKey]) {
     if (!key.startsWith('s')) continue;
     const [i, row] = at.split(':').map(Number);
     const band = rowBand(row);
@@ -662,11 +734,7 @@ export function measureCard(
       const { read: rd, bad } = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
       // a strip that fails G3 or G4 is not a reference
       if (bad === 'g3' || bad === 'g4') return;
-      if (
-        rd.med.reduce((x, y) => x + y, 0) / 3 <= MAX_NUB_BLACK &&
-        !shot.missing?.black
-      )
-        fullK.push(rd.med);
+      if (!tooBright(rd.med) && !shot.missing?.black) fullK.push(rd.med);
       return;
     }
     const own: RGB[] = [];
@@ -718,6 +786,31 @@ export function measureCard(
           : 'Mark the white paper or fix the reference strips.'}`,
     );
   const twoPoint = choice.method === 'kw';
+  // the usable black strips of each row read, by row and strip index: what a cell's black may be interpolated from
+  // besides its own strip (the own strip is judged per cell below)
+  const rowBlacks = new Map<number, Map<number, BlackPoint>>(
+    [...readRows].map((r) => [r, new Map()]),
+  );
+  if (twoPoint && !shot.missing?.black && !shot.missing?.white)
+    plan.strips.forEach((s, i) => {
+      if (s.kind !== 'black' || s.nub < 0) return;
+      // a strip that reads too bright as a whole lends its glare to no other cell
+      const whole = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
+      if (whole.bad !== 'g3' && tooBright(whole.read.med)) return;
+      for (const row of readRows) {
+        const key = blackKey.get(`${i}:${row}`);
+        if (!key) continue;
+        const band = rowBand(row);
+        const { read: rd, bad } = guarded(key, stripWin(s, band.v0, band.v1));
+        if (bad === 'g3' || bad === 'g4' || tooBright(rd.med)) continue;
+        if (rd.med.every((v) => v > 0))
+          rowBlacks.get(row)!.set(i, { u: (s.u0 + s.u1) / 2, rgb: rd.med });
+      }
+    });
+  const sigmaK = blackVariogram(
+    [...rowBlacks.values()].map((m) => [...m.values()]),
+  );
+  for (const [row, m] of rowBlacks) blacks?.set(row, [...m.values()]);
   const unreadable = new Map<number, string>();
   const nubs: MeasuredNub[] = [];
   let patchPx = Infinity,
@@ -787,12 +880,12 @@ export function measureCard(
       );
       continue;
     }
-    const K = gk.read.med;
+    const Kown = gk.read.med;
     const Wr = gw.read.med;
     // no top-vs-bottom percentage test of the white strip (the banded plate's 4 %): its window passed G4 above,
     // whose ring-core and step tests refuse a shadow edge or a step and pass smooth shading, which cancels at the
     // cell's centre (the strip window and the cell share their middle height)
-    const flaw = diagnoseBands(K, Wr);
+    const flaw = diagnoseBands(Kown, Wr);
     if (flaw || shot.missing?.black || shot.missing?.white) {
       // Maia, Dec 13: no fallback to the card's other strips; the cell is unreadable
       unreadable.set(
@@ -815,6 +908,14 @@ export function measureCard(
           ) as RGB)
         : Wr;
     const W = Wc.map((v) => v * W_BLEED) as RGB;
+    // the black at the cell's centre: between its own strip and the black strip beyond its white one
+    const ik = plan.strips.indexOf(k);
+    const { black: K, relVar: kVar } = blackAt(
+      { u: (k.u0 + k.u1) / 2, rgb: Kown },
+      rowBlacks.get(n.row)?.get(2 * plan.strips.indexOf(w) - ik),
+      uc,
+      sigmaK,
+    );
     const bases2 = { white: W, black: K, whiteBase, blackBase };
     const lin = normalizeLin(raw, 'kw', bases2);
     const rel = relativeToRefs(raw, 'kw', bases2);
@@ -830,19 +931,31 @@ export function measureCard(
       ...bases2,
       white: W.map((v, c) => v * (1 + fW[c])) as RGB,
     };
+    const bases4 = {
+      ...bases2,
+      black: K.map((v, c) => v * (1 + Math.sqrt(kVar[c]))) as RGB,
+    };
     nubs.push({
       index: n.index,
       raw,
       lin,
       se: quadrature(
-        patchSe(img, H, cellWin(n), raw, bases2, lin),
-        normalizeLin(raw, 'kw', bases3),
+        quadrature(
+          patchSe(img, H, cellWin(n), raw, bases2, lin),
+          normalizeLin(raw, 'kw', bases3),
+          lin,
+        ),
+        normalizeLin(raw, 'kw', bases4),
         lin,
       ),
       rel,
       relSe: quadrature(
-        patchRelSe(img, H, cellWin(n), raw, bases2, rel),
-        relativeToRefs(raw, 'kw', bases3),
+        quadrature(
+          patchRelSe(img, H, cellWin(n), raw, bases2, rel),
+          relativeToRefs(raw, 'kw', bases3),
+          rel,
+        ),
+        relativeToRefs(raw, 'kw', bases4),
         rel,
       ),
       refK: K,
@@ -883,6 +996,9 @@ export function measureCard(
     },
   };
 }
+
+/** The 0.1 limit of a black reference. */
+const tooBright = (rgb: RGB) => (rgb[0] + rgb[1] + rgb[2]) / 3 > MAX_NUB_BLACK;
 
 /** Relative sampling error of a patch's median (sigma / median, then the median's standard error). */
 function patchRelErr(img: ImageLike, H: Homography, w: Win): number {

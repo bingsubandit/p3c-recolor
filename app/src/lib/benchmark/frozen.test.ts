@@ -10,9 +10,14 @@ import { realLfsFile } from '../../../tests/helpers/lfsFile';
 import { DETECTOR_VERSION, MEASURE_VERSION } from './intake';
 import { measureCard, MEASURE_VERSION_V1 } from './cardMeasureV1';
 import {
+  measureCard as measureCardV2,
+  MEASURE_VERSION_V2,
+} from './cardMeasureV2';
+import {
   FROZEN_FILES,
   FROZEN_FILES_V2,
   FROZEN_FILES_V3,
+  FROZEN_FILES_V4,
   FROZEN_PHOTOS,
   HASHES_FILE,
   loadFrozen,
@@ -40,6 +45,8 @@ describe('frozen files are pinned by HASHES.md', () => {
         FROZEN_FILES_V2.targets,
         FROZEN_FILES_V3.mask,
         FROZEN_FILES_V3.targets,
+        FROZEN_FILES_V4.mask,
+        FROZEN_FILES_V4.targets,
       ].sort(),
     );
     expect(hashes.get(FROZEN_FILES.targets)).toBe(
@@ -61,7 +68,11 @@ describe('frozen files are pinned by HASHES.md', () => {
     const v3 = JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V3).targetsJson) as {
       header: { measureVersion: string };
     };
-    expect(v3.header.measureVersion).toBe(MEASURE_VERSION);
+    expect(v3.header.measureVersion).toBe(MEASURE_VERSION_V2);
+    const v4 = JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V4).targetsJson) as {
+      header: { measureVersion: string };
+    };
+    expect(v4.header.measureVersion).toBe(MEASURE_VERSION);
     expect(sha256Hex(f.targetsJson)).toBe(hashes.get(FROZEN_FILES.targets));
     expect(sha256Hex(f.maskJson)).toBe(hashes.get(FROZEN_FILES.mask));
   });
@@ -141,7 +152,18 @@ describe.skipIf(!present)('regeneration from the four accepted DNGs', () => {
         measure: measureCard,
         measureVersion: MEASURE_VERSION_V1,
       });
-      const v3 = regenerate(ROOT).builtV2;
+      // version 3 was read by card-rel-v2: its pinned copy
+      const v3 = regenerate(ROOT, {
+        measure: measureCardV2,
+        measureVersion: MEASURE_VERSION_V2,
+      }).builtV2;
+      const v4 = regenerate(ROOT).builtV2;
+      expect(
+        maxNumberDiff(
+          JSON.parse(v4.targetsJson),
+          JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V4).targetsJson),
+        ),
+      ).toBeLessThanOrEqual(1e-9);
       expect(
         maxNumberDiff(
           JSON.parse(v3.targetsJson),

@@ -24,6 +24,7 @@ export const SCORE_DATA = [
   'project/test-prints/eval-2b-job1/final/plate.json',
   'project/test-prints/eval-2b-job1/final/plan_A.json',
   'project/test-prints/eval-2b-job1/final/plan_B.json',
+  'data/benchmark/production/eval-2b/freeze-3/manifest.json',
   'data/benchmark/production/eval-2b/freeze-2/manifest.json',
   'data/benchmark/production/eval-2b/freeze/manifest.json',
 ];
