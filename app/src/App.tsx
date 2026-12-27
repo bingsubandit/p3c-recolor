@@ -576,7 +576,7 @@ export default function App({
   const trust = useMemo(() => {
     const status = Sets.shownStatus();
     return trustState(status, {
-      tableMissing: !Sets.tableHoldsFits(),
+      tableMissing: Sets.fitsNotInUse(),
       estimate: estimateState,
       otherPrinter: !!calibratedOn,
       calibratedOn: calibratedOn && printerShortName(calibratedOn),
@@ -620,7 +620,7 @@ export default function App({
     // a damaged store moved aside loses nothing of this session
     notSaved: !!notStored && notStored !== 'set-aside',
     updating,
-    notInUse: !Sets.tableHoldsFits(),
+    notInUse: Sets.fitsNotInUse(),
     rough: estimateState === 'simplified',
     calibratedOn: calibratedOn && printerShortName(calibratedOn),
     apart: !Sets.measuredTogether(),

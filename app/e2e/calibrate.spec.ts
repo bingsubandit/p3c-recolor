@@ -262,7 +262,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     localStorage.clear();
     await new Promise<void>((res) => {
       const r = indexedDB.deleteDatabase('p3c-recolor');
-      r.onsuccess = r.onerror = r.onblocked = () => res();
+      // only success: WebKit drops a blocked deletion when the page leaves, and the database survives
+      r.onsuccess = r.onerror = () => res();
     });
   });
   await page.goto('about:blank');
@@ -271,8 +272,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await page.goto('/?calphotons=100');
   await page.getByTestId('mysetup-file').first().setInputFiles(first.path);
   await expect(page.getByText(/Setup loaded/)).toBeVisible();
-  await expect.poll(async () => (await stored()).pictures).toBe(1);
-  expect((await stored()).small).toBe(true);
+  await expect.poll(stored).toMatchObject({ pictures: 1, small: true });
   const again = await save();
   expect(again.file.pictures).toEqual(first.file.pictures);
   expect(errors).toEqual([]);
