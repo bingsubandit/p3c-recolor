@@ -215,3 +215,5 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 3. **Pins.** Every file the score depends on is pinned by hash (`job1ScorePins.json`): the import graph of the scorer and of the analysis script, the dependency lock, the plate record and plans, and both freeze manifests. A test derives the graph and fails when a file is missing. The reader pins of Amendment 5 stay. A later change on main makes the scorer refuse there: score from a checkout of the commit named below (`npm ci` in `app/`), with that commit's `node_modules`.
 
 **What does not change.** The reader, targets, side check, models, freeze-2, metrics, choice rule and sensitivity. A set of 3 accepted photos per card is scored byte for byte as before this amendment (checked on synthetic photos).
+
+**Commit to score from** (the commit named in item 3): `c934648b`. There the pins hold, CI is green, and a synthetic photo set scored byte for byte as before the amendment. A card-coverage fix that was not yet on main then (`cardCoverage.ts`; the side check takes one unchanged constant from it) makes the scorer refuse on a later main, which is intended.
