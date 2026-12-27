@@ -28,8 +28,9 @@ jobs:
       - run: pip install bpy==5.3.1 mitsuba==3.10.0 numpy
       - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
         run: |
-          f=$(python -c "import bpy,os;print(os.path.dirname(bpy.__file__))")/*/scripts/addons_core/cycles/properties.py
-          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' $f
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
       - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.test }} out | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
       - uses: actions/upload-artifact@v4
         if: always()
