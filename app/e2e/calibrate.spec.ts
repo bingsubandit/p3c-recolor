@@ -142,9 +142,11 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
           .transaction('kv')
           .objectStore('kv')
           .get('p3c-recolor.calibration-readings.v1');
-        // left open, it blocks the deletion of the database further down
-        get.transaction!.oncomplete = () => open.result.close();
-        get.onsuccess = () => resolve(get.result);
+        // an open handle would block the delete of the database further down
+        get.onsuccess = () => {
+          open.result.close();
+          resolve(get.result);
+        };
         get.onerror = () => reject(get.error);
       };
     });
@@ -199,14 +201,11 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
         );
       }
       const [block] = JSON.parse(text).blocks;
-      // an open connection would hold back the deletion of the database below
-      const small = (
-        (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
-      )?.small;
-      db.close();
-      return {
+      const facts = {
         pictures: pictures.length,
-        small,
+        small: (
+          (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
+        )?.small,
         bytes,
         cells: block.shots?.[0]?.measured.nubs.length ?? 0,
         plan: block.plan?.planId === block.card.planId,
@@ -214,6 +213,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
           all.includes(w),
         ),
       };
+      db.close();
+      return facts;
     });
   await expect.poll(async () => (await stored()).pictures).toBe(1);
   const kept = await stored();

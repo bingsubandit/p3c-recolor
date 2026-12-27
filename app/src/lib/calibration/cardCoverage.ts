@@ -1147,7 +1147,18 @@ export interface CoverageOptions {
   maxGrowth?: number;
   /** decision rule (default 'legacy', the production rule; 's5' is research code) */
   rule?: 'legacy' | 's5';
+  /** `limitedRows` of this model and plan, computed before (only without the 'filtered' stage) */
+  rows?: Map<string, RecipeRow>;
 }
+
+/**
+ * The rows of the card's cells and references. They depend on the model and the plan alone, not on which readings
+ * are accepted (each row is seeded by its recipe), so the coverage of any accepted set follows from them exactly.
+ */
+export const limitedRows = (
+  model: Model,
+  plan: CardPlan,
+): Map<string, RecipeRow> => sensitivityRows(model, planRecipes(plan));
 
 /**
  * The coverage of a plan at its three stages (filtered candidates, the card's cells, the accepted cells). `model`
@@ -1169,7 +1180,8 @@ export function planCoverage(
   ];
   const limited = planRecipes(plan);
   const all = [...(want.has('filtered') ? filtered : []), ...limited];
-  const rows = sensitivityRows(model, all, opts.photons, opts.seed);
+  const rows =
+    opts.rows ?? sensitivityRows(model, all, opts.photons, opts.seed);
   const refs = {
     ...(plan.refs.black !== undefined
       ? { black: plan.nubs[plan.refs.black].recipe.slots[0] }
