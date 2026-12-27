@@ -95,11 +95,16 @@ import {
   sceneColours,
   type PlacedObject,
 } from './lib/scene/scene';
+import { apartNote } from './lib/scene/outline';
+import { canSplit, splitObject } from './lib/scene/split';
+import { isShare, shareOf } from './lib/scene/share';
 import {
   coversModel,
   restoredObject,
   storedFits,
   storedProject,
+  splitFile,
+  stem,
 } from './lib/scene/project';
 import {
   joinObject,
@@ -108,7 +113,12 @@ import {
   unshareSeeThrough,
 } from './lib/scene/join';
 import { layoutOf } from './lib/scene/layout';
-import { modelsIn, platesIn, readModel } from './lib/scene/read';
+import {
+  modelsIn,
+  platesIn,
+  readModel,
+  type ReadModel,
+} from './lib/scene/read';
 import { droppedByJoin, type Dropped } from './lib/threemf/assemble';
 import type { RawModel } from './lib/threemf/load';
 import { ObjectPicture, ObjectsList } from './components/ObjectsList';
@@ -293,9 +303,6 @@ function withSource(
   return joinObject(r.objects, r.pal, next, at);
 }
 
-/** A model name without its extension. */
-const stem = (name: string) => name.replace(/\.\w+$/i, '');
-
 /** A file dragged over the page: the zones stay while its events keep coming. */
 const DRAG_QUIET_MS = 300;
 
@@ -359,15 +366,21 @@ export default function App({
     null,
   );
   const several = objects.length > 1;
+  // several objects, or one split from a file, are put on plates; one whole model keeps its place in its file
+  const placed = several || (!!objects[0] && isShare(objects[0].source.loaded));
+  // the Objects list: of several, and of one that can be split
+  const listShown = several || objects.some(canSplit);
   const picked = (several && objects.find((o) => o.id === pick?.id)) || null;
   // what Rotate and the texture controls act on: with none picked, the last one added
   const object = picked ?? objects[objects.length - 1] ?? null;
   const modelRef = object?.source ?? null;
-  // the project's name: files are named after it
-  const name = objects[0]?.name ?? 'model';
+  // the project's name: files are named after it. All split from one file: that file's
+  const fileName = splitFile(objects);
+  const name = fileName ?? objects[0]?.name ?? 'model';
+  const more = fileName === undefined && several ? objects.length - 1 : 0;
   // as the top bar and the export dialog name it, and the exported file
-  const title = several ? `${name} + ${objects.length - 1}` : name;
-  const exportBase = several ? `${name}+${objects.length - 1}` : name;
+  const title = more ? `${name} + ${more}` : name;
+  const exportBase = more ? `${name}+${more}` : name;
   const [sheetTab, setSheetTab] = useState<'palette' | 'objects'>('palette');
   // objects being read for the plate
   const [adding, setAdding] = useState(0);
@@ -505,7 +518,7 @@ export default function App({
   const processFor = (m: LoadedModel) => {
     const own = (m.raw as { settings?: Record<string, string> } | undefined)
       ?.settings;
-    if (!own || !several) return processOf(printProcess.settings, own);
+    if (!own || !placed) return processOf(printProcess.settings, own);
     const { layer_height: _dropped, ...rest } = own;
     return processOf(printProcess.settings, rest);
   };
@@ -541,7 +554,7 @@ export default function App({
     [lying, printer],
   );
   const loadedModels = useShallow(
-    several ? objects.map((o) => o.source.loaded) : [],
+    listShown ? objects.map((o) => o.source.loaded) : [],
   );
   const pictureOf = useThumbnails(loadedModels);
   const setupProblems = Sets.setupProblems();
@@ -1038,16 +1051,32 @@ export default function App({
       setBusy(true);
       const found: { o: ProjectState['objects'][number]; ref: ModelRef }[] = [];
       const texOf = new Map<number, TexParams>();
-      for (const o of saved.objects) {
-        try {
-          const files = await loadProjectFiles(o.record);
-          const [m] = files ? modelsIn(files.map(toFile)) : [];
-          if (!m) continue;
-          const r = await readModel(m, {
+      // the shares of a file have one record: it is read once
+      const files3mf = new Map<string, Promise<ReadModel | undefined>>();
+      const readRecord = async (o: ProjectState['objects'][number]) => {
+        const files = await loadProjectFiles(o.record);
+        const [m] = files ? modelsIn(files.map(toFile)) : [];
+        return (
+          m &&
+          readModel(m, {
             tex: o.tex ?? undefined,
             mode: o.texMode ?? saved.params.matchMode ?? 'baseline',
             signal: addAbort.current.signal,
-          });
+          })
+        );
+      };
+      for (const o of saved.objects) {
+        try {
+          let reading = o.items ? files3mf.get(o.record) : undefined;
+          if (!reading) {
+            reading = readRecord(o);
+            if (o.items) files3mf.set(o.record, reading);
+          }
+          const read = await reading;
+          if (!read) continue;
+          const r = o.items
+            ? { ...read, ref: shareOf(read.ref, o.items) }
+            : read;
           if (!coversModel(saved, o, r.ref)) continue;
           found.push({ o, ref: r.ref });
           if (r.tex) texOf.set(o.id, r.tex);
@@ -1096,7 +1125,10 @@ export default function App({
     [history, fileSync, fail, seeFn],
   );
 
-  /** Objects onto the plate, one undo step. A file with several plates cannot be joined: nothing changes then. */
+  /**
+   * Objects onto the plate, one undo step. A file with several plates, open or added, is split: its arrangement on
+   * them is lost. One that cannot be split cannot be joined: nothing changes then.
+   */
   const addNow = async (files: File[], seq: number) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
@@ -1111,10 +1143,20 @@ export default function App({
     const refuse = (file: string, n: number) => fail(`${file} has ${n} plates`);
     let file = list[0].name;
     try {
-      for (const o of history.state.objects) {
-        const n = await platesIn(o.source);
-        if (n > 1) return refuse(`${o.name}.3mf`, n);
-      }
+      const manyPlates = new Set<ModelRef>();
+      /** whether it can go on the plate, noting whether it is split for that */
+      const joinable = async (ref: ModelRef, name: string) => {
+        const n = isShare(ref.loaded) ? 1 : await platesIn(ref);
+        if (n < 2) return true;
+        if ((ref.loaded.items?.length ?? 0) < 2) {
+          refuse(name, n);
+          return false;
+        }
+        manyPlates.add(ref);
+        return true;
+      };
+      for (const o of history.state.objects)
+        if (!(await joinable(o.source, `${o.name}.3mf`))) return;
       const read = [];
       for (const m of list) {
         file = m.name;
@@ -1122,24 +1164,27 @@ export default function App({
           mode: history.state.params.matchMode ?? 'baseline',
           signal: addAbort.current.signal,
         });
-        const n = await platesIn(r.ref);
-        if (n > 1) return refuse(m.name, n);
+        if (!(await joinable(r.ref, m.name))) return;
         read.push({ ...r, name: stem(m.name) });
       }
       const d = history.state;
       // the model was closed or replaced meanwhile
       if (seq !== loadSeq.current || !d.objects.length) return;
-      let next = { objects: d.objects, pal: d.pal };
-      for (const r of read)
-        next = joinObject(
-          next.objects,
-          next.pal,
-          placedObject(r.ref, r.name, { tex: r.tex }),
-        );
+      let next = { objects: d.objects, pal: d.pal, hidden: d.hidden };
+      const split = (o: PlacedObject) => {
+        if (manyPlates.has(o.source)) next = splitObject(next, o.id);
+      };
+      d.objects.forEach(split);
+      for (const r of read) {
+        const object = placedObject(r.ref, r.name, { tex: r.tex });
+        next = { ...next, ...joinObject(next.objects, next.pal, object) };
+        split(next.objects[next.objects.length - 1]);
+      }
       history.commit(
         {
           ...d,
           objects: next.objects,
+          hidden: next.hidden,
           pal: {
             ...next.pal,
             recipes: solve(next.pal, sceneAreas(next.objects), d.params, {
@@ -1154,6 +1199,8 @@ export default function App({
         id: next.objects[next.objects.length - 1].id,
         filter: false,
       });
+      const apart = manyPlates.size ? apartNote(next.objects) : null;
+      if (apart) setInfo(apart, { warn: true });
     } catch (e) {
       if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
         fail(`${file} could not be read`, (e as Error).message);
@@ -1169,6 +1216,21 @@ export default function App({
     addQueue.current = addQueue.current
       .then(() => addNowRef.current(files, seq))
       .finally(() => setAdding((n) => n - 1));
+  };
+  // the row that takes the keyboard focus: the first object of a split
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  const splitModel = (id: number) => {
+    const d = history.state;
+    const { ids, ...next } = splitObject(d, id);
+    if (!ids.length) return;
+    history.commit(
+      { ...d, ...next, objects: [...next.objects], selected: [] },
+      'Split model',
+    );
+    setPick(null);
+    setFocusRow(ids[0]);
+    const apart = apartNote(next.objects);
+    if (apart) setInfo(apart, { warn: true });
   };
   const removeModel = (id: number) => {
     const d = history.state;
@@ -1280,7 +1342,10 @@ export default function App({
           'stub_model.3mf',
           { initial: true },
         );
-      else if (sess.project && sess.project.objects.length > 1)
+      else if (
+        sess.project &&
+        (sess.project.objects.length > 1 || sess.project.objects[0].items)
+      )
         await restoreMany(sess.project);
       else if (sess.project) {
         const files = await loadProjectFiles(sess.project.objects[0].record);
@@ -1340,6 +1405,7 @@ export default function App({
 
   // surface shares do not depend on how the objects lie on the bed
   const areas = useMemo(() => sceneAreas(objects), [shapes]);
+  const apart = useMemo(() => apartNote(objects), [shapes]);
   const plateColours = useMemo(
     () => (objects.length ? sceneColours(objects) : null),
     [shapes],
@@ -2326,7 +2392,7 @@ export default function App({
       objects.map((o, i) => ({
         geometry: geometries[i] ?? null,
         plate: layout.objects[i]?.plate ?? 0,
-        ...(several ? { process: processFor(o.source.loaded) } : {}),
+        ...(placed ? { process: processFor(o.source.loaded) } : {}),
         groupKinds: o.source.loaded.groupKinds,
         recipes: objectRecipes(o.colours, pal.recipes),
         topRecipes: objectTops[i]?.tops ?? NO_TOPS,
@@ -2340,7 +2406,7 @@ export default function App({
   );
   const { estimate, rows: useRows } = usePrintEstimate({
     objects: estimated,
-    process: several ? common : proc,
+    process: placed ? common : proc,
     stale,
     filaments: fset.filaments,
   });
@@ -2371,11 +2437,15 @@ export default function App({
   const [dropped, setDropped] = useState<Dropped | null>(null);
   const droppedNote = async (): Promise<Dropped | null> => {
     const all = history.state.objects;
-    if (all.length < 2) return null;
-    const zips = all.flatMap(
-      (o) => (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip ?? [],
+    if (all.length < 2 && !(all[0] && isShare(all[0].source.loaded)))
+      return null;
+    const zips = new Set(
+      all.flatMap(
+        (o) =>
+          (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip ?? [],
+      ),
     );
-    return droppedByJoin(zips, String(printProcess.layerHeight));
+    return droppedByJoin([...zips], String(printProcess.layerHeight));
   };
   const requestExport = async () => {
     setDropped(await droppedNote());
@@ -2694,12 +2764,13 @@ export default function App({
         .filter((r) => r.members.some((e) => listed.has(e)))
         .map((r) => r.id),
     );
-  const entries = several
+  const entries = listShown
     ? objects.map((o) => ({
         id: o.id,
         name: o.name,
         picture: pictureOf(o.source.loaded),
         ids: usedBy(o),
+        splittable: canSplit(o),
       }))
     : [];
   const shownRows = several
@@ -2716,10 +2787,10 @@ export default function App({
     // a frame of the model just replaced is still shown until the new one can be drawn
     const found = objects.findIndex((o) => o.id === frame.id);
     // an object of several is drawn once it has its place
-    if (several && found >= 0 && !layout.objects[found]) return [];
+    if (placed && found >= 0 && !layout.objects[found]) return [];
     const at = Math.max(0, found);
     const { colours } = objects[at];
-    const place = several ? layout.objects[at] : undefined;
+    const place = placed ? layout.objects[at] : undefined;
     return {
       frame,
       assignments: objectAssignments(colours, assignments),
@@ -2740,7 +2811,7 @@ export default function App({
   const pickedAt =
     layout.objects[objects.findIndex((o) => o.id === picked?.id)];
   const focus = (() => {
-    if (!several || !layout.objects.length) return undefined;
+    if (!placed || !layout.objects.length) return undefined;
     // the picked object's plate, or all of them
     const framed = pickedAt ? [pickedAt.plate] : layout.plates.map((_, i) => i);
     const beds = framed.map((i) => bedSpec(layout.plates[i]));
@@ -2829,7 +2900,7 @@ export default function App({
     <div className="app shell">
       <TopBar
         modelName={model ? name : (coming?.name ?? null)}
-        modelMore={coming ? coming.more : several ? objects.length - 1 : 0}
+        modelMore={coming ? coming.more : more}
         menus={menus}
         onOpen={openPicker}
         history={
@@ -2908,11 +2979,11 @@ export default function App({
       >
         {model && (
           <aside
-            className={several ? 'left multi' : 'left'}
+            className={listShown ? 'left multi' : 'left'}
             aria-label="Palette"
-            data-tab={several ? sheetTab : undefined}
+            data-tab={listShown ? sheetTab : undefined}
           >
-            {several && (
+            {listShown && (
               <>
                 <div className="objtabs">
                   <Toggle
@@ -2958,8 +3029,11 @@ export default function App({
                   <ObjectsList
                     objects={entries}
                     selected={picked?.id ?? null}
+                    focus={focusRow}
+                    onFocused={() => setFocusRow(null)}
                     onSelect={selectFromList}
                     onRemove={removeModel}
+                    onSplit={splitModel}
                   />
                 </div>
               </>
@@ -3243,7 +3317,7 @@ export default function App({
                 selectedId={object?.id}
                 plates={
                   showPlate
-                    ? (several ? layout.plates : [[0, 0] as const]).map(bedSpec)
+                    ? (placed ? layout.plates : [[0, 0] as const]).map(bedSpec)
                     : undefined
                 }
                 focus={focus}
@@ -3607,6 +3681,7 @@ export default function App({
               : null
           }
           left={dropped?.left}
+          apart={apart}
           save={saveExport}
           onClose={() => setShowChecklist(false)}
         />

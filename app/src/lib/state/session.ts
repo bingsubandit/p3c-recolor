@@ -22,7 +22,7 @@ import {
   lsWriteJSON,
 } from './storage';
 
-export const SESSION_VERSION = 4;
+export const SESSION_VERSION = 5;
 export const PANEL_MIN = 280;
 export const PANEL_MAX = 720;
 export const PANEL_DEFAULT = 344;
@@ -56,6 +56,10 @@ export interface ObjectState {
   colours: Record<number, number>;
   /** the IndexedDB record that holds the object's source files */
   record: string;
+  /** a share of the file: the build items it is made of (lib/scene/share.ts); absent = the whole file */
+  items?: number[];
+  /** of a share: the file's name without its extension */
+  file?: string;
   /** print orientation (lib/orientation.ts Rot); absent = as loaded */
   rot?: number[];
   /** footprint centre on the bed; null = as in the file */
@@ -102,7 +106,8 @@ export const FILES_KEY = 'project-files';
  * none, so nothing to rewrite (every group stays opaque). v2 -> v3: filaments of the stored setup gain an
  * optional `material` and `transparency` (sets.ts `cleanSet` reads them); the session envelope itself is
  * unchanged, so the step only moves the version. v3 -> v4: the one model of a project becomes the one object of a
- * plate, its colour ids the model's own extruder numbers, its files the record that is already there.
+ * plate, its colour ids the model's own extruder numbers, its files the record that is already there. v4 -> v5:
+ * objects may be shares of a file; v4 had none.
  */
 export const SESSION_MIGRATIONS: Migrations = {
   1: (old) => ({ ...old }),
@@ -135,6 +140,7 @@ export const SESSION_MIGRATIONS: Migrations = {
       },
     };
   },
+  4: (old) => ({ ...old }),
 };
 
 // ---- sanitising: anything read back is untrusted ----------------------------------------------------
@@ -294,6 +300,7 @@ function cleanObject(x: unknown): ObjectState | null {
   const t = isObj(x.tex) ? x.tex : null;
   const rot = cleanRot(x.rot);
   const at = x.at;
+  const items = intList(x.items).filter((i) => i >= 0);
   return {
     id: x.id as number,
     name: x.name,
@@ -302,6 +309,8 @@ function cleanObject(x: unknown): ObjectState | null {
       typeof x.record === 'string' && x.record.startsWith(FILES_KEY)
         ? x.record
         : FILES_KEY,
+    ...(items.length ? { items } : {}),
+    ...(items.length && typeof x.file === 'string' ? { file: x.file } : {}),
     at:
       Array.isArray(at) && at.length === 2 && at.every(isNum)
         ? [at[0] as number, at[1] as number]

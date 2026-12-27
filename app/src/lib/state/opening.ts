@@ -13,9 +13,14 @@ export interface Expected {
 
 export function expectedModel({ project }: SessionState): Expected | null {
   if (!project) return null;
+  const [first] = project.objects;
+  // all split from one file: named after it, as the top bar names it
+  const file = project.objects.every((o) => o.file && o.record === first.record)
+    ? first.file
+    : undefined;
   return {
-    name: project.objects[0].name,
-    more: project.objects.length - 1,
+    name: file ?? first.name,
+    more: file ? 0 : project.objects.length - 1,
     inspector: project.active !== null,
   };
 }

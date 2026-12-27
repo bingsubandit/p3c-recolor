@@ -236,6 +236,7 @@ export function ExportDialog({
   onClose,
   note,
   left,
+  apart,
 }: {
   list: Checklist;
   estimate: PrintEstimate | null;
@@ -257,6 +258,8 @@ export function ExportDialog({
   note?: string | null;
   /** what of the models' own settings the file does without, in a few words each */
   left?: string[];
+  /** objects split from one file that no longer print assembled, as a sentence */
+  apart?: string | null;
 }) {
   const [built, setBuilt] = useState<Built>({ status: 'building' });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -506,6 +509,12 @@ export function ExportDialog({
               />
             )}
           </ul>
+          {apart && (
+            <p className="xp-left" data-testid="cl-apart">
+              <StatusSymbol kind="warn" tone="warn" />
+              {apart}
+            </p>
+          )}
           {!!left?.length && (
             <ul className="xp-notes" aria-label="Left out">
               {left.map((t) => (
