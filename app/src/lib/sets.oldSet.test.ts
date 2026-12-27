@@ -1,8 +1,5 @@
 // The old built-in set keeps its shipped table until the user forgets a calibration; then it is a set like any other.
-// Calibrated with the historical fit file of the old spools.
 import '../../tests/legacyFiles';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // which table is used is the subject: a bake is the quick table of the composed model
@@ -22,11 +19,7 @@ import { installFakeIdb } from '../../tests/helpers/fakeIdb';
 
 const mem = installMemStorage({ enumerable: true });
 installFakeIdb();
-const owner = readFileSync(
-  resolve(__dirname, '../../../project/calibrations/owner-p3c-2026-12-10.json'),
-  'utf8',
-);
-/** the storage of a browser that used the old spools and loaded their calibration */
+/** the storage of a browser that used the old spools and calibrated them */
 let local: [string, string][];
 const state = () => ({
   calibrated: Sets.calibrationStatus().map((s) => s.calibrated),
@@ -50,7 +43,26 @@ const bare: [string, string][] = [
 
 beforeAll(async () => {
   await start(bare);
-  await Sets.importCalibration(Cal.parseCalibration(owner));
+  // what a calibration run does after its fit
+  const m = Cal.currentModel();
+  m.filaments = m.filaments.map((_, i) => ({
+    mut: [1, 1, 1],
+    alb: [0.3 + i / 10, 0.5, 0.5],
+  }));
+  const at = '2026-12-01T00:00:00.000Z';
+  await Sets.recordFit(m, undefined, undefined, undefined, { fittedAt: at });
+  // a table no bake gives
+  const table = {
+    ...structuredClone(Cal.currentTable()),
+    uncalibrated: false,
+    marker: 'own',
+  };
+  await Cal.applyCalibration({
+    model: m,
+    table,
+    meta: { fittedAt: at, identity: Sets.setIdentity() },
+  });
+  await Sets.keepActiveTable();
   local = [...mem];
 });
 beforeEach(() => start(local));
@@ -60,6 +72,7 @@ describe('the old built-in set', () => {
     expect(Sets.activeSet().id).toBe(BUILTIN_SET.id);
     const before = state();
     expect(before.calibrated).toEqual([true, true, true, true, true]);
+    expect(before.table).toContain('"marker":"own"');
     const entries = await Sets.forgetCalibration(cyan());
     const rest = [false, true, true, true, true];
     expect(state().calibrated).toEqual(rest);
