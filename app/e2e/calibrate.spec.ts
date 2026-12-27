@@ -197,11 +197,14 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
         );
       }
       const [block] = JSON.parse(text).blocks;
+      // an open connection would hold back the deletion of the database below
+      const small = (
+        (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
+      )?.small;
+      db.close();
       return {
         pictures: pictures.length,
-        small: (
-          (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
-        )?.small,
+        small,
         bytes,
         cells: block.shots?.[0]?.measured.nubs.length ?? 0,
         plan: block.plan?.planId === block.card.planId,
@@ -265,8 +268,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await page.goto('/?calphotons=100');
   await page.getByTestId('mysetup-file').first().setInputFiles(first.path);
   await expect(page.getByText(/Setup loaded/)).toBeVisible();
-  await expect.poll(async () => (await stored()).pictures).toBe(1);
-  expect((await stored()).small).toBe(true);
+  await expect.poll(stored).toMatchObject({ pictures: 1, small: true });
   const again = await save();
   expect(again.file.pictures).toEqual(first.file.pictures);
   expect(errors).toEqual([]);
