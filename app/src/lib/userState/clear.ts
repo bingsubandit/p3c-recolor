@@ -6,12 +6,20 @@
 //   restore:  copy what is here to the spare slot -> marker {was: copy, target: backup} -> remove, write the
 //             backup's records -> the copy becomes the backup
 // The pictures of calibration photos (calibration/photos.ts) are not copied: they are large, and stay where they are
-// until neither the readings here nor those of the backup name their block.
+// until neither the readings here nor those of the backup name their block. A swatch record (calibration/swatchPhotos.ts)
+// is copied like the readings; it and its pictures also go once no correction here or in the backup has its colours.
 //
 //   undone:   take out what was written of the target, put back what is gone of the copy; where the records then
 //             differ, the copy becomes the backup and the copy of the other side is kept too
 import { prunePictures } from '../calibration/photos';
 import { dropPendingReadings, readingsForSave } from '../calibration/readings';
+import { blocksOf } from '../calibration/swatchRecord';
+import {
+  keepSwatchReadings,
+  swatchReadings,
+  swatchReadingsOfText,
+} from '../calibration/swatchPhotos';
+import * as Corr from '../corrections';
 import { isUntouchedDefault, SETUP_VERSION } from '../defaultSets';
 import { DEFAULT_SET_ID, type FilamentSet } from '../filaments';
 import { P3C_ID } from '../printers';
@@ -107,6 +115,7 @@ export const CLEARED: readonly string[] = [
   KEYS.calibrationSetPrefix,
   KEYS.calibrationTablePrefix,
   KEYS.readings,
+  KEYS.swatchReadings,
   // removed by `prunePhotos` once the backup that could bring them back is replaced
   KEYS.photoPrefix,
   ...LS_KEYS,
@@ -154,7 +163,9 @@ async function slotKeys(): Promise<string[]> {
   }
   if (hasIdb())
     for (const k of await idbOp('kv', 'readonly', (st) => st.getAllKeys()))
-      if (typeof k === 'string' && isSlotKey(k)) out.add(k);
+      // the swatch readings are copied like a slot: only where there are any
+      if (typeof k === 'string' && (isSlotKey(k) || k === KEYS.swatchReadings))
+        out.add(k);
   for (const k of [KEYS.setup, KEYS.library]) {
     const j = JSON.parse(lsMem()?.getItem(k) ?? 'null') as {
       sets?: { id?: unknown }[] | Record<string, unknown>;
@@ -550,25 +561,52 @@ export async function readiness(): Promise<Readiness> {
   }
 }
 
-/** Delete for good the pictures that neither the setup nor its backup can use any more. */
-async function prunePhotos(): Promise<void> {
+/**
+ * Delete for good the pictures that neither the setup nor its backup can use any more, and the swatch records whose
+ * colours no correction has.
+ */
+async function prunePhotos(swatchOnly = false): Promise<void> {
   try {
     const meta = await readMeta();
-    const slots = [meta.slot, meta.also].filter((s) => s !== undefined);
-    const texts = [await readingsForSave()];
-    for (const s of slots)
-      texts.push((await readSlot(s)).idb[KEYS.readings] ?? null);
+    // a change left half done: `recover` decides first what is here
+    if (meta.pending) return;
+    const copies: Snapshot[] = [];
+    for (const s of [meta.slot, meta.also])
+      if (s !== undefined) copies.push(await readSlot(s));
     const keep = new Set<string>();
-    for (const t of texts) {
+    for (const t of [
+      await readingsForSave(),
+      ...copies.map((c) => c.idb[KEYS.readings] ?? null),
+    ]) {
       if (t === null) continue;
       const j = JSON.parse(t) as { blocks?: { id?: unknown }[] };
       for (const b of j.blocks ?? []) keep.add(String(b.id));
     }
-    await prunePictures(keep);
+    // without localStorage the corrections of this session are in memory only: nothing is judged
+    if (ls()) {
+      const text = lsMem()?.getItem(KEYS.correctionsBySet);
+      await keepSwatchReadings((r) => Corr.holdsAny(text, r.applied));
+    }
+    for (const r of [
+      ...(await swatchReadings()),
+      ...copies.flatMap((c) =>
+        swatchReadingsOfText(c.idb[KEYS.swatchReadings]),
+      ),
+    ])
+      for (const b of blocksOf(r)) keep.add(b);
+    await prunePictures(keep, swatchOnly);
   } catch {
     /* what cannot be read for certain deletes nothing */
   }
 }
+
+// a correction that was reset or replaced cannot be taken back: its photos go now, unless the backup holds it
+Corr.subscribe(() => {
+  if (!hasIdb()) return;
+  void withDataLock(async () => {
+    if ((await swatchReadings()).length) await prunePhotos(true);
+  }).catch(() => {});
+});
 
 /** Clear the setup. False when there was nothing to clear; throws `ClearError`. */
 export function clearSetup(): Promise<boolean> {

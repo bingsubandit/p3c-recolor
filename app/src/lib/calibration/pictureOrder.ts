@@ -1,8 +1,9 @@
-// Which pictures of calibration photos make room when storage is full: those of replaced calibrations, oldest
-// first, then those in use (never for another picture). Registered with state/storage.ts on import.
+// Which pictures of calibration photos make room when storage is full: those of swatch photos, oldest first, then
+// those of replaced calibrations, then those in use (never for another picture). A swatch picture makes room only
+// from swatch pictures. Registered with state/storage.ts on import.
 import { setPictureOrder } from '../state/storage';
 import type { CalibrationRecord } from '../userState/schema';
-import { pictureKeyParts } from './photos';
+import { pictureKeyParts, SWATCH_BLOCK } from './photos';
 import { calibrations } from './recordStore';
 
 /** Fit times of the records that hold the fit in use of some filament, per printer and family. */
@@ -26,11 +27,16 @@ export function inUse({
 }
 
 /** `keys` come sorted, so oldest fit first. */
-export function pictureOrder(keys: string[], forPicture: boolean): string[] {
+export function pictureOrder(keys: string[], picture?: string): string[] {
+  const swatch = (k: string) =>
+    pictureKeyParts(k).block.startsWith(SWATCH_BLOCK);
+  const swatches = keys.filter(swatch);
+  if (picture && swatch(picture)) return swatches;
   const used = inUse(calibrations());
   const is = (k: string) => used.has(pictureKeyParts(k).fittedAt);
-  const replaced = keys.filter((k) => !is(k));
-  return forPicture ? replaced : [...replaced, ...keys.filter(is)];
+  const cards = keys.filter((k) => !swatch(k));
+  const replaced = [...swatches, ...cards.filter((k) => !is(k))];
+  return picture ? replaced : [...replaced, ...cards.filter(is)];
 }
 
 setPictureOrder(pictureOrder);

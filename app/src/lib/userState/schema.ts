@@ -9,6 +9,10 @@ import {
   type PrintedSwatch,
 } from '../calibration/cardPlanStore';
 import { parseFilePicture, type FilePicture } from '../calibration/pictureFile';
+import {
+  parseSwatchReading,
+  type SwatchReading,
+} from '../calibration/swatchRecord';
 import { parseReadings, type ReadingsBlock } from '../calibration/readings';
 import {
   parseTdSource,
@@ -141,7 +145,9 @@ export interface UserState {
   printedSwatches?: PrintedSwatch[];
   /** readings of fits that no record holds any more (fitted again since), kept for a later pooled fit */
   supersededReadings?: ReadingsBlock[];
-  /** of an exported file: the small card pictures of the calibrations in use (calibration/pictureFile.ts) */
+  /** what corrections read from swatch photos were read from (calibration/swatchPhotos.ts) */
+  swatchReadings?: SwatchReading[];
+  /** of an exported file: the small card pictures of the calibrations in use and of the swatch readings */
   pictures?: FilePicture[];
   active?: { printerId?: string; loadoutId?: string };
   setupConfirmed?: true;
@@ -311,6 +317,12 @@ export function parseUserState(raw: unknown): ParsedUserState {
     (x) => x as unknown as ReadingsBlock,
     (b) => b.id,
   );
+  const swatchReadings = list<SwatchReading>(
+    'swatchReadings',
+    (x) => (parseSwatchReading(x) ? null : 'not a swatch reading'),
+    (x) => x as unknown as SwatchReading,
+    (r) => r.id,
+  );
   const pictures = list<FilePicture>(
     'pictures',
     (x) => (parseFilePicture(x) ? null : 'not a readable picture'),
@@ -391,6 +403,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
     ...(printedCards.length ? { printedCards } : {}),
     ...(printedSwatches.length ? { printedSwatches } : {}),
     ...(supersededReadings.length ? { supersededReadings } : {}),
+    ...(swatchReadings.length ? { swatchReadings } : {}),
     ...(pictures.length ? { pictures } : {}),
     ...(active && Object.keys(active).length ? { active } : {}),
     ...(raw.setupConfirmed === true ? { setupConfirmed: true as const } : {}),
