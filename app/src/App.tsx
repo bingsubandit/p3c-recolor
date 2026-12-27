@@ -176,7 +176,12 @@ import {
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
-import { cancelRefine, requestRefine } from './lib/calibration/refine';
+import {
+  cancelRefine,
+  requestRefine,
+  getRefineBusy,
+  subscribeRefineBusy,
+} from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
 import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
@@ -1988,23 +1993,35 @@ export default function App({
   const [exported, setExported] = useState<{
     hash: string;
     epoch: number;
+    corr: number;
   } | null>(null);
-  const [lateEstimate, setLateEstimate] = useState<number | null>(null);
+  const [lateEstimate, setLateEstimate] = useState(false);
+  const refining = useSyncExternalStore(subscribeRefineBusy, getRefineBusy);
+  // no table is on its way: only then does a count of better mixes stand
+  const tableFinal = estimateState === 'finished' && !settling && !refining;
+  /** the colours the notice offers to change: the same solve that accepting it applies */
+  const lateColours = useMemo(
+    () =>
+      lateEstimate && tableFinal ? changedColours(pal, areas, solveAgain()) : 0,
+    [lateEstimate, tableFinal, pal, areas, params, tableEpoch, corrVersion],
+  );
   /** The usual re-solve of the unlocked colours, unless it would change what was exported: then ask first. */
   const guardedReopt = (
     label = 'Update colours for the new estimate',
     token: Token | null = null,
     derived?: { join: boolean },
   ) => {
-    if (
-      exported !== null &&
-      exported.hash === recipesHash(pal.recipes) &&
-      exported.epoch !== tableEpoch
-    ) {
-      const n = changedColours(pal, areas, solveAgain());
-      if (n > 0) {
-        setLateEstimate(n);
-        return;
+    if (exported !== null && exported.hash === recipesHash(pal.recipes)) {
+      if (exported.epoch === tableEpoch) {
+        // the export (or Keep) already decided on this table and these corrections: a late call changes nothing
+        if (exported.corr === Corr.getVersion()) return;
+      } else {
+        // the quick preview's mixes are not what an export would use: the finished estimate comes through here again
+        if (Sets.getEstimateState() !== 'finished') return;
+        if (changedColours(pal, areas, solveAgain()) > 0) {
+          setLateEstimate(true);
+          return;
+        }
       }
     }
     if (derived && token) followUp(token, label, derived.join);
@@ -2025,7 +2042,7 @@ export default function App({
   useEffect(() => {
     if (exported !== null && exported.hash !== recipesHash(pal.recipes)) {
       setExported(null);
-      setLateEstimate(null);
+      setLateEstimate(false);
     }
   }, [pal.recipes, exported]);
 
@@ -2507,8 +2524,9 @@ export default function App({
     setExported({
       hash: recipesHash(assigned ?? pal.recipes),
       epoch: getTableEpoch(),
+      corr: Corr.getVersion(),
     });
-    setLateEstimate(null);
+    setLateEstimate(false);
     setShowChecklist(true);
   };
   const openPicker = () => {
@@ -3559,17 +3577,18 @@ export default function App({
         )}
         <RebakeBanner />
         <RefineStatus />
-        {lateEstimate !== null && (
+        {lateColours > 0 && (
           <Message
             kind="warn"
             testId="late-estimate"
             closeLabel="Keep export"
             onClose={() => {
               // kept: the guard stays on for every later table, so no route changes these colours silently
-              setLateEstimate(null);
+              setLateEstimate(false);
               setExported({
                 hash: recipesHash(pal.recipes),
                 epoch: tableEpoch,
+                corr: Corr.getVersion(),
               });
             }}
             actions={
@@ -3583,7 +3602,7 @@ export default function App({
                     },
                     'Update colours for the new estimate',
                   );
-                  setLateEstimate(null);
+                  setLateEstimate(false);
                   setExported(null);
                   setShowChecklist(false);
                 }}
@@ -3592,8 +3611,8 @@ export default function App({
               </LinkButton>
             }
           >
-            {lateEstimate} {lateEstimate === 1 ? 'colour has' : 'colours have'}{' '}
-            a better mix
+            {lateColours} {lateColours === 1 ? 'colour has' : 'colours have'} a
+            better mix
           </Message>
         )}
         {corrHeld > 0 && (
