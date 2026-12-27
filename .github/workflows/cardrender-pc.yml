@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [cardrender-render]
+    paths: ["tools/cardrender/render/**", ".github/workflows/cardrender-pc.yml"]
 permissions:
   contents: read
 jobs:
