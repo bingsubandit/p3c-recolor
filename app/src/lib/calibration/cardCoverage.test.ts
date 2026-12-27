@@ -7,6 +7,7 @@ import { planCard } from './card';
 import { cloneModel, type Model } from '../lightmodel/model';
 import { fitTarget } from '../lightmodel/photonBudget';
 import {
+  assemble,
   coverageOf,
   fiellerContains,
   fiellerRatio,
@@ -240,6 +241,37 @@ describe('coverage noise model', () => {
     // identity Jacobian (kappa 1): the reading error adds 3 se^2 to the cell's variance (kappa^2 per channel)
     expect(noisy).toBeCloseTo((3 * 9) / (s2Of() + 3 * se * se), 9);
     expect(noisy).toBeLessThan(clean);
+  });
+
+  it('an error common to the channels counts as lightness error, not as hue error', () => {
+    // metric rows: the channels' mean (lightness) and two opponent differences
+    const jac = [
+      [1 / 3, 1 / 3, 1 / 3],
+      [1, -1, 0],
+      [0, 1, -1],
+    ];
+    const at = (relSe?: [number, number, number]) =>
+      // the first diagonal entry of the information, proportional to 1 / sigma_o^2 of the one cell behind it
+      assemble(
+        rowsG(3, { jac }),
+        input([undefined, undefined, relSe, undefined]),
+        SIGMA_MODEL_PRIOR.sigma,
+        new Set(),
+      ).A[0][0];
+    const se = 0.5;
+    // the grey vector (se, se, se) moves the lightness by se and the opponent coordinates not at all, so the
+    // cell's variance grows by se^2 (adding the channels as independent would give (3 / 9 + 1 + 2 + 1) se^2)
+    expect(at() / at([se, se, se])).toBeCloseTo((s2Of() + se * se) / s2Of(), 9);
+  });
+
+  it('a card with large reading errors leaves its filament an estimate', () => {
+    const state = (se: number) =>
+      coverageOf(
+        rowsG(3),
+        input([undefined, undefined, [se, se, se], [se, se, se]]),
+      ).materials.map((m) => m.state);
+    expect(state(0.02)).toEqual(['calibrated', 'calibrated']);
+    expect(state(5)).toEqual(['estimated', 'estimated']);
   });
 
   it('pure cells carry no residual: the discrepancy posterior counts only mixtures, 3 per cell minus the fitted parameters', () => {

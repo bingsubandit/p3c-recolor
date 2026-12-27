@@ -217,3 +217,5 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 **What does not change.** The reader, targets, side check, models, freeze-2, metrics, choice rule and sensitivity. A set of 3 accepted photos per card is scored byte for byte as before this amendment (checked on synthetic photos).
 
 **Commit to score from** (the commit named in item 3): `c934648b`. There the pins hold, CI is green, and a synthetic photo set scored byte for byte as before the amendment. A card-coverage fix that was not yet on main then (`cardCoverage.ts`; the side check takes one unchanged constant from it) makes the scorer refuse on a later main, which is intended.
+
+Correction, Dec 27 (nothing above is rewritten): where Amendment 5 says standard errors of single readings grow "about 6 to 12 times", the measured growth on the four development photos is a median of 2.8 to 5.5 times per photo, at most 17 times.
