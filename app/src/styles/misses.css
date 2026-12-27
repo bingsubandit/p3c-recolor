@@ -15,7 +15,7 @@
 }
 .misses-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: var(--s-4);
 }
 .misses figure {
@@ -52,15 +52,4 @@
 }
 .miss-mark.elsewhere .line {
   stroke-dasharray: 4 3;
-}
-
-.ca .ui-dialog-foot {
-  flex-wrap: wrap;
-}
-.ca-why {
-  display: flex;
-  flex-basis: 100%;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0;
 }

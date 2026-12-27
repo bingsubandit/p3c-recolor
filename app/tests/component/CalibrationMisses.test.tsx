@@ -197,7 +197,9 @@ describe('unread patches and sections on the photo step', () => {
       fittedAt: '2026-12-27T00:00:00.000Z',
       plan,
       shots: [shot],
-      readings: [{ cell: 0, photos: [{ photo: 1, used: true }] }],
+      readings: [
+        { cell: 0, photos: [{ photo: 1, used: false, why: 'glare' }] },
+      ],
     };
     vi.spyOn(Readings, 'readingsText').mockResolvedValue('x');
     vi.spyOn(Readings, 'readingsOfText').mockReturnValue([block as never]);
@@ -214,5 +216,6 @@ describe('unread patches and sections on the photo step', () => {
     const saved = await screen.findByTestId('misses');
     expect(saved.textContent).toContain('Not read for your calibration');
     expect(saved.textContent).toContain('Shadow edge: patch 5');
+    expect(saved.textContent).toContain('Glare: patch 1');
   });
 });
