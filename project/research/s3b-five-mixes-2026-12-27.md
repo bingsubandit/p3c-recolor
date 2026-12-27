@@ -37,6 +37,8 @@ Example models, per colour: the expected error averaged over 0 to 90 degrees ros
 
 500k-triangle model, headless Chromium with software GL, 10 runs: load 4.4 to 4.6 s median, 10.9 to 10.8 frames per second (no difference beyond the run spread).
 
+Export wait on a new custom set (lighthouse, export pressed 14 s after the estimate ended, headless Chromium on a shared 4-core box): old 144, 226 and 167 s; new 162 and 163 s. No longer than before (the same candidates are computed). One further run under load 12 is discarded.
+
 ## Limits
 
 - No slope has been printed in these mixes.
