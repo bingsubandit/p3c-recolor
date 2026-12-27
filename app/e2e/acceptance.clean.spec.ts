@@ -74,17 +74,25 @@ const stored = (page: Page, key: string) =>
   page.evaluate((k) => localStorage.getItem(k) !== null, key);
 const CAL_KEY = 'p3c-recolor.calibration.v1';
 
-/** Forget the calibration of every calibrated spool of the loaded set, each from its own menu. */
+/** Forget the calibration of every spool of the loaded set that has one, each from its own menu. */
 async function resetCal(page: Page) {
   const setup = await openSetup(page);
-  const calibrated = setup.getByRole('button', {
-    name: /^Slot \d+: .*, calibrated\. Change filament/,
-  });
-  for (let n = await calibrated.count(); n > 0; n--) {
-    await expect(calibrated).toHaveCount(n);
-    await calibrated.first().click();
-    await page.getByRole('button', { name: /^Calibration of / }).click();
-    await page.getByRole('menuitem', { name: 'Forget calibration' }).click();
+  const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
+  const forget = page.getByRole('menuitem', { name: 'Forget calibration' });
+  const n = await setup.getByTestId('spool').count();
+  for (let i = 1; i <= n; i++) {
+    await setup.getByRole('button', { name: new RegExp(`^Slot ${i}:`) }).click();
+    const menu = picker.getByRole('button', { name: /^Calibration of / });
+    if (await menu.isVisible()) {
+      await menu.click();
+      if ((await forget.getAttribute('aria-disabled')) !== 'true') {
+        await forget.click();
+        await expect(picker).toBeHidden();
+        continue;
+      }
+      await page.keyboard.press('Escape');
+    }
+    await picker.getByRole('button', { name: 'Close' }).click();
   }
   await setupReaches(page, 'estimate');
   await page.getByRole('button', { name: 'Close setup' }).click();

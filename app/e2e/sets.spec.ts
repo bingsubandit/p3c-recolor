@@ -113,6 +113,7 @@ test('renaming a calibrated filament says so, and renaming it back restores the 
     await page.getByRole('button', { name: 'Use this filament' }).click();
   };
   await rename('Sky');
+  await page.getByRole('button', { name: 'New spool' }).click();
   await expect(
     page.getByText(
       'Sky is not calibrated. Rename it back to Cyan to restore it.',
