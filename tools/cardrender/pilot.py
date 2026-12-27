@@ -67,7 +67,7 @@ def one(transport, tex, s, tmp, name, jpeg=False):
         found=bool(m.get("corners")),
     )
     if rec["found"]:
-        rec["read"] = m["read"]
+        rec["read"] = m.get("read")  # none when the measurement itself refused
     # where the detector put the card (also when it refused) and where it is
     rec["read_small"] = small_read
     rec["corners"], rec["candidate"] = truth["corners"], m.get("candidate") or m.get(

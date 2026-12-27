@@ -28,8 +28,8 @@ linear colour of each cell, black and white in the light at its place, and the c
 (`pilot.py --jpeg`) is **unvalidated**: there is no real JPEG of the card to compare it with.
 
 Families: normal, coloured (a strong coloured light changing along the card), mixed (warm from one end, cool from the
-other), glare, shadow (hard or soft phone shadow), overexposed, blurred (focus or motion), cut (card past the frame),
-back (the card's back face, the mirrored layout), and series in which one factor gets worse step by step (blur, glare,
+other), glare, sheen (one section of one black strip brightened, from 2 to 40 % of white), shadow (hard or soft phone shadow), overexposed, blurred (focus or motion), cut (card past the frame),
+back (the card's back face, the mirrored layout), and series in which one factor gets worse step by step (sheen, blur, glare,
 shadow, level, noise, gradient), and noisefree (no sensor noise, no print texture).
 
 ## True value
@@ -58,3 +58,16 @@ first reflection, relative to black and white the same way. Light from neighbour
 - Generator (pilot): 200 draws of the normal family; a kept-back photo's statistic passes when it lies in the central
   95 % of the draws; the number outside at most the 95 % binomial limit at 5 %; the refusal rates' exact 95 % intervals
   overlap. Also to appear: (a) a change of the reading at 6 px/mm, (b) white strips refused, (c) a noise-free scene.
+
+## Results (Dec 27)
+
+- Six slabs: PASS (max |z| 1.06, sum z^2 2.1).
+- Whole card: WHOLE_CARD
+- Pilot, 200 draws against APC_0057 and 0059, **FAIL**. Round 1: 6 of 30 statistics outside (limit 4). Round 2, after
+  one correction (layer lines from a tilted surface, as designed): 4 of 30 outside, refusal intervals overlap, but the
+  generator fails the two reader behaviours it was made for: the change at 6 px/mm is 0.07 of the photo variance (real
+  2.4, which comes from one photo in four losing its black reference; a draw does so in 2 of 103), and white strips are
+  not refused. Draws are refused far more often than real photos (53 % against 0 of 4), mostly by the check that strips
+  are even near their ends. So: no locked set was made, no reader limit was derived or changed. Stopped here.
+- What the generator can still be used for: pictures with known colours and one chosen fault, to show how the reader
+  takes it. A refusal rate or an error size from it says nothing about real photos.

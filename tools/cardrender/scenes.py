@@ -61,9 +61,9 @@ def base(seed):
     )
 
 
-BAD = ("glare", "shadow", "overexposed", "blurred", "cut", "back")
+BAD = ("sheen", "glare", "shadow", "overexposed", "blurred", "cut", "back")
 FAMILIES = ("normal", "coloured", "mixed", "noisefree") + BAD
-SERIES = ("blur", "glare", "shadow", "level", "noise", "gradient")
+SERIES = ("sheen", "blur", "glare", "shadow", "level", "noise", "gradient")
 
 
 def draw(seed, family="normal"):
@@ -93,6 +93,11 @@ def draw(seed, family="normal"):
         ]
     elif family == "noisefree":  # no sensor noise and a print without texture
         s.update(noise=0, texture_scale=0, line_scale=0)
+    elif family == "sheen":  # a sheen on one section (one row) of one black strip, mild to strong
+        k = float(np.exp(u(np.log(0.02), np.log(0.4))))
+        s["defect"] = {
+            "sheen": dict(strip=int(r.integers(5)), row=int(r.integers(2)), k=k)
+        }
     elif family == "glare":
         s["defect"] = {"glare": dict(u=u(5, 114), v=u(2, 18), r=u(2, 8), k=u(0.3, 2))}
     elif family == "shadow":
@@ -123,6 +128,8 @@ def series(factor, step, steps=8, seed=1):
     s["step"] = step
     if factor == "blur":
         s["blur"] = 1.0 + 6 * x
+    elif factor == "sheen":  # the middle black strip, top row
+        s["defect"] = {"sheen": dict(strip=2, row=0, k=0.4 * x)}
     elif factor == "glare":
         s["defect"] = {"glare": dict(u=45, v=10, r=5, k=2.5 * x)}
     elif factor == "shadow":

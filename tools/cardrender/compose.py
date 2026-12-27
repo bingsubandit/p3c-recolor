@@ -219,6 +219,17 @@ class Scene:
                 * s["level"]
                 * np.exp(-((uu - g["u"]) ** 2 + (vv - g["v"]) ** 2) / g["r"] ** 2)
             )[..., None].astype("f4")
+        if "sheen" in d:  # an even brightening of one black strip section, k of the white level
+            g = d["sheen"]
+            strip = [t for t in LAY["strips"] if t["kind"] == "black"][g["strip"]]
+            where = dict(zip(boundaries(), self.printed))
+            inside = lambda x, a, b: np.clip((x - a) / 0.5 + 0.5, 0, 1) * np.clip(
+                (b - x) / 0.5 + 0.5, 0, 1
+            )
+            patch = inside(uu, where[strip["u0"]], where[strip["u1"]]) * inside(
+                vv, g["row"] * H / 2, (g["row"] + 1) * H / 2
+            )
+            f += (g["k"] * s["level"] * patch)[..., None].astype("f4")
         if "shadow" in d:
             g = d["shadow"]
             a = np.radians(g["angle"])
