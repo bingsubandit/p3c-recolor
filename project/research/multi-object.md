@@ -114,6 +114,27 @@ Same boxes, `tools/check_3mf.py` OK, then `bambu-studio-cli --slice 0` and each 
 
 Not tested: more than 64 mixed slots (the list belongs to the project, so the limit should be per file), painted with textured objects, the desktop app.
 
+## Split files sliced (U.19 step 5, Dec 27)
+
+Every fixture of `app/tests/helpers/multi3mf.ts` was split, exported and sliced (`bambu-studio-cli` 02.09.02.62), and each printed object was also exported and sliced alone: `app/sims/split_slice.sim.ts`, then [split-slice/compare.py](split-slice/compare.py). Flush into infill off, single-part objects written with the object's extruder equal to the part's.
+
+Filament per object, slot and layer, largest difference in mm:
+
+| Fixture                          | Objects | Largest difference |
+| -------------------------------- | ------- | ------------------ |
+| painted                          | 2       | 0.012              |
+| copies, one turned               | 2       | 0.000              |
+| inlay                            | 2       | 0.094, see below   |
+| stacked pair                     | 2       | 0.000              |
+| three plates (one after a split) | 3       | 0.012              |
+| height ranges (both 0.2 mm)      | 2       | 0.012              |
+| see-through part in two objects  | 2       | 0.000              |
+| modifier, one object unprintable | 1       | 0.000              |
+
+The inlay figure is one layer of the body (floating vertical shell) and comes from its place on the bed: the object alone, moved to the same place, differs by 0.000. All exports passed `tools/check_3mf.py`, all slices succeeded; no exporter fault was found.
+
+With the template's flush into infill on, the slicer purges into the sparse infill of whatever is on the plate, so an object's infill can print in another object's filament (up to the whole of a plain box's sparse infill). Not tested: the desktop app, third-party files.
+
 ## Next release
 
 Nothing here is being worked on. Wanted: plate management (tabs, names, choosing a plate), Arrange, Move tool, copies, tower outline, "only this object" for a shared colour, opening files with several plates.

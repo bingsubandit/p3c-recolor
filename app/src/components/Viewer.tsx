@@ -24,6 +24,7 @@ import type { Surface } from '../lib/standingFaces';
 import { loadStanding } from '../lib/standingFacesRun';
 import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
+import { coveredArea } from '../lib/viewArea';
 import {
   place,
   unionOf,
@@ -533,6 +534,28 @@ export function Viewer({
     window.addEventListener('keyup', onShift);
 
     const controls = createTurntable(camera, canvas);
+    // the tool rail and the facts bar lie over the view: what is framed goes into the rest of it
+    const rail = el.closest('.stage')?.querySelector('.rail');
+    const bar = el.closest('.stage')?.querySelector('.factsline');
+    let covered = { right: 0, bottom: 0 };
+    /** the camera's axis goes through the middle of the free part */
+    const centre = () =>
+      camera.setViewOffset(
+        el.clientWidth,
+        el.clientHeight,
+        covered.right / 2,
+        covered.bottom / 2,
+        el.clientWidth,
+        el.clientHeight,
+      );
+    /** tangents of the half-angles of the free part, horizontal and vertical */
+    const halves = () => {
+      const v = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      return {
+        h: v * camera.aspect * (1 - covered.right / el.clientWidth),
+        v: v * (1 - covered.bottom / el.clientHeight),
+      };
+    };
     // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
     // half-angles, distance r / sin(half-angle), plus 15% margin.
     const viewDir = new THREE.Vector3(1, -1.6, 1.1).normalize();
@@ -545,8 +568,7 @@ export function Viewer({
         .crossVectors(camera.up, viewDir)
         .normalize();
       const above = new THREE.Vector3().crossVectors(viewDir, side);
-      const v = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-      const h = v * camera.aspect;
+      const { h, v } = halves();
       let dist = 1;
       for (let k = 0; k < 8; k++) {
         const p = new THREE.Vector3(
@@ -571,15 +593,22 @@ export function Viewer({
       controls.update();
     };
     const fit = () => {
+      if (!el.clientWidth || !el.clientHeight) return;
+      covered = coveredArea(
+        el.getBoundingClientRect(),
+        rail?.getBoundingClientRect(),
+        bar?.getBoundingClientRect(),
+      );
+      centre();
       if (focusRef.current) {
         const to = fitBox(focusRef.current);
         return look(to.centre, to.dist);
       }
       const bs = unionOf(meshes.current.values()) ?? lastBs;
       if (!bs) return;
-      const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
-      const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
-      const dist = (bs.radius / Math.sin(Math.min(vHalf, hHalf))) * FIT_MARGIN;
+      const { h, v } = halves();
+      const half = Math.atan(Math.min(h, v));
+      const dist = (bs.radius / Math.sin(half)) * FIT_MARGIN;
       look(bs.center, dist);
     };
     let touched = false; // once the user orbits or zooms, a resize no longer re-fits
@@ -707,6 +736,27 @@ export function Viewer({
           }),
         );
       else delete el.dataset.objects;
+      // read-only for tests: the screen box of what Fit view frames
+      if (focusRef.current) {
+        const { lo, hi } = focusRef.current;
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let k = 0; k < 8; k++) {
+          const q = new THREE.Vector3(
+            k & 1 ? hi[0] : lo[0],
+            k & 2 ? hi[1] : lo[1],
+            k & 4 ? hi[2] : lo[2],
+          ).project(camera);
+          xs.push(Math.round(((q.x + 1) / 2) * el.clientWidth));
+          ys.push(Math.round(((1 - q.y) / 2) * el.clientHeight));
+        }
+        el.dataset.framed = JSON.stringify([
+          Math.min(...xs),
+          Math.min(...ys),
+          Math.max(...xs),
+          Math.max(...ys),
+        ]);
+      } else delete el.dataset.framed;
       renderer.render(threeScene, camera);
       report();
     };
@@ -724,7 +774,7 @@ export function Viewer({
         h = el.clientHeight;
       renderer.setSize(w, h);
       camera.aspect = w / Math.max(1, h);
-      camera.updateProjectionMatrix();
+      centre();
       // while a panel's handle is dragged (or has the keyboard) the model keeps its size: no re-fit. A window
       // resize or a turned phone fits again.
       const now = `${window.innerWidth}x${window.innerHeight}`;
@@ -738,6 +788,8 @@ export function Viewer({
     };
     const ro = new ResizeObserver(resize);
     ro.observe(el);
+    // the bar grows when it wraps
+    if (bar) ro.observe(bar);
     resize();
     setWorld({
       scene: threeScene,

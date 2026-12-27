@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MULTI, multi3mf } from '../../../tests/helpers/multi3mf';
-import type { PaletteState } from '../palette';
+import { buildGroups, type PaletteState } from '../palette';
+import { unshareSeeThrough } from './join';
 import { load } from '../threemf/load';
 import type { ModelRef } from '../undo/modelRef';
-import { placedObject, sceneAreas, sceneColours } from './scene';
+import { ownSeeThrough, placedObject, sceneAreas, sceneColours } from './scene';
 import { canSplit, splitObject } from './split';
 
 const whole = async (name: string) => {
@@ -96,5 +97,80 @@ describe('splitting an object of a file', () => {
     const again = splitObject(once, once.ids[0]);
     expect(again.objects).toBe(once.objects);
     expect(again.ids).toEqual([]);
+  });
+});
+
+describe('see-through colours merged and locked before a split', () => {
+  const clear = { kind: 'clear' as const };
+  /** the seeThrough fixture: Window prints colours 1 and 3, Pane colour 3 */
+  const merged = async (a: number, b: number) => {
+    const { object, pal } = await whole('seeThrough');
+    const state: PaletteState = {
+      ...pal,
+      transparency: { [a]: clear, [b]: clear },
+      links: [[a, b]],
+      locked: [a],
+      custom: [a],
+    };
+    return splitObject(
+      { objects: [object], pal: state, hidden: [] },
+      object.id,
+    );
+  };
+
+  it('locks each object’s row, and keeps them merged within an object', async () => {
+    const r = await merged(1, 3);
+    const rows = buildGroups(r.pal, sceneAreas(r.objects));
+    const [window, pane] = r.objects.map((o) => Object.values(o.colours));
+    for (const own of [window, pane]) {
+      const of = rows.filter((g) => g.members.some((id) => own.includes(id)));
+      expect(of).toHaveLength(1);
+      expect(of[0]).toMatchObject({ locked: true, custom: true });
+      expect(of[0].members.every((id) => own.includes(id))).toBe(true);
+    }
+  });
+
+  it('locks the second object’s colour when the two objects share no colour', async () => {
+    const { object } = await whole('painted');
+    const two = [1, 2].map((id) =>
+      placedObject(object.source, `${id}`, { colours: { 1: id } }),
+    );
+    const out = unshareSeeThrough(two, {
+      targets: { 1: '#ff0000', 2: '#0000ff' },
+      recipes: {},
+      locked: [1],
+      links: [[1, 2]],
+      separated: [],
+      transparency: { 1: clear, 2: clear },
+    });
+    expect(buildGroups(out, {}).map((g) => [g.members, g.locked])).toEqual([
+      [[1], true],
+      [[2], true],
+    ]);
+  });
+});
+
+describe('see-through colours of an object that shares one of them', () => {
+  it('stay merged and locked within that object', async () => {
+    const { object } = await whole('painted');
+    const clear = { kind: 'clear' as const };
+    const first = placedObject(object.source, 'first', { colours: { 1: 1 } });
+    const second = placedObject(object.source, 'second', {
+      colours: { 1: 1, 2: 3 },
+    });
+    const own = ownSeeThrough([first, second], {
+      targets: { 1: '#ff0000', 3: '#0000ff' },
+      recipes: {},
+      locked: [1],
+      links: [[1, 3]],
+      separated: [],
+      transparency: { 1: clear, 3: clear },
+    });
+    const out = unshareSeeThrough(own.objects, own.pal);
+    const copy = own.objects[1].colours[1];
+    expect(buildGroups(out, {}).map((g) => [g.members, g.locked])).toEqual([
+      [[1], true],
+      [[3, copy], true],
+    ]);
   });
 });

@@ -92,6 +92,22 @@ async function load(page: Page, colour: string, facing: boolean) {
   await page.mouse.up();
 }
 
+/**
+ * The points, given as fractions of a view with nothing over it, in the view as framed: in the part the tool rail and
+ * the facts bar leave free (Viewer.tsx). The fitted distance follows the free height, the narrower side here.
+ */
+async function framed(page: Page, at: number[][]): Promise<number[][]> {
+  const view = (await page.locator('canvas').first().boundingBox())!;
+  const rail = (await page.locator('.rail').boundingBox())!;
+  const bar = (await page.locator('.factsline').boundingBox())!;
+  const right = (view.x + view.width - rail.x) / view.width;
+  const bottom = (view.y + view.height - bar.y) / view.height;
+  return at.map(([x, y]) => [
+    0.5 - right / 2 + (x - 0.5) * (1 - bottom),
+    0.5 - bottom / 2 + (y - 0.5) * (1 - bottom),
+  ]);
+}
+
 /** sRGB bytes of the canvas at points given as fractions of its size. */
 async function pixels(page: Page, at: number[][]): Promise<number[][]> {
   await page.waitForTimeout(500);
@@ -151,10 +167,13 @@ for (const colour of ['#FFFFFF', '#D9261C', '#3FA535', '#8C8A87'])
     await page.getByRole('button', { name: 'Print', exact: true }).click();
     const want = bytes(await swatch(page)).map(lin);
     // the two walls seen in the fitted view
-    const seen = await pixels(page, [
-      [0.37, 0.6],
-      [0.67, 0.58],
-    ]);
+    const seen = await pixels(
+      page,
+      await framed(page, [
+        [0.37, 0.6],
+        [0.67, 0.58],
+      ]),
+    );
     for (const face of seen) {
       const got = face.map(lin);
       // one shading factor for all channels, never above the swatch
@@ -172,13 +191,13 @@ test('white is printed white on every face as far as predicted, and is not out o
   await page.locator('.palette .row .rowhead').first().click();
   await expect(page.getByTestId('out-of-reach')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
   // top, front left and right side
-  const at = [
+  const at = await framed(page, [
     [0.5, 0.29],
     [0.37, 0.6],
     [0.67, 0.58],
-  ];
-  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  ]);
   const print = await pixels(page, at);
   await page.getByRole('button', { name: 'Model', exact: true }).click();
   const model = await pixels(page, at);

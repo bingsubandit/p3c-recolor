@@ -2,7 +2,13 @@
 // colour ids of its own; equal colours of two objects share a row through a merge link, so Unmerge separates them.
 import type { PaletteState } from '../palette';
 import { paletteHasEdits } from '../paletteFresh';
-import { sceneColours, type ColourMap, type PlacedObject } from './scene';
+import {
+  chain,
+  linked,
+  sceneColours,
+  type ColourMap,
+  type PlacedObject,
+} from './scene';
 
 type Objects = readonly PlacedObject[];
 
@@ -54,32 +60,6 @@ export function joinObject(
   out.splice(index, 0, { ...object, colours });
   return { objects: out, pal: { ...pal, targets, recipes, links } };
 }
-
-/** The connected colour ids of every link, each set once. */
-function linked(pal: PaletteState): number[][] {
-  const parent = new Map<number, number>();
-  const find = (x: number): number => {
-    const p = parent.get(x) ?? x;
-    if (p === x) return x;
-    const r = find(p);
-    parent.set(x, r);
-    return r;
-  };
-  for (const [a, b] of pal.links) {
-    const ra = find(a),
-      rb = find(b);
-    if (ra !== rb) parent.set(Math.max(ra, rb), Math.min(ra, rb));
-  }
-  const by = new Map<number, number[]>();
-  for (const id of new Set(pal.links.flat())) {
-    const r = find(id);
-    by.set(r, [...(by.get(r) ?? []), id]);
-  }
-  return [...by.values()].map((g) => g.sort((a, b) => a - b));
-}
-
-const chain = (ids: readonly number[]): [number, number][] =>
-  ids.slice(1).map((id, i) => [ids[i], id]);
 
 /**
  * The object taken off the plate and its colour ids out of the palette. A row it shared keeps the others together
@@ -137,12 +117,17 @@ export function removeObject<T extends Pick<PlacedObject, 'id' | 'colours'>>(
   };
 }
 
-/** See-through colours are never shared between objects: links of see-through rows stay within one object. */
+/**
+ * See-through colours are never shared between objects: links of see-through rows stay within one object. A locked or
+ * hand-set row that falls apart leaves every object's row locked or hand-set.
+ */
 export function unshareSeeThrough(
   objects: Objects,
   pal: PaletteState,
 ): PaletteState {
   let links = pal.links;
+  const locked = new Set(pal.locked);
+  const custom = new Set(pal.custom ?? []);
   for (const group of linked(pal)) {
     if (!group.some((id) => pal.transparency?.[id])) continue;
     const parts = objects
@@ -154,8 +139,17 @@ export function unshareSeeThrough(
     if (parts.length < 2) continue;
     links = links.filter(([a]) => !group.includes(a));
     links = [...links, ...parts.flatMap(chain)];
+    for (const set of [locked, custom])
+      if (group.some((id) => set.has(id)))
+        for (const part of parts) set.add(part[0]);
   }
-  return links === pal.links ? pal : { ...pal, links };
+  if (links === pal.links) return pal;
+  return {
+    ...pal,
+    links,
+    locked: [...locked],
+    ...(pal.custom ? { custom: [...custom] } : {}),
+  };
 }
 
 /**
