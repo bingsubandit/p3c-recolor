@@ -125,6 +125,6 @@ export const cells = (m: ReturnType<typeof read>) =>
   new Map(m.nubs.filter((n) => n.index < plan.cells).map((n) => [n.index, n]));
 export const bytes = (p: PictureRecord) =>
   [p.card, p.paper].reduce(
-    (s, r) => s + (r ? r.data.length + r.clip.length : 0),
+    (s, r) => s + (r ? r.data.length + (r.clipped?.length ?? 0) : 0),
     0,
   );

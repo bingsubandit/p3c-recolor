@@ -21,8 +21,6 @@ export interface ImageLike {
    */
   linear?: true;
   dataF32?: ArrayLike<number>;
-  /** pixels per independent sample, where it is not the photo's own (guards.ts `PIX_CORR`): a stored picture */
-  pixCorr?: number;
   /** colour space of `data` (default sRGB) */
   colorSpace?: PhotoColorSpace;
 }

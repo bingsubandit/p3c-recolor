@@ -31,7 +31,7 @@ export const KEYS = {
   printedSwatches: 'p3c-recolor.printed-swatches.v1',
   /** readings the calibrations were fitted to (calibration/readings.ts, global; IndexedDB `kv` only) */
   readings: 'p3c-recolor.calibration-readings.v1',
-  /** the small pictures of calibration photos, `+ fit time|readings id|photo` (calibration/photos.ts; IndexedDB `kv`) */
+  /** the pictures of the card from calibration photos, `+ fit time|readings id|photo` (calibration/photos.ts; IndexedDB `kv`) */
   photoPrefix: 'p3c-recolor.calibration-photo.v1.',
   /** computed colours of sloped faces, per set slot, a cache keyed by model content (slopeStore.ts; IndexedDB `kv`) */
   slopeColumnsPrefix: 'p3c-recolor.slope-columns.v1.',

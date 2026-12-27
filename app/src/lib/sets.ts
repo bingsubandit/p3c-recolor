@@ -2376,7 +2376,7 @@ export async function recordFit(
   origin?: { fittedAt?: string; printer?: string; source?: 'import' },
   /** what the model was fitted to, kept beside the fit */
   readings?: ReadingsDraft,
-  /** the photos behind the readings, kept as small pictures of the card */
+  /** the photos behind the readings, kept as pictures of the card */
   pictures?: {
     shots: Parameters<typeof savePictures>[1];
     plan: Parameters<typeof savePictures>[2];

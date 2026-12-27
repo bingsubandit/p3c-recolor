@@ -46,28 +46,28 @@ State: done, open, waiting (for whom), or next. A step is done only when its "do
 
 The redesign Maia asked for on Dec 23. It runs beside the main path and must not change predictions or exports. U.8 is the one exception Maia asked for: predictions stay, but matching can pick another mix, so an export can differ.
 
-| Step  | What                                                         | State          |
-| ----- | ------------------------------------------------------------ | -------------- |
-| U.1   | New frame, setup always visible                              | done           |
-| U.2   | Setup panel, safe Clear                                      | done           |
-| U.3   | Design system, accent colour, named menus, colour list       | open           |
-| U.4   | Calibration in three steps                                   | done           |
-| U.5   | Export on one page                                           | done           |
-| U.6   | Start page, filament picker, lighthouse                      | done           |
-| U.7   | Swatch check, clean-up; no screen left outside the system    | done           |
-| U.8   | One white scale for matching and preview                     | done           |
-| U.9   | Owner feedback Dec 25                                        | done           |
-| U.10  | No freezing, build plate                                     | done           |
-| U.11  | Several models in one print                                  | open           |
-| U.12  | Short UI text                                                | done           |
-| U.13  | Several built-in example models with picture tiles           | done           |
-| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done           |
-| U.14b | Exports name each filament's own preset; small export fixes  | done           |
-| U.15  | Calibration as steps (Back, Next), no legend download        | done           |
-| U.16  | Getting started page under Help                              | done           |
-| U.17  | One calibration store per filament                           | open           |
-| U.18  | Calibrations survive app updates                             | design running |
-| U.19  | Split a file into its objects                                | open           |
+| Step  | What                                                         | State       |
+| ----- | ------------------------------------------------------------ | ----------- |
+| U.1   | New frame, setup always visible                              | done        |
+| U.2   | Setup panel, safe Clear                                      | done        |
+| U.3   | Design system, accent colour, named menus, colour list       | open        |
+| U.4   | Calibration in three steps                                   | done        |
+| U.5   | Export on one page                                           | done        |
+| U.6   | Start page, filament picker, lighthouse                      | done        |
+| U.7   | Swatch check, clean-up; no screen left outside the system    | done        |
+| U.8   | One white scale for matching and preview                     | done        |
+| U.9   | Owner feedback Dec 25                                        | done        |
+| U.10  | No freezing, build plate                                     | done        |
+| U.11  | Several models in one print                                  | open        |
+| U.12  | Short UI text                                                | done        |
+| U.13  | Several built-in example models with picture tiles           | done        |
+| U.14  | New users get an unbranded CMYKW set, not the owner's spools | done        |
+| U.14b | Exports name each filament's own preset; small export fixes  | done        |
+| U.15  | Calibration as steps (Back, Next), no legend download        | done        |
+| U.16  | Getting started page under Help                              | done        |
+| U.17  | One calibration store per filament                           | open        |
+| U.18  | Calibrations survive app updates                             | step 1 done |
+| U.19  | Split a file into its objects                                | open        |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
 
@@ -93,6 +93,8 @@ U.17 steps (design: [research/per-filament-calibration.md](research/per-filament
 Decided by the lead (Dec 26): sets that mix old and current shared terms get corrected (step 6); after the migration the newest calibration applies at once, with one short message and no "Update colours" button; "Calibrated separately" goes, the swap check having passed.
 
 U.18, calibrations survive app updates (design running). Must be done before release (step 6); the build starts after U.17 step 4 lands. Scope: keep enough data with each calibration to recalculate it after an update; version stamps for fit method, light model and photo reading; automatic recalculation; a frozen example of every released format that each build must load. Decision: [ledger](decisions.md), Dec 26.
+
+U.18 build step 1 (save the data) is in the app: every card calibration keeps each photo's card pixels and the numbers of its reading ([`docs/state.md`](../docs/state.md)). Steps 2 to 7 are open; photos in the setup file (step 3) and their size there are not decided.
 
 U.19, split a file into its objects (in this release). Scope: a Split button for an opened 3MF with more than one object; each becomes its own object on the plate (rotate, remove, own plate), same shared palette, undo puts them back. Decision: [ledger](decisions.md), Dec 26. Build steps 1 and 2 done (Dec 27), no button yet: an object can be a share of a file's build items (`lib/scene/share.ts`) and is exported from its own cut of the file (`lib/threemf/carve.ts`); exports without shares are byte-identical; a joined export names variable layer height, pauses, colour changes by height and brim ears it leaves out. Next: split, outline test, session v5 (step 3), Objects list and button (step 4), slice check (step 5).
 

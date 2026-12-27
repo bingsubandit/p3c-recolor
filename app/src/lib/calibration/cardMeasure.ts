@@ -527,18 +527,12 @@ export function measureCard(
       failed.g3++;
       return { read, bad: 'g3' };
     }
-    const g4 = homogeneity(
-      read.luma,
-      nW,
-      read.pxPerSample,
-      read.lumaLsb,
-      img.pixCorr,
-    );
+    const g4 = homogeneity(read.luma, nW, read.pxPerSample, read.lumaLsb);
     if (!g4.pass) {
       failed.g4++;
       return { read, bad: 'g4' };
     }
-    if (!clippingTest(read.clipFrac, read.areaPx, 0.5, nW, img.pixCorr).pass) {
+    if (!clippingTest(read.clipFrac, read.areaPx, 0.5, nW).pass) {
       failed.g5++;
       return { read, bad: 'g5' };
     }
@@ -779,7 +773,7 @@ function patchRelErr(img: ImageLike, H: Homography, w: Win): number {
   return m > 0
     ? (MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad) /
         m /
-        Math.sqrt(Math.max(1, r.areaPx / (img.pixCorr ?? PIX_CORR)))
+        Math.sqrt(Math.max(1, r.areaPx / PIX_CORR))
     : 0;
 }
 

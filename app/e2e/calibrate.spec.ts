@@ -162,7 +162,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   expect(readings.sameFit).toBe(true);
   expect(readings.n).toBe(readings.observations);
   expect(readings.photos).toBe(true);
-  // the small picture of the photo and the numbers of its reading are kept, without the photo's EXIF
+  // the picture of the card and the numbers of its reading are kept, without the photo's EXIF
   const stored = () =>
     page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -188,7 +188,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
       for (const k of pictures) {
         const p = await request(kv().get(k));
         for (const r of [p.card, p.paper].filter(Boolean)) {
-          bytes += r.data.length + r.clip.length;
+          bytes += r.data.length + (r.clipped?.length ?? 0);
           all += new TextDecoder('latin1').decode(r.data);
         }
         all += JSON.stringify(p, (_k, v) =>
@@ -209,7 +209,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   await expect.poll(async () => (await stored()).pictures).toBe(1);
   const kept = await stored();
   expect(kept.bytes).toBeGreaterThan(1000);
-  expect(kept.bytes).toBeLessThan(300_000);
+  expect(kept.bytes).toBeLessThan(1_500_000);
   expect(kept.cells).toBeGreaterThanOrEqual(16);
   expect(kept.plan).toBe(true);
   expect(kept.found).toEqual([]);

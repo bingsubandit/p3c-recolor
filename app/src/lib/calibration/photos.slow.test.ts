@@ -42,26 +42,51 @@ const SCENES: {
   },
 ];
 
-describe('the small picture of a card, read again', () => {
-  it.each(SCENES)(
-    '$name: reads as well as the full-size photo, within 0.3 MB',
-    async ({ name, o, raw, noise }) => {
+const measure = (m: ReturnType<typeof read>) => ({
+  ...m,
+  unreadable: [...m.unreadable],
+});
+
+describe('the picture of a card, read again', () => {
+  it.each(SCENES.filter((s) => !s.raw))(
+    '$name: the reading of the photo itself',
+    async ({ o, noise }) => {
       const b = base(o);
-      const truth = truthOf(b, raw, noise);
+      const photo = shoot(b, false, noise, 1);
+      const picture = await encodePicture(
+        { image: photo, corners: b.corners },
+        plan,
+      );
+      expect(measure(read(await readPicture(picture), b.corners))).toEqual(
+        measure(read(photo, b.corners)),
+      );
+    },
+  );
+
+  it.each(SCENES.filter((s) => s.raw))(
+    '$name: reads as well as the photo, no cell lost or newly accepted',
+    async ({ name, o, noise }) => {
+      const b = base(o);
+      const truth = truthOf(b, true, noise);
       expect(truth.size).toBe(plan.cells);
       let full = 0,
         small = 0;
-      for (let seed = 1; seed <= 3; seed++) {
-        const photo = shoot(b, raw, noise, seed);
+      for (let seed = 1; seed <= 8; seed++) {
+        const photo = shoot(b, true, noise, seed);
         const picture = await encodePicture(
           { image: photo, corners: b.corners },
           plan,
         );
-        expect(bytes(picture)).toBeLessThan(0.3e6);
-        const before = cells(read(photo, b.corners));
-        const after = cells(read(await readPicture(picture), b.corners));
-        for (const [i, was] of before) {
-          const is = after.get(i);
+        expect(bytes(picture)).toBeLessThan(2.5e6);
+        const before = read(photo, b.corners);
+        const after = read(await readPicture(picture), b.corners);
+        for (const i of before.unreadable.keys())
+          expect(after.unreadable.has(i), `${name}: cell ${i} accepted`).toBe(
+            true,
+          );
+        const now = cells(after);
+        for (const [i, was] of cells(before)) {
+          const is = now.get(i);
           expect(is, `${name}: cell ${i} lost`).toBeDefined();
           for (let c = 0; c < 3; c++) {
             const t = truth.get(i)![c];

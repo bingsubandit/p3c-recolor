@@ -2,7 +2,7 @@
 // A block is self-contained: the filaments by identity in slot order, the model the fit started from, the options
 // it ran with and the values it consumed. `refitInputs` gives back the arguments of `fitAll`; numbers are stored
 // in full precision, so the same build reproduces the fit bit for bit. The numbers of every photo's reading are kept
-// too (`shots`); its pixels are not here but in a small picture of the card (photos.ts).
+// too (`shots`); its pixels are not here but in a picture of the card (photos.ts).
 import type { RGB } from '../color';
 import type { FilamentTransparency } from '../filaments';
 import { BUILD_ID } from '../buildId';
