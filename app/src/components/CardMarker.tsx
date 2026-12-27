@@ -42,7 +42,7 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
-import type { ShotInput } from '../lib/calibration/photos';
+import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
 import { PHOTO_HINT } from './CalibrationSteps';
@@ -302,6 +302,7 @@ export function CardMarker({
         { whiteBase: white, blackBase: black },
         verdicts,
       );
+      result = withOwnBlackStrips(result, shot, plan);
     } catch (e) {
       result = (e as Error).message;
     }
