@@ -1,0 +1,39 @@
+name: Card render Cycles check
+# Blender Cycles against Mitsuba (tools/cardrender/CYCLES.md). Start by hand or by a push to the cardrender-render
+# branch that changes the check.
+on:
+  workflow_dispatch:
+  push:
+    branches: [cardrender-render]
+    paths:
+      ["tools/cardrender/cycles/**", ".github/workflows/cardrender-cycles.yml"]
+permissions:
+  contents: read
+jobs:
+  render:
+    name: ${{ matrix.engine }} ${{ matrix.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [mitsuba, cycles]
+        test: [caps, slabs, pair]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 mitsuba==3.10.0 numpy
+      - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
+        run: |
+          f=$(python -c "import bpy,os;print(os.path.dirname(bpy.__file__))")/*/scripts/addons_core/cycles/properties.py
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' $f
+      - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.test }} out | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.engine }}-${{ matrix.test }}
+          path: out
+          retention-days: 14

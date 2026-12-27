@@ -22,3 +22,7 @@ roughness squared.
 
 Decision: 1 to 3 and 4 pass: her GPU. Only 4 fails: Cycles or Mitsuba on her processor, the faster one. 1 to 3 fail:
 Mitsuba. Every Cycles result is reported, the bad ones too.
+
+Changed after the first renders (the setup, not the criterion): the test slabs are 60 mm across, not 2 m. At 2 m
+Mitsuba's white came out 0.5 to 1.0 % low (single precision; at 60 mm it agrees with `cardtrace.c` and Cycles). The
+low-albedo slabs take more samples so that the standard error can reach 0.1 %.
