@@ -104,6 +104,39 @@
   margin-left: var(--s-2);
 }
 
+/* before the stored setup is read the chip and its warning keep their place, unseen */
+.setupbits {
+  display: contents;
+}
+.setupbits.unread {
+  visibility: hidden;
+}
+/* a press lands on the button itself: a spool replaced between press and release would swallow the click */
+.setupchip > * {
+  pointer-events: none;
+}
+/* the progress moves nothing: room for "Updating 100%" from the start, on a phone all the room there is */
+.setupchip .state {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 900px) {
+  .setupchip .state {
+    min-width: calc(14px + var(--s-1) + 13ch);
+  }
+}
+@media (max-width: 719px) {
+  .topbar .setupchip {
+    /* as high as with its state on two lines ("Updating 100%") */
+    min-height: calc(var(--h-lg) + var(--s-2));
+  }
+  /* where no model's name shares the bar (none open, or a warning in its place) the chip takes the room that
+     is left, so its text does not size it */
+  .topbar:not(.has-model) .setupchip,
+  .topbar:has(.warnchip) .setupchip {
+    flex: 1 1 0;
+  }
+}
+
 /* ---- setup chip and the spool ---- */
 .who {
   display: grid;
