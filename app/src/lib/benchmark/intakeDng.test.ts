@@ -15,6 +15,7 @@ import {
   intakePhoto,
   type PhotoReading,
 } from './intake';
+import { measureCard, MEASURE_VERSION_V1 } from './cardMeasureV1';
 import { detectCard as detectCardPre } from '../../../tests/fixtures/frozenDetector/cardDetectPreC8d0bf1';
 import {
   fromDetector,
@@ -60,9 +61,18 @@ it('the intake downscale is the app one', () => {
   expect(MAX_PX).toBe(APP_MAX_PX);
 });
 
+// the ledger rows of the continuity tests were measured by the reader card-rel-v1: its pinned copy reproduces them
+const LEDGER_READER = {
+  measure: measureCard,
+  measureVersion: MEASURE_VERSION_V1,
+};
+
 describe.skipIf(!present)('APC_0056 + APC_0060', () => {
   const cache = memoryCache();
-  const run = (b: (typeof BASES)[number]): PhotoReading[] =>
+  const run = (
+    b: (typeof BASES)[number],
+    reader: Partial<typeof LEDGER_READER> = {},
+  ): PhotoReading[] =>
     PHOTOS.map((name) => {
       const bytes = new Uint8Array(
         readFileSync(resolve(ROOT, 'data/photos', name)),
@@ -72,6 +82,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
         plan,
         cache,
         bases: { whiteBase: b.whiteBase, blackBase: b.blackBase },
+        ...reader,
       });
     });
   // lazy: a skipped describe still runs its body, which must not read the photos
@@ -100,6 +111,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
           plan,
           detect: detectPre,
           detectorVersion: DETECTOR_VERSION_PRE_C8D0BF1,
+          ...LEDGER_READER,
           bases: BASES[0],
         },
       ),
@@ -201,7 +213,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('ledger continuity: the current detector reproduces the current-detector rows to 1e-9', () => {
     const c = continuity(
-      runsOf()[0].readings,
+      run(BASES[0], LEDGER_READER),
       'back-lit-dll-2026-12-15-gn-converged',
     );
     console.log(line('current detector vs the current rows', c));
@@ -211,7 +223,7 @@ describe.skipIf(!present)('APC_0056 + APC_0060', () => {
 
   it('drift check, reported only: the current detector against the old rows (commit c8d0bf1 moved the readings)', () => {
     const c = continuity(
-      runsOf()[0].readings,
+      run(BASES[0], LEDGER_READER),
       'back-lit-dll-2026-12-15-pre-c8d0bf1',
     );
     console.log(
