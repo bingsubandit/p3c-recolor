@@ -165,3 +165,24 @@ describe('layoutOf against the export', () => {
     }
   }, 60_000);
 });
+
+it('continues from the unchanged first part of the list as if computed at once', () => {
+  const next = random(7);
+  const models = Array.from({ length: 40 }, () =>
+    boxModel(10 + next() * 90, 10 + next() * 90, 5 + next() * 60),
+  );
+  const full = (list: LoadedModel[]) => {
+    // another printer's settings in between: nothing is left to continue from
+    layoutOf(list, { ...SETTINGS, wipe_tower_x: ['20'] });
+    return layoutOf(list, SETTINGS);
+  };
+  const lists = [
+    ...[5, 6, 20, 40].map((n) => models.slice(0, n)),
+    // one removed in the middle, one turned, one not known yet
+    models.filter((_, i) => i !== 7),
+    models.map((m, i) => (i === 20 ? boxModel(100, 20, 10) : m)),
+    models.slice(0, 12),
+  ];
+  const incremental = lists.map((list) => layoutOf(list, SETTINGS));
+  expect(incremental).toEqual(lists.map(full));
+});

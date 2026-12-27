@@ -36,7 +36,11 @@ const PRODUCTION_NS =
 
 const esc = (v: string) =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const tag = (name: string, attrs: Record<string, string>, close: boolean) =>
+export const tag = (
+  name: string,
+  attrs: Record<string, string>,
+  close: boolean,
+) =>
   `<${name}${Object.entries(attrs)
     .map(([k, v]) => ` ${k}="${esc(v)}"`)
     .join('')}${close ? '/' : ''}>`;
@@ -44,7 +48,7 @@ const meta = (key: string, value: string | number) =>
   `<metadata key="${key}" value="${esc(String(value))}"/>`;
 
 /** Replace spans of `text` (ascending, not overlapping). */
-function splice(
+export function splice(
   text: string,
   edits: { start: number; end: number; text: string }[],
 ): string {
@@ -71,7 +75,7 @@ interface ModelXml {
   items: Tag[];
 }
 
-function scanModel(text: string): ModelXml {
+export function scanModel(text: string): ModelXml {
   let root: Tag | undefined;
   let cur: ObjectXml | undefined;
   const objects: ObjectXml[] = [];
@@ -122,23 +126,64 @@ export async function platesOf(zip: JSZip): Promise<number> {
   ).length;
 }
 
-/** Whether a source file prints some object or height range at another layer height than `layerHeight`. */
-export async function ownHeights(
-  zip: JSZip,
+/** What of the files' own settings the joined project does without. */
+export interface Dropped {
+  /** some object or height range had another layer height, or a variable one */
+  layerHeight: boolean;
+  /** the rest, in the words of the export dialog */
+  left: string[];
+}
+
+// Bambu Studio's and PrusaSlicer's names
+const PROFILES = [
+  'Metadata/layer_heights_profile.txt',
+  'Metadata/Slic3r_PE_layer_heights_profile.txt',
+];
+const BY_HEIGHT = [
+  'Metadata/custom_gcode_per_layer.xml',
+  'Metadata/Prusa_Slicer_custom_gcode_per_print_z.xml',
+];
+const BRIM_EARS = 'Metadata/brim_ear_points.txt';
+/** their custom G-code types: 0 colour change, 1 pause, 2 tool change */
+const BY_HEIGHT_TYPE = /<(?:layer|code)\b[^>]*?\stype="([012])"/g;
+
+export async function droppedByJoin(
+  zips: readonly JSZip[],
   layerHeight: string,
-): Promise<boolean> {
-  const text = async (f: string) => (await zip.file(f)?.async('string')) ?? '';
-  const found = [
-    ...configMetadata(await text(SETTINGS)).flatMap((m) =>
-      m.attrs.key === 'layer_height' ? [m.attrs.value] : [],
-    ),
-    ...[
-      ...(await text(RANGES)).matchAll(
-        /<option opt_key="layer_height">([^<]*)<\/option>/g,
+): Promise<Dropped> {
+  let height = false,
+    pauses = false,
+    colours = false,
+    ears = false;
+  for (const zip of zips) {
+    const text = async (f: string) =>
+      (await zip.file(f)?.async('string')) ?? '';
+    const heights = [
+      ...configMetadata(await text(SETTINGS)).flatMap((m) =>
+        m.attrs.key === 'layer_height' ? [m.attrs.value] : [],
       ),
-    ].map((m) => m[1]),
-  ];
-  return found.some((v) => Number(v) !== Number(layerHeight));
+      ...[
+        ...(await text(RANGES)).matchAll(
+          /<option opt_key="layer_height">([^<]*)<\/option>/g,
+        ),
+      ].map((m) => m[1]),
+    ];
+    height ||= heights.some((v) => Number(v) !== Number(layerHeight));
+    for (const f of PROFILES) height ||= (await text(f)).includes('|');
+    for (const f of BY_HEIGHT)
+      for (const [, type] of (await text(f)).matchAll(BY_HEIGHT_TYPE))
+        if (type === '1') pauses = true;
+        else colours = true;
+    ears ||= (await text(BRIM_EARS)).trim() !== '';
+  }
+  return {
+    layerHeight: height,
+    left: [
+      ...(pauses ? ['No pauses'] : []),
+      ...(colours ? ['No colour changes'] : []),
+      ...(ears ? ['No brim ears'] : []),
+    ],
+  };
 }
 
 export async function assembleProject(

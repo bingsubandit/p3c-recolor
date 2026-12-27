@@ -1,7 +1,9 @@
 // The exporter's API. It resolves what depends on the app's state (printer, filament set, colour table) into an
 // `ExportJob`; `exportCore.ts` builds the file from that, on the page or in the export worker.
 import type { ColorAssignment, ExportFn, LoadedModel, Recipe } from '../types';
+import type JSZip from 'jszip';
 import type { RawModel } from './load';
+import { isShare, type ShareRaw } from '../scene/share';
 import {
   midRecipeFor,
   previewHex,
@@ -261,6 +263,8 @@ async function sourceOf(
   model: LoadedModel,
   set: FilamentSet | undefined,
   seeThrough: readonly number[] | undefined,
+  /** the entries of each zip read so far: the shares of one file send them once */
+  read = new Map<JSZip, ZipEntry[]>(),
 ): Promise<ExportSource> {
   // unmapped colors fall back to the white filament; without one to print with, to the filament nearest to the
   // source colour (the checklist says so)
@@ -285,20 +289,29 @@ async function sourceOf(
     const raw = model.raw as TexturedRaw;
     return { ...base, content: { kind: 'textured', raw } };
   }
-  // A real copy: JSZip's clone() shares the file table, so editing the clone edited the loaded model and a second
-  // export (after changing a colour or a see-through setting) started from the first export's files.
-  const files: ZipEntry[] = [];
-  for (const [name, f] of Object.entries((model.raw as RawModel).zip.files))
-    files.push({
-      name,
-      dir: f.dir,
-      date: f.date,
-      ...(f.dir ? {} : { data: await f.async('uint8array') }),
-    });
+  const { zip, items, drop = 0 } = model.raw as RawModel & Partial<ShareRaw>;
+  let files = read.get(zip);
+  if (!files) {
+    // A real copy: JSZip's clone() shares the file table, so editing the clone edited the loaded model and a second
+    // export (after changing a colour or a see-through setting) started from the first export's files.
+    files = [];
+    for (const [name, f] of Object.entries(zip.files))
+      files.push({
+        name,
+        dir: f.dir,
+        date: f.date,
+        ...(f.dir ? {} : { data: await f.async('uint8array') }),
+      });
+    read.set(zip, files);
+  }
   return {
     ...base,
     settings: (model.raw as { settings?: Record<string, string> }).settings,
-    content: { kind: 'painted', files },
+    content: {
+      kind: 'painted',
+      files,
+      ...(items ? { share: { items, drop } } : {}),
+    },
   };
 }
 
@@ -308,6 +321,10 @@ export interface SceneObject {
   colours: ColourMap;
   name: string;
 }
+
+/** Several objects, or a share of a file: they are placed on plates; one whole model keeps its place in its file. */
+const isPlaced = (objects: readonly SceneObject[]): boolean =>
+  objects.length > 1 || (!!objects[0] && isShare(objects[0].model));
 
 /**
  * The job of an export; `ensureTopRecipes` first when `ctx.topRecipe` is set. Of several objects the assignments and
@@ -326,12 +343,13 @@ async function jobOf(
   const set = ctx?.set ?? getActiveFilamentSet();
   const sources: ExportSource[] = [];
   const see = new Set(ctx?.seeThroughExtruders);
+  const read = new Map<JSZip, ZipEntry[]>();
   for (const { model, colours, name } of objects) {
-    if (objects.length === 1) {
+    if (!isPlaced(objects)) {
       sources.push(await sourceOf(model, set, ctx?.seeThroughExtruders));
       break;
     }
-    const source = await sourceOf(model, set, localIds(colours, see));
+    const source = await sourceOf(model, set, localIds(colours, see), read);
     sources.push({ ...source, name, colours, box: boxOf(model.positions) });
   }
   const topRecipe =
@@ -393,8 +411,8 @@ export const exportWith = async (
   finish(run, await exportJob(model, assignments, ctx), ctx);
 
 /**
- * The export of a scene, with assignments and see-through extruders by colour id. One object is `exportP3C` of its
- * own view of them, so its file and place do not change.
+ * The export of a scene, with assignments and see-through extruders by colour id. One whole model is `exportP3C` of
+ * its own view of them, so its file and place do not change.
  */
 export async function exportScene(
   objects: readonly SceneObject[],
@@ -402,7 +420,7 @@ export async function exportScene(
   ctx?: ExportContext,
   run: (job: ExportJob) => Promise<ExportOutput> = runExport,
 ): Promise<Uint8Array> {
-  if (objects.length === 1) {
+  if (objects.length === 1 && !isPlaced(objects)) {
     const { model, colours } = objects[0];
     return exportWith(run, model, localAssignments(colours, assignments), {
       ...ctx,
