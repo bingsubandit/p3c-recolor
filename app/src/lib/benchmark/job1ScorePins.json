@@ -42,7 +42,7 @@
   "app/src/lib/benchmark/tdRegression.ts": "17fa878742f3d85a5e4e92ff00b526c7c924d8b1ec59c718ee654318464e962c",
   "app/src/lib/calibration/card.ts": "5f9e933192fe28acbd51ebc55d95ce7e453c97908e363083eeb929c6a678ff35",
   "app/src/lib/calibration/cardCanon.ts": "607cf96733fa4f47b4a594dc9ace6395f9fa74d33db112463408d029148c3d0a",
-  "app/src/lib/calibration/cardCoverage.ts": "7e61f277dab99c898a52995ec4e78015a68ad4ed95d099679c7683ee3d5493c6",
+  "app/src/lib/calibration/cardCoverage.ts": "09dd5ac265c3de60295a8a6441e509de41919903175a6480e5a8263fad4de740",
   "app/src/lib/calibration/cardDetect.ts": "c214eca995936769126cec2d7c6fa4dbce4c4b09632ea6c55ea69faa1425af94",
   "app/src/lib/calibration/cardDetectJob.ts": "29eeca589f68a10bcde9ab019c922b1ce140658bfeef256d912c67e974782ac0",
   "app/src/lib/calibration/cardFrontMark.ts": "89d5e2607d06c68d98ebe33a4c0c548438d678a0cf41f01b5d1e001f0bc8e660",
