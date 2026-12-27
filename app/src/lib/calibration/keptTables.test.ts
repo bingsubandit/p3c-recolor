@@ -82,9 +82,10 @@ describe('one filament in two slots', () => {
     const state = Sets.getEstimateState();
     await Sets.selectSet('cmykw');
     await Sets.selectSet('iso-a');
-    expect([JSON.stringify(Cal.currentTable()), Sets.getEstimateState()]).toEqual(
-      [table, state],
-    );
+    expect([
+      JSON.stringify(Cal.currentTable()),
+      Sets.getEstimateState(),
+    ]).toEqual([table, state]);
     await saveClearLoad();
     expect(marker()).toBe('own');
     expect(Sets.getEstimateState()).toBe(state);

@@ -10,7 +10,11 @@ vi.mock('../filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
-import { forgetSet, heldCount, useHeld } from '../../../tests/helpers/filamentCalibrations';
+import {
+  forgetSet,
+  heldCount,
+  useHeld,
+} from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import { lostCalibrationText } from '../lostCalibrationText';
 import * as Cal from './store';

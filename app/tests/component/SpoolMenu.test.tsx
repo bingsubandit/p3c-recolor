@@ -23,7 +23,8 @@ vi.mock('../../src/lib/filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
-const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}T12:00:00.000Z`;
+const day = (d: number) =>
+  `2026-12-${String(d).padStart(2, '0')}T12:00:00.000Z`;
 
 async function calibrate(at: string, alb: number) {
   const m = Cal.currentModel();
@@ -52,7 +53,9 @@ describe('the spool menu', () => {
     const user = userEvent.setup();
     render(<Panel />);
     await user.click(screen.getByRole('button', { name: /^Slot 1:/ }));
-    expect(screen.queryByRole('button', { name: /^Calibration of/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Calibration of/ }),
+    ).toBeNull();
   });
 
   it('lists the calibrations, newest in use, and takes an earlier one into use', async () => {
@@ -62,9 +65,7 @@ describe('the spool menu', () => {
     render(<Panel />);
     await menu(user);
     expect(screen.getByRole('menu')).toHaveTextContent('In use: 10 Dec · P3C');
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Use 5 Dec · P3C' }),
-    );
+    await user.click(screen.getByRole('menuitem', { name: 'Use 5 Dec · P3C' }));
     await waitFor(() => expect(used()).toBe(0.2));
     expect(Sets.filamentHistory(cyan()).map((r) => r.inUse)).toEqual([
       false,
@@ -91,9 +92,7 @@ describe('the spool menu', () => {
     await Sets.restoreSetup();
     await menu(user);
     expect(screen.getByRole('menu')).toHaveTextContent('None in use');
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Use 5 Dec · P3C' }),
-    );
+    await user.click(screen.getByRole('menuitem', { name: 'Use 5 Dec · P3C' }));
     await waitFor(() => expect(used()).toBe(0.2));
   });
 
@@ -129,9 +128,7 @@ describe('an edit of a calibrated filament', () => {
     const name = screen.getByRole('textbox', { name: 'Filament name' });
     await user.clear(name);
     await user.type(name, 'Sky');
-    await user.click(
-      screen.getByRole('button', { name: 'Use this filament' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
   };
 
   it('keeps the calibration when it is the same spool', async () => {
@@ -139,9 +136,7 @@ describe('an edit of a calibrated filament', () => {
     await calibrate(day(5), 0.2);
     render(<Panel />);
     await rename(user);
-    await user.click(
-      screen.getByRole('button', { name: 'Keep calibration' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Keep calibration' }));
     await waitFor(() => expect(cyan().name).toBe('Sky'));
     expect(Sets.calibrationStatus()[0].calibrated).toBe(true);
     expect(used()).toBe(0.2);

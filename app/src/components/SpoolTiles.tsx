@@ -210,8 +210,8 @@ export function SpoolTiles({
           }
         >
           <p>
-            {set.filaments[asking.i]?.name} is calibrated. Is{' '}
-            {asking.f.name} that spool?
+            {set.filaments[asking.i]?.name} is calibrated. Is {asking.f.name}{' '}
+            that spool?
           </p>
         </Dialog>
       )}

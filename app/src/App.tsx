@@ -436,8 +436,7 @@ export default function App({
     (
       text: string | null,
       o?: { sticky?: boolean; warn?: boolean; undo?: () => void },
-    ) =>
-      setInfoState(text === null ? null : { text, ...o }),
+    ) => setInfoState(text === null ? null : { text, ...o }),
     [],
   );
   // a message that asks for nothing goes by itself

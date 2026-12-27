@@ -74,12 +74,18 @@ const stored = (page: Page, key: string) =>
   page.evaluate((k) => localStorage.getItem(k) !== null, key);
 const CAL_KEY = 'p3c-recolor.calibration.v1';
 
-/** Reset with Setup's "Forget calibration". */
+/** Forget the calibration of every calibrated spool of the loaded set, each from its own menu. */
 async function resetCal(page: Page) {
   const setup = await openSetup(page);
-  await page.getByRole('button', { name: 'Manage set' }).click();
-  await page.getByRole('menuitem', { name: 'Forget calibration…' }).click();
-  await page.getByRole('button', { name: 'Forget', exact: true }).click();
+  const calibrated = setup.getByRole('button', {
+    name: /^Slot \d+: .*, calibrated\. Change filament/,
+  });
+  for (let n = await calibrated.count(); n > 0; n--) {
+    await expect(calibrated).toHaveCount(n);
+    await calibrated.first().click();
+    await page.getByRole('button', { name: /^Calibration of / }).click();
+    await page.getByRole('menuitem', { name: 'Forget calibration' }).click();
+  }
   await setupReaches(page, 'estimate');
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(setup).toBeHidden();

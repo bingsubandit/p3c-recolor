@@ -2,7 +2,10 @@
 // each set was made with, quarantine for what no table was made with, and idempotence.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from '../filaments';
-import { heldCount, useHeld } from '../../../tests/helpers/filamentCalibrations';
+import {
+  heldCount,
+  useHeld,
+} from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import * as Cal from './store';
 import { migrateStored, calibrations } from './recordStore';

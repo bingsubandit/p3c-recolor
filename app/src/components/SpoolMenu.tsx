@@ -11,7 +11,8 @@ export type SpoolSay = (
   o?: { error?: boolean; detail?: string; undo?: () => void },
 ) => void;
 
-const day = (r: Sets.FilamentRecord): string => shortDate(r.fittedAt) || 'Shipped';
+const day = (r: Sets.FilamentRecord): string =>
+  shortDate(r.fittedAt) || 'Shipped';
 
 /**
  * The calibrations of one filament: which one is used, using an earlier one, saving them to a file and forgetting
@@ -60,10 +61,9 @@ export function SpoolMenu({
     onDone();
     Sets.forgetCalibration(filament).then(
       (entries) =>
-        onSay(
-          `${name} is an estimate again${shared ? ' in every set' : ''}.`,
-          { undo: () => void Sets.undoForget(entries).catch(failed) },
-        ),
+        onSay(`${name} is an estimate again${shared ? ' in every set' : ''}.`, {
+          undo: () => void Sets.undoForget(entries).catch(failed),
+        }),
       failed,
     );
   };

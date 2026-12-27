@@ -2541,7 +2541,8 @@ export function filamentHistory(f: SetFilament): FilamentRecord[] {
   const key = fitKey(f);
   const keys = [key, ...(store.aliases[key] ?? [])];
   const { family } = setFamily();
-  const used = lookupFit(store, key, printerKey(activePrinter()), family).record;
+  const used = lookupFit(store, key, printerKey(activePrinter()), family)
+    .record;
   const time = (r: CalibrationRecord) => Date.parse(r.fittedAt) || 0;
   return store.records
     .filter((r) => r.filaments.some((x) => keys.includes(x.key)))
@@ -2559,7 +2560,8 @@ export const setsSharing = (f: SetFilament): string[] =>
   allSets()
     .filter(
       (s) =>
-        s.id !== activeSet().id && s.filaments.some((x) => fitKey(x) === fitKey(f)),
+        s.id !== activeSet().id &&
+        s.filaments.some((x) => fitKey(x) === fitKey(f)),
     )
     .map((s) => s.name);
 
@@ -2652,7 +2654,8 @@ export async function keepSpool(
   const cur = activeSet();
   const keys = setKeys(cur).map((k, i) => (i === slot ? fitKey(next) : k));
   const c = Cal.currentCalibration();
-  const text = c && !derived(c) && holds(c, cur) ? await Cal.storedText() : null;
+  const text =
+    c && !derived(c) && holds(c, cur) ? await Cal.storedText() : null;
   changeCalibrations((s) =>
     addAlias(s, fitKey(next), fitKey(cur.filaments[slot])),
   );
