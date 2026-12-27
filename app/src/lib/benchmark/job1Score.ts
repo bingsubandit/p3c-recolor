@@ -116,7 +116,7 @@ export const SCORER_FILES = [
   SCORE_PINS_FILE,
 ];
 /** Amendment 4: photos per card. */
-export const PHOTOS_PER_CARD = 3;
+export const PHOTOS_PER_CARD = 3; // at least (Amendment 9)
 const N_FIXED = 28;
 const N_SEEDED = 24;
 
@@ -243,6 +243,8 @@ export interface ScoreInput {
   reader?: Pick<IntakeOptions, 'measure' | 'measureVersion'>;
   /** refuse, before any scoring, a photo set the status check does not call ready (the registered run) */
   requireReady?: boolean;
+  /** the secondary report only (Amendment 9): cells no photo reads are left out (their errors are NaN); never set by the once-only run */
+  partial?: boolean;
 }
 
 /** The card of a photo from its registered file name, `A_<n>.<ext>` or `B_<n>.<ext>` (either case). */
@@ -544,7 +546,7 @@ export interface PhotoStatus {
       unread: string[];
     }
   >;
-  /** exactly PHOTOS_PER_CARD accepted photos per card and every cell read by at least one */
+  /** at least PHOTOS_PER_CARD accepted photos per card and every cell read by at least one */
   ready: boolean;
 }
 
@@ -562,7 +564,7 @@ function statusOf(read: ReturnType<typeof readCards>): PhotoStatus {
   return {
     cards,
     ready: Object.values(cards).every(
-      (c) => c.accepted === PHOTOS_PER_CARD && !c.unread.length,
+      (c) => c.accepted >= PHOTOS_PER_CARD && !c.unread.length,
     ),
   };
 }
@@ -573,7 +575,7 @@ export function statusText(s: PhotoStatus): string {
   for (const n of ['A', 'B'] as const) {
     const c = s.cards[n];
     lines.push(
-      `card ${n}: ${c.accepted} accepted, ${PHOTOS_PER_CARD} are needed`,
+      `card ${n}: ${c.accepted} accepted, at least ${PHOTOS_PER_CARD} are needed`,
     );
     for (const p of c.photos) {
       lines.push(
@@ -592,10 +594,6 @@ export function statusText(s: PhotoStatus): string {
       lines.push(
         `  take ${PHOTOS_PER_CARD - c.accepted} more, with the next numbers`,
       );
-    else if (c.accepted > PHOTOS_PER_CARD)
-      lines.push(
-        `  move accepted photos out of the folder, lowest numbers first, until ${PHOTOS_PER_CARD} are left`,
-      );
   }
   lines.push(s.ready ? 'ready' : 'take again');
   return lines.join('\n');
@@ -613,9 +611,10 @@ export function scoreJob1(input: ScoreInput): JobScore {
   }
   const built = {} as Record<'A' | 'B', BuiltTargetsV2>;
   for (const n of names) {
-    const b = read.built[n];
+    const b =
+      read.built[n] ?? (input.partial ? buildTargetsV2(pieces[n], []) : null);
     if (!b) throw new Error(`card ${n}: no photo; nothing is scored`);
-    if (read.unread[n].length)
+    if (read.unread[n].length && !input.partial)
       throw new Error(
         `card ${n}: ${read.unread[n].length} cell(s) unreadable in every accepted photo (${read.unread[n].join(', ')}): reshoot, nothing is substituted`,
       );
@@ -680,7 +679,7 @@ export function scoreJob1(input: ScoreInput): JobScore {
         out[key][idx] = row.dE00;
       }
     for (const key of ['primary', 'sensitivity'] as const)
-      if (out[key].some((v) => !Number.isFinite(v)))
+      if (!input.partial && out[key].some((v) => !Number.isFinite(v)))
         throw new Error(
           `${arm}: a recipe has no error on the ${key} convention (degenerate references or an excluded cell)`,
         );
@@ -788,33 +787,34 @@ export function scoreJob1(input: ScoreInput): JobScore {
     R: freeze.manifest.R,
     cards,
     cellRecipe,
-    whiteCheck: input.reader
-      ? []
-      : input.photos.flatMap((p) => {
-          const r = readings[p.card].find(
-            (x) => x.storedSha256 === sha256Hex(p.bytes),
-          )!;
-          const { corners, cov } = r.registration;
-          if (!corners) return [];
-          try {
-            const shot = {
-              image: decode(p.bytes).image,
-              corners: corners as Corners,
-              cornerCov: cov ?? undefined,
-            };
-            return [
-              {
-                card: p.card,
-                photo: p.name,
-                ...whiteLineCheck(shot, plans[p.card]),
-              },
-            ];
-          } catch {
-            // a photo the measurement refuses has no check
-            return [];
-          }
-        }),
-    blackCheck: input.reader ? null : blackReport(input, read),
+    whiteCheck:
+      input.reader || input.partial
+        ? []
+        : input.photos.flatMap((p) => {
+            const r = readings[p.card].find(
+              (x) => x.storedSha256 === sha256Hex(p.bytes),
+            )!;
+            const { corners, cov } = r.registration;
+            if (!corners) return [];
+            try {
+              const shot = {
+                image: decode(p.bytes).image,
+                corners: corners as Corners,
+                cornerCov: cov ?? undefined,
+              };
+              return [
+                {
+                  card: p.card,
+                  photo: p.name,
+                  ...whiteLineCheck(shot, plans[p.card]),
+                },
+              ];
+            } catch {
+              // a photo the measurement refuses has no check
+              return [];
+            }
+          }),
+    blackCheck: input.reader || input.partial ? null : blackReport(input, read),
   };
 }
 
