@@ -22,8 +22,10 @@ import {
   parsePartSubtypes,
 } from './load';
 import {
+  bandOfSlice,
   PAINT_BANDS,
-  paintedBand,
+  PAINT_SLICES,
+  paintedSlice,
   TOP_NONE,
   TOP_THIN,
   topFaceDecision,
@@ -59,12 +61,12 @@ interface Placement {
   ext: number;
 }
 
-/** The slots the painted faces of each band hold before the repaint. */
+/** The slots the painted faces of each slice (topFaceRule.sliceOf) hold before the repaint. */
 export type BandSlots = Set<number>[];
 
 /**
  * Rewrite the model files of `zip` (paint strings already in the export's slots): every upward triangle below the wall
- * band gets the slot of its band's map for its current slot (leaf by leaf of a painted tree, the part's extruder for
+ * band gets the slot of its slice's map for its current slot (leaf by leaf of a painted tree, the part's extruder for
  * unpainted ones). `plan` is asked for the maps once, with the slots that are on such faces, so that no slot is made for
  * a mix no face takes. `proc` gives the layer grid and the penetration depth for the thin-roof fallback.
  */
@@ -214,7 +216,7 @@ export async function prepareTopFaces(
     a.m.slice(0, 9).every((v, i) => Math.abs(v - b.m[i]) < 1e-9);
 
   const used: BandSlots = Array.from(
-    { length: PAINT_BANDS },
+    { length: PAINT_SLICES },
     () => new Set<number>(),
   );
   for (let pi = 0; pi < placed.length; pi++) {
@@ -222,12 +224,12 @@ export async function prepareTopFaces(
     const g = groups.get(p.file + '#' + p.objectId)!;
     if (g[0] !== p || !g.every((q) => same(p, q))) continue;
     for (let t = 0; t < p.mesh.tris.length / 3; t++) {
-      const band = paintedBand(decision[offs[pi] + t]);
-      if (band === undefined) continue;
+      const slice = paintedSlice(decision[offs[pi] + t]);
+      if (slice === undefined) continue;
       const ps = p.mesh.paint[t];
       const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
       mapPaintStates(tree, (s) => {
-        used[band].add(s === 0 ? p.ext : s);
+        used[slice].add(s === 0 ? p.ext : s);
         return s;
       });
     }
@@ -255,8 +257,8 @@ export async function prepareTopFaces(
         }
         const ps = p.mesh.paint[t];
         const tree = ps ? decodePaint(ps, 'bambu') : { state: 0 };
-        const band = paintedBand(dec)!;
-        const of = slotOf[band];
+        const slice = paintedSlice(dec)!;
+        const of = slotOf[slice];
         const next = mapPaintStates(tree, (s) => {
           const slot = s === 0 ? p.ext : s;
           return of.get(slot) ?? s;
@@ -265,7 +267,7 @@ export async function prepareTopFaces(
         if (enc === (ps ?? '')) continue;
         tri.set(t, enc);
         report.repainted += g.length;
-        report.bands[band] += g.length;
+        report.bands[bandOfSlice(slice)] += g.length;
         if (!withCapCounts) continue;
         const o = (offs[pi] + t) * 9;
         capXY.push(

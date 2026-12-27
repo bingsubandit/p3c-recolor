@@ -29,6 +29,7 @@ import {
 import {
   recipeKey,
   bandChoices,
+  threeChoices,
   installedTopColumn,
   installedSlopeColumn,
   slopeMissing,
@@ -42,7 +43,7 @@ import {
   type FlatSide,
 } from './optimizer';
 import { shippedOf } from './shippedTables';
-import { BAND_TOP, paintedBand } from './topFaceRule';
+import { paintedSlice } from './topFaceRule';
 import TopWorker from './topColumn.worker?worker&inline';
 import type { ModelV2 } from './lightmodel/v2/types';
 import type { LoadedModel, Recipe } from './types';
@@ -260,8 +261,8 @@ export function slopedRecipesNeeded(
   if (!model || !topMask) return [];
   const extruders = new Set<number>();
   for (let t = 0; t < topMask.length; t++) {
-    const band = paintedBand(topMask[t]);
-    if (band !== undefined && band !== BAND_TOP)
+    const slice = paintedSlice(topMask[t]);
+    if (slice !== undefined && slice > 0)
       extruders.add(model.states[t] || model.usedExtruders[0]);
   }
   for (const e of seeThrough) extruders.delete(e);
@@ -446,7 +447,9 @@ async function fillSlopes(recipes: readonly Recipe[]): Promise<void> {
   // what the preview shows: R from both sides and the mixes painted on it
   const wanted = new Map<string, SlopeJob>();
   for (const r of recipes) {
-    const painted = bandChoices(r, true).flatMap((c) => (c ? [c.recipe] : []));
+    const painted = [...bandChoices(r), ...threeChoices(r)].flatMap((c) =>
+      c ? [c.recipe] : [],
+    );
     for (const [recipe, side] of [
       [r, 'top'],
       [r, 'under'],

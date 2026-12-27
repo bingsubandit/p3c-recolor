@@ -107,7 +107,7 @@ describe('slope mixes on demand', () => {
     await ensureTopRecipes([R], mid);
     expect(topRecipesReady(mid)).toBe(true);
     expect(slopeMixesFor(R)).toBeDefined();
-    expect(topFaceDecision(m.positions, PROC)).toContain(paintCode(2));
+    expect(topFaceDecision(m.positions, PROC)).toContain(paintCode(4));
     let report: TopExportReport | undefined;
     await exportP3C(m, [assignmentFor(1, R)], {
       topRecipe: true,
@@ -138,7 +138,7 @@ describe('slope mixes on demand', () => {
       mixKeys: {},
     });
     // two faces up at 45 degrees: the preview colours them from the 45 degree band's row
-    expect([...turned.cornerTop].filter((v) => v === 3)).toHaveLength(12);
+    expect([...turned.cornerTop].filter((v) => v === 5)).toHaveLength(12);
     expect(turned.cornerTop).not.toContain(1);
     expect(slopedRecipesNeeded(m, { 1: R }, turned.topMask)).toEqual([R]);
   });

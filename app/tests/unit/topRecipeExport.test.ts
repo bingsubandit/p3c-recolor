@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assignmentFor,
   defaultTable,
+  midRecipeFor,
   slopeMixesFor,
   recipeKey,
   resetTable,
@@ -291,11 +292,14 @@ describe('top-recipe export', () => {
         expect(check3mf(b)).not.toContain('WARNING mixed filament');
   });
 
-  it('over the mixed-slot budget the smallest gain is dropped, and the preview shows what is printed', async () => {
-    const S = topRecipeFor(R)!.recipe;
-    const choices = slopeMixesFor(R)!;
-    const mine = [R, S, ...choices.map((c) => c.recipe)];
-    // R and 62 other mixes leave one of Studio's 64 mixed slots
+  /** R and other mixes on the object, `free` of Studio's mixed slots left for R's mixes; only R gets any. */
+  const crowded = (free: number) => {
+    const mine = [
+      R,
+      topRecipeFor(R)!.recipe,
+      midRecipeFor(R)!.recipe,
+      ...slopeMixesFor(R)!.map((c) => c.recipe),
+    ];
     const others = defaultTable.recipes
       .map((t) => ({ slots: t.c, ratios: t.r }))
       .filter(
@@ -305,7 +309,7 @@ describe('top-recipe export', () => {
       );
     const assignments = [
       assignmentFor(1, R),
-      ...others.slice(0, MAX_STUDIO_MIXED - 2).map((r, i) => ({
+      ...others.slice(0, MAX_STUDIO_MIXED - 1 - free).map((r, i) => ({
         ...assignmentFor(1, R),
         sourceExtruder: i + 2,
         recipe: r,
@@ -316,22 +320,51 @@ describe('top-recipe export', () => {
       usedExtruders: assignments.map((a) => a.sourceExtruder),
     };
     const base = planSlots(assignments, 5, model.usedExtruders);
-    const { plan, bandOf, overBudget } = planTopSlots(base, [assignments[0]]);
-    expect(plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
-    // the one slot left goes to the mix with the largest gain; bands whose mix is that one share it
-    const gains = choices.map((c) => c.deR - c.de);
-    const first = gains.indexOf(Math.max(...gains));
-    const last = plan.mixed[MAX_STUDIO_MIXED - 1].recipe;
-    expect(recipeKey(last)).toBe(recipeKey(choices[first].recipe));
-    expect(overBudget).toBeGreaterThan(0);
+    // the preview and estimate print what the plan of the same colours does
+    const all = planTopSlots(base, assignments);
     const shown = topRecipesOf(model, assignments);
-    choices.forEach((c, b) => {
-      const printed = bandOf[b].size > 0;
-      expect(
-        printed && recipeKey(shown.bands[b][1]) === recipeKey(c.recipe),
-      ).toBe(printed);
-      expect(shown.bands[b][1] !== undefined).toBe(printed);
+    expect(shown.slices.map((of) => of[1] !== undefined)).toEqual(
+      all.bandOf.map((of) => of.has(base.map.get(1)!)),
+    );
+    return planTopSlots(base, [assignments[0]]);
+  };
+  /** the mix each slice prints, by `recipeKey` (R where no other slot is painted) */
+  const printedBy = ({
+    plan,
+    bandOf,
+  }: ReturnType<typeof planTopSlots>): string[] =>
+    bandOf.map((of) => {
+      const [to] = of.values();
+      if (to === undefined) return recipeKey(R);
+      return recipeKey(
+        to > plan.physical
+          ? plan.mixed[to - plan.physical - 1].recipe
+          : { slots: [to], ratios: [1] },
+      );
     });
+
+  it('without room for five mixes, a model that fits with three gets exactly the three', () => {
+    const S = recipeKey(topRecipeFor(R)!.recipe);
+    const M = recipeKey(midRecipeFor(R)!.recipe);
+    const Rk = recipeKey(R);
+    expect(new Set([S, M, Rk]).size).toBe(3);
+    const five = slopeMixesFor(R)!.map((c) => recipeKey(c.recipe));
+    expect(five[0]).toBe(S);
+    expect(new Set(five.filter((k) => k !== Rk)).size).toBeGreaterThan(2);
+    const got = crowded(2);
+    expect(got.plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
+    // S up to 22.5 degrees, M up to 67.5, R above
+    expect(printedBy(got)).toEqual([S, S, M, M, M, M, Rk]);
+    expect(got.overBudget).toBeGreaterThan(0);
+  });
+
+  it('with room for the flat mix alone, the dropped bands take the nearest design angle left', () => {
+    const S = recipeKey(topRecipeFor(R)!.recipe);
+    const Rk = recipeKey(R);
+    const got = crowded(1);
+    expect(got.plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
+    // of the flat mix and R, the nearer: they change at 45 degrees
+    expect(printedBy(got)).toEqual([S, S, S, S, Rk, Rk, Rk]);
   });
 });
 

@@ -2398,7 +2398,7 @@ export default function App({
         ...(placed ? { process: processFor(o.source.loaded) } : {}),
         groupKinds: o.source.loaded.groupKinds,
         recipes: objectRecipes(o.colours, pal.recipes),
-        bandRecipes: objectTops[i]?.bands,
+        bandRecipes: objectTops[i]?.slices,
       })),
     [shapes, geometries, layout, printer, pal.recipes, objectTops],
   );
@@ -2799,7 +2799,7 @@ export default function App({
       seeThrough: viewColors && objectColours(colours, viewColors),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
-      bands: objectTops[at]?.bands,
+      slices: objectTops[at]?.slices,
       offset: place && ([place.dx, place.dy] as const),
     };
   });

@@ -4,8 +4,14 @@ import type { ColorAssignment, ExportFn, LoadedModel, Recipe } from '../types';
 import type JSZip from 'jszip';
 import type { RawModel } from './load';
 import { isShare, type ShareRaw } from '../scene/share';
-import { bandChoices, previewHex, recipeKey, getRoles } from '../optimizer';
-import { PAINT_BANDS, paintedBand } from '../topFaceRule';
+import {
+  bandChoices,
+  threeChoices,
+  previewHex,
+  recipeKey,
+  getRoles,
+} from '../optimizer';
+import { PAINT_SLICES, paintedSlice } from '../topFaceRule';
 import {
   identityColours,
   localAssignments,
@@ -100,7 +106,8 @@ export interface ExportContext {
 }
 
 const CHOOSER = {
-  bands: (r: Recipe, sloped: boolean) => bandChoices(r, sloped),
+  five: (r: Recipe) => bandChoices(r),
+  three: (r: Recipe) => threeChoices(r),
   hex: previewHex,
 };
 
@@ -112,9 +119,9 @@ export const planTopSlots = (
   used?: BandSlots,
 ) => planTopSlotsFor(plan, assignments, seeThrough, used, CHOOSER);
 
-/** The mixes of one object by band, by its own extruders (see `topRecipesOf`). */
+/** The mixes of one object by slice (topFaceRule.sliceOf), by its own extruders (see `topRecipesOf`). */
 export interface TopRecipes {
-  bands: Record<number, Recipe>[];
+  slices: Record<number, Recipe>[];
 }
 
 type TopModel = Pick<LoadedModel, 'raw' | 'usedExtruders'> &
@@ -124,11 +131,11 @@ const isTextured = (m: TopModel) =>
   (m.raw as { kind?: string } | undefined)?.kind === 'textured';
 
 /**
- * The mixes of a scene export by band, for the preview and the print estimate, object by object: `bands[b]` maps a
- * source extruder to the mix its faces of band `b` are painted in; an extruder absent there prints its wall recipe
+ * The mixes of a scene export by slice, for the preview and the print estimate, object by object: `slices[s]` maps a
+ * source extruder to the mix its faces of slice `s` are painted in; an extruder absent there prints its wall recipe
  * (textured model, see-through, no slot left within Studio's limits, no mix yet). The same plan as `exportScene` with
  * `topRecipe`, given the preview's decision per triangle `topMask` (without it every colour counts as on faces of
- * every band). Assignments and see-through are by colour id.
+ * every slice). Assignments and see-through are by colour id.
  */
 export function sceneTopRecipesOf(
   objects: readonly {
@@ -152,15 +159,15 @@ export function sceneTopRecipesOf(
   const painted = objects.filter((o) => !isTextured(o.model));
   let used: BandSlots | undefined;
   if (painted.every((o) => o.topMask && o.model.states)) {
-    used = Array.from({ length: PAINT_BANDS }, () => new Set<number>());
+    used = Array.from({ length: PAINT_SLICES }, () => new Set<number>());
     for (const { model, colours, topMask } of painted)
       for (let t = 0; t < topMask!.length; t++) {
-        const band = paintedBand(topMask![t]);
-        if (band === undefined) continue;
+        const slice = paintedSlice(topMask![t]);
+        if (slice === undefined) continue;
         const slot = base.map.get(
           colour(colours, model.states![t] || model.usedExtruders[0]),
         );
-        if (slot !== undefined) used[band].add(slot);
+        if (slot !== undefined) used[slice].add(slot);
       }
   }
   const { plan, bandOf } = planTopSlots(base, assignments, seeThrough, used);
@@ -178,7 +185,7 @@ export function sceneTopRecipesOf(
     return recipes;
   });
   return objects.map(({ model, colours }) => ({
-    bands: isTextured(model)
+    slices: isTextured(model)
       ? shown.map(() => ({}))
       : shown.map((r) => localRecord(colours, r)),
   }));
@@ -206,16 +213,14 @@ export function topRecipesOf(
 }
 
 function choicesFor(assignments: readonly ColorAssignment[]): TopChoices {
-  const out: TopChoices = { flat: {}, sloped: {}, hex: {} };
+  const out: TopChoices = { five: {}, three: {}, hex: {} };
   for (const a of assignments)
-    for (const [to, sloped] of [
-      [out.flat, false],
-      [out.sloped, true],
-    ] as const) {
-      to[recipeKey(a.recipe)] = CHOOSER.bands(a.recipe, sloped).map(
+    for (const of of ['five', 'three'] as const) {
+      const list = CHOOSER[of](a.recipe).map(
         (c) => c && { recipe: c.recipe, de: c.de, deR: c.deR },
       );
-      for (const c of to[recipeKey(a.recipe)])
+      out[of][recipeKey(a.recipe)] = list;
+      for (const c of list)
         if (c) out.hex[recipeKey(c.recipe)] = previewHex(c.recipe);
     }
   return out;
@@ -337,7 +342,7 @@ async function jobOf(
     topRecipe,
     choices: topRecipe
       ? choicesFor(assignments)
-      : { flat: {}, sloped: {}, hex: {} },
+      : { five: {}, three: {}, hex: {} },
     topCapCounts: ctx?.topCapCounts,
   };
 }

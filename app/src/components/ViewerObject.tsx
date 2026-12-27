@@ -7,6 +7,7 @@ import {
   predictedLinRegular,
   predictedLinUnder,
   toDisplayLin,
+  recipeKey,
 } from '../lib/optimizer';
 import {
   previewOptics,
@@ -15,7 +16,7 @@ import {
 } from '../lib/previewOptics';
 import { ROT_IDENT, T_IDENT } from '../lib/orientation';
 import { regionExtruders } from '../lib/orient/job';
-import { PAINT_BANDS } from '../lib/topFaceRule';
+import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
 import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
 import type { ViewMode, ViewObject } from './Viewer';
@@ -120,7 +121,7 @@ export function ViewerObject({
     seeThrough,
     hidden = EMPTY,
     highlight = null,
-    bands,
+    slices,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -300,16 +301,17 @@ export function ViewerObject({
 
   // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
   const mixLuts = useMemo(() => {
-    const bandLuts = new Map<number, Float32Array[]>();
+    const sliceLuts = new Map<number, Float32Array[]>();
     const lutRegular = new Map<number, Float32Array>();
     const lutUnder = new Map<number, Float32Array>();
-    if (mode !== 'predicted') return { bandLuts, lutRegular, lutUnder };
+    if (mode !== 'predicted') return { sliceLuts, lutRegular, lutUnder };
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
     const lutOf = (colour: (angle: number) => RGB) => {
       const t = new Float32Array(LUT_STEPS * 3);
       for (let k = 0; k < LUT_STEPS; k++) t.set(toDisplayLin(colour(k)), k * 3);
       return t;
     };
+    const painted = new Map<string, Float32Array>();
     for (const e of regionExtruders(base.usedExtruders)) {
       const a = of.get(e);
       if (!a) continue;
@@ -319,17 +321,24 @@ export function ViewerObject({
         e,
         lutOf((k) => predictedLinUnder(a.recipe, k)),
       );
-      // the mix the export paints on each band's faces; without one, the wall recipe
-      bandLuts.set(
+      // the mix the export paints on each slice's faces (slices of a band share it); without one, the wall recipe
+      sliceLuts.set(
         e,
-        Array.from({ length: PAINT_BANDS }, (_, b) => {
-          const mix = bands?.[b]?.[e];
-          return mix ? lutOf((k) => predictedLinPainted(mix, k)) : regular;
+        Array.from({ length: PAINT_SLICES }, (_, b) => {
+          const mix = slices?.[b]?.[e];
+          if (!mix) return regular;
+          const key = recipeKey(mix);
+          let lut = painted.get(key);
+          if (!lut) {
+            lut = lutOf((k) => predictedLinPainted(mix, k));
+            painted.set(key, lut);
+          }
+          return lut;
         }),
       );
     }
-    return { bandLuts, lutRegular, lutUnder };
-  }, [base, mode, assignments, bands]);
+    return { sliceLuts, lutRegular, lutUnder };
+  }, [base, mode, assignments, slices]);
 
   // the colour table the shader reads: one row per region for top, regular and downward faces
   useEffect(() => {
@@ -340,11 +349,11 @@ export function ViewerObject({
       const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
       const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
       const regular = mixLuts.lutRegular.get(e);
-      // a downward face, a thin roof or a colour without a mix of its band shows the wall recipe
+      // a downward face, a thin roof or a colour without a mix of its slice shows the wall recipe
       // (the rows of viewerPaint.ts)
       const rows = [
-        ...(mixLuts.bandLuts.get(e) ??
-          new Array<Float32Array | undefined>(PAINT_BANDS)),
+        ...(mixLuts.sliceLuts.get(e) ??
+          new Array<Float32Array | undefined>(PAINT_SLICES)),
         regular,
         mixLuts.lutUnder.get(e) ?? regular,
       ];

@@ -14,6 +14,10 @@ import {
   BAND_TOP,
   BAND_WALL,
   bandOf,
+  bandOfSlice,
+  DESIGN_ANGLES,
+  nearestKept,
+  PAINT_SLICES,
   midplanesBetween,
   TOP_NONE,
   paintCode,
@@ -169,11 +173,11 @@ describe('the angle rule', () => {
   it('a float32 roof on an edge or a design angle never splits, at any size, turn or place', () => {
     for (const [deg, want] of [
       [11.25, paintCode(1)],
-      [22.5, paintCode(1)],
-      [33.75, paintCode(2)],
-      [45, paintCode(2)],
-      [56.25, paintCode(3)],
-      [67.5, paintCode(3)],
+      [22.5, paintCode(2)],
+      [33.75, paintCode(3)],
+      [45, paintCode(4)],
+      [56.25, paintCode(5)],
+      [67.5, paintCode(6)],
       [78.75, TOP_NONE],
     ])
       for (const size of [0.2, 1, 37])
@@ -189,7 +193,7 @@ describe('the angle rule', () => {
     for (const size of [1, 4, 37])
       for (let turn = 0; turn < 360; turn += 7)
         expect(topFaceDecision(roof(deg, size, turn), PROC)[0]).toBe(
-          paintCode(2),
+          paintCode(3),
         );
   });
 
@@ -221,10 +225,24 @@ function slopeOnFloor(deg: number, floorZ = 0): number[] {
   ];
 }
 
+describe('slices', () => {
+  it('a band is its two slices, and a slice takes the nearest design angle left', () => {
+    const slices = Array.from({ length: PAINT_SLICES }, (_, i) => i);
+    expect(slices.map(bandOfSlice)).toEqual([0, 1, 1, 2, 2, 3, 3]);
+    expect(slices.map((i) => nearestKept(i, DESIGN_ANGLES))).toEqual(
+      slices.map((i) => DESIGN_ANGLES[bandOfSlice(i)]),
+    );
+    // without the mixes of 22.5 and 67.5 degrees: the edges of the three-mix rule, 22.5 and 67.5
+    expect(slices.map((i) => nearestKept(i, [0, 45, 90]))).toEqual([
+      0, 0, 45, 45, 45, 45, 90,
+    ]);
+  });
+});
+
 describe('thin roof under a slope', () => {
   it('a sloped face with its lower corner on a rim is judged at the centroid and painted', () => {
-    expect(topFaceDecision(slopeOnFloor(45), PROC)[0]).toBe(paintCode(2));
-    expect(topFaceDecision(slopeOnFloor(60), PROC)[0]).toBe(paintCode(3));
+    expect(topFaceDecision(slopeOnFloor(45), PROC)[0]).toBe(paintCode(4));
+    expect(topFaceDecision(slopeOnFloor(60), PROC)[0]).toBe(paintCode(5));
   });
 
   it('a flat-band face on the same rim is still judged at its corners', () => {

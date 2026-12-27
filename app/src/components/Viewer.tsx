@@ -66,8 +66,8 @@ export interface ViewObject {
   hidden?: number[];
   /** source extruders of the hovered / selected row: everything else is dimmed */
   highlight?: number[] | null;
-  /** `topRecipesOf(...).bands`: the mix painted on the faces of each band (the colours follow them) */
-  bands?: Record<number, Recipe>[];
+  /** `topRecipesOf(...).slices`: the mix painted on the faces of each slice (the colours follow them) */
+  slices?: Record<number, Recipe>[];
   /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
   offset?: readonly [number, number];
 }

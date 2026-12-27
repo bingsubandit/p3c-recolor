@@ -8,8 +8,10 @@
 // mixes at ERROR_DE00. The "error" of a candidate at a design angle is the expected dE00 between its true colour
 // there and the true colour of R's wall.
 //
-// Rule: of the sequences that take, at every design angle, a mix whose expected error is within the engine noise
-// (MC_TARGET_DE00) of the best one there, take the one whose largest predicted colour step at a band edge is smallest
+// Rule: the flat band takes the mix it is given (the one nearest the wall of R in the prediction: flat tops are the only
+// band measured on prints and the most visible faces, so their colour is not traded for a smaller step; lead, Dec 27,
+// after seeing development numbers). Of the sequences that take, at every sloped design angle, a mix whose expected
+// error is within the engine noise (MC_TARGET_DE00) of the best one there, take the one whose largest predicted colour step at a band edge is smallest
 // (then the smallest sum of steps, then the first candidate: R, then table order). A dynamic programme over the
 // bands finds it exactly.
 import { deltaE00, linToLab, type Lab, type RGB } from './color';
@@ -127,8 +129,8 @@ export interface SlopeChoice {
 }
 
 /**
- * The mixes of the bands below the wall. `candidates[0]` is R, which also closes the sequence at 90 degrees.
- * `designs` are the design angles of the bands, `edges[k]` the angle between band k and the next one, the last one
+ * The mixes of the bands below the wall. `candidates[0]` is R, which also closes the sequence at 90 degrees, and
+ * `candidates[flat]` is the flat band's. `designs` are the design angles of the bands, `edges[k]` the angle between band k and the next one, the last one
  * the edge to the wall.
  */
 export function chooseSlopeMixes(
@@ -137,6 +139,7 @@ export function chooseSlopeMixes(
   sigma: number,
   designs: readonly number[],
   edges: readonly number[],
+  flat: number,
 ): SlopeChoice {
   const truth = wallTruth(wall, sigma);
   const r = candidates[0];
@@ -157,7 +160,7 @@ export function chooseSlopeMixes(
     const lab = candidates.map((c) => linToLab(floored(c.at(edges[k]))));
     const next: [number, Path][] = [];
     for (let i = 0; i < candidates.length; i++) {
-      if (errors[k][i] > limit) continue;
+      if (k === 0 ? i !== flat : errors[k][i] > limit) continue;
       let at: Path | undefined;
       for (const [j, p] of best) {
         const step = deltaE00(lab[i], lab[j]);

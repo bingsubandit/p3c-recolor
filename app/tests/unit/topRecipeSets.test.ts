@@ -29,7 +29,11 @@ import {
 } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { flatTopModel } from '../../src/lib/topColumnBake';
-import { topFaceDecision } from '../../src/lib/topFaceRule';
+import {
+  bandOfSlice,
+  PAINT_SLICES,
+  topFaceDecision,
+} from '../../src/lib/topFaceRule';
 import { ensureTopRecipes } from '../../src/lib/topRecipe';
 import type { Recipe } from '../../src/lib/types';
 import { installFakeIdb, removeFakeIdb } from '../helpers/fakeIdb';
@@ -150,22 +154,24 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     await ensureTopRecipes([R]);
     const m = await load(fixtureBytes('unpainted_cube.3mf'));
     // no sloped face: the flat mix alone, the nearest one
-    const { bands } = topRecipesOf(
+    const { slices } = topRecipesOf(
       m,
       [assignmentFor(1, R)],
       [],
       undefined,
       topFaceDecision(m.positions, processOf({})),
     );
-    expect(recipeKey(bands[0][1])).toBe(recipeKey(topRecipeFor(R)!.recipe));
-    expect(bands.slice(1)).toEqual([{}, {}, {}]);
+    expect(recipeKey(slices[0][1])).toBe(recipeKey(topRecipeFor(R)!.recipe));
+    expect(slices.slice(1)).toEqual(Array(PAINT_SLICES - 1).fill({}));
     // without a mask every colour counts as on every band: the four mixes chosen together
-    const all = topRecipesOf(m, [assignmentFor(1, R)]).bands;
-    slopeMixesFor(R)!.forEach((c, b) =>
-      expect(all[b][1] && recipeKey(all[b][1])).toBe(
+    const all = topRecipesOf(m, [assignmentFor(1, R)]).slices;
+    const choices = slopeMixesFor(R)!;
+    all.forEach((of, s) => {
+      const c = choices[bandOfSlice(s)];
+      expect(of[1] && recipeKey(of[1])).toBe(
         recipeKey(c.recipe) === recipeKey(R) ? undefined : recipeKey(c.recipe),
-      ),
-    );
+      );
+    });
     const { bytes, report } = await exportCube();
     expect(report.repainted).toBe(2);
     const zip = await JSZip.loadAsync(bytes);
@@ -179,13 +185,13 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
   it('keeps R for a see-through part and for a textured model', async () => {
     await ensureTopRecipes([R]);
     const m = await load(fixtureBytes('unpainted_cube.3mf'));
-    const none = [{}, {}, {}, {}];
-    expect(topRecipesOf(m, [assignmentFor(1, R)], [1]).bands).toEqual(none);
+    const none = Array(PAINT_SLICES).fill({});
+    expect(topRecipesOf(m, [assignmentFor(1, R)], [1]).slices).toEqual(none);
     const textured = topRecipesOf(
       { raw: { kind: 'textured' }, usedExtruders: [1] },
       [assignmentFor(1, R)],
     );
-    expect(textured.bands).toEqual(none);
+    expect(textured.slices).toEqual(none);
     let report: TopExportReport | undefined;
     await exportP3C(m, [assignmentFor(1, R)], {
       topRecipe: true,

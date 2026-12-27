@@ -13,7 +13,7 @@ import {
   type Process,
 } from '../printEstimate';
 import { smoothNormals } from '../smoothNormals';
-import { asExported, paintedBand, topFaceDecision } from '../topFaceRule';
+import { asExported, paintedSlice, topFaceDecision } from '../topFaceRule';
 import type { RepeatedMesh } from '../types';
 
 export interface MeshInput {
@@ -109,7 +109,7 @@ export interface Oriented extends Pose {
   positions?: Float32Array;
   /** the export's decision per triangle (lib/topFaceRule.ts) */
   topMask?: Uint8Array;
-  /** per corner: the code of the band whose mix the face takes (topFaceRule.paintCode), else 0 */
+  /** per corner: the code of the face's slice (topFaceRule.paintCode), else 0 */
   cornerTop: Uint8Array;
   /** the slicing the print estimate is made from */
   geometry: LayerGeometry;
@@ -134,7 +134,7 @@ export function orientJob(
   const cornerTop = new Uint8Array(i.states.length * 3);
   if (topMask)
     for (let k = 0; k < topMask.length; k++)
-      if (paintedBand(topMask[k]) !== undefined)
+      if (paintedSlice(topMask[k]) !== undefined)
         cornerTop.fill(topMask[k], k * 3, k * 3 + 3);
   return {
     ...pose,

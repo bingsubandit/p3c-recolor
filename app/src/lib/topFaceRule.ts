@@ -35,9 +35,32 @@ export const BAND_WALL = DESIGN_ANGLES.length - 1; // R
 /** bands with a mix of their own: all below the wall */
 export const PAINT_BANDS = BAND_WALL;
 
-/** The angle rule, in one place: the band of an upward face `angleDeg` from horizontal (an edge belongs above). */
+/**
+ * Every band edge lies on a multiple of a quarter of the design step, and so does the point half way between any two
+ * design angles. The decision per triangle is this finer slice (flat, then seven of 11.25 degrees, then the wall): when
+ * Studio's slot limit drops a band's mix, its faces take the nearest kept design angle, slice by slice.
+ */
+export const SLICE_DEG = BAND_EDGES_DEG[0];
+/** slices below the wall band */
+export const PAINT_SLICES = Math.round(BAND_EDGES_DEG.at(-1)! / SLICE_DEG);
+
+/** The slice of an upward face `angleDeg` from horizontal (an edge belongs above); PAINT_SLICES: the wall band. */
+export const sliceOf = (angleDeg: number): number =>
+  Math.min(
+    PAINT_SLICES,
+    Math.max(0, Math.floor((angleDeg + TOP_ANGLE_TOLERANCE_DEG) / SLICE_DEG)),
+  );
+/** The band (index of the nearest design angle) a slice belongs to. */
+export const bandOfSlice = (slice: number): number => Math.ceil(slice / 2);
+/** The angle rule, in one place: the band of an upward face `angleDeg` from horizontal. */
 export const bandOf = (angleDeg: number): number =>
-  BAND_EDGES_DEG.filter((e) => angleDeg >= e - TOP_ANGLE_TOLERANCE_DEG).length;
+  bandOfSlice(sliceOf(angleDeg));
+
+/** The nearest to a slice among `kept` design angles (never half way: see SLICE_DEG). */
+export function nearestKept(slice: number, kept: readonly number[]): number {
+  const at = (slice + 0.5) * SLICE_DEG;
+  return kept.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+}
 
 /** What the rule needs of the print process (printEstimate.Process has these fields). */
 export interface TopRuleProcess {
@@ -47,13 +70,13 @@ export interface TopRuleProcess {
   topColourLayers: number;
 }
 
-/** The decision per triangle: `TOP_NONE`, the code of a band (`paintCode`) or `TOP_THIN`. */
+/** The decision per triangle: `TOP_NONE`, the code of a slice (`paintCode`) or `TOP_THIN`. */
 export const TOP_NONE = 0; // not an upward face below the wall band
-export const paintCode = (band: number): number => band + 1;
+export const paintCode = (slice: number): number => slice + 1;
 /** a candidate kept in the regular recipe: too little material under it */
-export const TOP_THIN = PAINT_BANDS + 1;
-/** The band a painted triangle's code names, undefined for the others. */
-export const paintedBand = (code: number): number | undefined =>
+export const TOP_THIN = PAINT_SLICES + 1;
+/** The slice a painted triangle's code names, undefined for the others. */
+export const paintedSlice = (code: number): number | undefined =>
   code > TOP_NONE && code < TOP_THIN ? code - 1 : undefined;
 
 /**
@@ -118,7 +141,7 @@ export const midplaneOf = (
 
 /**
  * Decision per triangle of a world-space soup (9 numbers per triangle, z up, counter-clockwise from outside):
- * `paintCode(band)`, TOP_THIN or TOP_NONE.
+ * `paintCode(slice)`, TOP_THIN or TOP_NONE.
  */
 export function topFaceDecision(
   soup: ArrayLike<number>,
@@ -140,13 +163,13 @@ export function topFaceDecision(
     const nz = e1x * e2y - e1y * e2x;
     const len = Math.hypot(nx, ny, nz);
     if (!(len > 0)) continue;
-    const band = bandOf((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI);
-    if (band === BAND_WALL) continue;
+    const slice = sliceOf((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI);
+    if (slice === PAINT_SLICES) continue;
     scene ??= buildScene(soup);
-    const flat = band === BAND_TOP;
+    const flat = slice === 0;
     out[t] = isThin(scene, soup, o, proc, flat ? WEIGHTS : CENTROID)
       ? TOP_THIN
-      : paintCode(band);
+      : paintCode(slice);
   }
   return out;
 }

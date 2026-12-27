@@ -2,7 +2,7 @@
 // mesh, the recipes and the printer template's process settings. Method and every constant: docs/print-estimates.md.
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
-import { paintedBand, TOP_NONE } from './topFaceRule';
+import { paintedSlice, TOP_NONE } from './topFaceRule';
 import { recipeKey } from './recipeKey';
 import type { Recipe } from './types';
 
@@ -137,16 +137,16 @@ export interface LayerGeometry {
   present: Map<number, Uint8Array>;
   /** places where the outline changes from one colour to another, per layer, by extruder pair `a * JUNCTION_BASE + b` (a < b) */
   junctions: Map<number, Uint16Array>;
-  /** the faces that may print in the mix of a band (topFaceRule.ts), by bandKey(band) + source extruder:
+  /** the faces that may print in the mix of a slice (topFaceRule.ts), by bandKey(slice) + source extruder:
    * the layers their top colour takes (not in `present`) and its volume, mm3 */
   tops: Map<number, { layers: Uint8Array; volume: number }>;
 }
 
-/** `LayerFilaments` key of the mix of a band of a source extruder (added to the extruder). */
+/** `LayerFilaments` key of the mix of a slice of a source extruder (added to the extruder). */
 const BAND_KEY = 1 << 20;
-const bandKey = (band: number): number => (band + 1) * BAND_KEY;
+const bandKey = (slice: number): number => (slice + 1) * BAND_KEY;
 
-/** The mixes of all bands by key. */
+/** The mixes of all slices by key. */
 const byBand = (
   bands: readonly Record<number, Recipe>[],
 ): Record<number, Recipe> =>
@@ -224,7 +224,7 @@ export function sliceGeometry(
       const l0 = layerAt(lo);
       if (nz > 0) {
         let into = pres;
-        const band = paintedBand(topMask?.[t] ?? TOP_NONE);
+        const band = paintedSlice(topMask?.[t] ?? TOP_NONE);
         if (band !== undefined) {
           const key = bandKey(band) + e;
           const top = get(tops, key, () => ({
@@ -511,7 +511,7 @@ export interface EstimateInput {
   fallback: number;
   /** mix per source extruder, slots of the filament set */
   recipes: Record<number, Recipe>;
-  /** the mixes of the faces repainted per band (threemf/export.ts `topRecipesOf(...).bands`) */
+  /** the mixes of the faces repainted per slice (threemf/export.ts `topRecipesOf(...).slices`) */
   bandRecipes?: Record<number, Recipe>[];
   /** `topFaceDecision` of `positions`; needed with `bandRecipes` */
   topMask?: ArrayLike<number>;

@@ -2,13 +2,13 @@
 // the angle of each corner's own face to the bed (so a face next to a crease shows its own mix at its own angle; the
 // smoothed normals only shade). Turning the model, or changing a mix, touches no vertex.
 import * as THREE from 'three';
-import { PAINT_BANDS } from '../lib/topFaceRule';
+import { PAINT_SLICES } from '../lib/topFaceRule';
 
 /** 0..90 degrees in steps of 1 degree */
 export const LUT_STEPS = 91;
 
-/** the rows of the table for one region: a face in the mix of each band, in the wall recipe, turned down */
-export const LUT_ROWS = PAINT_BANDS + 2;
+/** the rows of the table for one region: a face in the mix of each slice of angle, in the wall recipe, turned down */
+export const LUT_ROWS = PAINT_SLICES + 2;
 
 export interface Paint {
   uniforms: {
@@ -45,8 +45,8 @@ uniform vec3 uUp;
 const COLOUR = `
 {
   float nz = dot(aFace, uUp);
-  int band = int(aTop + 0.5) - 1;
-  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? ${PAINT_BANDS + 1} : (band >= 0 && band < ${PAINT_BANDS} ? band : ${PAINT_BANDS}));
+  int slice = int(aTop + 0.5) - 1;
+  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? ${PAINT_SLICES + 1} : (slice >= 0 && slice < ${PAINT_SLICES} ? slice : ${PAINT_SLICES}));
   float tilt = clamp(degrees(acos(min(1.0, abs(nz)))), 0.0, 90.0);
   int k = int(min(floor(tilt), ${LUT_STEPS - 2}.0));
   vColor.rgb = mix(

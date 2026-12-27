@@ -37,7 +37,8 @@ import { load } from '../../src/lib/threemf/load';
 import { flatTopModel } from '../../src/lib/topColumnBake';
 import {
   asExported,
-  paintedBand,
+  bandOfSlice,
+  paintedSlice,
   topFaceDecision,
 } from '../../src/lib/topFaceRule';
 import {
@@ -310,7 +311,7 @@ async function both(...degs: number[]) {
     topRecipe: true,
     onTopReport: (r) => (rep = r),
   });
-  const painted = mask.filter((v) => paintedBand(v) !== undefined);
+  const painted = mask.filter((v) => paintedSlice(v) !== undefined);
   return { m, mask, rep: rep!, painted };
 }
 
@@ -331,7 +332,11 @@ describe('painted faces: the preview decides as the export', () => {
       [79, [2, 0, 0, 0]],
     ] as const) {
       const { rep, mask, painted } = await both(deg);
-      const n = (b: number) => mask.filter((x) => paintedBand(x) === b).length;
+      const n = (b: number) =>
+        mask.filter((x) => {
+          const s = paintedSlice(x);
+          return s !== undefined && bandOfSlice(s) === b;
+        }).length;
       expect([n(0), n(1), n(2), n(3)], `${deg}`).toEqual(want);
       expect(rep.repainted, `${deg}`).toBe(painted.length);
     }
