@@ -16,6 +16,7 @@ import {
   minRecipeCells,
 } from '../lib/calibration/cardCells';
 import type { CardCoverage } from '../lib/calibration/cardCoverage';
+import { dropCoverageRows } from '../lib/calibration/cardCoverageRun';
 import { estimateCard } from '../lib/calibration/cardEstimate';
 import {
   importCardPlan,
@@ -25,6 +26,7 @@ import {
 import type { DroppedReading } from '../lib/calibration/combine';
 import type { FitSummary } from '../lib/calibration/fit';
 import type { MeasuredNub } from '../lib/calibration/measure';
+import { anyMiss, type PhotoMisses } from '../lib/calibration/misses';
 import type { QualityIssue } from '../lib/calibration/photoQuality';
 import type { ShotInput } from '../lib/calibration/photos';
 import {
@@ -72,6 +74,8 @@ import {
   usePhotoOverride,
 } from './calibrationShared';
 import { CardPhotos } from './CardPhotos';
+import { MissMap, SavedMisses } from './MissMap';
+import { useEstimates } from './useEstimates';
 import { PlatePhotos } from './PlatePhotos';
 import { SwatchCalibration } from './SwatchCalibration';
 import {
@@ -93,6 +97,11 @@ interface CalibrationProps {
   /** save the setup file (with this calibration in it) */
   onSaveSetup?: () => void;
 }
+
+const listed = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+    : names[0];
 
 function CardCalibration({
   onClose,
@@ -147,6 +156,14 @@ function CardCalibration({
   const shots = useRef<(ShotInput | undefined)[]>([]);
   const [wallIssues, setWallIssues] = useState<QualityIssue[]>([]);
   const [spread, setSpread] = useState<Map<number, number>>(new Map());
+  const [misses, setMisses] = useState<PhotoMisses[]>([]);
+  // as they were when the run started, shown with its result
+  const [runMisses, setRunMisses] = useState<{
+    plan: typeof cardPlan;
+    photos: PhotoMisses[];
+    used: ReadonlySet<number>;
+  }>();
+  const addPhoto = useRef<(() => void) | null>(null);
   const { blocked, overridden, photoOk, setOverride } =
     usePhotoOverride(wallIssues);
   const bases = useBases();
@@ -187,6 +204,7 @@ function CardCalibration({
     setSummary(null);
     setApplied(false);
     setFrac(0);
+    setRunMisses({ plan, photos: misses, used: accepted });
     try {
       const outcome = await runCalibration({
         plan,
@@ -227,7 +245,13 @@ function CardCalibration({
     }
   };
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      dropCoverageRows();
+    },
+    [],
+  );
 
   // ---- the card flow: print, photo, result ----------------------------------------------------
   // a card that was downloaded and has not been calibrated since waits for its photo: printing takes hours
@@ -306,6 +330,21 @@ function CardCalibration({
     return v.length ? v[v.length >> 1] : null;
   }, [spread]);
 
+  // which filaments these readings would leave as estimates, worked out in the background
+  const estimates = useEstimates(
+    step === 1 && misses.length > 0 && enough && photoOk,
+    plan,
+    measured,
+    accepted,
+  );
+  const unreadSomewhere =
+    misses.length > 0 &&
+    plan.nubs.some((n) => n.kind === 'recipe' && !accepted.has(n.index));
+  const stay = estimates.names ?? [];
+  // another photo is recommended for a patch no photo gave, or a filament left as an estimate; nothing else
+  // (a photo with nothing read is refused and says so itself: that block stays as it is)
+  const retake = readCells.length > 0 && (unreadSomewhere || stay.length > 0);
+
   const calibrated = statuses.filter((f) => f.calibrated).length;
   const undetermined =
     coverage?.materials.filter((m) => m.state !== 'calibrated') ?? [];
@@ -331,20 +370,45 @@ function CardCalibration({
       {label}
     </Button>
   );
+  const start = () => {
+    setStep(2);
+    void run();
+  };
+  const cannot = !enough || !photoOk || busy;
   const footer =
     step === 0 ? (
       <StepFooter>{main('Next', () => setStep(1))}</StepFooter>
     ) : step === 1 ? (
-      <StepFooter back={() => setStep(0)}>
-        {main(
-          'Next',
-          () => {
-            setStep(2);
-            void run();
-          },
-          !enough || !photoOk || busy,
+      <>
+        {!cannot && stay.length > 0 && (
+          <p className="ca-why" id="ca-why" role="status">
+            <StatusSymbol kind="warn" tone="warn" />
+            {`Without another photo, ${listed(stay)} ${stay.length > 1 ? 'stay estimates' : 'stays an estimate'}.`}
+          </p>
         )}
-      </StepFooter>
+        <StepFooter back={() => setStep(0)}>
+          {retake ? (
+            <>
+              <Button
+                disabled={cannot}
+                aria-describedby={stay.length ? 'ca-why' : undefined}
+                onClick={start}
+              >
+                Calibrate anyway
+              </Button>
+              <Button
+                variant="main"
+                icon="camera"
+                onClick={() => addPhoto.current?.()}
+              >
+                Take another photo
+              </Button>
+            </>
+          ) : (
+            main('Next', start, cannot)
+          )}
+        </StepFooter>
+      </>
     ) : (
       <StepFooter
         back={() => setStep(1)}
@@ -379,14 +443,21 @@ function CardCalibration({
       />
 
       {step === 0 && (
-        <CardPrintPane
-          printPlan={printPlan}
-          estimate={estimate}
-          downloaded={downloaded}
-          busy={busy}
-          onDownload={() => void downloadCard()}
-          onOpenSetup={onOpenSetup}
-        />
+        <>
+          <CardPrintPane
+            printPlan={printPlan}
+            estimate={estimate}
+            downloaded={downloaded}
+            busy={busy}
+            onDownload={() => void downloadCard()}
+            onOpenSetup={onOpenSetup}
+          />
+          <SavedMisses
+            fittedAt={statuses.flatMap((f) =>
+              f.calibrated && f.fittedAt ? [f.fittedAt] : [],
+            )}
+          />
+        </>
       )}
 
       {/* mounted on every step, so the photos survive going back */}
@@ -427,6 +498,9 @@ function CardCalibration({
             }}
             shots={shots}
             onSpread={setSpread}
+            onMisses={setMisses}
+            used={accepted}
+            addRef={addPhoto}
             onQuality={setWallIssues}
             canvasLabel="Photo of the card"
             aside={
@@ -451,6 +525,12 @@ function CardCalibration({
                         ? `No patches read; ${minCells} needed.`
                         : 'Choose a photo.'}
                   </p>
+                  {estimates.checking && (
+                    <p className="note" role="status">
+                      <span className="spinner" aria-hidden="true" /> Checking
+                      filaments…
+                    </p>
+                  )}
                   {spreadMedian !== null && (
                     <p className="note">
                       <StatusSymbol
@@ -538,6 +618,7 @@ function CardCalibration({
               <p>{m.reshoot}</p>
             </Disclosure>
           ))}
+          {runMisses && anyMiss(runMisses.photos) && <MissMap {...runMisses} />}
           {!busy && measured.length > 0 && (
             <>
               <Divider />

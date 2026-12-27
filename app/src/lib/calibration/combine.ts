@@ -42,7 +42,7 @@ export interface Combined {
   nubs: MeasuredNub[];
   /** cell (nub index) -> largest dE00 between two photos that contributed; absent with a single contributor */
   spread: Map<number, number>;
-  /** cells with a reading in no photo that had no flaw: unreadable, the photos have to be retaken (plain words in `UNREADABLE_NOTE`) */
+  /** cells with a reading in no photo that had no flaw: unreadable, the photos have to be retaken */
   unreadable: number[];
   /** G6: cells whose photos disagree beyond se^2 + sigma_b^2 (chi-square above its Bonferroni limit); the readings stay */
   disagree: Set<number>;
@@ -53,10 +53,6 @@ export interface Combined {
   /** plain-language, non-blocking notes about `dropped` and `disagree` */
   notes: string[];
 }
-
-/** What to tell the user about cells no photo could read. */
-export const UNREADABLE_NOTE =
-  'Some patches are unreadable in every photo (glare, clipping, uneven light or imprecise corners) and are left out. Retake: whole card, square on, even soft light; mark corners precisely.';
 
 const cellList = (cells: number[]) => {
   const l = cells.map((c) => String(c + 1));
@@ -279,7 +275,8 @@ function photoNotes(dropped: DroppedReading[]): string[] {
   return notes;
 }
 
-function disagreeNote(disagree: Set<number>): string[] {
+/** The plain note about cells the photos disagree on. */
+export function disagreeNote(disagree: Set<number>): string[] {
   if (!disagree.size) return [];
   const cells = [...disagree].sort((a, b) => a - b);
   return [
