@@ -115,6 +115,7 @@ export const KEPT: readonly string[] = [
   KEYS.session,
   KEYS.viewerLight,
   KEYS.defaults,
+  KEYS.persistAsked,
   // computed values keyed by model content, nothing the user entered
   KEYS.slopeColumnsPrefix,
   KEYS.cachePrefix,

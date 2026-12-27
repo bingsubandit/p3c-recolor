@@ -55,11 +55,15 @@ export function useMySetup(
     try {
       const text = await exportUserStateText();
       const r = await saveFile(USER_STATE_FILE, text, 'application/json');
-      markSaved(readUserStateFile(text));
+      const written = readUserStateFile(text);
+      markSaved(written);
       const unread = await unreadRecords();
+      const saved =
+        r.note ??
+        (written.pictures ? 'Setup saved, with card pictures' : 'Setup saved');
       const said = unread
-        ? `${r.note ?? 'Setup saved'}. ${unread} unreadable ${unread === 1 ? 'record' : 'records'} left out`
-        : (r.note ?? 'Setup saved');
+        ? `${saved}. ${unread} unreadable ${unread === 1 ? 'record' : 'records'} left out`
+        : saved;
       onMessage(said, { sticky: !!r.note || !!unread });
       return true;
     } catch (e) {

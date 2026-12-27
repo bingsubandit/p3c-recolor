@@ -44,9 +44,9 @@ const stream = (
   w.close().catch(() => {});
   return new Response(s.readable).arrayBuffer().then((b) => new Uint8Array(b));
 };
-const deflate = (d: Uint8Array) =>
+export const deflate = (d: Uint8Array) =>
   stream(new CompressionStream('deflate-raw'), d);
-const inflate = (d: Uint8Array) =>
+export const inflate = (d: Uint8Array) =>
   stream(new DecompressionStream('deflate-raw'), d);
 
 /** variance = a x + b from second differences along rows, robust per brightness level, then over the levels. */
@@ -237,5 +237,6 @@ export async function decodeRegion(
   const rgb = new Float32Array(n * 3);
   for (let i = 0; i < n * 3; i++)
     rgb[i] = uncurve(a, b, q[i % 3][(i / 3) | 0] - (rng() - 0.5));
-  return { rgb, clipped: await inflate(r.clipped!) };
+  // a small copy (smallPicture.ts) keeps a share of clipped pixels instead
+  return r.clipped ? { rgb, clipped: await inflate(r.clipped) } : { rgb };
 }

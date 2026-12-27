@@ -43,7 +43,24 @@ export const KEYS = {
   savedFile: 'p3c-recolor.setup-file.v1',
   /** written once this browser has been through defaultSets.ts: what it stores afterwards is the user's own */
   defaults: 'p3c-recolor.default-sets',
+  /** written once the browser has been asked to keep this site's storage (device-local) */
+  persistAsked: 'p3c-recolor.persist-asked',
 } as const;
+
+/**
+ * Ask the browser, once, not to delete what is stored here when it runs short of space: calibrations cannot be
+ * made again without a print and photos. A browser may ask the user, or say no; nothing depends on the answer.
+ */
+export function askToKeepStorage(): void {
+  try {
+    const storage = navigator.storage;
+    if (!storage?.persist || ls()?.getItem(KEYS.persistAsked)) return;
+    ls()?.setItem(KEYS.persistAsked, '1');
+    void storage.persist().catch(() => {});
+  } catch {
+    /* no storage to ask about */
+  }
+}
 
 export const IDB_NAME = 'p3c-recolor';
 /** IndexedDB object stores. `kv` holds big calibration JSON (text); `blobs` the loaded model's files. */
