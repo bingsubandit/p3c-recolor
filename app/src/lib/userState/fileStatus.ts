@@ -19,6 +19,8 @@ export function setupFingerprint(state: UserState): string {
     appBuild: _build,
     active: _active,
     prefs: _prefs,
+    // follow the readings, which are compared
+    pictures: _pictures,
     printers,
     loadouts,
     calibrations,

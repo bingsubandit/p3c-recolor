@@ -1,12 +1,12 @@
 // A full browser store: the pictures of calibration photos make room for readings and calibrations, never the
 // other way round (storage.ts idbWrite, calibration/pictureOrder.ts).
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { pictureKey } from '../calibration/photos';
 import '../calibration/pictureOrder';
 import { addFits, emptyStore, type Fit } from '../calibration/records';
-import { KEYS, idbWrite } from './storage';
+import { KEYS, askToKeepStorage, idbWrite } from './storage';
 
 const mem = installMemStorage();
 const { stores } = installFakeIdb();
@@ -101,5 +101,19 @@ describe('a full store', () => {
     room = 0;
     expect(await idbWrite('blobs', 'model', 'x')).toBe(false);
     expect(pictures()).toEqual([old1, replaced, newest]);
+  });
+});
+
+describe('keeping the storage', () => {
+  it('is asked of the browser once, and a refusal or a browser without it breaks nothing', async () => {
+    const persist = vi.fn(() => Promise.reject(new Error('no')));
+    vi.stubGlobal('navigator', {});
+    askToKeepStorage();
+    vi.stubGlobal('navigator', { storage: { persist } });
+    askToKeepStorage();
+    askToKeepStorage();
+    await Promise.resolve();
+    expect(persist).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

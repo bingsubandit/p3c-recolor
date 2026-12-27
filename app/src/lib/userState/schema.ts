@@ -8,6 +8,7 @@ import {
   type PrintedCard,
   type PrintedSwatch,
 } from '../calibration/cardPlanStore';
+import { parseFilePicture, type FilePicture } from '../calibration/pictureFile';
 import { parseReadings, type ReadingsBlock } from '../calibration/readings';
 import {
   parseTdSource,
@@ -137,6 +138,8 @@ export interface UserState {
   printedSwatches?: PrintedSwatch[];
   /** readings of fits that no record holds any more (fitted again since), kept for a later pooled fit */
   supersededReadings?: ReadingsBlock[];
+  /** of an exported file: the small card pictures of the calibrations in use (calibration/pictureFile.ts) */
+  pictures?: FilePicture[];
   active?: { printerId?: string; loadoutId?: string };
   setupConfirmed?: true;
   /** device preferences carried along (viewer lighting) */
@@ -305,6 +308,12 @@ export function parseUserState(raw: unknown): ParsedUserState {
     (x) => x as unknown as ReadingsBlock,
     (b) => b.id,
   );
+  const pictures = list<FilePicture>(
+    'pictures',
+    (x) => (parseFilePicture(x) ? null : 'not a readable picture'),
+    (x) => x as unknown as FilePicture,
+    (p) => `${p.block}|${p.photo}`,
+  );
   const corrections = list<CorrectionRecord>(
     'corrections',
     (x) => (str(x.id) && rgb(x.lin) ? null : 'missing id or colour'),
@@ -379,6 +388,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
     ...(printedCards.length ? { printedCards } : {}),
     ...(printedSwatches.length ? { printedSwatches } : {}),
     ...(supersededReadings.length ? { supersededReadings } : {}),
+    ...(pictures.length ? { pictures } : {}),
     ...(active && Object.keys(active).length ? { active } : {}),
     ...(raw.setupConfirmed === true ? { setupConfirmed: true as const } : {}),
     ...(isObj(raw.prefs) ? { prefs: raw.prefs } : {}),
