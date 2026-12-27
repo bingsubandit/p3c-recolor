@@ -24,7 +24,7 @@ import {
   readUserStateFile,
 } from '../userState/file';
 import { cacheGet, cachePut } from './cache';
-import { parseStore } from './recordStore';
+import { calibrations, parseStore } from './recordStore';
 import { STAGES, stamps, versionOf } from './stages';
 import * as Cal from './store';
 
@@ -79,6 +79,16 @@ const reload = async () => {
   await Sets.restoreSetup();
   await Sets.selectSet('iso-a');
 };
+
+it('a fit made now is recorded with its stamps, also when its time is given', async () => {
+  await Sets.saveSet(set());
+  const at = '2026-12-06T00:00:00.000Z';
+  await Sets.recordFit(fitted(), undefined, undefined, undefined, {
+    fittedAt: at,
+  });
+  const record = calibrations().records.find((r) => r.fittedAt === at)!;
+  expect([record.fit, record.model]).toEqual([STAGES.fit, undefined]);
+});
 
 describe('a table of an older light model', () => {
   it('stays in use while its fits are of that model: the stored one and the kept one', async () => {

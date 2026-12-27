@@ -1,0 +1,53 @@
+{
+  "card-slot-v1": {
+    "cellW": 10,
+    "cellH": 10,
+    "depth": 6,
+    "kStripW": 3,
+    "wStripW": 6,
+    "footThickness": 1.5,
+    "footFront": 4,
+    "footBack": 4,
+    "footSide": 2,
+    "tabWide": 8,
+    "tabDeep": 4,
+    "tabRadius": 1.5,
+    "patch": 3,
+    "kWindowW": 1.2,
+    "wWindowW": 2
+  },
+  "card-material-v2": {
+    "cellW": 10,
+    "cellH": 10,
+    "depth": 6,
+    "kStripW": 3,
+    "wStripW": 6,
+    "footThickness": 1.5,
+    "footFront": 4,
+    "footBack": 4,
+    "footSide": 2,
+    "tabWide": 8,
+    "tabDeep": 4,
+    "tabRadius": 1.5,
+    "patch": 3,
+    "kWindowW": 1.2,
+    "wWindowW": 2
+  },
+  "swatch-grid-v1": {
+    "cellW": 10,
+    "cellH": 10,
+    "depth": 6,
+    "kStripW": 3,
+    "wStripW": 6,
+    "footThickness": 1.5,
+    "footFront": 4,
+    "footBack": 4,
+    "footSide": 2,
+    "tabWide": 8,
+    "tabDeep": 4,
+    "tabRadius": 1.5,
+    "patch": 3,
+    "kWindowW": 1.2,
+    "wWindowW": 2
+  }
+}
