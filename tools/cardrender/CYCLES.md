@@ -26,3 +26,28 @@ Mitsuba. Every Cycles result is reported, the bad ones too.
 Changed after the first renders (the setup, not the criterion): the test slabs are 60 mm across, not 2 m. At 2 m
 Mitsuba's white came out 0.5 to 1.0 % low (single precision; at 60 mm it agrees with `cardtrace.c` and Cycles). The
 low-albedo slabs take more samples so that the standard error can reach 0.1 %.
+
+## Results of tests 1 and 2 (Dec 27, Blender 5.3.1 on CPU, Mitsuba 3.10)
+
+`cycles/check.py`, run by `.github/workflows/cardrender-cycles.yml`. All caps of Cycles are read back after setting;
+4000 needs `max=1024` raised in Blender's `properties.py`. The first Mitsuba pair run was read mirrored (white and
+black regions swapped); the code is fixed and its numbers relabelled. "Differs" is Cycles / Mitsuba - 1.
+
+| test                                  | result                                                               |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| white 6 mm, cap 256 / 512 / 1024      | fails: differs by -8.6 to -9.4 / -3.8 to -4.5 / -1.2 to -1.7 %       |
+| white 6 mm, cap 4000                  | passes, 3 of 3 channels: -0.04 to -0.08 % (+-0.10)                   |
+| six slabs, cap 4000                   | 4 of 6 pass. Black slabs: +0.16 +-0.17 and +0.24 +-0.20 %, fail      |
+| the two black slabs again, more seeds | +0.31 +-0.06 and +0.26 +-0.13 %, fail                                |
+| pair, white far from the seam         | passes (A at 0.5, 1, 2 um and B): -0.08 to -0.00 % (+-0.08)          |
+| pair, white within 1 mm of the seam   | differs -0.24 to +0.16 % (+-0.19 to 0.29): most fail by the interval |
+| pair, black side, far (more samples)  | passes: +0.06 to +0.08 % (+-0.19)                                    |
+| pair, black side within 1 mm (same)   | differs -0.20 to -0.06 % (+-0.22): most fail by the interval         |
+| coincident faces (negative control)   | fails as it must: white +4.7 %, black -63 %                          |
+
+- The failing black slabs: `cardtrace.c` (32 M rays each) gives 0.093505 and 0.054123; Cycles 0.09350 and 0.05414,
+  Mitsuba 0.09321 and 0.05400. Cycles agrees with our tracer, Mitsuba is 0.2 to 0.3 % low. This third referee was not
+  part of the criterion.
+- Geometry: the gap of A moves white at the seam by about 0.1 % per doubling (2 um the worst); B agrees with A at
+  1 um. A at 1 um or less is fine.
+- By the criterion as written, tests 1 and 2 are **not** all passed. No threshold was changed.

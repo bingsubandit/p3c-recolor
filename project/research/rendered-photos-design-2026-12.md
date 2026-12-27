@@ -42,12 +42,21 @@ lamp and a window, then her PC's processor against its graphics card, then one s
 1 to 3 and 4 pass: her GPU. Only 4 fails: whichever is faster on her processor. 1 to 3 fail: Mitsuba. LuxCore only if
 both are too slow. Cycles is used as a tool; none of its code is copied.
 
-## Later: the evaluation cards' photos
+## Next, after the accuracy check: the evaluation cards' photos
 
-APC_0075 to 0099 (25 RAW, very different settings) stay closed until job 1 is scored; the lead says when. Then they are
-targets: can the renderer recreate each setting (light direction and size, background, angle, focus), the card's colours
-being known and the same in every photo? One scene description per setting; lamp and camera fitted on some photos of
-a setting and checked on the others of the same setting; that split is written before any of them is opened.
+APC_0075 to 0099 are opened development data (job 1 is scored). Question: can the renderer recreate each setting (paper
+in daylight, lying flat, held by hand, low light, stool, wooden floor)? One scene per setting; lamps, room and camera
+estimated from the photo itself. Split, fixed by the lead before any of them was opened here: build with 0075, 0088,
+0090, 0092, 0095, 0098; compare once, at the end, with 0080, 0086, 0089, 0094, 0097, 0099. Compared: what the reader
+measures (white and black strips, their gradients, glare, blur, noise), not the model's predicted patch colours. Also:
+can gloss, ridges and room light give black strips reading 2 to 26 % of white, as accepted photos do?
+
+## First crops (fit prints only, Dec 27)
+
+Card (0056) and top face (T1 0048, 0052) at roughness 0.1, 0.2, 0.4: outlines, layer lines, foot and top lines fall in
+place. Not yet right: rendered ridges and top lines are much more contrasted than the real ones; no blur, fringe or
+noise is added; the card's base has no ridges; paper beside the card renders 0.6 to 0.8 of the photo in green and blue;
+0052 renders 0.74 to 0.86 of the photo (median green). No roughness is chosen by eye.
 
 ## Her PC
 
