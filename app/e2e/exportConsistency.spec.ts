@@ -55,6 +55,29 @@ async function openCmyAndExport(page: Page, force: boolean) {
     timeout: 120_000,
   });
 }
+// each row's mix in words
+const mixes = (page: Page) =>
+  page
+    .locator('.palette .row')
+    .evaluateAll((els) =>
+      els.map(
+        (e) =>
+          e
+            .querySelector('[role="img"][aria-label*="percent"]')
+            ?.getAttribute('aria-label') ?? 'pure',
+      ),
+    );
+// estimates that start from now on wait for releaseEstimate
+const holdEstimate = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as {
+      __p3cHoldEstimate?: Promise<void>;
+      __p3cReleaseEstimate?: () => void;
+    };
+    w.__p3cHoldEstimate = new Promise<void>(
+      (r) => (w.__p3cReleaseEstimate = r),
+    );
+  });
 // a table change after the export: swap the yellow, its re-bake finishes later and re-solves the colours
 const swapYellow = async (page: Page) => {
   await openSetup(page);
@@ -109,12 +132,38 @@ test('a table change after the export is offered, Apply takes it and asks to exp
   await notice.getByRole('button', { name: 'Update and re-export' }).click();
   await expect(notice).toHaveCount(0);
   expect(await colours(page)).not.toEqual(before);
-  // the export has to be opened again; the notice comes with the quick preview, so this export is the one that
-  // waits for the new filament's estimate
+  // the export has to be opened again
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible({
-    timeout: 120_000,
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible();
+});
+
+test('the notice waits for the finished estimate, and accepting it gives the mixes that are exported', async ({ page }) => {
+  await openCmyAndExport(page, true);
+  const notice = page.getByTestId('late-estimate');
+  await closeExport(page);
+  await holdEstimate(page);
+  await swapYellow(page);
+  // the quick preview of the new filament is on screen and the estimate runs (held)
+  await expect(
+    page.getByRole('button', { name: /^Setup: .*Updating/ }),
+  ).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(notice).toHaveCount(0);
+  await releaseEstimate(page);
+  await expect(notice).toContainText(/\d+ colours? (has|have) a better mix/, {
+    timeout: 90_000,
   });
+  const offered = Number((await notice.textContent())!.match(/\d+/)![0]);
+  const before = await mixes(page);
+  await notice.getByRole('button', { name: 'Update and re-export' }).click();
+  await expect(notice).toHaveCount(0);
+  const accepted = await mixes(page);
+  expect(accepted.filter((m, i) => m !== before[i])).toHaveLength(offered);
+  // no estimate is left to wait for: one that started now would be held and the dialog would not open
+  await holdEstimate(page);
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Export 3MF' })).toBeVisible();
+  expect(await mixes(page)).toEqual(accepted);
 });
 
 test('a table change after the export: Keep what you exported leaves the colours alone', async ({ page }) => {

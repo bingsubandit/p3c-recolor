@@ -314,10 +314,24 @@ const listeners = new Set<() => void>();
 const set = (s: RefineProgress | null) => {
   state = s;
   listeners.forEach((l) => l());
+  notify();
 };
 export const subscribeRefine = (fn: () => void): (() => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
+};
+/** True from the request of a refinement until its passes are done: the table may still change by itself. */
+export const getRefineBusy = (): boolean =>
+  timer !== undefined || running !== undefined;
+const busyListeners = new Set<() => void>();
+const notify = () => busyListeners.forEach((l) => l());
+export const subscribeRefineBusy = (fn: () => void): (() => void) => {
+  busyListeners.add(fn);
+  return () => busyListeners.delete(fn);
+};
+const clearTimer = () => {
+  clearTimeout(timer);
+  timer = undefined;
 };
 /** Progress of the running refinement, or null when idle. */
 export const getRefine = (): RefineProgress | null => state;
@@ -349,9 +363,10 @@ let held = 0;
  */
 export function holdRefine(): () => void {
   held++;
-  clearTimeout(timer);
+  clearTimer();
   again = false;
   running?.ac.abort();
+  notify();
   return () => {
     if (!--held) requestRefine(wanted, wantedTargets);
   };
@@ -359,11 +374,12 @@ export function holdRefine(): () => void {
 
 /** Stop the running refinement and forget the request (a table that is not refined stays as it is). */
 export function cancelRefine(): void {
-  clearTimeout(timer);
+  clearTimer();
   wanted = [];
   wantedTargets = undefined;
   again = false;
   running?.ac.abort();
+  notify();
 }
 
 /**
@@ -376,13 +392,18 @@ export function requestRefine(
 ): void {
   wanted = used;
   wantedTargets = targets;
-  clearTimeout(timer);
+  clearTimer();
   const c = currentCalibration();
   // a running refinement of another calibration is of no use any more
   if (running && (!refinable(c) || calibrationKey(c) !== running.key))
     running.ac.abort();
-  if (held || !refinable(c) || !planRefine(c, wantedAll(c)).length) return;
-  timer = setTimeout(() => void tick(), debounce);
+  if (!held && refinable(c) && planRefine(c, wantedAll(c)).length)
+    timer = setTimeout(() => {
+      timer = undefined;
+      void tick();
+      notify();
+    }, debounce);
+  notify();
 }
 
 /** Run one pass now (the debounced step of requestRefine). Resolves when the pass and the passes it triggers are done. */
