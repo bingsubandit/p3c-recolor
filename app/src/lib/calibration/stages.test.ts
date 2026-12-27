@@ -15,6 +15,7 @@ import { planCoverage } from './cardCoverage';
 import { detectInPhoto, layoutOf } from './cardDetectJob';
 import { measureCard, type CardMeasurement, type Corners } from './cardMeasure';
 import { combineMeasurements } from './combine';
+import { liveSearch } from './fitSearch';
 import type { ImageLike, MeasuredNub } from './measure';
 import ledger from './stageLedger.json';
 import { STAGES, type Stage } from './stages';
@@ -107,6 +108,7 @@ const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
         rounds: 1,
         ...photons,
         finalPhotons: 200,
+        ...liveSearch(),
         ...(free ? { free } : {}),
       }).model.filaments.map((f) => [f.mut, f.alb]);
     return {

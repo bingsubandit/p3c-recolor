@@ -12,6 +12,7 @@ import type { CardCoverage } from './cardCoverage';
 import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
 import { fitAndBake, type FitSummary } from './fit';
+import { liveSearch } from './fitSearch';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
@@ -217,7 +218,10 @@ export async function fitCard({
     free,
     { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
   );
-  const fit = calibrationInputs(start, set).fitOptions(free, photons, pairs);
+  const fit = {
+    ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
+    ...liveSearch(),
+  };
   const readings = draftReadings({
     plan,
     measured: fitted,
