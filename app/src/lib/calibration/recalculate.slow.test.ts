@@ -27,6 +27,13 @@ import type { MeasuredNub } from './measure';
 import { pictureKey, withOwnBlackStrips, type ShotInput } from './photos';
 import { readingsOfText, readingsText } from './readings';
 import { calibrations, readStore } from './recordStore';
+import {
+  cancelRefine,
+  clearRefineCache,
+  getRefine,
+  requestRefine,
+  setRefineDeps,
+} from './refine';
 import { hiddenRecord } from './records';
 import {
   blockOf,
@@ -189,6 +196,16 @@ function error(): number {
   return des[des.length >> 1];
 }
 
+/** leave the first readings block with its first `n` readings */
+function shorten(n: number) {
+  const kv = stores.get('kv')!;
+  const stored = JSON.parse(kv.get(KEYS.readings) as string) as {
+    blocks: { readings: unknown[] }[];
+  };
+  stored.blocks[0].readings.length = n;
+  kv.set(KEYS.readings, JSON.stringify(stored));
+}
+
 describe('a newer reading method', () => {
   it('reads the pictures again: equal to a fresh calibration, better than the old, and undone by Undo', async () => {
     await calibrate();
@@ -332,12 +349,7 @@ describe('what is left alone', () => {
   it('a calibration whose readings no longer determine its filaments', async () => {
     await calibrate();
     const old = inUse()[0];
-    const kv = stores.get('kv')!;
-    const stored = JSON.parse(kv.get(KEYS.readings) as string) as {
-      blocks: { readings: unknown[] }[];
-    };
-    stored.blocks[0].readings.length = 2;
-    kv.set(KEYS.readings, JSON.stringify(stored));
+    shorten(2);
     const before = [optics(), table()];
     raise('fit');
     expect((await recalculate())!.cards).toHaveLength(0);
@@ -387,6 +399,47 @@ describe('what is left alone', () => {
     expect([a, b].filter((x) => x === null)).toHaveLength(1);
     expect((a ?? b)!.cards).toHaveLength(1);
   });
+});
+
+describe('what is left alone, and the refinement of its table', () => {
+  it.each(['replaced', 'kept'] as const)(
+    'waits while the calibration is recalculated, and goes on with the %s one',
+    async (what) => {
+      await calibrate();
+      const bake = vi.fn(async (_m: unknown, specs: unknown[]) =>
+        specs.map(() => [0.5, 0.5, 0.5] as RGB),
+      );
+      clearRefineCache();
+      const restoreDeps = setRefineDeps({ bake, debounceMs: 0 });
+      // a calibration with fewer than its filaments determined is kept as it is
+      if (what === 'kept') shorten(2);
+      raise('fit');
+      const id = inUse()[0].id;
+      let asked = false;
+      const done = (await recalculateDue({
+        signal: new AbortController().signal,
+        photons: PHOTONS,
+        workers: 1,
+        // the palette asks while the calibration is at work
+        onProgress: () => {
+          if (asked) return;
+          asked = true;
+          requestRefine([{ slots: [1, 2], ratios: [0.5, 0.5] }]);
+        },
+        ready: async () => {
+          await new Promise((r) => setTimeout(r, 20));
+          expect(bake).not.toHaveBeenCalled();
+        },
+      }))!;
+      expect(asked).toBe(true);
+      expect(done.cards).toHaveLength(what === 'kept' ? 0 : 1);
+      expect(inUse()[0].id === id).toBe(what === 'kept');
+      await vi.waitFor(() => expect(bake).toHaveBeenCalled());
+      await vi.waitFor(() => expect(getRefine()).toBeNull());
+      cancelRefine();
+      restoreDeps();
+    },
+  );
 });
 
 describe('partial calibrations and shared filaments', () => {

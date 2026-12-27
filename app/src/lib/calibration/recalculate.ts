@@ -22,6 +22,7 @@ import { combineMeasurements } from './combine';
 import { fitAndBake, runFit } from './fit';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import { holdRefine } from './refine';
 import { pictureKey, type ShotFacts, type StoredPicture } from './photos';
 import {
   addReadings,
@@ -506,45 +507,52 @@ async function nextDue(seen: ReadonlySet<string>) {
 async function run(opts: RecalculateOptions, done: Done): Promise<void> {
   const ready = opts.ready ?? (() => Promise.resolve());
   const seen = new Set<string>();
-  for (;;) {
-    await ready();
-    opts.signal.throwIfAborted();
-    // a session that cannot save would recalculate the same at every start
-    if (storeUnsaved()) return;
-    const due = await nextDue(seen);
-    if (!due) break;
-    const { record, block } = due;
-    seen.add(record.id);
-    const result = await recalculateRecord(record, block, opts);
-    opts.signal.throwIfAborted();
-    if (!result) {
-      mark(record.id);
-      continue;
-    }
-    const tables = await Sets.planReplacement(
-      record.id,
-      result.meta,
-      result.filaments,
-      result.fitted,
-      { signal: opts.signal, workers: opts.workers },
-    );
-    await ready();
-    opts.signal.throwIfAborted();
-    const applied = await withDataLock(() =>
-      Sets.applyReplacement(
+  // no finer bake of a table that is about to be replaced; a calibration that is kept is refined afterwards
+  let release: (() => void) | undefined;
+  try {
+    for (;;) {
+      await ready();
+      opts.signal.throwIfAborted();
+      // a session that cannot save would recalculate the same at every start
+      if (storeUnsaved()) return;
+      const due = await nextDue(seen);
+      if (!due) break;
+      release ??= holdRefine();
+      const { record, block } = due;
+      seen.add(record.id);
+      const result = await recalculateRecord(record, block, opts);
+      opts.signal.throwIfAborted();
+      if (!result) {
+        mark(record.id);
+        continue;
+      }
+      const tables = await Sets.planReplacement(
         record.id,
         result.meta,
         result.filaments,
-        tables,
-        async () => {
-          await addReadings([result.block]);
-          return readingsOfText((await readingsText()) ?? undefined).some(
-            (b) => b.id === result.block.id,
-          );
-        },
-      ),
-    );
-    if (applied) done.cards.push(applied);
+        result.fitted,
+        { signal: opts.signal, workers: opts.workers },
+      );
+      await ready();
+      opts.signal.throwIfAborted();
+      const applied = await withDataLock(() =>
+        Sets.applyReplacement(
+          record.id,
+          result.meta,
+          result.filaments,
+          tables,
+          async () => {
+            await addReadings([result.block]);
+            return readingsOfText((await readingsText()) ?? undefined).some(
+              (b) => b.id === result.block.id,
+            );
+          },
+        ),
+      );
+      if (applied) done.cards.push(applied);
+    }
+  } finally {
+    release?.();
   }
   for (const r of await swatchReadings()) {
     if (!swatchStale(r) || tried()[r.id] === stageSignature()) continue;

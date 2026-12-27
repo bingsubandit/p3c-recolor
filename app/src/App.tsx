@@ -334,6 +334,9 @@ interface Problem {
   openAnother: boolean;
 }
 
+/** announces a recalculated calibration */
+const UPDATED = 'Colours updated';
+
 export default function App({
   repaired = 'none',
 }: {
@@ -508,7 +511,7 @@ export default function App({
   useRecalculation(
     hydrated ? setupVersion : undefined,
     showCal || showSwatchCal || showChecklist,
-    (undo) => setInfo('Colours updated', { sticky: true, undo }),
+    (undo) => setInfo(UPDATED, { sticky: true, undo }),
   );
   const lost = useSyncExternalStore(
     Sets.subscribeSetup,
@@ -3558,7 +3561,8 @@ export default function App({
           </Message>
         )}
         <RebakeBanner />
-        <RefineStatus />
+        {/* one message at a time: the refinement of the new table stays quiet under its announcement */}
+        {info?.text !== UPDATED && <RefineStatus />}
         {lateEstimate !== null && (
           <Message
             kind="warn"
