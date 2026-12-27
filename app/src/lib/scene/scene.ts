@@ -72,6 +72,32 @@ export const sameObjects = (
       return s === t && deepEqual(rx, ry);
     }));
 
+/** The connected colour ids of every link, each set once. */
+export function linked(pal: PaletteState): number[][] {
+  const parent = new Map<number, number>();
+  const find = (x: number): number => {
+    const p = parent.get(x) ?? x;
+    if (p === x) return x;
+    const r = find(p);
+    parent.set(x, r);
+    return r;
+  };
+  for (const [a, b] of pal.links) {
+    const ra = find(a),
+      rb = find(b);
+    if (ra !== rb) parent.set(Math.max(ra, rb), Math.min(ra, rb));
+  }
+  const by = new Map<number, number[]>();
+  for (const id of new Set(pal.links.flat())) {
+    const r = find(id);
+    by.set(r, [...(by.get(r) ?? []), id]);
+  }
+  return [...by.values()].map((g) => g.sort((a, b) => a - b));
+}
+
+export const chain = (ids: readonly number[]): [number, number][] =>
+  ids.slice(1).map((id, i) => [ids[i], id]);
+
 type Shape = Pick<PlacedObject, 'source' | 'colours'>;
 
 /**
@@ -91,6 +117,8 @@ export function ownSeeThrough(
   const taken = new Set<number>();
   const copies: [number, number][] = [];
   const links = [...pal.links];
+  const groups = linked(pal);
+  const rows: { from: number[]; own: number[] }[] = [];
   const out = objects.map((o) => {
     const renamed = new Map<number, number>();
     const colours: ColourMap = {};
@@ -104,9 +132,18 @@ export function ownSeeThrough(
       } else colours[+e] = id;
     }
     for (const id of Object.values(o.colours)) taken.add(id);
-    for (const [a, b] of pal.links)
-      if (renamed.has(a) && renamed.has(b))
-        links.push([renamed.get(a)!, renamed.get(b)!]);
+    // the rows merged within this object stay merged under their new ids
+    if (renamed.size) {
+      const used = new Set(Object.values(o.colours));
+      for (const group of groups) {
+        const own = group
+          .filter((id) => used.has(id))
+          .map((id) => renamed.get(id) ?? id);
+        if (!own.length) continue;
+        rows.push({ from: group, own });
+        links.push(...chain(own));
+      }
+    }
     return renamed.size ? { ...o, colours } : o;
   });
   if (!copies.length) return { objects, pal, copies };
@@ -122,6 +159,17 @@ export function ownSeeThrough(
     ...ids,
     ...copies.flatMap(([from, to]) => (ids.includes(from) ? [to] : [])),
   ];
+  // a lock or a hand-set mix is a row's, whichever of its colours carries it: each row an object is left with keeps it
+  const ofRow = (ids: number[]) => {
+    const all = also(ids);
+    for (const { from, own } of rows)
+      if (
+        from.some((id) => ids.includes(id)) &&
+        !own.some((id) => all.includes(id))
+      )
+        all.push(own[0]);
+    return all;
+  };
   return {
     objects: out,
     copies,
@@ -130,9 +178,9 @@ export function ownSeeThrough(
       targets: copied(pal.targets),
       recipes: copied(pal.recipes),
       transparency: copied(pal.transparency!),
-      locked: also(pal.locked),
+      locked: ofRow(pal.locked),
       separated: also(pal.separated),
-      ...(pal.custom ? { custom: also(pal.custom) } : {}),
+      ...(pal.custom ? { custom: ofRow(pal.custom) } : {}),
       links,
     },
   };
