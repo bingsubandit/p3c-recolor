@@ -3,6 +3,7 @@
 One row per data set and question. Details: `data/measurements/README.md`. State of Dec 24 2026.
 
 Dec 27: the Dec 13 card was read again by card-rel-v2 (ledger 3e, targets-v3) as job 1's calibration input (preregistration Amendment 5). Same photos, not a new data set.
+Dec 27: 25 RAW photos of the job 1 cards are set aside, not scored, and stay closed until job 1 is scored ([note](calibration/photo-session-2026-12/preregistration.md)).
 
 **Quality.** A: RAW, own black and white references, accepted. B: RAW with a known fault. C: phone-processed photo or other references; never base a decision on it (standing rule). X: unusable.
 **Test?** "Yes" means it can still score a frozen prediction once. "No" means it was fitted, scored or used for a choice; it can still be calibration input, size a test, or show that a question is already answered.
