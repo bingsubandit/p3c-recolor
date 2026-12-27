@@ -205,3 +205,14 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 **Expected effect, stated in advance** (development data and simulation, not verified on job 1): the benefit bar R = S_coord probably falls, so the calibration-benefit claim becomes easier to meet; the chosen arm differs from the one the old inputs would give in about 7 % of simulated draws.
 
 **Control.** Before the new runs, one (arm, set) is refitted from the old inputs on the new code and must reproduce the first freeze's calibrations exactly.
+
+## Amendment 6, Dec 27 2026: bookkeeping of the one scoring (before any job 1 photo exists)
+
+**Known when this was written.** No job 1 photo exists (none taken, none read), and no job 1 score. An independent review of the scorer, on synthetic photos, found: with one photo refused it scored the other two, for good, although Amendment 4 says that photo is taken again; a grey-card photo named `A_grey.dng` was pooled as a fourth photo of card A, and the same photo sent twice counted twice; `targetsV2.ts` could be changed and it still scored.
+
+1. **Status check first** (`app/sims/job1_check.sim.ts`, any number of times). Per photo: accepted, or refused with the reason. Per card: the cells no accepted photo reads. Then "ready" or "take again". It prints no colour, error or method result and writes nothing, so **ready or take again is decided without seeing any score**. The scorer runs the same code and refuses unless it says ready: exactly 3 accepted photos per card (Amendment 4) and every cell read by at least one. A refused photo may stay in the folder; its retake gets the next number. A card with a cell that no photo reads gets 3 new photos and its old ones leave the folder. With more than 3 accepted photos of a card, those with the lowest numbers (file names, under a sheet) leave the folder until 3 are left.
+2. **Names.** Only `A_<n>.dng`, `B_<n>.dng` (or the phone's names listed in `sheet.csv`). Grey-card photos are `grey_A.dng` and `grey_B.dng` and never enter the pool. Any other file, two files with the same content, or a sheet that contradicts a name stops the run.
+3. **Pins.** Every file the score depends on is pinned by hash (`job1ScorePins.json`): the import graph of the scorer and of the analysis script, the dependency lock, the plate record and plans, and both freeze manifests. A test derives the graph and fails when a file is missing. The reader pins of Amendment 5 stay. A later change on main makes the scorer refuse there: score from a checkout of the commit named below (`npm ci` in `app/`), with that commit's `node_modules`.
+
+**What does not change.** The reader, targets, side check, models, freeze-2, metrics, choice rule and sensitivity. A set of 3 accepted photos per card is scored byte for byte as before this amendment (checked on synthetic photos).
+
