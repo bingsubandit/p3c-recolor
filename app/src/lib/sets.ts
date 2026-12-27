@@ -912,13 +912,18 @@ function storeHas(c: Cal.Calibration): boolean {
   );
 }
 
-/** Whether a partial table's held filaments are the estimates the set composes now (of its calibrated ones: `holds`). */
+/**
+ * Whether a partial table's estimated filaments are the estimates the set composes now. The calibrated ones are for
+ * `holds`: a filament in two slots was fitted in each and the store keeps one of the two.
+ */
 function sameEstimates(c: Cal.Calibration, set: FilamentSet): boolean {
   const now = composeModel(set).filaments;
+  const fitted = composeInputs(set)[2];
   return now.every(
     (f, i) =>
+      fitted[i] ||
       JSON.stringify([f.mut, f.alb]) ===
-      JSON.stringify([c.model.filaments[i]?.mut, c.model.filaments[i]?.alb]),
+        JSON.stringify([c.model.filaments[i]?.mut, c.model.filaments[i]?.alb]),
   );
 }
 
