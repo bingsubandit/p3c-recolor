@@ -272,3 +272,23 @@ test('phone: the print summary never runs under the tool rail', async ({ page })
   await tab.click();
   await apart();
 });
+
+test('pauses and brim ears a joined file does without are named too', async ({ page }) => {
+  await loadCube(page);
+  const zip = await JSZip.loadAsync(readFileSync(CUBE));
+  zip.file(
+    'Metadata/custom_gcode_per_layer.xml',
+    '<custom_gcodes_per_layer><plate><plate_info id="1"/><layer top_z="4" type="1" extruder="1" color="" extra="" gcode=""/></plate></custom_gcodes_per_layer>',
+  );
+  zip.file('Metadata/brim_ear_points.txt', 'object_id=1|0 0 0 8\n');
+  await add(page, {
+    name: 'ears.3mf',
+    mimeType: 'model/3mf',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  });
+  await expect(objects(page)).toHaveCount(2);
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  await expect(
+    page.getByRole('list', { name: 'Left out' }).getByRole('listitem'),
+  ).toHaveText(['No pauses', 'No brim ears']);
+});

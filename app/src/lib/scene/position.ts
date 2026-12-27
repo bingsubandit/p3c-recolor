@@ -154,35 +154,66 @@ function freePlace(
   return undefined;
 }
 
+/** The plates after an object was placed; kept to continue from it. */
+export interface Step {
+  box: ObjectBox;
+  place: Place;
+  plates: readonly Plate[];
+}
+
+function placeNext(
+  box: ObjectBox,
+  before: readonly Plate[],
+  s: PlateSettings,
+): Step {
+  let at = -1,
+    r: Rect | undefined;
+  for (let p = 0; p < before.length && !r; p++)
+    if ((r = freePlace(box, before[p], s))) at = p;
+  let plate = before[at];
+  if (!r) {
+    at = before.length;
+    plate = { height: 0, objects: [], closed: false };
+    r = freePlace(box, plate, s);
+    if (!r) {
+      const x = (s.bed[0] + s.bed[2] - box.w) / 2,
+        y = (s.bed[1] + s.bed[3] - box.d) / 2;
+      r = [x, y, x + box.w, y + box.d];
+      plate.closed = true;
+    }
+  }
+  const plates = [...before];
+  plates[at] = {
+    height: Math.max(plate.height, box.h),
+    objects: [...plate.objects, r],
+    closed: plate.closed,
+  };
+  return { box, place: { plate: at, x: r[0], y: r[1] }, plates };
+}
+
 /**
  * A place for every object, in list order: the first plate with room, else a new one. An object depends only on those
- * before it. One too big for an empty plate with its tower gets a plate of its own, in the middle.
+ * before it. One too big for an empty plate with its tower gets a plate of its own, in the middle. `steps`: of an
+ * earlier call with the same settings; the unchanged first part of the list is not placed again.
  */
 export function placeObjects(
   boxes: readonly ObjectBox[],
   s: PlateSettings,
+  steps: Step[] = [],
 ): Place[] {
-  const plates: Plate[] = [];
-  return boxes.map((box) => {
-    let at = -1,
-      r: Rect | undefined;
-    for (let p = 0; p < plates.length && !r; p++)
-      if ((r = freePlace(box, plates[p], s))) at = p;
-    if (!r) {
-      const fresh: Plate = { height: 0, objects: [], closed: false };
-      at = plates.push(fresh) - 1;
-      r = freePlace(box, fresh, s);
-      if (!r) {
-        const x = (s.bed[0] + s.bed[2] - box.w) / 2,
-          y = (s.bed[1] + s.bed[3] - box.d) / 2;
-        r = [x, y, x + box.w, y + box.d];
-        fresh.closed = true;
-      }
-    }
-    plates[at].objects.push(r);
-    plates[at].height = Math.max(plates[at].height, box.h);
-    return { plate: at, x: r[0], y: r[1] };
-  });
+  let same = 0;
+  while (
+    same < boxes.length &&
+    same < steps.length &&
+    steps[same].box.w === boxes[same].w &&
+    steps[same].box.d === boxes[same].d &&
+    steps[same].box.h === boxes[same].h
+  )
+    same++;
+  steps.length = same;
+  for (let i = same; i < boxes.length; i++)
+    steps.push(placeNext(boxes[i], steps[i - 1]?.plates ?? [], s));
+  return steps.map((step) => step.place);
 }
 
 export const plateCount = (places: readonly Place[]): number =>

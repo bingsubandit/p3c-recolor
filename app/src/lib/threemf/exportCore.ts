@@ -18,6 +18,7 @@ import {
   type TopFaceReport,
 } from './topFaces';
 import { assembleProject } from './assemble';
+import { carve, type Share } from './carve';
 import {
   placeObjects,
   plateCount,
@@ -379,7 +380,11 @@ export interface ZipEntry {
 
 export interface ExportSource {
   content:
-    | { kind: 'painted'; files: ZipEntry[] }
+    | {
+        kind: 'painted';
+        files: ZipEntry[] /** only these items of the file, whose `files` other sources have too */;
+        share?: Share;
+      }
     | { kind: 'textured'; raw: TexturedRaw };
   /** of a project of several: the object's name, its box as oriented, and its extruder -> colour id */
   name?: string;
@@ -829,13 +834,41 @@ async function writeSource(
   return zip;
 }
 
-/** The files of one plan: the one source's own package, or all sources assembled over their plates. */
+/** The sources with each share's own package instead of the files of the whole source. */
+async function carved(
+  sources: readonly ExportSource[],
+): Promise<ExportSource[]> {
+  const byFile = new Map<ZipEntry[], number[]>();
+  sources.forEach(({ content }, i) => {
+    if (content.kind !== 'painted' || !content.share) return;
+    const of = byFile.get(content.files);
+    if (of) of.push(i);
+    else byFile.set(content.files, [i]);
+  });
+  const out = [...sources];
+  for (const [files, at] of byFile) {
+    const packages = await carve(
+      files,
+      at.map((i) => (sources[i].content as { share: Share }).share),
+    );
+    at.forEach((i, k) => {
+      out[i] = {
+        ...sources[i],
+        content: { kind: 'painted', files: packages[k] },
+      };
+    });
+  }
+  return out;
+}
+
+/** The files of one plan: the one source's own package, or the sources assembled over their plates. */
 async function packageOf(
   job: ExportJob,
   zips: JSZip[],
   plan: SlotPlan,
 ): Promise<{ zip: JSZip; plates: number }> {
-  if (job.sources.length === 1) return { zip: zips[0], plates: 1 };
+  // only a source with a box is placed; the other keeps its place in its file
+  if (!job.sources[0].box) return { zip: zips[0], plates: 1 };
   const settings = projectSettingsOf(plan, job);
   const bed = plateSettings(settings);
   const boxes = job.sources.map((s) => s.box!);
@@ -880,7 +913,7 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
       `Bambu Studio takes at most ${MAX_STUDIO_TOTAL} filaments in total (physical plus mixed), this export needs ${plan.total}.`,
     );
   const zips: JSZip[] = [];
-  for (const source of sources)
+  for (const source of await carved(sources))
     zips.push(
       await writeSource(
         source,

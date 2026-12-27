@@ -6,7 +6,9 @@ import {
   plateCount,
   plateOrigin,
   plateSettings,
+  type Step,
 } from './position';
+import { isShare } from './share';
 
 export interface PlacedBox {
   plate: number;
@@ -40,17 +42,20 @@ function boxAt(positions: Float32Array) {
   return { ...b, z: zMins.get(positions)! };
 }
 
+// the last layout's steps: models become known one by one, and each time the same list is placed again
+let last: { bed: string; steps: Step[] } = { bed: '', steps: [] };
+
 const NONE: Layout = { objects: [], plates: [[0, 0]] };
 
 /**
  * The layout of a project of several objects: `models` as they lie (turned), undefined while one is not known yet;
- * `settings` the printer template's project settings. One object keeps its place in its file: no layout.
+ * `settings` the printer template's project settings. One whole model keeps its place in its file: no layout.
  */
 export function layoutOf(
   models: readonly (LoadedModel | undefined | null)[],
   settings: Record<string, unknown>,
 ): Layout {
-  if (models.length < 2) return NONE;
+  if (models.length < 2 && !(models[0] && isShare(models[0]))) return NONE;
   const known: ReturnType<typeof boxAt>[] = [];
   for (const m of models) {
     if (!m) break;
@@ -58,7 +63,9 @@ export function layoutOf(
   }
   if (!known.length) return NONE;
   const bed = plateSettings(settings);
-  const places = placeObjects(known, bed);
+  const key = JSON.stringify(bed);
+  if (last.bed !== key) last = { bed: key, steps: [] };
+  const places = placeObjects(known, bed, last.steps);
   const n = plateCount(places);
   const plates = Array.from({ length: n }, (_, i) => plateOrigin(i, n, bed));
   return {

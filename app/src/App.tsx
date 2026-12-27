@@ -109,7 +109,7 @@ import {
 } from './lib/scene/join';
 import { layoutOf } from './lib/scene/layout';
 import { modelsIn, platesIn, readModel } from './lib/scene/read';
-import { ownHeights } from './lib/threemf/assemble';
+import { droppedByJoin, type Dropped } from './lib/threemf/assemble';
 import type { RawModel } from './lib/threemf/load';
 import { ObjectPicture, ObjectsList } from './components/ObjectsList';
 import { useThumbnails } from './hooks/useThumbnails';
@@ -2130,7 +2130,7 @@ export default function App({
     addAbort.current = new AbortController();
     setPick(null);
     setSheetTab('palette');
-    setDroppedHeight(null);
+    setDropped(null);
     texSeq.current++;
     loadSeq.current++;
     setBusy(false);
@@ -2367,21 +2367,18 @@ export default function App({
   >(null);
   const exportAbort = useRef<AbortController | null>(null);
   const cancelExportWait = () => exportAbort.current?.abort();
-  // a file's own layer heights that a project of several drops
-  const [droppedHeight, setDroppedHeight] = useState<string | null>(null);
-  const droppedNote = async (): Promise<string | null> => {
+  // what of the files' own settings a project of several drops
+  const [dropped, setDropped] = useState<Dropped | null>(null);
+  const droppedNote = async (): Promise<Dropped | null> => {
     const all = history.state.objects;
     if (all.length < 2) return null;
-    const height = String(printProcess.layerHeight);
-    for (const o of all) {
-      const zip = (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip;
-      if (zip && (await ownHeights(zip, height)))
-        return `Layer height ${height} mm`;
-    }
-    return null;
+    const zips = all.flatMap(
+      (o) => (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip ?? [],
+    );
+    return droppedByJoin(zips, String(printProcess.layerHeight));
   };
   const requestExport = async () => {
-    setDroppedHeight(await droppedNote());
+    setDropped(await droppedNote());
     let assigned: Record<number, Recipe> | undefined;
     // the export is made of the orientation on screen: its job may still be running
     await settled();
@@ -3604,7 +3601,12 @@ export default function App({
           name={title}
           fileName={`${exportBase}${exportSuffix}.3mf`}
           build={buildExport}
-          note={droppedHeight}
+          note={
+            dropped?.layerHeight
+              ? `Layer height ${printProcess.layerHeight} mm`
+              : null
+          }
+          left={dropped?.left}
           save={saveExport}
           onClose={() => setShowChecklist(false)}
         />

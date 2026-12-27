@@ -235,6 +235,7 @@ export function ExportDialog({
   save,
   onClose,
   note,
+  left,
 }: {
   list: Checklist;
   estimate: PrintEstimate | null;
@@ -254,6 +255,8 @@ export function ExportDialog({
   onClose: () => void;
   /** said on the layers tile: a file's own layer heights are dropped */
   note?: string | null;
+  /** what of the models' own settings the file does without, in a few words each */
+  left?: string[];
 }) {
   const [built, setBuilt] = useState<Built>({ status: 'building' });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -503,6 +506,16 @@ export function ExportDialog({
               />
             )}
           </ul>
+          {!!left?.length && (
+            <ul className="xp-notes" aria-label="Left out">
+              {left.map((t) => (
+                <li key={t} className="xp-left">
+                  <StatusSymbol kind="warn" tone="warn" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
           <Notes
             list={notes.filter((w) => w.about === 'print')}
             label="About this print"
