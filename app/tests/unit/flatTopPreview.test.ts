@@ -237,7 +237,8 @@ describe('between a flat face and a wall', () => {
       for (const r of recipes)
         for (const at of [predictedLin, predictedLinUnder])
           for (const [lo, hi] of [
-            [0, 30],
+            [0, 15],
+            [15, 30],
             [30, 60],
             [60, 90],
           ]) {
