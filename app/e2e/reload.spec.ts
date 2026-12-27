@@ -151,19 +151,24 @@ for (const [what, change, message] of [
     expect((await seen(page)).editor).toBe(false);
   });
 
-test('a file that is no model leaves a read that is under way alone', async ({ page }) => {
-  await page.goto('/?calphotons=100');
-  await input(page).setInputFiles({
-    name: 'sphere.obj',
-    mimeType: 'text/plain',
-    buffer: sphereObj(),
+// the message is raised while the first file is read: the read is not to take it away again
+for (const [kind, model] of [
+  [
+    'textured',
+    { name: 'sphere.obj', mimeType: 'text/plain', buffer: sphereObj() },
+  ],
+  ['3MF', CUBE],
+] as const)
+  test(`a file that is no model leaves a ${kind} read that is under way alone`, async ({ page }) => {
+    await page.goto('/?calphotons=100');
+    await input(page).setInputFiles(model);
+    await input(page).setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('x'),
+    });
+    await expect(page.getByText('notes.txt is not a model')).toBeVisible();
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByText('Processing…')).toHaveCount(0);
+    await expect(page.getByText('notes.txt is not a model')).toBeVisible();
   });
-  await input(page).setInputFiles({
-    name: 'notes.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('x'),
-  });
-  await expect(page.getByText('notes.txt is not a model')).toBeVisible();
-  await expect(rows(page).first()).toBeVisible();
-  await expect(page.getByText('Processing…')).toHaveCount(0);
-});
