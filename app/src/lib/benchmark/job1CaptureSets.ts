@@ -31,11 +31,15 @@ export interface Job1CaptureSet {
 /** data/benchmark/production/targets/dec13/targets-v2.json, as pinned in targets/HASHES.md */
 export const TARGETS_V2_SHA256 =
   'c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272';
+/** targets-v3 (Amendment 5: the same four photos read by card-rel-v2), as pinned in targets/HASHES.md */
+export const TARGETS_V3_SHA256 =
+  'd4bd7303fe5924c0feed454b77b3606c72842cd03135e82bb425e51ed1cc3c99';
 export const EXISTING_SET_IDS = ['pairA', 'pairB'] as const;
 
 function existingSets(targetsText: string): Job1CaptureSet[] {
-  if (sha256Hex(targetsText) !== TARGETS_V2_SHA256)
-    throw new Error('not the frozen targets-v2 of the Dec 13 card');
+  // v2 stays accepted: the old freeze's inputs, for its control refit
+  if (![TARGETS_V2_SHA256, TARGETS_V3_SHA256].includes(sha256Hex(targetsText)))
+    throw new Error('not the frozen targets-v2 or -v3 of the Dec 13 card');
   const targets = JSON.parse(targetsText) as TargetTable;
   return EXISTING_SET_IDS.map((id) => {
     const { photos } = CAPTURE_SETS.find((s) => s.id === id)!;
@@ -54,7 +58,7 @@ function existingSets(targetsText: string): Job1CaptureSet[] {
   });
 }
 
-/** pairA, pairB and, when it counts, cloth1: from `cloth1.json` and the frozen targets-v2 text. */
+/** pairA, pairB and, when it counts, cloth1: from `cloth1.json` and a frozen targets text (v2 or v3). */
 export function job1CaptureSets(
   cloth1Text: string,
   targetsText: string,

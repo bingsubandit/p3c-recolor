@@ -262,7 +262,7 @@ export function buildTargetTable(
       detectorVersion: [
         ...new Set(readings.map((r) => r.detectorVersion)),
       ].join('+'),
-      measureVersion: MEASURE_VERSION,
+      measureVersion: readings[0]?.measureVersion ?? MEASURE_VERSION,
       combineRuleId: COMBINE_RULE_ID,
       relDefinition: REL_DEFINITION,
     },

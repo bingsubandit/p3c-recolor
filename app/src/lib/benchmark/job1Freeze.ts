@@ -73,8 +73,13 @@ export interface FreezeOptions {
   calDir: string;
   /** cloth1.json (benchmark/cloth1.ts): the capture set of the five photos, with their hashes */
   cloth1Text: string;
-  /** data/benchmark/production/targets/dec13/targets-v2.json: the two existing photo pairs (job1CaptureSets) */
+  /** data/benchmark/production/targets/dec13/targets-v3.json: the two existing photo pairs (job1CaptureSets) */
   targetsText: string;
+  /**
+   * Amendment 5: the recipes-v2.json of the first freeze, whose slot recipes are on the printed plate. It is copied
+   * byte for byte and no slot is filled again; the calibrations' picks are only reported.
+   */
+  printedRecipesText?: string;
   /** where everything is written; every file name is checked absent before anything is written */
   outDir: string;
   /** data/benchmark/production/eval-2b/recipes-v1.json, and data/benchmark/production/calibrated/recipes-v1.json */
@@ -131,6 +136,11 @@ export function referenceArmDefs(
   ];
 }
 
+interface PrintedRecipes {
+  schema: string;
+  recipesV1Sha256: string;
+  slots: { c: number[] | null; r: number[] | null }[];
+}
 interface EvalList {
   unseen: ListedRecipe[];
   repeats: ListedRecipe[];
@@ -143,6 +153,7 @@ interface RunRecord {
   seed: number;
   smoke: number | null;
   captureSetsSha256: string;
+  targetsSha256?: string;
   recipeListSha256: string;
   configV1: { sha256: string };
   commit: string | null;
@@ -294,11 +305,14 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
         ? 'a smoke run'
         : rec.captureSetsSha256 !== cloth1Sha
           ? 'made from another cloth1.json'
-          : rec.recipeListSha256 !== recipesSha
-            ? 'made with another recipe list'
-            : rec.configV1.sha256 !== config.sha256
-              ? 'made under another prediction configuration'
-              : null;
+          : (o.printedRecipesText || rec.targetsSha256) &&
+              rec.targetsSha256 !== sha256Hex(o.targetsText)
+            ? 'made from another targets file'
+            : rec.recipeListSha256 !== recipesSha
+              ? 'made with another recipe list'
+              : rec.configV1.sha256 !== config.sha256
+                ? 'made under another prediction configuration'
+                : null;
     if (why) throw new Error(`calibration ${k}: ${why}; nothing is frozen`);
   }
   const failed: Record<string, number> = {};
@@ -371,7 +385,7 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
       return recipeFeasible({ slots: x.c, ratios: x.r });
     },
   });
-  const slots = slotFill.map((s) => ({
+  const filled = slotFill.map((s) => ({
     target: list.reservedTargets[s.target],
     ...(s.key
       ? { ...byKey.get(s.key)!, key: s.key }
@@ -379,29 +393,42 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     score: s.score,
     skipped: s.skipped,
   }));
-  const slotRecipes = slotFill
-    .filter((s) => s.key)
-    .map((s) => byKey.get(s.key!)!);
+  const printed = o.printedRecipesText
+    ? (JSON.parse(o.printedRecipesText) as PrintedRecipes)
+    : null;
+  if (
+    printed &&
+    (printed.recipesV1Sha256 !== recipesSha ||
+      printed.schema !== RECIPES_V2_SCHEMA)
+  )
+    throw new Error('the printed recipes-v2.json is from another recipe list');
+  const slots = printed ? printed.slots : filled;
+  const slotRecipes = slots.flatMap((s) =>
+    s.c && s.r ? [{ c: s.c, r: s.r }] : [],
+  );
+  const modalPickPerArm = Object.fromEntries(
+    armPicks.map((a) => [
+      a.arm,
+      list.reservedTargets.map((_, t) => modalPick(a, t)),
+    ]),
+  );
   const all = [...fixed, ...slotRecipes];
   const keys = all.map((x) => recipeKey(x.c, x.r));
-  const recipesV2 = canonicalJson({
-    schema: RECIPES_V2_SCHEMA,
-    recipesV1Sha256: recipesSha,
-    calibratedListSha256: sha256Hex(o.calibratedListText),
-    unseen: list.unseen,
-    repeats: list.repeats,
-    reservedTargets: list.reservedTargets,
-    slots,
-    slotRule:
-      's9-amend-lmmap-arm-2026-12-17.md section 5.2: arm-weighted pooled mode of the optimizer picks, fixed from picks alone',
-    modalPickPerArm: Object.fromEntries(
-      armPicks.map((a) => [
-        a.arm,
-        list.reservedTargets.map((_, t) => modalPick(a, t)),
-      ]),
-    ),
-    order: 'unseen (24), repeats (4), then the filled slots in target order',
-  });
+  const recipesV2 =
+    o.printedRecipesText ??
+    canonicalJson({
+      schema: RECIPES_V2_SCHEMA,
+      recipesV1Sha256: recipesSha,
+      calibratedListSha256: sha256Hex(o.calibratedListText),
+      unseen: list.unseen,
+      repeats: list.repeats,
+      reservedTargets: list.reservedTargets,
+      slots,
+      slotRule:
+        's9-amend-lmmap-arm-2026-12-17.md section 5.2: arm-weighted pooled mode of the optimizer picks, fixed from picks alone',
+      modalPickPerArm,
+      order: 'unseen (24), repeats (4), then the filled slots in target order',
+    });
   const recipesV2Sha = sha256Hex(recipesV2);
 
   // 3. predictions: every calibration (from its saved table), then the estimate, P4 and scorecard comparators
@@ -587,7 +614,14 @@ export async function runFreeze(o: FreezeOptions): Promise<FreezeResult> {
     node: process.version,
     config: { sha256: config.sha256, file: config.file, open: config.open },
     cloth1Sha256: cloth1Sha,
-    targetsV2Sha256: sha256Hex(o.targetsText),
+    targetsSha256: sha256Hex(o.targetsText),
+    ...(printed
+      ? {
+          printedRecipes: true,
+          // descriptive: these calibrations' own picks; the printed slots stay
+          modalPickPerArmOfTheseCalibrations: modalPickPerArm,
+        }
+      : {}),
     captureSets: sets.map((s) => ({ id: s.id, photos: s.photos })),
     recipesV1Sha256: recipesSha,
     recipesV2: { file: recipesFile, sha256: recipesV2Sha },

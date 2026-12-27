@@ -29,7 +29,10 @@ import {
   verifyFreeze,
   type PlateRecord,
 } from './job1Score';
+import { READER_PINS, verifyReaderPins } from './job1ReaderPins';
 import { sha256Hex } from './registrationCache';
+import { measureCard as measureCardV1 } from './cardMeasureV1';
+import { TARGETS_V3_SHA256 } from './job1CaptureSets';
 
 const ROOT = resolve(__dirname, '../../../..');
 const K: [number, number, number] = [0.03, 0.03, 0.03];
@@ -273,13 +276,33 @@ describe('runJob1Score: once, committed, verified', () => {
       /outside the repository|REHEARSAL|not committed/,
     );
     // the synthetic freeze is not a rehearsal manifest here: the scoring runs and writes into <freeze>/../score
-    const r = runJob1Score({ ...base, repoRoot: null, allowRehearsal: true });
+    const r = runJob1Score({
+      ...base,
+      repoRoot: null,
+      allowRehearsal: true,
+      sensitivityFreezeDir: freezeDir,
+    });
     const res = JSON.parse(readFileSync(r.resultFile, 'utf8'));
     expect(res.schema).toBe('job1-score-v1');
     expect(res.freezeManifestSha256).toBe(
       sha256Hex(readFileSync(join(freezeDir, 'manifest.json'), 'utf8')),
     );
     expect(sha256Hex(readFileSync(r.resultFile, 'utf8'))).toBe(r.resultSha256);
+    // Amendment 5: the white-only check of every photo, and the sensitivity with card-rel-v1 beside the result
+    expect(res.whiteCheck).toHaveLength(photos.length);
+    for (const c of res.whiteCheck) {
+      expect(c.n).toBe(8);
+      // an evenly lit synthetic card: both lines predict a left-out strip within 2 %
+      expect(c.newLine.rms).toBeLessThan(0.02);
+      expect(c.oldLine.rms).toBeLessThan(0.02);
+    }
+    const old = JSON.parse(
+      readFileSync(
+        join(r.resultFile, '..', 'job1_score_oldreader.json'),
+        'utf8',
+      ),
+    );
+    expect(old.estimate).toHaveLength(28);
     // a second run, even with other photos or another folder name for the photos, refuses
     expect(() =>
       runJob1Score({
@@ -291,6 +314,24 @@ describe('runJob1Score: once, committed, verified', () => {
     ).toThrow(/done once/);
     mkdirSync(join(freezeDir, '..', 'unused'), { recursive: true });
   }, 600_000);
+});
+
+describe('the registered reader is pinned (Amendment 5)', () => {
+  it('the files of the reading are the pinned ones', () => {
+    expect(() => verifyReaderPins(ROOT)).not.toThrow();
+    expect(Object.keys(READER_PINS)).toContain(
+      'app/src/lib/calibration/cardMeasure.ts',
+    );
+  });
+  it('a changed file fails loudly, by name', () => {
+    const guards = 'app/src/lib/calibration/guards.ts';
+    expect(() =>
+      verifyReaderPins(ROOT, READER_PINS, (f) => {
+        const t = readFileSync(resolve(ROOT, f), 'utf8');
+        return f === guards ? `${t} ` : t;
+      }),
+    ).toThrow(/registered job-1 reader changed.*guards\.ts/);
+  });
 });
 
 describe("the card sheet (the phone's own photo names)", () => {
@@ -471,5 +512,71 @@ describe('the card other face (Amendment 4)', () => {
     expect(() => scoreJob1(input({ freeze: flatEstimate() }))).toThrow(
       /reshoot|no accepted|no photo/i,
     );
+  }, 600_000);
+});
+
+describe('the committed second freeze and the final plate (Amendment 5)', () => {
+  const folder =
+    (p: string) =>
+    (f: string) =>
+      readFileSync(resolve(ROOT, p, f), 'utf8');
+  const EVAL = 'data/benchmark/production/eval-2b';
+  const PLATE = 'project/test-prints/eval-2b-job1/final';
+
+  it('freeze-2 is made from targets-v3 with the printed slots, and both freezes score synthetic photos', () => {
+    const freeze = verifyFreeze(folder(`${EVAL}/freeze-2`));
+    const first = verifyFreeze(folder(`${EVAL}/freeze`));
+    expect(freeze.manifest.targetsSha256).toBe(TARGETS_V3_SHA256);
+    expect(folder(`${EVAL}/freeze-2`)('recipes-v2.json')).toBe(
+      folder(`${EVAL}/freeze`)('recipes-v2.json'),
+    );
+    const record = JSON.parse(folder(PLATE)('plate.json')) as PlateRecord;
+    const texts = {
+      A: folder(PLATE)('plan_A.json'),
+      B: folder(PLATE)('plan_B.json'),
+    };
+    const real = {
+      A: rebuildCardPlan(texts.A),
+      B: rebuildCardPlan(texts.B),
+    };
+    // synthetic photos whose cells read as the frozen estimate predicts them (front face)
+    const estimate = freeze.predictions.get('freeze-estimate.json')!;
+    const recipes = [
+      ...freeze.recipesV2.unseen,
+      ...freeze.recipesV2.repeats,
+      ...freeze.recipesV2.slots,
+    ];
+    const synthetic = renderPlatePhotos(real, {
+      rel: (card, i) => {
+        const cell = real[card].nubs[i];
+        const r = recipes.findIndex(
+          (x) =>
+            x.c?.join() === cell.recipe.slots.join() &&
+            x.r!.every((v, k) => Math.abs(v - cell.recipe.ratios[k]) < 1e-3),
+        );
+        return estimate.lin[r].map(
+          (v, c) =>
+            (v - estimate.refK[c]) / (estimate.refW[c] - estimate.refK[c]),
+        ) as [number, number, number];
+      },
+      noiseSd: 0.004,
+      photosPerCard: 1,
+      seed: 5,
+    });
+    for (const [f, reader] of [
+      [freeze, undefined],
+      [first, { measure: measureCardV1, measureVersion: 'card-rel-v1' }],
+    ] as const) {
+      const s = scoreJob1({
+        freeze: f,
+        plate: record,
+        planTexts: texts,
+        photos: synthetic,
+        decode: decodePng,
+        reader,
+      });
+      expect(s.estimate).toHaveLength(28);
+      expect(Object.keys(s.R).sort()).toEqual([...ARMS].sort());
+    }
   }, 600_000);
 });

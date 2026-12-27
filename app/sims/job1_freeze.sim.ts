@@ -4,6 +4,8 @@
 // predictions, and the manifest (every hash, the config hash, the commit, S_a per arm, reported only; R = S_coord; no gate or tie-break order, Amendment 2). It refuses to
 // overwrite any file it would freeze. It scores nothing and opens no photo. The plate 3MF with the real slot
 // recipes is a later step (manifest.rebuild3mf).
+// Amendment 5: the calibrations are those from targets-v3, and the slot recipes are the printed ones
+// (PRINTED = eval-2b/freeze/recipes-v2.json, copied byte for byte).
 // Env: CAL_DIR = the folder with all run-*.json, predictions-*.json and table-*.json.gz (45, or 30 without cloth1);
 //   CLOTH1 = cloth1.json (the one the calibrations used; the two existing photo pairs come from the committed
 //   targets-v2); SIM_OUT = a NEW output folder (default
@@ -29,7 +31,14 @@ it.skipIf(!process.env.CAL_DIR)(
       targetsText: readFileSync(
         resolve(
           ROOT,
-          'data/benchmark/production/targets/dec13/targets-v2.json',
+          'data/benchmark/production/targets/dec13/targets-v3.json',
+        ),
+        'utf8',
+      ),
+      printedRecipesText: readFileSync(
+        resolve(
+          ROOT,
+          'data/benchmark/production/eval-2b/freeze/recipes-v2.json',
         ),
         'utf8',
       ),

@@ -7,7 +7,9 @@
 //  4. reads the photos (A_*.dng, B_*.dng, or the phone's own names with a sheet.csv `file,card` in the photo folder) through the app's card pipeline, scores every frozen prediction, and writes
 //     job1_score.json (errors and decisions, no colour value), analyse_input.json and analyse_input_dark28.json.
 // Then: npx tsx scripts/job1_analysis.ts analyse <score folder>/analyse_input.json <out>.json (from app/).
-// Env: FREEZE_DIR (data/benchmark/production/eval-2b/freeze), PLATE_DIR (the folder of eval2b_final_plate.sim.ts' output),
+// Amendment 5: FREEZE_DIR is freeze-2 (targets-v3); the first freeze (eval-2b/freeze) is always scored beside it with
+// card-rel-v1 readings (job1_score_oldreader.json, analyse_input_oldreader.json; decides nothing).
+// Env: FREEZE_DIR (data/benchmark/production/eval-2b/freeze-2), PLATE_DIR (the folder of eval2b_final_plate.sim.ts' output),
 //   PHOTO_DIR (the owner's DNGs, outside the repository). Run (from app/):
 //   FREEZE_DIR=... PLATE_DIR=... PHOTO_DIR=... npx vitest run -c sims/vitest.sims.config.ts sims/job1_score.sim.ts
 // Without PHOTO_DIR the test is skipped.
@@ -27,6 +29,10 @@ it.skipIf(!process.env.PHOTO_DIR)(
       plateDir: resolve(process.env.PLATE_DIR!),
       photoDir: resolve(process.env.PHOTO_DIR!),
       repoRoot: ROOT,
+      sensitivityFreezeDir: resolve(
+        ROOT,
+        'data/benchmark/production/eval-2b/freeze',
+      ),
     });
     console.log(`result ${r.resultFile} sha256 ${r.resultSha256}`);
     console.log(`analyse input ${r.analyseInputFile}`);
