@@ -142,7 +142,11 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
           .transaction('kv')
           .objectStore('kv')
           .get('p3c-recolor.calibration-readings.v1');
-        get.onsuccess = () => resolve(get.result);
+        // an open handle would block the delete of the database further down
+        get.onsuccess = () => {
+          open.result.close();
+          resolve(get.result);
+        };
         get.onerror = () => reject(get.error);
       };
     });
@@ -197,7 +201,7 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
         );
       }
       const [block] = JSON.parse(text).blocks;
-      return {
+      const facts = {
         pictures: pictures.length,
         small: (
           (await request(kv().get(pictures[0] ?? ''))) as { small?: true }
@@ -209,6 +213,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
           all.includes(w),
         ),
       };
+      db.close();
+      return facts;
     });
   await expect.poll(async () => (await stored()).pictures).toBe(1);
   const kept = await stored();
