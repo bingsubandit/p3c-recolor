@@ -126,9 +126,14 @@
 }
 @media (max-width: 719px) {
   .topbar .setupchip {
-    flex: 1 1 auto;
     /* as high as with its state on two lines ("Updating 100%") */
     min-height: calc(var(--h-lg) + var(--s-2));
+  }
+  /* where no model's name shares the bar (none open, or a warning in its place) the chip takes the room that
+     is left, so its text does not size it */
+  .topbar:not(.has-model) .setupchip,
+  .topbar:has(.warnchip) .setupchip {
+    flex: 1 1 0;
   }
 }
 
