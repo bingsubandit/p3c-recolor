@@ -1494,6 +1494,79 @@ Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measuremen
 | APC_0065 | cell 10 | cell15    | Cyan 35% · Magenta 35% · Yellow 30%  | unreadable (black band reads too bright: glare?)                                 |                      |
 | APC_0065 | cell 9  | cell16    | Cyan 100%                            | 0.0226 0.2675 0.6359                                                             | 0.0004 0.0014 0.0030 |
 
+## 3e. P3C calibration card, Dec 13 print, APC_0056, 0057, 0059, 0060 read by card-rel-v2. Measured 2026-12-27
+
+- Why: the reader dropped a white strip for a shadow outside the windows it reads; job 1 Amendment 5 (`project/calibration/photo-session-2026-12/preregistration.md`). Opened development data.
+- Same stored photos, detector and decoder as 3b and targets-v2. Files: `data/benchmark/production/targets/dec13/targets-v3.json` (per photo and combined). Script: `scripts/card_reread_v2_ledger.py`.
+- Normalisation: `rel = (patch - K) / (W - K)` per channel, K the cell's own black strip over the cell's rows, W the straight line through the row's usable white strips at the cell. `relSe` holds the line's variance. No overlay images (same windows as 3b).
+
+| Photo    | Cell    | Recipe                               | rel                   | relSe                |
+| -------- | ------- | ------------------------------------ | --------------------- | -------------------- |
+| APC_0056 | cell 1  | Magenta 100%                         | 0.5905 0.0586 0.2509  | 0.0203 0.0010 0.0074 |
+| APC_0056 | cell 2  | Yellow 100%                          | 0.8997 0.6026 -0.0379 | 0.0244 0.0079 0.0009 |
+| APC_0056 | cell 3  | Black 15% · White 85%                | 0.1838 0.2383 0.3262  | 0.0043 0.0029 0.0065 |
+| APC_0056 | cell 4  | Magenta 35% · Yellow 50% · Black 15% | 0.0189 0.0299 0.0198  | 0.0005 0.0004 0.0004 |
+| APC_0056 | cell 5  | Magenta 15% · Yellow 15% · White 70% | 0.8939 0.5281 0.3499  | 0.0169 0.0048 0.0057 |
+| APC_0056 | cell 6  | Yellow 85% · Black 15%               | unreadable            |                      |
+| APC_0056 | cell 7  | Magenta 85% · Black 15%              | unreadable            |                      |
+| APC_0056 | cell 8  | Black 45% · White 55%                | 0.0334 0.0490 0.0724  | 0.0017 0.0016 0.0029 |
+| APC_0056 | cell 9  | Cyan 100%                            | 0.0151 0.3945 0.7143  | 0.0006 0.0066 0.0211 |
+| APC_0056 | cell 10 | Cyan 35% · Magenta 35% · Yellow 30%  | 0.1858 0.1572 0.0772  | 0.0051 0.0022 0.0018 |
+| APC_0056 | cell 11 | Cyan 85% · Black 15%                 | 0.0030 0.0227 0.0441  | 0.0003 0.0005 0.0010 |
+| APC_0056 | cell 12 | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2680 0.0898 0.1061  | 0.0052 0.0010 0.0018 |
+| APC_0056 | cell 13 | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1257 0.1418 0.1180  | 0.0025 0.0016 0.0021 |
+| APC_0056 | cell 14 | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3392 0.2086 0.0211  | 0.0078 0.0025 0.0005 |
+| APC_0056 | cell 15 | Cyan 25% · Magenta 35% · White 40%   | 0.3384 0.2784 0.5457  | 0.0094 0.0040 0.0132 |
+| APC_0056 | cell 16 | Cyan 60% · Magenta 25% · Yellow 15%  | 0.0803 0.1720 0.1028  | 0.0032 0.0035 0.0036 |
+| APC_0057 | cell 1  | Magenta 100%                         | 0.6863 0.0568 0.2771  | 0.0311 0.0018 0.0119 |
+| APC_0057 | cell 2  | Yellow 100%                          | 1.1186 0.7531 -0.0737 | 0.0403 0.0186 0.0025 |
+| APC_0057 | cell 3  | Black 15% · White 85%                | 0.1733 0.2357 0.3309  | 0.0053 0.0051 0.0095 |
+| APC_0057 | cell 4  | Magenta 35% · Yellow 50% · Black 15% | 0.0154 0.0232 0.0143  | 0.0006 0.0007 0.0007 |
+| APC_0057 | cell 5  | Magenta 15% · Yellow 15% · White 70% | 0.9465 0.5163 0.3392  | 0.0236 0.0089 0.0080 |
+| APC_0057 | cell 6  | Yellow 85% · Black 15%               | 0.0228 0.0354 0.0157  | 0.0009 0.0011 0.0009 |
+| APC_0057 | cell 7  | Magenta 85% · Black 15%              | 0.0366 0.0265 0.0540  | 0.0015 0.0010 0.0022 |
+| APC_0057 | cell 8  | Black 45% · White 55%                | 0.0557 0.0519 0.0787  | 0.0030 0.0023 0.0040 |
+| APC_0057 | cell 9  | Cyan 100%                            | 0.0196 0.4636 0.9148  | 0.0010 0.0146 0.0396 |
+| APC_0057 | cell 10 | Cyan 35% · Magenta 35% · Yellow 30%  | 0.2081 0.1652 0.0785  | 0.0076 0.0042 0.0028 |
+| APC_0057 | cell 11 | Cyan 85% · Black 15%                 | 0.0035 0.0198 0.0382  | 0.0006 0.0008 0.0015 |
+| APC_0057 | cell 12 | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2845 0.0891 0.1031  | 0.0074 0.0017 0.0026 |
+| APC_0057 | cell 13 | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1278 0.1415 0.1197  | 0.0034 0.0027 0.0030 |
+| APC_0057 | cell 14 | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3615 0.2159 0.0272  | 0.0108 0.0046 0.0009 |
+| APC_0057 | cell 15 | Cyan 25% · Magenta 35% · White 40%   | 0.3354 0.2762 0.5545  | 0.0122 0.0070 0.0190 |
+| APC_0057 | cell 16 | Cyan 60% · Magenta 25% · Yellow 15%  | 0.1098 0.1948 0.1328  | 0.0052 0.0065 0.0061 |
+| APC_0059 | cell 1  | Magenta 100%                         | 0.6584 0.0604 0.2682  | 0.0405 0.0029 0.0153 |
+| APC_0059 | cell 2  | Yellow 100%                          | 1.0285 0.6641 -0.0442 | 0.0503 0.0250 0.0020 |
+| APC_0059 | cell 3  | Black 15% · White 85%                | 0.1652 0.2215 0.3087  | 0.0068 0.0071 0.0117 |
+| APC_0059 | cell 4  | Magenta 35% · Yellow 50% · Black 15% | 0.0167 0.0278 0.0205  | 0.0008 0.0009 0.0008 |
+| APC_0059 | cell 5  | Magenta 15% · Yellow 15% · White 70% | 0.9285 0.5274 0.3537  | 0.0318 0.0139 0.0111 |
+| APC_0059 | cell 6  | Yellow 85% · Black 15%               | 0.0115 0.0272 -0.0008 | 0.0008 0.0012 0.0007 |
+| APC_0059 | cell 7  | Magenta 85% · Black 15%              | 0.0315 0.0242 0.0530  | 0.0020 0.0014 0.0029 |
+| APC_0059 | cell 8  | Black 45% · White 55%                | 0.0188 0.0220 0.0503  | 0.0022 0.0022 0.0040 |
+| APC_0059 | cell 9  | Cyan 100%                            | 0.0114 0.4158 0.8043  | 0.0008 0.0201 0.0462 |
+| APC_0059 | cell 10 | Cyan 35% · Magenta 35% · Yellow 30%  | 0.2054 0.1593 0.0805  | 0.0101 0.0061 0.0037 |
+| APC_0059 | cell 11 | Cyan 85% · Black 15%                 | 0.0035 0.0192 0.0409  | 0.0006 0.0009 0.0018 |
+| APC_0059 | cell 12 | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2823 0.0865 0.1025  | 0.0098 0.0024 0.0033 |
+| APC_0059 | cell 13 | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1353 0.1410 0.1207  | 0.0047 0.0038 0.0039 |
+| APC_0059 | cell 14 | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3449 0.2043 0.0190  | 0.0142 0.0065 0.0008 |
+| APC_0059 | cell 15 | Cyan 25% · Magenta 35% · White 40%   | 0.3379 0.2740 0.5465  | 0.0168 0.0106 0.0252 |
+| APC_0059 | cell 16 | Cyan 60% · Magenta 25% · Yellow 15%  | 0.0597 0.1548 0.0765  | 0.0042 0.0082 0.0050 |
+| APC_0060 | cell 1  | Magenta 100%                         | 0.6718 0.0603 0.2823  | 0.0495 0.0035 0.0184 |
+| APC_0060 | cell 2  | Yellow 100%                          | 1.0282 0.6921 -0.0560 | 0.0599 0.0317 0.0029 |
+| APC_0060 | cell 3  | Black 15% · White 85%                | 0.1713 0.2303 0.3229  | 0.0083 0.0088 0.0137 |
+| APC_0060 | cell 4  | Magenta 35% · Yellow 50% · Black 15% | 0.0190 0.0243 0.0195  | 0.0009 0.0009 0.0008 |
+| APC_0060 | cell 5  | Magenta 15% · Yellow 15% · White 70% | 0.8978 0.5130 0.3411  | 0.0361 0.0163 0.0121 |
+| APC_0060 | cell 6  | Yellow 85% · Black 15%               | 0.0186 0.0407 0.0155  | 0.0010 0.0016 0.0008 |
+| APC_0060 | cell 7  | Magenta 85% · Black 15%              | 0.0375 0.0263 0.0512  | 0.0023 0.0013 0.0027 |
+| APC_0060 | cell 8  | Black 45% · White 55%                | 0.0499 0.0620 0.0889  | 0.0038 0.0038 0.0060 |
+| APC_0060 | cell 9  | Cyan 100%                            | 0.0194 0.4393 0.8302  | 0.0015 0.0257 0.0543 |
+| APC_0060 | cell 10 | Cyan 35% · Magenta 35% · Yellow 30%  | 0.1999 0.1619 0.0812  | 0.0116 0.0075 0.0042 |
+| APC_0060 | cell 11 | Cyan 85% · Black 15%                 | 0.0063 0.0200 0.0401  | 0.0007 0.0010 0.0020 |
+| APC_0060 | cell 12 | Cyan 15% · Magenta 70% · Yellow 15%  | 0.2663 0.0854 0.0986  | 0.0109 0.0028 0.0036 |
+| APC_0060 | cell 13 | Cyan 50% · Magenta 35% · Yellow 15%  | 0.1285 0.1405 0.1198  | 0.0053 0.0046 0.0043 |
+| APC_0060 | cell 14 | Cyan 15% · Magenta 20% · Yellow 65%  | 0.3422 0.2148 0.0300  | 0.0165 0.0082 0.0013 |
+| APC_0060 | cell 15 | Cyan 25% · Magenta 35% · White 40%   | 0.3405 0.2846 0.5535  | 0.0197 0.0130 0.0282 |
+| APC_0060 | cell 16 | Cyan 60% · Magenta 25% · Yellow 15%  | 0.1071 0.1979 0.1342  | 0.0080 0.0116 0.0088 |
+
 ## P3C flat tops print (stage 3B). Printed for the registration of Dec 23, nine photos Dec 24, scored once Dec 24
 
 - Files: `project/test-prints/s3b-flat-tops/` (registration, predictions, `READOUT-FREEZE.md`, `scores.json`); every window of every photo (tiles, white strips, black lines): `flat_tops/windows.json`.
