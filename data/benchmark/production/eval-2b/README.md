@@ -10,3 +10,5 @@ Fresh test set. Frozen before any prediction, cost or card layout exists for the
 - Generator: `app/src/lib/benchmark/evalCardList.ts`; write or check with `WRITE=1 npx vitest run -c benchmark/vitest.benchmark.config.ts benchmark/s9_list.bench.ts` in `app/`. Design and the lead's decisions: `project/research/s9-design-2026-12-16.md`.
 - `freeze/`: the S10 freeze of job 1 (Dec 24): manifest, predictions of all arms, `recipes-v2.json` with the four optimizer recipes; before any job 1 photo. Never edited.
 - `calibrations/`: run record, predictions and fitted model of the 30 calibrations behind it.
+- `freeze-2/`: **the primary freeze** (Dec 27, preregistration Amendment 5: the card reader's white line): the calibrations from targets-v3, the same printed recipes, new S and R; before any job 1 photo. Never edited. `freeze/` is scored beside it with the old reader as a sensitivity that decides nothing.
+- `calibrations-2/`: run records, predictions and fitted models of its 30 calibrations.

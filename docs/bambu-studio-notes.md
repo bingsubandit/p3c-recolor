@@ -62,6 +62,9 @@ Self-made boxes, one joined 3MF, `bambu-studio-cli --slice 0`. Design: `project/
 - **Several plates (Dec 26):** each plate slices as if it were alone, with the project's shared mixed slots. `wipe_tower_x/y` need one entry per plate: with a single entry the tower of plate 2 stood at x 12 to 50, y 217 to 252, without an error. The export writes one entry per plate, for a joined file and for a file with several plates opened alone (that one since Dec 27; sliced on the command line: the three towers at the same place on their plates). Layer heights may differ between plates.
 - **Height ranges at the object's own layer height** (`layer_config_ranges.xml`, with other options such as infill) slice with the prime tower next to objects without ranges. A range with another height is error 205 (above), so a joined file sets every range to 0.2.
 - **Object labels:** a plate with one object gets no "model label id" comments in its G-code; a per-object comparison must treat an unlabelled plate as that object.
+- **An object with a single part prints by the object's `extruder`** in `model_settings.config`, not by the part's (02.09.02.62, sliced with the two set differently). Bambu Studio and our export write them equal. A file that sets them differently prints otherwise than our preview, which reads the part's.
+- **Flush into infill** moves purge into the sparse infill of any object on the plate: switch it off to compare filament per object.
+- **Place on the bed** can change a layer of one object by about 0.1 mm of filament; at the same place the amounts are identical.
 - **Reruns differ:** slicing the same file again moved up to 8 mm of filament between tools of one object in one layer (totals the same within 0.1 %). Compare per-layer amounts against a rerun, not against zero.
 - **Ids must be unique across every model file**, for objects and components; joining two files means renumbering both.
 

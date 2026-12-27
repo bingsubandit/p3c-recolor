@@ -787,7 +787,6 @@ export default function App({
   const openBytes = useCallback(
     async (bytes: ArrayBuffer, n: string, seq = ++loadSeq.current) => {
       setBusy(true);
-      setProblem(null);
       try {
         const loaded = await readThreemf(bytes, addAbort.current.signal);
         if (seq !== loadSeq.current) return false;
@@ -831,7 +830,8 @@ export default function App({
       texStep.current.queued = false;
       texStep.current.running = true;
       setProcessing(true);
-      setProblem(null);
+      // a file being opened: openFiles cleared the message when it was asked for, and a later one is to stay
+      if (n === undefined) setProblem(null);
       await tick(); // let "Processing…" paint before the synchronous work
       try {
         await setupInEffect();
@@ -934,6 +934,8 @@ export default function App({
         return;
       }
       const seq = ++loadSeq.current;
+      // before the first await: a message about a file given meanwhile is to stay
+      setProblem(null);
       // another model: what is still being converted or restored is not wanted any more
       cancelConversion();
       texSeq.current++;
@@ -960,7 +962,6 @@ export default function App({
       }
       setBusy(true);
       setProcessing(true);
-      setProblem(null);
       try {
         await tick();
         const inputs: InputFile[] = await Promise.all(
