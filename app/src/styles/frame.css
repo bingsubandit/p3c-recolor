@@ -126,9 +126,9 @@
 }
 @media (max-width: 719px) {
   .topbar .setupchip {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     /* as high as with its state on two lines ("Updating 100%") */
-    min-height: calc(var(--bar-h) - 2px);
+    min-height: calc(var(--h-lg) + var(--s-2));
   }
 }
 
