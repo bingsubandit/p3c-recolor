@@ -53,14 +53,3 @@
 .miss-mark.elsewhere .line {
   stroke-dasharray: 4 3;
 }
-
-.ca .ui-dialog-foot {
-  flex-wrap: wrap;
-}
-.ca-why {
-  display: flex;
-  flex-basis: 100%;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0;
-}

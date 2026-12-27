@@ -7,9 +7,22 @@ import { linearToSrgb } from '../color';
 import { KEYS, hasIdb, idbKeys, idbWrite, idbDelete } from '../state/storage';
 import { runWorkerOnce } from '../workers';
 import type { CardPlan } from './card';
-import type { CardMeasurement, Corners } from './cardMeasure';
+import {
+  cardHomography,
+  sampleWin,
+  stripWin,
+  type CardMeasurement,
+  type Corners,
+} from './cardMeasure';
+import { CARD } from './cardGeometry';
 import type { CardSide } from './cardSide';
-import { CLIP_LIN, paperHalf, type ImageLike, type Pt } from './measure';
+import {
+  CLIP_LIN,
+  MAX_NUB_BLACK,
+  paperHalf,
+  type ImageLike,
+  type Pt,
+} from './measure';
 import type { PhotoColorSpace } from './photoDecode';
 import {
   decodeRegion,
@@ -79,11 +92,38 @@ export interface ShotFacts {
   warnings?: string[];
   verdicts: Record<string, string>;
   issues: { code: string; severity: string; nubs: number[] }[];
+  /** black strips (indices of the plan's strips) left out of the card-wide reference for reading too bright */
+  brightStrips?: number[];
   /** the original reading of every cell, or why there is none */
   measured?: Omit<CardMeasurement, 'unreadable'> & {
     unreadable: [number, string][];
   };
   error?: string;
+}
+
+/**
+ * The black strips the reader leaves out of the card-wide reference for reading too bright. measureCard does not
+ * say which: this asks its own window reader for the same window (the strip between the middle of the top and the
+ * bottom patch row) and applies the same limit. Strips left out for their place or an edge have a verdict.
+ */
+export function brightBlackStrips(
+  s: Pick<ShotInput, 'image' | 'corners' | 'missing' | 'verdicts'>,
+  plan: Pick<CardPlan, 'width' | 'height' | 'strips'>,
+): number[] {
+  const H = cardHomography(plan.width, plan.height, s.corners);
+  if (!H || s.missing.black) return [];
+  return plan.strips.flatMap((strip, i) => {
+    const verdict = s.verdicts[`s${i}`];
+    if (strip.kind !== 'black' || strip.nub < 0) return [];
+    if (verdict === undefined || verdict === 'g3' || verdict === 'g4')
+      return [];
+    const med = sampleWin(
+      s.image,
+      H,
+      stripWin(strip, CARD.patch / 2, plan.height - CARD.patch / 2),
+    );
+    return med.reduce((a, v) => a + v, 0) / 3 > MAX_NUB_BLACK ? [i] : [];
+  });
 }
 
 /** Photo px per mm of card, from the corners and the card's size. */
@@ -139,9 +179,10 @@ function within(
 export function shotFacts(
   s: ShotInput,
   photo: number,
-  plan: Pick<CardPlan, 'width' | 'height'>,
+  plan: Pick<CardPlan, 'width' | 'height' | 'strips'>,
 ): ShotFacts {
   const m = typeof s.result === 'string' ? undefined : s.result;
+  const bright = brightBlackStrips(s, plan);
   return {
     photo,
     size: { width: s.image.width, height: s.image.height },
@@ -157,6 +198,7 @@ export function shotFacts(
     ...(s.raw ? { raw: s.raw } : {}),
     ...(s.warnings?.length ? { warnings: s.warnings } : {}),
     verdicts: s.verdicts,
+    ...(bright.length ? { brightStrips: bright } : {}),
     issues: s.issues.map(({ code, severity, nubs }) => ({
       code,
       severity,

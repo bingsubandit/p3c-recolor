@@ -4,6 +4,7 @@ import {
   shadowOnPatch,
   shadowOnWhite,
 } from '../../../tests/helpers/damagedCard';
+import { linearToSrgb } from '../color';
 import { planCard } from './card';
 import { allMisses, anyMiss, photoMisses, sectionName } from './misses';
 import { shotFacts } from './photos';
@@ -32,6 +33,31 @@ describe('what a photo of the card did not read', () => {
     expect(sectionName(plan, p.sections[0])).toMatch(
       /^white strip (left|right) of \d+$/,
     );
+  });
+
+  it('names a black strip left out for reading too bright, though every patch was read', () => {
+    // glare that fades from the middle of the card: above the black limit over the strip as a whole, below it
+    // beside the patches (their windows are 5 mm from the middle, the strip's median is 4.25 mm from it)
+    const i = plan.strips.findIndex((s) => s.kind === 'black');
+    const strip = plan.strips[i];
+    const glare = Array.from({ length: 200 }, (_, k) => {
+      const v = (k * plan.height) / 200;
+      const lin = 0.14 * Math.exp(-(((v - plan.height / 2) / 8) ** 2));
+      return {
+        u0: strip.u0,
+        u1: strip.u1,
+        v0: v,
+        v1: v + plan.height / 200,
+        grey: Math.round(255 * linearToSrgb(lin)),
+      };
+    });
+    const p = read(1, glare);
+    expect(p.cells.size).toBe(0);
+    expect(p.sections.filter((s) => s.strip === i)).toEqual([
+      { strip: i, row: 0, why: 'too bright' },
+      { strip: i, row: 1, why: 'too bright' },
+    ]);
+    expect(anyMiss([p])).toBe(true);
   });
 
   it('separates what every photo missed from what another photo read', () => {

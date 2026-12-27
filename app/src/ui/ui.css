@@ -1336,6 +1336,28 @@ button.linkbtn:not(.ui-btn):disabled {
 .ui-dialog-foot .footstart {
   margin-right: auto;
 }
+/* a line about the buttons, above them */
+.ui-dialog-foot:has(.footnote) {
+  flex-wrap: wrap;
+}
+.ui-dialog-foot .footnote {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--s-2);
+  order: -2;
+  margin: 0;
+}
+/* on a phone, the main button has a row of its own above the others */
+@media (max-width: 719px) {
+  .ui-dialog-foot:has(.footfull) {
+    flex-wrap: wrap;
+  }
+  .ui-dialog-foot .footfull {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
 
 /* ---- drop area ---- */
 .ui-drop {

@@ -161,6 +161,27 @@ const wipe = async () => {
 };
 
 describe('readings of a calibration', () => {
+  it('keeps why a reading was left out', () => {
+    const plan = planCard();
+    const n: MeasuredNub = {
+      index: 0,
+      raw: [0.3, 0.3, 0.3],
+      lin: [0.3, 0.3, 0.3],
+    };
+    const draft = draftReadings({
+      plan,
+      measured: [n],
+      photos: [[n], [n]],
+      dropped: [{ cell: 0, photo: 2, kind: 'glare' }],
+      start: defaultModel,
+      options: fitOptions([0], 100),
+    });
+    expect(draft.readings[0].photos.map((p) => [p.used, p.why])).toEqual([
+      [true, undefined],
+      [false, 'glare'],
+    ]);
+  });
+
   it('a refit from the setup file, on a cleared device, gives the fitted parameters bit for bit', async () => {
     await Sets.saveSet(setOf('a'));
     const run = await calibrate();

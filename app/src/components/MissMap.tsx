@@ -289,7 +289,7 @@ export function SavedMisses({ fittedAt }: { fittedAt: readonly string[] }) {
   const setAside = block.readings.flatMap((r) =>
     r.photos
       .filter((p) => !p.used)
-      .map((p) => ({ cell: r.cell, photo: p.photo })),
+      .map((p) => ({ cell: r.cell, photo: p.photo, kind: p.why })),
   );
   const plan = block.plan;
   return (

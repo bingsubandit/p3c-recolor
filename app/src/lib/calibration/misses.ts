@@ -44,10 +44,10 @@ export interface PhotoMisses {
 
 export type PhotoFacts = Pick<
   ShotFacts,
-  'photo' | 'verdicts' | 'issues' | 'measured' | 'error'
+  'photo' | 'verdicts' | 'issues' | 'measured' | 'error' | 'brightStrips'
 >;
 
-/** A reading the combination of the photos set aside (combine.ts); a saved calibration does not keep the kind. */
+/** A reading the combination of the photos set aside (combine.ts); earlier builds did not keep the kind. */
 export interface SetAside {
   cell: number;
   photo: number;
@@ -78,6 +78,7 @@ function sectionMisses(
   plan: CardPlan,
   verdicts: Record<string, string>,
   clipped: readonly number[],
+  brightBlack: readonly number[],
 ): SectionMiss[] {
   const cells = recipeCells(plan);
   const rows = [...new Set(cells.map((n) => n.row))];
@@ -103,7 +104,9 @@ function sectionMisses(
         if (clipped.includes(strip) && (bright.includes(row) || !bright.length))
           why ??= 'too bright';
       } else {
-        why = failed(`s${strip}`);
+        why =
+          failed(`s${strip}`) ??
+          (brightBlack.includes(strip) ? 'too bright' : undefined);
         for (const n of cells)
           if (n.row === row && cellStrips(plan, n.col).k === s)
             why ??= failed(`k${n.index}`);
@@ -154,7 +157,12 @@ export function photoMisses(
     cells,
     sections:
       measured && !whole
-        ? sectionMisses(plan, facts.verdicts, measured.clippedStrips)
+        ? sectionMisses(
+            plan,
+            facts.verdicts,
+            measured.clippedStrips,
+            facts.brightStrips ?? [],
+          )
         : [],
   };
 }
