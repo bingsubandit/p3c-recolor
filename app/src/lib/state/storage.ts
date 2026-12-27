@@ -270,6 +270,34 @@ export async function idbOp<T>(
   }
 }
 
+let keeping = 0;
+/** While `job` runs, a write that does not fit fails: nothing stored is given up for it (work in the background). */
+export async function keepingStored<T>(job: () => Promise<T>): Promise<T> {
+  keeping++;
+  try {
+    return await job();
+  } finally {
+    keeping--;
+  }
+}
+export const mayGiveUp = (): boolean => !keeping;
+
+/** Whether a value of this many bytes can be stored now, without anything being given up for it. */
+export async function roomFor(bytes: number): Promise<boolean> {
+  const key = `${KEYS.cachePrefix}room`;
+  const probe = 'x'.repeat(4096);
+  try {
+    ls()?.setItem(key, probe);
+    ls()?.removeItem(key);
+  } catch {
+    return false;
+  }
+  if (!hasIdb()) return true;
+  const fits = await idbWrite('kv', key, new Uint8Array(bytes));
+  if (fits) await idbDelete('kv', key);
+  return fits;
+}
+
 /**
  * Put one value and wait for the transaction: a full quota aborts it, possibly after the request has succeeded.
  * False when it was not stored; unlike `idbPut` this is not reported as a storage failure. The cache never takes
@@ -290,7 +318,8 @@ export async function idbWrite(
     if (await putOne(store, key, value)) return true;
   }
   // then the pictures of calibration photos, for readings, calibrations and their copies only
-  if (store !== 'kv' || key.startsWith(KEYS.slopeColumnsPrefix)) return false;
+  if (!mayGiveUp() || store !== 'kv' || key.startsWith(KEYS.slopeColumnsPrefix))
+    return false;
   const pictures = keys.filter((k) => k.startsWith(KEYS.photoPrefix)).sort();
   let victims: string[];
   try {

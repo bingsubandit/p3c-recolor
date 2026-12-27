@@ -24,7 +24,14 @@ import { planCard } from './card';
 import { measureCard, type Corners } from './cardMeasure';
 import { combineMeasurements } from './combine';
 import type { MeasuredNub } from './measure';
-import { pictureKey, withOwnBlackStrips, type ShotInput } from './photos';
+import {
+  pictureKey,
+  pxPerMm,
+  withOwnBlackStrips,
+  type ShotInput,
+  type StoredPicture,
+} from './photos';
+import { shrinkPicture } from './smallPicture';
 import { readingsOfText, readingsText } from './readings';
 import { calibrations, readStore } from './recordStore';
 import {
@@ -36,7 +43,9 @@ import {
 } from './refine';
 import { hiddenRecord } from './records';
 import {
+  ATTEMPTS,
   blockOf,
+  readingsDiffer,
   recalculateDue,
   stageSignature,
   staleFrom,
@@ -44,7 +53,7 @@ import {
   undoRecalculation,
 } from './recalculate';
 import { runCalibration } from './runCalibration';
-import { STAGES, type Stage } from './stages';
+import { STAGES, versionOf, type Stage } from './stages';
 import { currentCalibration, currentModel, currentTable } from './store';
 
 const mem = installMemStorage({ enumerable: true });
@@ -206,6 +215,27 @@ function shorten(n: number) {
   kv.set(KEYS.readings, JSON.stringify(stored));
 }
 
+/**
+ * As an older fit would have left the same readings: other optics for the calibration in use (the table stays).
+ */
+function otherFit(factor = 1.05) {
+  const record = inUse()[0];
+  const scale = (f: { mut: number[] }) =>
+    (f.mut = f.mut.map((v) => v * factor));
+  const store = JSON.parse(mem.get(KEYS.calibrations)!) as {
+    records: { id: string; filaments: { mut: number[] }[] }[];
+  };
+  store.records.find((r) => r.id === record.id)!.filaments.forEach(scale);
+  mem.set(KEYS.calibrations, JSON.stringify(store));
+  const kv = stores.get('kv')!;
+  const readings = JSON.parse(kv.get(KEYS.readings) as string) as {
+    blocks: { fittedAt: string; fitted: { mut: number[] }[] }[];
+  };
+  for (const b of readings.blocks)
+    if (b.fittedAt === record.fittedAt) b.fitted.forEach(scale);
+  kv.set(KEYS.readings, JSON.stringify(readings));
+}
+
 describe('a newer reading method', () => {
   it('reads the pictures again: equal to a fresh calibration, better than the old, and undone by Undo', async () => {
     await calibrate();
@@ -232,18 +262,20 @@ describe('a newer reading method', () => {
     expect(error()).toBeLessThan(oldError);
     expect(error()).toBeCloseTo(freshError, 6);
     expect(currentCalibration()?.meta.fittedAt).toBe(old.fittedAt);
+    // the old one stays selectable
     expect(Sets.filamentHistory(Sets.activeSet().filaments[0])).toEqual([
       expect.objectContaining({ id: next.id, inUse: true }),
+      expect.objectContaining({ id: old.id, inUse: false }),
     ]);
     const block = blockOf(next, await blocks())!;
     expect(block.read).toBe(STAGES.read);
     expect(block.picturesOf).toBe(blockOf(old, await blocks())!.id);
     // once
     expect((await recalculate())!.cards).toHaveLength(0);
-    // and again for the next version, from the same pictures
+    // a next version that gives the same result replaces nothing
     raise('fit');
-    expect((await recalculate())!.cards).toHaveLength(1);
-    expect(optics()).toEqual(fresh);
+    expect((await recalculate())!.cards).toHaveLength(0);
+    expect(inUse()[0].id).toBe(next.id);
   });
 
   it('Undo brings the old optics and table back, and they are left alone', async () => {
@@ -294,6 +326,7 @@ describe('newer combining, fit and light model', () => {
     async (stage) => {
       await calibrate();
       const fresh = [optics(), table()];
+      if (stage === 'fit') otherFit();
       const old = inUse()[0];
       raise(stage);
       const done = (await recalculate())!;
@@ -328,6 +361,7 @@ describe('newer combining, fit and light model', () => {
     }
     kv.set(KEYS.readings, JSON.stringify(stored));
     const fresh = optics();
+    otherFit();
     raise('fit');
     expect((await recalculate())!.cards).toHaveLength(1);
     expect(optics()).toEqual(fresh);
@@ -340,6 +374,7 @@ describe('what is left alone', () => {
     const first = inUse()[0].id;
     await calibrate();
     const second = inUse()[0].id;
+    otherFit();
     raise('fit');
     const done = (await recalculate())!;
     expect(done.cards.map((c) => c.old)).toEqual([second]);
@@ -359,6 +394,7 @@ describe('what is left alone', () => {
 
   it('everything, when storage is full', async () => {
     await calibrate();
+    otherFit();
     const before = [optics(), table(), readStore().store.records.length];
     raise('fit');
     quota.abortWrites = true;
@@ -376,6 +412,7 @@ describe('what is left alone', () => {
 
   it('a run stopped on the way, which the next one finishes', async () => {
     await calibrate();
+    otherFit();
     const before = [optics(), table()];
     raise('fit');
     const ac = new AbortController();
@@ -394,6 +431,7 @@ describe('what is left alone', () => {
 
   it('in a second tab while one is at it', async () => {
     await calibrate();
+    otherFit();
     raise('fit');
     const [a, b] = await Promise.all([recalculate(), recalculate()]);
     expect([a, b].filter((x) => x === null)).toHaveLength(1);
@@ -412,6 +450,7 @@ describe('what is left alone, and the refinement of its table', () => {
       clearRefineCache();
       const restoreDeps = setRefineDeps({ bake, debounceMs: 0 });
       // a calibration with fewer than its filaments determined is kept as it is
+      otherFit();
       if (what === 'kept') shorten(2);
       raise('fit');
       const id = inUse()[0].id;
@@ -451,6 +490,7 @@ describe('partial calibrations and shared filaments', () => {
     const old = inUse()[0];
     expect(old.filaments.length).toBeLessThan(5);
     const fresh = [optics(), table()];
+    otherFit();
     raise('fit');
     expect((await recalculate())!.cards).toHaveLength(1);
     expect([optics(), table()]).toEqual(fresh);
@@ -479,7 +519,145 @@ describe('partial calibrations and shared filaments', () => {
   it('a damaged store of pictures blocks nothing else', async () => {
     await calibrate();
     stores.get('kv')!.set(pictureKey('x', 'y', 1), 'nonsense');
+    otherFit();
     raise('fit');
     expect((await recalculate())!.cards).toHaveLength(1);
+  });
+});
+
+describe('a recalculation and what it may not do', () => {
+  const stored = () => calibrations().tried ?? {};
+  const runs = async () => {
+    const seen: number[] = [];
+    const done = await recalculateDue({
+      signal: new AbortController().signal,
+      photons: PHOTONS,
+      workers: 1,
+      onProgress: (f) => seen.push(f),
+    });
+    return { done: done!, seen };
+  };
+
+  it('same readings under the same fit: kept, marked, nothing fitted', async () => {
+    await calibrate();
+    const old = inUse()[0];
+    const before = [optics(), table()];
+    raise('read');
+    const { done, seen } = await runs();
+    expect(done.cards).toHaveLength(0);
+    // only the reading of the pictures
+    expect(Math.max(0, ...seen)).toBeLessThan(0.05 + 1e-9);
+    expect([optics(), table()]).toEqual(before);
+    expect(stored()[old.id]).toBe(stageSignature());
+  });
+
+  it('a small copy of a picture does not replace the stored readings', async () => {
+    await calibrate(biased(honest));
+    const kv = stores.get('kv')!;
+    for (const key of pictures()) {
+      const p = kv.get(key) as StoredPicture;
+      kv.set(key, await shrinkPicture(p, pxPerMm(corners, plan)));
+    }
+    const before = [optics(), table()];
+    raise('read');
+    expect((await recalculate())!.cards).toHaveLength(0);
+    expect([optics(), table()]).toEqual(before);
+    // a newer fit works on the stored numbers
+    otherFit();
+    raise('fit');
+    expect((await recalculate())!.cards).toHaveLength(1);
+    // with the reading's own version: the pictures were not what it was made from
+    expect(versionOf(blockOf(inUse()[0], await blocks())!.read)).toBeLessThan(
+      STAGES.read,
+    );
+  });
+
+  it('readings differ only beyond their errors, photo by photo', () => {
+    const cells = new Set(honest.map((n) => n.index));
+    const moved = (k: number) => [
+      honest.map((n) => ({
+        ...n,
+        lin: n.lin.map((v, c) => v + k * (n.se?.[c] ?? 0)) as RGB,
+      })),
+    ];
+    expect(readingsDiffer([honest], moved(0.5), cells)).toBe(false);
+    expect(readingsDiffer([honest], moved(20), cells)).toBe(true);
+    expect(readingsDiffer([honest], [honest.slice(1)], cells)).toBe(true);
+    expect(readingsDiffer([honest], [honest, honest], cells)).toBe(true);
+  });
+
+  it('an error leaves it due, for at most three starts', async () => {
+    await calibrate();
+    otherFit();
+    raise('fit');
+    const broken = vi
+      .spyOn(Sets, 'tableBase')
+      .mockRejectedValue(new Error('read failed'));
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (let start = 0; start < ATTEMPTS + 2; start++)
+      expect((await recalculate())!.cards).toHaveLength(0);
+    expect(broken).toHaveBeenCalledTimes(ATTEMPTS);
+    expect(stored()).toEqual({});
+    broken.mockRestore();
+    quiet.mockRestore();
+    // a new version has its own starts
+    raise('model');
+    expect((await recalculate())!.cards).toHaveLength(1);
+  });
+
+  it('with no room, nothing is calculated and no picture is given up', async () => {
+    await calibrate();
+    otherFit();
+    raise('fit');
+    const had = pictures();
+    quota.abortWrites = true;
+    const { done, seen } = await runs();
+    expect(done.cards).toHaveLength(0);
+    expect(seen).toEqual([]);
+    expect(pictures()).toEqual(had);
+    expect(calibrations().attempts).toBeUndefined();
+    quota.abortWrites = false;
+    expect((await recalculate())!.cards).toHaveLength(1);
+  });
+
+  it('a result that was taken back is not made again, nor announced', async () => {
+    await calibrate(biased(honest));
+    const old = inUse()[0].id;
+    raise('read');
+    await undoRecalculation((await recalculate())!);
+    raise('combine');
+    const records = calibrations().records.length;
+    const { done, seen } = await runs();
+    expect(done.cards).toHaveLength(0);
+    // no table is baked for it
+    expect(Math.max(0, ...seen)).toBeLessThan(0.6 + 1e-9);
+    expect(calibrations().records).toHaveLength(records);
+    expect(inUse()[0].id).toBe(old);
+    expect(stored()[old]).toBe(stageSignature());
+  });
+
+  it('Undo after a filament is forgotten does not bring its calibration back', async () => {
+    await calibrate(biased(honest));
+    raise('read');
+    const done = (await recalculate())!;
+    await Sets.forgetCalibration(Sets.activeSet().filaments[0]);
+    await Sets.setupSettled();
+    await undoRecalculation(done);
+    await Sets.setupSettled();
+    expect(Sets.calibrationStatus().map((x) => x.calibrated)).toEqual(
+      Sets.activeSet().filaments.map((_, i) => i > 0),
+    );
+  });
+
+  it('progress only goes forward, to the end', async () => {
+    await calibrate(biased(honest));
+    raise('read');
+    const { seen } = await runs();
+    // the parts meet at the same fraction, up to rounding
+    seen.forEach((f, i) =>
+      expect(f).toBeGreaterThan((seen[i - 1] ?? 0) - 1e-9),
+    );
+    expect(seen.at(-1)).toBeGreaterThan(0.6);
+    expect(seen.at(-1)).toBeLessThanOrEqual(1);
   });
 });

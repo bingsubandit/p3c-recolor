@@ -1,25 +1,26 @@
 // A saved calibration brought up to date after an app update, from its own stored pictures and readings (U.18).
 // A stage whose version went up (stages.ts) is redone from the data kept for it: the pictures are read again
-// (reread.ts), the photos combined, the filaments fitted and the colours baked, with the code a new calibration
-// runs. The old colours stay until the new tables are stored. A result replaces the old one only when it is usable:
-// finite, determines every filament the old one did, and by the fit's own measure on the same readings and photon
-// seeds is at least as good as the old optics (else the fit is run again from those). Otherwise the old calibration
-// stays as it is, and is not tried again until a stage version changes.
+// (reread.ts), the photos combined, the filaments fitted from a clean start and the colours baked, with the code a
+// new calibration runs. The old colours stay until the new tables are stored. The result replaces the old one when it
+// is finite and determines every filament the old one did; the fit's own objective does not judge between them.
+// The old calibration stays, and counts as up to date, when the same photos read again give the same readings within
+// their errors under unchanged combining, fit and light model, when the result is one that is stored already, or when
+// there is no usable result. Anything else (an error, no room) leaves it due, for at most ATTEMPTS starts.
 import * as Corr from '../corrections';
 import type { RGB } from '../color';
 import type { FilamentSet } from '../filaments';
-import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
 import { defaultWorkerCount } from '../workers';
 import { modelFromJson, type Model } from '../lightmodel/model';
 import { sharedOf } from './library';
 import * as Sets from '../sets';
-import { idbOp } from '../state/storage';
+import { idbOp, keepingStored, roomFor } from '../state/storage';
+import { currentTable } from './store';
 import { withDataLock } from '../userState/lock';
 import type { CalibrationRecord, FilamentOptics } from '../userState/schema';
 import type { CardPlan } from './card';
-import { cellStrips } from './cardMeasure';
 import { combineMeasurements } from './combine';
-import { fitAndBake, runFit } from './fit';
+import { crossPhotoAgreement, logReading } from './guards';
+import type { Observation } from '../lightmodel/calibrate';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
 import { holdRefine } from './refine';
@@ -33,13 +34,17 @@ import {
 } from './readings';
 import { calibrations, changeCalibrations, storeUnsaved } from './recordStore';
 import type { FitMeta } from './records';
-import { gaveNothing, rereadShot } from './reread';
+import { rereadAway } from './recalcWork';
+import { gaveNothing, storedNubs } from './reread';
 import { fitCard } from './runCalibration';
 import { stamps, STAGES, versionOf, type Stage } from './stages';
-import { modelToJson } from './store';
 import type { SwatchReading } from './swatchRecord';
-import { rebuildSwatchPlan } from './swatch';
-import { putSwatchReading, rereadSwatch, swatchReadings } from './swatchPhotos';
+import {
+  putSwatchReading,
+  swatchCards,
+  swatchReadings,
+  swatchRows,
+} from './swatchPhotos';
 
 /** Off until the reader of stage `read` 3 is reviewed; `?recalc` turns it on for one page. */
 export const AUTO_RECALCULATE = false;
@@ -101,21 +106,7 @@ export function storedPhotos(
 ): MeasuredNub[][] {
   const out: MeasuredNub[][] = [];
   if (block.shots?.length) {
-    for (const s of block.shots) {
-      // patches beside a black strip that reads too bright are glare (photos.ts `withOwnBlackStrips`)
-      const bright = (n: MeasuredNub) => {
-        const cell = plan.nubs[n.index];
-        return (
-          cell.kind === 'recipe' &&
-          !!s.brightStrips?.includes(
-            plan.strips.indexOf(cellStrips(plan, cell.col).k),
-          )
-        );
-      };
-      out[s.photo - 1] = gaveNothing(s)
-        ? []
-        : (s.measured!.nubs as MeasuredNub[]).filter((n) => !bright(n));
-    }
+    for (const s of block.shots) out[s.photo - 1] = storedNubs(s, plan);
   } else {
     // blocks from before the photos were kept: the accepted cells alone
     const white = block.scale.whiteBase,
@@ -149,17 +140,53 @@ export function storedPhotos(
   return Array.from(out, (x) => x ?? []);
 }
 
+// a read that fails throws: the calibration stays due
 const storedPicture = async (key: string) =>
-  (await idbOp('kv', 'readonly', (s) => s.get(key)).catch(() => undefined)) as
+  (await idbOp('kv', 'readonly', (s) => s.get(key))) as
     StoredPicture | undefined;
 
 /**
+ * Whether the same photos read twice differ beyond their stated reading errors: guard G6 (guards.ts) per cell and
+ * photo without a between-photo scatter, one family over all readings. A reading in only one of the two differs.
+ */
+export function readingsDiffer(
+  a: readonly MeasuredNub[][],
+  b: readonly MeasuredNub[][],
+  cells: ReadonlySet<number>,
+): boolean {
+  const of = (p: readonly MeasuredNub[] | undefined) =>
+    (p ?? []).filter((n) => cells.has(n.index));
+  const counts = Array.from(
+    { length: Math.max(a.length, b.length) },
+    (_, i) => of(a[i]).length,
+  );
+  const family = counts.reduce((x, y) => x + y, 0);
+  return counts.some((n, i) => {
+    const other = new Map(of(b[i]).map((x) => [x.index, x]));
+    return (
+      other.size !== n ||
+      of(a[i]).some((x) => {
+        const y = other.get(x.index);
+        if (!y) return true;
+        if (x.lin.every((v, c) => v === y.lin[c])) return false;
+        if (!x.se || !y.se) return true;
+        const two = [logReading(x.lin, x.se), logReading(y.lin, y.se)];
+        return crossPhotoAgreement(two, 0, family).flag;
+      })
+    );
+  });
+}
+
+/**
  * The photos' readings for a recalculation: read again from the pictures when the reading method is newer and every
- * photo that gave readings has a usable picture, else as stored.
+ * photo that gave readings has a usable full picture, else as stored (a small copy from a setup file does not
+ * replace stored readings).
  */
 export async function photosOf(
   block: ReadingsBlock,
   plan: CardPlan,
+  signal?: AbortSignal,
+  onProgress?: (fraction: number) => void,
 ): Promise<{
   photos: MeasuredNub[][];
   read: number;
@@ -173,7 +200,8 @@ export async function photosOf(
   if (stored.read >= STAGES.read || !block.shots?.length) return stored;
   const photos = stored.photos.map((): MeasuredNub[] => []);
   const shots: ShotFacts[] = [];
-  for (const s of block.shots) {
+  for (const [at, s] of block.shots.entries()) {
+    onProgress?.(at / block.shots.length);
     if (gaveNothing(s)) {
       shots.push(s);
       continue;
@@ -181,7 +209,13 @@ export async function photosOf(
     const picture = await storedPicture(
       pictureKey(block.fittedAt, block.picturesOf ?? block.id, s.photo),
     );
-    const nubs = picture && (await rereadShot(picture, s, plan, block.scale));
+    const nubs =
+      picture && !('small' in picture)
+        ? await rereadAway(
+            { picture, shot: s, plan, bases: block.scale },
+            signal,
+          )
+        : undefined;
     // with one photo unreadable, fewer photos would be worse than the older reading of all of them
     if (!nubs) return stored;
     photos[s.photo - 1] = nubs;
@@ -261,6 +295,39 @@ const usable = (m: Model): boolean =>
       f.alb.every((v) => v >= 0 && v <= 1),
   );
 
+/** The filaments of a record as `model` has them. */
+const opticsOf = (
+  model: Model,
+  keys: readonly string[],
+  moved: readonly number[],
+): FilamentOptics[] => [
+  ...new Map(
+    moved.map((i) => {
+      const f = model.filaments[i];
+      const base = model.measuredBase?.[i] as RGB | undefined;
+      const optics: FilamentOptics = {
+        key: keys[i],
+        mut: [...f.mut] as RGB,
+        alb: [...f.alb] as RGB,
+        ...(base ? { base: [...base] as RGB } : {}),
+      };
+      return [keys[i], optics];
+    }),
+  ).values(),
+];
+
+/** Whether a stored record holds exactly these optics under today's light model. */
+const isStored = (filaments: readonly FilamentOptics[]): boolean =>
+  calibrations().records.some(
+    (r) =>
+      r.family === 'v1' &&
+      versionOf(r.model) >= STAGES.model &&
+      r.filaments.length === filaments.length &&
+      filaments.every((f) =>
+        r.filaments.some((o) => o.key === f.key && sameOptics(o, f)),
+      ),
+  );
+
 /** One record recalculated from its readings block; null: it stays as it is. Stores and shows nothing. */
 export async function recalculateRecord(
   record: CalibrationRecord,
@@ -276,27 +343,23 @@ export async function recalculateRecord(
   const plan = block.plan;
   if (!stale || !plan || record.family !== 'v1') return null;
   const accepted = new Set(block.readings.map((r) => r.cell));
-  const { photos, read, shots } = await photosOf(block, plan);
+  const { photos, read, shots } = await photosOf(block, plan, signal, (f) =>
+    onProgress?.(0.05 * f),
+  );
   signal.throwIfAborted();
+  // the same readings under the same combining, fit and light model give the same calibration
+  if (
+    versionOf(block.combine) >= STAGES.combine &&
+    versionOf(record.fit) >= STAGES.fit &&
+    versionOf(record.model) >= STAGES.model &&
+    !readingsDiffer(storedPhotos(block, plan), photos, accepted)
+  )
+    return null;
   const combined = combineMeasurements(
     photos,
     plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
   );
   const fitted = combined.nubs.filter((n) => accepted.has(n.index));
-  const unchanged =
-    fitted.length === block.readings.length &&
-    block.readings.every((r) =>
-      fitted.some(
-        (n) => n.index === r.cell && n.lin.every((v, c) => v === r.lin[c]),
-      ),
-    );
-  // the same readings under the same fit and light model give the same calibration
-  if (
-    unchanged &&
-    versionOf(record.fit) >= STAGES.fit &&
-    versionOf(record.model) >= STAGES.model
-  )
-    return null;
   const set = setOf(block);
   const base = await Sets.tableBase(set);
   const before = modelFromJson(block.start);
@@ -306,6 +369,18 @@ export async function recalculateRecord(
       latestOptics(block.filaments[i].key, f),
     ),
   });
+  const keys = block.filaments.map((f) => f.key);
+  const movedIn = (free: number[], obs: Observation[]) =>
+    [...new Set(obs.flatMap((o) => o.slots))].filter((f) => free.includes(f));
+  // no table is baked for a result that is not going to be used
+  const unwanted = (model: Model, free: number[], obs: Observation[]) => {
+    const moved = movedIn(free, obs);
+    return (
+      !record.filaments.every((f) => moved.some((i) => keys[i] === f.key)) ||
+      !usable(model) ||
+      isStored(opticsOf(model, keys, moved))
+    );
+  };
   const run = await fitCard({
     set,
     inUse,
@@ -319,68 +394,19 @@ export async function recalculateRecord(
     photons,
     workers,
     signal,
-    onProgress: (stage, f) =>
-      onProgress?.(
-        stage === 'coverage' ? 0 : stage === 'fit' ? 0.65 * f : 0.65 + 0.35 * f,
-      ),
+    unwanted,
+    onEstimate: (nth, f) => onProgress?.(0.05 + 0.05 * (nth + f)),
+    onProgress: (stage, f) => {
+      if (stage === 'fit') onProgress?.(0.15 + 0.45 * f);
+      else if (stage === 'bake') onProgress?.(0.6 + 0.25 * f);
+    },
   });
   if (!run) return null;
-  const { obs, free, start } = run;
-  let { res } = run;
-  let { readings } = run;
-  const keys = block.filaments.map((f) => f.key);
-  const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
-    free.includes(f),
-  );
-  if (!record.filaments.every((f) => moved.some((i) => keys[i] === f.key)))
-    return null;
-  // the old optics on the new readings, in the model and photons of the new fit
-  const old: Model = {
-    ...start,
-    filaments: start.filaments.map((f, i) => {
-      const o = record.filaments.find((x) => x.key === keys[i]);
-      return o ? { mut: [...o.mut] as RGB, alb: [...o.alb] as RGB } : f;
-    }),
-  };
-  const at = photons ?? CALIBRATED_PHOTONS;
-  const score = async (m: Model) =>
-    (
-      await runFit(m, obs, {
-        free: [],
-        fixedAlbedo: true,
-        photons: at,
-        signal,
-      })
-    ).after.reduce((a, b) => a + b, 0);
-  const oldScore = await score(old);
-  if (!((await score(res.fit.model)) <= oldScore)) {
-    // the search got stuck: from the old optics it cannot end worse
-    const again = await fitAndBake(old, obs, base, {
-      fit: readings.options as Parameters<typeof runFit>[2],
-      photons: at,
-      engine90: photons ? { photons } : {},
-      workers,
-      signal,
-    });
-    if (!((await score(again.fit.model)) <= oldScore)) return null;
-    res = again;
-    readings = { ...readings, start: modelToJson(old) };
-  }
+  const { res, readings, obs, free } = run;
   const model = res.fit.model;
-  if (!usable(model)) return null;
-  const optics = (i: number): FilamentOptics => {
-    const f = model.filaments[i];
-    const measuredBase = model.measuredBase?.[i] as RGB | undefined;
-    return {
-      key: keys[i],
-      mut: [...f.mut] as RGB,
-      alb: [...f.alb] as RGB,
-      ...(measuredBase ? { base: [...measuredBase] as RGB } : {}),
-    };
-  };
-  const filaments = [
-    ...new Map(moved.map((i) => [keys[i], optics(i)])).values(),
-  ];
+  if (unwanted(model, free, obs)) return null;
+  const moved = movedIn(free, obs);
+  const filaments = opticsOf(model, keys, moved);
   const {
     id: _id,
     filaments: _f,
@@ -447,9 +473,21 @@ const swatchStale = (r: SwatchReading) =>
 export async function recalculateSwatch(
   r: SwatchReading,
 ): Promise<SwatchChange | null> {
-  const rows = await rereadSwatch(r);
-  if (!rows) return null;
-  const swatch = rebuildSwatchPlan(r.plan);
+  const got = await swatchCards(r);
+  if (!got) return null;
+  const { swatch, cards } = got;
+  const all = new Set(
+    swatch.cards.flatMap((c) => c.plan.nubs.map((n) => n.index)),
+  );
+  if (
+    versionOf(r.combine) >= STAGES.combine &&
+    !cards.some((c) => readingsDiffer(c.stored, c.read, all))
+  )
+    return null;
+  const rows = swatchRows(
+    swatch,
+    cards.map((c) => c.read),
+  );
   const changes = rows.flatMap((row) => {
     const entry = swatch.entries.find((e) => e.nub === row.nub)!;
     const card = swatch.cards[entry.card];
@@ -462,7 +500,9 @@ export async function recalculateSwatch(
     );
     const name = Corr.materialRecipe(parts);
     const applied = r.applied.find((a) => a.recipe === name);
-    return applied ? [{ recipe: name, from: applied.lin, to: row.lin }] : [];
+    return applied && applied.lin.some((v, c) => v !== row.lin[c])
+      ? [{ recipe: name, from: applied.lin, to: row.lin }]
+      : [];
   });
   const values = Corr.replaceValues(changes);
   if (!values.length) return null;
@@ -491,6 +531,35 @@ const mark = (id: string) =>
     tried: { ...s.tried, [id]: stageSignature() },
   }));
 
+/**
+ * How often one stage version is tried (an assumption, not a measurement): enough for a tab closed on the way or a
+ * passing error, without repeating minutes of work at every start for good.
+ */
+export const ATTEMPTS = 3;
+
+/** Count a start before it is made. False: none is left, or the count cannot be stored. */
+function begin(id: string): boolean {
+  const at = stageSignature();
+  const had = calibrations().attempts?.[id];
+  const n = had?.at === at ? had.n : 0;
+  if (n >= ATTEMPTS) return false;
+  changeCalibrations((s) => ({
+    ...s,
+    attempts: { ...s.attempts, [id]: { at, n: n + 1 } },
+  }));
+  return !storeUnsaved();
+}
+
+/**
+ * Bytes a recalculation stores at most: the readings text with one more block (less than twice the text) and, for
+ * each set, a table twice (the kept copy and the set's slot).
+ */
+async function bytesFor(): Promise<number> {
+  const readings = (await readingsText())?.length ?? 0;
+  const table = JSON.stringify(currentTable()).length;
+  return 2 * readings + 2 * table * Sets.allSets().length;
+}
+
 /** The oldest calibration of the active set that is due, with its readings. */
 async function nextDue(seen: ReadonlySet<string>) {
   const blocks = readingsOfText((await readingsText()) ?? undefined);
@@ -517,39 +586,54 @@ async function run(opts: RecalculateOptions, done: Done): Promise<void> {
       if (storeUnsaved()) return;
       const due = await nextDue(seen);
       if (!due) break;
-      release ??= holdRefine();
       const { record, block } = due;
       seen.add(record.id);
-      const result = await recalculateRecord(record, block, opts);
-      opts.signal.throwIfAborted();
-      if (!result) {
-        mark(record.id);
-        continue;
-      }
-      const tables = await Sets.planReplacement(
-        record.id,
-        result.meta,
-        result.filaments,
-        result.fitted,
-        { signal: opts.signal, workers: opts.workers },
-      );
-      await ready();
-      opts.signal.throwIfAborted();
-      const applied = await withDataLock(() =>
-        Sets.applyReplacement(
+      if (!(await roomFor(await bytesFor()))) return;
+      if (!begin(record.id)) continue;
+      release ??= holdRefine();
+      try {
+        const result = await recalculateRecord(record, block, opts);
+        opts.signal.throwIfAborted();
+        if (!result) {
+          mark(record.id);
+          continue;
+        }
+        const tables = await Sets.planReplacement(
           record.id,
           result.meta,
           result.filaments,
-          tables,
-          async () => {
-            await addReadings([result.block]);
-            return readingsOfText((await readingsText()) ?? undefined).some(
-              (b) => b.id === result.block.id,
-            );
+          result.fitted,
+          {
+            signal: opts.signal,
+            workers: opts.workers,
+            onProgress: (f) => opts.onProgress?.(0.85 + 0.15 * f),
           },
-        ),
-      );
-      if (applied) done.cards.push(applied);
+        );
+        await ready();
+        opts.signal.throwIfAborted();
+        const stored = async () => {
+          await addReadings([result.block]);
+          return readingsOfText((await readingsText()) ?? undefined).some(
+            (b) => b.id === result.block.id,
+          );
+        };
+        const applied = await withDataLock(() =>
+          keepingStored(() =>
+            Sets.applyReplacement(
+              record.id,
+              result.meta,
+              result.filaments,
+              tables,
+              stored,
+            ),
+          ),
+        );
+        if (applied) done.cards.push(applied);
+      } catch (e) {
+        // this one waits for another start; the others go on
+        if (opts.signal.aborted) throw e;
+        console.warn('recalculation failed', e);
+      }
     }
   } finally {
     release?.();
@@ -558,9 +642,18 @@ async function run(opts: RecalculateOptions, done: Done): Promise<void> {
     if (!swatchStale(r) || tried()[r.id] === stageSignature()) continue;
     await ready();
     opts.signal.throwIfAborted();
-    const change = await withDataLock(() => recalculateSwatch(r));
-    if (change) done.swatches.push(change);
-    mark(r.id);
+    if (!(await roomFor(await bytesFor()))) return;
+    if (!begin(r.id)) continue;
+    try {
+      const change = await withDataLock(() =>
+        keepingStored(() => recalculateSwatch(r)),
+      );
+      if (change) done.swatches.push(change);
+      mark(r.id);
+    } catch (e) {
+      if (opts.signal.aborted) throw e;
+      console.warn('recalculation failed', e);
+    }
   }
 }
 

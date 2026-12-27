@@ -15,6 +15,7 @@ import { fitAndBake, type FitSummary } from './fit';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import type { Observation } from '../lightmodel/calibrate';
 import { shotFacts, type ShotFacts, type ShotInput } from './photos';
 import { draftReadings } from './readings';
 import {
@@ -159,6 +160,10 @@ export interface CardFitInput {
   signal: AbortSignal;
   onProgress?: CalibrationInput['onProgress'];
   onCoverage?: CalibrationInput['onCoverage'];
+  /** the progress of the two estimates made before the fit */
+  onEstimate?: (nth: 0 | 1, fraction: number) => void;
+  /** true: a fitted model that will not be used, so no table is baked for it */
+  unwanted?: (model: Model, free: number[], obs: Observation[]) => boolean;
 }
 
 /**
@@ -180,6 +185,8 @@ export async function fitCard({
   signal,
   onProgress,
   onCoverage,
+  onEstimate,
+  unwanted,
 }: CardFitInput) {
   const obs = buildObservations(plan, fitted);
   // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
@@ -187,7 +194,7 @@ export async function fitCard({
   onProgress?.('coverage', 0);
   const cov = (
     await runCoverage(
-      await cleanEstimate(set, signal),
+      await cleanEstimate(set, signal, (f) => onEstimate?.(0, f)),
       plan,
       accepted,
       ['limited', 'accepted'],
@@ -208,7 +215,7 @@ export async function fitCard({
       : used,
     set,
     free,
-    { photons, signal },
+    { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
   );
   const fit = calibrationInputs(start, set).fitOptions(free, photons, pairs);
   const readings = draftReadings({
@@ -229,6 +236,7 @@ export async function fitCard({
     engine90: photons ? { photons } : {},
     workers,
     signal,
+    ...(unwanted ? { skipBake: (r) => unwanted(r.model, free, obs) } : {}),
     onStage: (s) => {
       stage = s;
       progress(0);

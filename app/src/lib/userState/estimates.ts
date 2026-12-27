@@ -1,6 +1,10 @@
 // The estimates of filament sets as loading a setup file needs them: seconds of Monte Carlo, in a worker (on the
 // main thread where Worker is missing: node, jsdom), with the progress the app shows.
-import { modelFromSetAsync, type FilamentSet } from '../filaments';
+import {
+  modelFromSetAsync,
+  type FilamentSet,
+  type ModelFromSetOptions,
+} from '../filaments';
 import type { Model } from '../lightmodel/model';
 import { runWorkerOnce } from '../workers';
 import EstimateWorker from './estimate.worker?worker&inline';
@@ -9,6 +13,7 @@ export interface EstimateJob {
   set: FilamentSet;
   /** the shared terms to invert under; none: the generic ones */
   shared?: Model | Pick<Model, 'rback' | 'ri' | 'layer' | 'depth'>;
+  options?: Pick<ModelFromSetOptions, 'seed' | 'photons'>;
 }
 
 export async function modelsFor(
@@ -16,9 +21,10 @@ export async function modelsFor(
   onProgress: (frac: number) => void,
 ): Promise<Model[]> {
   const out: Model[] = [];
-  for (const [i, { set, shared }] of jobs.entries())
+  for (const [i, { set, shared, options }] of jobs.entries())
     out.push(
       await modelFromSetAsync(set, {
+        ...options,
         ...(shared ? { shared } : {}),
         onProgress: (done, total) =>
           onProgress((i + done / total) / jobs.length),
@@ -62,4 +68,32 @@ export async function computeEstimates(
   } finally {
     setProgress(null);
   }
+}
+
+/** `modelFromSetAsync` in a worker, without the banner of a file being loaded. */
+export async function estimateAway(
+  set: FilamentSet,
+  options: NonNullable<EstimateJob['options']>,
+  signal?: AbortSignal,
+  onProgress: (frac: number) => void = () => {},
+): Promise<Model> {
+  if (typeof Worker === 'undefined')
+    return modelFromSetAsync(set, {
+      ...options,
+      signal,
+      onProgress: (done, total) => onProgress(done / total),
+    });
+  const [model] = await runWorkerOnce<
+    Model[],
+    { frac?: number; models?: Model[]; error?: string }
+  >(new EstimateWorker(), [{ set, options }] satisfies EstimateJob[], {
+    signal,
+    onMessage: (m) => {
+      if (m.error !== undefined) throw new Error(m.error);
+      if (m.models) return { value: m.models };
+      onProgress(m.frac ?? 0);
+      return undefined;
+    },
+  });
+  return model;
 }

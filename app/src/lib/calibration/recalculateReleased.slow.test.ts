@@ -61,7 +61,7 @@ async function reload() {
 
 describe('a calibration stored by an earlier build', () => {
   it.each(folders)(
-    '%s: recalculated from its pictures, reloaded, undone, reloaded',
+    '%s: brought up to date, reloaded, undone, reloaded',
     async (folder) => {
       await Sets.resetSetupForTests();
       mem.clear();
@@ -81,6 +81,17 @@ describe('a calibration stored by an earlier build', () => {
       expect(staleFrom(inUse(), await blockNow())).toBe('read');
 
       const done = (await run())!;
+      // the read-2 build's fit is today's and today's reader reads its synthetic pictures the same, within their
+      // errors: it is kept
+      if (read === 2) {
+        expect(done.cards).toHaveLength(0);
+        expect(state()).toEqual(old);
+        await reload();
+        expect(state()).toEqual(old);
+        expect((await run())!.cards).toHaveLength(0);
+        expect(pictures()).toBe(2);
+        return;
+      }
       expect(done.cards).toHaveLength(1);
       expect(inUse()).toMatchObject({ replaces: old.id, fit: STAGES.fit });
       expect((await blockNow()).read).toBe(STAGES.read);

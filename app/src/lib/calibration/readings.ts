@@ -18,6 +18,7 @@ import {
   hasIdb,
   idbOp,
   idbWrite,
+  mayGiveUp,
   setReadingsUnsaved,
 } from '../state/storage';
 import { hash53, type CardPlan } from './card';
@@ -328,7 +329,7 @@ async function save(all: unknown[]): Promise<unknown[]> {
       (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0),
   );
   const gone = new Set<unknown>();
-  for (const next of [...victims, undefined]) {
+  for (const next of [...(mayGiveUp() ? victims : []), undefined]) {
     const blocks = all.filter((b) => !gone.has(b));
     if (!blocks.length) break;
     if (await idbWrite('kv', KEYS.readings, JSON.stringify({ blocks })))

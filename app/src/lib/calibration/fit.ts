@@ -104,6 +104,8 @@ export async function fitAndBake(
     onBake?: (done: number, total: number) => void;
     onStage?: (s: 'fit' | 'bake') => void;
     signal?: AbortSignal;
+    /** true: the fitted model is of no use, and no table is baked (`table` is then `base`) */
+    skipBake?: (fit: FitResult) => boolean;
   } = {},
 ): Promise<CalibrateResult> {
   opts.onStage?.('fit');
@@ -112,6 +114,8 @@ export async function fitAndBake(
     onProgress: opts.onFit,
     signal: opts.signal,
   });
+  if (opts.skipBake?.(fit))
+    return { fit, summary: summarizeFit(obs, fit), table: base };
   opts.onStage?.('bake');
   // no more components per mix than the replaced table holds (the printer's mix limit)
   const limit = Math.max(...base.recipes.map((r) => r.c.length));
