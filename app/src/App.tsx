@@ -428,6 +428,8 @@ export default function App({
   const [leftWidth, setLeftWidth] = useState(atStart.prefs.leftWidth);
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
+  /** the stored setup is in: before that the chip would show the default set and change under the pointer */
+  const [setupRead, setSetupRead] = useState(false);
   // the build plate under the model: a device preference, no undo step
   const [showPlate, setShowPlate] = useState(true);
   /** stored project state applied by the next setLoaded (restore on load) */
@@ -1337,6 +1339,7 @@ export default function App({
       // the stored setup is the first state of the timeline, not a step
       history.replace({ ...history.state, setup: Sets.getSetupState() });
       startUserStateMirror();
+      setSetupRead(true);
       const stub = new URLSearchParams(location.search).has('stub');
       const sess = loadSession();
       setPanelWidth(sess.prefs.panelWidth);
@@ -2939,14 +2942,20 @@ export default function App({
               }
             : null
         }
-        warnings={<WarningChip warnings={warnings} onAction={onWarning} />}
+        warnings={
+          <div className={setupRead ? 'setupbits' : 'setupbits unread'}>
+            <WarningChip warnings={warnings} onAction={onWarning} />
+          </div>
+        }
         chip={
-          <SetupChip
-            status={setup}
-            hexes={hexes}
-            open={showPrinter}
-            onToggle={() => setShowPrinter((v) => !v)}
-          />
+          <div className={setupRead ? 'setupbits' : 'setupbits unread'}>
+            <SetupChip
+              status={setup}
+              hexes={hexes}
+              open={showPrinter}
+              onToggle={() => setShowPrinter((v) => !v)}
+            />
+          </div>
         }
         exportButton={
           model
