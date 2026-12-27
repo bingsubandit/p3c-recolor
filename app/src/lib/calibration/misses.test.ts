@@ -5,7 +5,11 @@ import {
   shadowOnWhite,
 } from '../../../tests/helpers/damagedCard';
 import { linearToSrgb } from '../color';
+import * as Sets from '../sets';
 import { planCard } from './card';
+import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
+import { cardReadings } from './cardMeasure';
+import { combineMeasurements } from './combine';
 import { allMisses, anyMiss, photoMisses, sectionName } from './misses';
 import { shotFacts } from './photos';
 
@@ -70,6 +74,38 @@ describe('what a photo of the card did not read', () => {
     expect(all.leftOut).toEqual([4]);
     expect(all.elsewhere).toEqual([1]);
   });
+
+  it('asks for nothing more from three noisy photos, one of which missed a patch', async () => {
+    // noise of 6 sRGB levels per pixel; the recommendation needs a patch in no photo or a filament left estimated
+    const shots = [1, 2, 3].map((seed) =>
+      damagedShot(seed === 1 ? [shadowOnPatch(4)] : [], plan, { sd: 6, seed }),
+    );
+    const combined = combineMeasurements(
+      shots.map((s) =>
+        cardReadings(s.result as Exclude<typeof s.result, string>, plan),
+      ),
+      plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
+    );
+    const misses = shots.map((s, k) =>
+      photoMisses(plan, shotFacts(s, k + 1, plan), combined.dropped),
+    );
+    expect(misses.map((m) => [...m.cells.keys()])).toEqual([[4], [], []]);
+    expect(misses.flatMap((m) => m.sections)).toEqual([]);
+    expect(combined.nubs.filter((n) => n.index < plan.cells)).toHaveLength(
+      plan.cells,
+    );
+    const coverage = await runCoverage(
+      await cleanEstimate(Sets.activeSet()),
+      plan,
+      new Set(combined.nubs.map((n) => n.index)),
+      ['accepted'],
+      undefined,
+      { relSe: readingSes(combined.nubs) },
+    );
+    expect(
+      coverage.accepted!.materials.filter((m) => m.state !== 'calibrated'),
+    ).toEqual([]);
+  }, 240_000);
 
   it('says why for a photo that gave nothing', () => {
     const shot = damagedShot([]);

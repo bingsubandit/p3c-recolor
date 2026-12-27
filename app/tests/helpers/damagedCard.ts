@@ -60,9 +60,30 @@ export function shadowOnWhite(
   };
 }
 
+/** Gaussian noise of this many sRGB levels on every pixel, from a seed. */
+export interface Noise {
+  sd: number;
+  seed: number;
+}
+
+function addNoise(data: Uint8Array, { sd, seed }: Noise): void {
+  let s = seed >>> 0;
+  const uniform = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return (s + 0.5) / 2 ** 32;
+  };
+  for (let i = 0; i < data.length; i++) {
+    if (i % 4 === 3) continue;
+    const g =
+      Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+    data[i] = Math.max(0, Math.min(255, Math.round(data[i] + sd * g)));
+  }
+}
+
 export function damagedShot(
   spots: readonly Spot[],
   plan = planCard(),
+  noise?: Noise,
 ): ShotInput {
   const { png, corners } = renderCardPhoto(plan, {
     gradientX: 0,
@@ -70,6 +91,7 @@ export function damagedShot(
   });
   const img = PNG.sync.read(png);
   paint(img, plan, corners, spots);
+  if (noise) addNoise(img.data, noise);
   const image = {
     width: img.width,
     height: img.height,
