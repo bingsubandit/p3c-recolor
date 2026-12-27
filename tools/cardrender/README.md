@@ -1,5 +1,16 @@
 # cardrender: made-up photos of the calibration card with known colours
 
+**Rule (Maia, Dec 27, binding): "We do not apply fake effects we render them properly."** The picture that reaches the
+sensor comes from one rendered scene: real geometry (layer ridges, top lines, seams, foot, table, cloth), the plastics'
+measured optics, surface roughness, real lights with position, size, shape and colour, and a camera with a real lens.
+No fixed direction bins standing in for lights, no painted glare, sheen, shadow or gradient, no texture statistics laid
+over the picture, no hand weights: glare, shadow and uneven light come from a lamp, window, hand or phone in the scene,
+and irregular printing is changed geometry. After the lens only what a camera does: photon and read noise from the
+sensor's profile, Bayer sampling, tone curve and JPEG. Reuse only where exact (light adds up).
+
+**The generator below breaks this rule and is superseded**: kept until the rendered one replaces it; make no photos or
+claims with it.
+
 Purpose: test **photo reading** (detector, guards, card measurement) on photos whose true colours are known. It uses the
 app's own optics, so it can never support the light model or the choice of a calibration method, and passing here never
 replaces real photos.
