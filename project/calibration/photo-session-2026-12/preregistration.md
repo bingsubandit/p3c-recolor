@@ -205,3 +205,5 @@ The section "The normal captures serve 2B" says this session informs `MAX_PHOTOS
 **Expected effect, stated in advance** (development data and simulation, not verified on job 1): the benefit bar R = S_coord probably falls, so the calibration-benefit claim becomes easier to meet; the chosen arm differs from the one the old inputs would give in about 7 % of simulated draws.
 
 **Control.** Before the new runs, one (arm, set) is refitted from the old inputs on the new code and must reproduce the first freeze's calibrations exactly.
+
+Correction, Dec 27 (nothing above is rewritten): where Amendment 5 says standard errors of single readings grow "about 6 to 12 times", the measured growth on the four development photos is a median of 2.8 to 5.5 times per photo, at most 17 times.
