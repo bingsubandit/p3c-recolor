@@ -81,7 +81,9 @@ async function resetCal(page: Page) {
   const forget = page.getByRole('menuitem', { name: 'Forget calibration' });
   const n = await setup.getByTestId('spool').count();
   for (let i = 1; i <= n; i++) {
-    await setup.getByRole('button', { name: new RegExp(`^Slot ${i}:`) }).click();
+    await setup
+      .getByRole('button', { name: new RegExp(`^Slot ${i}:`) })
+      .click();
     const menu = picker.getByRole('button', { name: /^Calibration of / });
     if (await menu.isVisible()) {
       await menu.click();
