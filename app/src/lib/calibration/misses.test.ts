@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   damagedShot,
+  fadingGlare,
+  glareOnStrip,
   shadowOnPatch,
   shadowOnWhite,
 } from '../../../tests/helpers/damagedCard';
-import { linearToSrgb } from '../color';
 import * as Sets from '../sets';
 import { planCard } from './card';
 import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
@@ -39,29 +40,48 @@ describe('what a photo of the card did not read', () => {
     );
   });
 
-  it('names a black strip left out for reading too bright, though every patch was read', () => {
-    // glare that fades from the middle of the card: above the black limit over the strip as a whole, below it
-    // beside the patches (their windows are 5 mm from the middle, the strip's median is 4.25 mm from it)
-    const i = plan.strips.findIndex((s) => s.kind === 'black');
-    const strip = plan.strips[i];
-    const glare = Array.from({ length: 200 }, (_, k) => {
-      const v = (k * plan.height) / 200;
-      const lin = 0.14 * Math.exp(-(((v - plan.height / 2) / 8) ** 2));
-      return {
-        u0: strip.u0,
-        u1: strip.u1,
-        v0: v,
-        v1: v + plan.height / 200,
-        grey: Math.round(255 * linearToSrgb(lin)),
-      };
-    });
-    const p = read(1, glare);
-    expect(p.cells.size).toBe(0);
-    expect(p.sections.filter((s) => s.strip === i)).toEqual([
-      { strip: i, row: 0, why: 'too bright' },
-      { strip: i, row: 1, why: 'too bright' },
+  /** the third black strip: right of patches 4 and 12, serving patches 4, 5, 12 and 13 */
+  const black = 4;
+  const beside = [3, 4, 11, 12];
+
+  it('counts the patches beside a black strip that reads too bright as not read', () => {
+    // fading glare: above the black limit over the strip as a whole, below it in the windows beside the patches
+    const p = read(1, glareOnStrip(black, fadingGlare(0.14)));
+    expect([...p.cells]).toEqual(beside.map((i) => [i, 'too bright']));
+    expect(p.sections).toEqual([
+      { strip: black, row: 0, why: 'too bright' },
+      { strip: black, row: 1, why: 'too bright' },
     ]);
     expect(anyMiss([p])).toBe(true);
+  });
+
+  it('keeps the patches of the other row when glare on one section stays under the limit over the strip', () => {
+    const p = read(
+      1,
+      glareOnStrip(black, () => 0.12, 0, plan.height / 2),
+    );
+    expect([...p.cells.keys()]).toEqual([3, 4]);
+    expect(p.sections).toContainEqual({
+      strip: black,
+      row: 0,
+      why: 'shadow edge',
+    });
+  });
+
+  it('judges a strip with an edge in it: bright glare on one section takes all its patches', () => {
+    const p = read(
+      1,
+      glareOnStrip(black, () => 0.3, 0, plan.height / 2),
+    );
+    expect([...p.cells.keys()]).toEqual(beside);
+  });
+
+  it('keeps every patch beside a black strip with mild glare', () => {
+    const p = read(
+      1,
+      glareOnStrip(black, () => 0.02),
+    );
+    expect([p.cells.size, p.sections.length]).toEqual([0, 0]);
   });
 
   it('separates what every photo missed from what another photo read', () => {

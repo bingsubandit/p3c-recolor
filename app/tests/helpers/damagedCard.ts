@@ -1,6 +1,7 @@
 // The synthetic card photo (cardPhoto.ts) with marks painted over parts of it, and its reading as the marker
 // holds it.
 import { PNG } from 'pngjs';
+import { linearToSrgb } from '../../src/lib/color';
 import { planCard, type CardPlan } from '../../src/lib/calibration/card';
 import {
   cardHomography,
@@ -9,7 +10,10 @@ import {
   project,
   type Corners,
 } from '../../src/lib/calibration/cardMeasure';
-import type { ShotInput } from '../../src/lib/calibration/photos';
+import {
+  withOwnBlackStrips,
+  type ShotInput,
+} from '../../src/lib/calibration/photos';
 import { renderCardPhoto } from './cardPhoto';
 
 /** A rectangle of the card (mm) painted one grey (sRGB 0-255). */
@@ -60,6 +64,31 @@ export function shadowOnWhite(
   };
 }
 
+/** A reference strip lit to `lin(v)` over v0..v1 (card mm): glare on a black strip. */
+export function glareOnStrip(
+  strip: number,
+  lin: (v: number) => number,
+  v0 = 0,
+  v1 = planCard().height,
+  plan = planCard(),
+): Spot[] {
+  const s = plan.strips[strip];
+  const step = 0.1;
+  return Array.from({ length: Math.round((v1 - v0) / step) }, (_, k) => ({
+    u0: s.u0,
+    u1: s.u1,
+    v0: v0 + k * step,
+    v1: v0 + (k + 1) * step,
+    grey: Math.round(255 * linearToSrgb(lin(v0 + (k + 0.5) * step))),
+  }));
+}
+
+/** Glare fading from the middle of the card, `peak` linear there. */
+export const fadingGlare =
+  (peak: number, height = planCard().height) =>
+  (v: number): number =>
+    peak * Math.exp(-(((v - height / 2) / 8) ** 2));
+
 /** Gaussian noise of this many sRGB levels on every pixel, from a seed. */
 export interface Noise {
   sd: number;
@@ -102,17 +131,17 @@ export function damagedShot(
     Array.from({ length: 8 }, (_, j) => (i === j ? 0.04 : 0)),
   );
   const verdicts: Record<string, string> = {};
-  const result = measureCard(
-    { image, corners, cornerCov },
+  const missing = { black: false, white: false };
+  const result = withOwnBlackStrips(
+    measureCard({ image, corners, cornerCov }, plan, undefined, verdicts),
+    { image, corners, missing, verdicts },
     plan,
-    undefined,
-    verdicts,
   );
   return {
     image,
     corners,
     cornerCov,
-    missing: { black: false, white: false },
+    missing,
     front: false,
     result,
     verdicts,

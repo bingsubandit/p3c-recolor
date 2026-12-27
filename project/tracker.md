@@ -101,6 +101,8 @@ U.19, split a file into its objects (in this release). Scope: a Split button for
 
 U.20 (Maia, 2026-12-27: "ANY misses should be shown and we decide when to recommend a retake"): the photo step, the result and the saved calibration mark every unread patch and strip section on a picture of the card, with why (`MissMap.tsx`, `lib/calibration/misses.ts`). "Take another photo" is the main button only when a patch is in no photo or a filament would stay an estimate; that check now runs in the background while the photos are open and the run reuses it (same rows, same result).
 
+U.20 black strips (2026-12-27): a patch beside a black strip that reads too bright (over the whole strip) now counts as not read; before, its row window could pass and the glare was subtracted as black. Still open, lead decision: glare below the limit (strip linear 0.05 gives up to 7.6 dE00, 0.095 up to 24; the right-end strip of the real photos APC_0056/0059 reads 0.045 to 0.059 against about 0.015 on the others), and job 1 intake, which judges row windows only. `cardTrueColour.test.ts` checks every accepted patch of the synthetic scenes against its true colour.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.

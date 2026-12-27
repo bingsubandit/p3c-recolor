@@ -10,7 +10,7 @@ import {
   type CardMeasurement,
 } from './cardMeasure';
 import { WHITE_CLIPPED_TEXT } from './measure';
-import type { ShotFacts } from './photos';
+import { BESIDE_BRIGHT_TEXT, type ShotFacts } from './photos';
 
 export type MissWhy =
   | 'glare'
@@ -63,7 +63,8 @@ const GUARD_WHY: Record<string, MissWhy> = {
 function textWhy(text: string): MissWhy {
   for (const [key, guard] of Object.entries(GUARD_TEXT))
     if (text.startsWith(guard)) return GUARD_WHY[key];
-  if (text === WHITE_CLIPPED_TEXT) return 'too bright';
+  if (text === WHITE_CLIPPED_TEXT || text === BESIDE_BRIGHT_TEXT)
+    return 'too bright';
   if (text.includes('unevenly lit')) return 'uneven light';
   if (text.includes('glare')) return 'glare';
   if (text.includes('marked as unusable')) return 'marked unusable';
