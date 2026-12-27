@@ -20,6 +20,7 @@ import {
   type CardMeasurement,
   type Corners,
 } from '../lib/calibration/cardMeasure';
+import { outlineFault } from '../lib/calibration/cardEnds';
 import { cardSide } from '../lib/calibration/cardSide';
 import { needsWhitePaper } from './calibrationShared';
 import { FRONT_NOTE } from '../lib/calibration/photoText';
@@ -341,6 +342,14 @@ export function CardMarker({
     [read, plan],
   );
   const back = side === 'back' && !isFront;
+  // an outline that is not on the card reads the wrong cells (cardEnds.ts): no readings
+  const fault = useMemo(
+    () =>
+      current && typeof current.result !== 'string'
+        ? outlineFault(current.shot.image, current.shot.corners, plan)
+        : undefined,
+    [current, plan],
+  );
   const issues = useMemo<QualityIssue[]>(() => {
     const out = result ? cardQuality(result, plan) : [];
     if (back)
@@ -352,12 +361,22 @@ export function CardMarker({
           'This is the back of the card (its patches are mirrored): take a photo of the front.',
         retake: FRONT_NOTE,
       });
+    if (fault)
+      out.unshift({
+        code: 'outline-off',
+        severity: 'block',
+        nubs: [],
+        message: fault.edge
+          ? `The card is cut off at the ${fault.edge}.`
+          : "The outline is not on the card's ends.",
+        retake: 'Retake with the whole card in frame, or re-mark the corners.',
+      });
     return out;
-  }, [result, plan, back]);
+  }, [result, plan, back, fault]);
   const onQualityRef = useRef(onQuality);
   onQualityRef.current = onQuality;
   useEffect(() => onQualityRef.current?.(issues), [issues]);
-  const nubs = useMemo(() => (back ? [] : read), [back, read]);
+  const nubs = useMemo(() => (back || fault ? [] : read), [back, fault, read]);
   const onMeasuredRef = useRef(onMeasured);
   onMeasuredRef.current = onMeasured;
   useEffect(() => onMeasuredRef.current(nubs), [nubs]);

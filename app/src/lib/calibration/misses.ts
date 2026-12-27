@@ -129,7 +129,9 @@ export function photoMisses(
     : undefined;
   const has = (code: string) => facts.issues.some((i) => i.code === code);
   const readings =
-    measured && !has('back-of-card') ? cardReadings(measured, plan) : [];
+    measured && !has('back-of-card') && !has('outline-off')
+      ? cardReadings(measured, plan)
+      : [];
   const read = new Set(readings.filter((n) => !n.warning).map((n) => n.index));
   const whole: MissWhy | undefined = readings.length
     ? undefined

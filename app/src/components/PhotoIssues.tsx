@@ -25,9 +25,9 @@ export function PhotoIssues({
     i.nubs.length
       ? `Affected: ${noun}${i.nubs.length > 1 ? (noun === 'patch' ? 'es' : 's') : ''} ${i.nubs.map((n) => n + 1 + labelOffset).join(', ')}.`
       : '';
-  // one short sentence; for the back of the card its message already is one
+  // one short sentence; for the back of the card and a cut-off card the message already is one
   const what = (i: QualityIssue) =>
-    i.code === 'back-of-card'
+    i.code === 'back-of-card' || i.code === 'outline-off'
       ? i.message
       : i.code === 'clipped-highlights'
         ? 'White too bright: retake darker.'
