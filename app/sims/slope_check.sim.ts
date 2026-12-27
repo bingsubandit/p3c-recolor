@@ -25,36 +25,31 @@ const USED = {
   ],
 };
 
-it(
-  'slope check',
-  () => {
-    for (const set of ['generic', 'builtin'] as const) {
-      const table = set === 'builtin' ? legacy : generic;
-      const model = flatTopModel(
-        modelFromSet(set === 'builtin' ? BUILTIN_SET : GENERIC_SET, {
-          kernel: 'engine',
-          mcTarget: BAKE_TARGET_DE00,
-          seed: ESTIMATE_SEED,
-        }),
-      );
-      const rows = [];
-      for (let i = 11; i < table.recipes.length; i += 59) {
-        const t = table.recipes[i];
-        if (t.c.length < 2 || USED[set].includes(i)) continue;
-        const recipe = { slots: t.c, ratios: t.r };
-        rows.push({
-          i,
-          direct: [10, 15, 22.5].map((a) =>
-            // another seed than the baked knots', so the comparison sees the engine's noise
-            slopeColour(model, recipe, 'top', a, 11),
-          ),
-        });
-      }
-      writeFileSync(
-        join(process.env.SIM_OUT!, `check-${set}.json`),
-        JSON.stringify(rows),
-      );
+it('slope check', () => {
+  for (const set of ['generic', 'builtin'] as const) {
+    const table = set === 'builtin' ? legacy : generic;
+    const model = flatTopModel(
+      modelFromSet(set === 'builtin' ? BUILTIN_SET : GENERIC_SET, {
+        kernel: 'engine',
+        mcTarget: BAKE_TARGET_DE00,
+        seed: ESTIMATE_SEED,
+      }),
+    );
+    const rows = [];
+    for (let i = 11; i < table.recipes.length; i += 59) {
+      const t = table.recipes[i];
+      if (t.c.length < 2 || USED[set].includes(i)) continue;
+      const recipe = { slots: t.c, ratios: t.r };
+      rows.push({
+        i,
+        direct: [10, 15, 22.5].map((a) =>
+          // another seed than the baked knots', so the comparison sees the engine's noise
+          slopeColour(model, recipe, 'top', a, 11)),
+      });
     }
-  },
-  3600_000,
-);
+    writeFileSync(
+      join(process.env.SIM_OUT!, `check-${set}.json`),
+      JSON.stringify(rows),
+    );
+  }
+}, 3600_000);

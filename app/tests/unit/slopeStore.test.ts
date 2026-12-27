@@ -21,7 +21,9 @@ describe('saved slope colours', () => {
       [0.2, 0.3, 0.4],
     ] as const;
     const pairs = new Map([['top:x', pair as never]]);
-    const lows = new Map([['top:x', [0.3, 0.4, 0.5] as [number, number, number]]]);
+    const lows = new Map([
+      ['top:x', [0.3, 0.4, 0.5] as [number, number, number]],
+    ]);
     const fp = slopeFingerprint(model);
     await saveSlopes('slot', fp, pairs, lows);
     expect(await loadSlopes('slot', fp)).toEqual({

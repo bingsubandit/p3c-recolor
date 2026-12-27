@@ -54,6 +54,8 @@ type Slopes = {
   table: string;
   top: [number[], number[]][];
   under: [number[], number[]][];
+  top_low: number[][];
+  under_low: number[][];
 };
 const asset = json('public/legacy/slope_lin.json') as Slopes;
 const underFlat = json('public/legacy/under_lin.json').under_lin as number[][];
@@ -107,6 +109,10 @@ describe('shipped slope values', () => {
             expect(Math.abs(v - asset[side][i][k][c])).toBeLessThan(1e-4),
           ),
         );
+      for (const side of ['top', 'under'] as const)
+        slopeColour(model, r, side, 15).forEach((v, c) =>
+          expect(Math.abs(v - asset[`${side}_low`][i][c])).toBeLessThan(1e-4),
+        );
     }
   }, 120_000);
 
@@ -130,6 +136,10 @@ describe('shipped slope values', () => {
           slopeColour(m, r, side, angle).forEach((v, c) =>
             expect(Math.abs(v - generic[side][i][k][c])).toBeLessThan(1e-4),
           ),
+        );
+      for (const side of ['top', 'under'] as const)
+        slopeColour(m, r, side, 15).forEach((v, c) =>
+          expect(Math.abs(v - generic[`${side}_low`][i][c])).toBeLessThan(1e-4),
         );
     }
   }, 120_000);

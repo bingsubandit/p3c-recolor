@@ -470,8 +470,7 @@ export function planTopSlots(
         recipeKey(x.c.recipe) !== recipeKey(x.a.recipe),
     )
     .sort(
-      (x, y) =>
-        y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de) || x.band - y.band,
+      (x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de) || x.band - y.band,
     );
   for (const { slot, a, c, band } of wanted) {
     const s = c!.recipe;
@@ -950,7 +949,8 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
   if (tops.bandOf.some((m) => m.size)) {
     // the process of the project (template plus overrides; the mixed slots do not change it), as the preview reads it
     const settings = projectSettingsOf(plan, job);
-    const found: NonNullable<Awaited<ReturnType<typeof prepareTopFaces>>>[] = [];
+    const found: NonNullable<Awaited<ReturnType<typeof prepareTopFaces>>>[] =
+      [];
     for (const i of painted) {
       const t = await prepareTopFaces(
         zips[i],

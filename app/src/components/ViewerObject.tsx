@@ -365,15 +365,7 @@ export function ViewerObject({
     });
     surface.paint.setTable(table);
     world.render();
-  }, [
-    world,
-    surface,
-    base,
-    mode,
-    mixLuts,
-    highlight,
-    seeThrough,
-  ]);
+  }, [world, surface, base, mode, mixLuts, highlight, seeThrough]);
 
   return null;
 }

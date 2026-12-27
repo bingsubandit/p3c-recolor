@@ -163,9 +163,7 @@ describe('topRecipesOf (preview and estimate) follows the export', () => {
     const all = topRecipesOf(m, [assignmentFor(1, R)]).bands;
     slopeMixesFor(R)!.forEach((c, b) =>
       expect(all[b][1] && recipeKey(all[b][1])).toBe(
-        recipeKey(c.recipe) === recipeKey(R)
-          ? undefined
-          : recipeKey(c.recipe),
+        recipeKey(c.recipe) === recipeKey(R) ? undefined : recipeKey(c.recipe),
       ),
     );
     const { bytes, report } = await exportCube();

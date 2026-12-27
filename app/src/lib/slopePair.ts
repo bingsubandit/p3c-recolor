@@ -24,11 +24,4 @@ export const slopePair = (model: ModelV2, j: SlopeJob): SlopePair => {
 
 /** The value at the knot below 30 degrees. */
 export const slopeLow = (model: ModelV2, j: SlopeJob): RGB =>
-  slopeColour(
-    model,
-    j.recipe,
-    j.side,
-    LOW_SLOPE_ANGLE,
-    undefined,
-    j.photons,
-  );
+  slopeColour(model, j.recipe, j.side, LOW_SLOPE_ANGLE, undefined, j.photons);

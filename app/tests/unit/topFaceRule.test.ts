@@ -84,7 +84,9 @@ describe('topFaceDecision', () => {
         topRecipe: true,
         onTopReport: (r) => (rep = r),
       });
-      expect(rep!.repainted).toBe([...d].filter((v) => v === paintCode(BAND_TOP)).length);
+      expect(rep!.repainted).toBe(
+        [...d].filter((v) => v === paintCode(BAND_TOP)).length,
+      );
       expect(rep!.thin).toBe([...d].filter((v) => v === TOP_THIN).length);
     }
   });
@@ -194,7 +196,8 @@ describe('the angle rule', () => {
   it('the noise the tolerance allows splits no facet at any of the four edges', () => {
     // vertices moved by up to 1e-4 mm on a 2 mm facet tilt it by about 0.006 degrees
     let seed = 1;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    const rnd = () =>
+      ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
     for (const edge of BAND_EDGES_DEG)
       for (const off of [-0.05, 0, 0.05]) {
         const codes = new Set<number>();

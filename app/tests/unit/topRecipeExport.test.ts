@@ -255,8 +255,9 @@ describe('top-recipe export', () => {
       return {
         bytes,
         paint: paints(f['3D/3dmodel.model']).map(stateOf),
-        colours: JSON.parse(f['Metadata/project_settings.config'])
-          .filament_colour as string[],
+        colours: JSON.parse(
+          f['Metadata/project_settings.config'],
+        ).filament_colour as string[],
       };
     };
     const [, b22, b45, b67] = slopeMixesFor(R)!.map((c) => c.recipe);
@@ -326,8 +327,9 @@ describe('top-recipe export', () => {
     const shown = topRecipesOf(model, assignments);
     choices.forEach((c, b) => {
       const printed = bandOf[b].size > 0;
-      expect(printed && recipeKey(shown.bands[b][1]) === recipeKey(c.recipe))
-        .toBe(printed);
+      expect(
+        printed && recipeKey(shown.bands[b][1]) === recipeKey(c.recipe),
+      ).toBe(printed);
       expect(shown.bands[b][1] !== undefined).toBe(printed);
     });
   });

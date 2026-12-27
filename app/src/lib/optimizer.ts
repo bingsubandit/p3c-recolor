@@ -433,11 +433,7 @@ export function setFlatTopSource(
   slopes: SlopeSource | null = null,
   lows: LowSource | null = null,
 ): void {
-  if (
-    source === flatTopSource &&
-    slopes === slopeSource &&
-    lows === lowSource
-  )
+  if (source === flatTopSource && slopes === slopeSource && lows === lowSource)
     return;
   flatTopSource = source;
   slopeSource = slopes;

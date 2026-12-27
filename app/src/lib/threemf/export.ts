@@ -4,12 +4,7 @@ import type { ColorAssignment, ExportFn, LoadedModel, Recipe } from '../types';
 import type JSZip from 'jszip';
 import type { RawModel } from './load';
 import { isShare, type ShareRaw } from '../scene/share';
-import {
-  bandChoices,
-  previewHex,
-  recipeKey,
-  getRoles,
-} from '../optimizer';
+import { bandChoices, previewHex, recipeKey, getRoles } from '../optimizer';
 import { PAINT_BANDS, paintedBand } from '../topFaceRule';
 import {
   identityColours,

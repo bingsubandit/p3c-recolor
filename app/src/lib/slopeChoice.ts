@@ -66,7 +66,9 @@ export function errorSigma(walls: readonly RGB[]): number {
   for (let k = 0; k < 20; k++)
     sigma *=
       ERROR_DE00 /
-      median(v.map((x, i) => deltaE00(linToLab(times(x, z, i * 3, sigma)), lab[i])));
+      median(
+        v.map((x, i) => deltaE00(linToLab(times(x, z, i * 3, sigma)), lab[i])),
+      );
   return sigma;
 }
 
