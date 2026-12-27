@@ -7,6 +7,7 @@ import { PNG } from 'pngjs';
 import { expect, it } from 'vitest';
 import { rebuildCardPlan } from '../src/lib/calibration/card';
 import { decodeDngPhoto, intakePhoto } from '../src/lib/benchmark/intake';
+import type { Corners } from '../src/lib/calibration/cardMeasure';
 import { loadJob1Photos } from '../src/lib/benchmark/job1Score';
 import { memoryCache, sha256Hex } from '../src/lib/benchmark/registrationCache';
 
@@ -28,7 +29,28 @@ it.skipIf(!process.env.OUT)(
       );
       const decoded = decodeDngPhoto(p.bytes);
       const r = intakePhoto(
-        { pieceId: `eval2b-job1-${p.card}`, design: null, regions: [] },
+        {
+          pieceId: `eval2b-job1-${p.card}`,
+          design: { file: `plan_${p.card}.json`, sha256: plan.planId },
+          // the reader wants one region per cell of the plan
+          regions: plan.nubs.slice(0, plan.cells).map((n) => ({
+            regionId: `cell${n.index + 1}`,
+            kind: 'cell' as const,
+            surface: 'wall' as const,
+            angleDeg: 90,
+            recipeIntended: {
+              comps: [...n.recipe.slots],
+              ratios: [...n.recipe.ratios],
+            },
+            recipeSliced: null,
+            slicedSource: null,
+            assignedRefs: null,
+            eligibility: {
+              estimate: 'confirmation' as const,
+              calibrated: 'confirmation' as const,
+            },
+          })),
+        },
         { name: p.name, storedSha256: sha256Hex(p.bytes) },
         p.bytes,
         { plan, cache: memoryCache(), decode: () => decoded },
@@ -54,13 +76,13 @@ it.skipIf(!process.env.OUT)(
               png.data.set([255, 0, 0, 255], (y * png.width + x) * 4);
           }
       };
-      const c = r.registration.corners as [number, number][] | null;
-      c?.forEach(([x, y], i) => {
-        const [u, v] = c[(i + 1) % 4];
+      const c = r.registration.corners as Corners | null;
+      c?.forEach((a, i) => {
+        const b = c[(i + 1) % 4];
         for (let t = 0; t <= 1; t += 0.0005)
-          dot((x + (u - x) * t) * k, (y + (v - y) * t) * k, 1);
+          dot((a.x + (b.x - a.x) * t) * k, (a.y + (b.y - a.y) * t) * k, 1);
       });
-      if (c) dot(c[0][0] * k, c[0][1] * k, 8);
+      if (c) dot(c[0].x * k, c[0].y * k, 8);
       writeFileSync(
         join(out, p.name.replace(/\.dng$/i, '.png')),
         PNG.sync.write(png),
