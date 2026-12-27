@@ -21,16 +21,20 @@ describe('saved slope colours', () => {
       [0.2, 0.3, 0.4],
     ] as const;
     const pairs = new Map([['top:x', pair as never]]);
+    const lows = new Map([['top:x', [0.3, 0.4, 0.5] as [number, number, number]]]);
     const fp = slopeFingerprint(model);
-    await saveSlopes('slot', fp, pairs);
-    expect(await loadSlopes('slot', fp)).toEqual([...pairs]);
-    expect(await loadSlopes('other slot', fp)).toEqual([]);
+    await saveSlopes('slot', fp, pairs, lows);
+    expect(await loadSlopes('slot', fp)).toEqual({
+      pairs: [...pairs],
+      low: [...lows],
+    });
+    expect((await loadSlopes('other slot', fp)).pairs).toEqual([]);
     const changed = slopeFingerprint({
       ...model,
       layer: model.layer * 2,
     });
     expect(changed).not.toBe(fp);
-    expect(await loadSlopes('slot', changed)).toEqual([]);
+    expect((await loadSlopes('slot', changed)).pairs).toEqual([]);
   });
 
   it('SLOPE_VERSION is bumped when the engine gives other values', () => {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { check3mf, hasPython, meshProblems } from '../../../tests/check3mf';
-import { TOP_MID, TOP_THIN, topFaceDecision } from '../topFaceRule';
+import { paintedBand, TOP_THIN, topFaceDecision } from '../topFaceRule';
 import type { LoadedModel } from '../types';
 import { exportP3C } from './export';
 import { isClosedMesh, load, parseModelXml, type Mesh } from './load';
@@ -134,7 +134,7 @@ describe('bundled lighthouse', () => {
       const twice = Math.hypot(...n);
       const angle = (Math.acos(n[2] / twice) * 180) / Math.PI;
       if (angle < 45 || angle >= 67.4) continue;
-      if (d[t] === TOP_MID) area.mid += twice / 2;
+      if (paintedBand(d[t]) !== undefined) area.mid += twice / 2;
       if (d[t] === TOP_THIN) area.thin += twice / 2;
     }
     expect(area.mid).toBeGreaterThan(1000);

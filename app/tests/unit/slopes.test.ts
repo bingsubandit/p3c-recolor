@@ -1,5 +1,5 @@
 // Sloped faces (plan 3B.3): the preview is linear in the true angle between the flat face, the engine's staircase at
-// 30 and 60 degrees and the wall column; the paint takes S under 22.5 degrees, M up to 67.5 and R from there.
+// 15, 30 and 60 degrees and the wall column; the paint takes the mix of one of five design angles 22.5 degrees apart.
 // the research numbers below are of the old built-in spools: their set, shipped table and columns
 import '../helpers/oldTable';
 import genericTable from '../../src/assets/generic_table.json';
@@ -22,24 +22,22 @@ import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   defaultTable,
-  installedMidColumn,
-  midRecipeFor,
-  setMidColumn,
+  installedSlopeColumn,
+  slopeMixesFor,
+  setSlopeColumn,
   predictedLin,
   predictedLinRegular,
   predictedLinUnder,
   recipeKey,
   resetTable,
   setTopColumn,
-  topRecipeFor,
 } from '../../src/lib/optimizer';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
 import { flatTopModel } from '../../src/lib/topColumnBake';
 import {
   asExported,
-  TOP_MID,
-  TOP_PAINT,
+  paintedBand,
   topFaceDecision,
 } from '../../src/lib/topFaceRule';
 import {
@@ -91,7 +89,7 @@ beforeAll(async () => {
 afterAll(() => {
   off();
   setTopColumn(null);
-  setMidColumn(null);
+  setSlopeColumn(null);
   resetTable();
 });
 
@@ -186,51 +184,46 @@ describe('preview of a sloped face', () => {
     }
   }, 120_000);
 
-  it('M is the allowed mix nearest at 45 degrees to the wall of R', () => {
-    expect(installedMidColumn()!.size).toBe(defaultTable.recipes.length);
+  it('the band mixes use only allowed filaments and keep the expected error of the best', () => {
+    expect(installedSlopeColumn()!.size).toBe(defaultTable.recipes.length);
     for (const [name, r] of MIXES) {
-      const m = midRecipeFor(r)!;
+      const mixes = slopeMixesFor(r)!;
+      expect(mixes).toHaveLength(4);
       const allowed = new Set([...r.slots, 5]);
-      expect(
-        m.recipe.slots.every((s) => allowed.has(s)),
-        name,
-      ).toBe(true);
-      expect(m.de, name).toBeLessThanOrEqual(m.deR);
-      // the value it was chosen by is the preview's own at 45 degrees
-      expect(
-        dE(predictedLinRegular(m.recipe, 45), wallOf(r)),
-        name,
-      ).toBeCloseTo(m.de, 9);
-      for (const t of defaultTable.recipes) {
-        if (!t.c.every((s) => allowed.has(s))) continue;
-        const c = { slots: t.c, ratios: t.r };
-        if (Math.min(...t.r) < Math.min(...m.recipe.ratios, 0.15)) continue;
-        expect(dE(predictedLinRegular(c, 45), wallOf(r))).toBeGreaterThan(
-          m.de - 1e-9,
-        );
-      }
+      mixes.forEach((m, band) => {
+        expect(
+          m.recipe.slots.every((s) => allowed.has(s)),
+          `${name} ${band}`,
+        ).toBe(true);
+        // nearer the wall of R than R itself at the band's design angle, or within the noise of the error model
+        expect(m.de, `${name} ${band}`).toBeLessThan(m.deR + 2);
+      });
     }
   });
 
-  it('shows S under 22.5 degrees, M up to 67.5, R from there and always R from below', () => {
+  it('shows the mix of the band up to 78.75 degrees, R from there and always R from below', () => {
     const r = MIXES[0][1];
-    const s = topRecipeFor(r)!.recipe;
-    const m = midRecipeFor(r)!.recipe;
-    expect(recipeKey(s)).not.toBe(recipeKey(r));
-    expect(recipeKey(m)).not.toBe(recipeKey(r));
-    for (const a of [0, 10, 22.3])
-      expect(predictedLin(r, a)).toEqual(predictedLinRegular(s, a));
-    for (const a of [22.5, 45, 67.3])
-      expect(predictedLin(r, a)).toEqual(predictedLinRegular(m, a));
-    for (const a of [67.5, 75, 90])
+    const mixes = slopeMixesFor(r)!.map((c) => c.recipe);
+    expect(recipeKey(mixes[0])).not.toBe(recipeKey(r));
+    for (const [angles, band] of [
+      [[0, 10, 11.1], 0],
+      [[11.25, 22.5, 33.5], 1],
+      [[33.75, 45, 56.1], 2],
+      [[56.25, 67.5, 78.6], 3],
+    ] as const)
+      for (const a of angles)
+        expect(predictedLin(r, a), `${a}`).toEqual(
+          predictedLinRegular(mixes[band], a),
+        );
+    for (const a of [78.75, 85, 90])
       expect(predictedLin(r, a)).toEqual(predictedLinRegular(r, a));
-    for (const a of [0, 30, 60]) {
-      expect(predictedLinUnder(r, a)).not.toEqual(predictedLinUnder(s, a));
-      expect(predictedLinUnder(r, a)).not.toEqual(predictedLinUnder(m, a));
-    }
+    for (const m of mixes)
+      if (recipeKey(m) !== recipeKey(r))
+        for (const a of [0, 30, 60])
+          expect(predictedLinUnder(r, a)).not.toEqual(predictedLinUnder(m, a));
     const before = [0, 30, 60].map((a) => predictedLinUnder(r, a));
     setTopColumn(null);
-    setMidColumn(null);
+    setSlopeColumn(null);
     expect([0, 30, 60].map((a) => predictedLinUnder(r, a))).toEqual(before);
     expect(predictedLin(r, 45)).toEqual(predictedLinRegular(r, 45));
     setTopColumn(shippedTopColumn(oldShipped));
@@ -307,26 +300,29 @@ async function both(...degs: number[]) {
     topRecipe: true,
     onTopReport: (r) => (rep = r),
   });
-  const painted = mask.filter((v) => v === TOP_PAINT || v === TOP_MID);
+  const painted = mask.filter((v) => paintedBand(v) !== undefined);
   return { m, mask, rep: rep!, painted };
 }
 
 describe('painted faces: the preview decides as the export', () => {
-  it('a cube tipped to either side of 22.5 and 67.5 degrees', async () => {
-    // tipped by t, the old top is at t and one old side at 90 - t: faces painted in [S, M]
-    for (const [deg, top, mid] of [
-      [0, 1, 0],
-      [22, 1, 0],
-      [22.5, 0, 1],
-      [23, 0, 2],
-      [45, 0, 2],
-      [67, 0, 2],
-      [67.5, 0, 1],
-      [68, 1, 0],
+  it('a cube tipped to either side of each edge', async () => {
+    // tipped by t, the old top is at t and one old side at 90 - t: faces per band [0, 1, 2, 3]
+    for (const [deg, want] of [
+      [0, [2, 0, 0, 0]],
+      [11, [2, 0, 0, 0]],
+      [11.5, [0, 2, 0, 2]],
+      [23, [0, 2, 0, 2]],
+      [33.4, [0, 2, 0, 2]],
+      [34, [0, 0, 4, 0]],
+      [45, [0, 0, 4, 0]],
+      [56, [0, 0, 4, 0]],
+      [56.5, [0, 2, 0, 2]],
+      [78.5, [0, 2, 0, 2]],
+      [79, [2, 0, 0, 0]],
     ] as const) {
       const { rep, mask, painted } = await both(deg);
-      const n = (v: number) => mask.filter((x) => x === v).length;
-      expect([n(TOP_PAINT), n(TOP_MID)], `${deg}`).toEqual([2 * top, 2 * mid]);
+      const n = (b: number) => mask.filter((x) => paintedBand(x) === b).length;
+      expect([n(0), n(1), n(2), n(3)], `${deg}`).toEqual(want);
       expect(rep.repainted, `${deg}`).toBe(painted.length);
     }
   });

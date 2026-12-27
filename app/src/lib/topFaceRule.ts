@@ -1,21 +1,22 @@
 // The one decision "which mix does this triangle get", shared by the preview (Viewer) and the export
 // (threemf/topFaces.ts), so the preview shows what the export prints.
 //
-// Mixes are designed for the angles of DESIGN_ANGLES: the top mix S (flat), the middle mix M (45 degrees) and the wall
-// mix R. An upward face takes the mix of the nearest design angle. A triangle is painted in S or M when (a) it faces up
-// and is nearer to that angle than to 90 (a downward face never is: the export and Bambu paint upward faces only), and
-// (b) enough material lies under it: Bambu paints
-// `top_color_penetration_layers` (N) layers from the top face down, so the roof needs N layer midplanes between its
-// underside (the next surface straight below, a cavity ceiling) and the top face. Fewer keeps the regular recipe
-// (the safe end). Layers are the slicer's: the first one `initial_layer_print_height` thick, the rest `layer_height`.
+// Mixes are designed for the angles of DESIGN_ANGLES: four bands from flat (band 0) up to the wall mix R at 90
+// degrees. An upward face takes the mix of the band of the nearest design angle. A triangle is painted when (a) it
+// faces up and is nearer to that angle than to 90 (a downward face never is: the export and Bambu paint upward faces
+// only), and (b) enough material lies under it: Bambu paints `top_color_penetration_layers` (N) layers from the top
+// face down, so the roof needs N layer midplanes between its underside (the next surface straight below, a cavity
+// ceiling) and the top face. Fewer keeps the regular recipe (the safe end). Layers are the slicer's: the first one
+// `initial_layer_print_height` thick, the rest `layer_height`.
 //
-// A flat (S) triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a triangle that
-// is only partly over a too-shallow cavity keeps the regular recipe. A sloped (M) triangle is judged at its centroid: the
-// lower corner of a slope sits on a rim where the depth straight below is zero, although the face is backed.
+// A flat (band 0) triangle is judged at seven points (its corners, its edge midpoints and its centroid), so a
+// triangle that is only partly over a too-shallow cavity keeps the regular recipe. A sloped triangle is judged at its
+// centroid: the lower corner of a slope sits on a rim where the depth straight below is zero, although the face is
+// backed.
 import type { RepeatedMesh } from './types';
 
-/** Angles from horizontal the mixes are designed for, in the order of the bands: S, M, R (project/decisions.md Dec 25). */
-export const DESIGN_ANGLES = [0, 45, 90] as const;
+/** Angles from horizontal the mixes are designed for, in the order of the bands (project/decisions.md Dec 27). */
+export const DESIGN_ANGLES = [0, 22.5, 45, 67.5, 90] as const;
 
 /** Where the band changes: half way between neighbouring design angles. */
 export const BAND_EDGES_DEG: readonly number[] = DESIGN_ANGLES.slice(1).map(
@@ -29,9 +30,10 @@ export const BAND_EDGES_DEG: readonly number[] = DESIGN_ANGLES.slice(1).map(
  */
 export const TOP_ANGLE_TOLERANCE_DEG = 0.1;
 
-export const BAND_TOP = 0; // S
-export const BAND_MID = 1; // M
-export const BAND_WALL = 2; // R
+export const BAND_TOP = 0; // the flat band
+export const BAND_WALL = DESIGN_ANGLES.length - 1; // R
+/** bands with a mix of their own: all below the wall */
+export const PAINT_BANDS = BAND_WALL;
 
 /** The angle rule, in one place: the band of an upward face `angleDeg` from horizontal (an edge belongs above). */
 export const bandOf = (angleDeg: number): number =>
@@ -45,10 +47,14 @@ export interface TopRuleProcess {
   topColourLayers: number;
 }
 
-export const TOP_NONE = 0; // not an upward face of the S or M band
-export const TOP_PAINT = 1; // gets the top mix S
-export const TOP_THIN = 2; // a candidate kept in the regular recipe: too little material under it
-export const TOP_MID = 3; // gets the middle mix M
+/** The decision per triangle: `TOP_NONE`, the code of a band (`paintCode`) or `TOP_THIN`. */
+export const TOP_NONE = 0; // not an upward face below the wall band
+export const paintCode = (band: number): number => band + 1;
+/** a candidate kept in the regular recipe: too little material under it */
+export const TOP_THIN = PAINT_BANDS + 1;
+/** The band a painted triangle's code names, undefined for the others. */
+export const paintedBand = (code: number): number | undefined =>
+  code > TOP_NONE && code < TOP_THIN ? code - 1 : undefined;
 
 /**
  * `topFaceDecision` as the export applies it to meshes placed more than once (threemf/topFaces.ts): one paint per
@@ -112,7 +118,7 @@ export const midplaneOf = (
 
 /**
  * Decision per triangle of a world-space soup (9 numbers per triangle, z up, counter-clockwise from outside):
- * TOP_PAINT, TOP_MID, TOP_THIN or TOP_NONE.
+ * `paintCode(band)`, TOP_THIN or TOP_NONE.
  */
 export function topFaceDecision(
   soup: ArrayLike<number>,
@@ -140,9 +146,7 @@ export function topFaceDecision(
     const flat = band === BAND_TOP;
     out[t] = isThin(scene, soup, o, proc, flat ? WEIGHTS : CENTROID)
       ? TOP_THIN
-      : flat
-        ? TOP_PAINT
-        : TOP_MID;
+      : paintCode(band);
   }
   return out;
 }

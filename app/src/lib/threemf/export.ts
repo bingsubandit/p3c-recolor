@@ -5,14 +5,12 @@ import type JSZip from 'jszip';
 import type { RawModel } from './load';
 import { isShare, type ShareRaw } from '../scene/share';
 import {
-  midRecipeFor,
+  bandChoices,
   previewHex,
   recipeKey,
-  topRecipeFor,
   getRoles,
-  type TopChoice,
 } from '../optimizer';
-import { TOP_MID, TOP_PAINT } from '../topFaceRule';
+import { PAINT_BANDS, paintedBand } from '../topFaceRule';
 import {
   identityColours,
   localAssignments,
@@ -95,7 +93,7 @@ export interface ExportContext {
    */
   seeThroughExtruders?: readonly number[];
   /**
-   * Paint the upward faces in the mix of their band (topFaceRule.ts; `optimizer.topRecipeFor`; `ensureTopRecipes`
+   * Paint the upward faces in the mix of their band (topFaceRule.ts; `optimizer.bandChoices`; `ensureTopRecipes`
    * first). The app's export of a model turns it on; calibration and test prints print exactly the recipes they are
    * given, so it is off unless asked for. Not for textured models.
    */
@@ -107,8 +105,7 @@ export interface ExportContext {
 }
 
 const CHOOSER = {
-  top: (r: Recipe): TopChoice | undefined => topRecipeFor(r),
-  mid: (r: Recipe): TopChoice | undefined => midRecipeFor(r),
+  bands: (r: Recipe, sloped: boolean) => bandChoices(r, sloped),
   hex: previewHex,
 };
 
@@ -120,12 +117,9 @@ export const planTopSlots = (
   used?: BandSlots,
 ) => planTopSlotsFor(plan, assignments, seeThrough, used, CHOOSER);
 
-/** The top and middle mixes of one object, by its own extruders (see `topRecipesOf`). */
+/** The mixes of one object by band, by its own extruders (see `topRecipesOf`). */
 export interface TopRecipes {
-  tops: Record<number, Recipe>;
-  keepR: Set<number>;
-  mids: Record<number, Recipe>;
-  keepMidR: Set<number>;
+  bands: Record<number, Recipe>[];
 }
 
 type TopModel = Pick<LoadedModel, 'raw' | 'usedExtruders'> &
@@ -135,11 +129,11 @@ const isTextured = (m: TopModel) =>
   (m.raw as { kind?: string } | undefined)?.kind === 'textured';
 
 /**
- * The top and middle mixes of a scene export, for the preview and the print estimate, object by object: `tops` maps a
- * source extruder to its S where faces are repainted; `keepR` lists the extruders whose S faces stay in the wall recipe
- * (textured model, see-through, no slot left within Studio's limits). `mids` and `keepMidR` are the same for M. The
- * same plan as `exportScene` with `topRecipe`, given the preview's decision per triangle `topMask` (without it every
- * colour counts as on faces of both bands). Assignments and see-through are by colour id.
+ * The mixes of a scene export by band, for the preview and the print estimate, object by object: `bands[b]` maps a
+ * source extruder to the mix its faces of band `b` are painted in; an extruder absent there prints its wall recipe
+ * (textured model, see-through, no slot left within Studio's limits, no mix yet). The same plan as `exportScene` with
+ * `topRecipe`, given the preview's decision per triangle `topMask` (without it every colour counts as on faces of
+ * every band). Assignments and see-through are by colour id.
  */
 export function sceneTopRecipesOf(
   objects: readonly {
@@ -163,62 +157,36 @@ export function sceneTopRecipesOf(
   const painted = objects.filter((o) => !isTextured(o.model));
   let used: BandSlots | undefined;
   if (painted.every((o) => o.topMask && o.model.states)) {
-    used = { top: new Set(), mid: new Set() };
+    used = Array.from({ length: PAINT_BANDS }, () => new Set<number>());
     for (const { model, colours, topMask } of painted)
       for (let t = 0; t < topMask!.length; t++) {
-        const band = topMask![t];
-        if (band !== TOP_PAINT && band !== TOP_MID) continue;
+        const band = paintedBand(topMask![t]);
+        if (band === undefined) continue;
         const slot = base.map.get(
           colour(colours, model.states![t] || model.usedExtruders[0]),
         );
-        if (slot !== undefined)
-          (band === TOP_MID ? used.mid : used.top).add(slot);
+        if (slot !== undefined) used[band].add(slot);
       }
   }
-  const { plan, topOf, midOf } = planTopSlots(
-    base,
-    assignments,
-    seeThrough,
-    used,
-  );
-  const shown = (
-    of: ReadonlyMap<number, number>,
-    choose: (r: Recipe) => TopChoice | undefined,
-  ) => {
+  const { plan, bandOf } = planTopSlots(base, assignments, seeThrough, used);
+  const shown = bandOf.map((of) => {
     const recipes: Record<number, Recipe> = {};
-    const keep = new Set(seeThrough);
     for (const a of assignments) {
       const slot = base.map.get(a.sourceExtruder);
       const to = slot === undefined ? undefined : of.get(slot);
-      const s = choose(a.recipe)?.recipe;
-      if (!s || seeThrough.has(a.sourceExtruder)) continue;
-      if (to !== undefined)
-        recipes[a.sourceExtruder] =
-          to > plan.physical ? plan.mixed[to - plan.physical - 1].recipe : s;
-      else if (recipeKey(s) !== recipeKey(a.recipe)) keep.add(a.sourceExtruder);
+      if (to === undefined || seeThrough.has(a.sourceExtruder)) continue;
+      recipes[a.sourceExtruder] =
+        to > plan.physical
+          ? plan.mixed[to - plan.physical - 1].recipe
+          : { slots: [to], ratios: [1] };
     }
-    return { recipes, keep };
-  };
-  const s = shown(topOf, topRecipeFor);
-  const m = shown(midOf, midRecipeFor);
-  return objects.map(({ model, colours }) => {
-    if (isTextured(model)) {
-      const all = () =>
-        new Set(
-          localIds(
-            colours,
-            assignments.map((a) => a.sourceExtruder),
-          ),
-        );
-      return { tops: {}, keepR: all(), mids: {}, keepMidR: all() };
-    }
-    return {
-      tops: localRecord(colours, s.recipes),
-      keepR: new Set(localIds(colours, s.keep)),
-      mids: localRecord(colours, m.recipes),
-      keepMidR: new Set(localIds(colours, m.keep)),
-    };
+    return recipes;
   });
+  return objects.map(({ model, colours }) => ({
+    bands: isTextured(model)
+      ? shown.map(() => ({}))
+      : shown.map((r) => localRecord(colours, r)),
+  }));
 }
 
 /** `sceneTopRecipesOf` of one model, assignments by its own extruders. */
@@ -243,17 +211,17 @@ export function topRecipesOf(
 }
 
 function choicesFor(assignments: readonly ColorAssignment[]): TopChoices {
-  const out: TopChoices = { top: {}, mid: {}, hex: {} };
+  const out: TopChoices = { flat: {}, sloped: {}, hex: {} };
   for (const a of assignments)
-    for (const band of ['top', 'mid'] as const) {
-      const c = CHOOSER[band](a.recipe);
-      if (!c) continue;
-      out[band][recipeKey(a.recipe)] = {
-        recipe: c.recipe,
-        de: c.de,
-        deR: c.deR,
-      };
-      out.hex[recipeKey(c.recipe)] = previewHex(c.recipe);
+    for (const [to, sloped] of [
+      [out.flat, false],
+      [out.sloped, true],
+    ] as const) {
+      to[recipeKey(a.recipe)] = CHOOSER.bands(a.recipe, sloped).map(
+        (c) => c && { recipe: c.recipe, de: c.de, deR: c.deR },
+      );
+      for (const c of to[recipeKey(a.recipe)])
+        if (c) out.hex[recipeKey(c.recipe)] = previewHex(c.recipe);
     }
   return out;
 }
@@ -374,7 +342,7 @@ async function jobOf(
     topRecipe,
     choices: topRecipe
       ? choicesFor(assignments)
-      : { top: {}, mid: {}, hex: {} },
+      : { flat: {}, sloped: {}, hex: {} },
     topCapCounts: ctx?.topCapCounts,
   };
 }

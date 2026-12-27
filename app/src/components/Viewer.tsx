@@ -65,13 +65,8 @@ export interface ViewObject {
   hidden?: number[];
   /** source extruders of the hovered / selected row: everything else is dimmed */
   highlight?: number[] | null;
-  /** `topRecipesOf`: the repainted top recipes (the colours follow them) */
-  tops?: Record<number, Recipe>;
-  /** extruders whose tops the export keeps in the wall recipe */
-  keepR?: ReadonlySet<number>;
-  /** `tops` and `keepR` for the middle mix */
-  mids?: Record<number, Recipe>;
-  keepMidR?: ReadonlySet<number>;
+  /** `topRecipesOf(...).bands`: the mix painted on the faces of each band (the colours follow them) */
+  bands?: Record<number, Recipe>[];
   /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
   offset?: readonly [number, number];
 }

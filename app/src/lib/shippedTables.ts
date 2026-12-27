@@ -25,6 +25,9 @@ export interface SlopeColumnAsset {
   /** per recipe of that table, in table order: linear sRGB at the two slope angles, faces up and faces down */
   top: [number[], number[]][];
   under: [number[], number[]][];
+  /** likewise at 15 degrees */
+  top_low: number[][];
+  under_low: number[][];
 }
 export interface Shipped {
   table: Table;

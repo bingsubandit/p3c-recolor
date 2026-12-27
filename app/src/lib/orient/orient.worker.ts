@@ -21,6 +21,7 @@ self.onmessage = (
     const p = prepareMesh(e.data.prepare);
     self.postMessage({ done: p }, [
       p.normals.buffer,
+      p.faces.buffer,
       p.region.buffer,
       p.areas.buffer,
     ]);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// M on demand and background priority (lib/topRecipe.ts): what starts, when, and how many at once.
+// The slope search on demand and background priority (lib/topRecipe.ts): what starts, when, and how many at once.
 import JSZip from 'jszip';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,10 +11,10 @@ import { BAKE_TARGET_DE00 } from '../../src/lib/lightmodel/photonBudget';
 import {
   assignmentFor,
   defaultTable,
-  midMissing,
-  midRecipeFor,
+  slopeMissing,
+  slopeMixesFor,
   resetTable,
-  setMidColumn,
+  setSlopeColumn,
   setTopColumn,
   type Table,
 } from '../../src/lib/optimizer';
@@ -22,11 +22,11 @@ import { orientJob } from '../../src/lib/orient/job';
 import { processOf } from '../../src/lib/printEstimate';
 import { exportP3C, type TopExportReport } from '../../src/lib/threemf/export';
 import { load } from '../../src/lib/threemf/load';
-import { TOP_MID, topFaceDecision } from '../../src/lib/topFaceRule';
+import { paintCode, topFaceDecision } from '../../src/lib/topFaceRule';
 import {
   ensureTopRecipes,
   holdBackground,
-  midRecipesNeeded,
+  slopedRecipesNeeded,
   topRecipesReady,
 } from '../../src/lib/topRecipe';
 import type { LoadedModel, Recipe } from '../../src/lib/types';
@@ -73,32 +73,32 @@ async function cube(deg: number): Promise<LoadedModel> {
   return load(await zip.generateAsync({ type: 'uint8array' }));
 }
 const needed = (m: LoadedModel, r: Recipe) =>
-  midRecipesNeeded(m, { 1: r }, topFaceDecision(m.positions, PROC));
+  slopedRecipesNeeded(m, { 1: r }, topFaceDecision(m.positions, PROC));
 const ticks = () => new Promise((r) => setTimeout(r, 30));
-/** The face-up jobs started for the candidates of `r` (slope values of M). */
+/** The face-up jobs started for the candidates (slope values the mixes are chosen from). */
 const jobsStarted = () => slopePair.mock.calls.length;
 
 afterEach(async () => {
   cleanup();
   setTopColumn(null);
-  setMidColumn(null);
+  setSlopeColumn(null);
   await Cal.resetCalibration();
   resetTable();
   slopePair.mockClear();
 });
 
-describe('M on demand', () => {
-  it('a model without slopes starts no M and needs no wait', async () => {
+describe('slope mixes on demand', () => {
+  it('a model without slopes starts no search and needs no wait', async () => {
     await calibrate();
     const m = await cube(0);
     expect(needed(m, R)).toEqual([]);
     expect(topRecipesReady(needed(m, R))).toBe(true);
     await ensureTopRecipes([R], needed(m, R));
     expect(jobsStarted()).toBe(0);
-    expect(midRecipeFor(R)).toBeUndefined();
+    expect(slopeMixesFor(R)).toBeUndefined();
   });
 
-  it('a sloped model waits, then exports M', async () => {
+  it('a sloped model waits, then exports its mixes', async () => {
     await calibrate();
     const m = await cube(45);
     const mid = needed(m, R);
@@ -106,8 +106,8 @@ describe('M on demand', () => {
     expect(topRecipesReady(mid)).toBe(false);
     await ensureTopRecipes([R], mid);
     expect(topRecipesReady(mid)).toBe(true);
-    expect(midRecipeFor(R)).toBeDefined();
-    expect(topFaceDecision(m.positions, PROC)).toContain(TOP_MID);
+    expect(slopeMixesFor(R)).toBeDefined();
+    expect(topFaceDecision(m.positions, PROC)).toContain(paintCode(2));
     let report: TopExportReport | undefined;
     await exportP3C(m, [assignmentFor(1, R)], {
       topRecipe: true,
@@ -116,7 +116,7 @@ describe('M on demand', () => {
     expect(report!.repainted).toBeGreaterThan(0);
   });
 
-  it('the orientation job marks the corners that take the middle mix', async () => {
+  it('the orientation job marks the corners with the band they take', async () => {
     const m = await cube(0);
     const turned = orientJob({
       positions: m.positions,
@@ -137,10 +137,10 @@ describe('M on demand', () => {
       tops: true,
       mixKeys: {},
     });
-    // two faces up at 45 degrees: the preview colours them from the middle mix's row
-    expect([...turned.cornerTop].filter((v) => v === 2)).toHaveLength(12);
+    // two faces up at 45 degrees: the preview colours them from the 45 degree band's row
+    expect([...turned.cornerTop].filter((v) => v === 3)).toHaveLength(12);
     expect(turned.cornerTop).not.toContain(1);
-    expect(midRecipesNeeded(m, { 1: R }, turned.topMask)).toEqual([R]);
+    expect(slopedRecipesNeeded(m, { 1: R }, turned.topMask)).toEqual([R]);
   });
 
   it('turning a cube to 45 degrees starts only the missing colours', async () => {
@@ -148,8 +148,8 @@ describe('M on demand', () => {
     await ensureTopRecipes([R, R2], needed(await cube(45), R));
     const first = jobsStarted();
     expect(first).toBeGreaterThan(0);
-    expect(midMissing(R2).length).toBeGreaterThan(0);
-    const missing = midMissing(R2).length;
+    expect(slopeMissing(R2).length).toBeGreaterThan(0);
+    const missing = slopeMissing(R2).length;
     await ensureTopRecipes([R, R2], needed(await cube(45), R2));
     expect(jobsStarted() - first).toBe(missing);
     // and back: everything is there

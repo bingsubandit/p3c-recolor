@@ -1,5 +1,12 @@
 // the pre-baked generic estimate of the built-in CMYKW set (genericOptics.ts, scripts in tests/unit/genericTableGen.slow.test.ts)
-import { BAND_MID, BAND_TOP, bandOf, DESIGN_ANGLES } from './topFaceRule';
+import {
+  BAND_EDGES_DEG,
+  BAND_TOP,
+  bandOf,
+  DESIGN_ANGLES,
+  PAINT_BANDS,
+} from './topFaceRule';
+import { chooseSlopeMixes, errorSigma } from './slopeChoice';
 import tableJson from '../assets/generic_table.json';
 import {
   deltaE00,
@@ -11,6 +18,7 @@ import {
   type RGB,
 } from './color';
 import { displayWhiteLevel } from './whiteLevel';
+import { LOW_SLOPE_ANGLE, SLOPE_ANGLES } from './slopeAngles';
 import { recipeKey } from './recipeKey';
 export { recipeKey };
 import type { ColorAssignment, Recipe } from './types';
@@ -146,7 +154,7 @@ export function setPrintProcess(
   layerHeightMm = h;
   sublayerMixing = sublayer;
   topChoices.clear();
-  midChoices.clear();
+  jointChoices.clear();
   tableEpoch++;
   if (notify) for (const l of tableListeners) l();
 }
@@ -201,7 +209,7 @@ export function setReservedSlots(
   reserved = new Set(slots);
   handOnly = new Set(clear);
   topChoices.clear();
-  midChoices.clear();
+  jointChoices.clear();
   tableEpoch++;
 }
 
@@ -356,7 +364,7 @@ export function setTable(t: Table): void {
   FILAMENTS = t.filaments ?? defaultTable.filaments;
   buildEntries(t);
   topChoices.clear();
-  midChoices.clear();
+  jointChoices.clear();
   tableEpoch++;
   for (const l of tableListeners) l();
 }
@@ -412,18 +420,28 @@ export type SlopeSource = (
   recipe: Recipe,
   side: FlatSide,
 ) => readonly [RGB, RGB] | undefined;
+/** The value at 15 degrees, likewise. */
+export type LowSource = (recipe: Recipe, side: FlatSide) => RGB | undefined;
 let flatTopSource: FlatTopSource | null = null;
 let slopeSource: SlopeSource | null = null;
+let lowSource: LowSource | null = null;
 /** Values of `flatTopSource` per entry: a table swap rebuilds the entries, so a new table never sees old values. */
 let topFlats = new WeakMap<Entry, RGB>();
 let underFlats = new WeakMap<Entry, RGB>();
 export function setFlatTopSource(
   source: FlatTopSource | null,
   slopes: SlopeSource | null = null,
+  lows: LowSource | null = null,
 ): void {
-  if (source === flatTopSource && slopes === slopeSource) return;
+  if (
+    source === flatTopSource &&
+    slopes === slopeSource &&
+    lows === lowSource
+  )
+    return;
   flatTopSource = source;
   slopeSource = slopes;
+  lowSource = lows;
   topFlats = new WeakMap();
   underFlats = new WeakMap();
   tableEpoch++;
@@ -443,25 +461,8 @@ function flatOf(e: Entry, side: FlatSide): RGB {
   return v;
 }
 
-/** Linear in the angle between the knots there are (the flat face and the wall at least). */
-function slopeLin(
-  e: Entry,
-  side: FlatSide,
-  angleDeg: number,
-  flat: RGB = flatOf(e, side),
-): RGB {
-  const wall = e.lin[e.lin.length - 1];
-  const mid = slopeSource?.(e.recipe, side);
-  const knots: [number, RGB][] = [
-    [0, flat],
-    ...(mid
-      ? ([
-          [30, mid[0]],
-          [60, mid[1]],
-        ] as [number, RGB][])
-      : []),
-    [90, wall],
-  ];
+/** Linear in the angle between knots in ascending order of angle. */
+function between(knots: readonly [number, RGB][], angleDeg: number): RGB {
   const a = Math.min(90, Math.max(0, angleDeg));
   let i = 0;
   while (i < knots.length - 2 && a > knots[i + 1][0]) i++;
@@ -469,6 +470,41 @@ function slopeLin(
   const [a1, q] = knots[i + 1];
   const t = (a - a0) / (a1 - a0);
   return [0, 1, 2].map((c) => p[c] * (1 - t) + q[c] * t) as RGB;
+}
+
+const knotsOf = (
+  flat: RGB,
+  wall: RGB,
+  mid: readonly [RGB, RGB] | undefined,
+  low: RGB | undefined,
+): [number, RGB][] => [
+  [0, flat],
+  ...(mid
+    ? ([
+        ...(low ? [[LOW_SLOPE_ANGLE, low]] : []),
+        [SLOPE_ANGLES[0], mid[0]],
+        [SLOPE_ANGLES[1], mid[1]],
+      ] as [number, RGB][])
+    : []),
+  [90, wall],
+];
+
+/** Linear in the angle between the knots there are (the flat face and the wall at least). */
+function slopeLin(
+  e: Entry,
+  side: FlatSide,
+  angleDeg: number,
+  flat: RGB = flatOf(e, side),
+): RGB {
+  return between(
+    knotsOf(
+      flat,
+      e.lin[e.lin.length - 1],
+      slopeSource?.(e.recipe, side),
+      lowSource?.(e.recipe, side),
+    ),
+    angleDeg,
+  );
 }
 
 /**
@@ -482,27 +518,26 @@ export function predictedLinUnder(recipe: Recipe, angleDeg: number): RGB {
   return withDelta(e, slopeLin(e, 'under', angleDeg));
 }
 
-/** An upward face of `e` painted in its top recipe: the entry painted (S, else R) and its uncorrected colour. */
-function inTop(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
-  const s = topEntry(e);
-  const p = s ?? e;
-  // S exists by its flat-top value, which may come from the installed column alone
-  return { p, lin: slopeLin(p, 'top', angleDeg, s && flatTopOf(s)) };
+/** The entry painted on a face of `band` whose wall recipe is `e` (on a model with sloped faces), if there is one. */
+function bandEntry(e: Entry, band: number): Entry | undefined {
+  const c = bandChoices(e.recipe, true)[band];
+  const m = c && find(c.recipe);
+  // a flat mix exists by its flat-top value, which may come from the installed column alone
+  return m && (band !== BAND_TOP || flatTopOf(m)) ? m : undefined;
 }
 
-/** An upward face of `e` painted in its middle mix (M, else R), likewise. */
-function inMid(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
-  const m = midEntry(e);
+/**
+ * An upward face at `angleDeg` as it prints: in the mix of its band (topFaceRule.bandOf), else in the wall recipe; the
+ * entry painted and its uncorrected colour.
+ */
+function upFace(
+  e: Entry,
+  angleDeg: number,
+  band: number = bandOf(angleDeg),
+): { p: Entry; lin: RGB } {
+  const m = band < PAINT_BANDS ? bandEntry(e, band) : undefined;
   const p = m ?? e;
   return { p, lin: slopeLin(p, 'top', angleDeg, m && flatTopOf(m)) };
-}
-
-/** An upward face at `angleDeg` as it prints: in the mix of its band (topFaceRule.bandOf). */
-function upFace(e: Entry, angleDeg: number): { p: Entry; lin: RGB } {
-  const band = bandOf(angleDeg);
-  if (band === BAND_TOP) return inTop(e, angleDeg);
-  if (band === BAND_MID) return inMid(e, angleDeg);
-  return { p: e, lin: slopeLin(e, 'top', angleDeg) };
 }
 
 /** Uncorrected table prediction (linear sRGB) at a surface angle. */
@@ -565,21 +600,19 @@ export function predictedLinRegular(recipe: Recipe, angleDeg: number): RGB {
 }
 
 /**
- * The prediction of a face painted in the top recipe, whatever angle it is shown at (a smoothed normal near the limit
- * may be steeper than the painted triangle); R's where there is no top recipe.
+ * The prediction of a face painted in `mix` (the mix of its band, or the wall recipe itself), at the face's angle.
  */
+export function predictedLinPainted(mix: Recipe, angleDeg: number): RGB {
+  const e = find(mix);
+  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(mix));
+  return withDelta(e, slopeLin(e, 'top', angleDeg, flatTopOf(e)));
+}
+
+/** The prediction of a flat face painted in the top recipe (R's where there is none). */
 export function predictedLinTop(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const { p, lin } = inTop(e, angleDeg);
-  return withDelta(p, lin);
-}
-
-/** `predictedLinTop` for a face painted in the middle mix. */
-export function predictedLinMid(recipe: Recipe, angleDeg: number): RGB {
-  const e = find(recipe);
-  if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
-  const { p, lin } = inMid(e, angleDeg);
+  const { p, lin } = upFace(e, angleDeg, BAND_TOP);
   return withDelta(p, lin);
 }
 
@@ -633,15 +666,18 @@ export function setRoofWeight(w: number): void {
   for (const l of tableListeners) l();
 }
 
-// ---- top and middle mixes -------------------------------------------------------------------------------------
+// ---- mixes of upward faces ------------------------------------------------------------------------------------
 // project/research/s3b-tops-design-2026-12-17.md: a flat top printed in the wall recipe R is a different colour from R's
-// wall (adding-doubling: median 10 dE00). Upward faces are printed in the mix of the nearest design angle
-// (project/research/s3b-bands-2026-12-25.md) and predicted at their own angle:
-//   S = argmin dE00(S seen flat, wall of R), M = argmin dE00(M at 45 degrees, wall of R),
-// each over the feasible table recipes whose filaments are R's plus white. The restriction is fixed before any data
-// (spec section 4). A mix exists only once every candidate has a value at its design angle (flat: the table's own
-// `top_lin` or the column of topRecipe.ts; 45: the column of topRecipe.ts); until then, and for a table with no model,
-// faces keep R.
+// wall (adding-doubling: median 10 dE00). Upward faces are printed in the mix of their band (topFaceRule.ts) and
+// predicted at their own angle. The candidates of every band are the feasible table recipes whose filaments are R's
+// plus white, a restriction fixed before any data (spec section 4).
+//   - A colour whose upward faces are all flat: the flat mix is argmin dE00(mix seen flat, wall of R). No step to
+//     smooth, and no slope value is needed.
+//   - A colour with sloped faces: the four bands are chosen together (slopeChoice.ts).
+// A mix exists only once every candidate has the values it is chosen from (flat: the table's own `top_lin` or the
+// column of topRecipe.ts; 30 and 60 degrees: the slope column); until then, and for a table with no model, faces keep
+// the flat mix (band 0) or R (the others). The choice reads the knots 0, 30, 60 and 90 only: the 15 degree knot is for
+// the preview, so that values saved before it are enough and no export waits for it.
 
 /** Linear RGB at one design angle by recipe key; null: computed, but there is no exact value for that stack. */
 export type TopColumn = ReadonlyMap<string, RGB | null>;
@@ -658,25 +694,27 @@ export function subscribeTop(fn: () => void): () => void {
 export function setTopColumn(col: TopColumn | null): void {
   topColumn = col ? { table, col } : null;
   topChoices.clear();
-  midChoices.clear();
+  jointChoices.clear();
   topValuesChanged();
 }
-let midColumn: { table: Table; col: TopColumn } | null = null;
-/** `setTopColumn` for the values at the middle design angle. */
-export function setMidColumn(col: TopColumn | null): void {
-  midColumn = col ? { table, col } : null;
-  midChoices.clear();
+/** The values at 30 and 60 degrees of face-up mixes by recipe key. */
+export type SlopeColumn = ReadonlyMap<string, readonly [RGB, RGB]>;
+let slopeColumn: { table: Table; col: SlopeColumn } | null = null;
+/** `setTopColumn` for the values the sloped bands are chosen from. */
+export function setSlopeColumn(col: SlopeColumn | null): void {
+  slopeColumn = col ? { table, col } : null;
+  jointChoices.clear();
   topValuesChanged();
 }
-/** The middle column installed for the active table. */
-export const installedMidColumn = (): TopColumn | undefined =>
-  midColumn && midColumn.table === table ? midColumn.col : undefined;
+/** The slope column installed for the active table. */
+export const installedSlopeColumn = (): SlopeColumn | undefined =>
+  slopeColumn && slopeColumn.table === table ? slopeColumn.col : undefined;
 
-/** The recipes M of `recipe` is chosen from that still have no value at 45 degrees. */
-export function midMissing(recipe: Recipe): Recipe[] {
+/** The candidates of `recipe` that still have no values at 30 and 60 degrees. */
+export function slopeMissing(recipe: Recipe): Recipe[] {
   const e = find(recipe);
   if (!e) return [];
-  const col = installedMidColumn();
+  const col = installedSlopeColumn();
   return topCandidates(e)
     .filter((c) => !col?.has(c.key))
     .map((c) => c.recipe);
@@ -722,7 +760,7 @@ function flatTopOf(e: Entry): RGB | undefined {
 }
 
 export interface TopChoice {
-  /** the mix of the band (equal to R when no restricted recipe does better) */
+  /** the mix of the band (equal to R when the rule keeps it) */
   recipe: Recipe;
   /** dE00 between its prediction at the band's design angle and the wall of R */
   de: number;
@@ -730,44 +768,123 @@ export interface TopChoice {
   deR: number;
 }
 const topChoices = new Map<string, TopChoice>();
-const midChoices = new Map<string, TopChoice>();
-
-function choice(
-  cache: Map<string, TopChoice>,
-  recipe: Recipe,
-  valueOf: (c: Entry) => RGB | undefined,
-  candidates: (e: Entry) => Entry[] | undefined,
-): TopChoice | undefined {
-  const e = find(recipe);
-  if (!e) return undefined;
-  const hit = cache.get(e.key);
-  if (hit) return hit;
-  const own = valueOf(e);
-  const list = own && candidates(e);
-  if (!list) return undefined;
-  const found = nearestToWall(e, own!, valueOf, list);
-  cache.set(e.key, found);
-  return found;
-}
+const jointChoices = new Map<string, TopChoice[]>();
 
 /**
  * The top mix S of R, or undefined when R is not in the table or a candidate has no flat-top value yet.
  * Candidates: feasible recipes using only R's filaments and the white role filament. Ties go to R, then to fewer
  * components, then to the table order.
  */
-export const topRecipeFor = (recipe: Recipe): TopChoice | undefined =>
-  choice(topChoices, recipe, flatTopOf, (e) =>
-    topMissing(e.recipe).length ? undefined : topCandidates(e),
-  );
+export function topRecipeFor(recipe: Recipe): TopChoice | undefined {
+  const e = find(recipe);
+  if (!e) return undefined;
+  const hit = topChoices.get(e.key);
+  if (hit) return hit;
+  const own = flatTopOf(e);
+  if (!own || topMissing(e.recipe).length) return undefined;
+  const found = nearestToWall(e, own, flatTopOf, topCandidates(e));
+  topChoices.set(e.key, found);
+  return found;
+}
 
-/** The middle mix M of R: `topRecipeFor` at the middle design angle. */
-export const midRecipeFor = (recipe: Recipe): TopChoice | undefined =>
-  choice(
-    midChoices,
-    recipe,
-    (c) => installedMidColumn()?.get(c.key) ?? undefined,
-    (e) => (midMissing(e.recipe).length ? undefined : topCandidates(e)),
+/** The error size of the table's mixes on screen (slopeChoice.errorSigma), by match level. */
+const sigmas = new WeakMap<Table, Map<string, number>>();
+function tableSigma(): number {
+  let by = sigmas.get(table);
+  if (!by) sigmas.set(table, (by = new Map()));
+  const key = `${matchLevel}/${layerHeightMm}/${sublayerMixing}`;
+  let s = by.get(key);
+  if (s === undefined) {
+    s = errorSigma(
+      entries
+        .filter((e) => e.recipe.slots.length > 1 && feasible(e))
+        .map((e) => toModelScale(e.lin[e.lin.length - 1])),
+    );
+    by.set(key, s);
+  }
+  return s;
+}
+
+const fractionsOf = (r: Recipe): number[] => {
+  const out: number[] = [];
+  r.slots.forEach((slot, i) => {
+    while (out.length < slot) out.push(0);
+    out[slot - 1] += r.ratios[i];
+  });
+  return out;
+};
+
+/**
+ * The mixes of the four bands of a colour with sloped faces, or undefined until every candidate has its values.
+ */
+export function slopeMixesFor(recipe: Recipe): TopChoice[] | undefined {
+  const e = find(recipe);
+  if (!e) return undefined;
+  const hit = jointChoices.get(e.key);
+  if (hit) return hit;
+  const col = installedSlopeColumn();
+  if (!col || topMissing(e.recipe).length || slopeMissing(e.recipe).length)
+    return undefined;
+  // a candidate with no exact flat value is no candidate
+  const list = topCandidates(e).filter((c) => flatTopOf(c) && col.has(c.key));
+  if (list[0] !== e) return undefined;
+  const candidates = list.map((c) => {
+    const [v30, v60] = col.get(c.key)!;
+    const knots = knotsOf(
+      flatTopOf(c)!,
+      c.lin[c.lin.length - 1],
+      [v30, v60],
+      undefined,
+    );
+    return {
+      fractions: fractionsOf(c.recipe),
+      at: (a: number) => toModelScale(between(knots, a)),
+    };
+  });
+  const wall = effLab90(e);
+  const chosen = chooseSlopeMixes(
+    candidates,
+    toModelScale(labToLin(wall)),
+    tableSigma(),
+    DESIGN_ANGLES.slice(0, PAINT_BANDS),
+    BAND_EDGES_DEG,
   );
+  const found = chosen.pick.map((i, band) => {
+    const to = (c: Entry) =>
+      deltaE00(
+        wall,
+        linToLab(
+          between(
+            knotsOf(
+              flatTopOf(c)!,
+              c.lin[c.lin.length - 1],
+              col.get(c.key)!,
+              undefined,
+            ),
+            DESIGN_ANGLES[band],
+          ),
+        ),
+      );
+    return { recipe: list[i].recipe, de: to(list[i]), deR: to(e) };
+  });
+  jointChoices.set(e.key, found);
+  return found;
+}
+
+/**
+ * The mix of every band for a colour as it prints: of all four bands together where the model shows the colour on
+ * sloped faces (`sloped`), else its flat mix alone. An absent band keeps the wall recipe.
+ */
+export function bandChoices(
+  recipe: Recipe,
+  sloped: boolean,
+): (TopChoice | undefined)[] {
+  const joint = sloped ? slopeMixesFor(recipe) : undefined;
+  if (joint) return joint;
+  return Array.from({ length: PAINT_BANDS }, (_, band) =>
+    band === BAND_TOP ? topRecipeFor(recipe) : undefined,
+  );
+}
 
 function nearestToWall(
   e: Entry,
@@ -792,22 +909,6 @@ function nearestToWall(
       best = { e: c, de };
   }
   return { recipe: best.e.recipe, de: best.de, deR };
-}
-
-/** The angle whose value the middle column holds. */
-export const MID_ANGLE_DEG = DESIGN_ANGLES[BAND_MID];
-
-/** The entry of M, when there is one. */
-function midEntry(e: Entry): Entry | undefined {
-  const c = midRecipeFor(e.recipe);
-  return c && find(c.recipe);
-}
-
-/** The entry of S, when there is one and it has a flat-top value. */
-function topEntry(e: Entry): Entry | undefined {
-  const c = topRecipeFor(e.recipe);
-  const s = c && find(c.recipe);
-  return s && flatTopOf(s) ? s : undefined;
 }
 
 /** Tell the subscribers of the columns that the preview's values changed (lib/topRecipe.ts). */

@@ -1,12 +1,14 @@
 // The model's colours on the GPU: a table of the mixes' colours per surface angle, sampled by the vertex shader at
-// the angle of each corner's smoothed normal to the bed. Turning the model, or changing a mix, touches no vertex.
+// the angle of each corner's own face to the bed (so a face next to a crease shows its own mix at its own angle; the
+// smoothed normals only shade). Turning the model, or changing a mix, touches no vertex.
 import * as THREE from 'three';
+import { PAINT_BANDS } from '../lib/topFaceRule';
 
 /** 0..90 degrees in steps of 1 degree */
 export const LUT_STEPS = 91;
 
-/** the rows of the table for one region: a face in the top mix, in the middle mix, in the wall recipe, turned down */
-export const LUT_ROWS = 4;
+/** the rows of the table for one region: a face in the mix of each band, in the wall recipe, turned down */
+export const LUT_ROWS = PAINT_BANDS + 2;
 
 export interface Paint {
   uniforms: {
@@ -35,14 +37,16 @@ function texture(rgba: Float32Array): THREE.DataTexture {
 const PARS = `
 attribute float aRegion;
 attribute float aTop;
+attribute vec3 aFace;
 uniform sampler2D uLut;
 uniform vec3 uUp;
 `;
 
 const COLOUR = `
 {
-  float nz = dot(normal, uUp);
-  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? 3 : (aTop > 1.5 ? 1 : (aTop > 0.5 ? 0 : 2)));
+  float nz = dot(aFace, uUp);
+  int band = int(aTop + 0.5) - 1;
+  int row = int(aRegion + 0.5) * ${LUT_ROWS} + (nz < 0.0 ? ${PAINT_BANDS + 1} : (band >= 0 && band < ${PAINT_BANDS} ? band : ${PAINT_BANDS}));
   float tilt = clamp(degrees(acos(min(1.0, abs(nz)))), 0.0, 90.0);
   int k = int(min(floor(tilt), ${LUT_STEPS - 2}.0));
   vColor.rgb = mix(
