@@ -151,7 +151,7 @@ import {
   ensureSlopes,
   ensureTopRecipes,
   hurryBackground,
-  midRecipesNeeded,
+  slopedRecipesNeeded,
   topRecipesReady,
 } from './lib/topRecipe';
 import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
@@ -316,7 +316,6 @@ const objectColours = cachedView(
   (c, r: Record<number, [number, number, number]>) => localRecord(c, r),
 );
 
-const NO_TOPS: Record<number, Recipe> = {};
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT =
   '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
@@ -2262,7 +2261,7 @@ export default function App({
     try {
       await ensureTopRecipes(
         assignments.map((a) => a.recipe),
-        midNeededRef.current(pal.recipes),
+        slopedNeededRef.current(pal.recipes),
       );
     } finally {
       release();
@@ -2342,9 +2341,9 @@ export default function App({
   const topEpoch = useSyncExternalStore(subscribeTop, getTopEpoch);
   /** the export's decision per triangle, object by object */
   const topMasks = useShallow(oriented.map((o) => o.result?.topMask));
-  const midNeeded = (recipes: Record<number, Recipe>) =>
+  const slopedNeeded = (recipes: Record<number, Recipe>) =>
     objects.flatMap((o, i) =>
-      midRecipesNeeded(
+      slopedRecipesNeeded(
         o.source.loaded,
         objectRecipes(o.colours, recipes),
         topMasks[i],
@@ -2352,15 +2351,18 @@ export default function App({
       ),
     );
   // (the export reads it after waiting for the orientation, when this render's is not the latest)
-  const midNeededRef = useRef(midNeeded);
-  midNeededRef.current = midNeeded;
-  // the top and middle mix of every colour (lib/topRecipe.ts computes their values where the table has none)
+  const slopedNeededRef = useRef(slopedNeeded);
+  slopedNeededRef.current = slopedNeeded;
+  // the mixes of every colour's upward faces (lib/topRecipe.ts computes their values where the table has none)
   useEffect(() => {
     if (!stale) {
       const used = Object.values(pal.recipes).filter((r) => hasRecipe(r));
-      // the preview shows what it has until the values are there; M's long bake does not hold up the slope colours
+      // the preview shows what it has until the values are there; the long search does not hold up the slope colours
       void ensureSlopes(used);
-      void ensureTopRecipes(used, midNeeded(pal.recipes));
+      // (once the mixes are chosen, their own colours too)
+      void ensureTopRecipes(used, slopedNeeded(pal.recipes)).then(() =>
+        ensureSlopes(used),
+      );
     }
   }, [pal.recipes, stale, tableEpoch, calActive, topMasks, seeExtruders]);
   const objectTops = useMemo(
@@ -2396,8 +2398,7 @@ export default function App({
         ...(placed ? { process: processFor(o.source.loaded) } : {}),
         groupKinds: o.source.loaded.groupKinds,
         recipes: objectRecipes(o.colours, pal.recipes),
-        topRecipes: objectTops[i]?.tops ?? NO_TOPS,
-        midRecipes: objectTops[i]?.mids ?? NO_TOPS,
+        bandRecipes: objectTops[i]?.slices,
       })),
     [shapes, geometries, layout, printer, pal.recipes, objectTops],
   );
@@ -2479,14 +2480,14 @@ export default function App({
     const used = Object.values(assigned ?? pal.recipes).filter((r) =>
       hasRecipe(r),
     );
-    const mid = midNeededRef.current(assigned ?? pal.recipes);
-    if (!topRecipesReady(mid)) {
+    const sloped = slopedNeededRef.current(assigned ?? pal.recipes);
+    if (!topRecipesReady(sloped)) {
       const ac = new AbortController();
       exportAbort.current = ac;
       setExportWaiting('slopes');
       const release = hurryBackground();
       await Promise.race([
-        ensureTopRecipes(used, mid),
+        ensureTopRecipes(used, sloped),
         new Promise<void>((done) =>
           ac.signal.addEventListener('abort', () => done()),
         ),
@@ -2798,10 +2799,7 @@ export default function App({
       seeThrough: viewColors && objectColours(colours, viewColors),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
-      tops: objectTops[at]?.tops,
-      keepR: objectTops[at]?.keepR,
-      mids: objectTops[at]?.mids,
-      keepMidR: objectTops[at]?.keepMidR,
+      slices: objectTops[at]?.slices,
       offset: place && ([place.dx, place.dy] as const),
     };
   });

@@ -17,6 +17,12 @@ import {
   type BandSlots,
   type TopFaceReport,
 } from './topFaces';
+import {
+  BAND_WALL,
+  DESIGN_ANGLES,
+  nearestKept,
+  PAINT_SLICES,
+} from '../topFaceRule';
 import { assembleProject } from './assemble';
 import { carve, type Share } from './carve';
 import {
@@ -334,28 +340,31 @@ const isStale = (f: string) =>
   /^Metadata\/plate_\d+\.json$/.test(f);
 
 export interface TopExportReport extends TopFaceReport {
-  /** wall recipes that got a top recipe */
+  /** wall recipes that got a mix of a band */
   recipes: number;
-  /** top recipes not added because Bambu Studio's mixed or total filament limit was reached */
+  /** mixes of a band not added because Bambu Studio's mixed or total filament limit was reached */
   overBudget: number;
 }
-/** The top and middle mix of a wall recipe, and the preview colour of a mix (`optimizer`). */
+/** The mixes of a wall recipe by band (`optimizer.bandChoices`, `threeChoices`), and the preview colour of a mix. */
 export interface TopChooser {
-  top: (r: Recipe) => TopChoice | undefined;
-  mid: (r: Recipe) => TopChoice | undefined;
+  five: (r: Recipe) => readonly (TopChoice | undefined)[];
+  three: (r: Recipe) => readonly (TopChoice | undefined)[];
   hex: (r: Recipe) => string;
 }
+const FIVE_BANDS = [0, 1, 2, 3];
+/** `optimizer.THREE_BANDS` */
+const THREE_BANDS = [0, 2];
 /** The part of `optimizer.TopChoice` the slot plan reads. */
 export type TopChoice = { recipe: Recipe; de: number; deR: number };
 /** `TopChooser` as data: by `recipeKey` of the wall recipe, and of the mix for its colour. */
 export interface TopChoices {
-  top: Record<string, TopChoice>;
-  mid: Record<string, TopChoice>;
+  five: Record<string, readonly (TopChoice | undefined)[]>;
+  three: Record<string, readonly (TopChoice | undefined)[]>;
   hex: Record<string, string>;
 }
 export const chooserOf = (c: TopChoices): TopChooser => ({
-  top: (r) => c.top[recipeKey(r)],
-  mid: (r) => c.mid[recipeKey(r)],
+  five: (r) => c.five[recipeKey(r)] ?? [],
+  three: (r) => c.three[recipeKey(r)] ?? [],
   hex: (r) => c.hex[recipeKey(r)],
 });
 
@@ -418,11 +427,73 @@ export interface ExportOutput {
   top?: TopExportReport;
 }
 
+/** What a colour prints on its upward faces: a mix per design angle it has, and per slice the one it takes. */
+interface Offer {
+  slot: number;
+  a: ColorAssignment;
+  /** the design angles a slice of this colour takes, with their band and mix */
+  takes: { band: number; c: TopChoice }[];
+  /** the design angles that stay as the wall recipe: its own mix, or none known */
+  wallAt: number[];
+  /** by slice: the index into `takes`, undefined for the wall recipe */
+  bySlice: (number | undefined)[];
+}
+
 /**
- * Stage 3B: give each used wall recipe its top mix S (`topRecipeFor`) and middle mix M (`midRecipeFor`) a slot: a
- * single filament keeps its slot, a recipe already in the plan shares its slot, any other is appended as a mixed slot
- * while Bambu Studio's limits allow. All S come before all M, so M is dropped first; within each, largest predicted
- * gain first. With `used` (the slots on faces of each band) only mixes some face takes get a slot. Returns the extended plan and the maps wall slot -> top slot and wall slot -> middle slot.
+ * The mixes of one colour as far as faces take them: every slice takes the nearest of the `designs` bands (and the
+ * wall's, R).
+ */
+function offerOf(
+  slot: number,
+  a: ColorAssignment,
+  choices: readonly (TopChoice | undefined)[],
+  designs: readonly number[],
+  used: BandSlots | undefined,
+): Offer {
+  const kept = [...designs, BAND_WALL].map((b) => DESIGN_ANGLES[b]);
+  const same = (c: TopChoice | undefined) =>
+    !c || recipeKey(c.recipe) === recipeKey(a.recipe);
+  const takes: Offer['takes'] = [];
+  const bySlice = Array.from({ length: PAINT_SLICES }, (_, s) => {
+    if (used && !used[s].has(slot)) return undefined;
+    const band = DESIGN_ANGLES.indexOf(nearestKept(s, kept) as 0);
+    const c = choices[band];
+    if (!c || same(c)) return undefined;
+    let at = takes.findIndex((x) => x.band === band);
+    if (at < 0) at = takes.push({ band, c }) - 1;
+    return at;
+  });
+  const wallAt = designs.filter((b) => same(choices[b]));
+  return {
+    slot,
+    a,
+    takes,
+    wallAt: wallAt.map((b) => DESIGN_ANGLES[b]),
+    bySlice,
+  };
+}
+
+const gainOf = (c: TopChoice) => c.deR - c.de;
+
+/** The mixed recipes of `offers` that `plan` does not have yet. */
+function newMixes(plan: SlotPlan, offers: readonly Offer[]): number {
+  const have = new Set(plan.mixed.map((a) => recipeKey(a.recipe)));
+  const add = new Set<string>();
+  for (const o of offers)
+    for (const { c } of o.takes)
+      if (c.recipe.slots.length > 1 && !have.has(recipeKey(c.recipe)))
+        add.add(recipeKey(c.recipe));
+  return add.size;
+}
+
+/**
+ * Stage 3B: give each used wall recipe the mixes of its upward faces slots: a single filament keeps its slot, a recipe
+ * already in the plan shares its slot, any other is appended as a mixed slot. With `used` (the slots on faces of each
+ * slice) only mixes some face takes get a slot. When all five-band mixes (`TopChooser.five`) do not fit Bambu Studio's
+ * limits, every colour starts from its three mixes (`TopChooser.three`: flat, 45 degrees, R) and takes the five-band
+ * ones, the largest gain of the two added bands first, while they fit; where the three do not fit either, the flat
+ * mixes come first, then those of 45 degrees, the largest gain first. A face whose mix got no slot takes the nearest
+ * design angle that has one (R at least). Returns the extended plan and, per slice, the map wall slot -> slot.
  */
 export function planTopSlots(
   plan: SlotPlan,
@@ -432,8 +503,7 @@ export function planTopSlots(
   choose: TopChooser,
 ): {
   plan: SlotPlan;
-  topOf: Map<number, number>;
-  midOf: Map<number, number>;
+  bandOf: Map<number, number>[];
   overBudget: number;
 } {
   const mixed = [...plan.mixed];
@@ -452,51 +522,106 @@ export function planTopSlots(
     )
       wall.set(slot, a);
   }
-  let overBudget = 0;
-  const place = (
-    of_: (r: Recipe) => TopChoice | undefined,
-    onFaces?: ReadonlySet<number>,
-  ): Map<number, number> => {
-    const wanted = [...wall]
-      .filter(([slot]) => !onFaces || onFaces.has(slot))
-      .map(([slot, a]) => ({ slot, a, c: of_(a.recipe) }))
-      .filter((x) => x.c && recipeKey(x.c.recipe) !== recipeKey(x.a.recipe))
-      .sort((x, y) => y.c!.deR - y.c!.de - (x.c!.deR - x.c!.de));
-    const of = new Map<number, number>();
-    for (const { slot, a, c } of wanted) {
-      const s = c!.recipe;
-      if (s.slots.length === 1) {
-        of.set(slot, s.slots[0]);
-        continue;
-      }
-      const k = recipeKey(s);
-      let sl = slotOfKey.get(k);
-      if (sl === undefined) {
-        if (
-          mixed.length + 1 > MAX_STUDIO_MIXED ||
-          plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
-        ) {
-          overBudget++;
-          continue;
-        }
-        mixed.push({
-          sourceExtruder: a.sourceExtruder,
-          recipe: s,
-          previewHex: choose.hex(s),
-        });
-        sl = plan.physical + mixed.length;
-        slotOfKey.set(k, sl);
-      }
-      of.set(slot, sl);
-    }
-    return of;
+  const fits = (offers: readonly Offer[]) => {
+    const n = mixed.length + newMixes(plan, offers);
+    return n <= MAX_STUDIO_MIXED && plan.physical + n <= MAX_STUDIO_TOTAL;
   };
-  const topOf = place(choose.top, used?.top);
-  const midOf = place(choose.mid, used?.mid);
+  const colours = [...wall];
+  const five = colours.map(([slot, a]) =>
+    offerOf(slot, a, choose.five(a.recipe), FIVE_BANDS, used),
+  );
+  let offers = five;
+  if (!fits(five)) {
+    offers = colours.map(([slot, a]) =>
+      offerOf(slot, a, choose.three(a.recipe), THREE_BANDS, used),
+    );
+    // what the two added bands gain over the wall recipe
+    const extra = (o: Offer) =>
+      o.takes.reduce((n, x) => n + (x.band % 2 ? gainOf(x.c) : 0), 0);
+    const order = five
+      .map((o, i) => ({ i, g: extra(o) }))
+      .sort((x, y) => y.g - x.g);
+    for (const { i } of order) {
+      const next = offers.map((o, k) => (k === i ? five[i] : o));
+      if (fits(next)) offers = next;
+    }
+  }
+
+  // slots: flat mixes first, then 45 degrees, then the added bands; each the largest gain first
+  const rank = [0, 2, 1, 3];
+  const wanted = offers
+    .flatMap((o) => o.takes.map((x, at) => ({ o, at, ...x })))
+    .sort(
+      (x, y) =>
+        rank.indexOf(x.band) - rank.indexOf(y.band) ||
+        gainOf(y.c) - gainOf(x.c),
+    );
+  const placed = new Map<Offer, Map<number, number>>(
+    offers.map((o) => [o, new Map()]),
+  );
+  for (const { o, at, c } of wanted) {
+    const s = c.recipe;
+    if (s.slots.length === 1) {
+      placed.get(o)!.set(at, s.slots[0]);
+      continue;
+    }
+    const k = recipeKey(s);
+    let sl = slotOfKey.get(k);
+    if (sl === undefined) {
+      if (
+        mixed.length + 1 > MAX_STUDIO_MIXED ||
+        plan.physical + mixed.length + 1 > MAX_STUDIO_TOTAL
+      )
+        continue;
+      mixed.push({
+        sourceExtruder: o.a.sourceExtruder,
+        recipe: s,
+        previewHex: choose.hex(s),
+      });
+      sl = plan.physical + mixed.length;
+      slotOfKey.set(k, sl);
+    }
+    placed.get(o)!.set(at, sl);
+  }
+
+  const bandOf = Array.from(
+    { length: PAINT_SLICES },
+    () => new Map<number, number>(),
+  );
+  for (const o of offers) {
+    const slots = placed.get(o)!;
+    // a mix without a slot: the nearest design angle that has one
+    const kept = [
+      ...o.takes.flatMap((x, at) =>
+        slots.has(at) ? [DESIGN_ANGLES[x.band]] : [],
+      ),
+      ...o.wallAt,
+      DESIGN_ANGLES[BAND_WALL],
+    ];
+    o.bySlice.forEach((at, s) => {
+      if (at === undefined) return;
+      let sl = slots.get(at);
+      if (sl === undefined) {
+        const near = nearestKept(s, kept);
+        const other = o.takes.findIndex((x) => DESIGN_ANGLES[x.band] === near);
+        sl = slots.get(other);
+      }
+      if (sl !== undefined) bandOf[s].set(o.slot, sl);
+    });
+  }
+  // the mixes of the five-band plan that are not printed
+  const overBudget = five.reduce((n, o, i) => {
+    const slots = placed.get(offers[i])!;
+    const got = new Set(
+      offers[i].takes.flatMap((x, at) =>
+        slots.has(at) ? [recipeKey(x.c.recipe)] : [],
+      ),
+    );
+    return n + o.takes.filter((x) => !got.has(recipeKey(x.c.recipe))).length;
+  }, 0);
   return {
     plan: { ...plan, mixed, total: plan.physical + mixed.length },
-    topOf,
-    midOf,
+    bandOf,
     overBudget,
   };
 }
@@ -942,10 +1067,11 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
   );
   let tops = planTopSlots(plan, assignments, see, undefined, choose);
   const rep = noTopFaces();
-  if (tops.topOf.size + tops.midOf.size) {
+  if (tops.bandOf.some((m) => m.size)) {
     // the process of the project (template plus overrides; the mixed slots do not change it), as the preview reads it
     const settings = projectSettingsOf(plan, job);
-    const found = [];
+    const found: NonNullable<Awaited<ReturnType<typeof prepareTopFaces>>>[] =
+      [];
     for (const i of painted) {
       const t = await prepareTopFaces(
         zips[i],
@@ -955,15 +1081,15 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
       if (t) found.push(t);
     }
     if (found.length) {
-      const bands: BandSlots = {
-        top: new Set(found.flatMap((t) => [...t.used.top])),
-        mid: new Set(found.flatMap((t) => [...t.used.mid])),
-      };
+      const bands: BandSlots = Array.from(
+        { length: PAINT_SLICES },
+        (_, b) => new Set(found.flatMap((t) => [...t.used[b]])),
+      );
       tops = planTopSlots(plan, assignments, see, bands, choose);
       for (const t of found) {
-        const r = await t.apply({ top: tops.topOf, mid: tops.midOf });
+        const r = await t.apply(tops.bandOf);
         rep.repainted += r.repainted;
-        rep.mid += r.mid;
+        r.bands.forEach((n, b) => (rep.bands[b] += n));
         rep.candidates += r.candidates;
         rep.thin += r.thin;
         rep.shared += r.shared;
@@ -977,7 +1103,7 @@ export async function runExport(job: ExportJob): Promise<ExportOutput> {
     bytes: await write(tops.plan),
     top: {
       ...rep,
-      recipes: new Set([...tops.topOf.keys(), ...tops.midOf.keys()]).size,
+      recipes: new Set(tops.bandOf.flatMap((m) => [...m.keys()])).size,
       overBudget: tops.overBudget,
     },
   };

@@ -6,6 +6,8 @@
 export interface SmoothResult {
   /** Unit normal per corner (3 floats per corner, same layout as `positions`). */
   normals: Float32Array;
+  /** The face's own unit normal per corner: 4 shorts, -32767..32767 for -1..1, the last unused (alignment). */
+  faces: Int16Array;
   /** Angle between the corner normal and the z axis folded to 0..90 degrees (0 = facing up or down). */
   tilt: Float32Array;
 }
@@ -107,6 +109,12 @@ export function smoothNormals(
   for (let c = 0; c < corners; c++) order[fill[ids[c]]++] = c;
 
   const cosCrease = Math.cos((creaseDeg * Math.PI) / 180);
+  const faces = new Int16Array(corners * 4);
+  for (let c = 0; c < corners; c++) {
+    const t = (c / 3) | 0;
+    for (let k = 0; k < 3; k++)
+      faces[c * 4 + k] = Math.round(fu[t * 3 + k] * 32767);
+  }
   const normals = new Float32Array(corners * 3);
   const tilt = new Float32Array(corners);
   for (let v = 0; v < count; v++) {
@@ -169,5 +177,5 @@ export function smoothNormals(
       tilt[c] = (Math.acos(Math.min(1, Math.abs(z))) * 180) / Math.PI;
     }
   }
-  return { normals, tilt };
+  return { normals, faces, tilt };
 }

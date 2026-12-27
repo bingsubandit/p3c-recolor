@@ -13,12 +13,7 @@ import {
   type Process,
 } from '../printEstimate';
 import { smoothNormals } from '../smoothNormals';
-import {
-  TOP_MID,
-  TOP_PAINT,
-  asExported,
-  topFaceDecision,
-} from '../topFaceRule';
+import { asExported, paintedSlice, topFaceDecision } from '../topFaceRule';
 import type { RepeatedMesh } from '../types';
 
 export interface MeshInput {
@@ -43,6 +38,9 @@ export interface Bounds {
 export interface PreparedMesh {
   /** crease-aware vertex normals (lib/smoothNormals.ts): rotating them equals smoothing the rotated mesh */
   normals: Float32Array;
+  /** the face's own unit normal per corner (4 numbers, the last unused; normalised shorts): the mixes' colours are read at
+   * its angle, the smoothed normals are for shading */
+  faces: Int16Array;
   /** per corner: index into `regionExtruders` */
   region: Float32Array;
   bounds: Bounds;
@@ -78,8 +76,10 @@ export function prepareMesh(m: MeshInput): PreparedMesh {
   const region = new Float32Array(m.states.length * 3);
   for (let i = 0; i < m.states.length; i++)
     region.fill(index.get(m.states[i] || fallback) ?? 0, i * 3, i * 3 + 3);
+  const smooth = smoothNormals(m.positions);
   return {
-    normals: smoothNormals(m.positions).normals,
+    normals: smooth.normals,
+    faces: smooth.faces,
     region,
     bounds: boundsOf(m.positions),
     areas: triangleAreas(m.positions),
@@ -109,7 +109,7 @@ export interface Oriented extends Pose {
   positions?: Float32Array;
   /** the export's decision per triangle (lib/topFaceRule.ts) */
   topMask?: Uint8Array;
-  /** per corner: 1 where the face takes the top mix, 2 where it takes the middle mix */
+  /** per corner: the code of the face's slice (topFaceRule.paintCode), else 0 */
   cornerTop: Uint8Array;
   /** the slicing the print estimate is made from */
   geometry: LayerGeometry;
@@ -134,8 +134,8 @@ export function orientJob(
   const cornerTop = new Uint8Array(i.states.length * 3);
   if (topMask)
     for (let k = 0; k < topMask.length; k++)
-      if (topMask[k] === TOP_PAINT) cornerTop.fill(1, k * 3, k * 3 + 3);
-      else if (topMask[k] === TOP_MID) cornerTop.fill(2, k * 3, k * 3 + 3);
+      if (paintedSlice(topMask[k]) !== undefined)
+        cornerTop.fill(topMask[k], k * 3, k * 3 + 3);
   return {
     ...pose,
     rot: i.rot,

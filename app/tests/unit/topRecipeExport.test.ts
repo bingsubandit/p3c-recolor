@@ -1,4 +1,4 @@
-// Stage 3B export: upward faces under 22.5 degrees take the top mix, up to 67.5 the middle mix. The app's model export
+// Stage 3B export: upward faces below 78.75 degrees take the mix of their band (topFaceRule.ts). The app's model export
 // asks for it (`ctx.topRecipe`); an export that does not (calibration and test prints) is byte-identical without it.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,9 +10,10 @@ import {
   assignmentFor,
   defaultTable,
   midRecipeFor,
+  slopeMixesFor,
   recipeKey,
   resetTable,
-  setMidColumn,
+  setSlopeColumn,
   setTopColumn,
   topRecipeFor,
 } from '../../src/lib/optimizer';
@@ -135,7 +136,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   setTopColumn(null);
-  setMidColumn(null);
+  setSlopeColumn(null);
   resetTable();
 });
 
@@ -175,7 +176,7 @@ describe('top-recipe export', () => {
       'key="extruder" value="6"',
     );
     const settings = JSON.parse(f['Metadata/project_settings.config']);
-    // R and S as mixed slots; no face of a flat cube takes M, so it gets none
+    // R and S as mixed slots; no face of a flat cube takes a slope mix, so it gets none
     expect(settings.filament_colour).toHaveLength(7);
     if (hasPython())
       expect(check3mf(bytes)).not.toContain('WARNING mixed filament');
@@ -243,7 +244,7 @@ describe('top-recipe export', () => {
     expect(hasPython() ? check3mf(bytes) : 'OK').toMatch(/OK/);
   });
 
-  it('tipped 35 deg: both upward faces (35 and 55 deg) take M; tipped 68 deg: only the old side (22 deg) takes S', async () => {
+  it('tipped 40 deg: both upward faces (40 and 50 deg) take the 45 deg mix; tipped 68 deg: the 22.5 and 67.5 deg mixes', async () => {
     const tilted = async (deg: number) => {
       const c = Math.cos((deg * Math.PI) / 180),
         s = Math.sin((deg * Math.PI) / 180);
@@ -252,43 +253,63 @@ describe('top-recipe export', () => {
         undefined,
       );
       const f = await files(bytes);
-      return { bytes, paint: paints(f['3D/3dmodel.model']).map(stateOf) };
+      return {
+        bytes,
+        paint: paints(f['3D/3dmodel.model']).map(stateOf),
+        colours: JSON.parse(
+          f['Metadata/project_settings.config'],
+        ).filament_colour as string[],
+      };
     };
-    const S = topRecipeFor(R)!.recipe;
-    const M = midRecipeFor(R)!.recipe;
-    expect(new Set([R, S, M].map(recipeKey)).size).toBe(3);
-    // mixed slots: R is 6 and the one mix on a face is 7; the unpainted triangles print the part's R
-    const mixes = async (bytes: Uint8Array) =>
-      JSON.parse(
-        (await files(bytes))['Metadata/project_settings.config'],
-      ).filament_colour.length;
-    const at35 = await tilted(35);
-    expect(report).toMatchObject({ candidates: 4, repainted: 4, recipes: 1 });
-    expect(at35.paint.filter((s) => s === 7)).toHaveLength(4);
-    expect(await mixes(at35.bytes)).toBe(7);
+    const [, b22, b45, b67] = slopeMixesFor(R)!.map((c) => c.recipe);
+    // the mixes the painted faces name: a single filament its slot, the others appended behind R (6)
+    const slotsOf = (mixes: Recipe[]) => {
+      const keys = [recipeKey(R)];
+      return mixes.map((m) => {
+        if (m.slots.length === 1) return m.slots[0];
+        if (!keys.includes(recipeKey(m))) keys.push(recipeKey(m));
+        return 6 + keys.indexOf(recipeKey(m));
+      });
+    };
+    const painted = (paint: number[]) =>
+      paint.filter((s) => s !== 0).sort((a, b) => a - b);
+    const at40 = await tilted(40);
+    expect(report).toMatchObject({ candidates: 4, repainted: 4 });
+    expect(report!.bands).toEqual([0, 0, 4, 0]);
+    const [m45] = slotsOf([b45]);
+    // (a face whose mix is R itself keeps its slot unpainted)
+    expect(painted(at40.paint).every((v) => v === m45)).toBe(true);
     const at68 = await tilted(68);
-    expect(report).toMatchObject({ candidates: 2, repainted: 2 });
-    expect(at68.paint.filter((s) => s === 7)).toHaveLength(2);
-    expect(await mixes(at68.bytes)).toBe(7);
-    for (const b of [at35.bytes, at68.bytes])
+    expect(report).toMatchObject({ candidates: 4 });
+    expect(report!.bands).toEqual([
+      0,
+      recipeKey(b22) === recipeKey(R) ? 0 : 2,
+      0,
+      recipeKey(b67) === recipeKey(R) ? 0 : 2,
+    ]);
+    for (const b of [at40.bytes, at68.bytes])
       if (hasPython())
         expect(check3mf(b)).not.toContain('WARNING mixed filament');
   });
 
-  it('over the mixed-slot budget M is dropped before S, and the preview shows what is printed', async () => {
-    // 62 other mixes plus R leave one of Studio's 64 mixed slots: S gets it, M does not
+  /** R and other mixes on the object, `free` of Studio's mixed slots left for R's mixes; only R gets any. */
+  const crowded = (free: number) => {
+    const mine = [
+      R,
+      topRecipeFor(R)!.recipe,
+      midRecipeFor(R)!.recipe,
+      ...slopeMixesFor(R)!.map((c) => c.recipe),
+    ];
     const others = defaultTable.recipes
       .map((t) => ({ slots: t.c, ratios: t.r }))
       .filter(
         (r) =>
           r.slots.length > 1 &&
-          ![R, topRecipeFor(R)!.recipe, midRecipeFor(R)!.recipe].some(
-            (x) => recipeKey(x) === recipeKey(r),
-          ),
+          !mine.some((x) => recipeKey(x) === recipeKey(r)),
       );
     const assignments = [
       assignmentFor(1, R),
-      ...others.slice(0, MAX_STUDIO_MIXED - 2).map((r, i) => ({
+      ...others.slice(0, MAX_STUDIO_MIXED - 1 - free).map((r, i) => ({
         ...assignmentFor(1, R),
         sourceExtruder: i + 2,
         recipe: r,
@@ -299,38 +320,51 @@ describe('top-recipe export', () => {
       usedExtruders: assignments.map((a) => a.sourceExtruder),
     };
     const base = planSlots(assignments, 5, model.usedExtruders);
-    const { plan, topOf, midOf, overBudget } = planTopSlots(base, [
-      assignments[0],
-    ]);
-    expect(plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
-    expect(topOf.size).toBe(1);
-    expect(midOf.size).toBe(0);
-    expect(overBudget).toBe(1);
+    // the preview and estimate print what the plan of the same colours does
+    const all = planTopSlots(base, assignments);
     const shown = topRecipesOf(model, assignments);
-    expect(shown.mids[1]).toBeUndefined();
-    expect(shown.keepMidR.has(1)).toBe(true);
-    // the file itself: a cube tipped 35 degrees (both upward faces M) with 63 other mixes plus R leaves no slot
-    const c = Math.cos((35 * Math.PI) / 180),
-      s = Math.sin((35 * Math.PI) / 180);
-    const tipped = await load(
-      await cube(`1 0 0 0 ${c} ${s} 0 ${-s} ${c} 100 100 20`),
+    expect(shown.slices.map((of) => of[1] !== undefined)).toEqual(
+      all.bandOf.map((of) => of.has(base.map.get(1)!)),
     );
-    const full = [
-      ...assignments,
-      {
-        ...assignmentFor(1, R),
-        sourceExtruder: MAX_STUDIO_MIXED,
-        recipe: others[MAX_STUDIO_MIXED - 2],
-      },
-    ];
-    let rep: TopExportReport | undefined;
-    const bytes = await exportP3C(
-      { ...tipped, usedExtruders: full.map((a) => a.sourceExtruder) },
-      full,
-      { topRecipe: true, onTopReport: (r) => (rep = r) },
-    );
-    expect(rep).toMatchObject({ recipes: 0, repainted: 0, overBudget: 1 });
-    if (hasPython()) expect(check3mf(bytes)).toMatch(/OK/);
+    return planTopSlots(base, [assignments[0]]);
+  };
+  /** the mix each slice prints, by `recipeKey` (R where no other slot is painted) */
+  const printedBy = ({
+    plan,
+    bandOf,
+  }: ReturnType<typeof planTopSlots>): string[] =>
+    bandOf.map((of) => {
+      const [to] = of.values();
+      if (to === undefined) return recipeKey(R);
+      return recipeKey(
+        to > plan.physical
+          ? plan.mixed[to - plan.physical - 1].recipe
+          : { slots: [to], ratios: [1] },
+      );
+    });
+
+  it('without room for five mixes, a model that fits with three gets exactly the three', () => {
+    const S = recipeKey(topRecipeFor(R)!.recipe);
+    const M = recipeKey(midRecipeFor(R)!.recipe);
+    const Rk = recipeKey(R);
+    expect(new Set([S, M, Rk]).size).toBe(3);
+    const five = slopeMixesFor(R)!.map((c) => recipeKey(c.recipe));
+    expect(five[0]).toBe(S);
+    expect(new Set(five.filter((k) => k !== Rk)).size).toBeGreaterThan(2);
+    const got = crowded(2);
+    expect(got.plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
+    // S up to 22.5 degrees, M up to 67.5, R above
+    expect(printedBy(got)).toEqual([S, S, M, M, M, M, Rk]);
+    expect(got.overBudget).toBeGreaterThan(0);
+  });
+
+  it('with room for the flat mix alone, the dropped bands take the nearest design angle left', () => {
+    const S = recipeKey(topRecipeFor(R)!.recipe);
+    const Rk = recipeKey(R);
+    const got = crowded(1);
+    expect(got.plan.mixed).toHaveLength(MAX_STUDIO_MIXED);
+    // of the flat mix and R, the nearer: they change at 45 degrees
+    expect(printedBy(got)).toEqual([S, S, S, S, Rk, Rk, Rk]);
   });
 });
 

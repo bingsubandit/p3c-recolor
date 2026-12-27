@@ -115,6 +115,8 @@
   "app/src/lib/scene/share.ts": "32c2a425fba7f12a2627a23445930e02f4b36107f894ca49824d5f398c47925f",
   "app/src/lib/seeThroughPrint.ts": "e9c081e4a9d6f746d6aec155299a7af3fcfb611bf0d755d319540e22daa9d894",
   "app/src/lib/shippedTables.ts": "fa9c516e3026ec1a08c9a19f42865908fd5bac8280a9d2a88f19f1f6575198ad",
+  "app/src/lib/slopeAngles.ts": "6cfccacf0c1094542c41eb961cfc1afec3a65a61b8e056f455e852698db45bc9",
+  "app/src/lib/slopeChoice.ts": "8fab5db5f7872970b56b0796f7f0aeeda18669ea65c2275e5e1075a7a42a1873",
   "app/src/lib/state/storage.ts": "794281246fd92ca30bb556a7ebb8fc48da9d09e7a091f43f8f12ab279f19ff1e",
   "app/src/lib/strip.ts": "46fc34735f5a492ac1a5af56a878106c51388be76d473309457b1ef0a5a8b691",
   "app/src/lib/stripGeometry.ts": "ca2e7b1a8a453095579e0a083ca94690386719a6d104b0dd6e3f7a4a40768940",

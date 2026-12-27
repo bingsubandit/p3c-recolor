@@ -6,11 +6,11 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   basePredictedLin,
   predictedLin,
-  midRecipeFor,
-  predictedLinMid,
+  slopeMixesFor,
+  predictedLinPainted,
   predictedLinRegular,
   predictedLinTop,
-  setMidColumn,
+  setSlopeColumn,
   recipeKey,
   resetTable,
   setTopColumn,
@@ -90,7 +90,7 @@ const TARGETS: [string, Recipe, Recipe, number, number][] = [
 
 afterEach(() => {
   setTopColumn(null);
-  setMidColumn(null);
+  setSlopeColumn(null);
   resetTable();
 });
 
@@ -144,28 +144,30 @@ describe('top recipe', () => {
     }
   });
 
-  it('predicts faces under 22.5 deg with S and, without a middle column, leaves the rest alone', () => {
+  it('predicts flat faces with S and, without a slope column, leaves the rest alone', () => {
     const [, r, s] = TARGETS[0];
-    const off = [22.5, 45, 60, 90].map((a) => predictedLin(r, a));
+    const off = [11.25, 45, 60, 90].map((a) => predictedLin(r, a));
     const offFlat = predictedLin(r, 0);
     setTopColumn(col);
-    expect([22.5, 45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
+    expect([11.25, 45, 60, 90].map((a) => predictedLin(r, a))).toEqual(off);
     const on = predictedLin(r, 0);
     expect(on).not.toEqual(offFlat);
     expect(on).toEqual(col.get(recipeKey(s)));
-    expect(predictedLin(r, 22.3)).toEqual(predictedLinTop(r, 22.3));
-    expect(predictedLin(r, 22.3)).not.toEqual(predictedLinRegular(r, 22.3));
-    expect(predictedLin(r, 22.5)).toEqual(predictedLinRegular(r, 22.5));
+    expect(predictedLin(r, 11.1)).toEqual(predictedLinTop(r, 11.1));
+    expect(predictedLin(r, 11.1)).not.toEqual(predictedLinRegular(r, 11.1));
+    expect(predictedLin(r, 11.25)).toEqual(predictedLinRegular(r, 11.25));
     expect(basePredictedLin(r, 10)).toEqual(predictedLin(r, 10));
   });
 
-  it('ensureTopRecipes installs the column of the shipped table', async () => {
+  it('ensureTopRecipes installs the columns of the shipped table', async () => {
     await ensureTopRecipes([TARGETS[0][1]]);
     expect(topColumnReady()).toBe(true);
     expect(topRecipeFor(TARGETS[0][1])).toBeDefined();
-    expect(midRecipeFor(TARGETS[0][1])).toBeDefined();
     const r = TARGETS[0][1];
-    expect(predictedLin(r, 45)).toEqual(predictedLinMid(r, 45));
-    expect(predictedLin(r, 67.5)).toEqual(predictedLinRegular(r, 67.5));
+    const mixes = slopeMixesFor(r)!;
+    expect(predictedLin(r, 45)).toEqual(
+      predictedLinPainted(mixes[2].recipe, 45),
+    );
+    expect(predictedLin(r, 78.75)).toEqual(predictedLinRegular(r, 78.75));
   });
 });
