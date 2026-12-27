@@ -131,6 +131,8 @@ async function restore([local, idb]: Saved) {
 }
 /** The same calibration as a test before made it, or a new one. */
 async function calibrate(read: MeasuredNub[] = honest, cells?: number[]) {
+  // a second calibration on top of one is not the state another test starts from
+  if (inUse().length) return calibrateNow(read, cells);
   const key = JSON.stringify([read, cells ?? null]);
   const saved = made.get(key);
   if (saved) return restore(saved);
@@ -138,6 +140,7 @@ async function calibrate(read: MeasuredNub[] = honest, cells?: number[]) {
   made.set(key, snapshot());
 }
 async function calibrateNow(read: MeasuredNub[], cells?: number[]) {
+  const had = (await blocks()).length;
   const nubs = combineMeasurements([read]).nubs;
   const outcome = await runCalibration({
     plan,
@@ -154,7 +157,7 @@ async function calibrateNow(read: MeasuredNub[], cells?: number[]) {
   expect(outcome).toBe('applied');
   // the readings and pictures are stored after the run
   await vi.waitFor(async () => {
-    expect(await readingsText()).not.toBeNull();
+    expect((await blocks()).length).toBe(had + 1);
     expect(pictures().length).toBeGreaterThan(0);
   });
 }
