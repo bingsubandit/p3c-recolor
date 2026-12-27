@@ -2,7 +2,7 @@
 // day the owner's photos arrive. Nothing here is a measurement, no real photo is read, and nothing is written under
 // data/benchmark/production or to any real output path (the scratch folder is checked).
 //
-// Chain: synthetic S7 folder (rendered card photos on a dark background; pairA and pairB come from the committed targets-v3) -> buildCloth1 -> cloth1.json ->
+// Chain: synthetic S7 folder (rendered card photos on a dark background; pairA and pairB come from the committed targets-v4) -> buildCloth1 -> cloth1.json ->
 // eval2b_calibrations.sim.ts with smoke photons (45 calibrations, on GitHub Actions) -> job1_freeze (runFreeze, smoke runs
 // allowed, manifest marked `rehearsal`) -> `scripts/job1_analysis.ts freeze` (its R must equal the manifest's) -> the final
 // plate (finalPlate.ts: check_3mf, template rules, slice and the stop rule when bambu-studio-cli is installed) ->
@@ -118,7 +118,7 @@ it.skipIf(STAGE !== 'chain')(
       calDir,
       cloth1Text,
       targetsText: readFileSync(
-        join(ROOT, 'data/benchmark/production/targets/dec13/targets-v3.json'),
+        join(ROOT, 'data/benchmark/production/targets/dec13/targets-v4.json'),
         'utf8',
       ),
       outDir: freezeDir,

@@ -73,7 +73,7 @@ export interface FreezeOptions {
   calDir: string;
   /** cloth1.json (benchmark/cloth1.ts): the capture set of the five photos, with their hashes */
   cloth1Text: string;
-  /** data/benchmark/production/targets/dec13/targets-v3.json: the two existing photo pairs (job1CaptureSets) */
+  /** data/benchmark/production/targets/dec13/targets-v4.json: the two existing photo pairs (job1CaptureSets) */
   targetsText: string;
   /**
    * Amendment 5: the recipes-v2.json of the first freeze, whose slot recipes are on the printed plate. It is copied

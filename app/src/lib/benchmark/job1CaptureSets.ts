@@ -34,12 +34,16 @@ export const TARGETS_V2_SHA256 =
 /** targets-v3 (Amendment 5: the same four photos read by card-rel-v2), as pinned in targets/HASHES.md */
 export const TARGETS_V3_SHA256 =
   'd4bd7303fe5924c0feed454b77b3606c72842cd03135e82bb425e51ed1cc3c99';
+/** targets-v4 (Amendment 7: the same four photos read by card-rel-v3), as pinned in targets/HASHES.md */
+export const TARGETS_V4_SHA256 =
+  '86c1ab94772d6f14e986ef0456707918113c7a7946647a40db662abd1c2d093b';
 export const EXISTING_SET_IDS = ['pairA', 'pairB'] as const;
 
 function existingSets(targetsText: string): Job1CaptureSet[] {
-  // v2 stays accepted: the old freeze's inputs, for its control refit
-  if (![TARGETS_V2_SHA256, TARGETS_V3_SHA256].includes(sha256Hex(targetsText)))
-    throw new Error('not the frozen targets-v2 or -v3 of the Dec 13 card');
+  // v2 and v3 stay accepted: the earlier freezes' inputs, for their control refits
+  const frozen = [TARGETS_V2_SHA256, TARGETS_V3_SHA256, TARGETS_V4_SHA256];
+  if (!frozen.includes(sha256Hex(targetsText)))
+    throw new Error('not the frozen targets-v2, -v3 or -v4 of the Dec 13 card');
   const targets = JSON.parse(targetsText) as TargetTable;
   return EXISTING_SET_IDS.map((id) => {
     const { photos } = CAPTURE_SETS.find((s) => s.id === id)!;
@@ -58,7 +62,7 @@ function existingSets(targetsText: string): Job1CaptureSet[] {
   });
 }
 
-/** pairA, pairB and, when it counts, cloth1: from `cloth1.json` and a frozen targets text (v2 or v3). */
+/** pairA, pairB and, when it counts, cloth1: from `cloth1.json` and a frozen targets text (v2, v3 or v4). */
 export function job1CaptureSets(
   cloth1Text: string,
   targetsText: string,

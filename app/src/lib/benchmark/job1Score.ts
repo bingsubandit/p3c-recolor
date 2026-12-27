@@ -20,7 +20,7 @@
 // (job1WhiteCheck.ts), and the first freeze scored with the photos read by card-rel-v1 (the sensitivity).
 //
 // Amendment 7 (before any job-1 photo): the photos are read by card-rel-v3 (a patch's black interpolated between the
-// enclosing black strips). Also deciding nothing: the report on the black reference (job1BlackCheck.ts), and freeze-2
+// enclosing black strips) and the freeze is the one made from targets-v4. Also deciding nothing: the report on the black reference (job1BlackCheck.ts), and freeze-2
 // scored with the photos read by card-rel-v2 (the second sensitivity).
 //
 // Amendment 6 (bookkeeping, before any job-1 photo): `checkJob1Photos` reports status only (accepted or refused with the
@@ -89,7 +89,7 @@ import type { Corners } from '../calibration/cardMeasure';
 import { whiteLineCheck, type WhiteCheck } from './job1WhiteCheck';
 import { verifyReaderPins } from './job1ReaderPins';
 import { SCORE_PINS_FILE, verifyScorePins } from './job1ScorePins';
-import { TARGETS_V3_SHA256 } from './job1CaptureSets';
+import { TARGETS_V4_SHA256 } from './job1CaptureSets';
 
 export const JOB1_SCORE_SCHEMA = 'job1-score-v1';
 /** The scorer's own source files: a run requires them committed and unmodified (the void rule). */
@@ -929,10 +929,10 @@ function prepare(o: RunScoreOptions) {
     ]);
     if (
       !freeze.manifest.rehearsal &&
-      freeze.manifest.targetsSha256 !== TARGETS_V3_SHA256
+      freeze.manifest.targetsSha256 !== TARGETS_V4_SHA256
     )
       throw new Error(
-        'the freeze was not made from targets-v3 (Amendment 5): not the primary freeze',
+        'the freeze was not made from targets-v4 (Amendment 7): not the primary freeze',
       );
     // after the checks of where the files are: main may have moved on since the pins (job1ScorePins.ts)
     verifyScorePins(o.repoRoot);

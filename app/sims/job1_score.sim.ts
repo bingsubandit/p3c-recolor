@@ -7,9 +7,10 @@
 //  4. reads the photos (A_<n>.dng, B_<n>.dng, or the phone's own names with a sheet.csv `file,card`; grey_A/grey_B.dng are left out) through the app's card pipeline, scores every frozen prediction, and writes
 //     job1_score.json (errors and decisions, no colour value), analyse_input.json and analyse_input_dark28.json.
 // Then: npx tsx scripts/job1_analysis.ts analyse <score folder>/analyse_input.json <out>.json (from app/).
-// Amendment 5: FREEZE_DIR is freeze-2 (targets-v3); the first freeze (eval-2b/freeze) is always scored beside it with
-// card-rel-v1 readings (job1_score_oldreader.json, analyse_input_oldreader.json; decides nothing).
-// Env: FREEZE_DIR (data/benchmark/production/eval-2b/freeze-2), PLATE_DIR (the folder of eval2b_final_plate.sim.ts' output),
+// Amendment 7: FREEZE_DIR is freeze-3 (targets-v4); two sensitivities are always scored beside it and decide nothing:
+// the first freeze (eval-2b/freeze) with card-rel-v1 readings (job1_score_oldreader.json) and freeze-2 with
+// card-rel-v2 readings (job1_score_v2reader.json), each with its analyse_input_*.json.
+// Env: FREEZE_DIR (data/benchmark/production/eval-2b/freeze-3), PLATE_DIR (the folder of eval2b_final_plate.sim.ts' output),
 //   PHOTO_DIR (the owner's DNGs, outside the repository). Run (from app/):
 //   FREEZE_DIR=... PLATE_DIR=... PHOTO_DIR=... npx vitest run -c sims/vitest.sims.config.ts sims/job1_score.sim.ts
 // Run sims/job1_check.sim.ts first: this one refuses unless it says "ready" (Amendment 6). Without PHOTO_DIR the test is

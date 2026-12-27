@@ -28,10 +28,15 @@ export const FROZEN_FILES_V2 = {
   targets: `${FROZEN_DIR}/dec13/targets-v2.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v2.json`,
 } as const;
-/** targets-v3: the reader card-rel-v2 (job 1 Amendment 5), the combine rule of v2; the job-1 calibration inputs. */
+/** targets-v3: the reader card-rel-v2 (job 1 Amendment 5), the combine rule of v2; the second freeze's inputs. */
 export const FROZEN_FILES_V3 = {
   targets: `${FROZEN_DIR}/dec13/targets-v3.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v3.json`,
+} as const;
+/** targets-v4: the reader card-rel-v3 (job 1 Amendment 7), the combine rule of v2; the job-1 calibration inputs. */
+export const FROZEN_FILES_V4 = {
+  targets: `${FROZEN_DIR}/dec13/targets-v4.json`,
+  mask: `${FROZEN_DIR}/dec13/mask-v4.json`,
 } as const;
 export const HASHES_FILE = `${FROZEN_DIR}/HASHES.md`;
 
