@@ -82,7 +82,14 @@ export interface ReadingsDraft {
   start: ModelJson;
   options: Pick<
     FitOptions,
-    'rounds' | 'free' | 'freePairs' | 'photons' | 'finalPhotons'
+    | 'rounds'
+    | 'free'
+    | 'freePairs'
+    | 'photons'
+    | 'finalPhotons'
+    | 'search'
+    | 'priorSigma'
+    | 'seed'
   >;
   /** in the order the fit consumed them (the order seeds the Monte Carlo) */
   readings: Reading[];
@@ -146,6 +153,7 @@ export function draftReadings(a: {
   const obs = buildObservations(a.plan, a.measured);
   const se = new Map(readingSes(a.measured));
   const { rounds, free, freePairs, photons, finalPhotons } = a.options;
+  const { search, priorSigma, seed } = a.options;
   return {
     card: { planId: a.plan.planId, design: a.plan.design },
     ...(a.fullPlan ? { plan: a.fullPlan } : {}),
@@ -162,7 +170,14 @@ export function draftReadings(a: {
     },
     angle: 90,
     start: modelToJson(a.start),
-    options: { rounds, free, freePairs, photons, finalPhotons },
+    options: {
+      rounds,
+      free,
+      freePairs,
+      photons,
+      finalPhotons,
+      ...(search ? { search, priorSigma, seed } : {}),
+    },
     readings: a.measured.map((m, i) => ({
       cell: m.index,
       slots: obs[i].slots,
@@ -203,7 +218,7 @@ export function completeReadings(
     fit: {
       family: 'v1' as const,
       forward: PREDICT_API_VERSION,
-      search: defaultFitSearch(),
+      search: draft.options.search ?? defaultFitSearch(),
     },
     ...recorded,
     ...draft,

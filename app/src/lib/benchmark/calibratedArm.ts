@@ -14,6 +14,7 @@ import { recipePlanFor, type FilamentSet } from '../filaments';
 import type { Observation as FitObservation } from '../lightmodel/calibrate';
 import type { RunFitOptions } from '../calibration/fit';
 import type { CardPlan } from '../calibration/card';
+import { JOB1_FIT_SEEDS, JOB1_PRIOR_SIGMA } from '../calibration/fitSearch';
 import type { Bases } from '../calibration/inputs';
 import { toModelScale } from '../calibration/measure';
 import type { Piece } from './registry';
@@ -205,12 +206,7 @@ export function summarize(values: number[]): Summary {
 export const JOB1_SEARCHES = ['coord', 'lmeb', 'lmmap'] as const;
 export type Job1Search = (typeof JOB1_SEARCHES)[number];
 
-/** The five fit seeds, the same in every capture set and arm (common random numbers): 20261217 + 101 s. */
-export const JOB1_FIT_SEEDS: readonly number[] = [0, 1, 2, 3, 4].map(
-  (s) => 20261217 + 101 * s,
-);
-/** lmmap's prior sd on ln mu_t (the pre-declared factor-2 spread), passed explicitly. */
-export const JOB1_PRIOR_SIGMA = Math.LN2;
+export { JOB1_FIT_SEEDS, JOB1_PRIOR_SIGMA };
 /** sha256 of `project/research/lmeb-runA/runA.json` as committed (`runA.sha256.txt`, second hash). */
 export const LMEB_RUN_A_SHA256 =
   'ebdc23822e517181348be34eebec23edf1c133df9ddbd53e14d4841d3888bf13';
