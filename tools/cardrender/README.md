@@ -15,6 +15,24 @@ Purpose: test **photo reading** (detector, guards, card measurement) on photos w
 app's own optics, so it can never support the light model or the choice of a calibration method, and passing here never
 replaces real photos.
 
+## The rendered generator (`render/`)
+
+| file                       | what                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `geometry.py`              | layer grooves, seams, rounded corners and top lines from the slicer's flow model and G-code, as meshes                     |
+| `render.py`                | Mitsuba 3 path tracer: rough dielectric (Beckmann), the plastics' optics as a medium, area lights, thin lens; resumable    |
+| `lightfit.py`              | the light of one photo from its bare paper (and the card's white strips): non-negative least squares over a room of lights |
+| `make_scene.py`, `scenes/` | scene files of the proof crops: camera pose from marked points, lights, geometry; numbers only                             |
+| `compare.py`               | real crop beside render, local only                                                                                        |
+| `pc/`, `cardrender-pc.yml` | the test folder for the owner's Windows PC, built and run once on a Windows runner                                         |
+
+Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: roughness (renders show 0.1, 0.2 and 0.4),
+line cross-section, printing irregularities, lens blur beyond the thin lens, the room's size (3 x 3 x 1.5 m), paper
+albedo 0.8, aperture 1.86 mm. Paper shading says little about lights low behind the camera. GGX is not used: in Mitsuba
+it loses energy at every hit, which light inside white plastic pays many times over (`render.py`, `surface`).
+
+## The old generator (superseded)
+
 | file                                      | what                                                                                   |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
 | `cardtrace.c`, `card.py`, `layout.json`   | Monte Carlo transport of the whole card, traced from the camera into 60 sky directions |
