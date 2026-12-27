@@ -78,6 +78,17 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 
 Run `python3 tools/check_3mf.py FILE` on every 3MF before giving it to Maia (app export, hand-built or merged). It must print OK, then still verify the slice. Why: a hand splice reused object ids across model files, so Bambu pulled the nub mesh into the wedge object, and the app exporter wrote triangle soup with open edges. The checker also warns for any piece longer than 130 mm.
 
+## Saved data (Maia, Dec 26)
+
+An update never forces a new print or photo, and an old calibration keeps working. Design: U.18 in [`project/tracker.md`](../project/tracker.md).
+
+- Every format a release wrote stays readable: each folder of `app/tests/fixtures/released/` is loaded by `userState/released.test.ts`. A new format is a new folder (save it with the new build, `WRITE_RELEASED=1` writes its `expect.json`), and the old reader stays.
+- What is committed there, and every entry of `calibration/stageLedger.json` and `calibration/cardDesigns.json`, is only added to (`tools/check_frozen.py`, in `check.sh` and CI; it needs the full history). Get a new file right before its first commit, or squash before pushing.
+- If the ledger test fails, the output of a stage changed: add a version, never adjust an old entry.
+- New card sizes need a new design name in `cardDesigns.json`; `cardPlanId` never changes. Until the photo reader takes its window sizes from the plan (after job 1), a new design keeps `cellH`, `patch`, `kWindowW` and `wWindowW`.
+- A card from a newer version is refused in plain words.
+- Keep unknown fields when rewriting stored data.
+
 ## Evaluation protocol (honest evaluation)
 
 Never score a change on data used to fit it or to choose it (model family, constants, thresholds, hand rules). Why: the pre-calibration prior was reported on sets that had influenced its design, so the 6.8 holdout figure was optimistic; the shipped benchmark gave 8.6, worse than Prusa's 7.8.

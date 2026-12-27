@@ -22,6 +22,8 @@ exclude:
   - "data/dev-marking/clicks/setN/*.clicks.json"
   # deliberate formatter-crash repro (project/sudsy-bugs/README.md entry 1); formatting would defeat it
   - "project/sudsy-bugs/repro*.js"
+  # files and saved states of released builds: kept byte for byte (tools/check_frozen.py)
+  - "app/tests/fixtures/released/**"
   # bundled asset with a raw-size budget (openprinttag.test: under 150 KB); the formatted layout exceeds it
   - "app/src/assets/openprinttag.json"
   # frozen benchmark targets and masks: the committed bytes are hashed (HASHES.md); reformatting would change them

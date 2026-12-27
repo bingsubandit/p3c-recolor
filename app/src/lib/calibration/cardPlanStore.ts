@@ -22,6 +22,7 @@ import {
   type CardPlan,
 } from './card';
 import { CARD_DESIGN_SLOT_V1 } from './cardCanon';
+import { knownDesign } from './cardDesigns';
 import type { FilamentSet } from '../filaments';
 import {
   changedSlots,
@@ -127,6 +128,8 @@ export function resolveCardPlan(
   records: PrintedCard[] = printedCards(),
   chosenPlanId?: string,
 ): ResolvedPlan {
+  // a plan of a newer design (stored by a newer build in another tab) is kept, but its sizes are unknown here
+  const known = records.filter((r) => knownDesign(r.design));
   const current = planCard(available);
   const legacy = planCard(available, CARD_DESIGN_SLOT_V1);
   const differs = !samePlanContent(legacy, current);
@@ -138,9 +141,9 @@ export function resolveCardPlan(
     };
   // a plan the user picked or imported wins over the newest record
   const chosen = chosenPlanId
-    ? records.find((r) => r.planId === chosenPlanId)
+    ? known.find((r) => r.planId === chosenPlanId)
     : undefined;
-  const hit = chosen ?? records.find((r) => sameMaterials(r.plan, current));
+  const hit = chosen ?? known.find((r) => sameMaterials(r.plan, current));
   if (hit)
     return {
       plan: hit.plan,
