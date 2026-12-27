@@ -51,3 +51,28 @@ black regions swapped); the code is fixed and its numbers relabelled. "Differs" 
 - Geometry: the gap of A moves white at the seam by about 0.1 % per doubling (2 um the worst); B agrees with A at
   1 um. A at 1 um or less is fine.
 - By the criterion as written, tests 1 and 2 are **not** all passed. No threshold was changed.
+
+## Amendment, Dec 27 (lead), written after the results above were seen and before any new run
+
+Why: the criterion compared Cycles with Mitsuba, so it cannot say which of the two is off. The rule means "right
+within 0.3 %". Seen when this was written: everything in the results table, including that the black slabs differ
+because Mitsuba is low against `cardtrace.c`. The limits stay: 95 % interval of the relative difference within
++-0.3 %, each standard error at most 0.1 %, at least 16 seeds. All tests are decided once, on new seeds (101 and up;
+today's runs are not reused), with the sample counts fixed below. No seeds are added until something passes.
+
+- **Test 1, exact reference.** The adding-doubling solution of the same slab (`cycles/exact.py`: same index, Fresnel
+  surfaces, infinite slab over nothing that reflects). Its convergence error is below 3e-6 relative. The rendered
+  slabs are 60 mm across, at least four depths from the measured centre on every side. Cycles and Mitsuba are each
+  judged against it, on their own. `cardtrace.c` is only a cross-check. Cap 4000 only (the lower caps failed and are
+  not a setting in use). 9 slabs, 64 seeds each; 256 samples a pixel on 16 x 16 pixels for albedo above 0.9, else
+  4096.
+- **Test 2, the seam.** There is no exact answer: Cycles against Mitsuba. Geometry A at 1 um (the setting that would
+  be used). White columns (far and seam) at 1024 samples a pixel, 96 seeds; dark columns at 16384, 64 seeds. From
+  today's spread these give the six seam comparisons together a 90 % chance to pass if the true difference is zero.
+  Decided on all 12: white far, white seam, black seam, black far, three channels.
+- **Test 3.** No exact answer for rough surfaces: Cycles against Mitsuba. Its sample counts come from a pilot run
+  with its own seeds (1001 and up), which decides nothing, and are written here before the deciding run.
+- **Beckmann in both** (alpha 0.2, Blender roughness = square root), not GGX: Mitsuba's GGX loses energy.
+
+Decision: Cycles passes 1 to 3: Cycles, and test 4 (her AMD card) goes into the PC folder. Cycles fails: Mitsuba. If
+Mitsuba also misses the exact reference of test 1: stop and report.
