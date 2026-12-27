@@ -23,6 +23,10 @@
 // enclosing black strips) and the freeze is the one made from targets-v4. Also deciding nothing: the report on the black reference (job1BlackCheck.ts), and freeze-2
 // scored with the photos read by card-rel-v2 (the second sensitivity).
 //
+// Amendment 8 (before any job-1 photo): under every reader, a patch whose own black strip is too bright as a whole is
+// not read, as in the app, and the status check prints each black strip as a percentage of the photo's white
+// (job1Reader.ts).
+//
 // Amendment 6 (bookkeeping, before any job-1 photo): `checkJob1Photos` reports status only (accepted or refused with the
 // reason, the cells no photo reads, "ready" or "take again": no colour, error or method result; it writes nothing) and
 // the run refuses unless it says ready. Only the registered names enter the pool, the same content is never taken twice,
@@ -52,6 +56,7 @@ import { recipeIndexOf } from './evalPlate';
 import {
   decodeDngPhoto,
   intakePhoto,
+  MEASURE_VERSION,
   type Decoded,
   type Decoder,
   type IntakeOptions,
@@ -85,7 +90,8 @@ import {
   type RepeatCheck,
   type StripCheck,
 } from './job1BlackCheck';
-import type { Corners } from '../calibration/cardMeasure';
+import { blackStripPercent, job1Measure } from './job1Reader';
+import { measureCard, type Corners } from '../calibration/cardMeasure';
 import { whiteLineCheck, type WhiteCheck } from './job1WhiteCheck';
 import { verifyReaderPins } from './job1ReaderPins';
 import { SCORE_PINS_FILE, verifyScorePins } from './job1ScorePins';
@@ -103,6 +109,8 @@ export const SCORER_FILES = [
   'app/src/lib/benchmark/cardMeasureV1.ts',
   'app/src/lib/benchmark/cardMeasureV2.ts',
   'app/src/lib/benchmark/job1BlackCheck.ts',
+  'app/src/lib/benchmark/job1Reader.ts',
+  'app/src/lib/calibration/ownBlack.ts',
   'app/sims/job1_check.sim.ts',
   'app/src/lib/benchmark/job1ScorePins.ts',
   SCORE_PINS_FILE,
@@ -465,13 +473,17 @@ function readCards(input: ScoreInput) {
   const decode = input.decode ?? decodeDngPhoto;
   const cache = memoryCache();
   const readings: Record<'A' | 'B', PhotoReading[]> = { A: [], B: [] };
+  const reader = {
+    measure: job1Measure(input.reader?.measure ?? measureCard),
+    measureVersion: input.reader?.measureVersion ?? MEASURE_VERSION,
+  };
   for (const p of input.photos) {
     readings[p.card].push(
       intakePhoto(
         pieces[p.card],
         { name: p.name, storedSha256: sha256Hex(p.bytes) },
         p.bytes,
-        { plan: plans[p.card], cache, decode, ...input.reader },
+        { plan: plans[p.card], cache, decode, ...reader },
       ),
     );
   }
@@ -521,7 +533,13 @@ export interface PhotoStatus {
   cards: Record<
     'A' | 'B',
     {
-      photos: { name: string; accepted: boolean; reasons: string[] }[];
+      photos: {
+        name: string;
+        accepted: boolean;
+        reasons: string[];
+        /** each black strip as % of the photo's white, left to right (checkJob1Photos; a photo with a card found) */
+        blackStrips?: number[];
+      }[];
       accepted: number;
       unread: string[];
     }
@@ -557,10 +575,15 @@ export function statusText(s: PhotoStatus): string {
     lines.push(
       `card ${n}: ${c.accepted} accepted, ${PHOTOS_PER_CARD} are needed`,
     );
-    for (const p of c.photos)
+    for (const p of c.photos) {
       lines.push(
         `  ${p.name}: ${p.accepted ? 'accepted' : `refused (${p.reasons.join('; ')})`}`,
       );
+      if (p.blackStrips)
+        lines.push(
+          `    black strips, % of white: ${p.blackStrips.map((v) => v.toFixed(1)).join(', ')}`,
+        );
+    }
     if (c.unread.length)
       lines.push(
         `  no photo reads ${c.unread.join(', ')}: take 3 new photos of card ${n} and move the old ones out of the folder`,
@@ -831,7 +854,7 @@ function blackReport(
             plan: read.plans[card],
             cache,
             decode: read.decode,
-            measure: measureCardV2,
+            measure: job1Measure(measureCardV2),
             measureVersion: MEASURE_VERSION_V2,
           },
         );
@@ -950,9 +973,25 @@ function prepare(o: RunScoreOptions) {
 /** The status check, to be run before the scoring: which photos pass and which cells none reads. Writes nothing. */
 export function checkJob1Photos(o: RunScoreOptions): PhotoStatus {
   const { freeze, plate, planTexts, photos } = prepare(o);
-  return statusOf(
-    readCards({ freeze, plate, planTexts, photos, decode: o.decode }),
-  );
+  const read = readCards({
+    freeze,
+    plate,
+    planTexts,
+    photos,
+    decode: o.decode,
+  });
+  const status = statusOf(read);
+  for (const card of ['A', 'B'] as const)
+    read.sides[card].forEach((r, i) => {
+      const { corners } = r.registration;
+      if (!corners) return;
+      const p = photos.find((x) => sha256Hex(x.bytes) === r.storedSha256)!;
+      status.cards[card].photos[i].blackStrips = blackStripPercent(
+        { image: read.decode(p.bytes).image, corners: corners as Corners },
+        read.plans[card],
+      );
+    });
+  return status;
 }
 
 export function runJob1Score(o: RunScoreOptions): RunScoreResult {

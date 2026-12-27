@@ -256,3 +256,22 @@ The own-strip guard (a patch whose own black strip is flawed is unreadable), the
 - Control: (coord, pairA) refitted from targets-v3 on the new code gives freeze-2's predictions and fitted models byte for byte.
 - freeze-3, S = R as it came out (coord, lmeb, lmmap): 1.99, 1.23, 1.77 (freeze-2: 2.50, 1.10, 2.13). The bar R = S_coord is 1.99. Not used to judge the rule.
 - Rehearsed on synthetic DNGs: normal (ready, scored once, second run refused), a refused photo, a cell no photo reads, a back photo, a duplicate (all not scored). freeze-2 with card-rel-v2 on the new code gives the same errors, estimate and analysis input as the code at `c934648b` on the same photos.
+
+## Amendment 8, Dec 27 2026: the strip rule of the app, the strips in the status check (before any job 1 photo exists)
+
+**Known when this was written.** No job 1 photo exists (none taken, none read), and no job 1 score. An independent review of freeze-3, the reader and the scorer passed them: photos may be read and scored with freeze-3. It found one gap and what Amendment 7 leaves unsaid.
+
+1. **The app's rule for a bright black strip.** The app does not read a patch whose own black strip is too bright as a whole (`photos.ts`, `withOwnBlackStrips`); job 1's intake called the measurement alone. Job 1 now applies the same rule, in the status check, the scoring, both sensitivities and the descriptive report. No other rule changes; no new limit.
+2. **Light on the strips.** The 0.1 limit is absolute, so in a dark photo a strip passes at up to about 40 % of the white. No limit can be derived, so none is added. The status check prints each black strip of each photo as a percentage of that photo's white (the strip's reading over its height against the median of the white strips', the mean of the three channels) and nothing about patches. **Before any patch colour or score is seen**, the lead may ask for a retake because of light on the strips, and records here, with the date, which photo and why. The retaken photo leaves the folder; its retake gets the next number.
+3. **What Amendment 7 leaves out.**
+   - A black strip whose full window fails G3 is not judged "too bright as a whole".
+   - Its expectation that S and R would move little did not hold for coord (2.50 to 1.99).
+   - Where light falls on the end strip only, the stated error covers almost nothing of the error it leaves.
+   - Patches one strip away from a lit strip can move by 0.3 to 1.8 dE00, because their black is interpolated towards it.
+
+The reader's values do not change where no strip is too bright as a whole: targets-v4 and freeze-3 stand if the four development photos read the same, which is checked before the code lands.
+
+**Amendment 8, after implementation (Dec 27 2026; no job 1 photo taken or read).**
+
+- **Commit to score from: `8bf5dcaf`** (replaces `9dedb4cc`). The score and reader pins were re-taken once for Amendment 8's files (`job1Reader.ts`, `ownBlack.ts`, `job1Score.ts`, `job1ReaderPins.ts`). There the pins hold.
+- The four development photos read with the app's rule applied are byte for byte targets-v2, -v3 and -v4: no cell changes, and freeze-3 stands.

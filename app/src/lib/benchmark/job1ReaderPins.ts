@@ -14,6 +14,10 @@ export const READER_PINS: Readonly<Record<string, string>> = {
     '6af58722c8e36a50a41386d49458350ec251deb1ddff41885cb82f4f40ca5047',
   [`${LIB}/benchmark/cardMeasureV2.ts`]:
     'a0307b9f0c719fa292cdcfe620122eecb224fcaa64977b3cb56290af0bc8d8e5',
+  [`${LIB}/benchmark/job1Reader.ts`]:
+    'c1e9d19dfe5657a3ca422fee9812ac186d5dd5696dbfa423ce8633d7bf011749',
+  [`${LIB}/calibration/ownBlack.ts`]:
+    '5c9a212340a27b84aba5065543fcb91dd173b47a6269c282365210f45edee462',
   [`${LIB}/calibration/cardMeasure.ts`]:
     '84cf756e08cc7826c2ff25ef0ec86a74aee0fb774e680076d365a09f7682458d',
   [`${LIB}/calibration/guards.ts`]:
