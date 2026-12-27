@@ -257,6 +257,14 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - uses: actions/setup-python@v5
+        if: matrix.shard == 'rest'
+        with:
+          python-version: "3.12"
+      # The card renderer's light tracer (tools/cardrender) against stored Mitsuba values, about 20 s.
+      - name: Card tracer on six slabs
+        if: matrix.shard == 'rest'
+        run: pip install -q numpy && python3 ../tools/cardrender/check_slabs.py
       - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
         env:
           SHARD: ${{ matrix.shard }}
