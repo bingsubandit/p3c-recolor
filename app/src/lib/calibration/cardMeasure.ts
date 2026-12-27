@@ -543,6 +543,8 @@ export function measureCard(
   bases?: { whiteBase?: RGB; blackBase?: RGB },
   /** filled with the guard verdict of every guarded window ('' = passed), by its key */
   verdicts?: Record<string, string>,
+  /** filled with the usable black strips of each row read, by row */
+  blacks?: Map<number, BlackPoint[]>,
 ): CardMeasurement {
   const img = shot.image;
   const H = cardHomography(plan.width, plan.height, shot.corners);
@@ -808,6 +810,7 @@ export function measureCard(
   const sigmaK = blackVariogram(
     [...rowBlacks.values()].map((m) => [...m.values()]),
   );
+  for (const [row, m] of rowBlacks) blacks?.set(row, [...m.values()]);
   const unreadable = new Map<number, string>();
   const nubs: MeasuredNub[] = [];
   let patchPx = Infinity,

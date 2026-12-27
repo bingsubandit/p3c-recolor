@@ -34,6 +34,10 @@ it.skipIf(!process.env.PHOTO_DIR)(
         ROOT,
         'data/benchmark/production/eval-2b/freeze',
       ),
+      sensitivityV2FreezeDir: resolve(
+        ROOT,
+        'data/benchmark/production/eval-2b/freeze-2',
+      ),
     });
     console.log(`result ${r.resultFile} sha256 ${r.resultSha256}`);
     console.log(`analyse input ${r.analyseInputFile}`);

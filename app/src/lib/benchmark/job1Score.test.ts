@@ -284,6 +284,7 @@ describe('runJob1Score: once, committed, verified', () => {
       repoRoot: null,
       allowRehearsal: true,
       sensitivityFreezeDir: freezeDir,
+      sensitivityV2FreezeDir: freezeDir,
     });
     const res = JSON.parse(readFileSync(r.resultFile, 'utf8'));
     expect(res.schema).toBe('job1-score-v1');
@@ -306,6 +307,19 @@ describe('runJob1Score: once, committed, verified', () => {
       ),
     );
     expect(old.estimate).toHaveLength(28);
+    // Amendment 7: the report on the black reference, and the sensitivity with card-rel-v2
+    expect(res.blackCheck.strips).toHaveLength(photos.length);
+    for (const c of res.blackCheck.strips) expect(c.n).toBe(6);
+    for (const r of Object.values(res.blackCheck.repeats))
+      expect(Object.keys(r as object).sort()).toEqual(['ends', 'others']);
+    const v2 = JSON.parse(
+      readFileSync(
+        join(r.resultFile, '..', 'job1_score_v2reader.json'),
+        'utf8',
+      ),
+    );
+    expect(v2.estimate).toHaveLength(28);
+    expect(v2.blackCheck).toBeNull();
     // a second run, even with other photos or another folder name for the photos, refuses
     expect(() =>
       runJob1Score({

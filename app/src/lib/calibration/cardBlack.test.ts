@@ -7,6 +7,7 @@ import { renderCardPhoto } from '../../../tests/helpers/cardPhoto';
 import { measureCard as measureOwn } from '../benchmark/cardMeasureV2';
 import { deltaE00, hexToLin, linToLab, srgbToLinear, type RGB } from '../color';
 import { activeSlots } from './print';
+import { blackStripCheck } from '../benchmark/job1BlackCheck';
 import { planCard, planCardGrid, type CardPlan } from './card';
 import {
   blackAt,
@@ -181,6 +182,24 @@ describe('a card under added light', () => {
     const se = (m: CardMeasurement) =>
       m.nubs.find((n) => n.index === ends[1])!.relSe![0];
     expect(se(steep)).toBeGreaterThan(se(calm));
+  });
+});
+
+describe('the report on the black reference', () => {
+  it('predicts each inner black strip from its two neighbours', () => {
+    const calm = blackStripCheck(
+      scene(plan, () => 0.02),
+      plan,
+    );
+    // three inner strips on two rows
+    expect(calm.n).toBe(6);
+    expect(calm.rms).toBeLessThan(0.05);
+    const lit = blackStripCheck(
+      scene(plan, onStrip(plan.strips[4], 0.02)),
+      plan,
+    );
+    expect(lit.rms).toBeGreaterThan(calm.rms);
+    expect(lit.stated).toBeGreaterThan(calm.stated);
   });
 });
 

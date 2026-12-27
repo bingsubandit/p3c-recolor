@@ -9,11 +9,13 @@ import { sha256Hex } from './registrationCache';
 const LIB = 'app/src/lib';
 export const READER_PINS: Readonly<Record<string, string>> = {
   [`${LIB}/benchmark/intake.ts`]:
-    '8129d5c72a94443f10b7afea007ecfd6e473defa2089b73663e3b171b68a6bcd',
+    '3288c02f13437066aa6cba4c94b55a90214751f2b2325452c8d99552f65dbf0e',
   [`${LIB}/benchmark/cardMeasureV1.ts`]:
     '6af58722c8e36a50a41386d49458350ec251deb1ddff41885cb82f4f40ca5047',
+  [`${LIB}/benchmark/cardMeasureV2.ts`]:
+    'a0307b9f0c719fa292cdcfe620122eecb224fcaa64977b3cb56290af0bc8d8e5',
   [`${LIB}/calibration/cardMeasure.ts`]:
-    'e582a0cb99d608a402e37bcf34b484065ba24c04565bc599ebd54abf61a3d843',
+    '84cf756e08cc7826c2ff25ef0ec86a74aee0fb774e680076d365a09f7682458d',
   [`${LIB}/calibration/guards.ts`]:
     '8156fa2291ae29daaa299aa6b0c310b463881c03a2baa28b9ba8cce863f536e7',
   [`${LIB}/calibration/cardDetect.ts`]:
