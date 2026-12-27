@@ -1,6 +1,6 @@
 // Monte Carlo light transport of the calibration card (a wall of filaments), traced from the camera side.
 // Build: gcc -O3 -march=native -fopenmp cardtrace.c -o cardtrace -lm
-// Run:   cardtrace SCENE TEXEL_U TEXEL_V PATHS PITCH_DEG CONE_DEG RIB_DEG SEED OUT [face|top]
+// Run:   cardtrace SCENE TEXEL_U TEXEL_V PATHS PITCH_DEG CONE_DEG RIB_DEG SEED OUT [face|top] [SEAM]
 // Card box [0,W] x [0,D] x [0,H]: x along the card, y into it, z up; the face is y = 0. A material is a
 // rectangle in (x, z), constant through the depth. Isotropic scattering, index 1.459. The card stands on a
 // black foot (top at z = 0) on white paper at z = -1.5.
@@ -45,6 +45,16 @@ static int nbox, nmat, slab;
 static struct { double x0, x1, z0, z1; int m; } box[NBOX];
 static double mut[NMAT][3], alb[NMAT][3], majorant[3];
 static const double footF = 4, footB = 4, footS = 2, footT = 1.5, rFoot = .03, rPaper = .8;
+// Seams: the planes where two boxes of different material touch. A printed seam is not a perfect join; with
+// probability `seam` light that reaches one is mirrored back (0 = none, the case checked against Mitsuba).
+static double seam = 0, xwall[2 * NBOX], zwall[2 * NBOX];
+static int nx_wall, nz_wall;
+static void addWall(double *list, int *n, double v, double end) {
+  if (v <= 1e-9 || v >= end - 1e-9) return;
+  for (int i = 0; i < *n; i++)
+    if (fabs(list[i] - v) < 1e-9) return;
+  list[(*n)++] = v;
+}
 static int matAt(double x, double z) {
   for (int i = 0; i < nbox; i++)
     if (x >= box[i].x0 && x < box[i].x1 && z >= box[i].z0 && z < box[i].z1) return box[i].m;
@@ -136,6 +146,27 @@ static int trace(Rng *r, double *p, double *d, double w, int c, double *wo) {
             double t = ((d[k] > 0 ? hi[k] : lo[k]) - p[k]) / d[k];
             if (t < tb) { tb = t; fb = 2 * k + (d[k] > 0); }
           }
+        if (seam > 0) {
+          double tw = 1e9;
+          int wa = 0;
+          for (int a = 0; a <= 2; a += 2) {
+            if (fabs(d[a]) < 1e-14) continue;
+            const double *list = a ? zwall : xwall;
+            for (int i = 0, n = a ? nz_wall : nx_wall; i < n; i++) {
+              double t = (list[i] - p[a]) / d[a];
+              if (t > 1e-7 && t < tw) { tw = t; wa = a; }
+            }
+          }
+          if (tw < s && tw < tb) {
+            for (int k = 0; k < 3; k++) p[k] += d[k] * tw;
+            double q[3] = {p[0], p[1], p[2]}, b[3] = {p[0], p[1], p[2]};
+            q[wa] += d[wa] > 0 ? 1e-6 : -1e-6;
+            b[wa] -= d[wa] > 0 ? 1e-6 : -1e-6;
+            if (matAt(q[0], q[2]) != matAt(b[0], b[2]) && rnd(r) < seam) d[wa] = -d[wa];
+            p[wa] += d[wa] > 0 ? 1e-6 : -1e-6;
+            continue;
+          }
+        }
         if (s < tb) {
           for (int k = 0; k < 3; k++) p[k] += d[k] * s;
           int m = matAt(p[0], p[2]);
@@ -182,6 +213,13 @@ int main(int ac, char **av) {
       if (mut[i][c] > majorant[c]) majorant[c] = mut[i][c];
   }
   fclose(f);
+  seam = ac > 11 ? atof(av[11]) : 0;
+  for (int i = 0; i < nbox; i++) {
+    addWall(xwall, &nx_wall, box[i].x0, W);
+    addWall(xwall, &nx_wall, box[i].x1, W);
+    addWall(zwall, &nz_wall, box[i].z0, H);
+    addWall(zwall, &nz_wall, box[i].z1, H);
+  }
   double tu = atof(av[2]), tv = atof(av[3]);
   long np = atol(av[4]);
   double pitch = atof(av[5]) * M_PI / 180, cone = atof(av[6]) * M_PI / 180, rib = atof(av[7]) * M_PI / 180;

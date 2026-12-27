@@ -52,8 +52,8 @@ def build_tracer(out):
     return out
 
 
-def trace(exe, scene, out, tu, tv, paths, pitch, seed, mode='face'):
-    r = subprocess.run([exe, scene, str(tu), str(tv), str(paths), str(pitch), '0', '0', str(seed), out, mode],
+def trace(exe, scene, out, tu, tv, paths, pitch, seed, mode='face', seam=0):
+    r = subprocess.run([exe, scene, str(tu), str(tv), str(paths), str(pitch), '0', '0', str(seed), out, mode, str(seam)],
                        check=True, capture_output=True, text=True)
     return r.stdout
 
