@@ -142,6 +142,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
           .transaction('kv')
           .objectStore('kv')
           .get('p3c-recolor.calibration-readings.v1');
+        // left open, it blocks the deletion of the database further down
+        get.transaction!.oncomplete = () => open.result.close();
         get.onsuccess = () => resolve(get.result);
         get.onerror = () => reject(get.error);
       };
@@ -259,7 +261,8 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
     localStorage.clear();
     await new Promise<void>((res) => {
       const r = indexedDB.deleteDatabase('p3c-recolor');
-      r.onsuccess = r.onerror = r.onblocked = () => res();
+      // only success: WebKit drops a blocked deletion when the page leaves, and the database survives
+      r.onsuccess = r.onerror = () => res();
     });
   });
   await page.goto('about:blank');
