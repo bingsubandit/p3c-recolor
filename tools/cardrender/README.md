@@ -62,7 +62,11 @@ first reflection, relative to black and white the same way. Light from neighbour
 ## Results (Dec 27)
 
 - Six slabs: PASS (max |z| 1.06, sum z^2 2.1).
-- Whole card: WHOLE_CARD
+- Whole card, **FAIL** by its criterion (78 seeds): the mean differs by at most 0.26 % per channel and the standard
+  errors are small enough (0.38 and 0.47 %), but max |z| is 4.55 (limit 4.15) and the sum of z^2 428 (limit 360). The
+  largest differences are dark regions near the foot (up to 4 % on a black region the app does not read), where the two
+  scenes also differ (the Mitsuba card reaches 0.5 mm under the foot's top). The first run found two real tracer faults
+  (an endless paper sheet, a see-through foot), both fixed. Not checked: seams.
 - Pilot, 200 draws against APC_0057 and 0059, **FAIL**. Round 1: 6 of 30 statistics outside (limit 4). Round 2, after
   one correction (layer lines from a tilted surface, as designed): 4 of 30 outside, refusal intervals overlap, but the
   generator fails the two reader behaviours it was made for: the change at 6 px/mm is 0.07 of the photo variance (real
