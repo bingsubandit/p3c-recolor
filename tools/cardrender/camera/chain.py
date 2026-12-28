@@ -129,7 +129,22 @@ def run(
 ):
     iso = tags["ISO"] if iso is None else iso
     m = mosaic(scene, tags, glare, movement, distortion, filter_signal)
-    raw = sensor.expose(m, iso, np.random.default_rng(seed), noise, filter_signal)
+    rendered = None
+    if scene.get("render_noise"):
+        # the falloff (7) that follows dims light and its render noise, the sensor's noise less: by the card's middle
+        r = scene["region"]
+        frame = optics.Frame(
+            tags, scene.get("width", p.WIDTH), scene.get("height", p.HEIGHT)
+        )
+        x, y = np.float32(r["x0"] + r["w"] / 2), np.float32(r["y0"] + r["h"] / 2)
+        ratio = [
+            v * float(frame.falloff(x, y, c))
+            for c, v in enumerate(scene["render_noise"])
+        ]
+        rendered = (ratio, p.SPREAD_SIGMA[0])
+    raw = sensor.expose(
+        m, iso, np.random.default_rng(seed), noise, filter_signal, rendered
+    )
     truth = {
         "iso": iso,
         "glare": glare,
@@ -138,6 +153,7 @@ def run(
         if distortion is None
         else distortion,
         "noise": noise,
+        "render_noise_ratio": scene.get("render_noise"),
         "green_filter": "signal and noise" if filter_signal else "noise only",
         "seed": seed,
         "clipped": float((raw >= p.WHITE).mean()),

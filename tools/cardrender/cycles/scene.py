@@ -345,6 +345,8 @@ def run(
             path = os.path.join(work, f"sum{b + 1}.npy")
             np.save(path + ".part.npy", total)
             os.replace(path + ".part.npy", path)
+            if b + 1 == batches // 2:  # to tell the render's own noise (render/to_chain.py)
+                save(os.path.join(out, "half.npy"), total / (b + 1))
             if b:
                 old = os.path.join(work, f"sum{b}.npy")
                 if os.path.exists(old):
@@ -365,6 +367,7 @@ def run(
         region_decoded=[v / scale for v in region],
         margin_sensor_px=margin,
         samples_per_pixel=max(batches, done) * batch,
+        half_samples=batches // 2 * batch,
         seeds=list(range(1, max(batches, done) + 1)),
         alpha=alpha,
         alpha_range=list(ALPHA_RANGE),
