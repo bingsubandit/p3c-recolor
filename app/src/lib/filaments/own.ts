@@ -6,6 +6,8 @@ import { filamentKey, identityOfLegacy } from '../userState/identity';
 export interface OwnFilament {
   filament: SetFilament;
   calibrated: boolean;
+  /** calibrated only as the reference of other filaments' calibrations */
+  reference?: true;
 }
 
 /**
@@ -19,12 +21,18 @@ export function ownFilaments(): OwnFilament[] {
     set.filaments.forEach((filament, i) => {
       const key = filamentKey(identityOfLegacy(filament));
       const calibrated = status[i]?.calibrated === true;
+      const reference = status[i]?.reference;
+      const had = found.get(key);
       if (
         (isUntouchedDefault(set) && !calibrated) ||
-        found.get(key)?.calibrated
+        (had?.calibrated && (!had.reference || reference || !calibrated))
       )
         return;
-      found.set(key, { filament, calibrated });
+      found.set(key, {
+        filament,
+        calibrated,
+        ...(reference ? { reference } : {}),
+      });
     });
   }
   return [...found.values()].sort(

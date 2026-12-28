@@ -100,6 +100,7 @@ export function SpoolTiles({
               ? `calibrated on a ${printerShortName(other)}`
               : null;
           const state = ring === 'solid' ? 'calibrated' : 'estimate';
+          const reference = state === 'calibrated' && status[i]?.reference;
           const fitted = status[i]?.fittedAt;
           const when = !fitted
             ? ''
@@ -118,11 +119,15 @@ export function SpoolTiles({
                 variant="quiet"
                 row
                 className={only ? 'tile only' : 'tile'}
-                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${on ?? state}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
+                aria-label={`Slot ${i + 1}: ${f.name}${f.brand ? `, ${f.brand}` : ''}, ${reference ? 'used as reference' : (on ?? state)}${only ? ', not used in mixes' : ''}${marked.map((w) => `. Warning: ${w.text.replace(/\.$/, '')}`).join('')}. Change filament`}
                 data-tip={[
                   only && 'Calibration card only',
-                  state === 'calibrated' ? `Calibrated${when}` : 'Estimate',
-                  on && `On a ${printerShortName(other!)}`,
+                  reference
+                    ? 'Used as reference'
+                    : state === 'calibrated'
+                      ? `Calibrated${when}`
+                      : 'Estimate',
+                  on && !reference && `On a ${printerShortName(other!)}`,
                   f.material,
                   td,
                 ]

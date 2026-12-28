@@ -20,11 +20,15 @@ export function CoverageList({ coverage }: { coverage: CardCoverage }) {
       {coverage.materials.map((m) => (
         <CheckRow
           key={m.slot}
-          state={m.state === 'calibrated' ? 'ok' : 'warn'}
+          state={m.state === 'calibrated' || m.asReference ? 'ok' : 'warn'}
           detail={m.reshoot}
         >
           {m.name}:{' '}
-          {m.state === 'calibrated' ? 'measured' : 'still an estimate'}
+          {m.asReference
+            ? 'used as reference'
+            : m.state === 'calibrated'
+              ? 'measured'
+              : 'still an estimate'}
         </CheckRow>
       ))}
     </ul>

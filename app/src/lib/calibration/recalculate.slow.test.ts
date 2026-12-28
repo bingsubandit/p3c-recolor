@@ -22,6 +22,7 @@ import { KEYS } from '../state/storage';
 import { acceptedSet } from './cardCells';
 import { planCard } from './card';
 import { measureCard, type Corners } from './cardMeasure';
+import { calibrationInputs } from './inputs';
 import { combineMeasurements } from './combine';
 import type { MeasuredNub } from './measure';
 import {
@@ -109,8 +110,10 @@ beforeAll(() => {
     missing: { black: false, white: false },
   };
   const verdicts: Record<string, string> = {};
+  // measured on the app's bases, as the dialog does: the stored errors are on the scale of the stored readings
+  const { bases } = calibrationInputs(currentModel(), Sets.activeSet());
   const result = withOwnBlackStrips(
-    measureCard(at, plan, {}, verdicts),
+    measureCard(at, plan, bases, verdicts),
     { ...at, verdicts },
     plan,
   );

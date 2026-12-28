@@ -110,7 +110,8 @@ aside.right {
   display: inline-flex;
   vertical-align: middle;
 }
-.calic.calibrated {
+.calic.calibrated,
+.calic.reference {
   color: var(--ok);
 }
 .calic.uncalibrated {
