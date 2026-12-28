@@ -398,6 +398,20 @@ def stage_score():
                 rows[k] = {**stats(e[:n]), "oursMinusTheirs": d}
             doc[sub][part] = rows
             print_table(f"{sub}, {part}", us, rows)
+    # added after the scoring (not registered): lmmap against the uncalibrated formulas, each formula against itself
+    # without the card, and the four dark recipes apart (the first four of the 24)
+    doc["addedAfterScoring"] = {
+        "lmmapMinusUncalibrated": {
+            sub: {k: paired(ours["lmmap"][:n], e[:n]) for k, e in blind.items()}
+            for sub, n in (("seeded24", 24), ("all28", 28))
+        },
+        "calibratedMinusOwnUncalibrated24": {
+            k: paired(e[:24], blind[k.split(":")[0]][:24]) for k, e in cal.items()
+        },
+        "meanDark4AndOther20": {
+            k: [mean(e[:4]), mean(e[4:24])] for k, e in {**ours, **blind, **cal}.items()
+        },
+    }
     doc["perRecipeDE00"] = {**ours, **blind, **cal}
     save("results.json", doc)
 
