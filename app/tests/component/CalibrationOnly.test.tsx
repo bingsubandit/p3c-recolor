@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 // The "Don't use in mixes" control of the Setup panel (plan step 3A.2).
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SpoolTiles } from '../../src/components/SpoolTiles';
@@ -62,7 +68,9 @@ describe("Setup panel: don't use in mixes", () => {
     // editing the spool's details keeps the mark
     await user.click(
       await open(user, 3).then(() =>
-        screen.getByRole('button', { name: 'Use this filament' }),
+        within(
+          screen.getByRole('dialog', { name: /^Filament for slot/ }),
+        ).getByRole('button', { name: 'Save' }),
       ),
     );
     await waitFor(() =>

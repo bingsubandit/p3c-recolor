@@ -189,6 +189,17 @@ function cleanTransparency(x: unknown): Transparency | null {
   const bg = BACKGROUNDS.find((b) => b === x.background);
   if (bg) t.background = bg;
   if (isNum(x.slot) && Number.isInteger(x.slot) && x.slot > 0) t.slot = x.slot;
+  const m = x.mix;
+  if (
+    isObj(m) &&
+    isNum(m.slot) &&
+    Number.isInteger(m.slot) &&
+    m.slot > 0 &&
+    isNum(m.share) &&
+    m.share > 0 &&
+    m.share < 1
+  )
+    t.mix = { slot: m.slot, share: m.share };
   return t;
 }
 

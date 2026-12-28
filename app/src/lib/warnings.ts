@@ -60,7 +60,7 @@ export function appWarnings({
     : undefined;
 
   if (opaqueSeeThrough) {
-    // a clear or tinted spool kept for calibration only is there, but not to print with
+    // a see-through spool kept for calibration only is there, but not to print with
     const held = reserved.find((f) => f.transparency);
     out.push({
       id: 'see-through-opaque',

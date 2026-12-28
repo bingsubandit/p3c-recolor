@@ -56,7 +56,8 @@ describe('slot edit helpers', () => {
     const f = fromForm(5, {
       ...blankForm(),
       name: ' Smoke ',
-      see: 'tinted',
+      hex: '#555555',
+      see: true,
       attenuation: '1.2',
     });
     expect(f.name).toBe('Smoke');
@@ -64,6 +65,29 @@ describe('slot edit helpers', () => {
     expect(f.transparency).toEqual({ kind: 'tinted', attenuationMm: 1.2 });
     const opaque = fromForm(5, { ...blankForm(), name: 'X' });
     expect('transparency' in opaque).toBe(false);
+  });
+  it('see-through: clear or tinted follows the colour; a saved kind stays until the colour changes', () => {
+    const form = { ...blankForm(), name: 'X', see: true };
+    expect(fromForm(1, { ...form, hex: '#f4f4f4' }).transparency).toEqual({
+      kind: 'clear',
+    });
+    expect(fromForm(1, { ...form, hex: '#2a6fd0' }).transparency).toEqual({
+      kind: 'tinted',
+    });
+    // saved as tinted although its colour reads as clear
+    const prev: SetFilament = {
+      slot: 1,
+      name: 'Frost',
+      hex: '#f4f4f4',
+      transparency: { kind: 'tinted', attenuationMm: 2 },
+    };
+    const renamed = fromForm(1, { ...formOf(prev), name: 'Frost 2' }, prev);
+    expect(renamed.transparency).toEqual(prev.transparency);
+    const recoloured = fromForm(1, { ...formOf(prev), hex: '#ffffff' }, prev);
+    expect(recoloured.transparency).toEqual({
+      kind: 'clear',
+      attenuationMm: 2,
+    });
   });
   it('says in words what is wrong with the form', () => {
     expect(formProblems(blankForm())).toEqual(['Give the filament a name.']);

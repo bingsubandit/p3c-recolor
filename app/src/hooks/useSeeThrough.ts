@@ -105,14 +105,14 @@ export function useSeeThrough(i: SeeThroughInput): {
     for (const g of groups) {
       const t = transparency?.[g.id];
       if (!t) continue;
-      const slot = resolveSeeThroughSlot(t, fset.filaments);
+      const slot = resolveSeeThroughSlot(t, g.target, fset.filaments);
       if (slot === undefined) {
         out.set(g.id, { candidates });
         continue;
       }
       const auto = typeof t.thicknessMm !== 'number';
       const fil = fset.filaments.find((f) => f.slot === slot);
-      const recipe = seeFn(t);
+      const recipe = seeFn(t, g.target);
       const mixed =
         typeof recipe === 'object' && recipe.slots.length > 1
           ? recipe
