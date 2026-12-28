@@ -41,59 +41,52 @@ class Svg:
 
 
 def card():
-    s = Svg(150, 112)
+    s = Svg(150, 100)
     s.text(6, 7, "Design 1: one-piece card", size=4.5, weight="bold")
     s.text(
-        6, 12, "Printed face down, so the side you photograph is flat. No loose parts."
+        6,
+        12,
+        "Printed face up: the side you photograph is the top, so the plate does not matter. No loose parts.",
     )
-    ox, oy = 34, 22
-    cols, x = [], WALL
+    ox, oy, rim = 30, 22, 2
+    cols, x = [], rim
     for c in (None, 0, 1, None, 2, 3, None):
         w = REF if c is None else CELL
         cols.append((x, w, c))
         x += w + WALL
-    rows = [oy + WALL + i * (CELL + WALL) for i in range(3)]
-    s.box(ox, oy, x, 3 * CELL + 4 * WALL, "black")
+    width = x - WALL + rim
+    height = 2 * rim + 2 * CELL + WALL
+    rows = [oy + rim, oy + rim + CELL + WALL]
+    s.box(ox, oy, width, height, "white")
     for cx, w, c in cols:
         if c is None:
-            s.box(ox + cx, rows[1], w, CELL, "white")
-            s.box(ox + cx, rows[2], w, CELL, "open")
+            s.box(ox + cx, rows[0], w, CELL, "white")
+            s.box(ox + cx, rows[1], w, CELL, "black")
             continue
         for y in rows:
             s.box(ox + cx, y, w, CELL, "clear")
         s.text(ox + cx + w / 2, oy - 1.2, f"{STEPS[c]} mm", "middle")
-    for y, a, b in zip(
-        rows,
-        ("over black", "over white", "open behind"),
-        ("(black below)", "(white below)", "(light through)"),
-    ):
-        s.text(ox - 2, y + 6, a, "end")
-        s.text(ox - 2, y + 9.5, b, "end", 2.4)
-    s.text(ox + x + 2, oy + 4, "front view", size=2.6)
-    s.text(ox + x + 2, oy + 8, f"{x:.1f} x {3 * CELL + 4 * WALL:.1f} mm", size=2.6)
-    y0 = 75
+    for y, a in zip(rows, ("over white", "over black")):
+        s.text(ox - 2, y + 7, a, "end")
+    s.text(ox + width + 2, oy + 4, "seen from above", size=2.6)
+    s.text(ox + width + 2, oy + 8, f"{width:.1f} x {height:.1f} x 7.6 mm", size=2.6)
+    y0 = 62
     s.text(
         6,
         y0 - 5,
-        "Cut through the middle row (the photographed side is up; heights drawn 2 x)",
+        "Cut through the row over black (all cells are level at the top; heights drawn 2 x)",
         size=3,
     )
-    for i, (cx, w, c) in enumerate(cols):
-        t = 0 if c is None else STEPS[c]
-        near = [0 if q is None else STEPS[q] for _, _, q in cols[max(0, i - 1) : i + 1]]
-        s.box(ox + cx - WALL, y0, WALL, 2 * (max(near) + 1.6), "black")
-        if c is not None:
-            s.box(ox + cx, y0, w, 2 * t, "clear")
-        s.box(ox + cx, y0 + 2 * t, w, 2, "white")
-        s.box(ox + cx, y0 + 2 * (t + 1), w, 1.2, "black")
-    s.box(ox + x - WALL, y0, WALL, 3.2, "black")
-    s.key(12, 98)
-    s.text(
-        12,
-        107,
-        "Photo 1: the front in daylight. Photo 2 (optional): the card held against a white screen or a window with paper on it.",
-        size=2.6,
-    )
+    s.box(ox, y0, width, 14, "white")
+    s.box(ox, y0 + 14, width, 1.2, "black")
+    for cx, w, c in cols:
+        if c is None:
+            s.box(ox + cx, y0, w, 2, "black")
+        else:
+            s.box(ox + cx, y0, w, 2 * STEPS[c], "clear")
+            s.box(ox + cx, y0 + 2 * STEPS[c], w, 1.2, "black")
+    s.key(12, 86)
+    s.text(12, 95, "One photo from above in even daylight.", size=2.6)
     s.save("card.svg")
 
 

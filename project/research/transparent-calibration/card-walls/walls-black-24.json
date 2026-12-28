@@ -1,0 +1,1264 @@
+{
+  "wall": "black",
+  "width": 24.0,
+  "sent_back": [0.052, 0.052, 0.052],
+  "let_through": [0.0, 0.0, 0.0],
+  "cells": [
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0244,
+      "se": 8e-05,
+      "endless": 0.01,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0243,
+      "se": 0.0001,
+      "endless": 0.05,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.7724,
+      "se": 0.0003,
+      "endless": 0.71,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.7095,
+      "se": 0.00041,
+      "endless": 2.59,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "T",
+      "read": 4.0,
+      "value": 1.0352,
+      "se": 0.00065,
+      "endless": 0.13,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "clear",
+      "t": 0.8,
+      "floor": "T",
+      "read": 22.0,
+      "value": 1.0335,
+      "se": 0.00067,
+      "endless": 0.17,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0278,
+      "se": 0.00014,
+      "endless": 0.16,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0272,
+      "se": 0.00014,
+      "endless": 0.32,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.6234,
+      "se": 0.00051,
+      "endless": 3.51,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.5497,
+      "se": 0.0006,
+      "endless": 6.29,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.9935,
+      "se": 0.00071,
+      "endless": 0.34,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "clear",
+      "t": 2.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.9897,
+      "se": 0.00067,
+      "endless": 0.42,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0329,
+      "se": 0.00017,
+      "endless": 0.53,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0312,
+      "se": 0.00016,
+      "endless": 0.99,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.4544,
+      "se": 0.00069,
+      "endless": 7.58,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.4024,
+      "se": 0.00063,
+      "endless": 10.26,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.9271,
+      "se": 0.00084,
+      "endless": 0.67,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "clear",
+      "t": 4.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.9177,
+      "se": 0.00066,
+      "endless": 0.89,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0369,
+      "se": 0.00025,
+      "endless": 1.11,
+      "crosstalk": 0.11
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0339,
+      "se": 0.0002,
+      "endless": 1.87,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.3596,
+      "se": 0.00061,
+      "endless": 10.11,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.317,
+      "se": 0.00068,
+      "endless": 12.89,
+      "crosstalk": 0.08
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.864,
+      "se": 0.00072,
+      "endless": 1.01,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "clear",
+      "t": 6.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.8529,
+      "se": 0.00074,
+      "endless": 1.29,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0365,
+      "se": 0.00018,
+      "endless": 0.04,
+      "crosstalk": 0.11
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0359,
+      "se": 0.00018,
+      "endless": 0.18,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.7793,
+      "se": 0.00026,
+      "endless": 0.5,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.7116,
+      "se": 0.00047,
+      "endless": 2.51,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "T",
+      "read": 4.0,
+      "value": 1.0019,
+      "se": 0.00068,
+      "endless": 0.55,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "app's haze",
+      "t": 0.8,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.9923,
+      "se": 0.00075,
+      "endless": 0.76,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0598,
+      "se": 0.00031,
+      "endless": 0.35,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0566,
+      "se": 0.00031,
+      "endless": 0.97,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.6395,
+      "se": 0.00045,
+      "endless": 2.87,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.5485,
+      "se": 0.00061,
+      "endless": 6.27,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.9071,
+      "se": 0.00092,
+      "endless": 1.47,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 2.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.8863,
+      "se": 0.00076,
+      "endless": 1.98,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0943,
+      "se": 0.00036,
+      "endless": 1.4,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0848,
+      "se": 0.00038,
+      "endless": 2.92,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.4675,
+      "se": 0.00055,
+      "endless": 6.75,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.3877,
+      "se": 0.00068,
+      "endless": 10.88,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.7591,
+      "se": 0.00093,
+      "endless": 3.04,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "app's haze",
+      "t": 4.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.7241,
+      "se": 0.00091,
+      "endless": 4.09,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.1202,
+      "se": 0.00048,
+      "endless": 2.82,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.1047,
+      "se": 0.00038,
+      "endless": 5.09,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.3624,
+      "se": 0.00061,
+      "endless": 9.65,
+      "crosstalk": 0.08
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.2929,
+      "se": 0.00058,
+      "endless": 14.33,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.627,
+      "se": 0.00082,
+      "endless": 4.7,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "app's haze",
+      "t": 6.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.5883,
+      "se": 0.00115,
+      "endless": 6.1,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0836,
+      "se": 0.00037,
+      "endless": 0.11,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0821,
+      "se": 0.00037,
+      "endless": 0.35,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.7931,
+      "se": 0.00023,
+      "endless": 0.1,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.7281,
+      "se": 0.00049,
+      "endless": 1.99,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.9914,
+      "se": 0.001,
+      "endless": 0.23,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 0.8,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.9488,
+      "se": 0.001,
+      "endless": 1.2,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.1813,
+      "se": 0.0006,
+      "endless": 0.04,
+      "crosstalk": 0.07
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.1675,
+      "se": 0.00056,
+      "endless": 1.75,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.6981,
+      "se": 0.00035,
+      "endless": 0.93,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.5815,
+      "se": 0.0005,
+      "endless": 4.97,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.8582,
+      "se": 0.0012,
+      "endless": 0.94,
+      "crosstalk": 0.11
+    },
+    {
+      "filament": "half cloudy",
+      "t": 2.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.7699,
+      "se": 0.0011,
+      "endless": 3.34,
+      "crosstalk": 0.11
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.2934,
+      "se": 0.00059,
+      "endless": 0.56,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.2545,
+      "se": 0.00071,
+      "endless": 3.73,
+      "crosstalk": 0.07
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.5666,
+      "se": 0.00047,
+      "endless": 2.74,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.4437,
+      "se": 0.00061,
+      "endless": 8.14,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.6389,
+      "se": 0.00142,
+      "endless": 2.74,
+      "crosstalk": 0.07
+    },
+    {
+      "filament": "half cloudy",
+      "t": 4.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.5198,
+      "se": 0.00112,
+      "endless": 7.3,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.3521,
+      "se": 0.00063,
+      "endless": 1.29,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.2943,
+      "se": 0.00069,
+      "endless": 5.27,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.4866,
+      "se": 0.00055,
+      "endless": 3.99,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.3793,
+      "se": 0.00062,
+      "endless": 9.5,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.4586,
+      "se": 0.00097,
+      "endless": 5.09,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "half cloudy",
+      "t": 6.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.3422,
+      "se": 0.00101,
+      "endless": 11.55,
+      "crosstalk": 0.17
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.2189,
+      "se": 0.00064,
+      "endless": 0.07,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.2158,
+      "se": 0.00063,
+      "endless": 0.39,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.7979,
+      "se": 0.00021,
+      "endless": 0.0,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.7566,
+      "se": 0.00038,
+      "endless": 1.18,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.9405,
+      "se": 0.00128,
+      "endless": 0.03,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "cloudy",
+      "t": 0.8,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.8999,
+      "se": 0.00107,
+      "endless": 0.95,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.4149,
+      "se": 0.00072,
+      "endless": 0.01,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.395,
+      "se": 0.0008,
+      "endless": 1.1,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.7364,
+      "se": 0.0003,
+      "endless": 0.09,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.6535,
+      "se": 0.00052,
+      "endless": 2.73,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.7549,
+      "se": 0.00155,
+      "endless": 0.08,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 2.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.6534,
+      "se": 0.00117,
+      "endless": 3.27,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.5489,
+      "se": 0.00076,
+      "endless": 0.04,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.4996,
+      "se": 0.00072,
+      "endless": 2.13,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.6696,
+      "se": 0.00058,
+      "endless": 0.39,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.5775,
+      "se": 0.00058,
+      "endless": 3.66,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.4989,
+      "se": 0.00152,
+      "endless": 0.92,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "cloudy",
+      "t": 4.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.3735,
+      "se": 0.00154,
+      "endless": 7.33,
+      "crosstalk": 0.1
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.594,
+      "se": 0.00063,
+      "endless": 0.19,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.5287,
+      "se": 0.00065,
+      "endless": 2.77,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.6362,
+      "se": 0.00047,
+      "endless": 0.62,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.5537,
+      "se": 0.00062,
+      "endless": 3.7,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.3171,
+      "se": 0.0012,
+      "endless": 2.09,
+      "crosstalk": 0.2
+    },
+    {
+      "filament": "cloudy",
+      "t": 6.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.2129,
+      "se": 0.00098,
+      "endless": 10.95,
+      "crosstalk": 0.17
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0263,
+      "se": 0.00013,
+      "endless": 0.01,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0261,
+      "se": 0.00016,
+      "endless": 0.07,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.3664,
+      "se": 0.00042,
+      "endless": 0.04,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.357,
+      "se": 0.00046,
+      "endless": 0.61,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.8201,
+      "se": 0.00058,
+      "endless": 0.03,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 0.8,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.8183,
+      "se": 0.00065,
+      "endless": 0.02,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0303,
+      "se": 0.00016,
+      "endless": 0.07,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0299,
+      "se": 0.00018,
+      "endless": 0.17,
+      "crosstalk": 0.11
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.1687,
+      "se": 0.00033,
+      "endless": 0.1,
+      "crosstalk": 0.07
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.1621,
+      "se": 0.0003,
+      "endless": 0.93,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.5582,
+      "se": 0.0005,
+      "endless": 0.02,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 2.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.5563,
+      "se": 0.00048,
+      "endless": 0.06,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.0331,
+      "se": 0.0002,
+      "endless": 0.08,
+      "crosstalk": 0.0
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0322,
+      "se": 0.00018,
+      "endless": 0.32,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.0696,
+      "se": 0.00021,
+      "endless": 0.09,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.0656,
+      "se": 0.00017,
+      "endless": 0.82,
+      "crosstalk": 0.05
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.2958,
+      "se": 0.00031,
+      "endless": 0.02,
+      "crosstalk": 0.03
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 4.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.2939,
+      "se": 0.00042,
+      "endless": 0.12,
+      "crosstalk": 0.06
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 4.0,
+      "value": 0.034,
+      "se": 0.00024,
+      "endless": 0.05,
+      "crosstalk": 0.01
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "Kb",
+      "read": 22.0,
+      "value": 0.0327,
+      "se": 0.00021,
+      "endless": 0.41,
+      "crosstalk": 0.09
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 4.0,
+      "value": 0.0439,
+      "se": 0.00017,
+      "endless": 0.05,
+      "crosstalk": 0.02
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "Wb",
+      "read": 22.0,
+      "value": 0.0413,
+      "se": 0.00019,
+      "endless": 0.67,
+      "crosstalk": 0.04
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "T",
+      "read": 4.0,
+      "value": 0.1564,
+      "se": 0.00023,
+      "endless": 0.03,
+      "crosstalk": 0.07
+    },
+    {
+      "filament": "tinted, app's haze",
+      "t": 6.0,
+      "floor": "T",
+      "read": 22.0,
+      "value": 0.1551,
+      "se": 0.00028,
+      "endless": 0.2,
+      "crosstalk": 0.0
+    }
+  ],
+  "read 4": {
+    "known": {
+      "front": [1.0371594538616375, 2.0170697063749725],
+      "front and behind": [0.7827804929350406, 1.5039190135959266]
+    },
+    "uncertain": {
+      "front": [1.0371604402964218, 2.017069706747073],
+      "front and behind": [0.7827834789840242, 1.5039936163224086]
+    },
+    "doubled": {
+      "front": [1.0380256004479658, 2.017069707863372],
+      "front and behind": [0.7833084110994522, 1.5060412484893013]
+    },
+    "flat_model": [
+      3.610312303396244,
+      2.3386056462446594,
+      1.848252145904673,
+      5.031868298336397,
+      2.8826601422791605,
+      2.1614502928304424,
+      2.6721955813259735,
+      1.2600736358604543,
+      1.0218857482295451,
+      1.0862743221371869,
+      0.15172905531761888,
+      0.12388186558935045
+    ]
+  },
+  "read 22": {
+    "known": {
+      "front": [1.08284775406633, 2.1416931211407433],
+      "front and behind": [0.8343322355808898, 1.6343963028128006]
+    },
+    "uncertain": {
+      "front": [1.0829828007109048, 2.1416931212095505],
+      "front and behind": [0.8344046280814363, 1.6350268995933879]
+    },
+    "doubled": {
+      "front": [1.0841865884288402, 2.1416931214159662],
+      "front and behind": [0.8349955652711081, 1.6445396304500866]
+    },
+    "flat_model": [
+      4.873808899518403,
+      2.9418858889903095,
+      2.6231995492051623,
+      7.839364504674161,
+      4.181232155816355,
+      3.6884844544923916,
+      7.166075630514865,
+      3.5994775050243155,
+      3.609075219333172,
+      5.508940678462015,
+      2.1579741148078355,
+      2.2187520862499888
+    ]
+  }
+}
