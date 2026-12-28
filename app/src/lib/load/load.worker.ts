@@ -13,6 +13,7 @@ self.onmessage = (e: MessageEvent<LoadJob>) => {
       self.postMessage({
         error: (error as { message?: string })?.message ?? String(error),
         stage: (error as Partial<LoadError>)?.stage,
+        missing: (error as Partial<LoadError>)?.missing,
       }),
   );
 };

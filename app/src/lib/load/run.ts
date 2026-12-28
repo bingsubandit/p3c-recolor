@@ -9,7 +9,7 @@ import {
 } from '../textured/convertJob';
 import { bedCenter, convertSource, type UserParams } from '../textured/index';
 import { readTexturedFiles, type InputFile } from '../textured/read';
-import type { SourceMesh } from '../textured/types';
+import type { MissingKind, SourceMesh } from '../textured/types';
 import { load, type RawModel } from '../threemf/load';
 import type { LoadedModel } from '../types';
 import { runWorkerOnce } from '../workers';
@@ -42,7 +42,8 @@ export function setLoadWorkers(to: LoadWorkers | null): void {
   workers = to;
 }
 
-type Reply<T> = { done: T } | { error: string; stage?: LoadStage };
+type Reply<T> =
+  { done: T } | { error: string; stage?: LoadStage; missing?: MissingKind[] };
 
 function run<T>(
   worker: () => Worker,
@@ -56,7 +57,9 @@ function run<T>(
     transfer,
     onMessage: (r) => {
       if ('error' in r)
-        throw r.stage ? new LoadError(r.error, r.stage) : new Error(r.error);
+        throw r.stage
+          ? new LoadError(r.error, r.stage, r.missing)
+          : new Error(r.error);
       return { value: r.done };
     },
   });
@@ -116,7 +119,11 @@ export async function readTextured(
     try {
       src = await readTexturedFiles(files);
     } catch (e) {
-      throw new LoadError((e as Error).message, 'read');
+      throw new LoadError(
+        (e as Error).message,
+        'read',
+        (e as Partial<LoadError>).missing,
+      );
     }
     signal.throwIfAborted();
     const converted = await convertInWorker(src, params, mappingMode, signal);

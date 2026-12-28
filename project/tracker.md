@@ -113,6 +113,10 @@ U.21 see-through (owner, 2026-12-28): one checkbox in place of "Not see-through 
 
 3C follow-up, calibration print for see-through filaments (owner, 2026-12-28; not a release gate, holds nothing up): design calculated ([note](research/transparent-calibration-design-2026-12.md)): a one-piece card, 49 min, one photo and an optional second against the light. Next: waits for the result of 3C.2 (if its fitted form passes, no user print is needed), then the renderer checks. For the lead before the 3C.2 photos: the registered model takes the tiles as endless, which can cost 1 to 5 dE00 from behind.
 
+U.22, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
+
+U.23 transparent colours look grey (owner, 2026-12-28): cause and plan in the [note](research/transparent-preview-2026-12.md). Swatches: a high TD gives a tinted filament one grey absorption (62 % of the lost chroma), and the interior counts as black (28 %). 3D view: three.js transmission hides parts behind each other. Next: step 1 (tint optics in mixes) after the lead's or owner's decision; then the swatch with a dark corner, and depth peeling. Not checked on a print.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
