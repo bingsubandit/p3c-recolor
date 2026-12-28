@@ -267,6 +267,12 @@ it.skipIf(!process.env.SIM_OUT)(
       captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
       seeds: [...SEEDS],
       calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
+      publishedHex: Object.fromEntries(
+        SET_3A.filaments.map((f, i) => [
+          f.slot ?? i + 1,
+          { hex: f.hex, source: 'rehearsal: the synthetic set itself' },
+        ]),
+      ),
     };
     const frozen = await freezeEval({
       config,

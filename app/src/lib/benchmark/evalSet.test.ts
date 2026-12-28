@@ -273,6 +273,9 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
       captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
       seeds: [1, 2],
       calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
+      publishedHex: Object.fromEntries(
+        SET_3A.filaments.map((f) => [f.slot!, { hex: f.hex, source: 'test' }]),
+      ),
     };
     const calibrations = config.captureSets.flatMap((s, i) =>
       config.seeds.map((seed) => ({
@@ -301,6 +304,12 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     await expect(
       freezeEval({ ...opts, captures: captures.slice(1) }),
     ).rejects.toThrow(/not of the configured photos/);
+    await expect(
+      freezeEval({ ...opts, config: { ...config, publishedHex: undefined } }),
+    ).rejects.toThrow(/published hexes/);
+    await expect(
+      freezeEval({ ...opts, config: { ...config, publishedHex: {} } }),
+    ).rejects.toThrow(/no published hex/);
     await freezeEval(opts);
     await expect(freezeEval(opts)).rejects.toThrow(/nothing is rewritten/);
     const read = (f: string) => readFileSync(join(outDir, f), 'utf8');
@@ -348,10 +357,11 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     expect(score.rivals.calibrated['prusa:a'][0]).toHaveLength(2);
     const other = analysis.otherMethods;
     expect(Object.keys(other.withoutCalibration.arms)).toHaveLength(5);
-    const arm = other.withCalibration.arms['prusa:c'];
+    expect(Object.keys(other.withCalibration.arms)).toHaveLength(5);
+    const arm = other.withCalibration.arms['prusa:a'];
     expect(arm.n).toBe(28);
     expect(arm.oursMinusTheirs.lo).toBeLessThanOrEqual(arm.oursMinusTheirs.hi);
-    expect(Object.keys(other.withCalibration.formulas)).toHaveLength(5);
+    expect(Object.keys(other.formulas)).toHaveLength(5);
 
     // a changed, a missing and an unlisted arm file each make the scoring fail
     const allow = { allowRehearsal: true };

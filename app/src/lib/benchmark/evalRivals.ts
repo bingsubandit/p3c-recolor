@@ -1,6 +1,6 @@
 // The other colour-mixing formulas in an evaluation of any filament set (plan step 3A.3): the arms registered in
 // project/research/fair-comparison-prereg-2026-12-28.md, without calibration and with the same calibration card. The
-// formulas, fits, statistics and paired intervals are those of tools/bench/fair_comparison.py (a child process);
+// formulas, statistics and paired intervals are those of tools/bench/fair_comparison.py (a child process);
 // nothing is reimplemented here. Node only.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,11 @@ import type { FilamentSet } from '../filaments';
 
 const REPO = resolve(__dirname, '../../../..');
 
-/** The arms without calibration. */
+/**
+ * The formulas, each as shipped with a colour typed in: the published hex (no calibration) and the measured colour of
+ * the pure filament from the card (`:a`). Owner decision, Dec 28 (after job 1 was scored, before any 3A.3 or sealed-set
+ * photo): no fitted variants, because entering a filament's colour is how those tools are used.
+ */
 export const RIVALS_BLIND = [
   'bambu',
   'prusa',
@@ -20,12 +24,15 @@ export const RIVALS_BLIND = [
   'prusa-refit',
 ] as const;
 /** The arms with the calibration card, one prediction file per capture set each. */
-export const RIVALS_CALIBRATED: readonly string[] = [
-  ...RIVALS_BLIND.flatMap((f) => ['a', 'c', 'c-mixes'].map((v) => `${f}:${v}`)),
-  'prusa:b-from-published',
-  'prusa:b-from-fitting-set',
-  'prusa:b',
-];
+export const RIVALS_CALIBRATED: readonly string[] = RIVALS_BLIND.map(
+  (f) => `${f}:a`,
+);
+
+/** A published hex and where it was read. */
+export interface PublishedHex {
+  hex: string;
+  source: string;
+}
 
 export interface RivalPrediction {
   lin: RGB[];
@@ -69,11 +76,25 @@ function python<T>(command: 'set' | 'summary', input: unknown): T {
   }
 }
 
-/** The published hexes and TDs of the set, by slot. */
-export function rivalFilaments(set: FilamentSet) {
+/**
+ * What a user of the other methods types in, by slot: `published` replaces the set's own colours (which may be
+ * stand-ins) and then has to name every slot. TDs are the set's.
+ */
+export function rivalFilaments(
+  set: FilamentSet,
+  published?: Record<number, PublishedHex>,
+) {
   const slot = set.filaments.map((f, i) => f.slot ?? i + 1);
+  const hexOf = (s: number, own: string) => {
+    if (!published) return own;
+    if (!published[s]?.source)
+      throw new Error(`no published hex with its source for slot ${s}`);
+    return published[s].hex;
+  };
   return {
-    hex: Object.fromEntries(set.filaments.map((f, i) => [slot[i], f.hex])),
+    hex: Object.fromEntries(
+      set.filaments.map((f, i) => [slot[i], hexOf(slot[i], f.hex)]),
+    ),
     td: Object.fromEntries(
       set.filaments.flatMap((f, i) => (f.td ? [[slot[i], f.td]] : [])),
     ),
@@ -135,7 +156,7 @@ export type Verdict = 'ahead' | 'behind' | 'tie';
 export const verdictOf = (p: Pick<Paired, 'lo' | 'hi'>): Verdict =>
   p.hi < 0 ? 'ahead' : p.lo > 0 ? 'behind' : 'tie';
 
-/** Over the variants of one formula: ahead only of every one; behind if behind any one; otherwise a tie. */
+/** Over the two arms of one formula: ahead only of every one; behind if behind any one; otherwise a tie. */
 export const formulaVerdict = (v: readonly Verdict[]): Verdict =>
   v.includes('behind')
     ? 'behind'
@@ -149,12 +170,12 @@ export interface Comparison {
     string,
     Statistics & { oursMinusTheirs: Paired; verdict: Verdict }
   >;
-  formulas: Record<string, Verdict>;
 }
 
 /**
- * Per recipe errors in, the three declared comparisons out: the estimate against the uncalibrated formulas, the
- * calibrated method against the calibrated formulas, and the calibrated method against the uncalibrated ones.
+ * Per recipe errors in; out, with words: the estimate against the published hex, the calibrated method against the
+ * measured colour and against the published hex, and per formula a word over both (ahead only of both, never the better
+ * one picked).
  */
 export function compareRivals(e: {
   estimate: number[];
@@ -176,34 +197,29 @@ export function compareRivals(e: {
       calibratedAgainstUncalibrated: { ours: e.calibrated, theirs: e.blind },
     },
   });
-  const comparison = (name: string): Comparison => {
-    const arms = Object.fromEntries(
+  const comparison = (name: string): Comparison => ({
+    ours: raw[name].ours,
+    arms: Object.fromEntries(
       Object.entries(raw[name].theirs).map(([k, x]) => [
         k,
         { ...x, verdict: verdictOf(x.oursMinusTheirs) },
       ]),
-    );
-    const formulas = [
-      ...new Set(Object.keys(arms).map((k) => k.split(':')[0])),
-    ];
-    return {
-      ours: raw[name].ours,
-      arms,
-      formulas: Object.fromEntries(
-        formulas.map((f) => [
-          f,
-          formulaVerdict(
-            Object.entries(arms)
-              .filter(([k]) => k.split(':')[0] === f)
-              .map(([, x]) => x.verdict),
-          ),
-        ]),
-      ),
-    };
-  };
+    ),
+  });
+  const withCalibration = comparison('withCalibration');
+  const againstPublished = comparison('calibratedAgainstUncalibrated');
   return {
     withoutCalibration: comparison('withoutCalibration'),
-    withCalibration: comparison('withCalibration'),
-    calibratedAgainstUncalibrated: comparison('calibratedAgainstUncalibrated'),
+    withCalibration,
+    calibratedAgainstUncalibrated: againstPublished,
+    formulas: Object.fromEntries(
+      RIVALS_BLIND.map((f) => [
+        f,
+        formulaVerdict([
+          againstPublished.arms[f].verdict,
+          withCalibration.arms[`${f}:a`].verdict,
+        ]),
+      ]),
+    ),
   };
 }

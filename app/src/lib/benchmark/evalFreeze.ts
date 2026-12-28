@@ -27,6 +27,7 @@ import {
   rivalEntries,
   rivalFile,
   rivalFilaments,
+  type PublishedHex,
 } from './evalRivals';
 import type { CardCapture, EvalCard, EvalRecipe } from './evalSet';
 import { spreadS, type Predictions } from './job1Analysis';
@@ -49,6 +50,11 @@ export interface EvalConfig {
   captureSets: { id: string; photos: { name: string; sha256: string }[] }[];
   seeds: number[];
   calibrationCardPlanSha256: string;
+  /**
+   * what a user of the other methods types in: each filament's published hex and its source, every slot (required by
+   * the freeze). Where a maker publishes none, the source says so and names the stand-in.
+   */
+  publishedHex?: Record<number, PublishedHex>;
 }
 
 export interface EvalCalibration {
@@ -140,6 +146,9 @@ export async function freezeEval(o: EvalFreezeOptions) {
       }),
     ] as const;
   });
+  if (!cfg.publishedHex)
+    throw new Error('the published hexes of the filaments are not configured');
+  const filaments = rivalFilaments(cfg.set, cfg.publishedHex);
   const recipes = cfg.recipes.map((x) => ({ c: x.c, r: x.r }));
   const strips = stripRecipes(o.cards);
   const all = [...recipes, strips.k, strips.w];
@@ -222,7 +231,7 @@ export async function freezeEval(o: EvalFreezeOptions) {
     });
   }
   const other = predictRivals({
-    ...rivalFilaments(cfg.set),
+    ...filaments,
     black: strips.k.c[0],
     white: strips.w.c[0],
     captureSets: Object.fromEntries(cells),

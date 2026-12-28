@@ -130,21 +130,25 @@ describe('the other methods on job 1', () => {
       };
       same(c.withoutCalibration.ours, want[sub].withoutCalibration.estimate);
       same(c.withCalibration.ours, want[sub].withCalibration.lmmap);
-      for (const k of Object.keys(blind))
+      // every row of the note
+      for (const k of Object.keys(blind)) {
         same(c.withoutCalibration.arms[k], want[sub].withoutCalibration[k]);
-      for (const k of Object.keys(withCard))
-        same(c.withCalibration.arms[k], want[sub].withCalibration[k]);
-      for (const k of Object.keys(blind))
         same(
           c.calibratedAgainstUncalibrated.arms[k].oursMinusTheirs,
           want.addedAfterScoring.lmmapMinusUncalibrated[sub][k],
         );
-      // the note's words: a tie with both Prusas without calibration, ahead of every calibrated variant
-      expect(c.withoutCalibration.formulas.prusa).toBe('tie');
-      expect(c.withoutCalibration.formulas['prusa-refit']).toBe('tie');
-      expect(Object.values(c.withCalibration.formulas)).toEqual(
-        Array(5).fill('ahead'),
-      );
+      }
+      for (const k of Object.keys(withCard))
+        same(c.withCalibration.arms[k], want[sub].withCalibration[k]);
+      // the note's words: without calibration a tie with Prusa; calibrated, ahead of both user flows of every formula
+      expect(c.withoutCalibration.arms.prusa.verdict).toBe('tie');
+      expect(c.formulas).toEqual({
+        bambu: 'ahead',
+        prusa: 'ahead',
+        pp_yn2: 'ahead',
+        imagemap: 'ahead',
+        'prusa-refit': 'ahead',
+      });
     }
   }, 600_000);
 });
