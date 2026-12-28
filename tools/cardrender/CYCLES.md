@@ -164,3 +164,10 @@ apart with a tenth of the extinction). By the rule written before the run the re
 of a roughness number. Not done: it is a design question for the lead. A relief fine enough for these slopes (4 um steps)
 over a whole card crop is some hundred million triangles, and the real print's roughness and its correlation length have
 not been measured. The scenes still use MULTI_GGX at alpha 0.2.
+
+**Lead's decision on the rough surface, Dec 28: keep MULTI_GGX; the direction limit stays recorded as failed,
+unchanged.** The layer lines stay real geometry; only the finer roughness is a number. The print's fine roughness is
+unmeasured, so relief of an assumed size would be no truer, and the referee mixes in transport. Conditions: roughness
+is an input with the range GGX alpha 0.1 to 0.4 (`scene.ALPHA_RANGE`), each scene draws its value from it, and results
+state how much a card reading moves across it; if that is more than the reading's own noise, stop and say what
+measurement of the real surface would settle it. Never set it to make a render look right.

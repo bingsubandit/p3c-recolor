@@ -283,6 +283,16 @@ def region_of(cam, scale, margin):
     return (x0 * scale, y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale)
 
 
+# The fine roughness of the printed surface is not measured: an input with this range (GGX alpha), never one value.
+# The layer lines and top lines are geometry; only what is finer than them is this number. Never set it by look.
+ALPHA_RANGE = (0.1, 0.4)
+
+
+def draw_alpha(seed):
+    """The roughness of the scene drawn with `seed`."""
+    return float(np.random.default_rng(seed).uniform(*ALPHA_RANGE))
+
+
 def save(path, array):
     np.save(path + ".part.npy", array.astype("f4"))
     os.replace(path + ".part.npy", path)
@@ -293,7 +303,7 @@ def run(
     out,
     scale=8,
     margin=64,
-    alpha=0.2,
+    alpha=None,
     samples=128,
     batch=16,
     kind="CPU",
@@ -301,8 +311,10 @@ def run(
     log=print,
     work=None,
 ):
-    """Region in batches, then the coarse frame. The running sum is kept in `work` (default `out`). Returns the
-    facts."""
+    """Region in batches, then the coarse frame. The running sum is kept in `work` (default `out`). Without `alpha`
+    the roughness is drawn from its range with the scene's name as seed. Returns the facts."""
+    if alpha is None:
+        alpha = draw_alpha(list(spec["name"].encode()))
     work = work or out
     os.makedirs(out, exist_ok=True)
     os.makedirs(work, exist_ok=True)
@@ -355,6 +367,7 @@ def run(
         samples_per_pixel=max(batches, done) * batch,
         seeds=list(range(1, max(batches, done) + 1)),
         alpha=alpha,
+        alpha_range=list(ALPHA_RANGE),
         camera=cam,
         device=cards,
     )
@@ -369,7 +382,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--scale", type=int, default=8)
     ap.add_argument("--margin", type=int, default=64)
-    ap.add_argument("--alpha", type=float, default=0.2)
+    ap.add_argument("--alpha", type=float)
     ap.add_argument("--samples", type=int, default=128)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="CPU")
