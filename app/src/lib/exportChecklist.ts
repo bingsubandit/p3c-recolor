@@ -190,14 +190,14 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
   const seen = inp.layers.filter((l) => l.transparency);
   const printed = seen.filter((l) => l.seeThroughSlot !== undefined);
   const parts = (n: number) =>
-    n === 1 ? 'See-through part' : `${n} see-through parts`;
+    n === 1 ? 'Transparent part' : `${n} transparent parts`;
   if (printed.length)
     warnings.push({
       id: 'see-through',
       short: `${parts(printed.length)}: ${SEE_THROUGH_INFILL_PCT}% infill, colour is a guess`,
       mark: 'see-through',
       about: 'print',
-      text: `See-through: ${ids(printed)}. Check ${SEE_THROUGH_INFILL_PCT}% infill in Studio. Colour: ${SEE_THROUGH_ESTIMATE_LABEL}.`,
+      text: `Transparent: ${ids(printed)}. Check ${SEE_THROUGH_INFILL_PCT}% infill in Studio. Colour: ${SEE_THROUGH_ESTIMATE_LABEL}.`,
       level: 'warn',
     });
   warnings.push({
@@ -253,7 +253,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     );
   if (printed.length)
     studioSteps.push(
-      `Select each see-through part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own see-through filament.`,
+      `Select each transparent part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own transparent filament.`,
     );
   return {
     slots,
