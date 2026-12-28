@@ -65,4 +65,35 @@ describe('next card finder', () => {
     expect(d.corners).toBeUndefined();
     expect(d.reasons).toContain('there is a second card in the photo');
   }, 120_000);
+
+  // Fur or cloth behind the card holds edges at about the strips' spacing and can pass for a faint second card: made
+  // here from a second card broken up by random blocks, which leaves its strips and no plain patch.
+  it('does not take clutter for a second card', () => {
+    const sc = renderScene(plan, { ...scene, size: 0.7, cy: 0.65 });
+    const other = renderScene(plan, { ...scene, size: 0.45, cy: 0.2 });
+    const [tl, tr, br] = other.corners;
+    const x0 = Math.round(tl.x) - 4,
+      x1 = Math.round(tr.x) + 4,
+      y0 = Math.round(tl.y) - 4,
+      y1 = Math.round(br.y) + 4;
+    const data = Uint8ClampedArray.from(sc.image.data);
+    const at = (x: number, y: number) => (y * sc.image.width + x) * 4;
+    for (let y = y0; y < y1; y++)
+      for (let p = at(x0, y); p < at(x1, y); p++)
+        data[p] = other.image.data[p] as number;
+    let r = 1;
+    const rand = () => (r = (r * 48271) % 2147483647) / 2147483647;
+    const block = 4;
+    for (let y = y0; y < y1; y += block)
+      for (let x = x0; x < x1; x += block) {
+        if (rand() >= 0.35) continue;
+        const v = Math.floor(rand() * 255);
+        for (let j = y; j < Math.min(y1, y + block); j++)
+          for (let i = x; i < Math.min(x1, x + block); i++)
+            data.fill(v, at(i, j), at(i, j) + 3);
+      }
+    const d = detectCard({ ...sc.image, data }, plan);
+    expect(d.reasons).toEqual([]);
+    expect(worst(d.corners!, sc.corners)).toBeLessThanOrEqual(1);
+  }, 120_000);
 });
