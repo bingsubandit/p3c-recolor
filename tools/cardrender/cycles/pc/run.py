@@ -74,6 +74,8 @@ def measure(kind, name, tmp, hiprt):
             if c["name"].endswith("ch1")
         )
         scene, regions = check.cycles_scene(case, 0), check.REGIONS[case["kind"]]
+        if name == "seam-white":  # twice the deciding runs' samples, so that 16 seeds keep its error below the limit
+            case = dict(case, spp=2048)
     elif name == "rough-furnace":
         scene, case = furnace.slab(0.2, "MULTI_GGX", 768, 0)
         furnace.look(scene, "out", 0)

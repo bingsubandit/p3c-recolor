@@ -131,3 +131,10 @@ been seen when this was written: multiscatter near 1.000, single scatter down to
 
 Stated before the referee's first run: its slopes, measured on the mesh, are within 3 % of GGX from the 25th to the
 99th percentile (the 99.9th is 13 % low); each case is sampled until its standard error is 0.6 % (8 to 64 seeds).
+
+The referee's first run (seen; alpha 0.1 to 0.4, up to 27 % apart) was faulty and decides nothing: its roughness
+patches lay in random order, so the 1.5 mm the camera saw did not hold the steep patches in their share (under a window
+far off the mirror it moved by 38 to 224 %), and its furnace had a black floor under the block (0.766; without it
+1.000). Fixed before the second run: patches along a low-discrepancy sequence, 2 mm in view, no floor; limits
+unchanged, new relief and render seeds. On a surface alone, three realisations then agree with each other within about
+2 % and with single-scatter GGX within 3 to 10 %: the referee is no finer than that.

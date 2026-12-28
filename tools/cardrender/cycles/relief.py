@@ -86,7 +86,7 @@ def block(h):
     )
 
 
-def scene_for(alpha, rough_model, mat, threads, seed=1):
+def scene_for(alpha, rough_model, mat, threads, seed=11):
     """The block in check.py's scene: flat with MULTI_GGX on top, or the relief; sides and bottom smooth in both."""
     import bpy
 
@@ -141,7 +141,7 @@ def sample(scene, case, tmp):
     values = []
     while len(values) < MAX_SEEDS:
         values.append(
-            float(check.cycles_render(scene, case, 301 + len(values), tmp).mean())
+            float(check.cycles_render(scene, case, 501 + len(values), tmp).mean())
         )
         v = np.array(values)
         if len(v) >= 8 and v.std(ddof=1) / np.sqrt(len(v)) <= SE_AIM * v.mean():
@@ -152,7 +152,7 @@ def sample(scene, case, tmp):
 def run(alpha, out, threads):
     result = dict(
         alpha=alpha,
-        slopes=slope_quantiles(heights(alpha)).tolist(),
+        slopes=slope_quantiles(heights(alpha, 11)).tolist(),
         cases={},
         furnace={},
     )
@@ -194,7 +194,8 @@ def run(alpha, out, threads):
         import bpy
 
         scene, case = scene_for(alpha, False, dict(sigma=7.5, albedo=1.0), threads)
-        bpy.data.objects.remove(bpy.data.objects["lamp"])
+        for name in ("lamp", "floor"):
+            bpy.data.objects.remove(bpy.data.objects[name])
         scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
         for angle in (0, 45, 70):
             view(scene, angle)
