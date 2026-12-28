@@ -65,6 +65,7 @@ const COV = Array.from({ length: 8 }, (_, i) =>
 const today = { ...STAGES };
 
 let plan: ReturnType<typeof planCard>;
+let cells: string[];
 let image: ShotInput['image'];
 let corners: Corners;
 let shot: ShotInput;
@@ -78,7 +79,7 @@ beforeAll(async () => {
   // the card's colours: a material a third more opaque than the set's estimate, so a fit has something to find
   const truth = currentModel();
   for (const f of truth.filaments) f.mut = f.mut.map((v) => v * 1.3) as RGB;
-  const cells = plan.nubs.slice(0, plan.cells).map((n) =>
+  cells = plan.nubs.slice(0, plan.cells).map((n) =>
     linToHex(
       predict(
         truth,
@@ -89,6 +90,9 @@ beforeAll(async () => {
       ),
     ),
   );
+});
+// (a second hook: each has the runner's time limit to itself)
+beforeAll(() => {
   const scene = renderScene(plan, {
     width: 2400,
     height: 700,
