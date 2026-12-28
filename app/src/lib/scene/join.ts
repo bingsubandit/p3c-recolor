@@ -172,3 +172,26 @@ export function plateHasEdits(objects: Objects, pal: PaletteState): boolean {
     )
   );
 }
+
+/** Whether the palette holds edits of this object's colours that converting it again would discard. */
+export function objectHasEdits(
+  object: PlacedObject,
+  pal: PaletteState,
+): boolean {
+  const ids = new Set(Object.values(object.colours));
+  const any = (list: readonly number[] = []) => list.some((id) => ids.has(id));
+  const source = object.source.loaded.sourcePalette;
+  return (
+    any(pal.locked) ||
+    any(pal.custom) ||
+    any(pal.separated) ||
+    Object.entries(object.colours).some(
+      ([e, id]) => pal.targets[id] !== (source[+e - 1] ?? HEX_FALLBACK),
+    ) ||
+    pal.links.some(
+      ([a, b]) =>
+        (ids.has(a) || ids.has(b)) &&
+        pal.targets[a]?.toLowerCase() !== pal.targets[b]?.toLowerCase(),
+    )
+  );
+}

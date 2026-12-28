@@ -5,7 +5,14 @@ import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 import { srgbToLinear } from '../color';
 import { bakeTexture, decodeImage, mimeOf } from './image';
-import type { SourceMesh, SurfaceMaterial } from './types';
+import { fileFinder } from '../files/match';
+import { leaf, parts } from '../files/names';
+import {
+  MISSING_KINDS,
+  type MissingKind,
+  type SourceMesh,
+  type SurfaceMaterial,
+} from './types';
 
 export interface InputFile {
   name: string;
@@ -20,8 +27,20 @@ export const isSupportedName = (n: string) =>
   extOf(n) === '3mf' ||
   isTexturedName(n) ||
   ['mtl', 'bin', ...IMAGE_EXT].includes(extOf(n));
-const base = (n: string) =>
-  decodeURIComponent(n.replace(/\\/g, '/').split('/').pop()!).toLowerCase();
+/** A model that cannot be read without more files. */
+export class MissingFilesError extends Error {
+  missing: MissingKind[];
+  constructor(missing: MissingKind[]) {
+    super('Files are missing');
+    this.missing = missing;
+  }
+}
+
+/** `mesh` marked with the kinds of files it lacks. */
+function lacking(mesh: SourceMesh, has: Set<MissingKind>): SourceMesh {
+  if (has.size) mesh.missing = MISSING_KINDS.filter((k) => has.has(k));
+  return mesh;
+}
 
 /**
  * OBJ/PLY vertex colors are the surface albedo (MeshLab, Blender and CloudCompare show them
@@ -180,12 +199,46 @@ function toDataUri(bytes: Uint8Array): string {
   return 'data:application/octet-stream;base64,' + btoa(s);
 }
 
+interface GltfJson {
+  meshes?: { primitives: { material?: number }[] }[];
+  materials?: {
+    pbrMetallicRoughness?: { baseColorTexture?: { index: number } };
+  }[];
+  textures?: {
+    source?: number;
+    extensions?: { EXT_texture_webp?: { source: number } };
+  }[];
+  images?: { uri?: string }[];
+}
+
+/** Whether a colour texture of a material in use is a file that was not given; no other map is read. */
+function lacksImage(
+  json: GltfJson,
+  bytesOf: (uri: string) => Uint8Array | undefined,
+): boolean {
+  return (json.meshes ?? []).some((mesh) =>
+    mesh.primitives.some((p) => {
+      const t =
+        json.materials?.[p.material ?? -1]?.pbrMetallicRoughness
+          ?.baseColorTexture;
+      const tex = t && json.textures?.[t.index];
+      const uri =
+        tex &&
+        json.images?.[
+          tex.extensions?.EXT_texture_webp?.source ?? tex.source ?? -1
+        ]?.uri;
+      return !!uri && !/^(data|blob):/.test(uri) && !bytesOf(uri);
+    }),
+  );
+}
+
 async function readGltf(
   files: InputFile[],
   main: InputFile,
 ): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const byName = new Map(files.map((f) => [base(f.name), f.data]));
+  const find = fileFinder(files);
+  const bytesOf = (uri: string) => find(uri, main.name)?.data;
   let data: ArrayBuffer | string;
   const isGlb =
     extOf(main.name) === 'glb' ||
@@ -199,10 +252,10 @@ async function readGltf(
     const json = JSON.parse(new TextDecoder().decode(main.data));
     for (const b of json.buffers ?? []) {
       if (b.uri && !/^(data|blob):/.test(b.uri)) {
-        const bytes = byName.get(base(b.uri));
+        const bytes = bytesOf(b.uri);
         if (!bytes)
-          throw new Error(
-            `glTF buffer "${b.uri}" was not provided; drop the .bin together with the .gltf`,
+          throw new MissingFilesError(
+            lacksImage(json, bytesOf) ? ['bin', 'images'] : ['bin'],
           );
         b.uri = toDataUri(bytes);
       }
@@ -241,8 +294,8 @@ async function readGltf(
         if (/^(data|blob):/.test(url))
           bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
         else {
-          const f = byName.get(base(url));
-          if (!f) throw new Error(`texture "${url}" was not provided`);
+          const f = bytesOf(url);
+          if (!f) return onError(new Error('not provided'));
           bytes = f;
         }
         const img = await decodeImage(bytes, sniffMime(bytes));
@@ -265,9 +318,10 @@ async function readGltf(
     (parser as unknown as { textureLoader: unknown }).textureLoader = texLoader;
     return { name: 'P3C_TEXTURE_DECODE' };
   });
-  const gltf = await new Promise<{ scene: THREE.Group }>((res, rej) =>
-    loader.parse(data, '', res as never, rej),
-  );
+  const gltf = await new Promise<{
+    scene: THREE.Group;
+    parser: { json: GltfJson };
+  }>((res, rej) => loader.parse(data, '', res as never, rej));
 
   gltf.scene.updateMatrixWorld(true);
   const b = new Builder();
@@ -328,7 +382,10 @@ async function readGltf(
     );
   }
   if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
-  return b.finish(isGlb ? 'glb' : 'gltf', 'y', warnings);
+  return lacking(
+    b.finish(isGlb ? 'glb' : 'gltf', 'y', warnings),
+    new Set(b.anyUv && lacksImage(gltf.parser.json, bytesOf) ? ['images'] : []),
+  );
 }
 
 // ---------------------------------------------------------------- OBJ
@@ -338,23 +395,21 @@ async function readObj(
   main: InputFile,
 ): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const byName = new Map(files.map((f) => [base(f.name), f.data]));
+  const find = fileFinder(files);
   const text = new TextDecoder().decode(main.data);
   const mtlName = /^\s*mtllib\s+(.+)$/m.exec(text)?.[1].trim();
-  const mtlFile =
-    (mtlName && byName.get(base(mtlName))) ||
-    files.find((f) => extOf(f.name) === 'mtl')?.data;
+  const mtl =
+    (mtlName ? find(mtlName, main.name) : undefined) ?? otherMtl(files, main);
+  let lacksTexture = false;
   type Info = { kd?: number[]; map_kd?: string };
   let infos: Record<string, Info> = {};
-  if (mtlFile)
+  if (mtl)
     infos = (
       new MTLLoader().parse(
-        new TextDecoder().decode(mtlFile),
+        new TextDecoder().decode(mtl.data),
         '',
       ) as unknown as { materialsInfo: Record<string, Info> }
     ).materialsInfo;
-  else if (mtlName)
-    warnings.push(`MTL file "${mtlName}" was not provided; using gray`);
 
   const group = new OBJLoader().parse(text);
   group.updateMatrixWorld(true);
@@ -376,13 +431,11 @@ async function readObj(
     const mapStr = info?.map_kd;
     if (mapStr) {
       const file = mapStr.replace(/(^|\s)-\w+(\s+-?[\d.]+)+/g, ' ').trim();
-      const key = base(file);
+      const key = file.toLowerCase();
       if (!texByFile.has(key)) {
-        const bytes = byName.get(key);
+        const bytes = find(file, mtl!.name)?.data;
         if (!bytes) {
-          warnings.push(
-            `texture "${file}" for material "${name}" was not provided; using flat colour`,
-          );
+          lacksTexture = true;
           texByFile.set(key, null);
         } else {
           try {
@@ -446,7 +499,27 @@ async function readObj(
   }
   if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
   whiteWhereVertexColored(b);
-  return b.finish('obj', 'y', warnings);
+  const has = new Set<MissingKind>();
+  // vertex colours stand in for the material colour, and without uv no texture could be drawn either
+  if (mtlName && !mtl && /^\s*usemtl\s/m.test(text) && (b.anyUv || !b.anyCol))
+    has.add('mtl');
+  if (lacksTexture && b.anyUv) has.add('images');
+  return lacking(b.finish('obj', 'y', warnings), has);
+}
+
+/** An MTL under another name than the OBJ asks for: the one named like the OBJ, then one beside it, then any. */
+function otherMtl(files: InputFile[], main: InputFile): InputFile | undefined {
+  const mtls = files.filter((f) => extOf(f.name) === 'mtl');
+  const stemOf = (n: string) =>
+    leaf(n)
+      .toLowerCase()
+      .replace(/\.\w+$/, '');
+  const dirOf = (n: string) => parts(n).slice(0, -1).join('/');
+  return (
+    mtls.find((f) => stemOf(f.name) === stemOf(main.name)) ??
+    mtls.find((f) => dirOf(f.name) === dirOf(main.name)) ??
+    mtls[0]
+  );
 }
 
 // ---------------------------------------------------------------- PLY
@@ -487,7 +560,7 @@ async function blobBytes(b: Blob): Promise<Uint8Array> {
 
 /**
  * FBX (binary or ASCII, version 7000+) through three's FBXLoader, loaded on first use so the main bundle stays small.
- * Embedded textures (Video Content) and external ones (matched by base name against the dropped files) both go through
+ * Embedded textures (Video Content) and external ones (matched against the given files, files/match.ts) both go through
  * our own image decoder, so no DOM image loading is needed. Colours: material colours come out of the loader in linear
  * light; FBXLoader converts vertex colours from sRGB to linear too. A diffuse map replaces the material colour (exporters
  * write a 0.8 gray default next to a texture, which would darken every palette colour). Units: UnitScaleFactor is
@@ -499,13 +572,15 @@ async function readFbx(
   main: InputFile,
 ): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const byName = new Map(files.map((f) => [base(f.name), f.data]));
+  const find = fileFinder(files);
+  let lacksTexture = false;
   const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
 
   // Embedded images become blob URLs inside the loader; capture the bytes instead of creating real object URLs.
   const blobs = new Map<string, Blob>();
   type Fail = { file: string; why: string };
   const failed = new Map<THREE.Texture, Fail>();
+  const absent = new Set<THREE.Texture>();
   const pending: Promise<void>[] = [];
   const texLoader = {
     path: '' as string | undefined,
@@ -529,9 +604,9 @@ async function readFbx(
                 atob(url.slice(url.indexOf(',') + 1)),
                 (c) => c.charCodeAt(0),
               );
-            else bytes = byName.get(base(url));
+            else bytes = find(url, main.name)?.data;
             if (!bytes) {
-              failed.set(t, { file, why: 'was not provided' });
+              absent.add(t);
               return;
             }
             const img = await decodeImage(bytes, mimeOf(url, sniffMime(bytes)));
@@ -619,7 +694,8 @@ async function readFbx(
         );
       }
       sc.tex = td;
-    } else if (map) {
+    } else if (map && absent.has(map)) lacksTexture = true;
+    else if (map) {
       const f = failed.get(map);
       warnings.push(
         f
@@ -649,7 +725,10 @@ async function readFbx(
   }
   if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
   whiteWhereVertexColored(b);
-  return b.finish('fbx', 'y', warnings);
+  return lacking(
+    b.finish('fbx', 'y', warnings),
+    new Set(lacksTexture && b.anyUv ? ['images'] : []),
+  );
 }
 
 /** Read a textured/vertex-colored model from dropped files (main model + sidecars). */

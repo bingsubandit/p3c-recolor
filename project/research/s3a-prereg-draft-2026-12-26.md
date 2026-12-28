@@ -40,6 +40,12 @@ B is the median over recipes of (estimate error minus calibrated error), with jo
 
 Power at n = 28 with 2 capture sets, job 1's formula and assumed spreads: detectable benefit about 3.0 dE00 above R.
 
+## The other methods (added Dec 28, before any data)
+
+Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is scored without calibration **and** with the same calibration card, on the same capture sets as ours, in every variant of [the fair-comparison registration](fair-comparison-prereg-2026-12-28.md). All are frozen in step 2 with our predictions and all are reported, with paired 95 % intervals (ours minus theirs, over the 28 unseen recipes). No pass rule depends on them. This set is nobody's home ground except for black, white and cyan, which our development prints used.
+
+Missing in the tools: `freezeEval` writes only the uncalibrated Bambu and Prusa formulas. It must also call `tools/bench/fair_comparison.py set` with the capture sets' readings and write one reference file per arm and capture set; `evalScore` already scores every reference file, but its summary must average an arm over the capture sets and add the paired interval.
+
 ## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
 
 One card per photo, front (small tab) to the camera, white paper in front, dark matt cloth behind, light from in front, RAW, filters and HDR off, focus on a white strip and darken until it is not pure white. Mark A and B under the feet. Evaluation cards: 3 photos each. Calibration card: 2 sessions (camera and light set up again between them), 3 photos each.
