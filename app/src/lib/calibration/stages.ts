@@ -11,10 +11,10 @@
 export type Stage = 'read' | 'combine' | 'fit' | 'model';
 
 /**
- * The `lmmap` search in the app's fit (fitSearch.ts), stage `fit` version 3. Off again: set false (`?lmmap` then
- * turns it on for one page).
+ * The `lmmap` search in the app's fit (fitSearch.ts). Off until the owner approves; `?lmmap` turns it on for one page.
+ * Switching it on is stage `fit` version 3: its entry goes into stageLedger.json then.
  */
-export const LMMAP_FIT = true;
+export const LMMAP_FIT = false;
 export const lmmapFit = (): boolean =>
   LMMAP_FIT ||
   (typeof location !== 'undefined' &&
