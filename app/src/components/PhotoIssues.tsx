@@ -29,7 +29,7 @@ export function PhotoIssues({
   const what = (i: QualityIssue) =>
     i.code === 'back-of-card' || i.code === 'outline-off'
       ? i.message
-      : i.code === 'clipped-highlights'
+      : i.code === 'clipped-highlights' && i.message !== i.retake
         ? 'White too bright: retake darker.'
         : i.retake;
   if (short)

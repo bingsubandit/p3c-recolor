@@ -1,0 +1,127 @@
+// Run the next card finder off the main thread. Its coarse searches are independent, so with more than one spare
+// hardware thread they run in workers of their own; the result is the same either way. Without Worker support (jsdom)
+// everything runs here after a macrotask.
+import { defaultWorkerCount } from '../workers';
+import FinderWorker from './cardFinder.worker?worker&inline';
+import type { CardLayout } from './cardDetect';
+import type { Corners } from './cardMeasure';
+import {
+  layoutOf,
+  type DetectPhoto,
+  type PhotoDetection,
+} from './cardDetectJob';
+import type { CardStep, Seeded, SeedJob } from './cardDetectV2';
+import { findSteps, runFind } from './cardFinder';
+
+export type FinderRequest =
+  | {
+      kind: 'find';
+      photo: DetectPhoto;
+      layout: CardLayout;
+      from?: Corners;
+      /** hand the coarse searches back instead of running them */
+      farm: boolean;
+    }
+  | { kind: 'seeds'; job: SeedJob }
+  | { kind: 'seeded'; seeds: Seeded[][] };
+export type FinderResponse =
+  | { kind: 'progress'; fraction: number }
+  | { kind: 'jobs'; step: CardStep }
+  | { kind: 'seeds'; seeds: Seeded[] }
+  | { kind: 'done'; detection: PhotoDetection }
+  | { kind: 'error'; error: string };
+
+export interface FindOptions {
+  from?: Corners;
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
+}
+
+/** Each helper holds a copy of the coarse picture; more than four are not worth that on a phone. */
+const MAX_HELPERS = 4;
+
+const aborted = () => new DOMException('aborted', 'AbortError');
+
+export function findCardInPhoto(
+  photo: DetectPhoto,
+  plan: CardLayout,
+  { from, signal, onProgress }: FindOptions = {},
+): Promise<PhotoDetection> {
+  if (signal?.aborted) return Promise.reject(aborted());
+  const request = {
+    photo: { width: photo.width, height: photo.height, data: photo.data },
+    layout: layoutOf(plan),
+    from,
+  };
+  if (typeof Worker === 'undefined')
+    return new Promise((resolve, reject) =>
+      setTimeout(() => {
+        if (signal?.aborted) return reject(aborted());
+        try {
+          runFind(findSteps(request.photo, request.layout, from), {
+            progress: (f) => onProgress?.(f),
+            done: resolve,
+          }).resume();
+        } catch (e) {
+          reject(e);
+        }
+      }, 0),
+    );
+  return new Promise((resolve, reject) => {
+    const count = defaultWorkerCount(1, MAX_HELPERS);
+    const main = new FinderWorker();
+    const helpers: Worker[] = [];
+    const end = () => {
+      signal?.removeEventListener('abort', onAbort);
+      for (const w of [main, ...helpers]) w.terminate();
+    };
+    const fail = (why: unknown) => {
+      end();
+      reject(why);
+    };
+    const onAbort = () => fail(aborted());
+    signal?.addEventListener('abort', onAbort);
+    const onError = (e: ErrorEvent) =>
+      fail(new Error(e.message || 'the card detector could not start'));
+    const send = (w: Worker, m: FinderRequest) => w.postMessage(m);
+    /** the jobs of one step over the helpers, the results in the jobs' order */
+    const farm = ({ progress, to, jobs = [] }: CardStep) => {
+      while (helpers.length < Math.min(count, jobs.length)) {
+        const w = new FinderWorker();
+        w.onerror = onError;
+        helpers.push(w);
+      }
+      const seeds: Seeded[][] = [];
+      let next = 0,
+        left = jobs.length;
+      const give = (w: Worker) => {
+        const at = next++;
+        if (at >= jobs.length) return;
+        w.onmessage = (e: MessageEvent<FinderResponse>) => {
+          const r = e.data;
+          if (r.kind === 'error') return fail(new Error(r.error));
+          if (r.kind !== 'seeds') return;
+          seeds[at] = r.seeds;
+          left--;
+          onProgress?.(to - ((to - progress) * left) / jobs.length);
+          if (left) give(w);
+          else send(main, { kind: 'seeded', seeds });
+        };
+        send(w, { kind: 'seeds', job: jobs[at] });
+      };
+      helpers.forEach(give);
+    };
+    main.onerror = onError;
+    main.onmessage = (e: MessageEvent<FinderResponse>) => {
+      const r = e.data;
+      if (r.kind === 'progress') onProgress?.(r.fraction);
+      else if (r.kind === 'jobs') farm(r.step);
+      else if (r.kind === 'error') fail(new Error(r.error));
+      else if (r.kind === 'done') {
+        end();
+        resolve(r.detection);
+      }
+    };
+    send(main, { kind: 'find', ...request, farm: count > 1 });
+  });
+}
