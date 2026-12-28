@@ -59,7 +59,7 @@ async function read(unlock: Unlock) {
   const manifest = json<PlateManifest>(join(dir, 'manifest.json'));
   const images = new Map<string, ImageLike>();
   for (const p of manifest.photos)
-    images.set(p.id, await decodeDngPhoto(readFileSync(join(dir, p.file))));
+    images.set(p.id, decodeDngPhoto(readFileSync(join(dir, p.file))).image);
   const image = (p: { id: string }) => images.get(p.id)!;
   const failed = checkOrientation(manifest, image).filter((c) => !c.pass);
   if (failed.length)
