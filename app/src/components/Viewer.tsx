@@ -895,8 +895,6 @@ export function Viewer({
     };
     render.current = request;
     controls.addEventListener('change', requestMoving);
-    // a lost context takes the buffers with it: three restores itself, the picture has to be drawn again
-    renderer.domElement.addEventListener('webglcontextrestored', request);
     let win = '';
     // setSize empties the canvas, and a ResizeObserver runs after that frame's animation callbacks: a draw asked
     // for with requestAnimationFrame would come one frame late and an empty canvas would be painted in between.
@@ -918,6 +916,12 @@ export function Viewer({
       cancelAnimationFrame(raf);
       draw();
     };
+    // three restores itself after a lost context but forgets the clear colour and the size's state: set both, draw
+    const restored = () => {
+      applyPreset();
+      resize();
+    };
+    canvas.addEventListener('webglcontextrestored', restored);
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     // the bar grows when it wraps
@@ -933,7 +937,7 @@ export function Viewer({
       cancelAnimationFrame(raf);
       stopRefining();
       peeler?.dispose();
-      renderer.domElement.removeEventListener('webglcontextrestored', request);
+      canvas.removeEventListener('webglcontextrestored', restored);
       render.current = () => {};
       canvas.removeEventListener('dblclick', onDbl);
       canvas.removeEventListener('pointerdown', onDown, true);

@@ -3,10 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { RGB } from '../lib/color';
 import { genericShared } from '../lib/genericOptics';
-import {
-  recipeSlabOptics,
-  slabLookup,
-} from '../lib/lightmodel/v2/slabTable';
+import { recipeSlabOptics, slabLookup } from '../lib/lightmodel/v2/slabTable';
 import {
   cachedSlabTable,
   loadSlabTable,

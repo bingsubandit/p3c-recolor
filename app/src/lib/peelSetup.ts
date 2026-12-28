@@ -1,8 +1,5 @@
 // The peeled 3D view is behind `?peel` until its speed is measured on real devices (U.23).
-import {
-  GENERIC_LINE_WIDTH_MM,
-  genericShared,
-} from './genericOptics';
+import { GENERIC_LINE_WIDTH_MM, genericShared } from './genericOptics';
 import type { SetFilament } from './filaments';
 import type { PeelPrint } from './peelCompose';
 import type { ProcessSettings } from './printers';

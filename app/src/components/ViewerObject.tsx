@@ -20,7 +20,11 @@ import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
 import type { PeelSetup } from '../lib/peelSetup';
 import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
-import { disposePeelGeometry, peelGeometry, usePeelRows } from './usePeelObject';
+import {
+  disposePeelGeometry,
+  peelGeometry,
+  usePeelRows,
+} from './usePeelObject';
 import type { PeelObject } from './viewerPeel';
 import type { ViewMode, ViewObject } from './Viewer';
 
