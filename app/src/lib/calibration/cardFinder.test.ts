@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { planCard } from './card';
+import { bernoulliLlr, readWindows } from './cardDetectV2';
+import { finderRefusal, shortIssue } from './cardFinder';
+import type { Quad } from './cardDetect';
+import type { QualityIssue } from './photoQuality';
+import { cardFinderV2, FINDER_READ, stamps, STAGES } from './stages';
+
+const plan = planCard();
+/** the card face at 10 px per mm, moved by (du, dv) mm and `tall` times as high */
+const at = (du = 0, dv = 0, tall = 1): Quad => {
+  const x = [du * 10, (plan.width + du) * 10];
+  const mid = (plan.height / 2 + dv) * 10,
+    half = plan.height * 5 * tall;
+  return [
+    { x: x[0], y: mid - half },
+    { x: x[1], y: mid - half },
+    { x: x[1], y: mid + half },
+    { x: x[0], y: mid + half },
+  ];
+};
+
+describe('placements that read the same', () => {
+  const same = readWindows(plan, at());
+  it('a taller fit of the same card, over its top face and foot, is no other place', () => {
+    expect(same(at())).toBe(true);
+    expect(same(at(0, 0, 1.3))).toBe(true);
+    expect(same(at(0.3, 0.5, 1.2))).toBe(true);
+  });
+  it('a fit a column, a strip period or a row away is another place', () => {
+    const column = plan.strips[1].u0 - plan.strips[0].u0;
+    expect(same(at(column))).toBe(false);
+    expect(same(at(2 * column))).toBe(false);
+    expect(same(at(0, plan.height / 2))).toBe(false);
+    // turned half round, every patch is another's
+    const q = at();
+    expect(same([q[2], q[3], q[0], q[1]])).toBe(false);
+    // twice as high: the outer rows' windows lie beyond the face the other fit reads
+    expect(same(at(0, 0, 0.5))).toBe(false);
+  });
+});
+
+describe('evidence', () => {
+  it('counts a boundary once and is zero when the card shows no more edges than its surroundings', () => {
+    expect(bernoulliLlr([0.2, 0.2], [0.5, 0.5, 0.5])).toBe(0);
+    const all = bernoulliLlr(Array(18).fill(1), Array(100).fill(0));
+    const shifted = bernoulliLlr(
+      [...Array(14).fill(1), ...Array(4).fill(0)],
+      Array(100).fill(0),
+    );
+    expect(all - shifted).toBeGreaterThan(Math.log(19));
+  });
+});
+
+describe('refusals say why and what to do', () => {
+  it.each([
+    [
+      [
+        'the pattern fits in more than one place',
+        'there is a second card in the photo',
+      ],
+      'There is a second card in the picture: retake with only one card.',
+    ],
+    [
+      ['the card reaches past the edge of the photo'],
+      'The card is not completely visible: retake with all of it in the picture.',
+    ],
+    [
+      ['the strips go on beyond the end of this card'],
+      'The card is not completely visible: retake with all of it in the picture.',
+    ],
+    [['photo too small'], 'The photo is too small: use the full-size photo.'],
+    [
+      ['alignment failed'],
+      'The card was not found: retake with all of it clear and evenly lit.',
+    ],
+  ])('%j', (reasons, text) => expect(finderRefusal(reasons)).toBe(text));
+
+  const issue = (code: QualityIssue['code'], severity = 'block') =>
+    ({
+      code,
+      severity,
+      nubs: [],
+      message: 'long',
+      retake: 'also long',
+    }) as QualityIssue;
+
+  it('shortens the blocking ones of a reading', () => {
+    expect(shortIssue(issue('clipped-highlights'), []).retake).toMatch(
+      /overexposed/,
+    );
+    expect(
+      shortIssue(issue('no-reference'), [
+        'white reference is not clearly brighter than black',
+      ]).retake,
+    ).toBe('The photo is too dark: retake in more light.');
+    expect(shortIssue(issue('cut-off'), []).message).toMatch(
+      /not completely visible/,
+    );
+  });
+  it('leaves warnings and other causes as they are', () => {
+    for (const i of [
+      issue('clipped-highlights', 'warn'),
+      issue('no-reference'),
+      issue('low-resolution'),
+    ])
+      expect(shortIssue(i, ['black reference is clipped'])).toBe(i);
+  });
+});
+
+describe('the switch', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('is off', () => {
+    expect(cardFinderV2()).toBe(false);
+    expect(stamps('read')).toEqual({ read: STAGES.read });
+  });
+  it('turns on for one page and stamps its own reading version, leaving what is due unchanged', () => {
+    vi.stubGlobal('location', { search: '?finder2' });
+    expect(cardFinderV2()).toBe(true);
+    expect(stamps('read', 'combine')).toMatchObject({ read: FINDER_READ });
+    expect(FINDER_READ).toBeGreaterThan(STAGES.read);
+  });
+});

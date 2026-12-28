@@ -43,6 +43,8 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
+import { finderRefusal, shortIssue } from '../lib/calibration/cardFinder';
+import { cardFinderV2 } from '../lib/calibration/stages';
 import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
@@ -253,6 +255,8 @@ export function CardMarker({
   /** why the last automatic search was refused (plain language), or a note on a re-alignment */
   const [detectNote, setDetectNote] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
+  /** how far the search is, 0..1; only the next finder says */
+  const [found, setFound] = useState<number | null>(null);
   /** a corner is being dragged */
   const [dragging, setDragging] = useState(false);
   const [snap, setSnap] = useState(true);
@@ -371,7 +375,8 @@ export function CardMarker({
           : "The outline is not on the card's ends.",
         retake: 'Retake with the whole card in frame, or re-mark the corners.',
       });
-    return out;
+    if (!cardFinderV2() || !result || typeof result === 'string') return out;
+    return out.map((i) => shortIssue(i, result.reasons));
   }, [result, plan, back, fault]);
   const onQualityRef = useRef(onQuality);
   onQualityRef.current = onQuality;
@@ -613,9 +618,11 @@ export function CardMarker({
       setDetectNote(ONE_COLUMN_NOTE);
       return;
     }
+    setFound(null);
     try {
       const d = await detectCardInPhoto(shot.image, plan, {
         signal: ctl.signal,
+        onProgress: setFound,
       });
       if (d.corners) {
         setCorners(d.corners);
@@ -629,7 +636,9 @@ export function CardMarker({
       } else {
         searchRefused.current = true;
         setPhase('manual');
-        setDetectNote(refusalMessage(d.reasons));
+        setDetectNote(
+          (cardFinderV2() ? finderRefusal : refusalMessage)(d.reasons),
+        );
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -775,6 +784,18 @@ export function CardMarker({
         {photo && phase === 'finding' && (
           <p className="note" role="status">
             <span className="spinner" aria-hidden="true" /> Finding the card…
+            {found !== null && (
+              <>
+                {' '}
+                {Math.round(found * 100)}%
+                <progress
+                  className="vh"
+                  value={found}
+                  max={1}
+                  aria-label="Finding the card"
+                />
+              </>
+            )}
           </p>
         )}
         {photo && phase !== 'finding' && (

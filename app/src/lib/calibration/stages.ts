@@ -20,6 +20,19 @@ export const lmmapFit = (): boolean =>
   (typeof location !== 'undefined' &&
     new URLSearchParams(location.search).has('lmmap'));
 
+/**
+ * The next card finder (cardDetectV2.ts) in place of cardDetect.ts. Off; `?finder2` turns it on for one page.
+ * A calibration made with it on stores `read` FINDER_READ. That is not `STAGES.read`: only the corners differ, and
+ * pictures are read again from their stored corners, so no saved calibration is due for it. The next change of the
+ * reading itself takes the version after FINDER_READ. Switching it on adds that version to stageLedger.json.
+ */
+export const CARD_FINDER_V2 = false;
+export const cardFinderV2 = (): boolean =>
+  CARD_FINDER_V2 ||
+  (typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).has('finder2'));
+export const FINDER_READ = 4;
+
 export const STAGES: Record<Stage, number> = {
   read: 3,
   combine: 2,
@@ -33,7 +46,9 @@ export const versionOf = (stamp: number | undefined): number => stamp ?? 1;
 export function stamps<S extends Stage>(
   ...of: S[]
 ): Partial<Record<S, number>> {
+  const now = (s: S) =>
+    s === 'read' && cardFinderV2() ? FINDER_READ : STAGES[s];
   return Object.fromEntries(
-    of.flatMap((s) => (STAGES[s] > 1 ? [[s, STAGES[s]]] : [])),
+    of.flatMap((s) => (now(s) > 1 ? [[s, now(s)]] : [])),
   ) as Partial<Record<S, number>>;
 }
