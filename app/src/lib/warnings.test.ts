@@ -58,7 +58,7 @@ describe('warnings', () => {
       canAdd: true,
       opaqueSeeThrough: 2,
     });
-    expect(add.text).toBe('2 see-through parts print opaque');
+    expect(add.text).toBe('2 transparent parts print opaque');
     expect(add.action).toEqual({ label: 'Add filament' });
     const held = set(CYAN, WHITE, {
       name: 'Clear',
