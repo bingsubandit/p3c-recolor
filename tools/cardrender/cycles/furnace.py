@@ -11,8 +11,6 @@ import sys
 import tempfile
 
 import numpy as np
-from scipy.stats import t
-
 import check
 
 ALPHAS, ANGLES, SEEDS, FIRST = (0.1, 0.2, 0.4), (0, 45, 70), 16, 201
@@ -49,6 +47,8 @@ def slab(alpha, distribution, spp, threads):
 
 
 def judge(values):
+    from scipy.stats import t
+
     v = np.array(values)
     mean, half = v.mean(), t.ppf(0.975, len(v) - 1) * v.std(ddof=1) / np.sqrt(len(v))
     return float(mean), float(half), bool(abs(mean - 1) + half <= 0.003)
