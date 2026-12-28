@@ -131,12 +131,12 @@ describe('textured input errors and edge cases', () => {
     // the degenerate triangles are not guaranteed to be dropped, but nothing may be NaN
     expect(r.model.states.length).toBeGreaterThanOrEqual(4);
   });
-  it('a missing texture file yields a warning and still converts', async () => {
+  it('a missing texture file is reported as missing and still converts', async () => {
     const files = fixtureSet(TEXTURED_SETS.obj).filter(
       (f) => !f.name.endsWith('.png'),
     );
     const src = await loadSource(files);
-    expect(src.warnings.length).toBeGreaterThan(0);
+    expect(src.missing).toEqual(['images']);
     const r = convertSource(src, { sizeMm: 30, paletteSize: 4 });
     expect(r.model.states.length).toBeGreaterThan(0);
   });

@@ -111,6 +111,8 @@ U.20 next card finder (2026-12-28): in the app, off (`cardDetectV2.ts`, `CARD_FI
 
 U.21 see-through (owner, 2026-12-28): one checkbox in place of "Not see-through / Clear / Tinted". A filament is clear or tinted by its colour (`lib/filaments/seeKind.ts`; a saved kind stays until the colour changes). A part has no tint or distance of its own: it takes the picked see-through filament, else the one closest in colour. The filament editor's button reads "Save". Not checked on a print.
 
+U.22, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.

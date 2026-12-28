@@ -1,11 +1,13 @@
 import { useState, type DragEvent } from 'react';
 import { Icon, type IconName } from '../components/Icon';
+import { droppedFiles, type Given } from '../lib/files/intake';
 
 export interface DropTarget {
   id: string;
   label: string;
   icon: IconName;
-  onFiles: (files: File[]) => void;
+  /** dropped files, or a dropped folder still being read */
+  onFiles: (files: Given) => void;
 }
 
 /** Areas side by side over a region while files are dragged: the one dropped on decides what happens. */
@@ -35,8 +37,8 @@ export function DropTargets({
             e.stopPropagation();
             setOver(null);
             onDone();
-            const files = [...e.dataTransfer.files];
-            if (files.length) t.onFiles(files);
+            const files = droppedFiles(e.dataTransfer);
+            if (!Array.isArray(files) || files.length) t.onFiles(files);
           }}
         >
           <span className="ui-droptarget-ic">
