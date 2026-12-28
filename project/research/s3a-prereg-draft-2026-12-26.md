@@ -44,7 +44,15 @@ Power at n = 28 with 2 capture sets, job 1's formula and assumed spreads: detect
 
 Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is scored without calibration **and** with the same calibration card, on the same capture sets as ours, in every variant of [the fair-comparison registration](fair-comparison-prereg-2026-12-28.md). All are frozen in step 2 with our predictions and all are reported, with paired 95 % intervals (ours minus theirs, over the 28 unseen recipes). No pass rule depends on them. This set is nobody's home ground except for black, white and cyan, which our development prints used.
 
-Missing in the tools: `freezeEval` writes only the uncalibrated Bambu and Prusa formulas. It must also call `tools/bench/fair_comparison.py set` with the capture sets' readings and write one reference file per arm and capture set; `evalScore` already scores every reference file, but its summary must average an arm over the capture sets and add the paired interval.
+**Tools (built Dec 28, nothing frozen with them yet).** `evalFreeze.freezeEval` calls `fair_comparison.py set` with the calibration card readings that our own fits use, and writes one hashed file per arm without calibration and one per arm and capture set with it (`evalRivals.ts`). A registered arm that is missing, unlisted or changed makes the scoring fail.
+
+**Numbers (`evalScore.analyseRivals`).** Over the 28 unseen recipes. An arm's error of a recipe is its mean over capture sets, as ours is (ours also over the fit seeds). Per arm: mean, median, p90, worst, number under 5, recipes where ours is nearer, and ours minus theirs, mean over recipes, with a paired percentile 95 % bootstrap over recipes (10,000, seed 20261228). Three comparisons:
+
+1. without calibration: the estimate against the uncalibrated formulas;
+2. with the card: the shipped calibrated method against the formulas calibrated on the same card;
+3. the shipped calibrated method against the uncalibrated formulas (a formula may do worse with the card).
+
+**Words, fixed now.** For one arm: **ahead** if the whole interval is below 0, **behind** if the whole interval is above 0, otherwise a **tie**. For a formula with several variants (Bambu, Prusa published, Prusa refitted, PaintPort, ImageMap; each on its own, per comparison): **ahead** only if ahead of every variant, **behind** if behind at least one, otherwise a **tie**. No word is used for a comparison that is not one of these three.
 
 ## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
 

@@ -5,6 +5,7 @@
     python3 tools/bench/fair_comparison.py card              # fits on the Dec 13 card; never opens job 1
     python3 tools/bench/fair_comparison.py score             # scores the fits of `card` on job 1
     python3 tools/bench/fair_comparison.py set JOB.json OUT.json   # the same variants for any filament set
+    python3 tools/bench/fair_comparison.py summary IN.json OUT.json  # statistics and paired intervals (evalScore.ts)
 
 Variants, objective, starts and seeds are registered in project/research/fair-comparison-prereg-2026-12-28.md.
 Every formula is the one of tools/bench (bmm.py, prusa.py, baselines.py); only its input colours or, for Prusa (b),
@@ -13,6 +14,9 @@ its constants change. No colour value is printed.
 JOB: {"hex": {slot: "#rrggbb"}, "td": {slot: mm}, "black": slot, "white": slot,
       "captureSets": {id: [{"c": [slots], "r": [ratios], "rel": [3]}]}, "recipes": [{"c": [...], "r": [...]}]}
 OUT: per arm (and capture set) `lin` per recipe with the arm's own `refK` and `refW`: the fields of a freeze file.
+
+IN: {"groups": {name: {"ours": [dE00], "theirs": {arm: [dE00]}}}}, one value per recipe.
+OUT: {name: {"ours": statistics, "theirs": {arm: statistics and "oursMinusTheirs"}}}.
 
 Scale. A card cell is rel = (cell - K) / (W - K) per channel. A prediction becomes rel with its own black and white,
 and both sides go through the scorer's convention, lin = max(1e-5, rel (0.85 - 0.02) + 0.02)
@@ -446,10 +450,26 @@ def stage_set(job_path, out_path):
         json.dump(out, f)
 
 
+def stage_summary(in_path, out_path):
+    with open(in_path) as f:
+        groups = json.load(f)["groups"]
+    out = {}
+    for name, g in groups.items():
+        theirs = {
+            k: {**stats(e), "oursMinusTheirs": paired(g["ours"], e)}
+            for k, e in g["theirs"].items()
+        }
+        out[name] = dict(ours=stats(g["ours"]), theirs=theirs)
+    with open(out_path, "w") as f:
+        json.dump(out, f)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["set"] and len(a) == 3:
         stage_set(a[1], a[2])
+    elif a[:1] == ["summary"] and len(a) == 3:
+        stage_summary(a[1], a[2])
     elif a in ([], ["card"], ["score"]):
         if a != ["score"]:
             stage_card()

@@ -272,6 +272,8 @@ it.skipIf(!process.env.SIM_OUT)(
       config,
       cards,
       calibrations,
+      calibrationCard: card,
+      captures,
       fallback: estimate,
       outDir: freezeDir,
       commit: execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(),
