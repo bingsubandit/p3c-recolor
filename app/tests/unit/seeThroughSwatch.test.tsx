@@ -49,6 +49,7 @@ describe('see-through mixes in a baked table', () => {
     const [clear, blue, both] = table.recipes;
     expect(blue).toEqual(plain.recipes[1]);
     expect(blue.dark).toBeUndefined();
+    expect(new Set(clear.lin.map(String)).size).toBe(1);
     const wall = table.angles_deg.indexOf(90);
     // over white a clear part lets the white through; the wall of an opaque-model part did not
     expect(lightness(clear.lin[wall])).toBeGreaterThan(85);

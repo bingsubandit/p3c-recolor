@@ -31,7 +31,7 @@ export interface BakeOptions {
    */
   engine90?: { photons?: number; mcTarget?: number; maxPhotons?: number };
   /**
-   * 0-based see-through filaments. The 90-degree column of a recipe with one of them is the hollow part over white
+   * 0-based see-through filaments. Every column of a recipe with one of them is the hollow part over white
    * (`hollow.ts`), and the entry gets `dark`, the same over a backing of reflectance `darkR`.
    */
   seeThrough?: { comps: number[]; darkR: number };
@@ -50,9 +50,6 @@ export function selectRecipes(onlySlot?: number, nFil = 5): RecipeSpec[] {
 }
 
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
-
-/** photons of the dark square of a see-through entry */
-const DARK_PHOTONS = 2000;
 
 /** photons of the pilot run that measures a recipe's noise */
 export const ENGINE_PILOT = 1000;
@@ -157,9 +154,10 @@ export function bakeSnapshotRecipes(
           backR,
         ),
       ).map(r5);
+    // a see-through part has one colour from every side here: the wall models of the other angles are of an opaque print
+    const through = see && hollow(BACK_W, e90 ?? { photons: opts.photons });
     const lin = opts.angles.map((a) => {
-      if (see && a === 90)
-        return hollow(BACK_W, e90 ?? { photons: opts.photons });
+      if (through) return [...through];
       const engine = !!e90 && a === 90;
       const r = predictApi({
         materials: snap,
@@ -185,9 +183,7 @@ export function bakeSnapshotRecipes(
       // only drawn, never matched: a fixed count
       ...(see
         ? {
-            dark: hollow(see.darkR, {
-              photons: e90?.photons ?? DARK_PHOTONS,
-            }),
+            dark: hollow(see.darkR, { photons: e90?.photons ?? ENGINE_PILOT }),
           }
         : {}),
     });
