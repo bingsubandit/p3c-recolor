@@ -6,7 +6,9 @@ import {
   atScreen,
   floorOf,
   GAP_MM,
+  pieceTable,
   READ_MM,
+  type Scene,
   values,
   type Table,
 } from '../../src/lib/benchmark/s3cFinite';
@@ -43,7 +45,54 @@ const e = estimate();
 const RD: [number, number, number] = [0.72, 0.7, 0.66];
 const opaque = { cyan: e.today.cyan, white: e.today.white };
 
+const tile = (change: Partial<Scene> = {}, mua = 0.01, mus = 0.14): Scene => ({
+  w: 20,
+  h: 20,
+  layers: { top: [2], mua: [mua], mus: [mus] },
+  floor: floorOf('K', BACK_W, BACK_K),
+  gap: GAP_MM,
+  read: READ_MM,
+  ...change,
+});
+
 describe('finite tile', () => {
+  it('matches the numba tracer on rough faces of an endless sheet', () => {
+    // card_cell.py, 1,000,000 paths: roughness of both faces, value
+    for (const [alpha, want] of [
+      [0.2, 0.13294],
+      [0.5, 0.1545],
+    ]) {
+      const wide = { w: 1e4, h: 1e4, gap: 0.001, read: 4 };
+      const rough = { top: alpha, bottom: alpha };
+      const [v] = values(tile({ ...wide, rough }), 300_000, 7);
+      expect(Math.abs(v - want)).toBeLessThan(0.004);
+    }
+  }, 60_000);
+
+  it('loses no light: with white all round a clear tile shows full white', () => {
+    // no absorption, white board of reflectance 1, white walls: all light but the mirror image comes back
+    const white = { floor: { kind: 'board' as const, r: 1 } };
+    const r0 = ((1.459 - 1) / (1.459 + 1)) ** 2;
+    for (const change of [{}, { wall: 1 }, { rough: { side: 0.5 } }]) {
+      const [v] = values(tile({ ...white, ...change }, 0, 0.5), 20_000, 3);
+      expect(v).toBeCloseTo(1 - r0, 3);
+    }
+  });
+
+  it('gets darker with black walls, brighter with white ones', () => {
+    const v = (wall: number) => values(tile({ wall }), 100_000, 4)[0];
+    expect(v(0)).toBeLessThan(v(0.9));
+  });
+
+  it('builds a table that falls with absorption', () => {
+    const t = pieceTable([20, 20], 2, BACK_W, BACK_K, 2000, 1);
+    expect(t.W).toHaveLength(15);
+    for (const rows of [t.W, t.K, t.T])
+      for (const row of rows)
+        for (let i = 1; i < row.length; i++)
+          expect(row[i][0]).toBeLessThanOrEqual(row[i - 1][0]);
+  }, 60_000);
+
   it('gives the values that Blender Cycles confirmed', () => {
     for (const c of cases) {
       const v = values(
