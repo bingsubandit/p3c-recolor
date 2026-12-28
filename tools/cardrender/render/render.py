@@ -347,13 +347,26 @@ def main():
     ap.add_argument("--spp", type=int, default=0)
     ap.add_argument("--alpha", type=float, help="roughness instead of the scene file's")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument(
+        "--scale",
+        type=int,
+        default=1,
+        help="render this many times finer, for sensor.py",
+    )
     a = ap.parse_args()
     with open(a.scene) as f:
         spec = json.load(f)
     spec["alpha"] = a.alpha or spec["alpha"]
+    if a.scale > 1:
+        cam = spec["camera"]
+        for k in ("f", "width", "height"):
+            cam[k] *= a.scale
+        cam["crop"] = [v * a.scale for v in cam["crop"]]
+        a.spp = a.spp or spec["spp"] // a.scale**2
     _, facts = run(
         spec, a.out, a.minutes, a.spp, lambda s: print(s, flush=True), a.threads
     )
+    facts["scale"] = a.scale
     with open(os.path.join(a.out, "facts.json"), "w") as f:
         json.dump(facts, f, indent=1)
     print(json.dumps({k: v for k, v in facts.items() if k != "batch_seconds"}))
