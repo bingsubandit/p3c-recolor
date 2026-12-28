@@ -7,7 +7,8 @@
 import { runWorkerOnce } from '../workers';
 import DetectWorker from './cardDetect.worker?worker&inline';
 import type { CardLayout } from './cardDetect';
-import type { Corners } from './cardMeasure';
+import { findCardInPhoto, type FindOptions } from './cardFinderClient';
+import { cardFinderV2 } from './stages';
 import {
   handleDetectRequest,
   layoutOf,
@@ -22,12 +23,14 @@ let nextId = 1;
 /**
  * Find the card in `photo`, or (with `from`) re-run the fine alignment from those corners. Corners in and out
  * are in the app's pixel convention (see cardDetectJob.ts). Rejects with an AbortError when `signal` aborts.
+ * With the switch of the next finder on (stages.ts) it is that one, which also reports `onProgress`.
  */
 export function detectCardInPhoto(
   photo: DetectPhoto,
   plan: CardLayout,
-  opts: { from?: Corners; signal?: AbortSignal } = {},
+  opts: FindOptions = {},
 ): Promise<PhotoDetection> {
+  if (cardFinderV2()) return findCardInPhoto(photo, plan, opts);
   const req: DetectRequest = {
     id: nextId++,
     photo: { width: photo.width, height: photo.height, data: photo.data },
