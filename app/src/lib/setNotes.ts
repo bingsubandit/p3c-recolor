@@ -64,7 +64,7 @@ export function setNotes(
   if (see.length)
     out.push({
       id: 'see-through',
-      text: `Mark a solid part see-through to print it in ${joinNames(see.map((f) => f.name))}.`,
+      text: `Mark a solid part transparent to print it in ${joinNames(see.map((f) => f.name))}.`,
     });
   if (opts.calibratedOn)
     out.push({

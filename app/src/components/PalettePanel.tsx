@@ -266,8 +266,8 @@ export function PalettePanel({
                     <span
                       className="seemark"
                       role="img"
-                      aria-label="see-through"
-                      data-tip="See-through"
+                      aria-label="transparent"
+                      data-tip="Transparent"
                       data-tip-pos="end"
                     >
                       <Icon name="droplets" size={16} />

@@ -414,24 +414,33 @@ describe('Setup: spools, printer, colour table and file', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('a custom filament keeps its see-through kind and attenuation', async () => {
+  it('a stored transparency kind and attenuation survive editing and saving', async () => {
     const user = userEvent.setup();
+    const set = Sets.activeSet();
+    await Sets.saveSet({
+      ...set,
+      filaments: set.filaments.map((f, i) =>
+        i
+          ? f
+          : { ...f, transparency: { kind: 'tinted', attenuationMm: 1.5 } },
+      ),
+    });
     render(<Panel />);
-    await openCustom(user, 1);
-    await user.type(screen.getByLabelText('Filament name'), 'Smoke');
-    await user.click(
-      screen.getByRole('checkbox', { name: 'Filament see-through' }),
-    );
-    await user.type(screen.getByLabelText('Filament light reaches'), '1.5');
+    await user.click(screen.getByRole('button', { name: /^Slot 1:/ }));
+    await user.click(screen.getByRole('button', { name: 'Edit details' }));
+    expect(screen.queryByText(/Light reaches/)).toBeNull();
+    const name = screen.getByLabelText('Filament name');
+    await user.clear(name);
+    await user.type(name, 'Smoke');
     await user.click(
       within(
         screen.getByRole('dialog', { name: /^Filament for slot/ }),
       ).getByRole('button', { name: 'Save' }),
     );
     await waitFor(() =>
-      expect(Sets.activeSet().filaments[0].transparency).toEqual({
-        kind: 'tinted',
-        attenuationMm: 1.5,
+      expect(Sets.activeSet().filaments[0]).toMatchObject({
+        name: 'Smoke',
+        transparency: { kind: 'tinted', attenuationMm: 1.5 },
       }),
     );
   });

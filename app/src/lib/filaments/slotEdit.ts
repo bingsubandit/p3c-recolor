@@ -25,7 +25,7 @@ export interface FilamentForm {
   /** typed TD in mm; empty = unknown (estimated) */
   td: string;
   see: boolean;
-  /** attenuation length in mm, typed */
+  /** attenuation length in mm; the editor has no control for it, a stored value is carried through */
   attenuation: string;
 }
 
@@ -59,8 +59,6 @@ export function formProblems(f: FilamentForm): string[] {
   if (!isHex(f.hex)) out.push('The colour must look like #aabbcc.');
   if (f.td.trim() !== '' && !(+f.td > 0))
     out.push('TD must be a number above 0, or empty if unknown.');
-  if (f.see && f.attenuation.trim() !== '' && !(+f.attenuation > 0))
-    out.push('Light reaches must be a number above 0 mm, or empty.');
   return out;
 }
 
@@ -108,7 +106,7 @@ export function fromForm(
               prev?.transparency && prev.hex.toLowerCase() === hex
                 ? prev.transparency.kind
                 : seeThroughKind(hex),
-            ...(f.attenuation.trim() !== ''
+            ...(+f.attenuation > 0
               ? { attenuationMm: +f.attenuation }
               : {}),
           },

@@ -238,7 +238,7 @@ describe('palette rows and calibration state', () => {
     ]);
     expect(container.querySelector('.meter')).toBeNull();
     expect(
-      screen.getByRole('img', { name: 'see-through' }),
+      screen.getByRole('img', { name: 'transparent' }),
     ).toBeInTheDocument();
   });
 });
