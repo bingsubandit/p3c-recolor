@@ -69,6 +69,7 @@ The redesign Maia asked for on Dec 23. It runs beside the main path and must not
 | U.18  | Calibrations survive app updates                                                                                                                                                                                                          | steps 1 to 6 done, 6 off           |
 | U.19  | Split a file into its objects                                                                                                                                                                                                             | open                               |
 | U.20  | Every unread patch and strip section is shown                                                                                                                                                                                             | done                               |
+| U.21  | One "See-through" checkbox for filaments and parts                                                                                                                                                                                        | done                               |
 | T.1   | Test tool: made-up card photos with known colours ([tools/cardrender](../tools/cardrender/README.md)); tests photo reading only; camera chain planned in [camera-model](research/camera-model-2026-12.md), acceptance A0 to A6 registered | renderer rule says stop and report |
 
 U.11 steps (design: [research/multi-object.md](research/multi-object.md)). This release joins imported models into one 3MF, and objects that do not fit go to a second plate. Managing plates, auto-arrange, the Move tool (objects move only while a Move button is on) and copies are the next release (Maia, 2026-12-26).
@@ -108,7 +109,11 @@ U.20 black strips (2026-12-27): a patch beside a black strip that reads too brig
 
 U.20 next card finder (2026-12-28): in the app, off (`cardDetectV2.ts`, `CARD_FINDER_V2`, `?finder2`). Of the 25 job-1 photos it reads 18 against 12 (development photos 6 of 8, check photos 12 of 17; the false refusals fixed on 0082 and 0087 make those two development photos); false accepts unchanged by the fixes (no card 0 of 29, cut off 0 of 44, wrong layout 0 of 55, two cards 2 of 18, both on the asked card). It takes about 2 to 3 times as long as the present finder. Speed and the 1.3 dE00 difference on the blurry 0082 are accepted (lead, Dec 28). It stays off until it has read new photos once (the owner's next planned print). It counts when it finds at least as many photos as the present reader, has no wrong outline, and gives the same readings wherever both read. Switching on then adds reading version 4 to the stage ledger.
 
-U.21, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
+U.21 see-through (owner, 2026-12-28): one checkbox in place of "Not see-through / Clear / Tinted". A filament is clear or tinted by its colour (`lib/filaments/seeKind.ts`; a saved kind stays until the colour changes). A part has no tint or distance of its own: it takes the picked see-through filament, else the one closest in colour. The filament editor's button reads "Save". Not checked on a print.
+
+U.22, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
+
+## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
 

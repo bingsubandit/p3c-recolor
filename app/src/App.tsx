@@ -213,7 +213,7 @@ import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
-import { resolveSeeThrough } from './lib/seeThrough';
+import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
 import { exportInWorker } from './lib/threemf/exportRun';
 import {
   addFilesLabel,
@@ -688,11 +688,15 @@ export default function App({
       calActive ? coveringOptics(Cal.currentModel(), fset) : quickOptics(fset),
     [fset, calActive, tableEpoch],
   );
-  // clear or tinted filament a see-through group prints in (a ref, so callbacks made once see the set)
-  const seeSlot: SeeThroughSlotFn = (t) => resolveSeeThrough(t, fset.filaments);
+  // see-through filament a see-through group prints in (a ref, so callbacks made once see the set)
+  const seeSlot: SeeThroughSlotFn = (t, colour) =>
+    resolveSeeThrough(t, colour, fset.filaments);
   const seeSlotRef = useRef(seeSlot);
   seeSlotRef.current = seeSlot;
-  const seeFn: SeeThroughSlotFn = useCallback((t) => seeSlotRef.current(t), []);
+  const seeFn: SeeThroughSlotFn = useCallback(
+    (t, colour) => seeSlotRef.current(t, colour),
+    [],
+  );
   const [transparencyPick, setTransparencyPick] = useState<boolean | null>(
     null,
   );
@@ -2233,7 +2237,7 @@ export default function App({
       const t = pal.transparency?.[g.id];
       const r = pal.recipes[g.id];
       if (!t || !r) return false;
-      const want = resolveSeeThrough(t, fset.filaments);
+      const want = resolveSeeThrough(t, g.target, fset.filaments);
       const single = r.slots.length === 1 ? r.slots[0] : undefined;
       return want
         ? recipeKey(r) !== recipeKey(want)
@@ -2495,14 +2499,20 @@ export default function App({
   };
   const onTransparency = (id: number, t: Transparency | undefined) => {
     if (!plateColours) return;
-    const r = setTransparency(pal, groups, plateColours.groupKinds, id, t);
+    const g = groups.find((x) => x.members.includes(id));
+    // the stored kind is that of the filament the part prints in (older readers choose by it)
+    const slot = t && g && resolveSeeThroughSlot(t, g.target, fset.filaments);
+    const kind = fset.filaments.find((f) => f.slot === slot)?.transparency
+      ?.kind;
+    const next = t && kind ? { ...t, kind } : t;
+    const r = setTransparency(pal, groups, plateColours.groupKinds, id, next);
     if (!r.ok) return;
     // the group changes between optimised and one single slot: solve it again
-    const g = groups.find((x) => x.members.includes(id));
     const recipes = { ...r.state.recipes };
-    const was = pal.transparency?.[id]?.kind;
-    const printsIn = (x: Transparency) => JSON.stringify(seeFn(x) ?? null);
-    if (g && (!t || !was || printsIn(t) !== printsIn(pal.transparency![id])))
+    const was = pal.transparency?.[id];
+    const printsIn = (x: Transparency) =>
+      JSON.stringify(seeFn(x, g!.target) ?? null);
+    if (g && (!next || !was || printsIn(next) !== printsIn(was)))
       for (const e of g.members) delete recipes[e];
     const own = ownSeeThrough(
       history.state.objects,

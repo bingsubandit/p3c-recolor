@@ -31,7 +31,10 @@ test('two tabs: neither overwrites the other’s sets or calibration, and undo s
   await b.getByRole('button', { name: /^Slot 1:/ }).click();
   await b.getByRole('button', { name: 'Custom filament…' }).click();
   await b.getByLabel('Filament name').fill('Tab B blue');
-  await b.getByRole('button', { name: 'Use this filament' }).click();
+  await b
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(
     b.getByRole('button', { name: /^Slot 1: Tab B blue/ }),
   ).toBeVisible();

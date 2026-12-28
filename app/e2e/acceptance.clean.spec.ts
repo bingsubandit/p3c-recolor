@@ -119,7 +119,10 @@ async function makeSetB(page: Page) {
     await page.getByLabel('Filament brand').fill('Synthetic');
     await page.getByLabel('Filament colour', { exact: true }).fill(hex);
     await page.getByLabel('Filament TD').fill(td);
-    await page.getByRole('button', { name: 'Use this filament' }).click();
+    await page
+      .getByRole('dialog', { name: /^Filament for slot/ })
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
   }
   await removeSpool(page, 5);
   await removeSpool(page, 4);
@@ -247,7 +250,10 @@ test('a set that shares filaments with the starter: Reset in it resets the share
   await page.getByLabel('Filament brand').fill('Synthetic');
   await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
   await page.getByLabel('Filament TD').fill('5');
-  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Close setup' }).click();
   // Forget is offered once the new set's colours are worked out
   await setupReaches(page, 'partial');
@@ -297,7 +303,10 @@ test('calibrating in a set that shares filaments with the starter applies there 
   await page.getByLabel('Filament brand').fill('Synthetic');
   await page.getByLabel('Filament colour', { exact: true }).fill('#f0f0f0');
   await page.getByLabel('Filament TD').fill('5');
-  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Close setup' }).click();
   // B is a copy of the starter: the four kept filaments are calibrated, the white is an estimate.
   // Its table is baked anew in the background first

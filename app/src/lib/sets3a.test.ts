@@ -214,7 +214,8 @@ describe('for calibration only', () => {
     ).toBeNull();
     expect(
       resolveSeeThroughSlot(
-        { kind: 'clear', slot: 1 },
+        { slot: 1 },
+        '#ffffff',
         [
           { ...main.filaments[0], transparency: { kind: 'clear' as const } },
         ].map((f) => ({ ...f, calibrationOnly: true })),

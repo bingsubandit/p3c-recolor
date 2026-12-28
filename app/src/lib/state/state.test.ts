@@ -189,6 +189,29 @@ describe('session v1 -> v2 (transparency)', () => {
     expect(mk(-1)).toEqual({ 1: { kind: 'clear' } });
     expect(mk('x')).toEqual({ 1: { kind: 'clear' } });
   });
+  it('keeps the added colour of a see-through setting and drops a bad one', () => {
+    const p = project();
+    const mk = (mix: unknown) =>
+      parseSession(
+        JSON.parse(
+          JSON.stringify({
+            v: 2,
+            prefs: {},
+            project: {
+              ...p,
+              palette: {
+                ...p.palette,
+                transparency: { 1: { kind: 'clear', mix } },
+              },
+            },
+          }),
+        ),
+      ).project!.palette.transparency;
+    expect(mk({ slot: 1, share: 0.2 })).toEqual({
+      1: { kind: 'clear', mix: { slot: 1, share: 0.2 } },
+    });
+    expect(mk({ slot: 1, share: 2 })).toEqual({ 1: { kind: 'clear' } });
+  });
 });
 
 describe('migrate', () => {

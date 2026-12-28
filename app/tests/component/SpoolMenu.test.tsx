@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The calibration menu of a spool and the question after an edit that would leave a calibration behind.
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calibrations } from '../../src/lib/calibration/recordStore';
@@ -128,7 +128,11 @@ describe('an edit of a calibrated filament', () => {
     const name = screen.getByRole('textbox', { name: 'Filament name' });
     await user.clear(name);
     await user.type(name, 'Sky');
-    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
+    await user.click(
+      within(
+        screen.getByRole('dialog', { name: /^Filament for slot/ }),
+      ).getByRole('button', { name: 'Save' }),
+    );
   };
 
   it('keeps the calibration when it is the same spool', async () => {

@@ -70,14 +70,18 @@ describe('colours added to a see-through part', () => {
 
   it('prints in the clear filament and the colour, higher slot on top; alone when the colour cannot be used', async () => {
     await use(set);
-    expect(resolveSeeThrough(t, set.filaments)).toEqual({
+    expect(resolveSeeThrough(t, '#cfe8ee', set.filaments)).toEqual({
       slots: [1, 6],
       ratios: [0.2, 0.8],
     });
     expect(
-      resolveSeeThrough({ ...t, mix: { slot: 4, share: 0.2 } }, set.filaments),
+      resolveSeeThrough(
+        { ...t, mix: { slot: 4, share: 0.2 } },
+        '#cfe8ee',
+        set.filaments,
+      ),
     ).toEqual({ slots: [6], ratios: [1] });
-    expect(resolveSeeThrough({ kind: 'clear' }, set.filaments)).toEqual({
+    expect(resolveSeeThrough({}, '#cfe8ee', set.filaments)).toEqual({
       slots: [6],
       ratios: [1],
     });
@@ -99,7 +103,8 @@ describe('colours added to a see-through part', () => {
       { 1: 1, 2: 1 },
       {},
       {
-        seeThroughSlot: (x) => resolveSeeThrough(x, set.filaments),
+        seeThroughSlot: (x, colour) =>
+          resolveSeeThrough(x, colour, set.filaments),
       },
     );
     expect(recipeKey(recipes[1])).toBe(

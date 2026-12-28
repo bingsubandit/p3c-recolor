@@ -141,7 +141,7 @@ describe('the TD source label', () => {
       hex: prev.hex,
       td,
       material: 'PLA',
-      see: 'opaque' as const,
+      see: false,
       attenuation: '',
     });
     expect(fromForm(1, form('4.2', 'renamed'), prev).tdSource).toBe(
