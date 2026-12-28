@@ -43,7 +43,11 @@ import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
-import { finderRefusal, shortIssue } from '../lib/calibration/cardFinder';
+import {
+  finderRefusal,
+  needsRetake,
+  shortIssue,
+} from '../lib/calibration/cardFinder';
 import { cardFinderV2 } from '../lib/calibration/stages';
 import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
@@ -824,7 +828,7 @@ export function CardMarker({
               >
                 {detectNote}
                 {phase === 'manual' &&
-                  !/its back/.test(detectNote) &&
+                  !/its back|corners .*below/.test(detectNote) &&
                   ' Click the four outer corners of the card by hand.'}
               </p>
             )}
@@ -896,7 +900,9 @@ export function CardMarker({
             {phase === 'found' && (
               <p className="note">Drag a corner if the outline is off.</p>
             )}
-            {phase === 'manual' && full && refusal && <p>{hint}</p>}
+            {phase === 'manual' && full && refusal && !needsRetake(refusal) && (
+              <p>{hint}</p>
+            )}
             {(phase === 'found' || full) && (
               <Checkbox
                 checked={snap}
