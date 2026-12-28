@@ -106,9 +106,7 @@ export function fromForm(
               prev?.transparency && prev.hex.toLowerCase() === hex
                 ? prev.transparency.kind
                 : seeThroughKind(hex),
-            ...(+f.attenuation > 0
-              ? { attenuationMm: +f.attenuation }
-              : {}),
+            ...(+f.attenuation > 0 ? { attenuationMm: +f.attenuation } : {}),
           },
         }
       : {}),

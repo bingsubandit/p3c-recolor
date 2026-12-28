@@ -420,9 +420,7 @@ describe('Setup: spools, printer, colour table and file', () => {
     await Sets.saveSet({
       ...set,
       filaments: set.filaments.map((f, i) =>
-        i
-          ? f
-          : { ...f, transparency: { kind: 'tinted', attenuationMm: 1.5 } },
+        i ? f : { ...f, transparency: { kind: 'tinted', attenuationMm: 1.5 } },
       ),
     });
     render(<Panel />);
