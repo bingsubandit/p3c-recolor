@@ -1,0 +1,8 @@
+*.npz
+__pycache__/
+leak.json
+frozen-truth.json
+frozen-size.json
+app-values.json
+design.json
+verify.json
