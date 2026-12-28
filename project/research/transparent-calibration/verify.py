@@ -8,7 +8,7 @@ import numpy as np
 import design as d
 import optics as o
 import physics as ph
-from synth import fit, photos, physics, shown_error
+from synth import MID, fit, photos, physics, shown_error
 
 T = d.T
 flat, c12, tile = ph.table(), ph.cell_table("cell 12"), ph.cell_table("tile 20")
