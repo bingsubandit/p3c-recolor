@@ -5,9 +5,11 @@ import { hexToLab, linToLab, type Lab, type RGB } from '../../src/lib/color';
 import {
   buildSetTable,
   modelFromSet,
+  SEE_THROUGH_ESTIMATE,
   type FilamentSet,
   type SetFilament,
 } from '../../src/lib/filaments';
+import { bakeTable } from '../../src/lib/lightmodel/bake';
 import { transparentOptics } from '../../src/lib/lightmodel/v2/transparent';
 import { quickOptics } from '../../src/lib/previewOptics';
 import * as Sets from '../../src/lib/sets';
@@ -38,12 +40,17 @@ const hueGap = (x: Lab, y: Lab) => {
   const d = Math.atan2(x[2], x[1]) - Math.atan2(y[2], y[1]);
   return (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180) / Math.PI;
 };
+/** The solid-wall colours of the filaments alone: the optics, without the hollow part of the app's table. */
 const walls = async (s: FilamentSet, init?: 'B') => {
-  const { table } = await buildSetTable(s, {
-    ...OPTS,
-    ...(init
-      ? { model: modelFromSet(s, { photons: 2000, transparentInit: init }) }
-      : {}),
+  const model = init
+    ? modelFromSet(s, { photons: 2000, transparentInit: init })
+    : (await buildSetTable(s, OPTS)).model;
+  const table = await bakeTable(model, {
+    specs: solo,
+    photons: 2000,
+    engine90: { photons: 2000 },
+    seed: 7,
+    workers: 0,
   });
   return table.recipes.map((r) => linToLab(r.lin[0] as RGB));
 };
@@ -87,7 +94,9 @@ describe('the stored-estimate key', () => {
       'mix',
       'f',
     ]);
-    expect(JSON.parse(Sets.estimateKey(set(see(100)))).see).toBe('A');
+    expect(JSON.parse(Sets.estimateKey(set(see(100)))).see).toBe(
+      SEE_THROUGH_ESTIMATE,
+    );
   });
 
   it('a table stored under the old key is estimated again, once', async () => {
@@ -104,7 +113,7 @@ describe('the stored-estimate key', () => {
     expect(Sets.getEstimateState()).not.toBe('finished');
     expect(await Sets.finishEstimate()).toBe('finished');
     expect(JSON.parse(Cal.currentCalibration()!.meta.estimateKey!).see).toBe(
-      'A',
+      SEE_THROUGH_ESTIMATE,
     );
     await Sets.resetSetupForTests();
   });

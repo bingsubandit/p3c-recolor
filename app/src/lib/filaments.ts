@@ -2,6 +2,7 @@
 // (white = lightest high-albedo, black = darkest opaque), default optics from hex + TD for sets without a
 // calibration, and the recipe tables built from them. Every set is estimated the same way (generic optics from
 // hex + TD); the tables of the two factory sets are pre-baked (shippedTables.ts).
+import { CHECKER_DARK_R } from './checker';
 import {
   ESTIMATE_SEED,
   genericShared,
@@ -533,10 +534,15 @@ export function muPriorAt(
 
 /** The start of a see-through filament in the app's estimates (project/decisions.md, G1). */
 export const APP_TRANSPARENT_INIT = 'A';
-/** Whether a set has a filament whose estimate depends on `transparentInit`. */
+/**
+ * What the stored-estimate and table-cache keys name for a set with a see-through filament: the start of its optics and
+ * the geometry of its mixes (hollow, over white and over the dark tone). A new value estimates those sets again.
+ */
+export const SEE_THROUGH_ESTIMATE = 'A hollow';
+/** Whether a set's estimate depends on see-through: it has such a filament. */
 export const hasSeeThroughEstimate = (
-  filaments: readonly Pick<SetFilament, 'transparency' | 'optics'>[],
-): boolean => filaments.some((f) => f.transparency && !f.optics);
+  filaments: readonly Pick<SetFilament, 'transparency'>[],
+): boolean => filaments.some((f) => f.transparency);
 
 export interface ModelFromSetOptions {
   /**
@@ -928,6 +934,10 @@ export async function buildSetTable(
           : {}),
       seed,
       workers,
+      seeThrough: {
+        comps: set.filaments.flatMap((f, i) => (f.transparency ? [i] : [])),
+        darkR: CHECKER_DARK_R,
+      },
       onProgress: (d) => opts.onProgress?.(offset + d, wanted.length),
       signal: opts.signal,
     });

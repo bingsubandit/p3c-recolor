@@ -1,4 +1,7 @@
 import { engineModel, engineObs, engineRgb } from './engine';
+import { modelFromSnapshot } from './material';
+import { behindHollow } from './hollow';
+import { BACK_W } from './v2/opacity';
 import {
   CONVENTIONS,
   snapshotFromModel,
@@ -27,6 +30,11 @@ export interface BakeOptions {
    * planned count (capped at `maxPhotons`) gives the value.
    */
   engine90?: { photons?: number; mcTarget?: number; maxPhotons?: number };
+  /**
+   * 0-based see-through filaments. The 90-degree column of a recipe with one of them is the hollow part over white
+   * (`hollow.ts`), and the entry gets `dark`, the same over a backing of reflectance `darkR`.
+   */
+  seeThrough?: { comps: number[]; darkR: number };
 }
 export interface RecipeSpec {
   comps: number[];
@@ -43,6 +51,9 @@ export function selectRecipes(onlySlot?: number, nFil = 5): RecipeSpec[] {
 
 const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 
+/** photons of the dark square of a see-through entry */
+const DARK_PHOTONS = 2000;
+
 /** photons of the pilot run that measures a recipe's noise */
 export const ENGINE_PILOT = 1000;
 
@@ -54,8 +65,11 @@ export function bake90(
   cfg: NonNullable<BakeOptions['engine90']>,
   seed: number,
   cost?: { steps: number; photons: number },
+  /** the backing of a hollow see-through part; absent: the wall's own */
+  hollowR?: number,
 ) {
-  const o = engineObs(m2, comps, ratios);
+  const wall = engineObs(m2, comps, ratios);
+  const o = hollowR === undefined ? wall : behindHollow(wall, hollowR);
   let n = cfg.photons;
   if (n === undefined) {
     const p = engineRgb(m2, o, ENGINE_PILOT, seed);
@@ -125,9 +139,27 @@ export function bakeSnapshotRecipes(
     depthMm: snap.process.depthMm,
   };
   const e90 = opts.engine90;
+  let m2: ReturnType<typeof engineModel> | undefined;
   for (let i = 0; i < specs.length; i++) {
     const { comps, ratios } = specs[i];
+    const see = opts.seeThrough?.comps.some((c) => comps.includes(c))
+      ? opts.seeThrough
+      : undefined;
+    const hollow = (backR: number, cfg: NonNullable<BakeOptions['engine90']>) =>
+      Array.from(
+        bake90(
+          (m2 ??= engineModel(modelFromSnapshot(snap))),
+          comps,
+          ratios,
+          cfg,
+          opts.seed ?? 7,
+          undefined,
+          backR,
+        ),
+      ).map(r5);
     const lin = opts.angles.map((a) => {
+      if (see && a === 90)
+        return hollow(BACK_W, e90 ?? { photons: opts.photons });
       const engine = !!e90 && a === 90;
       const r = predictApi({
         materials: snap,
@@ -150,6 +182,14 @@ export function bakeSnapshotRecipes(
       c: comps.map((x) => x + 1),
       r: ratios.map((x) => Math.round(x * 1e4) / 1e4),
       lin,
+      // only drawn, never matched: a fixed count
+      ...(see
+        ? {
+            dark: hollow(see.darkR, {
+              photons: e90?.photons ?? DARK_PHOTONS,
+            }),
+          }
+        : {}),
     });
     onEach?.(i + 1);
   }

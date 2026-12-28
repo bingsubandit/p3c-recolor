@@ -39,6 +39,8 @@ export interface BakeRunOptions {
   onlySlot?: number;
   /** 90-degree column on the engine with planned photons (see BakeOptions.engine90); the other angles stay on the v1 kernel */
   engine90?: BakeOptions['engine90'];
+  /** see BakeOptions.seeThrough */
+  seeThrough?: BakeOptions['seeThrough'];
   /** Previous table; with onlySlot the other recipes are kept from it. */
   base?: RecipeTable;
   /** number of workers (default hardwareConcurrency-1, min 1, max 8, see defaultWorkerCount); 0 = main thread */
@@ -89,6 +91,7 @@ export async function bakeTable(
     angles: run.angles ?? DEFAULT_ANGLES,
     seed: run.seed,
     ...(run.engine90 ? { engine90: run.engine90 } : {}),
+    ...(run.seeThrough?.comps.length ? { seeThrough: run.seeThrough } : {}),
   };
 
   if (canWorker) {

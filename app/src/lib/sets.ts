@@ -90,6 +90,7 @@ import {
   GENERIC_SET,
   LEGACY_SET_ID,
   APP_TRANSPARENT_INIT,
+  SEE_THROUGH_ESTIMATE,
   buildSetTable,
   hasSeeThroughEstimate,
   clearOnlyByHand,
@@ -1481,11 +1482,13 @@ async function saveSetInner(
   const next = normalizeSet({ ...set, builtin: undefined });
   const prev = state.sets.find((s) => s.id === next.id);
   // a baked table in effect for this very set: its unaffected recipes stay valid after the edit
-  // a stored table of another see-through start gives no recipes to keep
+  // a stored table of another see-through estimate gives no recipes to keep
   const staleSee =
     !!prev &&
     hasSeeThroughEstimate(prev.filaments) &&
-    Cal.currentCalibration()?.meta.estimateKey?.includes('"see"') === false;
+    Cal.currentCalibration()?.meta.estimateKey?.includes(
+      `"see":"${SEE_THROUGH_ESTIMATE}"`,
+    ) === false;
   const oldTable = staleSee
     ? null
     : (prev &&
@@ -1557,7 +1560,7 @@ export function estimateKey(
     // only where it changes the estimate, so that other stored keys still match; a partial fit of an older light model
     // is matched as stored and kept
     ...(model >= STAGES.model && hasSeeThroughEstimate(filled.filaments)
-      ? { see: APP_TRANSPARENT_INIT }
+      ? { see: SEE_THROUGH_ESTIMATE }
       : {}),
     shared: genericShared(),
     mix: p.maxMixComponents,
@@ -1829,8 +1832,8 @@ function tableInputs(
     p.maxMixComponents,
     photons,
     plan,
-    // a cached table of the same inputs under another start of the see-through filaments is not this one
-    ...(hasSeeThroughEstimate(set.filaments) ? [APP_TRANSPARENT_INIT] : []),
+    // a cached table of the same inputs under another see-through estimate is not this one
+    ...(hasSeeThroughEstimate(set.filaments) ? [SEE_THROUGH_ESTIMATE] : []),
   ]);
 }
 

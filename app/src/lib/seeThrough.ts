@@ -218,13 +218,14 @@ function predictMix(
   thicknessMm: number,
   background: NonNullable<Transparency['background']>,
   surface: boolean,
+  sceneR: number,
 ): RGB {
   const ob = partObservation(
     m,
     recipe.slots[0],
     thicknessMm,
     background,
-    DEFAULT_SCENE_R,
+    sceneR,
     undefined,
     surface ? { n: FORM_INDEX } : undefined,
   );
@@ -304,6 +305,7 @@ const keyOf = (
   model?: Model,
   mix?: SeeThroughMix,
   form: SeeThroughForm | null = SEE_THROUGH_FORM,
+  sceneR?: number,
 ): string => {
   const mat = materialOf(t, filament, model, form);
   return JSON.stringify([
@@ -326,6 +328,7 @@ const keyOf = (
     mat.ri,
     // the model's observation and the prior's are computed differently, also where their optics agree
     !!mat.model,
+    ...(sceneR === undefined ? [] : [sceneR]),
   ]);
 };
 
@@ -351,7 +354,9 @@ export const cachedSeeThroughColor = (
   filament?: SeeThroughFilament,
   model?: Model,
   mix?: SeeThroughMix,
-): SeeThroughColor | undefined => cache.get(keyOf(t, mm, filament, model, mix));
+  sceneR?: number,
+): SeeThroughColor | undefined =>
+  cache.get(keyOf(t, mm, filament, model, mix, SEE_THROUGH_FORM, sceneR));
 
 /**
  * Predicted colour of a see-through part of the given thickness over the control's background (default white),
@@ -366,8 +371,10 @@ export function seeThroughColor(
   model?: Model,
   mix?: SeeThroughMix,
   form: SeeThroughForm | null = SEE_THROUGH_FORM,
+  /** reflectance behind a part whose background is 'scene' */
+  sceneR?: number,
 ): SeeThroughColor {
-  const key = keyOf(t, thicknessMm, filament, model, mix, form);
+  const key = keyOf(t, thicknessMm, filament, model, mix, form, sceneR);
   const hit = cache.get(key);
   if (hit) return hit;
   const value =
@@ -378,8 +385,9 @@ export function seeThroughColor(
           thicknessMm,
           t.background ?? 'white',
           !!form?.surface,
+          sceneR ?? DEFAULT_SCENE_R,
         )
-      : predictPure(t, thicknessMm, filament, model, form);
+      : predictPure(t, thicknessMm, filament, model, form, sceneR);
   const lin: RGB = [
     Math.min(1, Math.max(0, value[0])),
     Math.min(1, Math.max(0, value[1])),
@@ -398,6 +406,7 @@ function predictPure(
   filament: SeeThroughFilament | undefined,
   model: Model | undefined,
   form: SeeThroughForm | null,
+  sceneR: number | undefined,
 ): RGB {
   const mat = materialOf(t, filament, model, form);
   const background = t.background ?? 'white';
@@ -405,6 +414,7 @@ function predictPure(
     photons: previewPhotons(thicknessMm),
     thicknessMm,
     background,
+    ...(sceneR === undefined ? {} : { sceneReflectance: sceneR }),
     ...(form?.surface ? { surface: { n: FORM_INDEX } } : {}),
   };
   // a registered surface needs the model path of predictPart, with the form's optics on a one-filament model
