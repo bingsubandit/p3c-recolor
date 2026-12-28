@@ -97,7 +97,7 @@ describe('export checklist', () => {
     const ids = c.warnings.map((w) => w.id);
     expect(ids).toEqual(['trust', 'far', 'orientation', 'walls']);
     expect(c.warnings.find((w) => w.id === 'far')!.text).toContain('#2');
-    expect(c.studioSteps.join(' ')).not.toContain('see-through');
+    expect(c.studioSteps.join(' ')).not.toContain('transparent');
   });
 
   it('a see-through layer with a filament says its infill and that the colour is an estimate', () => {

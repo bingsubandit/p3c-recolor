@@ -86,7 +86,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   );
 });
 
-test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
+test('a custom filament: name, colour, TD, transparent', async ({ page }) => {
   await page.goto('/');
   await openSetup(page);
   await page.getByRole('button', { name: /^Slot 5:/ }).click();
@@ -96,8 +96,8 @@ test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   await page.getByLabel('Filament material').selectOption('PETG');
   await page.getByLabel('Filament colour', { exact: true }).fill('#eef6ff');
   await page.getByLabel('Filament TD').fill('6');
-  await page.getByRole('checkbox', { name: 'Filament see-through' }).check();
-  await page.getByLabel('Filament light reaches').fill('2');
+  await page.getByRole('checkbox', { name: 'Filament transparent' }).check();
+  await expect(page.getByText('Light reaches')).toHaveCount(0);
   await page
     .getByRole('dialog', { name: /^Filament for slot/ })
     .getByRole('button', { name: 'Save', exact: true })

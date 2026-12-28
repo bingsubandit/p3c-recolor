@@ -380,10 +380,10 @@ describe('PalettePanel', () => {
     );
     expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
     expect(
-      screen.getByRole('checkbox', { name: 'See-through' }),
+      screen.getByRole('checkbox', { name: 'Transparent' }),
     ).not.toBeChecked();
     expect(screen.getByText('solid part')).toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
     expect(onTransparency).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ kind: 'clear' }),
@@ -412,8 +412,8 @@ describe('PalettePanel', () => {
       ],
       { onTransparency, active: 1 },
     );
-    expect(screen.getByText('see-through')).toBeInTheDocument();
-    const box = screen.getByRole('checkbox', { name: 'See-through' });
+    expect(screen.getByText('transparent')).toBeInTheDocument();
+    const box = screen.getByRole('checkbox', { name: 'Transparent' });
     expect(box).toBeChecked();
     await user.click(box);
     expect(onTransparency).toHaveBeenCalledWith(1, undefined);
@@ -432,8 +432,9 @@ describe('PalettePanel', () => {
     );
     expect(screen.getByTestId('see-estimate')).toBeInTheDocument();
     expect(
-      screen.getByLabelText('See-through thickness in mm'),
-    ).toHaveAttribute('placeholder', 'auto (12.3)');
+      screen.getByLabelText('Transparency thickness in mm'),
+    ).toHaveAttribute('placeholder', '12.3');
+    expect(screen.getByText('mm, auto')).toBeInTheDocument();
     // no match badge for a part that is not matched to its painted colour
     expect(screen.queryByText(/^Match:/)).toBeNull();
   });
@@ -456,13 +457,13 @@ describe('PalettePanel', () => {
       ],
       { onTransparency, active: 1 },
     );
-    await user.type(screen.getByLabelText('See-through thickness in mm'), '3');
+    await user.type(screen.getByLabelText('Transparency thickness in mm'), '3');
     expect(onTransparency).toHaveBeenLastCalledWith(
       1,
       expect.objectContaining({ thicknessMm: 3 }),
     );
     await user.selectOptions(
-      screen.getByLabelText('See-through background'),
+      screen.getByLabelText('Transparency background'),
       'black',
     );
     expect(onTransparency).toHaveBeenLastCalledWith(
@@ -470,7 +471,7 @@ describe('PalettePanel', () => {
       expect.objectContaining({ background: 'black' }),
     );
     await user.selectOptions(
-      screen.getByLabelText('See-through filament'),
+      screen.getByLabelText('Transparency filament'),
       '6',
     );
     expect(onTransparency).toHaveBeenLastCalledWith(
@@ -490,8 +491,8 @@ describe('PalettePanel', () => {
       ],
       { onTransparency: vi.fn(), active: 1 },
     );
-    expect(screen.getByText('Needs a see-through spool')).toBeInTheDocument();
-    expect(screen.getByText('see-through')).toBeInTheDocument();
+    expect(screen.getByText('Needs a transparent spool')).toBeInTheDocument();
+    expect(screen.getByText('transparent')).toBeInTheDocument();
     expect(screen.queryByTestId('see-estimate')).toBeNull();
   });
 
@@ -806,6 +807,6 @@ describe('colour pickers: a pick must stay picked', () => {
       ],
       { onTransparency: vi.fn(), active: 1 },
     );
-    expect(screen.queryByLabelText(/See-through (tint|distance)/)).toBeNull();
+    expect(screen.queryByLabelText(/Transparency (tint|distance)/)).toBeNull();
   });
 });
