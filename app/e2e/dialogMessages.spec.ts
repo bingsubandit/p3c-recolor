@@ -33,9 +33,7 @@ async function command(page: Page, group: string, item: string) {
   await entry.click();
 }
 
-test('messages stay under every dialog on a phone, and the filament Save can be pressed', async ({
-  page,
-}) => {
+test('messages stay under every dialog on a phone, and the filament Save can be pressed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?calphotons=100');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
@@ -67,13 +65,10 @@ test('messages stay under every dialog on a phone, and the filament Save can be 
   );
   await check(() => command(page, 'Help', 'Getting started'), /^Getting/);
   await check(() => command(page, 'Help', 'Credits and version'), /^Credits/);
-  await check(
-    async () => {
-      await openSetup(page);
-      await page.getByRole('button', { name: 'Clear…' }).click();
-    },
-    /^Clear/,
-  );
+  await check(async () => {
+    await openSetup(page);
+    await page.getByRole('button', { name: 'Clear…' }).click();
+  }, /^Clear/);
 
   // the filament dialog is opened from the Setup panel, a positioned layer of its own
   await openSetup(page);
