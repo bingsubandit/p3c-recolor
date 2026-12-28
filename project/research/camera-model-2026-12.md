@@ -9,6 +9,13 @@ Data: 0001, 0002, 0004 to 0006, 0035 to 0037, 0039, 0043 to 0060, 0075, 0088, 00
 - Glare is carried as a **range**: off, and one run at each scale's upper limit. No result may name a glare value until a light-trap photo exists.
 - The acceptance test below (A0 to A6) was registered here on Dec 28, before the chain existed and before any comparison. APC_0080, 0086, 0089, 0094, 0097 and 0099 are unopened by this work and are compared once, on the lead's word.
 
+## Decisions after the build (lead, Dec 28, before any comparison)
+
+1. **Distortion: none for now**, stated in each truth file. It moves edges by 1 to 5 px over the frame and does not change patch readings; the detector gets it as a separate later test. No joint fit with print warp now.
+2. **Noise at ISO 250 and 320** does not use the constants refitted on development photos there (raised by texture): 320 takes the dark-area read noise of noise.json (inside 3.1 to 4.3 codes), 250 the variance in electrons interpolated between ISO 200 and 320. Both are less certain. The refitted constants of the other ISOs and the slopes stay.
+3. **The other choices of the build are accepted**, on one condition: the green filter was measured on flat areas, so a switch is kept and A4 is reported later twice, with the filter acting on the signal and on noise only. **A0 closure is the figure without effect 8** (0.0023 % of white), since no decoder can undo that shading.
+4. **A3 on development photos is in sample** (the same edges as the fit). The figures to quote are the held-out-by-photo ones: blue 0.334 to 0.159 px, red 0.115 to 0.078 px.
+
 ## File facts
 
 - 4224 x 3024, of which 4032 x 3024 is active; the padding is zero. CFA is BGGR. Lossless JPEG (SOF3, 14 bit). Codes are 12 bit with no systematic gaps. Black is not clipped (minimum codes 494 to 524).
