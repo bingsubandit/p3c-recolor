@@ -467,28 +467,13 @@ export function FilamentPicker({
               />
             </Field>
           </div>
-          <div className="pair">
-            <Checkbox
-              aria-label="Filament see-through"
-              checked={form.see}
-              onChange={(e) => set({ see: e.target.checked })}
-            >
-              See-through
-            </Checkbox>
-            {form.see && (
-              <Field label="Light reaches (mm)" hint="Not in the preview yet.">
-                <TextField
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  aria-label="Filament light reaches"
-                  placeholder="optional"
-                  value={form.attenuation}
-                  onChange={(e) => set({ attenuation: e.target.value })}
-                />
-              </Field>
-            )}
-          </div>
+          <Checkbox
+            aria-label="Filament transparent"
+            checked={form.see}
+            onChange={(e) => set({ see: e.target.checked })}
+          >
+            Transparent
+          </Checkbox>
           {editing === 'current' && onCalibrationOnly && (
             <Checkbox
               checked={!!current.calibrationOnly}

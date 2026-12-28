@@ -100,8 +100,8 @@ export function appWarnings({
       severity: 'warn',
       text:
         opaqueSeeThrough === 1
-          ? 'See-through part prints opaque'
-          : `${opaqueSeeThrough} see-through parts print opaque`,
+          ? 'Transparent part prints opaque'
+          : `${opaqueSeeThrough} transparent parts print opaque`,
       slots: held ? [held.slot] : [],
       action: held ? change(held.slot) : add,
     });

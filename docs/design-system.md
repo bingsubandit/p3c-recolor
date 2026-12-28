@@ -57,7 +57,7 @@ Type: Figtree (SIL Open Font License, embedded from `app/src/assets/fonts/` with
 
 ## Symbols
 
-Solid ring: calibrated spool. Dashed ring: estimate. Half-filled circle: some filaments calibrated. Disc with two arrows: calibrated on another printer. Green check: done, measured. Amber triangle: look here. Red octagon: cannot continue. Grey arc: working. Five bars: match. Split swatch: model left, print right, always. Lock: mix kept. Drop: see-through. Two arrows: filament changes. Clock: time. Weight: grams.
+Solid ring: calibrated spool. Dashed ring: estimate. Half-filled circle: some filaments calibrated. Disc with two arrows: calibrated on another printer. Green check: done, measured. Amber triangle: look here. Red octagon: cannot continue. Grey arc: working. Five bars: match. Split swatch: model left, print right, always. Lock: mix kept. Drop: transparent. Two arrows: filament changes. Clock: time. Weight: grams.
 
 ## Behaviour
 

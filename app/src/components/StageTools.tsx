@@ -145,7 +145,7 @@ function LightPanel({
   );
 }
 
-/** The tools at the right edge of the stage: fit view, light, rotate, see-through. */
+/** The tools at the right edge of the stage: fit view, light, rotate, transparency. */
 export function StageRail({
   onFit,
   light,
@@ -239,7 +239,7 @@ export function StageRail({
         {tool(
           'droplets',
           'Show transparency',
-          'Show see-through parts',
+          'Show transparency',
           () => onSeeThrough(!seeThrough),
           { pressed: seeThrough },
         )}

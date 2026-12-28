@@ -76,7 +76,7 @@ export function Inspector({
             {row.kind === 'part' && <Chip>solid part</Chip>}
             {row.transparency && (
               <Chip>
-                <Icon name="droplets" /> see-through
+                <Icon name="droplets" /> transparent
               </Chip>
             )}
             {corrected && <Chip>matched to your print</Chip>}
