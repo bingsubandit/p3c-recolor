@@ -2,7 +2,7 @@ import type { Transparency } from '../lib/palette';
 import type { Row } from './PalettePanel';
 import { Icon } from './Icon';
 import {
-  ColorPicker,
+  Checkbox,
   Field,
   SelectField,
   StatusSymbol,
@@ -20,59 +20,19 @@ export function SeeThrough({
 }) {
   const t = row.transparency;
   const info = row.seeThrough;
-  const kind = t?.kind ?? 'opaque';
   const added = info?.mixes?.find((m) => m.slot === info.mix?.slot);
   const pct = (s: number) => Math.round(s * 100);
   return (
     <div className="seethrough">
       <div className="adjhead">
-        <span className="lab">
-          <Icon name="droplets" /> See-through
-        </span>
-        <SelectField
-          aria-label="See-through"
-          value={kind}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === 'opaque') onChange(row.id, undefined);
-            else
-              onChange(row.id, {
-                ...t,
-                kind: v as 'clear' | 'tinted',
-                attenuationMm: t?.attenuationMm ?? 5,
-              });
-          }}
+        <Checkbox
+          checked={!!t}
+          onChange={(e) =>
+            onChange(row.id, e.target.checked ? { kind: 'clear' } : undefined)
+          }
         >
-          <option value="opaque">Opaque</option>
-          <option value="clear">Clear</option>
-          <option value="tinted">Tinted</option>
-        </SelectField>
-        {t?.kind === 'tinted' && (
-          <ColorPicker
-            color={t.tintHex ?? '#88aacc'}
-            aria-label="See-through tint"
-            value={(t.tintHex ?? '#88aacc').toLowerCase()}
-            onChange={(e) =>
-              onChange(row.id, { ...t, tintHex: e.target.value.toUpperCase() })
-            }
-          />
-        )}
-        {t && (
-          <Field inline label="Light reaches">
-            <TextField
-              type="number"
-              unit="mm"
-              min={0.1}
-              step={0.5}
-              aria-label="See-through distance in mm"
-              value={t.attenuationMm ?? 5}
-              onChange={(e) => {
-                const v = +e.target.value;
-                if (v > 0) onChange(row.id, { ...t, attenuationMm: v });
-              }}
-            />
-          </Field>
-        )}
+          <Icon name="droplets" /> See-through
+        </Checkbox>
       </div>
       {t && (
         <div className="adjhead">
@@ -180,7 +140,7 @@ export function SeeThrough({
       )}
       {t && info?.slot === undefined && (
         <p className="note warn" role="status">
-          <StatusSymbol kind="warn" /> Needs a clear or tinted spool
+          <StatusSymbol kind="warn" /> Needs a see-through spool
         </p>
       )}
       {t && info?.slot !== undefined && !info.hex && (

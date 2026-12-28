@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FilamentPicker } from '../../src/components/FilamentPicker';
@@ -45,7 +45,9 @@ describe('FilamentPicker colour input', () => {
       expect(picker.value).toBe('#12ab34');
       expect(screen.getByLabelText('Filament colour')).toHaveValue('#12ab34');
       await user.click(
-        screen.getByRole('button', { name: 'Use this filament' }),
+        within(
+          screen.getByRole('dialog', { name: /^Filament for slot/ }),
+        ).getByRole('button', { name: 'Save' }),
       );
       expect(onApply).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'Greenish', hex: '#12ab34' }),

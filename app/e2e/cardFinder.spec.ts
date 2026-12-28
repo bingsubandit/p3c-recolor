@@ -44,8 +44,10 @@ test('the next card finder finds the card, and says why when it does not', async
     mimeType: 'image/png',
     buffer: flatPhoto(),
   });
-  await expect(
-    dlg.getByRole('alert').filter({ hasText: 'The card was not found' }),
-  ).toBeVisible({ timeout: 180_000 });
+  await expect(dlg.getByRole('alert')).toHaveText(
+    'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
+    { timeout: 180_000 },
+  );
+  await expect(dlg.getByText(/Click the top left outer corner/)).toBeVisible();
   expect(errors).toEqual([]);
 });

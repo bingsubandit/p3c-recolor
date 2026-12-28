@@ -1,7 +1,7 @@
 // See-through (transparent) solid parts: which filament slot a see-through group prints in, the preview colour
 // of the part (docs/transparency-model.md, predictPart, UNCALIBRATED) and the print setting the export writes.
 // Scope: closed-mesh solid parts through their volume only, never surface alpha.
-import { hexToLin, linToHex, type RGB } from './color';
+import { deltaE00, hexToLab, hexToLin, linToHex, type RGB } from './color';
 import {
   SEE_THROUGH_INFILL_PATTERN,
   SEE_THROUGH_INFILL_PCT,
@@ -50,7 +50,7 @@ export const previewPhotons = (mm: number): number =>
 /** Short label for every see-through colour: it comes from the prior, not from a measured print. */
 export const SEE_THROUGH_ESTIMATE_LABEL = 'estimate, not calibrated';
 
-/** Filaments of the set that are clear or tinted and may be used in a model. */
+/** See-through filaments of the set that may be used in a model. */
 export const seeThroughFilaments = (
   filaments: readonly SetFilament[],
 ): SetFilament[] =>
@@ -58,16 +58,19 @@ export const seeThroughFilaments = (
 
 /**
  * Slot (1-based) a see-through group prints in: the filament the user picked (`t.slot`) when it is still a
- * clear or tinted one of the set, else the first filament of the same kind (clear for clear, tinted for
- * tinted). Undefined when the set has none: the group then stays opaque.
+ * see-through one of the set, else the one closest in colour (dE00) to the part's `colour`. Undefined when the set
+ * has none: the group then stays opaque.
  */
 export function resolveSeeThroughSlot(
-  t: Pick<Transparency, 'kind' | 'slot'>,
+  t: Pick<Transparency, 'slot'>,
+  colour: string,
   filaments: readonly SetFilament[],
 ): number | undefined {
   const c = seeThroughFilaments(filaments);
   if (t.slot !== undefined && c.some((f) => f.slot === t.slot)) return t.slot;
-  return c.find((f) => f.transparency!.kind === t.kind)?.slot;
+  const target = hexToLab(colour);
+  const d = c.map((f) => deltaE00(hexToLab(f.hex), target));
+  return c[d.indexOf(Math.min(...d))]?.slot;
 }
 
 type MixFilament = Pick<
@@ -107,14 +110,15 @@ export function seeThroughMixOptions(
 }
 
 /**
- * What a see-through group prints in: its clear or tinted filament alone, or mixed with the colour the user added
+ * What a see-through group prints in: its see-through filament alone, or mixed with the colour the user added
  * (dropped when that filament or share can no longer be printed). Undefined: the group stays opaque.
  */
 export function resolveSeeThrough(
-  t: Pick<Transparency, 'kind' | 'slot' | 'mix'>,
+  t: Pick<Transparency, 'slot' | 'mix'>,
+  colour: string,
   filaments: readonly SetFilament[],
 ): Recipe | undefined {
-  const base = resolveSeeThroughSlot(t, filaments);
+  const base = resolveSeeThroughSlot(t, colour, filaments);
   if (base === undefined) return undefined;
   const alone: Recipe = { slots: [base], ratios: [1] };
   if (!t.mix) return alone;
@@ -144,7 +148,7 @@ export const SEE_THROUGH_FORM = null as SeeThroughForm | null;
 /** PLA index of the registered S1 form. */
 export const FORM_INDEX = 1.459;
 
-/** Optics of a clear or tinted filament in a registered form (the formulas of benchmark/s3cModel.ts). */
+/** Optics of a see-through filament in a registered form (the formulas of benchmark/s3cModel.ts). */
 export function formOptics(
   f: Pick<SetFilament, 'hex' | 'transparency'>,
   form: SeeThroughForm,
@@ -174,7 +178,7 @@ export interface SeeThroughMix {
 /**
  * The model a mix is predicted on: the light model when there is one; else, for the provisional preview, the see-through
  * prior for the group's filament and the quick hex/TD optics for the others. A registered form replaces the optics of
- * every clear or tinted filament.
+ * every see-through filament.
  */
 function mixModel(
   t: Transparency,
@@ -267,8 +271,9 @@ const engineOf = (model: Model): ModelV2 => {
 
 /**
  * Material of a part. With a model and a slot of it, the slot's filament is the material (its optics and the
- * model's index ratio) and the group's own tint and attenuation are not used (stage 3C G1: one representation).
- * Without them the group's tint prior (`transparentOptics`) and the generic index ratio of PLA.
+ * model's index ratio) (stage 3C G1: one representation). Without them the prior (`transparentOptics`) of that
+ * filament, which is what a printed part is made of, and the generic index ratio of PLA. The group's own stored
+ * kind, tint and attenuation (older files) count only without a see-through filament.
  */
 function materialOf(
   t: Transparency,
@@ -287,13 +292,7 @@ function materialOf(
     return { model: m, slot, optics: m.filaments[slot - 1], ri: m.ri };
   }
   return {
-    optics: transparentOptics(
-      {
-        ...t,
-        attenuationMm: t.attenuationMm ?? filament?.transparency?.attenuationMm,
-      },
-      filament?.hex,
-    ),
+    optics: transparentOptics(filament?.transparency ?? t, filament?.hex),
     ri: genericShared().ri,
   };
 }
@@ -355,8 +354,8 @@ export const cachedSeeThroughColor = (
 /**
  * Predicted colour of a see-through part of the given thickness over the control's background (default white),
  * seen along its thickness. Deterministic (fixed seed) and cached. With `model` and the filament's slot the
- * part is made of that filament, as in the mixes (`predictPart` on the model); otherwise `filament` supplies the
- * tint of a tinted part without its own tint colour and its attenuation length when the control gives none.
+ * part is made of that filament, as in the mixes (`predictPart` on the model); otherwise the prior of that
+ * filament (see `materialOf`).
  */
 export function seeThroughColor(
   t: Transparency,

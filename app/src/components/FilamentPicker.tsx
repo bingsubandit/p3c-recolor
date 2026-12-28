@@ -283,7 +283,7 @@ export function FilamentPicker({
               form={formId}
               disabled={problems.length > 0}
             >
-              Use this filament
+              Save
             </Button>
           </>
         )
@@ -468,31 +468,20 @@ export function FilamentPicker({
             </Field>
           </div>
           <div className="pair">
-            <Field
-              label="See-through"
-              hint={
-                form.see === 'opaque' ? undefined : 'Not used in preview yet.'
-              }
+            <Checkbox
+              aria-label="Filament see-through"
+              checked={form.see}
+              onChange={(e) => set({ see: e.target.checked })}
             >
-              <SelectField
-                aria-label="Filament see-through"
-                value={form.see}
-                onChange={(e) =>
-                  set({ see: e.target.value as FilamentForm['see'] })
-                }
-              >
-                <option value="opaque">Not see-through</option>
-                <option value="clear">Clear</option>
-                <option value="tinted">Tinted</option>
-              </SelectField>
-            </Field>
-            {form.see !== 'opaque' && (
-              <Field label="Fades over (mm)">
+              See-through
+            </Checkbox>
+            {form.see && (
+              <Field label="Light reaches (mm)" hint="Not in the preview yet.">
                 <TextField
                   type="number"
                   step="0.1"
                   min="0.1"
-                  aria-label="Filament attenuation"
+                  aria-label="Filament light reaches"
                   placeholder="optional"
                   value={form.attenuation}
                   onChange={(e) => set({ attenuation: e.target.value })}
