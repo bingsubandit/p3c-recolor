@@ -146,3 +146,21 @@ later. AMD's 26.5.1 broke Cycles in Blender 5.1 and older only (projects.blender
 fixed in 26.7.1. So the folder asks for 26.7.1 or newer when it cannot use the card. It writes the card and driver
 first, checks with hardware ray tracing on and off and renders only with a setting that passed. Host memory while
 rendering the three scenes on the processor, Blender included, peaks at 1.9 GB, so they should fit 16 GB of card memory.
+
+Second run (run 52350806680, limits as written): **failed**. 36 cases, median |flat/relief - 1| 3.82 % (limit 2 %), 15
+above 5 % by more than 2 se (limit none). Furnace of the relief 1.00000 at every angle, so energy is settled on both
+sides; the directions are not.
+
+| alpha | white           | black           |
+| ----- | --------------- | --------------- |
+| 0.1   | -3.4 to +1.1 %  | -4.9 to +4.3 %  |
+| 0.2   | -0.9 to +3.2 %  | -0.7 to +14.1 % |
+| 0.4   | +7.1 to +17.9 % | +3.2 to +30.1 % |
+
+What this does and does not show. The relief (correlation 25 um, up to 0.3 mm high at alpha 0.4) is not small against
+the mean free path (0.05 to 0.13 mm): with extinction scaled down the white differences change sign, so part of the gap
+is light moving sideways under the bumps, which a flat face cannot have, and part is the surface model (black stays 24 %
+apart with a tenth of the extinction). By the rule written before the run the renders should use real fine relief instead
+of a roughness number. Not done: it is a design question for the lead. A relief fine enough for these slopes (4 um steps)
+over a whole card crop is some hundred million triangles, and the real print's roughness and its correlation length have
+not been measured. The scenes still use MULTI_GGX at alpha 0.2.
