@@ -74,6 +74,11 @@ export interface FilamentOptics {
   base?: RGB;
   /** Henyey-Greenstein asymmetry (v2) */
   g?: number;
+  /**
+   * Not fitted: the estimate the record's fit held this filament at (black and white of the `lmmap` fit). It counts
+   * only beside that record's fitted filaments (calibration/records.ts `lookupSetFits`).
+   */
+  asReference?: true;
 }
 
 export type CalibrationSource = 'calibration' | 'import' | 'migrated';

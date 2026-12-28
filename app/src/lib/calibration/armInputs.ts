@@ -8,7 +8,8 @@ import { centre } from './centre';
 
 /**
  * Colour cells only: the black and white strips are references, not observations. Each cell is the centre of the
- * readings of the photos that read it without a warning, per channel, scaled with the clean estimate's `bases`; its
+ * readings of the photos that read it without a warning (of all of them for an accepted cell that every photo warned
+ * about: the user said to fit it), per channel, scaled with the clean estimate's `bases`; its
  * standard error is the inverse-variance one. No reading is set aside as back light or glare. Job 1 scored pairs of
  * photos; one photo alone, or more than two, take the same rule but were not scored as a set of that size.
  */
@@ -21,9 +22,11 @@ export function armInputs(
   const out: MeasuredNub[] = [];
   for (const index of [...accepted].sort((a, b) => a - b)) {
     if (index >= plan.cells) continue;
-    const obs = photos.flatMap((nubs) =>
-      nubs.filter((n) => n.index === index && !n.warning),
+    const read = photos.flatMap((nubs) =>
+      nubs.filter((n) => n.index === index),
     );
+    const clean = read.filter((n) => !n.warning);
+    const obs = clean.length ? clean : read;
     if (!obs.length) continue;
     const of = (f: (n: MeasuredNub) => RGB) =>
       [0, 1, 2].map((c) => centre(obs.map((n) => f(n)[c]))) as RGB;

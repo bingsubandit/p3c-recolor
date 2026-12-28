@@ -44,9 +44,18 @@ Power at n = 28 with 2 capture sets, job 1's formula and assumed spreads: detect
 
 Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is scored with the published hex and with the measured colour of the pure filament from **the same calibration card**, on the same capture sets as ours. All are frozen in step 2 with our predictions and all are reported, with paired 95 % intervals (ours minus theirs, over the 28 unseen recipes). No pass rule depends on them. This set is nobody's home ground except for black, white and cyan, which our development prints used.
 
-**Change of Dec 28, made after job 1 was scored but before any 3A.3 or sealed-set photo.** Owner: "Best fitting colors is not a fair comparison, its working backwards. The actual user flow for their models is just inputting the correct color based on the filament color." The rival arms are each formula as shipped with a colour typed in, and no other: (1) the filament's published hex, (2) the measured colour of the pure filament (variant a). The registration's fitted variants (b, c, c-mixes) are removed. Both arms are reported; the better of the two is never presented as the method. The formulas: Bambu, Prusa published, Prusa with constants refitted on its own fitting set, PaintPort, ImageMap.
+**Change of Dec 28, made after job 1 was scored but before any 3A.3 or sealed-set photo.** Owner: "Best fitting colors is not a fair comparison, its working backwards. The actual user flow for their models is just inputting the correct color based on the filament color." The rival arms are each formula as shipped with a colour typed in, and no other: (1) the filament's published hex, (2) the measured colour of the pure filament (variant a). The registration's fitted variants (b, c, c-mixes) are removed. Both arms are reported; the better of the two is never presented as the method. Verdicts: Bambu, Prusa as published, PaintPort, ImageMap, each with both arms.
 
-**Published hex.** Each filament's real one, with its source, goes into the freeze configuration (`publishedHex`, required for every slot): the maker's, else the OpenPrintTag database's. Where neither has one the source says so and names the stand-in. Open before the freeze: Snapmaker publishes no hex for Cyan (FOGRA39 stand-in would be typed in, so arm 1 is not that user's flow and arm 2 is the closer one); the database lists several eSUN brown PLA lines with different hexes (which spool is it); Overture Matte PLA Skin is in the database.
+**Prusa refitted: no verdict (Dec 28, before any photo).** Prusa with constants we refitted on its own fitting set is one extra entry marked **not as shipped**: no user has those constants, and the owner's rule is the tool as shipped with a colour typed in. It was scored on job 1 before this decision; both its arms stay frozen and reported, so nothing is hidden.
+
+**A filament with no published colour (Dec 28, before any photo).** Snapmaker publishes none for Cyan. The published-hex arm then types in the FOGRA39 stand-in; it is reported, marked **no published colour; stand-in**, and carries no verdict. For a set with such a filament the measured colour carries the verdict. The freeze refuses if the calibration card gives no measured colour for that filament.
+
+**Published hex.** Each filament's real one, with its source, goes into the freeze configuration (`publishedHex`, required for every slot): the maker's, else the OpenPrintTag database's ([`openprinttag.json`](../../app/src/assets/openprinttag.json), database commit 040fd69b).
+
+- Brown: eSUN PLA+ Brown (sold as PLA+ / Pro, basic finish), the database entry "PLA+ Brown". The database has no separate PLA Pro brown entry; "PLA+HS Brown" and "PLA Basic Brown" are other product lines.
+- Matte Skin: the database entry Overture "Matte PLA Skin".
+- Black and white: the values of `publishedFilaments.ts`.
+- Cyan: none (above).
 
 **Tools (built Dec 28, nothing frozen with them yet).** `evalFreeze.freezeEval` calls `fair_comparison.py set` with the calibration card readings that our own fits use, and writes one hashed file per arm without calibration and one per arm and capture set with it (`evalRivals.ts`). A registered arm that is missing, unlisted or changed makes the scoring fail.
 
@@ -56,7 +65,7 @@ Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is
 2. the shipped calibrated method against the measured colour;
 3. the shipped calibrated method against the published hex.
 
-**Words, fixed now.** For one arm: **ahead** if the whole interval is below 0, **behind** if the whole interval is above 0, otherwise a **tie**. For a formula as a whole, calibrated (comparisons 2 and 3): **ahead** only if ahead of both its arms, **behind** if behind at least one, otherwise a **tie**.
+**Words, fixed now.** For one arm: **ahead** if the whole interval is below 0, **behind** if the whole interval is above 0, otherwise a **tie**. For a formula as a whole, calibrated (comparisons 2 and 3): **ahead** only if ahead of both its arms that carry a verdict, **behind** if behind at least one, otherwise a **tie**.
 
 ## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
 
