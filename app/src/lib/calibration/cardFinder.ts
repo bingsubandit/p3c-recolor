@@ -86,19 +86,27 @@ const runJobs = (
   });
 
 /**
- * A refusal in one sentence: why, and what to do. The first that applies, most specific first. Reasons of the finder
- * (cardDetectV2.ts).
+ * A refused search in one short message: why, then the choice between another photo and clicking the corners. The
+ * first that applies, most specific first. Reasons of the finder (cardDetectV2.ts).
  */
 export function finderRefusal(reasons: readonly string[]): string {
   const has = (re: RegExp) => reasons.some((r) => re.test(r));
   if (has(/second card/))
-    return 'There is a second card in the picture: retake with only one card.';
+    return 'Second card in the picture. Retake it with only one card, or click the corners of yours below.';
   if (has(/reaches past the edge|go on beyond the end/))
-    return 'The card is not completely visible: retake with all of it in the picture.';
+    return 'Card not completely visible. Retake it with all of it in the picture, or click its corners below.';
   if (has(/photo too small/))
-    return 'The photo is too small: use the full-size photo.';
-  return 'The card was not found: retake with all of it clear and evenly lit.';
+    return 'Photo too small. Use the full-size photo, or click its corners below.';
+  return 'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.';
 }
+
+/** A problem of a reading that only another photo solves: clicking the corners again does not help. */
+export const needsRetake = (issue: QualityIssue | undefined): boolean =>
+  issue !== undefined && RETAKE_ONLY.includes(issue.retake);
+
+const TOO_DARK = 'The photo is too dark: retake in more light.';
+const OVEREXPOSED = 'The white is overexposed: retake with less brightness.';
+const RETAKE_ONLY = [TOO_DARK, OVEREXPOSED];
 
 /**
  * A photo's blocking problem in one sentence, why and what to do, where the reader's own words are longer.
@@ -115,9 +123,8 @@ export function shortIssue(
     issue.code === 'no-reference' &&
     reasons.some((r) => /not clearly brighter than black/.test(r))
   )
-    return say('The photo is too dark: retake in more light.');
-  if (issue.code === 'clipped-highlights')
-    return say('The white is overexposed: retake with less brightness.');
+    return say(TOO_DARK);
+  if (issue.code === 'clipped-highlights') return say(OVEREXPOSED);
   if (issue.code === 'cut-off')
     return say(
       'The card is not completely visible: retake with all of it in the picture.',
