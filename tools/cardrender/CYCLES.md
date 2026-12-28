@@ -104,3 +104,27 @@ Seen on the way, deciding nothing:
 - Test 3's pilot (seeds 1001+, 4 seeds): rough surfaces mostly read higher in Cycles than in Mitsuba, up to +3.6 %.
 - Rough surfaces lose energy in **both** engines (single-scattering microfacets): a 1.2 mm slab of albedo 1 in a
   white furnace gives 0.900 (Cycles) and 0.901 (Mitsuba), smooth 1.000 in both.
+
+## Lead's decision, Dec 28: the renderer is Cycles
+
+By the letter it missed one of 12 comparisons with Mitsuba (over the limit by 0.004 points). Against the exact solution
+it passed 9 of 9, while Mitsuba, the other side of that comparison, missed the exact solution on black by 0.3 %. The
+rule means "right within 0.3 %", and the owner wants Blender if it is right. The missed line stays in the table as
+missed. Mitsuba stays a cross-check only.
+
+## Rough surface (replaces test 3; limits written before the deciding runs)
+
+One-reflection microfacet surfaces lose energy: a fault of the model. Candidate: Cycles' Multiscatter GGX glass
+(`MULTI_GGX`), alpha = Blender roughness squared = 0.1, 0.2, 0.4. A screening run (4 seeds, `cycles/furnace.py`) had
+been seen when this was written: multiscatter near 1.000, single scatter down to 0.43.
+
+- **Energy.** White furnace with the surface on the scattering plastic (extinction 7.5 /mm, albedo 1, 1.2 mm), seen
+  from outside and from inside, at 0, 45 and 70 degrees from the normal. Pass, every value: |radiance - 1| plus its
+  95 % half-width within 0.3 %. 16 seeds from 201.
+- **Directions.** Referee: the same block with real relief of smooth facets (flat triangles) with the slope statistics
+  of GGX: Gaussian random fields (correlation 25 um) in patches of 0.25 mm whose Beckmann roughness is
+  alpha / sqrt(E), E taking the quantiles of Exp(1), which gives GGX slopes exactly (`cycles/relief.py`). Lamp and
+  window, white and black (green), views 20, 35 (near the lamp's mirror) and 55 degrees. Pass: the median of
+  |flat / relief - 1| over the 36 cases at most 2 %, none above 5 % by more than twice its standard error; the relief
+  itself passes the furnace within 0.5 %.
+- Fail: real fine relief in the renders instead of a roughness number.
