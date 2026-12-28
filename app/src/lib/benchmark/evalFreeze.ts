@@ -151,6 +151,18 @@ export async function freezeEval(o: EvalFreezeOptions) {
   const filaments = rivalFilaments(cfg.set, cfg.publishedHex);
   const recipes = cfg.recipes.map((x) => ({ c: x.c, r: x.r }));
   const strips = stripRecipes(o.cards);
+  const unmeasured = Object.entries(cfg.publishedHex).filter(
+    ([slot, p]) =>
+      p.standIn &&
+      ![strips.k, strips.w].some((s) => s.c[0] === Number(slot)) &&
+      !cells.every(([, rows]) =>
+        rows.some((x) => x.c.length === 1 && x.c[0] === Number(slot)),
+      ),
+  );
+  if (unmeasured.length)
+    throw new Error(
+      `slot ${unmeasured.map(([s]) => s).join()}: no published colour and no measured colour on the card`,
+    );
   const all = [...recipes, strips.k, strips.w];
   const split = (lin: RGB[]) => ({
     lin: lin.slice(0, recipes.length),

@@ -2,6 +2,8 @@
 
 > **Changed Dec 28, after job 1 was scored, before any 3A.3 or sealed-set photo.** Fitted rival variants (b, c, c-mixes) were registered and scored on job 1, then removed by the owner's decision because entering a filament's colour is how those tools are used; the earlier version is commit a714f262. The [registration](fair-comparison-prereg-2026-12-28.md) is as it was.
 >
+> **Dec 28: Prusa refitted carries no verdict** (marked "not as shipped"): no user has those constants, and the owner's rule is the tool as shipped with a colour typed in. It was scored before this decision; both arms stay in the table, so nothing is hidden. Verdicts: Bambu, Prusa as published, PaintPort, ImageMap.
+>
 > **The "published" arm here is not the true user flow.** For cyan, magenta and yellow it typed in the FOGRA39 printing-ink stand-ins (`publishedFilaments.ts`), not the filaments' own hexes, because Snapmaker publishes none. Black and white used their published hexes. The measured colour is the closer one.
 
 **On our own print we are ahead of every other method when all get the same calibration card, and tied with Prusa when nobody calibrates.** That is home ground: our prints influenced our model. It does not decide who is better; the neutral tests do (3A.3 and the sealed Bambu set, arms already fixed).
@@ -12,10 +14,10 @@ Variants, wording and seeds were [registered](fair-comparison-prereg-2026-12-28.
 
 | Method                                                                            |  Mean | Median |   p90 | Worst | Under 5 | Ours minus it (95 %)     | Ours nearer |
 | --------------------------------------------------------------------------------- | ----: | -----: | ----: | ----: | ------: | ------------------------ | ----------: |
-| **Published hex typed in** (ours: estimate)                                       |       |        |       |       |         |                          |             |
+| **Published hex typed in; CMY: no published colour; stand-in**                    |       |        |       |       |         |                          |             |
 | **Ours (estimate)**                                                               |  7.19 |   6.24 |  8.55 | 20.43 |    5/24 |                          |             |
 | Prusa published                                                                   |  8.35 |   6.41 | 12.43 | 29.77 |    7/24 | -1.16 (-2.46 to +0.08)   |       13/24 |
-| Prusa refitted on its own set                                                     |  8.30 |   6.90 | 11.48 | 30.03 |    8/24 | -1.11 (-2.35 to +0.07)   |       14/24 |
+| Prusa refitted on its own set, not as shipped                                     |  8.30 |   6.90 | 11.48 | 30.03 |    8/24 | -1.11 (-2.35 to +0.07)   |       14/24 |
 | Bambu                                                                             | 12.53 |  11.53 | 19.68 | 42.48 |    1/24 | -5.34 (-7.79 to -3.12)   |       20/24 |
 | PaintPort (Yule-Nielsen 2)                                                        | 12.95 |   9.21 | 24.18 | 40.91 |    0/24 | -5.76 (-8.35 to -3.39)   |       21/24 |
 | ImageMap (TD layers)                                                              | 15.38 |  14.28 | 25.43 | 33.56 |    0/24 | -8.19 (-10.81 to -5.73)  |       23/24 |
@@ -23,7 +25,7 @@ Variants, wording and seeds were [registered](fair-comparison-prereg-2026-12-28.
 | **Ours (lmmap)**                                                                  |  4.73 |   3.77 |  9.29 | 13.09 |   19/24 |                          |             |
 | Bambu (a) measured solids                                                         | 14.76 |  11.88 | 22.49 | 44.52 |    1/24 | -10.03 (-13.36 to -6.96) |       24/24 |
 | Prusa (a) measured solids                                                         |  8.91 |   6.16 | 16.01 | 31.32 |   10/24 | -4.19 (-6.42 to -2.11)   |       18/24 |
-| Prusa refitted (a)                                                                |  9.38 |   6.53 | 16.40 | 31.68 |    7/24 | -4.66 (-6.87 to -2.58)   |       20/24 |
+| Prusa refitted (a), not as shipped                                                |  9.38 |   6.53 | 16.40 | 31.68 |    7/24 | -4.66 (-6.87 to -2.58)   |       20/24 |
 | PaintPort (a) measured solids                                                     | 15.47 |  11.62 | 24.80 | 42.40 |       0 | all below -5.4           |          24 |
 | ImageMap (a) measured solids                                                      | 15.95 |  15.35 | 26.63 | 35.23 |       0 | all below -6.7           |          24 |
 

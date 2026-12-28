@@ -6,7 +6,8 @@ import { P3C_ID } from './printers';
 import type { Recipe } from './types';
 import type { FilamentStatus } from './sets';
 
-export type CalState = 'calibrated' | 'uncalibrated' | 'elsewhere';
+export type CalState =
+  'calibrated' | 'uncalibrated' | 'elsewhere' | 'reference';
 
 export interface FilamentCal {
   slot: number;
@@ -28,6 +29,7 @@ export function filamentCalStates(
   return statuses.map((s) => {
     if (!s.calibrated)
       return { slot: s.slot, name: s.name, state: 'uncalibrated' };
+    if (s.reference) return { slot: s.slot, name: s.name, state: 'reference' };
     const on = s.printer ?? P3C_ID;
     if (activePrinterKey !== undefined && on !== activePrinterKey)
       return { slot: s.slot, name: s.name, state: 'elsewhere', printer: on };
@@ -81,6 +83,7 @@ export function calibrationSummary(
 /** Plain-language tooltip of a filament's state. */
 export function calTip(c: FilamentCal, printerName?: string): string {
   if (c.state === 'calibrated') return `${c.name} is calibrated.`;
+  if (c.state === 'reference') return `${c.name}: used as reference.`;
   if (c.state === 'elsewhere')
     return `${c.name}: calibrated on ${printerName ? `a ${printerName}` : 'another printer'}. Calibrating on this one is more accurate.`;
   return `${c.name}: not calibrated, less certain (estimated from colour and TD).`;
@@ -90,4 +93,5 @@ export const CAL_LABEL: Record<CalState, string> = {
   calibrated: 'Calibrated',
   uncalibrated: 'Not calibrated',
   elsewhere: 'Calibrated on another printer',
+  reference: 'Used as reference',
 };

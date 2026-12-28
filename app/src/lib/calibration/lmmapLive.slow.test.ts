@@ -110,6 +110,7 @@ it.each([
     ) as { mut: number[][]; albedo: number[][] };
     const got = run!.res.fit.model.filaments;
     expect(run!.free).toEqual([0, 1, 2]);
+    expect(run!.references).toEqual([3, 4]);
     expect(got.map((f) => [...f.mut])).toEqual(scored.mut);
     expect(got.map((f) => [...f.alb])).toEqual(scored.albedo);
     expect(run!.readings.options).toMatchObject({ search: 'lmmap' });
