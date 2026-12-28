@@ -2,17 +2,21 @@
 """The other colour-mixing formulas with the same calibration data as ours.
 
     python3 tools/bench/fair_comparison.py                   # card, then score
-    python3 tools/bench/fair_comparison.py card              # fits on the Dec 13 card; never opens job 1
-    python3 tools/bench/fair_comparison.py score             # scores the fits of `card` on job 1
-    python3 tools/bench/fair_comparison.py set JOB.json OUT.json   # the same variants for any filament set
+    python3 tools/bench/fair_comparison.py card              # reads the Dec 13 card; never opens job 1
+    python3 tools/bench/fair_comparison.py score             # scores the arms of `card` on job 1
+    python3 tools/bench/fair_comparison.py set JOB.json OUT.json   # the same arms for any filament set
+    python3 tools/bench/fair_comparison.py summary IN.json OUT.json  # statistics and paired intervals (evalScore.ts)
 
-Variants, objective, starts and seeds are registered in project/research/fair-comparison-prereg-2026-12-28.md.
-Every formula is the one of tools/bench (bmm.py, prusa.py, baselines.py); only its input colours or, for Prusa (b),
-its constants change. No colour value is printed.
+Each formula as shipped, with a colour typed in: the published hex, or the measured colour of the pure filament
+(variant a). No colour value is printed. The registration (project/research/fair-comparison-prereg-2026-12-28.md) also
+had fitted variants; they were removed on Dec 28 by the owner's decision (last version with them: a714f262).
 
 JOB: {"hex": {slot: "#rrggbb"}, "td": {slot: mm}, "black": slot, "white": slot,
       "captureSets": {id: [{"c": [slots], "r": [ratios], "rel": [3]}]}, "recipes": [{"c": [...], "r": [...]}]}
 OUT: per arm (and capture set) `lin` per recipe with the arm's own `refK` and `refW`: the fields of a freeze file.
+
+IN: {"groups": {name: {"ours": [dE00], "theirs": {arm: [dE00]}}}}, one value per recipe.
+OUT: {name: {"ours": statistics, "theirs": {arm: statistics and "oursMinusTheirs"}}}.
 
 Scale. A card cell is rel = (cell - K) / (W - K) per channel. A prediction becomes rel with its own black and white,
 and both sides go through the scorer's convention, lin = max(1e-5, rel (0.85 - 0.02) + 0.02)
@@ -21,7 +25,6 @@ and both sides go through the scorer's convention, lin = max(1e-5, rel (0.85 - 0
 
 import hashlib
 import json
-import math
 import os
 import random
 import sys
@@ -179,70 +182,9 @@ def errors_on(arm, fs, rows):
 # ---- the variants: a function of the card's cells only ----------------------------------------------------
 
 
-def fit_constants(fs, cols, mixes, start):
-    """The existing refit (`prusa._descent` on the mean dE00) from a given start, on the scorer's scale."""
-
-    def obj(v):
-        arm = dict(formula="prusa", colours=cols, constants=dict(zip(PR.KEYS, v)))
-        try:
-            e = mean(errors_on(arm, fs, mixes))
-        except (ArithmeticError, ValueError, TypeError):
-            return math.inf
-        return e if math.isfinite(e) else math.inf
-
-    return dict(zip(PR.KEYS, PR._descent(obj, [start[k] for k in PR.KEYS])))
-
-
-def _moves(n):
-    out = [((i, d),) for i in range(n) for d in (1, -1)]
-    for i in range(n):
-        for j in range(i + 1, n):
-            if i // 3 == j // 3:
-                out += [((i, d), (j, e)) for d in (1, -1) for e in (1, -1)]
-    return out
-
-
-def fit_colours(formula, fs, rows, starts, constants=None):
-    """Free 8-bit colours of the free filaments: least sum of dE00^2, lmmap's data term (no prior). Pattern search
-    with steps 32, 16 .. 1 over single channels and channel pairs of a filament, from each start; the best is kept."""
-    n = 3 * len(fs.free)
-
-    def colours(v):
-        cols = dict(fs.hex)
-        for m, f in enumerate(fs.free):
-            cols[f] = "#" + "".join(f"{u:02x}" for u in v[3 * m : 3 * m + 3])
-        return cols
-
-    cache = {}
-
-    def cost(v):
-        t = tuple(v)
-        if t not in cache:
-            arm = dict(formula=formula, colours=colours(t), constants=constants)
-            cache[t] = sum(e * e for e in errors_on(arm, fs, rows))
-        return cache[t]
-
-    best, best_x = math.inf, None
-    for s in starts:
-        x = [int(s[f][i : i + 2], 16) for f in fs.free for i in (1, 3, 5)]
-        step = 32
-        while step:
-            moved = False
-            for m in _moves(n):
-                y = list(x)
-                for i, d in m:
-                    y[i] = min(255, max(0, y[i] + d * step))
-                if cost(y) < cost(x) - 1e-9:
-                    x, moved = y, True
-            if not moved:
-                step //= 2
-        if cost(x) < best:
-            best, best_x = cost(x), x
-    return colours(best_x)
-
-
 def calibrated_arms(fs, rows):
-    """Every registered variant from one capture set. rows = [(slots, ratios, rel)] of the card's cells."""
+    """Every formula with the measured colours of one capture set's solid cells typed in (variant a).
+    rows = [(slots, ratios, rel)] of the card's cells."""
     refit = load(REFIT)["constants"]
     mixes = [x for x in rows if len(x[0]) > 1]
     solid = {c[0]: hex_of_rel(fs, rel) for c, _, rel in rows if len(c) == 1}
@@ -251,26 +193,9 @@ def calibrated_arms(fs, rows):
     forms["prusa-refit"] = ("prusa", refit)
     arms = {}
     for name, (formula, P) in forms.items():
-        arms[f"{name}:a"] = dict(formula=formula, colours=measured, constants=P)
-        for key, data in (("c", rows), ("c-mixes", mixes)):
-            cols = fit_colours(formula, fs, data, [fs.hex, measured], P)
-            arms[f"{name}:{key}"] = dict(formula=formula, colours=cols, constants=P)
-    starts = {"published": PR.PUBLISHED, "fitting-set": refit}
-    loo = {}
-    for s, P0 in starts.items():
-        e = []
-        for i, held in enumerate(mixes):
-            P = fit_constants(fs, measured, mixes[:i] + mixes[i + 1 :], P0)
-            arm = dict(formula="prusa", colours=measured, constants=P)
-            e += errors_on(arm, fs, [held])
-        loo[s] = mean(e)
-    pick = min(starts, key=lambda s: loo[s])  # a tie goes to the published start
-    for s, P0 in starts.items():
-        P = fit_constants(fs, measured, mixes, P0)
-        arms[f"prusa:b-from-{s}"] = dict(formula="prusa", colours=measured, constants=P)
-    arms["prusa:b"] = {**arms[f"prusa:b-from-{pick}"], "start": pick, "loo": loo}
-    for arm in arms.values():
+        arm = dict(formula=formula, colours=measured, constants=P)
         arm["cardMixesMeanDE00"] = mean(errors_on(arm, fs, mixes))
+        arms[f"{name}:a"] = arm
     return arms
 
 
@@ -304,8 +229,7 @@ def stage_card():
     out = {p: calibrated_arms(BUILTIN, card(p)) for p in PAIRS}
     for pair, arms in out.items():
         for k, x in arms.items():
-            extra = f" start {x['start']}, left out {x['loo']}" if "loo" in x else ""
-            print(f"{pair} {k:26s} card mixes {x['cardMixesMeanDE00']:.2f}{extra}")
+            print(f"{pair} {k:26s} card mixes {x['cardMixesMeanDE00']:.2f}")
     save("card-fits.json", {"targetsSha256": TARGETS_SHA, "pairs": out})
 
 
@@ -446,10 +370,26 @@ def stage_set(job_path, out_path):
         json.dump(out, f)
 
 
+def stage_summary(in_path, out_path):
+    with open(in_path) as f:
+        groups = json.load(f)["groups"]
+    out = {}
+    for name, g in groups.items():
+        theirs = {
+            k: {**stats(e), "oursMinusTheirs": paired(g["ours"], e)}
+            for k, e in g["theirs"].items()
+        }
+        out[name] = dict(ours=stats(g["ours"]), theirs=theirs)
+    with open(out_path, "w") as f:
+        json.dump(out, f)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["set"] and len(a) == 3:
         stage_set(a[1], a[2])
+    elif a[:1] == ["summary"] and len(a) == 3:
+        stage_summary(a[1], a[2])
     elif a in ([], ["card"], ["score"]):
         if a != ["score"]:
             stage_card()
