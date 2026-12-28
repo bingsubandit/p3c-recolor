@@ -2569,7 +2569,7 @@ export default function App({
       history.state.objects,
       unshareSeeThrough(history.state.objects, { ...r.state, recipes }),
     );
-    edit('Change see-through', own.pal, {
+    edit('Change transparency', own.pal, {
       solve: 'missing',
       extra: { objects: [...own.objects] },
     });
@@ -2926,7 +2926,7 @@ export default function App({
         },
         {
           id: 'see',
-          label: 'See-through parts',
+          label: 'Show transparency',
           checked: transparency,
           disabled: !model,
           onSelect: () => setTransparencyPick(!transparency),

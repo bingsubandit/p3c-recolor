@@ -646,6 +646,17 @@ button.iconbtn:not(.ui-btn):focus-visible {
   align-items: center;
   gap: var(--s-2) var(--s-3);
 }
+.seethrough .seefields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s-2) var(--s-3);
+}
+/* one row per field, all sharing the label and control columns */
+.seethrough .seefields .ui-field {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
 .seethrough .lab {
   font-weight: var(--fw-strong);
 }

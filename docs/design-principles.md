@@ -13,7 +13,7 @@ Why they exist: "It's ugly, and uses lots of lengthy unnecessary text. It overex
 - **Don't tell people what they know.** A line that explains the control beside it, or describes someone's own printer and filaments back to them, can usually go. Keep what prevents a mistake or a loss.
 - **Say things once.** Repeating a fact or warning on one screen makes it noise. Repeat it only where someone would otherwise miss it at the moment it matters.
 - **Make the next step obvious.** Usually one control stands out, the thing the user came to do.
-- **Be consistent.** The same symbol, colour and word mean the same thing across the app. The filament spool is the recurring picture: solid ring calibrated, dashed ring estimate. Reuse what exists; add something new when nothing fits.
+- **Be consistent.** The same symbol, colour and word mean the same thing across the app. The filament spool is the recurring picture: solid ring calibrated, dashed ring estimate. Reuse what exists; add something new when nothing fits. A part or filament that lets light through is "transparent" (noun: "transparency"), never "see-through", "clear" or "tinted" as the feature's name.
 - **Colour carries status sparingly.** Green for done or measured, amber for "look here", red for "cannot continue".
 - **Show what is open.** A control that opens or folds something shows its state.
 - **Name the menus.** Common commands sit under named menus, not behind a lone "...".
