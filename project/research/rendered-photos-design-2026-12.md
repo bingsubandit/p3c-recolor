@@ -67,6 +67,6 @@ portable copy that leaves an installed Blender alone.
 
 ## Known limits
 
-Paper shading says little about lights low behind the camera. Mitsuba's GGX surface loses energy (one reflection
-only), so its renders use Beckmann. Mitsuba in single precision loses light in very large objects (2 m slab: white
+Paper shading says little about lights low behind the camera. Rough microfacet surfaces reflect once only and lose energy in both engines
+(CYCLES.md). Mitsuba in single precision loses light in very large objects (2 m slab: white
 1 % low).

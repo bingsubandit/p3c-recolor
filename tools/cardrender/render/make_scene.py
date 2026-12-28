@@ -29,7 +29,11 @@ PHONE_ALBEDO = 0.05  # the phone's back, assumed
 PAPER = {
     "APC_0048": [[360, 115, 1410, 1900]],
     "APC_0052": [[30, 1210, 1990, 1320]],
-    "APC_0056": [[115, 950, 1900, 1440]],
+    "APC_0056": [
+        [115, 950, 1900, 1440],
+        [250, 495, 1650, 540],
+        [1895, 640, 2010, 1000],
+    ],
 }
 SLICED = os.path.join(
     HERE, "../../../project/test-prints/card-2026-12-13/sliced_cells.json"
@@ -195,7 +199,7 @@ def card_scene(prefix, out, focal):
     )
     solids = [[0, W, 0, D, 0, H], [-2, W + 2, -4, D + 4, -1.5, 0]]
     points, values, _ = paper_points(
-        rgb, pose, f, (-40, 180, -120, -5), -1.5, solids, "APC_0056"
+        rgb, pose, f, (-80, 230, -120, 150), -1.5, solids, "APC_0056"
     )
     centre = (W / 2, 0)
     # the card's four white strips, not compared in the proof: they say what light reaches an upright face
@@ -229,7 +233,9 @@ def card_scene(prefix, out, focal):
             dict(
                 box=[ua - 8, W + 2, -4, D + 4, -1.5, -0.001],
                 material=black,
-                relief=False,
+                fine=0.02,
+                window=[[108, W + 2], [-4, D + 4], [-1.5, 0]],
+                top_angle=135,
             ),
         ],
         sheets=[paper_sheet(centre, -1.5)],

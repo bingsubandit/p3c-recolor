@@ -11,18 +11,31 @@ permissions:
   contents: read
 jobs:
   render:
-    name: ${{ matrix.engine }} ${{ matrix.test }} ${{ matrix.only }}
+    name: ${{ matrix.engine }} ${{ matrix.run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
         engine: [mitsuba, cycles]
-        test: [pairdark]
-        only: [ch0, ch1, ch2]
-        include:
-          - { engine: mitsuba, test: pair, only: ch2 }
+        run:
+          - "slabs out"
+          - "white out --only ch0- --shard 0 4"
+          - "white out --only ch0- --shard 1 4"
+          - "white out --only ch0- --shard 2 4"
+          - "white out --only ch0- --shard 3 4"
+          - "white out --only ch1- --shard 0 4"
+          - "white out --only ch1- --shard 1 4"
+          - "white out --only ch1- --shard 2 4"
+          - "white out --only ch1- --shard 3 4"
+          - "white out --only ch2- --shard 0 4"
+          - "white out --only ch2- --shard 1 4"
+          - "white out --only ch2- --shard 2 4"
+          - "white out --only ch2- --shard 3 4"
+          - "dark out --only ch0-"
+          - "dark out --only ch1-"
+          - "dark out --only ch2-"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,10 +48,10 @@ jobs:
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
           sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
           grep -c "max=65536" "$f"
-      - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.test }} out --only ${{ matrix.only }}-- | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
+      - run: python tools/cardrender/cycles/check.py ${{ matrix.engine }} ${{ matrix.run }} | grep -E "^(mitsuba|cycles)--|Error|Traceback|assert"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: check-${{ matrix.engine }}-${{ matrix.test }}-${{ matrix.only }}
+          name: check-${{ matrix.engine }}-${{ strategy.job-index }}
           path: out
           retention-days: 14
