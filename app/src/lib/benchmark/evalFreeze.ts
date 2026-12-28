@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CardPlan } from '../calibration/card';
-import { rebuildCardPlan } from '../calibration/card';
+import { rebuildCardPlan, serializeCardPlan } from '../calibration/card';
 import type { RGB } from '../color';
 import type { FilamentSet } from '../filaments';
 import { predictedLin, setTable, type Table } from '../optimizer';
@@ -22,7 +22,14 @@ import {
   pythonRunner,
   type ComparatorRunner,
 } from './comparators';
-import type { EvalCard, EvalRecipe } from './evalSet';
+import {
+  predictRivals,
+  rivalEntries,
+  rivalFile,
+  rivalFilaments,
+  type PublishedHex,
+} from './evalRivals';
+import type { CardCapture, EvalCard, EvalRecipe } from './evalSet';
 import { spreadS, type Predictions } from './job1Analysis';
 import { FREEZE_PREDICTIONS_SCHEMA } from './job1Freeze';
 import { sha256Hex } from './registrationCache';
@@ -43,6 +50,11 @@ export interface EvalConfig {
   captureSets: { id: string; photos: { name: string; sha256: string }[] }[];
   seeds: number[];
   calibrationCardPlanSha256: string;
+  /**
+   * what a user of the other methods types in: each filament's published hex and its source, every slot (required by
+   * the freeze). Where a maker publishes none, the source says so and names the stand-in.
+   */
+  publishedHex?: Record<number, PublishedHex>;
 }
 
 export interface EvalCalibration {
@@ -57,6 +69,9 @@ export interface EvalFreezeOptions {
   config: EvalConfig;
   cards: EvalCard[];
   calibrations: EvalCalibration[];
+  /** the printed calibration card and its capture sets: the other methods are calibrated from the same readings */
+  calibrationCard: CardPlan;
+  captures: CardCapture[];
   /** what a failed fit leaves the user with (the set's estimate) */
   fallback: Table;
   outDir: string;
@@ -112,6 +127,28 @@ export async function freezeEval(o: EvalFreezeOptions) {
     throw new Error('at least 2 capture sets are needed');
   if (!cfg.methods.includes(cfg.shipped))
     throw new Error('the shipped method is not among the frozen methods');
+  if (
+    sha256Hex(serializeCardPlan(o.calibrationCard)) !==
+    cfg.calibrationCardPlanSha256
+  )
+    throw new Error('the calibration card is not the configured one');
+  const cells = cfg.captureSets.map((s) => {
+    const hit = o.captures.find((c) => c.id === s.id);
+    if (!hit || canonicalJson(hit.photos) !== canonicalJson(s.photos))
+      throw new Error(
+        `capture set ${s.id}: its readings are not of the configured photos`,
+      );
+    return [
+      s.id,
+      hit.readings.map((x) => {
+        const { slots, ratios } = o.calibrationCard.nubs[x.index].recipe;
+        return { c: slots, r: ratios, rel: x.rel };
+      }),
+    ] as const;
+  });
+  if (!cfg.publishedHex)
+    throw new Error('the published hexes of the filaments are not configured');
+  const filaments = rivalFilaments(cfg.set, cfg.publishedHex);
   const recipes = cfg.recipes.map((x) => ({ c: x.c, r: x.r }));
   const strips = stripRecipes(o.cards);
   const all = [...recipes, strips.k, strips.w];
@@ -193,6 +230,26 @@ export async function freezeEval(o: EvalFreezeOptions) {
       ),
     });
   }
+  const other = predictRivals({
+    ...filaments,
+    black: strips.k.c[0],
+    white: strips.w.c[0],
+    captureSets: Object.fromEntries(cells),
+    recipes,
+  });
+  const rivals = rivalEntries(cfg.captureSets.map((s) => s.id)).map((e) => {
+    const p =
+      e.set === null
+        ? other.withoutCalibration[e.arm]
+        : other.withCalibration[e.set][e.arm];
+    return {
+      ...e,
+      ...written(
+        rivalFile(e),
+        canonicalJson({ ...common, arm: e.arm, set: e.set, ...p }),
+      ),
+    };
+  });
   const primary = cfg.recipes.flatMap((x, i) =>
     x.role === 'primary' ? [i] : [],
   );
@@ -210,6 +267,7 @@ export async function freezeEval(o: EvalFreezeOptions) {
     plate3mfSha256: o.plate3mfSha256,
     calibrations,
     references,
+    rivals,
     R,
   });
   const m = written('manifest.json', manifest);

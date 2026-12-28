@@ -14,30 +14,6 @@
         "constants": null,
         "cardMixesMeanDE00": 20.75225562182879
       },
-      "bambu:c": {
-        "formula": "bambu",
-        "colours": {
-          "1": "#4187a6",
-          "2": "#8c3a6c",
-          "3": "#a28401",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 12.314939445097739
-      },
-      "bambu:c-mixes": {
-        "formula": "bambu",
-        "colours": {
-          "1": "#406772",
-          "2": "#7c4b6d",
-          "3": "#655e0c",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 12.635198363023072
-      },
       "prusa:a": {
         "formula": "prusa",
         "colours": {
@@ -49,30 +25,6 @@
         },
         "constants": null,
         "cardMixesMeanDE00": 16.66396292357776
-      },
-      "prusa:c": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#498ea8",
-          "2": "#98507a",
-          "3": "#a19100",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 11.896633373569387
-      },
-      "prusa:c-mixes": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#557b7e",
-          "2": "#945f84",
-          "3": "#696600",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 11.754879094741618
       },
       "pp_yn2:a": {
         "formula": "pp_yn2",
@@ -86,30 +38,6 @@
         "constants": null,
         "cardMixesMeanDE00": 23.947737774647464
       },
-      "pp_yn2:c": {
-        "formula": "pp_yn2",
-        "colours": {
-          "1": "#4c8093",
-          "2": "#814565",
-          "3": "#938800",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 15.009044582338646
-      },
-      "pp_yn2:c-mixes": {
-        "formula": "pp_yn2",
-        "colours": {
-          "1": "#4e696d",
-          "2": "#744f69",
-          "3": "#5c5e00",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 14.748310247812128
-      },
       "imagemap:a": {
         "formula": "imagemap",
         "colours": {
@@ -121,30 +49,6 @@
         },
         "constants": null,
         "cardMixesMeanDE00": 23.523141532809937
-      },
-      "imagemap:c": {
-        "formula": "imagemap",
-        "colours": {
-          "1": "#54828c",
-          "2": "#805063",
-          "3": "#969124",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 14.010970880955146
-      },
-      "imagemap:c-mixes": {
-        "formula": "imagemap",
-        "colours": {
-          "1": "#4f6967",
-          "2": "#7f5a65",
-          "3": "#5f6833",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 13.14971326088201
       },
       "prusa-refit:a": {
         "formula": "prusa",
@@ -169,131 +73,6 @@
           "PK": 1.3363281249999999
         },
         "cardMixesMeanDE00": 16.42799402900925
-      },
-      "prusa-refit:c": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#458eac",
-          "2": "#9b4a7c",
-          "3": "#a19200",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 3.4921875,
-          "LS": -0.018185625000000004,
-          "LI": -1.716,
-          "LK": 9.375,
-          "LKS": -0.0740625,
-          "CS": 0.21154062500000004,
-          "CI": -14.995750000000001,
-          "HC": 210,
-          "HF": 39.0,
-          "HP": 11.158499999999998,
-          "PK": 1.3363281249999999
-        },
-        "cardMixesMeanDE00": 12.034297805865389
-      },
-      "prusa-refit:c-mixes": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#5a7b7b",
-          "2": "#955884",
-          "3": "#666600",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 3.4921875,
-          "LS": -0.018185625000000004,
-          "LI": -1.716,
-          "LK": 9.375,
-          "LKS": -0.0740625,
-          "CS": 0.21154062500000004,
-          "CI": -14.995750000000001,
-          "HC": 210,
-          "HF": 39.0,
-          "HP": 11.158499999999998,
-          "PK": 1.3363281249999999
-        },
-        "cardMixesMeanDE00": 11.873752634516258
-      },
-      "prusa:b-from-published": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#2aaee4",
-          "2": "#d0488e",
-          "3": "#fbd300",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.459374999999993,
-          "LS": -0.2757656249999996,
-          "LI": 3.630000000000004,
-          "LK": 15.94921875,
-          "LKS": -0.26053125000000016,
-          "CS": 0.14833906250000004,
-          "CI": -17.953515624999994,
-          "HC": 243.46875,
-          "HF": 62.625,
-          "HP": 31.39949999999999,
-          "PK": 1.3943359374999997
-        },
-        "cardMixesMeanDE00": 11.670832388698386
-      },
-      "prusa:b-from-fitting-set": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#2aaee4",
-          "2": "#d0488e",
-          "3": "#fbd300",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.455090332031254,
-          "LS": -0.25721293359375014,
-          "LI": 5.056837500000002,
-          "LK": 7.3974609375,
-          "LKS": -0.2653520507812502,
-          "CS": 0.106431376953125,
-          "CI": -16.190723828125,
-          "HC": 243.9609375,
-          "HF": 62.40000000000001,
-          "HP": 32.91757499999999,
-          "PK": 1.3739123535156246
-        },
-        "cardMixesMeanDE00": 11.707006441973114
-      },
-      "prusa:b": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#2aaee4",
-          "2": "#d0488e",
-          "3": "#fbd300",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.459374999999993,
-          "LS": -0.2757656249999996,
-          "LI": 3.630000000000004,
-          "LK": 15.94921875,
-          "LKS": -0.26053125000000016,
-          "CS": 0.14833906250000004,
-          "CI": -17.953515624999994,
-          "HC": 243.46875,
-          "HF": 62.625,
-          "HP": 31.39949999999999,
-          "PK": 1.3943359374999997
-        },
-        "start": "published",
-        "loo": {
-          "published": 14.284879616607755,
-          "fitting-set": 14.368753544842974
-        },
-        "cardMixesMeanDE00": 11.670832388698386
       }
     },
     "pairB": {
@@ -309,30 +88,6 @@
         "constants": null,
         "cardMixesMeanDE00": 22.005948587528184
       },
-      "bambu:c": {
-        "formula": "bambu",
-        "colours": {
-          "1": "#4285a7",
-          "2": "#8a3864",
-          "3": "#af8b08",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 12.829523454659126
-      },
-      "bambu:c-mixes": {
-        "formula": "bambu",
-        "colours": {
-          "1": "#45727b",
-          "2": "#764060",
-          "3": "#6b630f",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 13.03724111924774
-      },
       "prusa:a": {
         "formula": "prusa",
         "colours": {
@@ -344,30 +99,6 @@
         },
         "constants": null,
         "cardMixesMeanDE00": 17.80096995118101
-      },
-      "prusa:c": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#4e8ea9",
-          "2": "#994d7a",
-          "3": "#a59300",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 12.364705511635481
-      },
-      "prusa:c-mixes": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#57797a",
-          "2": "#935d85",
-          "3": "#6b6600",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 12.175651452137307
       },
       "pp_yn2:a": {
         "formula": "pp_yn2",
@@ -381,30 +112,6 @@
         "constants": null,
         "cardMixesMeanDE00": 25.206123989178515
       },
-      "pp_yn2:c": {
-        "formula": "pp_yn2",
-        "colours": {
-          "1": "#4d8093",
-          "2": "#824465",
-          "3": "#968900",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 15.491657742071997
-      },
-      "pp_yn2:c-mixes": {
-        "formula": "pp_yn2",
-        "colours": {
-          "1": "#4e686c",
-          "2": "#734d68",
-          "3": "#5f5e00",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 15.194153894748926
-      },
       "imagemap:a": {
         "formula": "imagemap",
         "colours": {
@@ -416,30 +123,6 @@
         },
         "constants": null,
         "cardMixesMeanDE00": 24.66132836653791
-      },
-      "imagemap:c": {
-        "formula": "imagemap",
-        "colours": {
-          "1": "#55828c",
-          "2": "#814f62",
-          "3": "#999220",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 14.48115088448453
-      },
-      "imagemap:c-mixes": {
-        "formula": "imagemap",
-        "colours": {
-          "1": "#506967",
-          "2": "#7f5965",
-          "3": "#60672f",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": null,
-        "cardMixesMeanDE00": 13.628053650202203
       },
       "prusa-refit:a": {
         "formula": "prusa",
@@ -464,131 +147,6 @@
           "PK": 1.3363281249999999
         },
         "cardMixesMeanDE00": 17.58020780845499
-      },
-      "prusa-refit:c": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#458faf",
-          "2": "#9d497b",
-          "3": "#a59300",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 3.4921875,
-          "LS": -0.018185625000000004,
-          "LI": -1.716,
-          "LK": 9.375,
-          "LKS": -0.0740625,
-          "CS": 0.21154062500000004,
-          "CI": -14.995750000000001,
-          "HC": 210,
-          "HF": 39.0,
-          "HP": 11.158499999999998,
-          "PK": 1.3363281249999999
-        },
-        "cardMixesMeanDE00": 12.521758856062197
-      },
-      "prusa-refit:c-mixes": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#64758d",
-          "2": "#915584",
-          "3": "#686400",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 3.4921875,
-          "LS": -0.018185625000000004,
-          "LI": -1.716,
-          "LK": 9.375,
-          "LKS": -0.0740625,
-          "CS": 0.21154062500000004,
-          "CI": -14.995750000000001,
-          "HC": 210,
-          "HF": 39.0,
-          "HP": 11.158499999999998,
-          "PK": 1.3363281249999999
-        },
-        "cardMixesMeanDE00": 12.302725515188477
-      },
-      "prusa:b-from-published": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#29b2ef",
-          "2": "#d64890",
-          "3": "#ffdb00",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.930468749999993,
-          "LS": -0.28336781249999987,
-          "LI": 4.897200000000005,
-          "LK": 12.01171875,
-          "LKS": -0.2695312500000005,
-          "CS": 0.10338125000000001,
-          "CI": -17.624874999999996,
-          "HC": 241.5,
-          "HF": 68.25,
-          "HP": 27.50699999999999,
-          "PK": 1.4201171874999996
-        },
-        "cardMixesMeanDE00": 12.029164813206162
-      },
-      "prusa:b-from-fitting-set": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#29b2ef",
-          "2": "#d64890",
-          "3": "#ffdb00",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.921624755859377,
-          "LS": -0.30597314062500036,
-          "LI": 5.977846874999992,
-          "LK": 7.3095703125,
-          "LKS": -0.25181250000000016,
-          "CS": 0.07866666992187506,
-          "CI": -16.823357031249998,
-          "HC": 241.5,
-          "HF": 65.32500000000002,
-          "HP": 28.73313749999999,
-          "PK": 1.3770443725585932
-        },
-        "cardMixesMeanDE00": 12.056615674675921
-      },
-      "prusa:b": {
-        "formula": "prusa",
-        "colours": {
-          "1": "#29b2ef",
-          "2": "#d64890",
-          "3": "#ffdb00",
-          "4": "#0d110e",
-          "5": "#ffffff"
-        },
-        "constants": {
-          "YN": 6.930468749999993,
-          "LS": -0.28336781249999987,
-          "LI": 4.897200000000005,
-          "LK": 12.01171875,
-          "LKS": -0.2695312500000005,
-          "CS": 0.10338125000000001,
-          "CI": -17.624874999999996,
-          "HC": 241.5,
-          "HF": 68.25,
-          "HP": 27.50699999999999,
-          "PK": 1.4201171874999996
-        },
-        "start": "published",
-        "loo": {
-          "published": 14.581030613796212,
-          "fitting-set": 14.611329990687015
-        },
-        "cardMixesMeanDE00": 12.029164813206162
       }
     }
   }
