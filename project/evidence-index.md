@@ -5,6 +5,7 @@ One row per data set and question. Details: `data/measurements/README.md`. State
 Dec 27: the Dec 13 card was read again by card-rel-v2 (ledger 3e, targets-v3) as job 1's calibration input (preregistration Amendment 5). Same photos, not a new data set.
 Dec 27: job 1 was scored on 25 RAW photos of its cards (12 accepted), provisional, backing assumed dark ([results](research/job1-results-2026-12-27.md)). All 25 are now opened development data (reader, renderer); they score nothing again.
 Dec 28: job 1 scored again with the other methods given the same Dec 13 card ([comparison](research/fair-comparison-2026-12-28.md)); opened data and our home ground, so it does not decide who is better. Neutral tests: 3A.3 and the sealed Bambu set.
+Dec 28: where Prusa is nearer ([diagnosis](research/where-prusa-wins-2026-12.md)): the number of its wins is chance; cyan + yellow without magenta is a systematic miss of ours (job 1, and the estimate on Prusa's fitting set). Job 1 is now used for this too; changes that come out of it need another test.
 Clipped solid yellow under lmmap (Dec 28, opened data, a lead): lmmap still forces a solid to its exact reading, floored at 1e-5; choosing yellow's blue on the card's own mixes lowers yellow + black (4 recipes) from 11.8 to 7.1 mean dE00, all cells 4.9 to 4.4, greens 7.1 to 7.6 (6 refits). Scripts: /home/user/p3c-keep/interior/.
 Dec 28: camera noise from 33 development photos ([camera-model](research/camera-model-2026-12.md)): the DNG NoiseProfile is wrong in the dark, and the raw gain stops rising near ISO 250.
 
