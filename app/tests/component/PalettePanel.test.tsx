@@ -379,9 +379,11 @@ describe('PalettePanel', () => {
       { onTransparency, active: 1 },
     );
     expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
-    expect(screen.getByLabelText('See-through')).toHaveValue('opaque');
+    expect(
+      screen.getByRole('checkbox', { name: 'See-through' }),
+    ).not.toBeChecked();
     expect(screen.getByText('solid part')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
     expect(onTransparency).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ kind: 'clear' }),
@@ -397,7 +399,7 @@ describe('PalettePanel', () => {
     ...over,
   });
 
-  it('shows the see-through badge and clears the setting with Opaque', async () => {
+  it('shows the see-through badge and unticking clears the setting', async () => {
     const user = userEvent.setup();
     const onTransparency = vi.fn();
     setup2(
@@ -411,7 +413,9 @@ describe('PalettePanel', () => {
       { onTransparency, active: 1 },
     );
     expect(screen.getByText('see-through')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
+    const box = screen.getByRole('checkbox', { name: 'See-through' });
+    expect(box).toBeChecked();
+    await user.click(box);
     expect(onTransparency).toHaveBeenCalledWith(1, undefined);
   });
 
@@ -486,9 +490,7 @@ describe('PalettePanel', () => {
       ],
       { onTransparency: vi.fn(), active: 1 },
     );
-    expect(
-      screen.getByText('Needs a clear or tinted spool'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Needs a see-through spool')).toBeInTheDocument();
     expect(screen.getByText('see-through')).toBeInTheDocument();
     expect(screen.queryByTestId('see-estimate')).toBeNull();
   });
@@ -790,16 +792,20 @@ describe('colour pickers: a pick must stay picked', () => {
     );
   });
 
-  it('see-through tint picker: a drag reaches onTransparency with the last tint', () => {
-    const onTransparency = vi.fn();
-    setup2([row({ kind: 'part', transparency: { kind: 'tinted' } })], {
-      onTransparency,
-      active: 1,
-    });
-    dragPicker(screen.getByLabelText('See-through tint') as HTMLInputElement);
-    expect(onTransparency).toHaveBeenLastCalledWith(
-      1,
-      expect.objectContaining({ kind: 'tinted', tintHex: '#12AB34' }),
+  it('a see-through part has no tint or distance of its own, also from an older project', () => {
+    setup2(
+      [
+        row({
+          kind: 'part',
+          transparency: {
+            kind: 'tinted',
+            tintHex: '#112233',
+            attenuationMm: 3,
+          },
+        }),
+      ],
+      { onTransparency: vi.fn(), active: 1 },
     );
+    expect(screen.queryByLabelText(/See-through (tint|distance)/)).toBeNull();
   });
 });

@@ -147,7 +147,9 @@ test('see-through part: preview renders and the export carries the clear part se
   const rows = page.locator('.palette .row');
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
-  await page.getByLabel('See-through', { exact: true }).selectOption('clear');
+  await page
+    .getByRole('checkbox', { name: 'See-through', exact: true })
+    .check();
   await expect(page.getByText('see-through', { exact: true })).toBeVisible();
   await expect(page.locator('.stage canvas')).toBeVisible();
   const { path } = await exportOk(page);

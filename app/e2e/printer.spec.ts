@@ -96,9 +96,12 @@ test('a custom filament: name, colour, TD, see-through', async ({ page }) => {
   await page.getByLabel('Filament material').selectOption('PETG');
   await page.getByLabel('Filament colour', { exact: true }).fill('#eef6ff');
   await page.getByLabel('Filament TD').fill('6');
-  await page.getByLabel('Filament see-through').selectOption('tinted');
-  await page.getByLabel('Filament attenuation').fill('2');
-  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page.getByRole('checkbox', { name: 'Filament see-through' }).check();
+  await page.getByLabel('Filament light reaches').fill('2');
+  await page
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   const slot5 = page.getByRole('button', { name: /^Slot 5: Frosty/ });
   await expect(slot5).toHaveAccessibleName(/, Me, estimate\./);
   await expect(slot5).toHaveAttribute('data-tip', /PETG/);
@@ -116,7 +119,10 @@ test('trust chip: editing the calibrated set never claims calibration for the ed
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Soft black');
   await page.getByLabel('Filament colour', { exact: true }).fill('#222222');
-  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await expect(
     page.getByRole('button', { name: /^Slot 4:.*estimate/ }),

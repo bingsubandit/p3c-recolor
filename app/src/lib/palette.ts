@@ -91,17 +91,18 @@ export function surfaceAreas(
 
 /**
  * Optional see-through setting of a SOLID PART group (opaque when absent). The preview colour comes from
- * predictPart (seeThrough.ts) and the export prints the part in a clear or tinted filament at 100% infill.
+ * predictPart (seeThrough.ts) and the export prints the part in a see-through filament at 100% infill.
  */
 export interface Transparency {
+  /** of the filament the part prints in; stored for older readers, the filament's own kind counts */
   kind: 'clear' | 'tinted';
-  /** tint colour for kind 'tinted' */
+  /** older files only: a part has its filament's colour */
   tintHex?: string;
-  /** attenuation length in mm */
+  /** older files only: attenuation length in mm, now the filament's */
   attenuationMm?: number;
   thicknessMm?: number | 'auto';
   background?: 'white' | 'black' | 'backlit' | 'scene';
-  /** clear or tinted filament slot (1-based) the user picked; absent = the first one of this kind in the set */
+  /** see-through filament slot (1-based) the user picked; absent = the closest in colour to the part */
   slot?: number;
   /** colour the user added to that filament: its slot (1-based) and share of every layer (0..1) */
   mix?: { slot: number; share: number };
@@ -310,9 +311,13 @@ function memberDe(
 
 /**
  * What a see-through setting prints in: a slot (1-based) or a clear-plus-colour recipe, or undefined when the set
- * has no clear or tinted filament for it. Such a group is not optimised and is left out of the cost.
+ * has no see-through filament for it. Such a group is not optimised and is left out of the cost. `colour` is the
+ * group's target.
  */
-export type SeeThroughSlotFn = (t: Transparency) => number | Recipe | undefined;
+export type SeeThroughSlotFn = (
+  t: Transparency,
+  colour: string,
+) => number | Recipe | undefined;
 
 export interface SolveOptions {
   /** Re-optimize every unlocked group, even ones that already have a consistent recipe. */
@@ -328,7 +333,7 @@ export function groupSeeThroughSlot(
   slotOf?: SeeThroughSlotFn,
 ): number | Recipe | undefined {
   const t = state.transparency?.[g.id];
-  return t && slotOf ? slotOf(t) : undefined;
+  return t && slotOf ? slotOf(t, g.target) : undefined;
 }
 
 /**

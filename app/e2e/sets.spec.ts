@@ -24,7 +24,10 @@ async function setFilament(page: Page, slot: number, name: string) {
     .click();
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill(name);
-  await page.getByRole('button', { name: 'Use this filament' }).click();
+  await page
+    .getByRole('dialog', { name: /^Filament for slot/ })
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
   await expect(
     page.getByRole('button', { name: new RegExp(`^Slot ${slot}: ${name}`) }),
   ).toBeVisible();
@@ -110,7 +113,10 @@ test('renaming a calibrated filament says so, and renaming it back restores the 
     await page.getByRole('button', { name: /^Slot 1:/ }).click();
     await page.getByRole('button', { name: 'Edit details' }).click();
     await page.getByLabel('Filament name').fill(name);
-    await page.getByRole('button', { name: 'Use this filament' }).click();
+    await page
+      .getByRole('dialog', { name: /^Filament for slot/ })
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
   };
   await rename('Sky');
   await page.getByRole('button', { name: 'New spool' }).click();

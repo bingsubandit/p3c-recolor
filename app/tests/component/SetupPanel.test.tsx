@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtinModel } from '../fixtures/historical/ownerFit';
@@ -120,7 +126,11 @@ describe('Setup: spools, printer, colour table and file', () => {
     });
     await user.type(screen.getByLabelText('Filament name'), 'Snow');
     await user.type(screen.getByLabelText('Filament TD'), '4');
-    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
+    await user.click(
+      within(
+        screen.getByRole('dialog', { name: /^Filament for slot/ }),
+      ).getByRole('button', { name: 'Save' }),
+    );
     await waitFor(() =>
       expect(Sets.activeSet().filaments[3]).toMatchObject({
         name: 'Snow',
@@ -145,7 +155,11 @@ describe('Setup: spools, printer, colour table and file', () => {
     await openCustom(user, 5);
     await user.clear(screen.getByLabelText('Filament name'));
     await user.type(screen.getByLabelText('Filament name'), 'Snow');
-    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
+    await user.click(
+      within(
+        screen.getByRole('dialog', { name: /^Filament for slot/ }),
+      ).getByRole('button', { name: 'Save' }),
+    );
     await waitFor(() =>
       expect(Sets.activeSet().filaments[4].name).toBe('Snow'),
     );
@@ -405,12 +419,15 @@ describe('Setup: spools, printer, colour table and file', () => {
     render(<Panel />);
     await openCustom(user, 1);
     await user.type(screen.getByLabelText('Filament name'), 'Smoke');
-    await user.selectOptions(
-      screen.getByLabelText('Filament see-through'),
-      'tinted',
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Filament see-through' }),
     );
-    await user.type(screen.getByLabelText('Filament attenuation'), '1.5');
-    await user.click(screen.getByRole('button', { name: 'Use this filament' }));
+    await user.type(screen.getByLabelText('Filament light reaches'), '1.5');
+    await user.click(
+      within(
+        screen.getByRole('dialog', { name: /^Filament for slot/ }),
+      ).getByRole('button', { name: 'Save' }),
+    );
     await waitFor(() =>
       expect(Sets.activeSet().filaments[0].transparency).toEqual({
         kind: 'tinted',
