@@ -43,3 +43,11 @@ it('centres the model values of readings stored without a relative value', () =>
   expect(got.lin[0]).toBeCloseTo(toModelScale([0.3, 0.3, 0.3], 'kw', bases)[0]);
   expect(got.rel).toBeUndefined();
 });
+
+it('takes an accepted cell that every photo warned about from all of them', () => {
+  const flagged = [0.2, 0.4].map((v) => [nub(0, v, { warning: 'glare' })]);
+  expect(armInputs({ cells: 1 }, flagged, all, bases)[0].rel![0]).toBeCloseTo(
+    0.3,
+    12,
+  );
+});

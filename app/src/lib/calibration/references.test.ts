@@ -102,21 +102,24 @@ describe('references beside fitted filaments', () => {
     expect(taken(s, ['c', 'm', 'k'])).toEqual(['1', '12', '14*']);
   });
 
-  it('are the newer record’s where two differ, and the older record’s colours are not taken', () => {
+  it('are the newer record’s where two differ, and both records’ colours stay', () => {
     const earlier: [FitMeta, FilamentOptics[]] = [
       meta(2),
       [fit('c', 11), ref('k', 14), ref('w', 15)],
     ];
     const later: [FitMeta, FilamentOptics[]] = [
       meta(3),
-      [fit('m', 22), ref('k', 24), ref('w', 15)],
+      [fit('m', 22), ref('k', 24), ref('w', 25)],
     ];
-    for (const s of [store(earlier, later), store(later, earlier)])
-      expect(taken(s, ['c', 'm', 'k', 'w'])).toEqual(['-', '22', '24*', '15*']);
-    // the older colour falls back to the fit before it, and each record still works in a set of its own
-    const s = store([meta(1), [fit('c', 1)]], earlier, later);
-    expect(taken(s, ['c', 'm', 'k', 'w'])).toEqual(['1', '22', '24*', '15*']);
-    expect(taken(s, ['c', 'k', 'w'])).toEqual(['11', '14*', '15*']);
+    for (const s of [store(earlier, later), store(later, earlier)]) {
+      expect(taken(s, ['c', 'm', 'k', 'w'])).toEqual([
+        '11',
+        '22',
+        '24*',
+        '25*',
+      ]);
+      expect(taken(s, ['c', 'k', 'w'])).toEqual(['11', '14*', '15*']);
+    }
   });
 
   it('prefer this printer’s record over a newer one of another', () => {
@@ -124,8 +127,8 @@ describe('references beside fitted filaments', () => {
       [meta(2), [fit('c', 11), ref('k', 14)]],
       [meta(3, 'other'), [fit('m', 22), ref('k', 24)]],
     );
-    expect(taken(s, ['c', 'm', 'k'])).toEqual(['11', '-', '14*']);
-    expect(taken(s, ['c', 'm', 'k'], 'other')).toEqual(['-', '22', '24*']);
+    expect(taken(s, ['c', 'm', 'k'])).toEqual(['11', '22', '14*']);
+    expect(taken(s, ['c', 'm', 'k'], 'other')).toEqual(['11', '22', '24*']);
   });
 
   it('survive a setup file, also two records that held one estimate', () => {
