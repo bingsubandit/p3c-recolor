@@ -49,3 +49,8 @@ if __name__ == "__main__":
         for zone in p.EDGE_SIGMA
     )
     print("SPREAD_SIGMA =", table)
+    sensor.green_filter = lambda m: m
+    print(
+        "SPREAD_SIGMA_GREEN_UNFILTERED =",
+        tuple(round(solve(zone[1], 1), 3) for zone in p.EDGE_SIGMA),
+    )

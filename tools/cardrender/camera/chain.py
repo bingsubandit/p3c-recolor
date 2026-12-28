@@ -2,7 +2,8 @@
 """From a linear render to a RAW file the app reads. Interface and order: README.md here.
 
 python chain.py SCENE_DIR TAGS.json OUT.dng [--glare SETTING] [--movement SIGMA ANGLE] [--distortion K1]
-                [--no-noise] [--seed N]
+                [--no-noise] [--green-filter signal|noise]
+                [--seed N]
 Writes OUT.dng and OUT.dng.truth.json."""
 
 import argparse
@@ -32,7 +33,7 @@ def load_scene(folder):
     return scene
 
 
-def mosaic(scene, tags, glare=None, movement=None, distortion=None):
+def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signal=True):
     """The noiseless light on each sensor pixel, in codes above black."""
     frame = optics.Frame(
         tags, scene.get("width", p.WIDTH), scene.get("height", p.HEIGHT)
@@ -69,7 +70,10 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None):
         & (uy >= y0 + trim)
         & (uy < y0 + rh - trim)
     )
-    planes = {c: optics.spread(fine[..., c], c, frame, x0, y0, s) for c in range(3)}
+    planes = {
+        c: optics.spread(fine[..., c], c, frame, x0, y0, s, filter_signal)
+        for c in range(3)
+    }
     planes = {c: optics.spline(v) for c, v in planes.items()}
     sub = (np.arange(s, dtype="f4") + 0.5) / s - 0.5
 
@@ -121,10 +125,11 @@ def run(
     distortion=None,
     noise=True,
     seed=0,
+    filter_signal=True,
 ):
     iso = tags["ISO"] if iso is None else iso
-    m = mosaic(scene, tags, glare, movement, distortion)
-    raw = sensor.expose(m, iso, np.random.default_rng(seed), noise)
+    m = mosaic(scene, tags, glare, movement, distortion, filter_signal)
+    raw = sensor.expose(m, iso, np.random.default_rng(seed), noise, filter_signal)
     truth = {
         "iso": iso,
         "glare": glare,
@@ -133,6 +138,7 @@ def run(
         if distortion is None
         else distortion,
         "noise": noise,
+        "green_filter": "signal and noise" if filter_signal else "noise only",
         "seed": seed,
         "clipped": float((raw >= p.WHITE).mean()),
     }
@@ -148,6 +154,7 @@ def main():
     ap.add_argument("--movement", nargs=2, type=float, metavar=("SIGMA", "ANGLE"))
     ap.add_argument("--distortion", type=float)
     ap.add_argument("--no-noise", action="store_true")
+    ap.add_argument("--green-filter", choices=("signal", "noise"), default="signal")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     start = time.time()
@@ -162,6 +169,7 @@ def main():
         distortion=a.distortion,
         noise=not a.no_noise,
         seed=a.seed,
+        filter_signal=a.green_filter == "signal",
     )
     dng.write(a.out, raw, tags)
     with open(a.out + ".truth.json", "w") as f:
