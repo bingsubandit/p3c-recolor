@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { planCard } from './card';
 import { bernoulliLlr, readWindows } from './cardDetectV2';
-import { finderRefusal, shortIssue } from './cardFinder';
+import { finderRefusal, needsRetake, shortIssue } from './cardFinder';
 import type { Quad } from './cardDetect';
 import type { QualityIssue } from './photoQuality';
 import { cardFinderV2, FINDER_READ, stamps, STAGES } from './stages';
@@ -59,20 +59,23 @@ describe('refusals say why and what to do', () => {
         'the pattern fits in more than one place',
         'there is a second card in the photo',
       ],
-      'There is a second card in the picture: retake with only one card.',
+      'Second card in the picture. Retake it with only one card, or click the corners of yours below.',
     ],
     [
       ['the card reaches past the edge of the photo'],
-      'The card is not completely visible: retake with all of it in the picture.',
+      'Card not completely visible. Retake it with all of it in the picture, or click its corners below.',
     ],
     [
       ['the strips go on beyond the end of this card'],
-      'The card is not completely visible: retake with all of it in the picture.',
+      'Card not completely visible. Retake it with all of it in the picture, or click its corners below.',
     ],
-    [['photo too small'], 'The photo is too small: use the full-size photo.'],
+    [
+      ['photo too small'],
+      'Photo too small. Use the full-size photo, or click its corners below.',
+    ],
     [
       ['alignment failed'],
-      'The card was not found: retake with all of it clear and evenly lit.',
+      'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
     ],
   ])('%j', (reasons, text) => expect(finderRefusal(reasons)).toBe(text));
 
@@ -97,6 +100,13 @@ describe('refusals say why and what to do', () => {
     expect(shortIssue(issue('cut-off'), []).message).toMatch(
       /not completely visible/,
     );
+  });
+  it('offers only a new photo for a dark or overexposed one', () => {
+    const dark = 'white reference is not clearly brighter than black';
+    expect(needsRetake(shortIssue(issue('no-reference'), [dark]))).toBe(true);
+    expect(needsRetake(shortIssue(issue('clipped-highlights'), []))).toBe(true);
+    expect(needsRetake(shortIssue(issue('cut-off'), []))).toBe(false);
+    expect(needsRetake(undefined)).toBe(false);
   });
   it('leaves warnings and other causes as they are', () => {
     for (const i of [
