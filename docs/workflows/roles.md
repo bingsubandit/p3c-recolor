@@ -17,6 +17,8 @@ Every task handed to another agent or person has these parts:
 
 Add the owner's rules from `AGENTS.md`, in particular "decisions only from correct data" and the honest-evaluation rule.
 
+Every research brief names the section "Closed questions" of `project/evidence-index.md` and says that nothing listed there is repeated without the new evidence it names.
+
 ## Lead (orchestrate and review)
 
 - **Scope:** designs, high-level decisions, review of results, keeping `project/handoff.md` and `project/decisions.md` current. No implementation and no manual work.

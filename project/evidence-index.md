@@ -4,6 +4,7 @@ One row per data set and question. Details: `data/measurements/README.md`. State
 
 Dec 27: the Dec 13 card was read again by card-rel-v2 (ledger 3e, targets-v3) as job 1's calibration input (preregistration Amendment 5). Same photos, not a new data set.
 Dec 27: job 1 was scored on 25 RAW photos of its cards (12 accepted), provisional, backing assumed dark ([results](research/job1-results-2026-12-27.md)). All 25 are now opened development data (reader, renderer); they score nothing again.
+Clipped solid yellow under lmmap (Dec 28, opened data, a lead): lmmap still forces a solid to its exact reading, floored at 1e-5; choosing yellow's blue on the card's own mixes lowers yellow + black (4 recipes) from 11.8 to 7.1 mean dE00, all cells 4.9 to 4.4, greens 7.1 to 7.6 (6 refits). Scripts: /home/user/p3c-keep/interior/.
 
 **Quality.** A: RAW, own black and white references, accepted. B: RAW with a known fault. C: phone-processed photo or other references; never base a decision on it (standing rule). X: unusable.
 **Test?** "Yes" means it can still score a frozen prediction once. "No" means it was fitted, scored or used for a choice; it can still be calibration input, size a test, or show that a question is already answered.
