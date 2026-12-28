@@ -76,3 +76,31 @@ today's runs are not reused), with the sample counts fixed below. No seeds are a
 
 Decision: Cycles passes 1 to 3: Cycles, and test 4 (her AMD card) goes into the PC folder. Cycles fails: Mitsuba. If
 Mitsuba also misses the exact reference of test 1: stop and report.
+
+## Owner's decision, Dec 28
+
+"No need to compare. If blender passes we just use it on gpu." No speed comparison. If Cycles passes tests 1 to 3 it
+is the renderer, on her AMD card. Test 4 shrinks to a correctness check: the card gives the processor's known values
+within the same limits (test scenes shipped with the expected values; hardware ray tracing on and off only if the first
+try fails). The PC folder then does, in one start, this check and the first real scene, with progress and time left.
+Card unusable or check failed: stop and report, no silent fallback.
+
+## Deciding runs of tests 1 and 2 (Dec 28, new seeds, counts as in the amendment)
+
+| test                                  | result                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| 1, Cycles against the exact solution  | **9 of 9 pass**: -0.06 to +0.02 % (+-0.05)                                |
+| 1, Mitsuba against the exact solution | **7 of 9**: black slabs -0.31 +-0.05 and -0.25 +-0.08 % fail              |
+| 2, Cycles against Mitsuba, 12 values  | **11 of 12**: white seam, green, -0.196 +-0.108 % (limit passed by 0.004) |
+| 2, the other white seams              | -0.14 +-0.13 and -0.14 +-0.09 %                                           |
+| 2, black side and far white           | 0.00 to +0.15 % (+-0.13)                                                  |
+
+By the letter Cycles does not pass test 2, so it does not pass 1 to 3; and Mitsuba misses the exact reference of test
+1\. The amendment's rule for that: **stop and report**. Test 3 was not run; its counts are in
+`cycles/rough_counts.json`.
+
+Seen on the way, deciding nothing:
+
+- Test 3's pilot (seeds 1001+, 4 seeds): rough surfaces mostly read higher in Cycles than in Mitsuba, up to +3.6 %.
+- Rough surfaces lose energy in **both** engines (single-scattering microfacets): a 1.2 mm slab of albedo 1 in a
+  white furnace gives 0.900 (Cycles) and 0.901 (Mitsuba), smooth 1.000 in both.

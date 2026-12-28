@@ -47,8 +47,11 @@ INKS = dict(
     K=([21.29064, 24.472, 16.98144], [0.271136, 0.277003, 0.303358]),
     W=([7.5, 10.0, 16.0], [0.999282, 0.999361, 0.999365]),
 )
-# samples a pixel and seeds of test 3, from the pilot (CYCLES.md)
-ROUGH = {}
+# samples a pixel and seeds of test 3, fixed from the pilot before the deciding run (CYCLES.md)
+with open(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "rough_counts.json")
+) as f:
+    ROUGH = json.load(f)
 # test 3: where the lights are (centre mm, size mm, up), and the camera's angle from the normal, degrees
 LIGHTS = dict(
     lamp=((-57.36, 0.0, 81.92), (40.0, 40.0), (0, 1, 0)),

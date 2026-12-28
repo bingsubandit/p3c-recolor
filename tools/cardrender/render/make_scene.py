@@ -15,7 +15,6 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 import lightfit
-import sensor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -35,13 +34,6 @@ PAPER = {
         [250, 495, 1650, 540],
         [1895, 640, 2010, 1000],
     ],
-}
-# sharp edges of the object against its background, marked by hand in crop pixels (x0, y0, x1, y1): the blur is
-# measured across them (sensor.py)
-EDGES = {
-    "APC_0048": [[21, 10.6, 107, 13], [10.3, 21, 9.3, 111]],
-    "APC_0052": [[40, 12, 14, 76], [12, 96, 26, 126]],
-    "APC_0056": [[129, 2, 110.6, 96], [112, 101, 158, 135]],
 }
 SLICED = os.path.join(
     HERE, "../../../project/test-prints/card-2026-12-13/sliced_cells.json"
@@ -131,22 +123,6 @@ def camera(pose, f, size, crop_points, aperture=APERTURE):
         crop=[int(lo[0]), int(lo[1]), int(hi[0] - lo[0]), int(hi[1] - lo[1])],
         aperture_radius=aperture,
         focus=float(np.median(depth)),
-    )
-
-
-def camera_facts(prefix, cam):
-    """What sensor.py needs: the DNG's noise profile, filter array, vignetting gain at the crop and colour matrix."""
-    with open(prefix + ".json") as f:
-        j = json.load(f)
-    with open(prefix + ".tags.json") as f:
-        t = json.load(f)
-    x, y, w, h = cam["crop"]
-    at = ((x + w / 2) / cam["width"], (y + h / 2) / cam["height"])
-    return dict(
-        noise=t["ifd1.noise"],
-        cfa=t["ifd1.cfa"],
-        gain=sensor.vignette_gain(t["ifd1.op3"], *at),
-        matrix=j["cm"],
     )
 
 
@@ -270,10 +246,9 @@ def card_scene(prefix, out, focal):
         facts=dict(pose_rms_px=round(rms, 2), focal_px=round(float(f), 1), light=facts),
     )
     spec["sheets"].append(phone(cam))
-    spec.update(sensor=camera_facts(prefix, cam), edges=EDGES["APC_0056"])
     with open(out, "w") as fh:
         json.dump(spec, fh)
-    print(out, spec["facts"], cam["crop"], spec["sensor"]["gain"])
+    print(out, spec["facts"], cam["crop"])
 
 
 def t1_scene(prefix, clicks, out):
@@ -334,7 +309,6 @@ def t1_scene(prefix, clicks, out):
         facts=dict(pose_rms_px=round(rms, 2), focal_px=round(float(f), 1), light=facts),
     )
     spec["sheets"].append(phone(cam))
-    spec.update(sensor=camera_facts(prefix, cam), edges=EDGES[photo])
     with open(out, "w") as fh:
         json.dump(spec, fh)
     print(out, spec["facts"], cam["crop"])

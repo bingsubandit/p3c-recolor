@@ -12,7 +12,6 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import make_scene
-import sensor
 
 ZOOM = 4
 
@@ -40,17 +39,11 @@ def main():
             image = np.load(os.path.join(d, "linear.npy"))
             with open(os.path.join(d, "facts.json")) as f:
                 facts = json.load(f)
-            if facts.get("scale", 1) > 1:
-                cam, scale = spec["sensor"], facts["scale"]
-                args = (cam, cam["matrix"], cam["gain"])
-                sigma, width = sensor.blur_of(real, image, scale, spec["edges"], *args)
-                image = sensor.sense(
-                    image, scale, sigma, *args, np.random.default_rng(1)
-                )
-                print(
-                    d,
-                    f"edge sigma in the photo {width:.2f} px, blur added {sigma:.2f} px",
-                )
+            k = facts.get("scale", 1)
+            if k > 1:  # the light on each photo pixel; no camera effects yet (research/camera-model-2026-12.md)
+                image = image.reshape(
+                    image.shape[0] // k, k, image.shape[1] // k, k, 3
+                ).mean((1, 3))
             tiles.append((f"{os.path.basename(d)} {facts['spp']}spp", image))
             q = [np.quantile(a[..., 1], [0.1, 0.5, 0.9]) for a in (image, real)]
             print(d, "green render/photo at 10, 50, 90 %:", np.round(q[0] / q[1], 2))
