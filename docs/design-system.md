@@ -64,5 +64,5 @@ Solid ring: calibrated spool. Dashed ring: estimate. Half-filled circle: some fi
 - **Screen readers**: every symbol has a name ("Cyan, calibrated"; "Match: close, 3 of 5"; "Magenta 55 percent, Yellow 45 percent").
 - **Open and closed** is always visible: the button looks open, a chevron turns, `aria-expanded` says it. One floating panel at a time (`hooks/useExclusive.ts`).
 - **Keyboard**: menus follow the WAI-ARIA menu patterns; Escape closes and returns focus.
-- **Message**: bottom centre above the facts line (above the dock on a phone), over everything except dialogs. Errors and open questions stay until dismissed or answered.
+- **Message**: bottom centre above the facts line (above the dock on a phone), over everything except dialogs (a `Dialog` is placed at the top of the page, so no panel it is opened from can hold it below a message). Errors and open questions stay until dismissed or answered.
 - **Selected colour on the far side**: turn the model to show it, unless reduced motion is on; then jump.
