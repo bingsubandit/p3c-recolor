@@ -111,6 +111,8 @@ U.20 next card finder (2026-12-28): in the app, off (`cardDetectV2.ts`, `CARD_FI
 
 U.21 see-through (owner, 2026-12-28): one checkbox in place of "Not see-through / Clear / Tinted". A filament is clear or tinted by its colour (`lib/filaments/seeKind.ts`; a saved kind stays until the colour changes). A part has no tint or distance of its own: it takes the picked see-through filament, else the one closest in colour. The filament editor's button reads "Save". Not checked on a print.
 
+3C follow-up, calibration print for see-through filaments (owner, 2026-12-28; not a release gate, holds nothing up): design calculated ([note](research/transparent-calibration-design-2026-12.md)): a one-piece card, 49 min, one photo and an optional second against the light. Next: waits for the result of 3C.2 (if its fitted form passes, no user print is needed), then the renderer checks. For the lead before the 3C.2 photos: the registered model takes the tiles as endless, which can cost 1 to 5 dE00 from behind.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
