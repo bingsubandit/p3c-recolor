@@ -45,7 +45,7 @@ def check(orientation):
         np.save(os.path.join(tmp, "linear.npy"), np.dstack([fine] * 3))
         np.save(os.path.join(tmp, "frame.npy"), np.dstack([shown] * 3))
         tags = dict(Orientation=orientation)
-        scene = to_chain.convert(tmp, tags, os.path.join(tmp, "out"))
+        scene = to_chain.convert([tmp], tags, os.path.join(tmp, "out"))
         assert (scene["width"], scene["height"]) == (width, height)
         r, s = scene["region"], scene["samples_per_px"]
         region = np.load(os.path.join(tmp, "out", "region.npy"))
@@ -70,7 +70,24 @@ def check_noise():
     assert np.allclose(got, want, rtol=0.05), (got, want)
 
 
+def check_parts():
+    with tempfile.TemporaryDirectory() as tmp:
+        dirs = []
+        for k in range(4):
+            dirs.append(os.path.join(tmp, str(k)))
+            os.mkdir(dirs[k])
+            with open(os.path.join(dirs[k], "facts.json"), "w") as f:
+                facts = dict(alpha=0.2, camera={}, region_decoded=[], seeds=[k])
+                json.dump(dict(facts, samples_per_pixel=16), f)
+            np.save(os.path.join(dirs[k], "linear.npy"), np.full((4, 4, 3), k, "f4"))
+            np.save(os.path.join(dirs[k], "frame.npy"), np.full((4, 4, 3), k, "f4"))
+        facts, fine, _, half, half_samples = to_chain.load(dirs)
+        assert (facts["samples_per_pixel"], half_samples) == (64, 32)
+        assert np.allclose(fine, 1.5) and np.allclose(half, 0.5)
+
+
 for o in SHOWN:
     check(o)
+check_parts()
 check_noise()
 print("ok")

@@ -310,6 +310,7 @@ def run(
     threads=0,
     log=print,
     work=None,
+    first=0,
 ):
     """Region in batches, then the coarse frame. The running sum is kept in `work` (default `out`). Without `alpha`
     the roughness is drawn from its range with the scene's name as seed. Returns the facts."""
@@ -341,7 +342,7 @@ def run(
         total = np.load(os.path.join(work, f"sum{done}.npy")) if done else 0.0
         start = time.time()
         for b in range(done, batches):
-            total = total + shot(scene, 1 + b, batch, tmp).astype(float)
+            total = total + shot(scene, 1 + first + b, batch, tmp).astype(float)
             path = os.path.join(work, f"sum{b + 1}.npy")
             np.save(path + ".part.npy", total)
             os.replace(path + ".part.npy", path)
@@ -368,7 +369,7 @@ def run(
         margin_sensor_px=margin,
         samples_per_pixel=max(batches, done) * batch,
         half_samples=batches // 2 * batch,
-        seeds=list(range(1, max(batches, done) + 1)),
+        seeds=list(range(1 + first, first + max(batches, done) + 1)),
         alpha=alpha,
         alpha_range=list(ALPHA_RANGE),
         camera=cam,
@@ -390,6 +391,7 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="CPU")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--first", type=int, default=0, help="batches rendered elsewhere")
     a = ap.parse_args()
     with open(a.scene) as f:
         spec = json.load(f)
@@ -404,6 +406,7 @@ def main():
         a.device,
         a.threads,
         lambda s: print(s, flush=True),
+        first=a.first,
     )
 
 
