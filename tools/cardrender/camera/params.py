@@ -17,6 +17,9 @@ EDGE_SIGMA = ((1.20, 1.39, 1.09), (1.61, 1.71, 1.33))
 # calibrate_spread.py, which inverts the edge fit through this chain.
 SPREAD_SIGMA = ((1.165, 1.458, 1.051), (1.584, 1.780, 1.299))
 
+# green when the green filter acts on noise only (it then does not shape the edge): inner, outer
+SPREAD_SIGMA_GREEN_UNFILTERED = (1.360, 1.686)
+
 # 4, lateral colour: radial shift in px (outward positive) = c1 R + c3 R^3 + c5 R^5 (ca.py on edges.json)
 LATERAL = {0: (0.3561, -2.7632, 2.6637), 2: (-0.3858, 10.9833, -15.1738)}
 LATERAL_R_MAX = 0.8  # fit valid to here; held constant beyond
@@ -57,6 +60,8 @@ GAIN = {
     640: 0.586,
 }
 # constant term per ISO, codes^2, R G B (green after the filter): checks.py constants (ISO 125: the plan's)
+# ISO 250 and 320 are less certain (lead, Dec 28): the dark blocks there gave fine texture, not noise. 320: the dark-area
+# read noise of noise.json; 250: variance in electrons interpolated between 200 and 320, in log ISO.
 NOISE_A = {
     64: (4.45, 3.84, 4.2),
     80: (4.73, 4.89, 5.03),
@@ -64,8 +69,8 @@ NOISE_A = {
     125: (8.0, 7.9, 7.5),
     160: (8.35, 7.5, 7.8),
     200: (11.47, 11.61, 11.25),
-    250: (21.44, 33.4, 19.75),
-    320: (19.76, 23.77, 19.14),
+    250: (17.68, 17.81, 17.48),
+    320: (16.3, 16.3, 16.3),
     400: (17.76, 16.5, 17.93),
     500: (18.39, 17.54, 18.23),
     640: (18.68, 17.31, 17.24),

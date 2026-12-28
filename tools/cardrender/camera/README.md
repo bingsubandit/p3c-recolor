@@ -6,7 +6,7 @@ decoder and card reader like any photo (`app/sims/card_intake.sim.ts`).
 
 ```
 python3 tags.py PHOTO.dng tags.json                      # needs exiftool
-python3 chain.py SCENE tags.json out.dng [--glare 48|96|192|384|768|1536|veil] [--movement SIGMA_PX ANGLE_DEG]
+python3 chain.py SCENE tags.json out.dng [--glare 48|96|192|384|768|1536|veil] [--movement SIGMA_PX ANGLE_DEG] [--green-filter signal|noise]
 python3 test_camera.py                                   # known answers per effect (numpy, scipy)
 python3 closure.py OUT                                   # line A0, then app/sims/camera_closure.sim.ts
 python3 calibrate_spread.py                              # params.SPREAD_SIGMA from the measured edge widths
@@ -56,8 +56,9 @@ as 1 from the RAW file of this photo), unclipped, without noise or denoising.
 
 ## Limits
 
-- The green filter is a fixed linear kernel measured on flat areas; what the phone does at edges is unknown.
+- The green filter is a fixed linear kernel measured on flat areas; what the phone does at edges is unknown, so
+  `--green-filter noise` keeps it off the signal (green's spread is then solved without it). A4 is reported both ways.
 - The spread values are upper limits (print edges are not sharp), measured across horizontal edges only, used as round.
-- Noise constants: ISO 250 rests on one photo, and it and ISO 320 exceed the plan's 3.1 to 4.3 codes (fine texture in
-  the dark blocks is the likely cause). ISO outside 64 to 640 is refused.
-- A0 holds with every effect when the expected value includes the colour shading left after the tag (effect 8).
+- ISO 250 and 320 noise constants are less certain (dark-area read noise and an interpolation, `params.py`). ISO
+  outside 64 to 640 is refused.
+- A0 closure is the figure without the colour shading left after the tag (effect 8), which no decoder can undo.
