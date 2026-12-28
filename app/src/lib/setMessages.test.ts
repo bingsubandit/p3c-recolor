@@ -286,7 +286,7 @@ describe('set notes (plain language)', () => {
     ]);
     const n = setNotes(s, { calibratedOn: P3C_ID });
     expect(n.map((x) => x.id)).toEqual(['see-through', 'printer']);
-    expect(n[0].text).toContain('Mark a solid part see-through');
+    expect(n[0].text).toContain('Mark a solid part transparent');
     // the mixed filament types are a warning of lib/warnings.ts, not a note here
     expect(n[1].text).toBe('Calibrated on a P3C.');
     for (const x of n) expect(x.text).not.toMatch(/\brole\b/i);

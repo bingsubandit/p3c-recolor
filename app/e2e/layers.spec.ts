@@ -31,7 +31,7 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(page.locator('aside.right .alts')).toBeVisible();
   await expect(page.getByTestId('print-summary')).toHaveCount(0);
   // painted colors are surface-only: no see-through control
-  await expect(page.getByLabel('See-through', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Transparent', { exact: true })).toHaveCount(0);
 
   // hide and show all
   await rows.nth(0).getByRole('button', { name: 'Hide colour' }).click();
@@ -79,10 +79,10 @@ test('layers: a see-through part without a clear filament says what to add and e
   await rows.first().locator('.rowhead').click();
   await expect(page.getByText('solid part')).toBeVisible();
   await page
-    .getByRole('checkbox', { name: 'See-through', exact: true })
+    .getByRole('checkbox', { name: 'Transparent', exact: true })
     .check();
-  await expect(page.getByText('see-through', { exact: true })).toBeVisible();
-  await expect(page.getByText('Needs a see-through spool')).toBeVisible();
+  await expect(page.getByText('transparent', { exact: true })).toBeVisible();
+  await expect(page.getByText('Needs a transparent spool')).toBeVisible();
   // the export checklist warns that the print stays opaque
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   await expect(
@@ -133,13 +133,13 @@ test('layers: a see-through part with an added colour is exported solid in the m
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
   await page
-    .getByRole('checkbox', { name: 'See-through', exact: true })
+    .getByRole('checkbox', { name: 'Transparent', exact: true })
     .check();
-  await expect(page.getByText('see-through', { exact: true })).toBeVisible();
+  await expect(page.getByText('transparent', { exact: true })).toBeVisible();
   await expect(page.getByTestId('see-estimate')).toBeVisible();
   // a colour added to the clear filament: the part prints in a mix of the two
-  await page.getByLabel('See-through added colour').selectOption('1');
-  await page.getByLabel('See-through colour amount').selectOption('0.2');
+  await page.getByLabel('Transparency added colour').selectOption('1');
+  await page.getByLabel('Transparency colour amount').selectOption('0.2');
   await expect(page.getByTestId('see-estimate')).toBeVisible();
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
@@ -236,7 +236,7 @@ test('layers: one see-through checkbox on a filament and on a part, kept over un
   await page.getByRole('button', { name: 'Custom filament…' }).click();
   await page.getByLabel('Filament name').fill('Blue glass');
   await page.getByLabel('Filament colour', { exact: true }).fill('#2a6fd0');
-  const own = page.getByRole('checkbox', { name: 'Filament see-through' });
+  const own = page.getByRole('checkbox', { name: 'Filament transparent' });
   await own.check();
   await page
     .getByRole('dialog', { name: /^Filament for slot/ })
@@ -250,11 +250,11 @@ test('layers: one see-through checkbox on a filament and on a part, kept over un
 
   const rows = page.locator('.palette .row');
   await rows.first().locator('.rowhead').click();
-  const box = page.getByRole('checkbox', { name: 'See-through', exact: true });
+  const box = page.getByRole('checkbox', { name: 'Transparent', exact: true });
   await box.check();
-  const filament = page.getByLabel('See-through filament');
-  const added = page.getByLabel('See-through added colour');
-  const thickness = page.getByLabel('See-through thickness in mm');
+  const filament = page.getByLabel('Transparency filament');
+  const added = page.getByLabel('Transparency added colour');
+  const thickness = page.getByLabel('Transparency thickness in mm');
   await filament.selectOption('4');
   await thickness.fill('3');
   await added.selectOption('1');

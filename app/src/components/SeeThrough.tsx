@@ -31,23 +31,24 @@ export function SeeThrough({
             onChange(row.id, e.target.checked ? { kind: 'clear' } : undefined)
           }
         >
-          <Icon name="droplets" /> See-through
+          <Icon name="droplets" /> Transparent
         </Checkbox>
       </div>
       {t && (
-        <div className="adjhead">
+        <div className="seefields">
           <Field inline label="Thickness">
             <TextField
               type="number"
-              unit="mm"
+              unit={
+                typeof t.thicknessMm !== 'number' &&
+                info?.thicknessMm !== undefined
+                  ? 'mm, auto'
+                  : 'mm'
+              }
               min={0.1}
               step={0.5}
-              aria-label="See-through thickness in mm"
-              placeholder={
-                info?.thicknessMm !== undefined
-                  ? `auto (${info.thicknessMm.toFixed(1)})`
-                  : 'auto'
-              }
+              aria-label="Transparency thickness in mm"
+              placeholder={info?.thicknessMm?.toFixed(1) ?? 'auto'}
               value={typeof t.thicknessMm === 'number' ? t.thicknessMm : ''}
               onChange={(e) => {
                 const v = e.target.value === '' ? 'auto' : +e.target.value;
@@ -58,7 +59,7 @@ export function SeeThrough({
           </Field>
           <Field inline label="Behind">
             <SelectField
-              aria-label="See-through background"
+              aria-label="Transparency background"
               value={t.background ?? 'white'}
               onChange={(e) =>
                 onChange(row.id, {
@@ -75,7 +76,7 @@ export function SeeThrough({
           {info && info.candidates.length > 1 && (
             <Field inline label="Filament">
               <SelectField
-                aria-label="See-through filament"
+                aria-label="Transparency filament"
                 value={info.slot ?? ''}
                 onChange={(e) =>
                   onChange(row.id, { ...t, slot: +e.target.value })
@@ -92,7 +93,7 @@ export function SeeThrough({
           {info?.mixes && info.mixes.length > 0 && (
             <Field inline label="Add colour">
               <SelectField
-                aria-label="See-through added colour"
+                aria-label="Transparency added colour"
                 value={added?.slot ?? ''}
                 onChange={(e) => {
                   const m = info.mixes!.find((x) => x.slot === +e.target.value);
@@ -119,7 +120,7 @@ export function SeeThrough({
           {added && (
             <Field inline label="Amount">
               <SelectField
-                aria-label="See-through colour amount"
+                aria-label="Transparency colour amount"
                 value={info!.mix!.share}
                 onChange={(e) =>
                   onChange(row.id, {
@@ -140,7 +141,7 @@ export function SeeThrough({
       )}
       {t && info?.slot === undefined && (
         <p className="note warn" role="status">
-          <StatusSymbol kind="warn" /> Needs a see-through spool
+          <StatusSymbol kind="warn" /> Needs a transparent spool
         </p>
       )}
       {t && info?.slot !== undefined && !info.hex && (

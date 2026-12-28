@@ -128,7 +128,7 @@ export const LIGHT_PRESETS: readonly LightPreset[] = [
     id: 'backlit',
     label: 'Backlit',
     rationale:
-      'A light panel behind the model (white background, key from behind and above): see-through material glows, opaque stays dark.',
+      'A light panel behind the model (white background, key from behind and above): transparent material glows, opaque stays dark.',
     sky: 0.12,
     ground: 0.12,
     lights: [{ az: 180, el: 25, k: 0.8 }],
