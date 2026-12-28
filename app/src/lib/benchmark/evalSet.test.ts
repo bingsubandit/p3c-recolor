@@ -273,8 +273,12 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
       captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
       seeds: [1, 2],
       calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
+      // as the real set: cyan (slot 3) has no published colour
       publishedHex: Object.fromEntries(
-        SET_3A.filaments.map((f) => [f.slot!, { hex: f.hex, source: 'test' }]),
+        SET_3A.filaments.map((f) => [
+          f.slot!,
+          { hex: f.hex, source: 'test', standIn: f.slot === 3 },
+        ]),
       ),
     };
     const calibrations = config.captureSets.flatMap((s, i) =>
@@ -310,6 +314,15 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     await expect(
       freezeEval({ ...opts, config: { ...config, publishedHex: {} } }),
     ).rejects.toThrow(/no published hex/);
+    const noSolids = captures.map((c) => ({
+      ...c,
+      readings: c.readings.filter(
+        (x) => card.nubs[x.index].recipe.slots.length > 1,
+      ),
+    }));
+    await expect(freezeEval({ ...opts, captures: noSolids })).rejects.toThrow(
+      /no measured colour/,
+    );
     await freezeEval(opts);
     await expect(freezeEval(opts)).rejects.toThrow(/nothing is rewritten/);
     const read = (f: string) => readFileSync(join(outDir, f), 'utf8');
@@ -361,7 +374,22 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     const arm = other.withCalibration.arms['prusa:a'];
     expect(arm.n).toBe(28);
     expect(arm.oursMinusTheirs.lo).toBeLessThanOrEqual(arm.oursMinusTheirs.hi);
-    expect(Object.keys(other.formulas)).toHaveLength(5);
+    expect(Object.keys(other.formulas)).toEqual([
+      'bambu',
+      'prusa',
+      'pp_yn2',
+      'imagemap',
+    ]);
+    // the stand-in arms and Prusa refitted are reported without a word
+    expect(other.withoutCalibration.arms.prusa.n).toBe(28);
+    expect(other.withoutCalibration.arms.prusa.mark).toBe(
+      'no published colour; stand-in',
+    );
+    expect(other.withoutCalibration.arms.prusa).not.toHaveProperty('verdict');
+    expect(other.withCalibration.arms['prusa-refit:a'].mark).toBe(
+      'not as shipped',
+    );
+    expect(other.formulas.prusa).toBe(arm.verdict);
 
     // a changed, a missing and an unlisted arm file each make the scoring fail
     const allow = { allowRehearsal: true };
