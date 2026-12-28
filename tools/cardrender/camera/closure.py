@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Line A0: known flat colours through the chain with noise and glare off, to be read back by the app's decoder
+"""Line A0 (the closure value is noshade's): known flat colours through the chain with noise and glare off, to be read back by the app's decoder
 (app/sims/camera_closure.sim.ts). Writes OUT/full.dng (every effect) and OUT/noshade.dng (without the colour shading
 left after the tag, effect 8, which no decoder can undo) with the value each patch must read in expected.json.
 

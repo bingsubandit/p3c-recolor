@@ -47,6 +47,19 @@ class Spread(unittest.TestCase):
                 width = calibrate_spread.fitted_width(p.SPREAD_SIGMA[zone][c], c)
                 self.assertAlmostEqual(width, p.EDGE_SIGMA[zone][c], delta=0.005)
 
+    def test_edge_widths_with_the_filter_on_noise_only(self):
+        kept, sensor.green_filter = sensor.green_filter, lambda m: m
+        try:
+            for zone, r in enumerate((0.1, 0.7)):
+                sigma = float(optics.spread_sigma(r, 1, filter_signal=False))
+                self.assertAlmostEqual(
+                    calibrate_spread.fitted_width(sigma, 1),
+                    p.EDGE_SIGMA[zone][1],
+                    delta=0.005,
+                )
+        finally:
+            sensor.green_filter = kept
+
     def test_zones(self):
         for zone, r in enumerate((0.1, 0.7)):
             for c in range(3):
@@ -167,6 +180,31 @@ class Sensor(unittest.TestCase):
             corr(raw[0::2, 1::2], raw[1::2, 0::2]), 0.21, delta=0.015
         )
         self.assertLess(abs(corr(raw[0::2, 0::2], raw[1::2, 1::2])), 0.005)
+
+    def test_green_filter_switch(self):
+        step = np.zeros((400, 400), "f4")
+        step[:, 200:] = 1000
+        rng = lambda: np.random.default_rng(3)
+        clean = sensor.expose(step, 125, rng(), noise=False, filter_signal=False)
+        np.testing.assert_array_equal(clean, step + p.BLACK)
+        self.assertFalse(
+            np.array_equal(sensor.expose(step, 125, rng(), noise=False), clean)
+        )
+        flat = np.full((1600, 1600), 100, "f4")
+        a, b = (
+            sensor.expose(flat, 125, rng(), filter_signal=f).astype("i4")
+            for f in (True, False)
+        )
+        self.assertLessEqual(int(np.abs(a - b).max()), 1)
+
+    def test_dark_read_noise_at_250_and_320(self):
+        for iso in (250, 320):
+            self.assertTrue(all(3.1 <= np.sqrt(a) <= 4.3 for a in p.NOISE_A[iso]))
+        electrons = lambda iso: np.array(p.NOISE_A[iso]) * p.GAIN[iso] ** 2
+        t = np.log(250 / 200) / np.log(320 / 200)
+        np.testing.assert_allclose(
+            electrons(250), (1 - t) * electrons(200) + t * electrons(320), rtol=2e-3
+        )
 
     def test_fixed_maps_are_fixed_and_noise_is_not(self):
         flat = np.full((64, 64), 500, "f4")

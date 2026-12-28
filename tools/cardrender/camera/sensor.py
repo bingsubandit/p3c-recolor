@@ -55,9 +55,11 @@ def green_filter(m):
     return out
 
 
-def expose(m, iso, rng, noise=True):
-    """m: noiseless mosaic in codes above black. Returns the file's codes."""
+def expose(m, iso, rng, noise=True, filter_signal=True):
+    """m: noiseless mosaic in codes above black. Returns the file's codes. The green filter was measured on flat areas;
+    filter_signal=False lets it act on the noise alone."""
     m = m.astype("f4", copy=True)
+    clean = None if filter_signal else m.copy()
     if noise:
         b, read = noise_terms(iso)
         gain, offset = fixed_maps(m.shape)
@@ -70,5 +72,5 @@ def expose(m, iso, rng, noise=True):
                 + offset[dy::2, dx::2]
             )
             m[dy::2, dx::2] = v
-    m = green_filter(m)
+    m = green_filter(m) if filter_signal else clean + green_filter(m - clean)
     return np.clip(np.round(m + p.BLACK), 0, p.WHITE).astype("<u2")
