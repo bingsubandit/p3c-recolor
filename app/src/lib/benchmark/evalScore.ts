@@ -372,7 +372,7 @@ export function analyseEval(
  * method, ours uncalibrated the estimate.
  */
 export function analyseRivals(
-  cfg: Pick<EvalConfig, 'recipes' | 'shipped'>,
+  cfg: Pick<EvalConfig, 'recipes' | 'shipped' | 'publishedHex'>,
   score: Pick<EvalScore, 'errors' | 'references' | 'rivals'>,
 ) {
   const primary = cfg.recipes.flatMap((x, i) =>
@@ -385,6 +385,7 @@ export function analyseRivals(
     return x[k];
   };
   return compareRivals({
+    standIn: Object.values(cfg.publishedHex ?? {}).some((p) => p.standIn),
     estimate: at(score.references.estimate),
     calibrated: at(score.errors[cfg.shipped].map((r) => mean(r.map(mean)))),
     blind: Object.fromEntries(

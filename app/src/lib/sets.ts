@@ -19,6 +19,7 @@ import {
   replaceRecord,
   takeBack,
   lookupFit,
+  lookupSetFits,
   recordNew,
   retire,
   unretire,
@@ -169,6 +170,7 @@ interface FitEntry {
   fittedAt: string;
   source: OpticsSource;
   printer: string;
+  reference?: true;
 }
 interface FitMatch {
   entry: FitEntry;
@@ -182,6 +184,7 @@ const entryOf = (r: CalibrationRecord, f: FilamentOptics): FitEntry => ({
   fittedAt: r.fittedAt,
   source: r.source,
   printer: r.printerModel,
+  ...(f.asReference ? { reference: true as const } : {}),
 });
 
 /**
@@ -194,13 +197,16 @@ function matchSetFits(
   family: Family,
   store: CalibrationStore = calibrations(),
 ): (FitMatch | undefined)[] {
-  const printer = printerKey(activePrinter());
-  return set.filaments.map((f) => {
-    const m = lookupFit(store, fitKey(f), printer, family);
-    return m.record && m.optics
+  return lookupSetFits(
+    store,
+    set.filaments.map(fitKey),
+    printerKey(activePrinter()),
+    family,
+  ).map((m) =>
+    m.record && m.optics
       ? { entry: entryOf(m.record, m.optics), record: m.record }
-      : undefined;
-  });
+      : undefined,
+  );
 }
 function setCalibrationOf(
   set: FilamentSet,
@@ -1337,7 +1343,12 @@ function droppedCalibration(
   const status = calibrationStatus(cur);
   const slot = cur.filaments.findIndex((f, i) => {
     const g = next.filaments[i];
-    return status[i].calibrated && f.hex === g.hex && fitKey(f) !== fitKey(g);
+    return (
+      status[i].calibrated &&
+      !status[i].reference &&
+      f.hex === g.hex &&
+      fitKey(f) !== fitKey(g)
+    );
   });
   if (slot < 0) return;
   const f = cur.filaments[slot];
@@ -2034,6 +2045,8 @@ export interface FilamentStatus {
   slot: number;
   name: string;
   calibrated: boolean;
+  /** black or white held at its estimate beside the fitted filaments: not fitted itself */
+  reference?: true;
   /** ISO date of the fit ('built-in' for the shipped CMYKW optics) */
   fittedAt?: string;
   source?: string;
@@ -2094,7 +2107,12 @@ export function calibrationStatus(
       name: f.name,
       calibrated: !!e,
       ...(e
-        ? { fittedAt: e.fittedAt, source: e.source, printer: e.printer }
+        ? {
+            fittedAt: e.fittedAt,
+            source: e.source,
+            printer: e.printer,
+            ...(e.reference ? { reference: true as const } : {}),
+          }
         : {}),
       family: fam.family,
       ...(held ? { note: RECALIBRATE_V3 } : {}),
@@ -2163,7 +2181,9 @@ const rebuildable = (): boolean =>
 /** Filament keys of the set's calibrated filaments (what a partial calibration file says it measured). */
 export const calibratedKeys = (set: FilamentSet = activeSet()): string[] =>
   calibrationStatus(set).flatMap((st, i) =>
-    st.calibrated ? [filamentKey(identityOfLegacy(set.filaments[i]))] : [],
+    st.calibrated && !st.reference
+      ? [filamentKey(identityOfLegacy(set.filaments[i]))]
+      : [],
   );
 
 /**
@@ -2409,10 +2429,21 @@ function addRecord(
   set: FilamentSet,
   idx: readonly number[],
   optics: (i: number) => Omit<FilamentOptics, 'key'> | undefined,
+  /** 0-based filaments the fit held as references, kept in the record as such */
+  references: readonly number[] = [],
 ): void {
   const filaments = set.filaments.flatMap((f, i) => {
-    const o = idx.includes(i) ? optics(i) : undefined;
-    return o ? [{ key: fitKey(f), ...o }] : [];
+    const reference = !idx.includes(i) && references.includes(i);
+    const o = idx.includes(i) || reference ? optics(i) : undefined;
+    return o
+      ? [
+          {
+            key: fitKey(f),
+            ...o,
+            ...(reference ? { asReference: true as const } : {}),
+          },
+        ]
+      : [];
   });
   changeCalibrations((s) => recordNew(s, meta, filaments));
 }
@@ -2445,6 +2476,8 @@ export async function recordFit(
     shots: Parameters<typeof savePictures>[1];
     plan: Parameters<typeof savePictures>[2];
   },
+  /** 0-based filaments the fit held at their estimate as references */
+  references: readonly number[] = [],
 ): Promise<void> {
   if (ticket && !ticketValid(ticket)) throw new StaleResultError();
   const s = activeSet();
@@ -2473,6 +2506,7 @@ export async function recordFit(
         }
       );
     },
+    references,
   );
   // not awaited: a reader waits for the write, and nothing else depends on it
   if (readings) {
@@ -2592,7 +2626,7 @@ export function filamentHistory(f: SetFilament): FilamentRecord[] {
   return store.records
     .filter(
       (r) =>
-        r.filaments.some((x) => keys.includes(x.key)) &&
+        r.filaments.some((x) => keys.includes(x.key) && !x.asReference) &&
         !hiddenRecord(store, r.id),
     )
     .sort((a, b) => time(b) - time(a))

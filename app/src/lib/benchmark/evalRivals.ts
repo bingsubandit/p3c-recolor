@@ -28,10 +28,21 @@ export const RIVALS_CALIBRATED: readonly string[] = RIVALS_BLIND.map(
   (f) => `${f}:a`,
 );
 
-/** A published hex and where it was read. */
+/** The formulas that carry words: each as its maker ships it. */
+export const VERDICT_FORMULAS = [
+  'bambu',
+  'prusa',
+  'pp_yn2',
+  'imagemap',
+] as const;
+/** Why an arm is reported without a word. */
+export const NOT_AS_SHIPPED = 'not as shipped';
+export const STAND_IN = 'no published colour; stand-in';
+/** A published hex and where it was read; `standIn`: nobody publishes one and `hex` stands in for it. */
 export interface PublishedHex {
   hex: string;
   source: string;
+  standIn: boolean;
 }
 
 export interface RivalPrediction {
@@ -168,20 +179,27 @@ export interface Comparison {
   ours: Statistics;
   arms: Record<
     string,
-    Statistics & { oursMinusTheirs: Paired; verdict: Verdict }
+    Statistics & {
+      oursMinusTheirs: Paired;
+      /** absent exactly when `mark` says why */
+      verdict?: Verdict;
+      mark?: string;
+    }
   >;
 }
 
 /**
- * Per recipe errors in; out, with words: the estimate against the published hex, the calibrated method against the
- * measured colour and against the published hex, and per formula a word over both (ahead only of both, never the better
- * one picked).
+ * Per recipe errors in; out: the estimate against the published hex, the calibrated method against the measured colour
+ * and against the published hex, and per formula a word over both of its arms (ahead only of both, never the better one
+ * picked). Arms of Prusa with refitted constants carry no word; where a filament's published colour is a stand-in
+ * (`standIn`) the published-hex arms carry none either and the measured colour alone decides.
  */
 export function compareRivals(e: {
   estimate: number[];
   calibrated: number[];
   blind: Record<string, number[]>;
   withCard: Record<string, number[]>;
+  standIn: boolean;
 }) {
   type Raw = Record<
     string,
@@ -197,28 +215,42 @@ export function compareRivals(e: {
       calibratedAgainstUncalibrated: { ours: e.calibrated, theirs: e.blind },
     },
   });
-  const comparison = (name: string): Comparison => ({
+  const shipped = VERDICT_FORMULAS as readonly string[];
+  const comparison = (name: string, standIn: boolean): Comparison => ({
     ours: raw[name].ours,
     arms: Object.fromEntries(
-      Object.entries(raw[name].theirs).map(([k, x]) => [
-        k,
-        { ...x, verdict: verdictOf(x.oursMinusTheirs) },
-      ]),
+      Object.entries(raw[name].theirs).map(([k, x]) => {
+        const mark = !shipped.includes(k.split(':')[0])
+          ? NOT_AS_SHIPPED
+          : standIn
+            ? STAND_IN
+            : null;
+        return [
+          k,
+          mark
+            ? { ...x, mark }
+            : { ...x, verdict: verdictOf(x.oursMinusTheirs) },
+        ];
+      }),
     ),
   });
-  const withCalibration = comparison('withCalibration');
-  const againstPublished = comparison('calibratedAgainstUncalibrated');
+  const withCalibration = comparison('withCalibration', false);
+  const againstPublished = comparison(
+    'calibratedAgainstUncalibrated',
+    e.standIn,
+  );
   return {
-    withoutCalibration: comparison('withoutCalibration'),
+    withoutCalibration: comparison('withoutCalibration', e.standIn),
     withCalibration,
     calibratedAgainstUncalibrated: againstPublished,
     formulas: Object.fromEntries(
-      RIVALS_BLIND.map((f) => [
+      VERDICT_FORMULAS.map((f) => [
         f,
-        formulaVerdict([
-          againstPublished.arms[f].verdict,
-          withCalibration.arms[`${f}:a`].verdict,
-        ]),
+        formulaVerdict(
+          [againstPublished.arms[f], withCalibration.arms[`${f}:a`]].flatMap(
+            (x) => (x.verdict ? [x.verdict] : []),
+          ),
+        ),
       ]),
     ),
   };

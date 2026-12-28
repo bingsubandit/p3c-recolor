@@ -347,7 +347,9 @@ function CardCalibration({
 
   const calibrated = statuses.filter((f) => f.calibrated).length;
   const undetermined =
-    coverage?.materials.filter((m) => m.state !== 'calibrated') ?? [];
+    coverage?.materials.filter(
+      (m) => m.state !== 'calibrated' && !m.asReference,
+    ) ?? [];
   const stageText =
     stage === 'coverage'
       ? 'Checking the patches'
