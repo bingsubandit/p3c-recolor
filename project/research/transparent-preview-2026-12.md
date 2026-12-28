@@ -1,0 +1,109 @@
+# Transparent colours: why they look grey, and how to show them
+
+Dec 28 2026, researcher. Status: proposal, no product code. Simulation and prototype only, **nothing here is checked on a print**. Code: branch `transpview-proto` (`app/proto/`, `app/sims/transpview_*.sim.ts`). No colour values are listed; L and C are CIELAB lightness and chroma.
+
+## Conclusion
+
+1. **The grey is mostly a fault in our optics, not the print.** A see-through filament with a high TD gets one grey absorption for all three channels, `14 / TD` (`muPriorAt`, `app/src/lib/filaments.ts`). At TD 100 that is 0.14 per mm: a 1.2 mm wall cannot absorb enough of any channel to be coloured. The albedo search stops at its end (0) without a word and the published colour is lost.
+2. **The veil, the blur and the missing parts come from the drawing method**, three.js screen-space transmission.
+3. **Fix the optics first** (small change), then replace the drawing by **depth peeling with our own R and T per wall**, an established WebGL2 method. No path tracing.
+4. Real prints with thin tinted walls are paler than the spool, and dark on a dark ground. We show that as it is.
+
+## Reproduction
+
+Real app, example `colours.3mf`, set Cyan, Magenta, Yellow marked see-through with TD 100: the same greyed pink and beige swatches and the same blurred veil as in the owner's pictures. That her set had such TDs is an inference from this match. TD 100 is common: filamentcolors.xyz gives its top value ("at least 100") to most clear and many tinted spools, SUNLU Transparent Orange among them. With the SUNLU four, orange (TD 100) turns greyish pink while red and blue (no TD, so our default 2.5 mm) are drawn **opaque**. Both are wrong for spools the owner calls "see-through like colored glass".
+
+## 1. Swatches: where the colour goes
+
+Seven target colours like those in her picture, mean chroma 53.9, nearest mix chosen anew at each stage. The order of the stages affects the shares.
+
+| Stage (CMY, TD 100)                                                 | Mean chroma | Mean dE00 to target | Share of the loss |
+| ------------------------------------------------------------------- | ----------- | ------------------- | ----------------- |
+| Today                                                               | 17.7        | 25.0                |                   |
+| (b) Tint read as a tint (`transparentOptics`) instead of `muPrior`  | 40.1        | 14.3                | 62 %              |
+| (c) Hollow part seen over white instead of "interior light is lost" | 50.1        | 11.2                | 28 %              |
+| (a) Left: thin walls and the reach of three filaments               | (53.9)      |                     | 10 %              |
+
+- (b) at TD 30: 36.9 today, 40.1 with the tint. Without a TD: 51.1 today, but only because the filament is treated as opaque.
+- (c) `rback` counts light that enters the interior as lost. That is a deliberate bound for opaque walls. For a see-through wall it means "in front of a black hole". Over black even right optics give chroma 9.7.
+- (d) Match: "Closest colour" gave the same 12 mixes as "Keep hue" in both sets, so no measurable share (I did not confirm separately that the click solved again). The SUNLU set has no yellow or green: mean chroma stays near 20 with any optics, only the distance improves (21.6 to 16.3 to 14.6 dE00).
+- (e) Display: no loss. Dividing by the white level 0.85 only lightens.
+- (a) depends on the real tint strength, which is **assumed** (published colour = light passed by 5 mm). Hollow magenta part over white: chroma 73, 67, 49 for 2.5, 5, 10 mm.
+
+**What a published colour means:** filamentcolors.xyz measures printed swatches with a colorimeter; its page does not say what lies behind them. Prusa says colour and TD are measured, not how. For the manufacturer colours in OpenPrintTag I found no method. So none is known to be a transmission colour.
+
+## 2. 3D view
+
+- **Parts behind missing:** three.js draws opaque objects into a buffer and see-through ones read only that buffer. They never see each other (stated by its maintainers).
+- **Blur:** roughness 0.12 to 0.37 reads a blurred copy, at half resolution (`Viewer.tsx`, `transmissionResolutionScale`).
+- **Veil:** the mean transmission is the blend weight and the rest is painted with the swatch, which is already grey. The tint is then multiplied by that mean a second time.
+- **Wrong depth:** one crossing of 1.2 mm for the whole model (`previewOptics.ts`), whatever the part's walls, back wall or infill. `SCATTER_LOSS` 0.5 is a hand value.
+- **Odd overlaps:** all faces of a material are drawn unsorted; which inner face wins depends on triangle order.
+
+Test scene, mean chroma over the parts: today 6.5; right optics with today's drawing 38.3; both 44.7. So optics are about five sixths of the greyness, while drawing causes all of the blur and missing parts.
+
+## 3. Established methods
+
+| Method                                             | Order                      | True thickness            | R and T per layer        | Overlapping, touching, open meshes                          | Cost on a phone                     | For our three.js 0.187 (WebGL2)                                                                                 |
+| -------------------------------------------------- | -------------------------- | ------------------------- | ------------------------ | ----------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Depth peeling**                                  | exact to N layers          | yes, every entry and exit | yes                      | overlap right; touching faces need a tie rule; open mesh ok | N geometry passes, 8 bytes/px/layer | demo by gkjohnson, MIT, not a package; about 200 lines                                                          |
+| Dual depth peeling                                 | exact                      | yes                       | needs two-ended blending | same                                                        | N/2 + 1 passes, float blending      | Babylon.js has it (Apache-2.0, 5 passes = 10 layers, WebGL2, no refraction); not for three.js                   |
+| Per-pixel lists                                    | exact                      | yes                       | yes                      | same                                                        | one pass, unbounded memory          | needs storage buffers: WebGPU only                                                                              |
+| Weighted blended                                   | approximate                | no                        | no, alpha only           | overlap wrong for strong tints                              | one pass                            | ships in three.js for WebGPURenderer only (`OITPassNode`, excludes transmission); `three-wboit`, MIT, last 2023 |
+| Moment-based                                       | approximate                | approximate               | no                       | fails with many surfaces (authors)                          | two passes                          | none found                                                                                                      |
+| Sorted triangles                                   | wrong where they intersect | no                        | alpha only               | flips while turning                                         | sort per frame                      | built in per object only                                                                                        |
+| Stochastic, accumulated                            | right on average           | no                        | alpha only               | ok                                                          | one pass, noisy until still         | `alphaHash` in three.js                                                                                         |
+| Entry and exit depth with absorption (glTF volume) | one body at a time         | yes, convex closed bodies | T only                   | overlap wrong                                               | two passes                          | glTF's `thickness` is a baked stand-in and needs a closed mesh                                                  |
+| Screen-space transmission (now)                    | none between parts         | no                        | no                       | see section 2                                               | one extra pass                      | built in                                                                                                        |
+
+**Others.** Babylon.js: dual depth peeling. three.js product viewers: screen-space transmission with the same limit. PrusaSlicer's colour preview does not show filament transparency (its blog); Bambu Studio users set an opacity on the filament colour by hand (forum). Film and dental software trace paths; `three-gpu-pathtracer` (MIT) could make an optional still picture, not proposed. VTK and model-viewer were not verified.
+
+**Choice: depth peeling.** Exact, WebGL2, and the only listed method available to us that gives every wall crossing. **Fallback:** the same method with 4 layers at half resolution while the view moves, full resolution and edge smoothing when it stops; without float textures, the opaque view.
+
+## 4. Proposal: one set of optics, one composition
+
+Per recipe a small table of wall reflectance R(t) and transmittance T(t), three channels, from adding-doubling with a refracting surface. Every view composes from back to front:
+
+`colour = R(wall) + T(wall) x colour behind`, wall = min(1.2 mm / cos of the refracted angle, half the path); infill between walls as absorption at its density; solid parts use the full path.
+
+**The starting formula R + T² B / (1 - R B) was tested and is right only for a sheet lying flat on a board.** There light reaches the background only through the sheet. A body standing in a room has its background lit from the side, so light passes once. Against a 3D Monte Carlo with refraction (even light; tinted slabs, hollow and solid cubes, two cubes behind each other), mean dE00:
+
+| Rule                        | 3 flat slabs | 7 bodies |
+| --------------------------- | ------------ | -------- |
+| Today's three.js parameters | 23.9         | 12.6     |
+| Absorption and surface only | 20.9         | 7.8      |
+| R + T² B / (1 - R B)        | **4.4**      | 13.6     |
+| **R + T B**                 | 16.6         | **3.3**  |
+| R + T B / (1 - R B)         | 19.5         | 4.2      |
+
+All rows got the tint optics, so this compares drawing alone. The rule was picked on these same scenes; the build step needs new ones as its test. Worst bodies: solid cube 8.6, two cubes in line 8.1.
+
+**Not right in real time:** the shifted image through solid bodies (refraction); light spreading sideways; coloured shadows on the floor. **Matters most: frosting.** Printed ridges blur what is far behind while things in contact stay clear; our older note puts direct light at 3 to 7 % as printed. The prototype is therefore too glassy. Do not add a made-up blur: it needs a measured spread angle, and 3C.2 does not measure one. Also open: mixes in a standing wall look different level and from above (stripes side by side or behind each other; mean 14 dE00 in `transparent-filaments.md`); the prototype averages them.
+
+**Cost.** Software rendering, 1100 x 860 (no real GPU was available, so **laptop and phone times are unknown**): 6,000 triangles: now 626 ms, 8 layers 245 ms, 12 layers 394 ms. 989,000 triangles: now 2.0 s, 8 layers 2.6 s, half size 2.7 s, so there vertices are the limit, not pixels. Memory 8 bytes per pixel and layer: about 80 MB for 8 layers at 1440 x 900. Table: 3.3 ms per thickness and channel, about 0.3 s per recipe at 32 thicknesses, in a worker.
+
+**What 3C.2 settles:** cloudiness and absorption of Clear, one tint strength, and the surface form. They already meet in one value, `SEE_THROUGH_FORM` (`lib/seeThrough.ts`); steps 1 to 3 must read it. It does not test hollow parts, frosting or a part in front of a distant background.
+
+## 5. Drawing a see-through colour
+
+Mock-ups with predicted colours: (1) half on white, half on black; (2) small checker; (3) on white with a dark corner. **Recommended: 3.** The large area is the colour that is matched, the corner says "see-through" and shows how much; no text, no new symbol, works on the round spool. Opaque colours stay plain. The checker is too busy at swatch size and reads as "empty".
+
+## Steps
+
+1. **Tint optics for see-through filaments in mixes (small; plainly a bug).** Pass `transparentInit: 'A'` from the app's estimate callers (`userState/estimates.ts`, `buildSetTable` in `filaments.ts`, `sets.ts`). **Keep the default of `modelFromSet` at 'B'**: the frozen test code (`sims/lib/s3cPlateSteps.ts`) calls it without the option. `quickOptics` gets the same optics. TD is then unused for these filaments. Leave `runCalibration.ts` alone. Put the option into the stored-estimate key only for sets with a see-through filament. Tests: sets without one byte-equal (`presetModelsPreG1`); s3c rehearsal unchanged; new: a tinted filament with TD 100 keeps its hue and at least the chroma of its optics, and TD 100 and no TD give the same colour.
+2. **Swatch over white with a dark corner (small to medium).** Recipes containing a see-through filament are predicted as a hollow part over white and over black; matching uses white, the default of see-through parts already. Opaque recipes untouched. Test: a clear and an opaque recipe in one set; screenshots.
+3. **R and T tables (medium).** `lib/lightmodel/v2/slabTable.ts` in a worker, cached by optics. Test against the kernel on slabs over white and black, and new 3D scenes fixed beforehand, limit set before running.
+4. **Peeling renderer (large).** `viewerPeel.ts` replaces the transmissive materials and `previewOptics`' hand values: 8 layers, opaque parts in the first pass, front to back, ties of touching faces broken by part id. **Pair entry and exit by closed shell (`partIds`), not by colour region:** painted colours share one mesh, and the prototype pairs by region. Unpaired faces count as a wall without infill. Tests: layer order on two overlapping cubes, touching cubes, an open mesh, pixel colour against the table (`viewerColour.spec.ts` style), both browsers. Measure on the owner's laptop and phone before it becomes the default; otherwise the fallback.
+5. **After 3C.2:** set `SEE_THROUGH_FORM`. Then stripes by view angle, and frosting once a spread angle is measured.
+
+**Saved projects:** locked and hand-set mixes stay. For sets with a see-through filament the estimate is recomputed once (99 s for three filaments here) and automatic mixes can change, shown by the existing undo step "Update colours for the new estimate". Other sets: no change. Exports change only through changed mixes.
+
+## Decision needed
+
+Step 1 changes a recorded rule: the start 'B' may change only by the result of the see-through print (`decisions.md`, 3C gap G1). Reason to do it now: 'B' was kept as a neutral default, but it cannot represent a tint at a high TD. The registered baseline stays frozen, and the print still decides the strengths.
+
+Closed questions touched: "The hollow interior" (evidence index). Not reopened: opaque walls keep `rback`; only recipes with a declared see-through filament are seen against a stated background.
+
+## Sources
+
+[three.js on transmission](https://discourse.threejs.org/t/objects-with-transmission-not-showing-objects-behind/47113), [depth peeling demo](https://github.com/gkjohnson/three-depthpeeling-demo) and [its discussion](https://discourse.threejs.org/t/demo-order-independent-transparency-with-depth-peeling/88044), [Babylon.js](https://doc.babylonjs.com/features/featuresDeepDive/materials/advanced/transparent_rendering), [moment-based](https://cg.ivd.kit.edu/publications/2018/mboit/Muenstermann2018-MBOIT.pdf), [weighted blended](https://jcgt.org/published/0002/02/09/) (cited by three.js, not read), [stochastic](https://www.cse.chalmers.se/~d00sint/StochasticTransparency_I3D2010.pdf), [glTF volume](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_volume/README.md), [filamentcolors.xyz](https://filamentcolors.xyz/about/), [Prusa TD table](https://help.prusa3d.com/article/hueforge-filament-transparency-values-and-hexcodes_762314), [Prusa blog](https://blog.prusa3d.com/lets-play-with-filament-transparency-how-to-make-amazing-lifelike-color-photos-with-simple-color-change_104338/), [Bambu forum](https://forum.bambulab.com/t/how-to-define-filament-color-as-transparent/15299). Per-pixel lists, dual peeling costs and stochastic cost: general knowledge, not looked up.
