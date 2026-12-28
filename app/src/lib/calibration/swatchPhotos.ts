@@ -5,7 +5,8 @@
 // still has a colour it recorded. A colour typed in, imported or recorded before has no record.
 import { hash53 } from './card';
 import { combineMeasurements, type DroppedReading } from './combine';
-import { rereadShot } from './reread';
+import { rereadAway } from './recalcWork';
+import { storedNubs } from './reread';
 import type { MeasuredNub } from './measure';
 import {
   shotFacts,
@@ -166,33 +167,60 @@ const storedPicture = async (key: string): Promise<StoredPicture | undefined> =>
     StoredPicture | undefined;
 
 /**
- * Read the stored pictures of a record again with today's reading, as the dialog did: the mixes' measured colours
- * (`swatchMeasurements`). Undefined when a picture is gone or cannot be used.
+ * Each card of a record: its photos' readings as stored, and read again from the pictures with today's reading (a
+ * small copy from a setup file does not replace the stored ones). Undefined when a picture is gone or cannot be used.
  */
-export async function rereadSwatch(r: SwatchReading) {
+export async function swatchCards(r: SwatchReading) {
   const swatch = rebuildSwatchPlan(r.plan);
-  const measured: MeasuredNub[] = [];
-  for (const [k, { plan, offset }] of swatch.cards.entries()) {
-    const photos: MeasuredNub[][] = [];
+  const cards: {
+    stored: MeasuredNub[][];
+    read: MeasuredNub[][];
+  }[] = [];
+  for (const [k, { plan }] of swatch.cards.entries()) {
+    const stored: MeasuredNub[][] = [],
+      read: MeasuredNub[][] = [];
     for (const shot of r.cards[k].shots) {
       const p = await storedPicture(
         pictureKey(r.takenAt, swatchBlock(r.id, k), shot.photo),
       );
-      const read = p && (await rereadShot(p, shot, plan, r.scale));
-      if (!read) return undefined;
-      photos.push(read);
+      const before = storedNubs(shot, plan);
+      const after =
+        p && !('small' in p)
+          ? await rereadAway({ picture: p, shot, plan, bases: r.scale })
+          : p && before;
+      if (!after) return undefined;
+      stored.push(before);
+      read.push(after);
     }
-    const asked = plan.nubs
-      .filter((n) => n.kind === 'recipe')
-      .map((n) => n.index);
-    measured.push(
-      ...combineMeasurements(photos, asked).nubs.map((n) => ({
-        ...n,
-        index: n.index + offset,
-      })),
-    );
+    cards.push({ stored, read });
   }
+  return { swatch, cards };
+}
+
+/** The mixes' measured colours from the photos of each card (`swatchMeasurements`). */
+export function swatchRows(
+  swatch: SwatchPlan,
+  photos: readonly MeasuredNub[][][],
+) {
+  const measured = swatch.cards.flatMap(({ plan, offset }, k) =>
+    combineMeasurements(
+      photos[k],
+      plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
+    ).nubs.map((n) => ({ ...n, index: n.index + offset })),
+  );
   return swatchMeasurements(swatch, measured);
+}
+
+/** The colours of a record read again, as the dialog got them. */
+export async function rereadSwatch(r: SwatchReading) {
+  const got = await swatchCards(r);
+  return (
+    got &&
+    swatchRows(
+      got.swatch,
+      got.cards.map((c) => c.read),
+    )
+  );
 }
 
 /** Put a record in the place of the one with its id. */

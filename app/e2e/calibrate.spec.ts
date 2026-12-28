@@ -306,13 +306,30 @@ test('calibration: an older fit is recalculated in the background and Undo bring
         out: store.retired.some((x) => x.record === r.id),
       }));
     });
-  // as an older build stored it: a fit without a stamp
+  // as an older build stored it: a fit without a stamp, whose method gave other optics from the same readings
   const age = () =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
+      const scale = (f: { mut: number[] }) =>
+        (f.mut = f.mut.map((v) => v * 1.05));
       const key = 'p3c-recolor.calibrations.v1';
       const store = JSON.parse(localStorage.getItem(key)!);
-      for (const r of store.records) delete r.fit;
+      for (const r of store.records) {
+        delete r.fit;
+        r.filaments.forEach(scale);
+      }
       localStorage.setItem(key, JSON.stringify(store));
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const open = indexedDB.open('p3c-recolor');
+        open.onsuccess = () => resolve(open.result);
+      });
+      const request = <T>(r: IDBRequest<T>) =>
+        new Promise<T>((resolve) => (r.onsuccess = () => resolve(r.result)));
+      const kv = () => db.transaction('kv', 'readwrite').objectStore('kv');
+      const readings = 'p3c-recolor.calibration-readings.v1';
+      const stored = JSON.parse((await request(kv().get(readings))) as string);
+      for (const b of stored.blocks) b.fitted.forEach(scale);
+      await request(kv().put(JSON.stringify(stored), readings));
+      db.close();
     });
   await age();
   await page.reload();

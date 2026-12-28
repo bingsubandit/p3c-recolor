@@ -36,6 +36,8 @@ export interface CalibrationStore {
   aside?: unknown[];
   /** record or swatch reading id -> the stages it was last recalculated, or left as it is, under */
   tried?: Record<string, string>;
+  /** recalculations begun, by record or swatch reading: the stage versions and how often */
+  attempts?: Record<string, { at: string; n: number }>;
   /** recalculated records the user took back with Undo */
   undone?: string[];
 }
@@ -407,14 +409,20 @@ export function takeBack(
 ): CalibrationStore {
   const record = store.records.find((r) => r.id === id);
   if (!record) return store;
-  const next = unretire(store, entries);
+  // what was forgotten since stays forgotten
+  const forgotten = new Set(
+    store.retired.filter((r) => r.record === id && r.forgot).map((r) => r.key),
+  );
+  const next = unretire(
+    store,
+    entries.filter((e) => !forgotten.has(e.key)),
+  );
   return {
     ...record.filaments.reduce((s, f) => retire(s, id, f.key), next),
     undone: [...(store.undone ?? []), id],
   };
 }
 
-/** Whether a record is not to be offered again: recalculated since, or a recalculation that was taken back. */
+/** Whether a record is not to be offered again: a recalculation that was taken back. */
 export const hiddenRecord = (store: CalibrationStore, id: string): boolean =>
-  store.undone?.includes(id) ||
-  store.records.some((r) => r.replaces === id && !store.undone?.includes(r.id));
+  !!store.undone?.includes(id);

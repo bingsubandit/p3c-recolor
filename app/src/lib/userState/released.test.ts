@@ -33,11 +33,11 @@ import { KEYS } from '../state/storage';
 import { applyImport, planImport, readUserStateFile } from './file';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { writeStored, type Stored } from '../../../tests/helpers/releasedState';
 
 const mem = installMemStorage({ enumerable: true });
 const { stores } = installFakeIdb();
 const DIR = resolve(__dirname, '../../../tests/fixtures/released');
-const ROOT = resolve(__dirname, '../../../..');
 const WRITE = !!process.env.WRITE_RELEASED;
 afterAll(removeFakeIdb);
 
@@ -79,22 +79,6 @@ function check(
   if (want.model === STAGES.model) expect(mine.colours).toEqual(want.colours);
 }
 
-interface Stored {
-  local: Record<string, string | { file: string }>;
-  idb: Record<string, unknown>;
-}
-/** Picture records hold bytes: `{ $type, $bytes }` in the fixture. */
-const bytes = (v: unknown): unknown => {
-  if (Array.isArray(v)) return v.map(bytes);
-  if (!v || typeof v !== 'object') return v;
-  const o = v as Record<string, unknown>;
-  if (typeof o.$bytes === 'string') {
-    const u8 = Uint8Array.from(Buffer.from(o.$bytes, 'base64'));
-    return o.$type === 'ArrayBuffer' ? u8.buffer : u8;
-  }
-  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, bytes(x)]));
-};
-
 async function empty(): Promise<void> {
   await Sets.resetSetupForTests();
   mem.clear();
@@ -104,12 +88,7 @@ async function empty(): Promise<void> {
 
 async function browser(s: Stored): Promise<void> {
   await empty();
-  const text = (v: string | { file: string }) =>
-    typeof v === 'string' ? v : readFileSync(resolve(ROOT, v.file), 'utf8');
-  for (const [k, v] of Object.entries(s.local)) mem.set(k, text(v));
-  if (!stores.has('kv')) stores.set('kv', new Map());
-  for (const [k, v] of Object.entries(s.idb))
-    stores.get('kv')!.set(k, bytes(v));
+  writeStored(s, mem, stores);
   await Sets.restoreSetup();
   Corr.loadPersisted();
 }
@@ -204,6 +183,9 @@ const LOADERS: Record<string, (folder: string) => Promise<void>> = {
     }
     check(folder, got, colours);
   },
+  // a calibration as the builds before photo reading 2 and 3 stored it (recalculate.slow.test.ts brings it up to date)
+  read1: (folder) => LOADERS.browser(folder),
+  read2: (folder) => LOADERS.browser(folder),
   'calibration-v1': calibrationFile,
   'calibration-v2': calibrationFile,
   async sessions(folder) {
