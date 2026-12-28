@@ -324,6 +324,8 @@ const keyOf = (
     Array.from(mat.optics.alb),
     mat.optics.g ?? 0,
     mat.ri,
+    // the model's observation and the prior's are computed differently, also where their optics agree
+    !!mat.model,
   ]);
 };
 
