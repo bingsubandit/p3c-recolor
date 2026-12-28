@@ -24,7 +24,7 @@ VIEWS, LAMPS = (20, 35, 55), ("lamp", "window")
 FILAMENTS = dict(
     white=check.channel(check.WHITE, 1), black=check.channel(check.BLACK, 1)
 )
-VIEW_MM, PIXELS, SPP, SE_AIM, MAX_SEEDS = 1.5, 16, 4096, 0.006, 64
+VIEW_MM, PIXELS, SPP, SE_AIM, MAX_SEEDS = 2.0, 16, 4096, 0.006, 64
 
 
 def heights(alpha, seed=1):
@@ -41,7 +41,13 @@ def heights(alpha, seed=1):
     field = field.real / field.real.std()
     patches = int(round(SIDE / PATCH))
     e = -np.log(1 - (np.arange(patches**2) + 0.5) / patches**2)
-    rough = alpha / np.sqrt(rng.permutation(e)).reshape(patches, patches)
+    # placed along a low-discrepancy sequence, so that any part of the block the camera sees has every roughness in
+    # its share (a random order left the rare steep patches, which make the far tail, to luck)
+    i, j = np.mgrid[0:patches, 0:patches]
+    order = np.argsort(
+        np.argsort(np.mod(0.7548776662 * i + 0.5698402910 * j, 1.0).ravel())
+    )
+    rough = alpha / np.sqrt(e[order]).reshape(patches, patches)
     at = np.arange(n) * patches // n
     sigma = rough[np.ix_(at, at)] * CORRELATION / 2
     # joins narrow against the patches, so that the mixture keeps its shares (slopes within 3 % of GGX up to 99 %)
@@ -80,7 +86,7 @@ def block(h):
     )
 
 
-def scene_for(alpha, rough_model, mat, threads):
+def scene_for(alpha, rough_model, mat, threads, seed=1):
     """The block in check.py's scene: flat with MULTI_GGX on top, or the relief; sides and bottom smooth in both."""
     import bpy
 
@@ -90,7 +96,9 @@ def scene_for(alpha, rough_model, mat, threads):
     scene = check.cycles_scene(case, threads)
     bpy.data.objects.remove(bpy.data.objects["body"])
     smooth = bpy.data.materials["m"]
-    verts, tris, on_top = block(np.zeros((2, 2)) if rough_model else heights(alpha))
+    verts, tris, on_top = block(
+        np.zeros((2, 2)) if rough_model else heights(alpha, seed)
+    )
     mesh = bpy.data.meshes.new("body")
     mesh.from_pydata(verts.tolist(), [], tris.tolist())
     mesh.materials.append(smooth)
