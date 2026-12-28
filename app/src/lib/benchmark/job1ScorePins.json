@@ -54,6 +54,7 @@
   "app/src/lib/calibration/cardGeometry.ts": "141bfb7ac4da68930eef76a7cc3b7e314e54397cdb5d5bd60c6548248bd79ac6",
   "app/src/lib/calibration/cardMeasure.ts": "84cf756e08cc7826c2ff25ef0ec86a74aee0fb774e680076d365a09f7682458d",
   "app/src/lib/calibration/cardSide.ts": "ed31ca68796374909441e4532a24831352b5ef502272c205b5738d2e42fea454",
+  "app/src/lib/calibration/centre.ts": "85540729e5cf5211255e76afdef7ee80e0a96c57ab8bb05a9e803a7edb7133d8",
   "app/src/lib/calibration/coverageDecision.ts": "187ae076546965d85492c8984a88391aa8063602cb2fd6d87e838037d4747b6b",
   "app/src/lib/calibration/fitSearch.ts": "3d506a17d0bd83dc73b515470a9fe9bca81f7c7b8030e480c85abc8be3328db7",
   "app/src/lib/calibration/guards.ts": "8156fa2291ae29daaa299aa6b0c310b463881c03a2baa28b9ba8cce863f536e7",
