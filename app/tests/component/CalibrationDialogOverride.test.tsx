@@ -20,15 +20,15 @@ type Report = (issues: QualityIssue[]) => void;
 /** Report a photo's cells and issues, as CardPhotos does when a photo has been read (both in one commit). */
 let report: Report;
 vi.mock('../../src/components/CardPhotos', () => ({
-  CardPhotos: ({ onMeasured, onQuality }: CardPhotosProps) => {
+  CardPhotos: ({ onMeasured, onPhotos, onQuality }: CardPhotosProps) => {
     const send: Report = (issues) => {
-      onMeasured(
-        ALL.map((index) => ({
-          index,
-          raw: [0.3, 0.3, 0.3],
-          lin: [0.3, 0.3, 0.3],
-        })),
-      );
+      const nubs = ALL.map((index) => ({
+        index,
+        raw: [0.3, 0.3, 0.3] as [number, number, number],
+        lin: [0.3, 0.3, 0.3] as [number, number, number],
+      }));
+      onMeasured(nubs);
+      onPhotos?.([nubs], []);
       onQuality?.(issues);
     };
     report = send;
@@ -38,17 +38,20 @@ vi.mock('../../src/components/CardPhotos', () => ({
 }));
 
 const used: { coverage?: number[]; fit?: number; saved?: number[] } = {};
+/** the filaments the coverage stand-in calls determined: not all, so the fit takes every accepted cell */
+let determined = [0, 1];
 vi.mock('../../src/lib/calibration/cardCoverageRun', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/calibration/cardCoverageRun')>()),
   // the two Monte Carlo estimates before the fit: any model will do
-  cleanEstimate: async () => ({}),
+  cleanEstimate: async () =>
+    (await import('../../src/lib/calibration/store')).currentModel(),
   runCoverage: async (
     _model: unknown,
     _plan: unknown,
     accepted: ReadonlySet<number>,
   ) => {
     used.coverage = [...accepted].sort((a, b) => a - b);
-    return { accepted: { calibrated: [0, 1, 2, 3, 4], materials: [] } };
+    return { accepted: { calibrated: determined, materials: [] } };
   },
 }));
 vi.mock('../../src/lib/calibration/inputs', async (orig) => ({
@@ -68,6 +71,7 @@ vi.mock('../../src/lib/calibration/fit', async (orig) => ({
 }));
 
 beforeEach(() => {
+  determined = [0, 1];
   vi.spyOn(Sets, 'recordFit').mockImplementation(async (...args) => {
     used.saved = args[5]?.readings.map((r) => r.cell).sort((a, b) => a - b);
   });
@@ -120,6 +124,14 @@ describe('CalibrationDialog: the cells that reach the fit', () => {
     await user.click(box());
     await user.click(fitButton());
     await expectFitOn(ALL);
+  });
+
+  it('every filament determined: the flagged cells are among the colour cells fitted', async () => {
+    determined = [0, 1, 2, 3, 4];
+    const user = await toPhoto([block]);
+    await user.click(box());
+    await user.click(fitButton());
+    await expectFitOn(ALL.slice(0, CELLS));
   });
 
   it('box ticked then unticked: nothing is fitted', async () => {
