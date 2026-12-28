@@ -104,3 +104,63 @@ Seen on the way, deciding nothing:
 - Test 3's pilot (seeds 1001+, 4 seeds): rough surfaces mostly read higher in Cycles than in Mitsuba, up to +3.6 %.
 - Rough surfaces lose energy in **both** engines (single-scattering microfacets): a 1.2 mm slab of albedo 1 in a
   white furnace gives 0.900 (Cycles) and 0.901 (Mitsuba), smooth 1.000 in both.
+
+## Lead's decision, Dec 28: the renderer is Cycles
+
+By the letter it missed one of 12 comparisons with Mitsuba (over the limit by 0.004 points). Against the exact solution
+it passed 9 of 9, while Mitsuba, the other side of that comparison, missed the exact solution on black by 0.3 %. The
+rule means "right within 0.3 %", and the owner wants Blender if it is right. The missed line stays in the table as
+missed. Mitsuba stays a cross-check only.
+
+## Rough surface (replaces test 3; limits written before the deciding runs)
+
+One-reflection microfacet surfaces lose energy: a fault of the model. Candidate: Cycles' Multiscatter GGX glass
+(`MULTI_GGX`), alpha = Blender roughness squared = 0.1, 0.2, 0.4. A screening run (4 seeds, `cycles/furnace.py`) had
+been seen when this was written: multiscatter near 1.000, single scatter down to 0.43.
+
+- **Energy.** White furnace with the surface on the scattering plastic (extinction 7.5 /mm, albedo 1, 1.2 mm), seen
+  from outside and from inside, at 0, 45 and 70 degrees from the normal. Pass, every value: |radiance - 1| plus its
+  95 % half-width within 0.3 %. 16 seeds from 201.
+- **Directions.** Referee: the same block with real relief of smooth facets (flat triangles) with the slope statistics
+  of GGX: Gaussian random fields (correlation 25 um) in patches of 0.25 mm whose Beckmann roughness is
+  alpha / sqrt(E), E taking the quantiles of Exp(1), which gives GGX slopes exactly (`cycles/relief.py`). Lamp and
+  window, white and black (green), views 20, 35 (near the lamp's mirror) and 55 degrees. Pass: the median of
+  |flat / relief - 1| over the 36 cases at most 2 %, none above 5 % by more than twice its standard error; the relief
+  itself passes the furnace within 0.5 %.
+- Fail: real fine relief in the renders instead of a roughness number.
+
+Stated before the referee's first run: its slopes, measured on the mesh, are within 3 % of GGX from the 25th to the
+99th percentile (the 99.9th is 13 % low); each case is sampled until its standard error is 0.6 % (8 to 64 seeds).
+
+The referee's first run (seen; alpha 0.1 to 0.4, up to 27 % apart) was faulty and decides nothing: its roughness
+patches lay in random order, so the 1.5 mm the camera saw did not hold the steep patches in their share (under a window
+far off the mirror it moved by 38 to 224 %), and its furnace had a black floor under the block (0.766; without it
+1.000). Fixed before the second run: patches along a low-discrepancy sequence, 2 mm in view, no floor; limits
+unchanged, new relief and render seeds. On a surface alone, three realisations then agree with each other within about
+2 % and with single-scatter GGX within 3 to 10 %: the referee is no finer than that.
+
+Her card and driver (checked 2026-12-28; the card is probably an RX 9070, not confirmed). Blender renders on RX 9000
+cards since 4.4 and uses HIP RT by default on AMD since 5.1 (release notes); the manual asks for AMD driver 24.9.1 or
+later. AMD's 26.5.1 broke Cycles in Blender 5.1 and older only (projects.blender.org issue 158350), which the folder's
+5.3.1 is not; AMD's own release notes list Blender crashes under 26.5.2 to 26.6.4 (advising 26.3.1) and list them as
+fixed in 26.7.1. So the folder asks for 26.7.1 or newer when it cannot use the card. It writes the card and driver
+first, checks with hardware ray tracing on and off and renders only with a setting that passed. Host memory while
+rendering the three scenes on the processor, Blender included, peaks at 1.9 GB, so they should fit 16 GB of card memory.
+
+Second run (run 52350806680, limits as written): **failed**. 36 cases, median |flat/relief - 1| 3.82 % (limit 2 %), 15
+above 5 % by more than 2 se (limit none). Furnace of the relief 1.00000 at every angle, so energy is settled on both
+sides; the directions are not.
+
+| alpha | white           | black           |
+| ----- | --------------- | --------------- |
+| 0.1   | -3.4 to +1.1 %  | -4.9 to +4.3 %  |
+| 0.2   | -0.9 to +3.2 %  | -0.7 to +14.1 % |
+| 0.4   | +7.1 to +17.9 % | +3.2 to +30.1 % |
+
+What this does and does not show. The relief (correlation 25 um, up to 0.3 mm high at alpha 0.4) is not small against
+the mean free path (0.05 to 0.13 mm): with extinction scaled down the white differences change sign, so part of the gap
+is light moving sideways under the bumps, which a flat face cannot have, and part is the surface model (black stays 24 %
+apart with a tenth of the extinction). By the rule written before the run the renders should use real fine relief instead
+of a roughness number. Not done: it is a design question for the lead. A relief fine enough for these slopes (4 um steps)
+over a whole card crop is some hundred million triangles, and the real print's roughness and its correlation length have
+not been measured. The scenes still use MULTI_GGX at alpha 0.2.
