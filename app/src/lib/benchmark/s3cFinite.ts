@@ -65,10 +65,33 @@ function fresnel(ci: number, n1: number, n2: number): number {
   return (a * a + b * b) / 2;
 }
 
+/** Error function (Abramowitz and Stegun 7.1.26, error below 1.5e-7). */
+function erf(x: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const p =
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
+      t +
+      0.254829592) *
+    t;
+  return Math.sign(x) * (1 - p * Math.exp(-x * x));
+}
+/** Height of the next facet met from height h along a direction of cosine c to the outward normal; Infinity: none. */
+function nextHeight(c: number, h: number, alpha: number, u: number): number {
+  const here = Math.min(1, Math.max(0, 0.5 * (h + 1)));
+  if (c > 0.9999) return Infinity;
+  if (c < -0.9999) return 2 * u * here - 1;
+  if (Math.abs(c) < 1e-4) return h;
+  const a = c / Math.sqrt(1 - c * c) / alpha;
+  const smith =
+    0.5 * (erf(a) - 1) + Math.exp(-a * a) / (2 * Math.sqrt(Math.PI) * a);
+  if (c > 0 && u > 1 - here ** smith) return Infinity;
+  return 2 * Math.min(1, here / (1 - u) ** (1 / smith)) - 1;
+}
+
 const out = { n: 0, a: 0, b: 0, inside: false };
 /**
- * A rough face: direction (dn along the outward normal, da, db) after a walk over Beckmann facets of roughness alpha
- * (visible facets, Fresnel on each, on until it leaves the surface); result in `out`.
+ * A rough face: direction (dn along the outward normal, da, db) after the random walk of Heitz et al. 2016 over
+ * Beckmann facets of roughness alpha, uniform heights; result in `out`.
  */
 function roughFace(
   dn: number,
@@ -80,8 +103,11 @@ function roughFace(
   u: () => number,
 ) {
   const sd = alpha / Math.SQRT2;
-  do {
+  let h = 1;
+  for (;;) {
     const side = inside ? 1 : -1;
+    h = nextHeight(-side * dn, h, alpha, u());
+    if (h === Infinity) break;
     const bound = Math.abs(dn) + 4 * sd * Math.hypot(da, db);
     let sa = 0;
     let sb = 0;
@@ -108,8 +134,9 @@ function roughFace(
       da = e * da + k * ma;
       db = e * db + k * mb;
       inside = !inside;
+      h = -h;
     }
-  } while (inside ? dn > 0 : dn < 0);
+  }
   out.n = dn;
   out.a = da;
   out.b = db;
