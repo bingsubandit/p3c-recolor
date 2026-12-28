@@ -24,6 +24,7 @@ replaces real photos.
 | `lightfit.py`              | the light of one photo from its bare paper (and the card's white strips): non-negative least squares over a room of lights |
 | `make_scene.py`, `scenes/` | scene files of the proof crops: camera pose from marked points, lights, geometry; numbers only                             |
 | `compare.py`               | real crop beside render, local only                                                                                        |
+| `to_chain.py`, `ridges.py` | a render as the camera chain's input; line contrast, rendered against real                                                 |
 
 The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render.py` is the Mitsuba cross-check.
 
