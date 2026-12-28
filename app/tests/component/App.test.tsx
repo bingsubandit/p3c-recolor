@@ -1527,7 +1527,7 @@ describe('see-through parts', () => {
     await Sets.saveSet(CLEAR_SET);
     const { user } = await openCube();
     expect(colour()).toBe('');
-    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
     // the estimate is calculated after the paint: first a status, then the colour
     await waitFor(() => expect(colour()).toMatch(/^\{"1":\[/));
     const white = colour();
@@ -1552,14 +1552,14 @@ describe('see-through parts', () => {
     await user.type(screen.getByLabelText('See-through thickness in mm'), '2');
     await waitFor(() => expect(colour()).not.toBe(white));
     // opaque again: back to the recipe colours
-    await user.selectOptions(screen.getByLabelText('See-through'), 'opaque');
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
     expect(colour()).toBe('');
   });
 
   it('the group takes the clear slot as one single slot, not an optimised mix', async () => {
     await Sets.saveSet(CLEAR_SET);
     const { user, container } = await openCube();
-    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
     expect(container.querySelector('.rowhead .mixbar')).toHaveAttribute(
       'aria-label',
       'Clear 100 percent',
@@ -1568,10 +1568,8 @@ describe('see-through parts', () => {
 
   it('without a clear or tinted filament it says what to add and the export checklist warns it is exported opaque', async () => {
     const { user } = await openCube();
-    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
-    expect(
-      screen.getByText('Needs a clear or tinted spool'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
+    expect(screen.getByText('Needs a see-through spool')).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
@@ -1597,7 +1595,7 @@ describe('see-through parts', () => {
         .map((f, i) => ({ ...f, slot: i + 1 })),
     });
     const { user } = await openCube();
-    await user.selectOptions(screen.getByLabelText('See-through'), 'clear');
+    await user.click(screen.getByRole('checkbox', { name: 'See-through' }));
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     expect(
       await screen.findByTestId('cl-see-through', {}, { timeout: 60_000 }),

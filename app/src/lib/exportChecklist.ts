@@ -25,7 +25,7 @@ export interface ChecklistLayer {
   /** the painted colour and the predicted print, shown as a pair when they are far apart */
   target?: string;
   preview?: string;
-  /** slot (1-based) the see-through part prints in; absent for a see-through layer = no clear or tinted filament, exported opaque */
+  /** slot (1-based) the see-through part prints in; absent for a see-through layer = no see-through filament, exported opaque */
   seeThroughSlot?: number;
 }
 
@@ -253,7 +253,7 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
     );
   if (printed.length)
     studioSteps.push(
-      `Select each see-through part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own clear or tinted filament.`,
+      `Select each see-through part (${ids(printed)}) and check that its infill reads ${SEE_THROUGH_INFILL_PCT}% and that it prints in its own see-through filament.`,
     );
   return {
     slots,
