@@ -63,7 +63,12 @@ export function Inspector({
     <div className="inspector" data-layer={row.id}>
       <header className="inshead">
         <div className="insswatch">
-          <SplitSwatch model={row.target} print={row.previewHex} size="lg" />
+          <SplitSwatch
+            model={row.target}
+            print={row.previewHex}
+            printDark={row.previewDark}
+            size="lg"
+          />
           <span className="ui-sides" aria-hidden="true">
             <span>Model</span>
             <span>Print</span>

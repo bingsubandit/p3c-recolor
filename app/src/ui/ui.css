@@ -803,6 +803,33 @@ details[open] > summary::before {
 .ui-swatch.pick {
   cursor: pointer;
 }
+/* a see-through colour (ui/checker.ts): whole squares from the top left corner, so no slivers at the far edges */
+.ui-checker {
+  --cols: 4;
+  --rows: 4;
+  background: conic-gradient(
+      var(--checker-dark) 25%,
+      var(--checker-light) 0 50%,
+      var(--checker-dark) 0 75%,
+      var(--checker-light) 0
+    )
+    0 0 / calc(200% / var(--cols)) calc(200% / var(--rows));
+}
+.ui-swatch.sm.ui-checker {
+  --cols: 2;
+  --rows: 2;
+}
+.ui-swatch.lg.ui-checker {
+  --cols: 6;
+  --rows: 6;
+}
+.ui-split > .ui-checker {
+  --rows: 6;
+}
+.ui-split.lg > .ui-checker {
+  --cols: 6;
+  --rows: 8;
+}
 .ui-split {
   position: relative;
   display: flex;

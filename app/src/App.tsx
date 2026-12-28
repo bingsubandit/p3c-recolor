@@ -250,6 +250,7 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
+  darkHex,
   displayHex,
   getTableEpoch,
   hasRecipe,
@@ -2300,6 +2301,7 @@ export default function App({
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
           previewHex: printed && see.hex ? see.hex : displayHex(recipe),
+          previewDark: printed && see.hex ? see.dark : darkHex(recipe),
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
           // out of reach: no mix is within the print tolerance (so never beside "Very close")
@@ -2440,6 +2442,7 @@ export default function App({
               transparency: r.transparency,
               target: r.target,
               preview: r.previewHex,
+              previewDark: r.previewDark,
               seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,

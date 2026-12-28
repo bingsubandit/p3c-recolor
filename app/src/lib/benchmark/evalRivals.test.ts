@@ -121,6 +121,8 @@ describe('the other methods on job 1', () => {
         calibrated: ours.slice(0, n),
         blind: cut(blind),
         withCard: cut(withCard),
+        // as the note reports job 1: its published rows, stand-ins for cyan, magenta and yellow, keep their words
+        standIn: false,
       });
       const same = (a: object, b: object) => {
         for (const [k, v] of Object.entries(b))
@@ -147,8 +149,11 @@ describe('the other methods on job 1', () => {
         prusa: 'ahead',
         pp_yn2: 'ahead',
         imagemap: 'ahead',
-        'prusa-refit': 'ahead',
       });
+      expect(c.withCalibration.arms['prusa-refit:a'].mark).toBe(
+        'not as shipped',
+      );
+      expect(c.withCalibration.arms['prusa-refit:a'].verdict).toBeUndefined();
     }
   }, 600_000);
 });

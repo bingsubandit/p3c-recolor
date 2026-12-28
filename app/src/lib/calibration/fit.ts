@@ -89,6 +89,38 @@ export interface CalibrateResult {
   table: Table;
 }
 
+/** The full table of a fitted model, to take the place of `base`. */
+export async function bakeFitted(
+  model: Model,
+  base: Table,
+  opts: {
+    photons?: number;
+    engine90?: BakeOptions['engine90'] | false;
+    workers?: number;
+    onBake?: (done: number, total: number) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<Table> {
+  // no more components per mix than the replaced table holds (the printer's mix limit)
+  const limit = Math.max(...base.recipes.map((r) => r.c.length));
+  const specs = planRecipes(model.filaments.length).specs.filter(
+    (s) => s.comps.length <= limit,
+  );
+  const baked = await bakeTable(model, {
+    base,
+    specs,
+    photons: opts.photons,
+    ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
+    workers: opts.workers,
+    onProgress: opts.onBake,
+    signal: opts.signal,
+  });
+  const table: Table = { ...baked, filaments: base.filaments };
+  // a fitted table is no longer the uncalibrated hex/TD estimate
+  delete (table as { uncalibrated?: boolean }).uncalibrated;
+  return table;
+}
+
 /** Fit from `model`, then bake a full table from the fitted model. */
 export async function fitAndBake(
   model: Model,
@@ -117,22 +149,6 @@ export async function fitAndBake(
   if (opts.skipBake?.(fit))
     return { fit, summary: summarizeFit(obs, fit), table: base };
   opts.onStage?.('bake');
-  // no more components per mix than the replaced table holds (the printer's mix limit)
-  const limit = Math.max(...base.recipes.map((r) => r.c.length));
-  const specs = planRecipes(fit.model.filaments.length).specs.filter(
-    (s) => s.comps.length <= limit,
-  );
-  const baked = await bakeTable(fit.model, {
-    base,
-    specs,
-    photons: opts.photons,
-    ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
-    workers: opts.workers,
-    onProgress: opts.onBake,
-    signal: opts.signal,
-  });
-  const table: Table = { ...baked, filaments: base.filaments };
-  // a fitted table is no longer the uncalibrated hex/TD estimate
-  delete (table as { uncalibrated?: boolean }).uncalibrated;
+  const table = await bakeFitted(fit.model, base, opts);
   return { fit, summary: summarizeFit(obs, fit), table };
 }
