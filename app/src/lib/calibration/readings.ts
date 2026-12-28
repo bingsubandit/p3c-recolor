@@ -18,6 +18,7 @@ import {
   hasIdb,
   idbOp,
   idbWrite,
+  mayGiveUp,
   setReadingsUnsaved,
 } from '../state/storage';
 import { hash53, type CardPlan } from './card';
@@ -82,7 +83,14 @@ export interface ReadingsDraft {
   start: ModelJson;
   options: Pick<
     FitOptions,
-    'rounds' | 'free' | 'freePairs' | 'photons' | 'finalPhotons'
+    | 'rounds'
+    | 'free'
+    | 'freePairs'
+    | 'photons'
+    | 'finalPhotons'
+    | 'search'
+    | 'priorSigma'
+    | 'seed'
   >;
   /** in the order the fit consumed them (the order seeds the Monte Carlo) */
   readings: Reading[];
@@ -146,6 +154,7 @@ export function draftReadings(a: {
   const obs = buildObservations(a.plan, a.measured);
   const se = new Map(readingSes(a.measured));
   const { rounds, free, freePairs, photons, finalPhotons } = a.options;
+  const { search, priorSigma, seed } = a.options;
   return {
     card: { planId: a.plan.planId, design: a.plan.design },
     ...(a.fullPlan ? { plan: a.fullPlan } : {}),
@@ -162,7 +171,14 @@ export function draftReadings(a: {
     },
     angle: 90,
     start: modelToJson(a.start),
-    options: { rounds, free, freePairs, photons, finalPhotons },
+    options: {
+      rounds,
+      free,
+      freePairs,
+      photons,
+      finalPhotons,
+      ...(search ? { search, priorSigma, seed } : {}),
+    },
     readings: a.measured.map((m, i) => ({
       cell: m.index,
       slots: obs[i].slots,
@@ -203,7 +219,7 @@ export function completeReadings(
     fit: {
       family: 'v1' as const,
       forward: PREDICT_API_VERSION,
-      search: defaultFitSearch(),
+      search: draft.options.search ?? defaultFitSearch(),
     },
     ...recorded,
     ...draft,
@@ -328,7 +344,7 @@ async function save(all: unknown[]): Promise<unknown[]> {
       (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0),
   );
   const gone = new Set<unknown>();
-  for (const next of [...victims, undefined]) {
+  for (const next of [...(mayGiveUp() ? victims : []), undefined]) {
     const blocks = all.filter((b) => !gone.has(b));
     if (!blocks.length) break;
     if (await idbWrite('kv', KEYS.readings, JSON.stringify({ blocks })))

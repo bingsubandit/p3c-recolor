@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The photo step's recommendation of another photo (useEstimates) rests on the calculation the run starts with: the
-// real coverage, on the combined readings and their combined error. The worker is run in this thread.
+// real coverage, on the combined readings and their combined error. The workers are run in this thread.
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEstimates } from '../../src/components/useEstimates';
@@ -15,6 +15,24 @@ import { combineMeasurements } from '../../src/lib/calibration/combine';
 import type { MeasuredNub } from '../../src/lib/calibration/measure';
 import * as Sets from '../../src/lib/sets';
 import './setup';
+
+vi.mock('../../src/lib/userState/estimate.worker?worker&inline', async () => {
+  const { modelFromSetAsync } = await import('../../src/lib/filaments');
+  return {
+    default: class {
+      onmessage?: (e: { data: unknown }) => void;
+      terminate() {}
+      async postMessage(
+        jobs: import('../../src/lib/userState/estimates').EstimateJob[],
+      ) {
+        const models = await Promise.all(
+          jobs.map((j) => modelFromSetAsync(j.set, j.options)),
+        );
+        this.onmessage?.({ data: { models } });
+      }
+    },
+  };
+});
 
 vi.mock('../../src/lib/calibration/coverage.worker?worker&inline', async () => {
   const { limitedRows } =

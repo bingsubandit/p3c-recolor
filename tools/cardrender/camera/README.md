@@ -1,0 +1,63 @@
+# camera: from a linear render to a RAW file the app reads
+
+The chain of [camera-model](../../../project/research/camera-model-2026-12.md). Every number is in `params.py` with its
+source; tags come from the photo (`tags.py`). Defocus belongs to the renderer. The output goes through the app's own
+decoder and card reader like any photo (`app/sims/card_intake.sim.ts`).
+
+```
+python3 tags.py PHOTO.dng tags.json                      # needs exiftool
+python3 chain.py SCENE tags.json out.dng [--glare 48|96|192|384|768|1536|veil] [--movement SIGMA_PX ANGLE_DEG]
+python3 test_camera.py                                   # known answers per effect (numpy, scipy)
+python3 closure.py OUT                                   # line A0, then app/sims/camera_closure.sim.ts
+python3 calibrate_spread.py                              # params.SPREAD_SIGMA from the measured edge widths
+python3 checks.py constants|a1|a2 PHOTO.dng ...          # development photos only (needs rawpy)
+python3 checks.py a3 edges.json
+```
+
+## Interface for the renderer
+
+`SCENE/` holds `scene.json` and `.npy` arrays, float32, **linear sRGB in the decoder's units** (1 is what the app reads
+as 1 from the RAW file of this photo), unclipped, without noise or denoising.
+
+```json
+{
+  "width": 4032,
+  "height": 3024,
+  "samples_per_px": 3,
+  "region": { "x0": 400, "y0": 1100, "w": 3200, "h": 700 },
+  "border": 8,
+  "lights": [
+    { "region": "lamp.npy", "frame": "lamp_frame.npy", "scale": [1, 1, 1] }
+  ]
+}
+```
+
+- `region`: the card, in sensor px, with at least 64 px of margin; array `(h * s, w * s, 3)`, samples at
+  `x0 + (j + 0.5) / s`, `y0 + (i + 0.5) / s`.
+- `frame`: the whole picture at 8 sensor px per px, with `border` such px outside it on every side; array
+  `(378 + 2 border, 504 + 2 border, 3)`, lamps at their true brightness. Outside the border the edge value is used.
+- Coordinates: the **pinhole** picture, sensor orientation (unrotated), thin lens (aperture radius 1.86 mm, the fitted
+  focus) inside the render. No distortion, falloff, glare or colour conversion.
+- `lights` are summed after their `scale`.
+- Render variance at most a tenth of the sensor's: about 1 % at white (1000 codes), 9 % at black (14 codes).
+
+## What the chain does, in order
+
+| #            | effect         | note                                                                                       |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------ |
+| 3            | spread         | Gaussian per camera channel, inner and outer zone, linear between R 0.28 and 0.5           |
+| 4            | lateral colour | blue and red against green, held constant beyond R 0.8                                     |
+| 5            | distortion     | `--distortion K1`; **no measured value yet**, so it is left out and the truth file says so |
+| 6            | veiling glare  | a range: off and each limit                                                                |
+| 7, 8         | falloff        | the tag's gain inverted, then the leftover colour shading                                  |
+| 9            | movement       | off, or a straight path of the given sigma and direction                                   |
+| 10           | pixel area     | mean of the samples of each sensor pixel                                                   |
+| 11 to 15, 17 | sensor         | Poisson, fixed gain map, read noise, fixed offsets, green filter, rounding and clipping    |
+
+## Limits
+
+- The green filter is a fixed linear kernel measured on flat areas; what the phone does at edges is unknown.
+- The spread values are upper limits (print edges are not sharp), measured across horizontal edges only, used as round.
+- Noise constants: ISO 250 rests on one photo, and it and ISO 320 exceed the plan's 3.1 to 4.3 codes (fine texture in
+  the dark blocks is the likely cause). ISO outside 64 to 640 is refused.
+- A0 holds with every effect when the expected value includes the colour shading left after the tag (effect 8).

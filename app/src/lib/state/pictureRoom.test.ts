@@ -6,7 +6,13 @@ import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { pictureKey } from '../calibration/photos';
 import '../calibration/pictureOrder';
 import { addFits, emptyStore, type Fit } from '../calibration/records';
-import { KEYS, askToKeepStorage, idbWrite } from './storage';
+import {
+  KEYS,
+  askToKeepStorage,
+  idbWrite,
+  keepingStored,
+  roomFor,
+} from './storage';
 
 const mem = installMemStorage();
 const { stores } = installFakeIdb();
@@ -75,6 +81,30 @@ describe('a full store', () => {
     );
     expect(pictures()).toEqual([newest]);
     expect(kv.get(KEYS.readings)).toBe('r');
+  });
+
+  it('gives up no picture while work in the background keeps what is stored', async () => {
+    kv.delete(`${KEYS.cachePrefix}x`);
+    room = kv.size;
+    expect(await keepingStored(() => idbWrite('kv', KEYS.readings, 'r'))).toBe(
+      false,
+    );
+    expect(pictures()).toEqual([old1, replaced, newest]);
+    expect(await idbWrite('kv', KEYS.readings, 'r')).toBe(true);
+    expect(pictures()).toEqual([old1, newest]);
+  });
+
+  it('says whether there is room, and leaves nothing behind', async () => {
+    const before = [...kv.keys()];
+    expect(await roomFor(10)).toBe(false);
+    room = Infinity;
+    expect(await roomFor(10)).toBe(true);
+    expect([...kv.keys()]).toEqual(before);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(await roomFor(10)).toBe(false);
+    spy.mockRestore();
   });
 
   it('never gives up a picture in use, or anything else, for a new picture', async () => {

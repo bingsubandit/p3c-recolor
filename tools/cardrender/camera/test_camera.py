@@ -1,0 +1,208 @@
+"""Known answers for every effect of the chain. python3 test_camera.py"""
+
+import unittest
+
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.special import erf
+
+import calibrate_spread
+import chain
+import colour
+import dng
+import optics
+import params as p
+import sensor
+import tags as tag_reader
+import testscene
+
+T = testscene.TAGS
+FRAME = optics.Frame(T)
+
+
+def planes(raw):
+    """Codes above black per colour: R, G (both), B."""
+    m = raw.astype("f4") - p.BLACK
+    return [
+        np.stack([m[dy::2, dx::2] for dy, dx, c in sensor.SITES if c == k])
+        for k in range(3)
+    ]
+
+
+class Spread(unittest.TestCase):
+    def test_energy_and_flat_field(self):
+        point = np.zeros((90, 90), "f4")
+        point[45, 45] = 1
+        out = optics.spread(point, 1, FRAME, FRAME.cx - 15, FRAME.cy - 15, 3)
+        self.assertAlmostEqual(float(out.sum()), 1, places=4)
+        # across both zones, where sigma changes with the radius, a flat field stays flat
+        flat = optics.spread(
+            np.ones((60, 3000), "f4"), 0, FRAME, FRAME.cx + 500, FRAME.cy, 3
+        )
+        self.assertLess(np.abs(flat - 1).max(), 1e-5)
+
+    def test_edge_widths_are_the_measured_ones(self):
+        for zone in range(2):
+            for c in range(3):
+                width = calibrate_spread.fitted_width(p.SPREAD_SIGMA[zone][c], c)
+                self.assertAlmostEqual(width, p.EDGE_SIGMA[zone][c], delta=0.005)
+
+    def test_zones(self):
+        for zone, r in enumerate((0.1, 0.7)):
+            for c in range(3):
+                self.assertEqual(
+                    float(optics.spread_sigma(r, c)), p.SPREAD_SIGMA[zone][c]
+                )
+
+
+class Geometry(unittest.TestCase):
+    def test_lateral_colour_at_known_radius(self):
+        for r, blue, red in ((0.3, 0.14, 0.04), (0.5, 0.71, -0.08), (0.7, 0.95, -0.25)):
+            x = FRAME.cx + r * FRAME.half
+            for c, want in ((2, blue), (0, red), (1, 0.0)):
+                got = x - FRAME.lateral(np.float64(x), np.float64(FRAME.cy), c)[0]
+                self.assertAlmostEqual(float(got), want, delta=0.01)
+
+    def test_fringe_of_an_edge_through_the_chain(self):
+        r = 0.5
+        edge = FRAME.cx + r * FRAME.half + 0.3
+        cy = int(FRAME.cy)
+        x0 = int(edge) - 48
+        colour_at = lambda x, y: np.where(
+            (x > edge + 0.09 * (y - cy))[..., None], np.full(3, 0.5), np.full(3, 0.05)
+        )
+        scene = testscene.scene(colour_at, (x0, cy - 48, 96, 96))
+        raw, _ = chain.run(scene, T, noise=False)
+        m = raw.astype("f8") - p.BLACK
+        ys, xs = np.mgrid[cy - 20 : cy + 20, x0 + 30 : x0 + 66]
+        d = xs + 0.5 - edge - 0.09 * (ys + 0.5 - cy)
+        values = m[ys, xs] * FRAME.gain(xs + 0.5, ys + 0.5)
+        place = []
+        for k in range(3):
+            mine = np.zeros(ys.shape, bool)
+            for dy, dx, c in sensor.SITES:
+                if c == k:
+                    mine |= (ys % 2 == dy) & (xs % 2 == dx)
+            model = lambda q: q[2] + q[3] * 0.5 * (
+                1 + erf((d[mine] - q[0]) / q[1] / np.sqrt(2))
+            )
+            v = values[mine]
+            place.append(
+                least_squares(lambda q: model(q) - v, [0, 1.5, v.min(), np.ptp(v)]).x[0]
+            )
+        self.assertAlmostEqual(place[2] - place[1], 0.71, delta=0.08)
+        self.assertAlmostEqual(place[0] - place[1], -0.08, delta=0.05)
+
+    def test_distortion(self):
+        x = FRAME.cx + FRAME.half
+        self.assertEqual(FRAME.undistort(x, FRAME.cy, None), (x, FRAME.cy))
+        self.assertAlmostEqual(
+            float(FRAME.undistort(x, FRAME.cy, 0.02)[0] - x),
+            0.02 * FRAME.half,
+            places=6,
+        )
+
+    def test_falloff(self):
+        self.assertAlmostEqual(
+            float(FRAME.gain(np.float64(p.WIDTH), np.float64(0))), 3.98, delta=0.06
+        )
+        x = np.float64(FRAME.cx + FRAME.half)
+        ratio = FRAME.falloff(x, FRAME.cy, 0) / FRAME.falloff(x, FRAME.cy, 1)
+        self.assertAlmostEqual(float(ratio), np.exp(0.023), places=6)
+
+    def test_movement_path(self):
+        offsets = np.array(optics.path((2.3, 30)))
+        along = offsets @ [np.cos(np.radians(30)), np.sin(np.radians(30))]
+        self.assertAlmostEqual(float(along.std()), 2.3, delta=0.02)
+        self.assertAlmostEqual(float(along.mean()), 0, places=6)
+
+
+class Glare(unittest.TestCase):
+    def test_energy(self):
+        coarse = np.zeros((200, 200, 3), "f4")
+        coarse[90:110, 90:110] = 1
+        for setting in (48, 96, 192):
+            a = p.GLARE[setting]
+            out = (1 - a) * coarse + a * optics.glare_spread(coarse, setting)
+            self.assertAlmostEqual(float(out.sum() / coarse.sum()), 1, places=3)
+            self.assertLess(float(out[100, 100, 0]), 1)
+            self.assertGreater(float(out[85, 100, 0]), 0)
+
+    def test_on_a_flat_frame(self):
+        scene = testscene.scene(
+            lambda x, y: np.full(x.shape + (3,), 0.2), (1900, 1400, 128, 128)
+        )
+        clean = chain.mosaic(scene, T)
+        for setting in p.GLARE:
+            got = chain.mosaic(scene, T, glare=setting) / clean
+            want = 1 + p.GLARE["veil"] if setting == "veil" else 1
+            self.assertAlmostEqual(float(got.mean()), want, places=4)
+
+
+class Sensor(unittest.TestCase):
+    def test_noise_mean_and_variance(self):
+        for iso, level in ((125, 0), (125, 200), (640, 30), (64, 1000)):
+            raw = sensor.expose(
+                np.full((1600, 1600), level, "f4"), iso, np.random.default_rng(1)
+            )
+            read = sensor.at_iso(p.NOISE_A, iso)
+            b = np.array(p.NOISE_B125) * p.GAIN[125] / p.GAIN[iso]
+            for c, v in enumerate(planes(raw)):
+                # the last term is the rounding to whole codes
+                want = read[c] + b[c] * level + (p.PRNU * level) ** 2 + 1 / 12
+                self.assertAlmostEqual(
+                    float(v.mean()), level, delta=0.002 * level + 0.05
+                )
+                self.assertAlmostEqual(float(v.var()) / want, 1, delta=0.02)
+
+    def test_green_correlation(self):
+        raw = sensor.expose(
+            np.full((1600, 1600), 100, "f4"), 125, np.random.default_rng(2)
+        ).astype("f4")
+        raw -= raw.mean()
+        corr = lambda a, b: float(
+            (a * b).mean() / np.sqrt((a * a).mean() * (b * b).mean())
+        )
+        self.assertAlmostEqual(
+            corr(raw[0::2, 1::2], raw[1::2, 0::2]), 0.21, delta=0.015
+        )
+        self.assertLess(abs(corr(raw[0::2, 0::2], raw[1::2, 1::2])), 0.005)
+
+    def test_fixed_maps_are_fixed_and_noise_is_not(self):
+        flat = np.full((64, 64), 500, "f4")
+        a, b = (sensor.expose(flat, 125, np.random.default_rng(s)) for s in (1, 2))
+        self.assertFalse(np.array_equal(a, b))
+        self.assertTrue(
+            all(
+                np.array_equal(x, y)
+                for x, y in zip(
+                    sensor.fixed_maps((64, 64)), sensor.fixed_maps((64, 64))
+                )
+            )
+        )
+
+    def test_clipping(self):
+        raw = sensor.expose(
+            np.full((200, 200), 1.2 * p.SPAN, "f4"), 125, np.random.default_rng(1)
+        )
+        self.assertTrue((raw == p.WHITE).all())
+        dark = sensor.expose(np.zeros((200, 200), "f4"), 640, np.random.default_rng(1))
+        self.assertLess(int(dark.min()), p.BLACK)
+
+    def test_iso_outside_the_measurements(self):
+        with self.assertRaises(ValueError):
+            sensor.noise_terms(1000)
+
+
+class Files(unittest.TestCase):
+    def test_white_is_the_as_shot_neutral(self):
+        cam = np.linalg.solve(colour.camera_to_srgb(T), np.ones(3))
+        np.testing.assert_allclose(cam / cam[1], T["AsShotNeutral"], rtol=1e-6)
+
+    def test_vignette_opcode_round_trip(self):
+        v = tag_reader.vignette(dng._vignette_opcode(T["Vignette"]))
+        self.assertEqual(v, T["Vignette"])
+
+
+if __name__ == "__main__":
+    unittest.main()
