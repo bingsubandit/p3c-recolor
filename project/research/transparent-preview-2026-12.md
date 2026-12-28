@@ -118,10 +118,76 @@ Not in this test, and left out of the view: refraction shifting the image, light
 
 **Result (run 52376773430, commit d3e67b67): MISSED.** Mean dE00 5.30 (limit 5), worst scene 15.06 (limit 12). Absorption and the surfaces only: 16.52; today's parameters: 18.94. Scene means: small solid cube 2.49, hollow 14 mm 1.99, hollow 30 mm on black 3.07, thin solid wall 3.48, orange before solid purple 11.00, solid teal inside hollow clear 15.06, nested hollow 4.33, touching 6.01, three sheets 3.67, over black floor 3.03, narrow box 0.88, overlapping 8.58. In the two worst, the view is much darker than the reference (L about 45 against 61, 38 against 48): a solid part behind or inside a wall is taken as a flat slab. That reading is a guess, not tested. These scenes are now seen: a changed rule needs new ones. Step 4 is stopped.
 
+## What the first rule left out, and the rule that passed (Dec 28)
+
+**Conclusion.** `R + T B` puts all light behind a wall on the one ray behind it. A wall that scatters is lit from all round. In the two worst scenes the ray behind a wall ends in a dark body, so the wall went dark too. The rule below splits the light that goes straight through from the light that is scattered, and lights the second from the surroundings of the face. On 12 new scenes, registered with the same limits before one run, it gave a mean dE00 of **3.04** (limit 5) and a worst scene of **9.50** (limit 12): PASSED. `R + T B` on the same scenes: 7.37 and 16.00.
+
+**The reference was checked first.** Against adding-doubling on wide flat sheets the Monte Carlo is within 0.21 dE00 once a sheet lies 0.01 mm above the floor. The first scenes glued parts to the floor, without a surface between them: up to 5.8 dE00 wrong for a wide sheet, but almost nothing for the two worst scenes (red 0.362 against 0.369, 0.220 against 0.221). So the miss was the rule's, not the reference's.
+
+**Causes, one at a time** (reference with one thing switched off, `app/sims/peel_diag.sim.ts`; red channel, first ray):
+
+| Scene                      | All   | No scattering | No outside gloss | No infill |
+| -------------------------- | ----- | ------------- | ---------------- | --------- |
+| orange before solid purple | 0.369 | 0.117         | 0.330            | 0.336     |
+| solid teal in hollow clear | 0.221 | 0.060         | 0.198            | 0.195     |
+
+Most of the light in both views is scattered light. The solid bodies alone give only 0.027 and 0.008, so the missing light comes from the walls in front, not from inside the dark body. Light through the sides of a solid body is a second, separate cause: it is what made the solid magenta cube too dark.
+
+**The rule** (`app/src/lib/peelLight.ts`, `composeLit`, on branch `peel-rule`). It is the volume rendering equation with emission and absorption (Max 1995): straight transmission times what is behind, plus a source term. The source term is scattered light in a mean surrounding radiance, which is what ambient light volumes and irradiance probes store. No factor is fitted. For each crossing, front to back, per channel:
+
+```
+f1 = Fresnel(cos)   f0 = Fresnel(1)   q = exp(-mut * mm)     f2 = far face (f1 for a wall)
+e  = (1-f1) / (1 - f1*f2*q*q)
+d  = e*(1-f2)*q                      straight through
+s  = e*(1-f1)*f2*q*q                 echo of the far face      (d0, s0: the same with f1 = f2 = f0)
+r  = s + (1-f1)/(1-f0) * max(0, R(mm) - s0)
+t  =     (1-f1)/(1-f0) * max(0, T(mm) - d0)
+color += through * ((gloss + r)*Ef + t*Eb + sides)            gloss = f1, 0 on the first crossing of the ray
+through *= d
+```
+
+- `R(mm)`, `T(mm)`: the tables of `slabTable.ts`. `mm`: as before, wall / cos inside, at most half the way to the partner; for a solid part the way to the next surface.
+- `Ef`, `Eb`: mean radiance on the two faces. Outside: the hemisphere light of the face's normal, `(1+nz)/2 * sky + (1-nz)/2 * ground`, which the viewer's lights already give. Inside a walled part: its own light `Ein = Eout * Q*td / (1 - Q*rd)`, with `Q = exp(-mua * infill * chord)` and `td`, `rd` the diffuse transmittance and reflectance of one wall (`adDiffuseTransmittance`, `adValue().diffuser.rs`). `Eout` is the mean light around, or `Ein` of the part it stands in.
+- `chord = 4 V / S` of the part's shell (mean chord, Cauchy), computed once from the mesh.
+- `sides` (solid parts only): `((1-f1) * (alb*(1-q) + q*f2)) * (p(chord) - p(2*mm)) * Emean`, `p(x) = (1-ri) / (1-ri + mua*x)`: the share of light set free in a body that gets out. The table's slab has the mean chord `2 mm`, the body `4 V / S`. Zero for a wide sheet.
+- Infill between two crossings of a walled part: `q = exp(-mut * infill * mm)`, `color += through * alb*(1-q)*Ein`, `through *= q`.
+- Surfaces inside a later part are skipped (a later part replaces an earlier one), as slicing does.
+- Per part and channel the shader needs one precomputed `Ein` ratio and `chord`; per recipe `mut`, `alb`, `td`, `rd`. All else is known per pixel. It needs the next crossing and the partner, as `composeRay` does.
+
+Known answers (`peelLight.test.ts`): with no absorption and even light the result is 1 less the first gloss (within 0.03); a wide solid sheet gives the slab table.
+
+**Chosen on the 19 seen scenes:** mean 2.18, worst 6.40 (`R + T B`: 4.58 and 15.30, `app/sims/peel_seen.sim.ts`). Each part switched off:
+
+| Left out                                       | Mean | Worst |
+| ---------------------------------------------- | ---- | ----- |
+| nothing                                        | 2.18 | 6.40  |
+| light of the surroundings (all faces lit by 1) | 4.42 | 9.45  |
+| light through the sides of solid bodies        | 2.58 | 9.07  |
+| scattering in the infill                       | 2.60 | 6.41  |
+| split of straight and scattered light          | 2.39 | 5.48  |
+| gloss of later surfaces                        | 1.96 | 4.73  |
+
+The gloss is kept although the scenes score better without it: leaving it out loses light that is really reflected. The likely reason is that it reflects an open sky, while the part in front covers some of it (not tested).
+
+**The test** (`app/sims/peel_scenes2.sim.ts`, commit ee3f7dea, run 52391697689, 120 000 photons, 0.01 mm gap). Scene means, new rule and `R + T B`: solid blue cube 0.97 / 8.24; solid lime block on black 1.44 / 6.03; solid rose in hollow amber 0.45 / 6.23; solid dark red in hollow clear on black 3.82 / 2.04; solid amber before hollow blue 3.49 / 12.72; hollow smoke before solid lime 1.92 / 6.84; clear shell, amber shell, blue core 2.31 / 16.00; overlapping hollow rose and blue 9.50 / 13.32; solid clear with solid dark red core 7.48 / 7.09; hollow lime from below 1.50 / 1.10; rose plate on black 1.55 / 1.67; three hollow cubes 2.04 / 7.13. Absorption only and today's three.js parameters were not run on these scenes. They are now seen: a changed rule needs new ones.
+
+**Known limits.**
+
+- One ray of the overlapping scene is 21.98 off (the other two about 3): it enters the edge of a top wall and total reflection guides it along the wall. With refraction switched off in the reference it is back in line with its neighbours. Bright edges of this kind are not drawn.
+- A dark core inside a solid clear body also darkens the clear body; the rule does not know this (7.5, view too light).
+- A wide sheet lying on a white floor stays 13.9 off (13.8 before): it shades the floor under it, and the rule takes the floor as fully lit. A sheet or part on a white plate needs the floor's own shading.
+- The rule is only tested in even light, on boxes, with assumed optics, and in TypeScript. The shader, the viewer's lights and a print are not tested.
+
 ## Step 4 as built (behind `?peel`)
 
-`components/viewerPeel.ts` peels, `components/peelShader.ts` composes (`composeRay`, one function) and `lib/peelCompose.ts` is the same rule in TypeScript; `e2e/peel.spec.ts` compares them on the GPU, so a new rule replaces those two. The current rule missed its test (above) and is not the default. Behind the link only until a rule passes and the speed is measured on real devices.
+`components/viewerPeel.ts` peels, `components/peelShader.ts` composes (`composeLit`) and `lib/peelLight.ts` is the same rule in TypeScript; `e2e/peel.spec.ts` compares them per pixel on the GPU (nested shells, side light, painted and solid parts). Behind the link until the speed is measured on real devices. `lib/peelCompose.ts` is the first rule, now read only by the sims.
 
-**What a rule has per crossing:** distance and the partner's distance (entry and exit), shell, row, facing, cosine, light, solid or walled; and per pixel the opaque colour and distance behind. **What it has not:** anything about a shell away from the ray, such as its width or what lights its sides. Numbers per shell computed once on the CPU (size) would cost nothing per pixel; light gathered from neighbouring pixels or other directions would cost further passes.
+**Lights.** A face's `Ef`/`Eb` is the shade the opaque view gives its outward normal (ambient, hemisphere and directional lights; an open shell: the side seen). The mean light around a free part is the same rig averaged over all directions: ambient + (sky + ground) / 2 + a quarter of each directional light. No new number. Source light is divided by the white level as opaque colours are. The rule was tested in even light only.
 
-Chosen here: the crossings are kept as 8 bytes per pixel and layer (plus 4 of depth), so about 16 MB per layer at 1440 x 900; a row is peeled by the old 5 % rule read from its table; the opaque view's edge smoothing is matched by 4 jittered frames at rest; infill takes the mix of the face the ray entered by.
+**Choices the test does not cover.** A painted shell has several recipes: each face takes its own, and what fills the shell (inner light, infill) takes that of its first face on the ray. The highlight fades the other rows' faces, not their infill.
+
+**Known limits of the viewer, beyond those of the rule.** A solid part is drawn from an entry to the next see-through surface: where its exit lies behind an opaque surface (an opaque core or base inside or through it) or past the eighth crossing, it is not drawn in front of that. A walled part draws there. Fixing it changes the rule and needs new scenes. Moving, only four crossings are peeled.
+
+**What a rule has per crossing:** distance, shell, row, facing, cosine, light on the face, solid or walled, the shell's mean chord, and per pixel the opaque colour behind. **What it has not:** anything else about a shell away from the ray. Numbers per shell computed once on the CPU cost nothing per pixel; light gathered from neighbouring pixels would cost further passes.
+
+Chosen here: the crossings are kept as 8 bytes per pixel and layer (plus 4 of depth), so about 16 MB per layer at 1440 x 900; a row is peeled by the old 5 % rule read from its table; the opaque view's edge smoothing is matched by 4 jittered frames at rest.

@@ -4,7 +4,7 @@
  * The shader of components/viewerPeel.ts does the same; this form is what tests and the scene simulation read.
  */
 import type { RGB } from './color';
-import { slabLookup, type SlabTable } from './lightmodel/v2/slabNodes';
+import { slabLookup, type SlabTable } from './lightmodel/v2/slabTable';
 
 /** One crossing of a surface. */
 export interface PeelLayer {
@@ -25,8 +25,6 @@ export interface PeelRow {
   /** absorption of the recipe per channel, 1/mm: what the infill takes */
   mua: RGB;
   n: number;
-  /** faded: another row is highlighted */
-  dim?: boolean;
 }
 
 export interface PeelPart {
@@ -84,7 +82,6 @@ export function composeRay(
   layers: readonly PeelLayer[],
   parts: readonly PeelPart[],
   print: PeelPrint,
-  fade?: { to: RGB; share: number },
 ): { color: RGB; through: RGB } {
   const color: RGB = [0, 0, 0];
   const through: RGB = [1, 1, 1];
@@ -97,12 +94,9 @@ export function composeRay(
           ? layers[k].dist - l.dist
           : wallPath(layers, i, parts, print);
       const s = slabLookup(l.row.table, mm);
-      // a highlighted row's others fade as the opaque regions do (equal to them where nothing passes)
-      const f = l.row.dim && fade ? fade.share : 0;
       for (let c = 0; c < 3; c++) {
-        const r = s.r[c] * (l.shade ?? 1);
-        color[c] += through[c] * (f ? r * (1 - f) + fade!.to[c] * f : r);
-        through[c] *= s.t[c] * (1 - f);
+        color[c] += through[c] * s.r[c] * (l.shade ?? 1);
+        through[c] *= s.t[c];
       }
     }
     if (i + 1 >= layers.length) return;

@@ -5,7 +5,7 @@ import { build } from 'vite';
 import type { Box, Scenario } from './peelHarness';
 
 // The depth-peeled view (?peel, components/viewerPeel.ts). First the renderer alone on boxes, against the same
-// composition in TypeScript (lib/peelCompose.ts) on the ray's own crossings.
+// composition in TypeScript (lib/peelLight.ts) on the ray's own crossings.
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 let harness: string;
 
@@ -80,6 +80,25 @@ const SCENES: Record<string, [Scenario, number]> = {
     { boxes: [box(0, 30, 0), box(0, 10, 2, { solid: true })] },
     4,
   ],
+  'three cubes inside one another, lit from the side': [
+    {
+      boxes: [box(0, 40, 0), box(0, 26, 1), box(0, 12, 2)],
+      lit: true,
+    },
+    6,
+  ],
+  'a solid cube before a hollow one, lit from the side': [
+    {
+      boxes: [box(-10, 10, 0, { solid: true }), box(10, 10, 1)],
+      lit: true,
+    },
+    4,
+  ],
+  'an inward wound cube, lit from the side': [
+    { boxes: [box(0, 20, 0, { inward: true })], lit: true },
+    2,
+  ],
+  'a painted cube': [{ boxes: [box(0, 20, 0, { far: 1 })] }, 2],
   'an open box': [{ boxes: [box(0, 20, 0, { open: true })] }, 1],
   'a solid cube': [{ boxes: [box(0, 20, 1, { solid: true })] }, 2],
   'an inward wound cube': [{ boxes: [box(0, 20, 0, { inward: true })] }, 2],
@@ -239,15 +258,19 @@ test('peel app: an opaque model is drawn pixel for pixel as without ?peel', asyn
   expect((await shot('&peel')).equals(await shot(''))).toBe(true);
 });
 
-test('peel app: a see-through part is peeled, picked, hidden, turned and survives a lost context', async ({ page }) => {
-  // several pictures of eight layers and four samples each, drawn in software
-  test.slow();
+/** The see-through cube, peeled and at rest; the page's errors are collected. */
+async function peeledCube(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await seeThroughCube(page, '&peel');
   // the set's estimate would change the colours (and its notice the picture) while pictures are compared
   await page.getByRole('button', { name: 'Stop' }).click();
   await atRest(page);
+  return errors;
+}
+
+test('peel app: a see-through part is peeled, picked and turned', async ({ page }) => {
+  const errors = await peeledCube(page);
   const readout = page.locator('.peelreadout');
   await expect(readout).toContainText('8 layers · 12 triangles');
   await expect(readout).toContainText(/rest \d+ ms/);
@@ -276,6 +299,17 @@ test('peel app: a see-through part is peeled, picked, hidden, turned and survive
   await page.getByRole('button', { name: 'Rotate', exact: true }).click();
   await atRest(page);
 
+  // and it is not the picture without peeling
+  await page.goto('/?calphotons=100');
+  await expect(page.locator('.palette .row').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect((await picture(page)).equals(peeled)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('peel app: a peeled part survives a lost context and can be hidden', async ({ page }) => {
+  const errors = await peeledCube(page);
+  const rows = page.locator('.palette .row');
   const before = await picture(page);
   await page.locator('.viewer canvas').evaluate(async (canvas) => {
     const gl = (canvas as HTMLCanvasElement).getContext('webgl2')!;
@@ -302,11 +336,6 @@ test('peel app: a see-through part is peeled, picked, hidden, turned and survive
   await page.getByRole('button', { name: 'Show colour' }).first().click();
   await atRest(page);
 
-  // and it is not the picture without peeling
-  await page.goto('/?calphotons=100');
-  await expect(page.locator('.palette .row').first()).toBeVisible();
-  await page.waitForTimeout(1500);
-  expect((await picture(page)).equals(peeled)).toBe(false);
   expect(errors).toEqual([]);
 });
 

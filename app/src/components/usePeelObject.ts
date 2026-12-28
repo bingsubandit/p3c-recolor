@@ -5,10 +5,10 @@ import type { RGB } from '../lib/color';
 import { genericShared } from '../lib/genericOptics';
 import { recipeSlabOptics, slabLookup } from '../lib/lightmodel/v2/slabTable';
 import {
-  cachedSlabTable,
-  loadSlabTable,
+  cachedLightRow,
+  loadLightRow,
 } from '../lib/lightmodel/v2/slabTableRun';
-import type { PeelRow } from '../lib/peelCompose';
+import type { LightRow } from '../lib/peelLight';
 import { shellsOf } from '../lib/peelParts';
 import type { PeelSetup } from '../lib/peelSetup';
 import { MIN_TRANSMITTANCE, type OpticsSource } from '../lib/previewOptics';
@@ -28,7 +28,7 @@ export function usePeelRows(
   optics: OpticsSource | undefined,
   flat: Record<number, unknown> | undefined,
   solid: readonly number[],
-): ReadonlyMap<number, PeelRow> | undefined {
+): ReadonlyMap<number, LightRow> | undefined {
   const [loaded, setLoaded] = useState(0);
   // by value: the list is made anew at every render
   const solidKey = solid.join();
@@ -53,14 +53,15 @@ export function usePeelRows(
       // without scattering a wall passes at least as much as with it: spares the tables of opaque mixes
       const most = mean(mua.map((m) => Math.exp(-m * peel.print.wall)));
       if (!whole && most < MIN_TRANSMITTANCE) return [];
-      return [{ e, o, mua, whole }];
+      return [{ e, o, whole }];
     });
   }, [peel, assignments, optics, flat, solidKey]);
   useEffect(() => {
     let gone = false;
+    const wall = peel?.print.wall ?? 0;
     for (const w of wanted)
-      if (!cachedSlabTable(w.o))
-        void loadSlabTable(w.o).then(() => {
+      if (!cachedLightRow(w.o, wall))
+        void loadLightRow(w.o, wall).then(() => {
           if (!gone) setLoaded((n) => n + 1);
         });
     return () => {
@@ -69,15 +70,15 @@ export function usePeelRows(
   }, [wanted]);
   return useMemo(() => {
     if (!peel) return undefined;
-    const rows = new Map<number, PeelRow>();
+    const rows = new Map<number, LightRow>();
     for (const w of wanted) {
-      const table = cachedSlabTable(w.o);
+      const row = cachedLightRow(w.o, peel.print.wall);
       if (
-        table &&
+        row &&
         (w.whole ||
-          mean(slabLookup(table, peel.print.wall).t) >= MIN_TRANSMITTANCE)
+          mean(slabLookup(row.table, peel.print.wall).t) >= MIN_TRANSMITTANCE)
       )
-        rows.set(w.e, { table, mua: w.mua, n: w.o.n });
+        rows.set(w.e, row);
     }
     return rows;
     // `loaded` is read by nothing: it asks for the tables that came since to be read
@@ -134,6 +135,7 @@ export function peelGeometry(
         !(k === PEEL_MAX_PARTS - 1 && shells.closed.length > PEEL_MAX_PARTS),
       flip: shells.inward[k],
       solid: solidShell[k],
+      chord: shells.chord[k],
     })),
   };
 }

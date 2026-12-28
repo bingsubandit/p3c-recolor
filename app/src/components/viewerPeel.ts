@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import type { RGB } from '../lib/color';
 import { SLAB_NODES } from '../lib/lightmodel/v2/slabNodes';
-import type { PeelPart, PeelPrint, PeelRow } from '../lib/peelCompose';
+import type { PeelPrint } from '../lib/peelCompose';
+import type { LightRow } from '../lib/peelLight';
 import {
   composeFragment,
   DEPTH_STEPS,
@@ -33,9 +34,9 @@ export interface PeelObject {
   geometry: THREE.BufferGeometry;
   /** the object's mesh: the peeled mesh lies where it lies */
   mesh: THREE.Mesh;
-  rows: (PeelRow & { dim: boolean })[];
-  /** `flip`: the shell is wound inwards */
-  parts: (PeelPart & { flip: boolean })[];
+  rows: (LightRow & { dim: boolean })[];
+  /** `flip`: the shell is wound inwards; `chord`: its mean chord 4 V / S, mm */
+  parts: { solid: boolean; closed: boolean; flip: boolean; chord: number }[];
 }
 
 /** The lights of the opaque view, as irradiance / pi (what a Lambert surface multiplies its colour by). */
@@ -119,7 +120,8 @@ void main() {
   // behind an opaque surface (2^-20: a few steps of the depth, so that a face touching it still counts)
   if (gl_FragCoord.z > texelFetch(uOpaque, ivec2(gl_FragCoord.xy), 0).x + 9.5e-7) discard;
   int part = int(vPeel.x + 0.5) + uPartBase;
-  bool flip = texelFetch(uParts, ivec2(part, 0), 0).z > 0.5;
+  vec4 shell = texelFetch(uParts, ivec2(part, 0), 0);
+  bool flip = shell.z > 0.5;
   bool front = gl_FrontFacing != flip;
   uint key = uint(part * 2 + (front ? 1 : 0));
   float steps = floor(${DEPTH_STEPS}.0 / float(uKeys));
@@ -131,8 +133,10 @@ void main() {
   }
   gl_FragDepth = float(depth) / ${DEPTH_STEPS}.0;
   float c = abs(dot(normalize(vNormal), normalize(vView)));
-  // double sided, as the opaque view: the normal of the side seen
-  vec3 n = normalize(vWorldNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  // the light that reaches the face from outside its shell; an open shell is lit on the side seen, as the
+  // opaque view lights it
+  float side = shell.y > 0.5 ? (flip ? -1.0 : 1.0) : (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 n = normalize(vWorldNormal) * side;
   float light = uAmbient + mix(uGround, uSky, 0.5 * n.z + 0.5);
   for (int i = 0; i < 3; i++) light += uDirI[i] * max(0.0, dot(n, uDir[i]));
   uint row = uint(int(vPeel.y + 0.5) + uRowBase);
@@ -304,7 +308,6 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
         Array.from({ length: layers }, (_, i) => [`uLayer${i}`, null]),
       ),
       uBase: null,
-      uDepth: null,
       uTable: null,
       uParts: null,
       uUnproject: new THREE.Matrix4(),
@@ -314,6 +317,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       uKeys: 2,
       uWall: 1,
       uInfill: 0,
+      uAround: 1,
       uWhite: 1,
       uFade: 0,
       uFadeTo: new THREE.Vector3(),
@@ -350,19 +354,27 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       list.push(...o.parts);
       return base;
     });
-    const w = SLAB_NODES + 1;
+    // after the nodes: (mut, n) / dim, (alb, ri) / td, rd
+    const w = SLAB_NODES + 3;
     const t = new Float32Array(Math.max(1, rows.length) * 2 * w * 4);
     rows.forEach((r, i) => {
       for (let k = 0; k < SLAB_NODES; k++) {
         t.set(r.table.r.subarray(k * 3, k * 3 + 3), (2 * i * w + k) * 4);
         t.set(r.table.t.subarray(k * 3, k * 3 + 3), ((2 * i + 1) * w + k) * 4);
       }
-      t.set([...r.mua, r.n], (2 * i * w + SLAB_NODES) * 4);
-      t[((2 * i + 1) * w + SLAB_NODES) * 4] = r.dim ? 1 : 0;
+      const at = (y: number, x: number) => (y * w + SLAB_NODES + x) * 4;
+      t.set([...r.mut, r.n], at(2 * i, 0));
+      t[at(2 * i + 1, 0)] = r.dim ? 1 : 0;
+      t.set([...r.alb, r.ri], at(2 * i, 1));
+      t.set(r.td, at(2 * i + 1, 1));
+      t.set(r.rd, at(2 * i, 2));
     });
     const p = new Float32Array(Math.max(1, list.length) * 4);
     list.forEach((x, i) =>
-      p.set([x.solid ? 1 : 0, x.closed ? 1 : 0, x.flip ? 1 : 0, 0], i * 4),
+      p.set(
+        [x.solid ? 1 : 0, x.closed ? 1 : 0, x.flip ? 1 : 0, x.chord],
+        i * 4,
+      ),
     );
     table = data(t, w);
     parts = data(p, p.length / 4);
@@ -483,7 +495,6 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     const u = m.uniforms;
     b.layers.forEach((l, i) => (u[`uLayer${i}`].value = l.texture));
     u.uBase.value = b.base.texture;
-    u.uDepth.value = b.base.depthTexture;
     u.uTable.value = table;
     u.uParts.value = parts;
     u.uUnproject.value.copy(camera.projectionMatrixInverse);
@@ -494,6 +505,11 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     u.uWall.value = f.print.wall;
     u.uInfill.value = f.print.infill;
     u.uWhite.value = f.white;
+    // the lights averaged over all directions: around a part that stands free
+    u.uAround.value =
+      f.lights.ambient +
+      (f.lights.sky + f.lights.ground) / 2 +
+      f.lights.dirs.reduce((sum, d) => sum + d.i / 4, 0);
     u.uFade.value = f.fade;
     u.uFadeTo.value.set(...f.fadeTo);
     pass(m, b.frame);

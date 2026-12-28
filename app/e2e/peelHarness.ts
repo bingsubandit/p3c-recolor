@@ -8,16 +8,16 @@ import {
 } from '../src/components/usePeelObject';
 import { genericShared } from '../src/lib/genericOptics';
 import {
-  computeSlabTable,
+  lightRow,
   SLAB_NODES,
   slabThickness,
 } from '../src/lib/lightmodel/v2/slabTable';
 import { transparentOptics } from '../src/lib/lightmodel/v2/transparent';
 import {
-  composeRay,
-  type PeelLayer,
-  type PeelRow,
-} from '../src/lib/peelCompose';
+  composeLit,
+  type LightCrossing,
+  type LightRow,
+} from '../src/lib/peelLight';
 import { shellsOf } from '../src/lib/peelParts';
 import type { LoadedModel } from '../src/lib/types';
 
@@ -29,6 +29,8 @@ export interface Box {
   size: Vec;
   row: number;
   solid?: boolean;
+  /** the row of the face away from the camera (painted shell) */
+  far?: number;
   /** without the face away from the camera */
   open?: boolean;
   /** wound inwards */
@@ -42,15 +44,26 @@ export interface Scenario {
   /** rows with the tables of real optics instead of made-up ones */
   real?: boolean;
   dim?: number[];
+  /** sky, ground and a light from the side, not the even light */
+  lit?: boolean;
 }
 
 const SIZE = 101;
 const PIXEL = 50;
 const BACKGROUND: Vec = [0.5, 0.45, 0.4];
 const PRINT = { wall: 1.2, infill: 0.05 };
+const EVEN = { ambient: 1, sky: 0, ground: 0, dirs: [] };
+const SIDE = {
+  ambient: 0.2,
+  sky: 0.3,
+  ground: 0.1,
+  dirs: [{ dir: new THREE.Vector3(0.3, -0.6, 0.74).normalize(), i: 0.5 }],
+};
 const FADE = { to: [0.88, 0.87, 0.84] as Vec, share: 0.7 };
 
-function madeUp(r: Vec, mu: Vec): PeelRow {
+const ri = genericShared().ri;
+
+function madeUp(r: Vec, mu: Vec): LightRow {
   const table = {
     r: new Float32Array(SLAB_NODES * 3),
     t: new Float32Array(SLAB_NODES * 3),
@@ -60,26 +73,30 @@ function madeUp(r: Vec, mu: Vec): PeelRow {
       table.r[k * 3 + c] = r[c];
       table.t[k * 3 + c] = Math.exp(-mu[c] * slabThickness(k));
     }
-  return { table, mua: mu.map((m) => m / 2) as Vec, n: 1.459 };
+  return {
+    table,
+    mut: mu,
+    alb: [0.6, 0.5, 0.4],
+    n: 1.459,
+    ri,
+    td: mu.map((m) => 0.8 * Math.exp(-m)) as Vec,
+    rd: r,
+  };
 }
 
-const MADE: PeelRow[] = [
+const MADE: LightRow[] = [
   madeUp([0.3, 0.02, 0.02], [0.03, 0.3, 0.3]),
   madeUp([0.02, 0.25, 0.04], [0.3, 0.04, 0.3]),
   madeUp([0.04, 0.04, 0.35], [0.25, 0.2, 0.03]),
 ];
 
-let real: PeelRow[] | undefined;
-function realRows(): PeelRow[] {
+let real: LightRow[] | undefined;
+function realRows(): LightRow[] {
   real ??= ['#0086d6', '#ec008c', '#f4ee2a'].map((hex) => {
     const o = transparentOptics({ kind: 'tinted' }, hex);
     const mut = Array.from(o.mut) as Vec;
     const alb = Array.from(o.alb) as Vec;
-    return {
-      table: computeSlabTable({ mut, alb, n: 1.459, ri: genericShared().ri }),
-      mua: mut.map((m, c) => m * (1 - alb[c])) as Vec,
-      n: 1.459,
-    };
+    return lightRow({ mut, alb, n: 1.459, ri }, PRINT.wall);
   });
   return real;
 }
@@ -102,7 +119,8 @@ function modelOf(boxes: Box[]): LoadedModel {
           ? [...tri.slice(0, 3), ...tri.slice(6), ...tri.slice(3, 6)]
           : tri),
       );
-      states.push(b.row + 1);
+      const away = tri[1] === tri[4] && tri[4] === tri[7] && tri[1] > b.at[1];
+      states.push((away ? (b.far ?? b.row) : b.row) + 1);
       partIds.push(i);
     }
     g.dispose();
@@ -183,7 +201,7 @@ function build(s: Scenario) {
     camera,
     objects: [{ ...found, rows }],
     overlays: [],
-    lights: { ambient: 1, sky: 0, ground: 0, dirs: [] },
+    lights: s.lit ? SIDE : EVEN,
     print: PRINT,
     white: 1,
     fadeTo: FADE.to,
@@ -193,7 +211,7 @@ function build(s: Scenario) {
   return { rows, model, frame, geometry, found, wall };
 }
 
-/** The colour lib/peelCompose.ts gives for the ray through the middle of the canvas. */
+/** The colour lib/peelLight.ts gives for the ray through the middle of the canvas. */
 function expected(s: Scenario, b: ReturnType<typeof build>) {
   const ray = new THREE.Ray(
     camera.position.clone(),
@@ -202,11 +220,12 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
   const shells = shellsOf(b.model);
   const p = b.model.positions;
   const v = [0, 1, 2].map(() => new THREE.Vector3());
-  const layers: PeelLayer[] = [];
+  const layers: LightCrossing[] = [];
   const hit = new THREE.Vector3();
   const stop = s.opaque
     ? s.opaque.at[1] - s.opaque.size[1] / 2 - camera.position.y
     : Infinity;
+  const rig = b.frame.lights;
   for (let t = 0; t < b.model.states.length; t++) {
     v.forEach((x, k) => x.fromArray(p, t * 9 + k * 3));
     if (!ray.intersectTriangle(v[0], v[1], v[2], false, hit)) continue;
@@ -216,24 +235,55 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
     const dist = hit.distanceTo(ray.origin);
     const part = shells.of[t];
     if (dist > stop + 1e-3) continue;
+    const facing = n.dot(ray.direction);
+    // outward for a closed shell, the side seen for an open one
+    const out = n
+      .clone()
+      .multiplyScalar(
+        b.found.parts[part].closed
+          ? shells.inward[part]
+            ? -1
+            : 1
+          : facing < 0
+            ? 1
+            : -1,
+      );
+    const light =
+      rig.ambient +
+      rig.ground +
+      (rig.sky - rig.ground) * (0.5 + 0.5 * out.z) +
+      rig.dirs.reduce((sum, d) => sum + d.i * Math.max(0, out.dot(d.dir)), 0);
     layers.push({
       dist,
       part,
-      front: n.dot(ray.direction) < 0 !== shells.inward[part],
-      cos: Math.abs(n.dot(ray.direction)),
+      front: facing < 0 !== shells.inward[part],
+      cos: Math.abs(facing),
+      light: [light, light, light],
       row: b.rows[b.model.states[t] - 1],
-      shade: 1,
     });
   }
-  const step = (l: PeelLayer) => Math.round(l.dist * 100);
+  const step = (l: LightCrossing) => Math.round(l.dist * 100);
   layers.sort(
     (x, y) =>
       step(x) - step(y) || x.part * 2 + +x.front - y.part * 2 - +y.front,
   );
-  const got = composeRay(
+  const around =
+    rig.ambient +
+    (rig.sky + rig.ground) / 2 +
+    rig.dirs.reduce((sum, d) => sum + d.i / 4, 0);
+  const parts = b.found.parts.map((x, k) => {
+    // mean chord 4 V / S of the box
+    const [w, h, d] = s.boxes[k].size;
+    return {
+      ...x,
+      row: b.rows[s.boxes[k].row],
+      chord: x.closed ? (2 * w * h * d) / (w * h + h * d + w * d) : 0,
+    };
+  });
+  const got = composeLit(
     layers.slice(0, s.moving ? 4 : 8),
-    b.found.parts,
-    PRINT,
+    parts,
+    { ...PRINT, around: [around, around, around] },
     FADE,
   );
   const behind = s.opaque?.color ?? BACKGROUND;
