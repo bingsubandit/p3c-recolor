@@ -1,6 +1,8 @@
 // The estimates of filament sets as loading a setup file needs them: seconds of Monte Carlo, in a worker (on the
 // main thread where Worker is missing: node, jsdom), with the progress the app shows.
 import {
+  APP_TRANSPARENT_INIT,
+  hasSeeThroughEstimate,
   modelFromSetAsync,
   type FilamentSet,
   type ModelFromSetOptions,
@@ -13,7 +15,8 @@ export interface EstimateJob {
   set: FilamentSet;
   /** the shared terms to invert under; none: the generic ones */
   shared?: Model | Pick<Model, 'rback' | 'ri' | 'layer' | 'depth'>;
-  options?: Pick<ModelFromSetOptions, 'seed' | 'photons'>;
+  /** `transparentInit` absent: 'B', which recognising the estimates stored by earlier releases needs (file.ts) */
+  options?: Pick<ModelFromSetOptions, 'seed' | 'photons' | 'transparentInit'>;
 }
 
 export async function modelsFor(
@@ -77,16 +80,21 @@ export async function estimateAway(
   signal?: AbortSignal,
   onProgress: (frac: number) => void = () => {},
 ): Promise<Model> {
+  const opts: NonNullable<EstimateJob['options']> = hasSeeThroughEstimate(
+    set.filaments,
+  )
+    ? { transparentInit: APP_TRANSPARENT_INIT, ...options }
+    : options;
   if (typeof Worker === 'undefined')
     return modelFromSetAsync(set, {
-      ...options,
+      ...opts,
       signal,
       onProgress: (done, total) => onProgress(done / total),
     });
   const [model] = await runWorkerOnce<
     Model[],
     { frac?: number; models?: Model[]; error?: string }
-  >(new EstimateWorker(), [{ set, options }] satisfies EstimateJob[], {
+  >(new EstimateWorker(), [{ set, options: opts }] satisfies EstimateJob[], {
     signal,
     onMessage: (m) => {
       if (m.error !== undefined) throw new Error(m.error);

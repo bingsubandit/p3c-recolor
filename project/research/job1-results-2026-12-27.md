@@ -71,3 +71,7 @@ Order lmmap, lmeb, coord in **every** subset that has readings, over the same ce
 **0075** is sharp, level and complete: the fault is the detector's, not the photo's. Its best fit sits **one black-to-black period to the left**: the right end lands on the fourth black strip instead of the fifth, the left end outside the picture. So 22 % of the expected edges are missing, the card "reaches past the edge", its ends are not there, and the strips are out of order; the acceptance checks rightly refuse that fit. The search locked onto a shifted copy of the repeating strip pattern. 0096 (a second card stands behind it) also has a fit shifted left; 0076, 0098 and 0099 have fits nowhere near the card's shape. The other causes (0090, 0095, 0097, 0089, 0094) were not traced further.
 
 After this these photos are **opened development data** for the reader and the renderer.
+
+## In the app (added Dec 28; not part of the registered report)
+
+The owner chose lmmap for every set ("Use the new calibration method across the board", [decisions](../decisions.md)). **This report shows it better on one CMYKW print only.** Other sets and cards are not tested, and the form that also takes the black and white strips (used where the colour cells alone do not determine every filament) is unscored. Plan 3A.3 tests it.

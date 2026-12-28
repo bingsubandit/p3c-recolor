@@ -648,6 +648,8 @@ export interface MaterialCoverage {
   slot: number;
   id?: string;
   name: string;
+  /** black or white the fit holds at its estimate (`lmmap`): not fitted, and nothing to photograph again */
+  asReference?: true;
   /** accepted pure observations of this material (solo cell, reference strip) */
   pure: number;
   /** accepted cells that mix it with another material */

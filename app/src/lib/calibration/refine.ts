@@ -143,7 +143,8 @@ export function refined90Table(
   return {
     ...table,
     recipes: table.recipes.map((r) => {
-      const v = values.get(recipeKey({ slots: r.c, ratios: r.r }));
+      // a see-through entry is a hollow part, not the wall this bakes
+      const v = !r.dark && values.get(recipeKey({ slots: r.c, ratios: r.r }));
       return v
         ? { ...r, lin: r.lin.map((l, j) => (j === i90 ? v.map(r5) : l)) }
         : r;

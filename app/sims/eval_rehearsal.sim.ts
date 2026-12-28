@@ -270,7 +270,11 @@ it.skipIf(!process.env.SIM_OUT)(
       publishedHex: Object.fromEntries(
         SET_3A.filaments.map((f, i) => [
           f.slot ?? i + 1,
-          { hex: f.hex, source: 'rehearsal: the synthetic set itself' },
+          {
+            hex: f.hex,
+            source: 'rehearsal: the synthetic set itself',
+            standIn: false,
+          },
         ]),
       ),
     };

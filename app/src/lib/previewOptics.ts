@@ -3,7 +3,8 @@
 // treatment (e.g. a fitted slab model) can replace the body without touching the renderer.
 import { hexToLin, type RGB } from './color';
 import type { FilamentOptics } from './lightmodel/model';
-import { muPrior } from './filaments';
+import { muPrior, type FilamentTransparency } from './filaments';
+import { transparentOptics } from './lightmodel/v2/transparent';
 import type { Recipe } from './types';
 
 /** What previewOptics needs of a light model (the full Model satisfies it). */
@@ -96,15 +97,24 @@ export function previewOptics(
 
 /**
  * Cheap stand-in light model for a filament set (no Monte Carlo): grey mu_t from hex and TD (muPrior), albedo per
- * channel from the hex via Kubelka-Munk (K/S = (1-R)^2 / 2R, albedo ~ S / (S + K)). Filaments with
- * fitted optics keep them. Only for the preview; the optimizer's model is untouched.
+ * channel from the hex via Kubelka-Munk (K/S = (1-R)^2 / 2R, albedo ~ S / (S + K)). See-through filaments get the
+ * tint optics of the estimate (`transparentOptics`, TD unused). Filaments with fitted optics keep them. Only for the preview; the optimizer's model is untouched.
  */
 export function quickOptics(set: {
-  filaments: { hex: string; td?: number; optics?: FilamentOptics }[];
+  filaments: {
+    hex: string;
+    td?: number;
+    optics?: FilamentOptics;
+    transparency?: FilamentTransparency;
+  }[];
 }): OpticsSource {
   return {
     filaments: set.filaments.map((f) => {
       if (f.optics) return { mut: [...f.optics.mut], alb: [...f.optics.alb] };
+      if (f.transparency) {
+        const t = transparentOptics(f.transparency, f.hex);
+        return { mut: t.mut, alb: t.alb };
+      }
       const mu = muPrior(f.hex, f.td);
       const alb = hexToLin(f.hex).map((v) => {
         const R = Math.min(0.999, Math.max(0.02, v));

@@ -52,3 +52,7 @@ These ten files are kept as reproducible diagnostics. A grep of the repo docs, `
 
 - `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, three fit methods, mixes, plate, freeze, photos, score); env in its header. `FIT=full` takes about an hour.
 - `sims/eval_score.sim.ts` (library `src/lib/benchmark/evalScore.ts`, freeze `evalFreeze.ts`, recipes and cards `evalSet.ts`): the once-only scorer of a frozen evaluation. Job 1 keeps its own files. Assumptions replaced: `project/research/s3a-tools-2026-12-26.md`.
+
+## The fit for untested sets (stage 2.5)
+
+- `sims/lmmap_sets.sim.ts`: `lmmap` against the coordinate search on synthetic readings over noise seeds and truths, one job per `CASE` (`clear`, `main3a`, `partial`, `builtin`); env in its header.
