@@ -280,3 +280,34 @@ export function scoreFinite(
     ),
   };
 }
+
+/** What each pair of verdicts leads to (registration, "What follows"). */
+export const FOLLOWS = {
+  'pass/pass':
+    'registered form and strengths become the default; the finite result is reported',
+  'pass/fail':
+    'registered form and strengths become the default; the finite model is not used',
+  'fail/pass':
+    'gate stays open; the finite strengths are the one bounded fix, labelled unverified, tested on the reprint',
+  'fail/fail':
+    'gate stays open; the app keeps its estimate, labelled unverified; new fix, then the reprint',
+} as const;
+
+/** Per family. A verdict other than pass or fail comes from the readings alone, so it holds for both analyses. */
+export function outcome(
+  first: { families: Record<string, { verdict: string }> },
+  second: { families: Record<string, { verdict: string }> },
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(first.families).map(([k, f]) => {
+      const s = second.families[k]?.verdict;
+      const key = `${f.verdict}/${s}`;
+      return [
+        k,
+        key in FOLLOWS
+          ? FOLLOWS[key as keyof typeof FOLLOWS]
+          : `no decision: registered ${f.verdict}, finite ${s ?? 'not scored'}`,
+      ];
+    }),
+  );
+}

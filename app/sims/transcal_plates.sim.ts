@@ -2,6 +2,8 @@
 // out. Design: project/research/transparent-calibration-design-2026-12.md. Lengths mm; no colour values.
 //   card    one piece, printed face down: four steps, each over bonded black, over bonded white and open
 //   holder  black plate with a keyed channel, floor half open; strip and strip-standing: the loose step strip for it
+//   card-up, card-standing, card-standing-long: the card without its open row, all cells level at the photographed face,
+//           which is the top (card-up, ironed as card-up-ironed) or a printed wall
 //   upright one piece standing: stepped wall, air slot, black and white back wall, two open columns
 // Run from app/: SIM_OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/transcal_plates.sim.ts
 import { expect, it } from 'vitest';
@@ -93,6 +95,51 @@ function card(): Box[] {
   });
   return out;
 }
+
+/** The card built backwards from its face y = 0: rows over black and over white one above the other, or side by side. */
+function levelCard(long: boolean): Box[] {
+  const deep = Math.max(...STEPS) + FLOOR_W + FLOOR_K;
+  const out: Box[] = [];
+  const rows = long ? 1 : 2;
+  const top = WALL + rows * (CELL + WALL);
+  let x = WALL;
+  const cell = (w: number, z: number, m: Slot, t: number, floor: Slot) => {
+    out.push(box(x, x + w, 0, t, z, z + CELL, m));
+    if (floor === 'white')
+      out.push(box(x, x + w, t, t + FLOOR_W, z, z + CELL, 'white'));
+  };
+  const steps = long
+    ? [null, 0, 0, 1, 1, null, 2, 2, 3, 3, null]
+    : [null, 0, 1, null, 2, 3, null];
+  steps.forEach((s, i) => {
+    const up = WALL + CELL + WALL;
+    if (s === null) {
+      cell(REF, long ? WALL : up, 'white', FLOOR_W, 'black');
+      x += REF + WALL;
+    } else {
+      if (long)
+        cell(
+          CELL,
+          WALL,
+          'clear',
+          STEPS[s],
+          steps[i - 1] === s ? 'white' : 'black',
+        );
+      else {
+        cell(CELL, WALL, 'clear', STEPS[s], 'black');
+        cell(CELL, up, 'clear', STEPS[s], 'white');
+      }
+      x += CELL + WALL;
+    }
+  });
+  return [box(0, x, 0, deep, 0, top, 'black'), ...out];
+}
+/** The same card with its face on top. */
+const cardUp = () =>
+  levelCard(false).map(({ b, m }) => ({
+    b: [b[0], b[1], b[4], b[5], -b[3], -b[2]] as Box['b'],
+    m,
+  }));
 
 const PAD_Y = 26;
 const FIT = 0.2;
@@ -246,6 +293,10 @@ const DESIGNS: Record<string, () => Box[]> = {
   strip: () => strip(false),
   'strip-standing': () => strip(true),
   upright,
+  'card-up': cardUp,
+  'card-up-ironed': cardUp,
+  'card-standing': () => levelCard(false),
+  'card-standing-long': () => levelCard(true),
 };
 
 it('candidate prints', async () => {
@@ -281,6 +332,7 @@ it('candidate prints', async () => {
     const cfg = 'Metadata/project_settings.config';
     const d = JSON.parse(await z.file(cfg)!.async('string'));
     applyPreset(d, preset, [SLOT.clear]);
+    if (name.endsWith('ironed')) d.ironing_type = 'topmost';
     z.file(cfg, JSON.stringify(d, null, 4));
     fs.writeFileSync(
       path.join(out, `${name}.3mf`),
@@ -291,5 +343,5 @@ it('candidate prints', async () => {
     );
     console.log(name, hi.map(f).join(' x '), 'mm');
   }
-  expect(Object.keys(DESIGNS).length).toBe(5);
+  expect(Object.keys(DESIGNS).length).toBe(9);
 }, 600_000);
