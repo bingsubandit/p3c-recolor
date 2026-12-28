@@ -50,6 +50,7 @@ import {
 } from './swatch';
 import {
   rereadSwatch,
+  putSwatchReading,
   saveSwatchReading,
   swatchReadings,
 } from './swatchPhotos';
@@ -222,6 +223,13 @@ describe('the photos behind corrections read from a swatch', () => {
         })),
       })),
     );
+    // and its readings, as that reader stored them
+    const saved = await only();
+    for (const c of saved.cards)
+      for (const facts of c.shots)
+        for (const n of facts.measured!.nubs as { lin: number[] }[])
+          n.lin = n.lin.map((v) => v * 1.1);
+    await putSwatchReading(saved);
     const honest = swatchMeasurements(
       swatch(),
       combineMeasurements(photos.map((p) => p.nubs)).nubs,

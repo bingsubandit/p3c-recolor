@@ -1,13 +1,9 @@
 // What a calibration starts from, in one place: the black and white bases the photo measurement scales to, and the
 // options of the fit. The calibration dialog and the production scorecard's arms (benchmark/arms.ts) both call this,
 // so the benchmark exercises the dialog's own choice (stage 1 plan, step 8; risk R1: pin the start to a clean model).
+import { estimateAway } from '../userState/estimates';
 import type { RGB } from '../color';
-import {
-  modelFromSetAsync,
-  opaqueDarkSlot,
-  setRoles,
-  type FilamentSet,
-} from '../filaments';
+import { opaqueDarkSlot, setRoles, type FilamentSet } from '../filaments';
 import { ESTIMATE_SEED } from '../genericOptics';
 import type { Model } from '../lightmodel/model';
 import type { RunFitOptions } from './fit';
@@ -67,10 +63,14 @@ export async function cleanStartModel(
   model: Model,
   set: FilamentSet,
   free: readonly number[],
-  opts: { photons?: number; signal?: AbortSignal } = {},
+  opts: {
+    photons?: number;
+    signal?: AbortSignal;
+    onProgress?: (frac: number) => void;
+  } = {},
 ): Promise<Model> {
   if (!free.length) return model;
-  const estimate = await modelFromSetAsync(
+  const estimate = await estimateAway(
     {
       ...set,
       filaments: set.filaments.map((f) => ({ ...f, optics: undefined })),
@@ -78,8 +78,9 @@ export async function cleanStartModel(
     {
       seed: ESTIMATE_SEED,
       ...(opts.photons ? { photons: opts.photons } : {}),
-      signal: opts.signal,
     },
+    opts.signal,
+    opts.onProgress,
   );
   return {
     ...model,

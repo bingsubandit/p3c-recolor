@@ -2,7 +2,7 @@
 // Worker is missing (node, jsdom).
 import type { RGB } from '../color';
 import { ESTIMATE_SEED } from '../genericOptics';
-import { modelFromSetAsync, type FilamentSet } from '../filaments';
+import { type FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { CardPlan } from './card';
 import {
@@ -10,6 +10,7 @@ import {
   type CoverageStage,
   type RecipeRow,
 } from './cardCoverage';
+import { estimateAway } from '../userState/estimates';
 import { runWorkerOnce } from '../workers';
 import CoverageWorker from './coverage.worker?worker&inline';
 import type { CoverageJob, CoverageResult, RowsJob } from './coverage.worker';
@@ -49,11 +50,9 @@ export function readingSes(
 export const cleanEstimate = (
   set: FilamentSet,
   signal?: AbortSignal,
+  onProgress?: (frac: number) => void,
 ): Promise<Model> =>
-  modelFromSetAsync(set, {
-    seed: ESTIMATE_SEED,
-    ...(signal ? { signal } : {}),
-  });
+  estimateAway(set, { seed: ESTIMATE_SEED }, signal, onProgress);
 
 export interface CoverageExtra {
   /** reading standard errors by nub index (`readingSes`) */

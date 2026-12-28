@@ -387,6 +387,21 @@ export const gaveNothing = (s: Pick<ShotFacts, 'issues' | 'measured'>) =>
   s.measured.noColour ||
   s.issues.some((i) => i.code === 'back-of-card' || i.code === 'outline-off');
 
+/** A photo's readings as stored: none of a failed photo, none beside a black strip that reads too bright (glare). */
+export function storedNubs(shot: ShotFacts, plan: CardPlan): MeasuredNub[] {
+  if (gaveNothing(shot)) return [];
+  // (photos.ts `withOwnBlackStrips`)
+  return (shot.measured!.nubs as MeasuredNub[]).filter((n) => {
+    const cell = plan.nubs[n.index];
+    return !(
+      cell.kind === 'recipe' &&
+      shot.brightStrips?.includes(
+        plan.strips.indexOf(cellStrips(plan, cell.col).k),
+      )
+    );
+  });
+}
+
 /** Whether the picture is of the photo these facts are of: its size, the rectangle it holds and its colour space. */
 function pictureFits(p: StoredPicture, s: ShotFacts): boolean {
   const r = 'small' in p ? { ...p.card, ...p.card.from } : p.card;

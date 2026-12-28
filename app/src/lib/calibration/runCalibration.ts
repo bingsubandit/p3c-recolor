@@ -17,6 +17,7 @@ import { liveSearch } from './fitSearch';
 import { calibrationInputs, cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
+import type { Observation } from '../lightmodel/calibrate';
 import { shotFacts, type ShotFacts, type ShotInput } from './photos';
 import { draftReadings } from './readings';
 import {
@@ -161,6 +162,10 @@ export interface CardFitInput {
   signal: AbortSignal;
   onProgress?: CalibrationInput['onProgress'];
   onCoverage?: CalibrationInput['onCoverage'];
+  /** the progress of the two estimates made before the fit */
+  onEstimate?: (nth: 0 | 1, fraction: number) => void;
+  /** true: a fitted model that will not be used, so no table is baked for it */
+  unwanted?: (model: Model, free: number[], obs: Observation[]) => boolean;
 }
 
 /**
@@ -182,6 +187,8 @@ export async function fitCard({
   signal,
   onProgress,
   onCoverage,
+  onEstimate,
+  unwanted,
 }: CardFitInput) {
   // With `lmmap` the run is the scored arm's: no optics carried over (not the set's, not an earlier fit's, not shared
   // terms), the start is the estimate, and the readings are the arm's (armInputs.ts).
@@ -197,6 +204,7 @@ export async function fitCard({
         seed: ESTIMATE_SEED,
         ...(photons ? { photons } : {}),
         signal,
+        onProgress: (done, total) => onEstimate?.(1, done / total),
       })
     : undefined;
   const fitted = estimate
@@ -214,7 +222,7 @@ export async function fitCard({
   onProgress?.('coverage', 0);
   const cov = (
     await runCoverage(
-      await cleanEstimate(set, signal),
+      await cleanEstimate(set, signal, (f) => onEstimate?.(0, f)),
       plan,
       arm ? new Set(fitted.map((n) => n.index)) : accepted,
       ['limited', 'accepted'],
@@ -228,8 +236,17 @@ export async function fitCard({
   const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
   if (!free.length) return undefined;
   // the clean estimate, not the last fit: a second calibration is path independent
+  const used = estimate ?? inUse();
   const start =
-    estimate ?? (await startFrom(inUse(), set, free, photons, signal));
+    estimate ??
+    (await cleanStartModel(
+      free.length === set.filaments.length
+        ? { ...used, ...genericShared() }
+        : used,
+      set,
+      free,
+      { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
+    ));
   const fit = {
     ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
     ...liveSearch(),
@@ -252,6 +269,7 @@ export async function fitCard({
     engine90: photons ? { photons } : {},
     workers,
     signal,
+    ...(unwanted ? { skipBake: (r) => unwanted(r.model, free, obs) } : {}),
     onStage: (s) => {
       stage = s;
       progress(0);
@@ -260,21 +278,4 @@ export async function fitCard({
     onBake: (d, t) => progress(d / t),
   });
   return { res, readings, obs, free, start };
-}
-
-function startFrom(
-  used: Model,
-  set: FilamentSet,
-  free: number[],
-  photons: number | undefined,
-  signal: AbortSignal,
-) {
-  return cleanStartModel(
-    free.length === set.filaments.length
-      ? { ...used, ...genericShared() }
-      : used,
-    set,
-    free,
-    { photons, signal },
-  );
 }
