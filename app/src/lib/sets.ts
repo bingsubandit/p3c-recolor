@@ -89,7 +89,9 @@ import {
   DEFAULT_SET_ID,
   GENERIC_SET,
   LEGACY_SET_ID,
+  APP_TRANSPARENT_INIT,
   buildSetTable,
+  hasSeeThroughEstimate,
   clearOnlyByHand,
   mixFilaments,
   modelFromSet,
@@ -1479,11 +1481,17 @@ async function saveSetInner(
   const next = normalizeSet({ ...set, builtin: undefined });
   const prev = state.sets.find((s) => s.id === next.id);
   // a baked table in effect for this very set: its unaffected recipes stay valid after the edit
-  const oldTable =
-    (prev &&
-      activeSet().id === next.id &&
-      (Cal.currentCalibration() || shippedOf(Cal.currentTable()))) ||
-    (!prev && from && activeSet().id === from.id)
+  // a stored table of another see-through start gives no recipes to keep
+  const staleSee =
+    !!prev &&
+    hasSeeThroughEstimate(prev.filaments) &&
+    Cal.currentCalibration()?.meta.estimateKey?.includes('"see"') === false;
+  const oldTable = staleSee
+    ? null
+    : (prev &&
+        activeSet().id === next.id &&
+        (Cal.currentCalibration() || shippedOf(Cal.currentTable()))) ||
+        (!prev && from && activeSet().id === from.id)
       ? Cal.currentTable()
       : null;
   state = {
@@ -1546,6 +1554,11 @@ export function estimateKey(
     // left out at version 1: the keys stored before versions existed still match
     ...(model > 1 ? { model } : {}),
     spec: ESTIMATE_SPEC,
+    // only where it changes the estimate, so that other stored keys still match; a partial fit of an older light model
+    // is matched as stored and kept
+    ...(model >= STAGES.model && hasSeeThroughEstimate(filled.filaments)
+      ? { see: APP_TRANSPARENT_INIT }
+      : {}),
     shared: genericShared(),
     mix: p.maxMixComponents,
     f: filled.filaments.map((f) => [
@@ -1816,6 +1829,8 @@ function tableInputs(
     p.maxMixComponents,
     photons,
     plan,
+    // a cached table of the same inputs under another start of the see-through filaments is not this one
+    ...(hasSeeThroughEstimate(set.filaments) ? [APP_TRANSPARENT_INIT] : []),
   ]);
 }
 
@@ -2341,13 +2356,19 @@ function composeInputs(
  */
 export function composeModel(set: FilamentSet): Model {
   const [filled, opts] = composeInputs(set, 'v1');
-  return modelFromSet(filled, opts);
+  return modelFromSet(filled, {
+    ...opts,
+    transparentInit: APP_TRANSPARENT_INIT,
+  });
 }
 
 /** The v2 model of a set whose calibrated filaments all have v2 records (see setFamily). */
 export function composeModelV2(set: FilamentSet): ModelV2 {
   const [filled, opts, , entries] = composeInputs(set, 'v2');
-  const m1 = modelFromSet(filled, opts);
+  const m1 = modelFromSet(filled, {
+    ...opts,
+    transparentInit: APP_TRANSPARENT_INIT,
+  });
   const sh = sharedSource(matchSetFits(set, 'v2'))?.shared as
     SharedTermsV2 | undefined;
   const hasG = entries.some((e) => e?.g !== undefined);

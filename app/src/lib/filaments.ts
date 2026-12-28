@@ -531,6 +531,13 @@ export function muPriorAt(
   return Math.min(MU_MAX, mu);
 }
 
+/** The start of a see-through filament in the app's estimates (project/decisions.md, G1). */
+export const APP_TRANSPARENT_INIT = 'A';
+/** Whether a set has a filament whose estimate depends on `transparentInit`. */
+export const hasSeeThroughEstimate = (
+  filaments: readonly Pick<SetFilament, 'transparency' | 'optics'>[],
+): boolean => filaments.some((f) => f.transparency && !f.optics);
+
 export interface ModelFromSetOptions {
   /**
    * kernel of the albedo inversion (default 'engine': the kernel that bakes the 90-degree column, planned photons per
@@ -552,9 +559,11 @@ export interface ModelFromSetOptions {
   /** prior options (benchmark comparators only; default: the production prior) */
   prior?: MuPriorOptions;
   /**
-   * Start of a filament that has `transparency` and no `optics`. 'B' (default, the mix path):
-   * `muPrior` grey extinction and the albedo inversion of a solid wall. 'A': `transparentOptics` (Beer-Lambert tint
-   * from the hex at the attenuation length, scattering floor), no inversion. Every other filament is unaffected.
+   * Start of a filament that has `transparency` and no `optics`. 'A' (what the app's estimates pass,
+   * `APP_TRANSPARENT_INIT`): `transparentOptics` (Beer-Lambert tint from the hex at the attenuation length, scattering
+   * floor), no inversion, TD unused. 'B' (default, kept for the registered see-through test code): `muPrior` grey
+   * extinction and the albedo inversion of a solid wall, which cannot hold a tint at a high TD. Every other filament is
+   * unaffected.
    */
   transparentInit?: 'A' | 'B';
 }
@@ -883,6 +892,7 @@ export async function buildSetTable(
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {
+      transparentInit: APP_TRANSPARENT_INIT,
       ...opts.modelOptions,
       ...engine90,
       seed,

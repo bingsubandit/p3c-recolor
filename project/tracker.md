@@ -113,7 +113,7 @@ U.21 see-through (owner, 2026-12-28): one checkbox in place of "Not see-through 
 
 U.22, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
 
-U.23 transparent colours look grey (owner, 2026-12-28): cause and plan in the [note](research/transparent-preview-2026-12.md). Swatches: a high TD gives a tinted filament one grey absorption (62 % of the lost chroma), and the interior counts as black (28 %). 3D view: three.js transmission hides parts behind each other. Next: step 1 (tint optics in mixes) after the lead's or owner's decision; then the swatch with a dark corner, and depth peeling. Not checked on a print.
+U.23 transparent colours look grey (owner, 2026-12-28): cause and plan in the [note](research/transparent-preview-2026-12.md). Swatches: a high TD gives a tinted filament one grey absorption (62 % of the lost chroma), and the interior counts as black (28 %). 3D view: three.js transmission hides parts behind each other. Step 1 (tint optics in mixes, lead decision in decisions.md G1) done. Next: the swatch with a dark corner, and depth peeling. Not checked on a print.
 
 ## Parked
 
