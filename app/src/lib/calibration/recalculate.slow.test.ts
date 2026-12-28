@@ -134,7 +134,12 @@ beforeEach(async () => {
 
 /** An older reader: every patch a fifth too light. */
 const biased = (nubs: MeasuredNub[]) =>
-  nubs.map((n) => ({ ...n, lin: n.lin.map((v) => v * 1.2) as RGB }));
+  nubs.map((n) => ({
+    ...n,
+    lin: n.lin.map((v) => v * 1.2) as RGB,
+    // the same reading relative to the references, which the lmmap fit takes
+    ...(n.rel ? { rel: n.rel.map((v) => v * 1.2) as RGB } : {}),
+  }));
 
 type Saved = [Map<string, string>, Map<string, Map<string, unknown>>];
 const made = new Map<string, Saved>();
