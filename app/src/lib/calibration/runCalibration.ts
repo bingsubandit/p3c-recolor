@@ -1,16 +1,17 @@
 // One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
 // record in the filament library, apply. The dialog only shows its progress and its outcome.
 import * as Sets from '../sets';
-import type { FilamentSet } from '../filaments';
+import { modelFromSetAsync, type FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
-import { genericShared } from '../genericOptics';
+import { ESTIMATE_SEED, genericShared } from '../genericOptics';
 import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
 import { printerKey } from '../printers';
 import type { CardPlan } from './card';
 import type { CardCoverage } from './cardCoverage';
 import { cleanEstimate, readingSes, runCoverage } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
+import { armInputs } from './armInputs';
 import { fitAndBake, type FitSummary } from './fit';
 import { liveSearch } from './fitSearch';
 import { calibrationInputs, cleanStartModel } from './inputs';
@@ -25,7 +26,7 @@ import {
   currentModel,
   currentTable,
 } from './store';
-import { stamps } from './stages';
+import { lmmapFit, stamps } from './stages';
 
 export type CalibrationStage = 'coverage' | 'fit' | 'bake';
 
@@ -172,13 +173,13 @@ export interface CardFitInput {
  * cells determine no filament. A new calibration and a recalculation (recalculate.ts) both run this.
  */
 export async function fitCard({
-  set,
+  set: given,
   inUse,
   base,
   plan,
-  fitted,
+  fitted: read,
   accepted,
-  cardPhotos,
+  cardPhotos: photographed,
   shots,
   fitAnyway,
   photons,
@@ -189,6 +190,32 @@ export async function fitCard({
   onEstimate,
   unwanted,
 }: CardFitInput) {
+  // With `lmmap` the run is the scored arm's: no optics carried over (not the set's, not an earlier fit's, not shared
+  // terms), the start is the estimate, and the readings are the arm's (armInputs.ts).
+  const arm = lmmapFit();
+  const set = arm
+    ? {
+        ...given,
+        filaments: given.filaments.map((f) => ({ ...f, optics: undefined })),
+      }
+    : given;
+  const estimate = arm
+    ? await modelFromSetAsync(set, {
+        seed: ESTIMATE_SEED,
+        ...(photons ? { photons } : {}),
+        signal,
+        onProgress: (done, total) => onEstimate?.(1, done / total),
+      })
+    : undefined;
+  const fitted = estimate
+    ? armInputs(
+        plan,
+        photographed.photos,
+        accepted,
+        calibrationInputs(estimate, set).bases,
+      )
+    : read;
+  const cardPhotos = arm ? { ...photographed, dropped: [] } : photographed;
   const obs = buildObservations(plan, fitted);
   // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
   // and marked calibrated; the others keep their estimate
@@ -197,7 +224,7 @@ export async function fitCard({
     await runCoverage(
       await cleanEstimate(set, signal, (f) => onEstimate?.(0, f)),
       plan,
-      accepted,
+      arm ? new Set(fitted.map((n) => n.index)) : accepted,
       ['limited', 'accepted'],
       signal,
       { relSe: readingSes(fitted) },
@@ -209,15 +236,17 @@ export async function fitCard({
   const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
   if (!free.length) return undefined;
   // the clean estimate, not the last fit: a second calibration is path independent
-  const used = inUse();
-  const start = await cleanStartModel(
-    free.length === set.filaments.length
-      ? { ...used, ...genericShared() }
-      : used,
-    set,
-    free,
-    { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
-  );
+  const used = estimate ?? inUse();
+  const start =
+    estimate ??
+    (await cleanStartModel(
+      free.length === set.filaments.length
+        ? { ...used, ...genericShared() }
+        : used,
+      set,
+      free,
+      { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
+    ));
   const fit = {
     ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
     ...liveSearch(),

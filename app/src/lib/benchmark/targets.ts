@@ -5,6 +5,7 @@
 // photos of a physical region. Invalid observations are kept with their reasons, outside the score.
 // Output: canonical JSON (sorted keys), each file with its own sha256.
 import type { RGB } from '../color';
+import { centre } from '../calibration/centre';
 import {
   DECODER_VERSION,
   MEASURE_VERSION,
@@ -13,6 +14,8 @@ import {
 } from './intake';
 import type { Piece, Region } from './registry';
 import { sha256Hex } from './registrationCache';
+
+export { centre };
 
 export const TARGETS_SCHEMA = 'targets-v1';
 export const MASK_SCHEMA = 'mask-v1';
@@ -25,16 +28,7 @@ export const COMBINE_RULE_ID = 'registered-2026-12-13-on-rel';
 export const REL_DEFINITION =
   'per channel (raw - K) / (W - K), K and W the cell own assigned strips (W after the bleed factor), unfloored';
 
-const HUBER_K = 1.345;
-const MAD_TO_SIGMA = 1 / 0.6745;
 const GUARD_CHI2_P = 0.01;
-
-function median(a: readonly number[]): number {
-  if (!a.length) return NaN;
-  const s = [...a].sort((x, y) => x - y);
-  const n = s.length;
-  return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2;
-}
 
 function normalUpper(p: number): number {
   const t = Math.sqrt(-2 * Math.log(p));
@@ -51,28 +45,6 @@ function chi2Upper(k: number, p: number): number {
   const z = normalUpper(p);
   const c = 2 / (9 * k);
   return k * (1 - c + z * Math.sqrt(c)) ** 3;
-}
-
-/** Centre of the photos' values: the median, a Huber M-estimate from four values on. */
-export function centre(values: readonly number[]): number {
-  const n = values.length;
-  if (n < 4) return median(values);
-  const m = median(values);
-  const s = MAD_TO_SIGMA * median(values.map((v) => Math.abs(v - m)));
-  if (!(s > 0)) return m;
-  let mu = m;
-  for (let it = 0; it < 50; it++) {
-    const next =
-      mu +
-      values.reduce((a, v) => {
-        const r = (v - mu) / s;
-        return a + s * Math.max(-HUBER_K, Math.min(HUBER_K, r));
-      }, 0) /
-        n;
-    if (Math.abs(next - mu) < 1e-12 * Math.max(1, Math.abs(mu))) return next;
-    mu = next;
-  }
-  return mu;
 }
 
 /** Do the photos' values of one cell disagree beyond their own standard errors (chi-square at p = 0.01)? */
