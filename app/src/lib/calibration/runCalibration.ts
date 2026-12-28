@@ -99,7 +99,7 @@ export async function runCalibration({
     onCoverage,
   });
   if (!run) return 'undetermined';
-  const { res, readings, obs, free } = run;
+  const { res, readings, obs, free, references } = run;
   onSummary?.(res.summary);
   // the filaments this fit moved become calibrated in the filament library
   const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
@@ -114,6 +114,7 @@ export async function runCalibration({
     { fittedAt },
     readings,
     { shots: pictures, plan },
+    references,
   );
   const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
   const sharedTerms = Sets.sharedTermsKey();
@@ -230,10 +231,24 @@ export async function fitCard({
       { relSe: readingSes(fitted) },
     )
   ).accepted!;
-  onCoverage?.(cov);
   // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
   const pairs = cov.rule === 's5' ? cov.free : undefined;
   const free = pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated;
+  // the arm fits no black or white it has only the reference strip of: the record keeps them as references
+  const references = arm
+    ? [plan.refs.black, plan.refs.white].flatMap((i) => {
+        const f = i === undefined ? -1 : plan.nubs[i].recipe.slots[0] - 1;
+        return f >= 0 && free.length && !free.includes(f) ? [f] : [];
+      })
+    : [];
+  onCoverage?.({
+    ...cov,
+    materials: cov.materials.map((m) =>
+      references.includes(m.slot - 1)
+        ? { ...m, asReference: true as const, reshoot: undefined }
+        : m,
+    ),
+  });
   if (!free.length) return undefined;
   // the clean estimate, not the last fit: a second calibration is path independent
   const used = estimate ?? inUse();
@@ -277,5 +292,5 @@ export async function fitCard({
     onFit: progress,
     onBake: (d, t) => progress(d / t),
   });
-  return { res, readings, obs, free, start };
+  return { res, readings, obs, free, start, references };
 }

@@ -14,6 +14,7 @@ const ICON: Record<CalState, IconName> = {
   calibrated: 'circle-check',
   uncalibrated: 'circle-alert',
   elsewhere: 'repeat',
+  reference: 'circle-check',
 };
 
 const tipOf = (c: FilamentCal) =>

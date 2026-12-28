@@ -226,7 +226,7 @@ export function FilamentPicker({
         variant="quiet"
         row
         className="filament"
-        aria-label={`${e.brand} ${e.name}${mine?.calibrated ? ', calibrated' : ''}`.trim()}
+        aria-label={`${e.brand} ${e.name}${mine?.calibrated ? (mine.reference ? ', used as reference' : ', calibrated') : ''}`.trim()}
         aria-describedby={showTd ? `${formId}-${key}` : undefined}
         title={tdLine(e)}
         onClick={apply}
@@ -252,7 +252,11 @@ export function FilamentPicker({
             </small>
           )}
         </span>
-        {mine?.calibrated && <Chip tone="ok">Calibrated</Chip>}
+        {mine?.calibrated && (
+          <Chip tone="ok">
+            {mine.reference ? 'Used as reference' : 'Calibrated'}
+          </Chip>
+        )}
       </Button>
     </li>
   );
