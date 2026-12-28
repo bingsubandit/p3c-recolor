@@ -35,10 +35,16 @@ jobs:
           Set-Content $p.FullName ($text.Substring(0, $at) + $tail) -NoNewline
           $src = "tools/cardrender"
           Copy-Item "$src/cycles/check.py", "$src/cycles/exact.py", "$src/cycles/furnace.py", "$src/cycles/scene.py", "$src/cycles/rough_counts.json" "$d/app/"
-          Copy-Item "$src/cycles/pc/run.py", "$src/cycles/pc/expected.json" "$d/app/"
+          Copy-Item "$src/cycles/pc/run.py", "$src/cycles/pc/cards.py", "$src/cycles/pc/expected.json" "$d/app/"
           Copy-Item "$src/render/render.py", "$src/render/geometry.py" "$d/app/"
           Copy-Item "$src/render/scenes/*.json" "$d/app/scenes/"
           Copy-Item "$src/cycles/pc/run.bat", "$src/cycles/pc/README.txt" "$d/"
+      - name: Cards are read and an AMD card without HIP is put down to its driver
+        shell: pwsh
+        run: |
+          $code = "import sys; sys.path.insert(0, 'tools/cardrender/cycles/pc'); import cards as c; a = c.adapters(); print([c.name(x) for x in a]); assert a; assert 'driver' in c.why_unusable([dict(name='AMD Radeon RX 9070', amd='26.5.1')]); assert 'AMD' in c.why_unusable([dict(name='Other')])"
+          python -c $code
+          if ($LASTEXITCODE) { exit 1 }
       - name: Without an AMD card it stops and says so
         shell: cmd
         env:
@@ -48,6 +54,7 @@ jobs:
           call "%RUNNER_TEMP%\no card\run.bat"
           if not exist "%RUNNER_TEMP%\no card\results\error.txt" exit /b 1
           type "%RUNNER_TEMP%\no card\results\error.txt"
+          type "%RUNNER_TEMP%\no card\results\result.txt"
           if exist "%RUNNER_TEMP%\no card\results\card_0056" exit /b 1
       - name: The check and short renders on the processor
         shell: cmd
@@ -56,6 +63,7 @@ jobs:
         run: |
           xcopy /e /i /q cardrender-gpu "%RUNNER_TEMP%\try folder" >nul
           call "%RUNNER_TEMP%\try folder\run.bat" --device CPU --samples 16
+          type "%RUNNER_TEMP%\try folder\results\result.txt"
           type "%RUNNER_TEMP%\try folder\results\machine.json"
           type "%RUNNER_TEMP%\try folder\results\check.json"
           if exist "%RUNNER_TEMP%\try folder\results\error.txt" (type "%RUNNER_TEMP%\try folder\results\error.txt" & exit /b 1)

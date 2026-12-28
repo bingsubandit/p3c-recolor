@@ -138,3 +138,11 @@ far off the mirror it moved by 38 to 224 %), and its furnace had a black floor u
 1.000). Fixed before the second run: patches along a low-discrepancy sequence, 2 mm in view, no floor; limits
 unchanged, new relief and render seeds. On a surface alone, three realisations then agree with each other within about
 2 % and with single-scatter GGX within 3 to 10 %: the referee is no finer than that.
+
+Her card and driver (checked 2026-12-28; the card is probably an RX 9070, not confirmed). Blender renders on RX 9000
+cards since 4.4 and uses HIP RT by default on AMD since 5.1 (release notes); the manual asks for AMD driver 24.9.1 or
+later. AMD's 26.5.1 broke Cycles in Blender 5.1 and older only (projects.blender.org issue 158350), which the folder's
+5.3.1 is not; AMD's own release notes list Blender crashes under 26.5.2 to 26.6.4 (advising 26.3.1) and list them as
+fixed in 26.7.1. So the folder asks for 26.7.1 or newer when it cannot use the card. It writes the card and driver
+first, checks with hardware ray tracing on and off and renders only with a setting that passed. Host memory while
+rendering the three scenes on the processor, Blender included, peaks at 1.9 GB, so they should fit 16 GB of card memory.

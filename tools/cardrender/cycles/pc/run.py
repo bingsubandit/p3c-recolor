@@ -18,6 +18,7 @@ APP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP)
 sys.path.insert(0, APP)
 
+import cards as cd  # noqa: E402
 import check  # noqa: E402
 import furnace  # noqa: E402
 import scene as sc  # noqa: E402
@@ -35,13 +36,27 @@ def say(text):
     print(text, file=sys.stderr, flush=True)
 
 
+def head(adapters):
+    """The first lines of the screen and of result.txt."""
+    return [f"Graphics card: {cd.name(a)}" for a in adapters] or [
+        "Graphics card: not known to this program"
+    ]
+
+
+def note(text):
+    """Appends a line to results/result.txt."""
+    os.makedirs(RESULTS, exist_ok=True)
+    with open(os.path.join(RESULTS, "result.txt"), "a") as f:
+        f.write(text + "\n")
+
+
 def write(name, data):
     os.makedirs(RESULTS, exist_ok=True)
     with open(os.path.join(RESULTS, name), "w") as f:
         json.dump(data, f, indent=1)
 
 
-def machine(cards):
+def machine(cards, adapters):
     """Processor, memory and graphics card; nothing else about the computer."""
     memory = None
     if platform.system() == "Windows":
@@ -51,10 +66,11 @@ def machine(cards):
         ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb))
         memory = round(kb.value / 1024**2)
     return dict(
+        graphics=cards,
+        adapters=adapters,
         processor=platform.processor(),
         cores=os.cpu_count(),
         memory_gb=memory,
-        graphics=cards,
     )
 
 
@@ -101,12 +117,48 @@ def measure(kind, name, tmp, hiprt):
 
 
 def use(scene, kind, hiprt):
+    cards = sc.device(scene, kind)
+    if kind != "CPU":
+        preferences().use_hiprt = hiprt
+    return cards
+
+
+def preferences():
     import bpy
 
-    cards = sc.device(scene, kind)
-    if kind != "CPU" and hiprt is not None:
-        bpy.context.preferences.addons["cycles"].preferences.use_hiprt = hiprt
-    return cards
+    return bpy.context.preferences.addons["cycles"].preferences
+
+
+def ray_tracing_settings(kind):
+    """The values of hardware ray tracing to try, Blender's own first. One during whose check Blender died (or the
+    window was closed) comes last."""
+    if kind == "CPU":
+        return [False]
+    first = bool(preferences().use_hiprt)
+    order = [first, not first]
+    mark = os.path.join(RESULTS, "trying.json")
+    if os.path.exists(mark):
+        with open(mark) as f:
+            order.sort(key=lambda v, bad=json.load(f)["hardware_ray_tracing"]: v == bad)
+    return order
+
+
+def check_until_passed(kind, tmp):
+    """The check with each ray tracing setting until one passes; only that one renders."""
+    tries = []
+    for hiprt in ray_tracing_settings(kind):
+        if kind != "CPU":
+            say(f"Checking with hardware ray tracing {'on' if hiprt else 'off'} ...")
+            write("trying.json", dict(hardware_ray_tracing=hiprt))
+        rows = card_check(kind, hiprt, tmp)
+        tries.append(dict(hardware_ray_tracing=hiprt, rows=rows))
+        if all(r["ok"] for r in rows):
+            break
+    mark = os.path.join(RESULTS, "trying.json")
+    if os.path.exists(mark):
+        os.remove(mark)
+    ok = all(r["ok"] for r in tries[-1]["rows"])
+    return dict(passed=ok, device=kind, tries=tries, hardware_ray_tracing=hiprt)
 
 
 def verdicts(name, regions, values, expected):
@@ -151,6 +203,8 @@ def card_check(kind, hiprt, tmp):
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     kind = args[args.index("--device") + 1] if "--device" in args else "HIP"
+    for line in head(ADAPTERS):
+        say(line)
     import bpy
 
     probe = check.cycles_scene(
@@ -161,9 +215,15 @@ def main():
         assert getattr(probe.cycles, name) == check.CAP, (
             "the bounce limit of this Blender copy is not raised"
         )
-    cards = sc.device(probe, kind)
-    say(f"Graphics card: {', '.join(cards)}")
-    write("machine.json", dict(machine(cards), blender=bpy.app.version_string))
+    try:
+        cards = sc.device(probe, kind)
+    except RuntimeError as error:
+        raise RuntimeError(cd.why_unusable(ADAPTERS) or str(error)) from error
+    say(f"Rendering on: {', '.join(cards)}")
+    write(
+        "machine.json",
+        dict(machine(cards, ADAPTERS), blender=bpy.app.version_string),
+    )
     with tempfile.TemporaryDirectory() as tmp:
         passed = os.path.join(RESULTS, "check.json")
         old = None
@@ -171,27 +231,17 @@ def main():
             with open(passed) as f:
                 old = json.load(f)
         if not (old and old["passed"]):
-            rows = card_check(kind, None, tmp)
-            tries = [dict(hardware_ray_tracing="as set", rows=rows)]
-            if kind != "CPU" and not all(r["ok"] for r in rows):
-                now = bpy.context.preferences.addons["cycles"].preferences.use_hiprt
-                say(
-                    f"Trying once more with hardware ray tracing {'off' if now else 'on'} ..."
-                )
-                rows = card_check(kind, not now, tmp)
-                tries.append(dict(hardware_ray_tracing=not now, rows=rows))
-            ok = all(r["ok"] for r in rows)
-            old = dict(
-                passed=ok,
-                device=kind,
-                tries=tries,
-                hardware_ray_tracing=tries[-1]["hardware_ray_tracing"],
-            )
+            old = check_until_passed(kind, tmp)
             write("check.json", old)
         if not old["passed"]:
             raise RuntimeError(
                 "The graphics card did not give the expected values. Nothing was rendered."
             )
+    if kind != "CPU":
+        preferences().use_hiprt = old["hardware_ray_tracing"]
+        note(
+            f"Check passed with hardware ray tracing {'on' if old['hardware_ray_tracing'] else 'off'}."
+        )
     say(
         "The graphics card gives the expected values. Rendering the pictures; closing the window is safe."
     )
@@ -215,9 +265,16 @@ def main():
             log=lambda s, n=name: say(f"{n}: {s}"),
             work=os.path.join(WORK, name),
         )
+    note("Done.")
     say("Done. Please send back the folder named results.")
 
 
+ADAPTERS = cd.adapters()
+for stale in ("result.txt", "error.txt"):
+    if os.path.exists(os.path.join(RESULTS, stale)):
+        os.remove(os.path.join(RESULTS, stale))
+for first in head(ADAPTERS):
+    note(first)
 try:
     main()
 except Exception:
@@ -226,7 +283,8 @@ except Exception:
         text = text.replace(private, "...")
     os.makedirs(RESULTS, exist_ok=True)
     with open(os.path.join(RESULTS, "error.txt"), "w") as f:
-        f.write(text)
+        f.write("\n".join(head(ADAPTERS)) + "\n\n" + text)
+    note("STOPPED. " + text.strip().splitlines()[-1])
     say("")
     say("STOPPED. " + text.strip().splitlines()[-1])
     say("Nothing else was tried. Please send back the folder named results.")
