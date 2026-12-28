@@ -820,7 +820,7 @@ export function Viewer({
       gpu ||= gpuName(renderer.getContext());
       const ms = (v: number) => (v ? `${v.toFixed(0)} ms` : '-');
       out.textContent =
-        `moving ${ms(times.moving)} · rest ${ms(times.rest)}\n` +
+        `moving ${ms(times.moving)} · rest ${ms(times.rest)}${stats ? ` x${peeler!.samples}` : ''}\n` +
         (stats
           ? `${stats.layers} layers · ${Math.round(stats.triangles)} triangles · ${stats.width}x${stats.height}\n`
           : `no layers\n`) +

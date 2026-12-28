@@ -585,9 +585,10 @@ main.workspace.has-model[data-inspector="open"] {
 .peelreadout {
   position: absolute;
   z-index: 4;
-  top: var(--s-2);
+  /* under the Model / Print switch, clear of the tool rail */
+  top: calc(var(--tap) + var(--s-6));
   left: var(--s-2);
-  max-width: calc(100% - 2 * var(--s-2));
+  max-width: calc(100% - var(--tap) - var(--s-6));
   padding: var(--s-1) var(--s-2);
   border-radius: var(--r-sm);
   background: var(--surface);
