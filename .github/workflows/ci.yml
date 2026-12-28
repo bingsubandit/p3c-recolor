@@ -260,6 +260,13 @@ jobs:
       - name: Card tracer on six slabs
         if: matrix.shard == 'rest'
         run: pip install -q numpy && python3 ../tools/cardrender/check_slabs.py
+      # The camera chain for rendered photos: known answers, then flat colours read back by the app's decoder.
+      - name: Camera chain and its closure
+        if: matrix.shard == 'rest'
+        run: |
+          pip install -q numpy scipy
+          (cd ../tools/cardrender/camera && python3 test_camera.py && python3 closure.py "$RUNNER_TEMP/camera")
+          CAMERA_CLOSURE="$RUNNER_TEMP/camera" npx vitest run -c sims/vitest.sims.config.ts sims/camera_closure.sim.ts --disableConsoleIntercept
       - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
         env:
           SHARD: ${{ matrix.shard }}
