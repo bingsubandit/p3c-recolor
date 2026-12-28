@@ -128,3 +128,6 @@ been seen when this was written: multiscatter near 1.000, single scatter down to
   |flat / relief - 1| over the 36 cases at most 2 %, none above 5 % by more than twice its standard error; the relief
   itself passes the furnace within 0.5 %.
 - Fail: real fine relief in the renders instead of a roughness number.
+
+Stated before the referee's first run: its slopes, measured on the mesh, are within 3 % of GGX from the 25th to the
+99th percentile (the 99.9th is 13 % low); each case is sampled until its standard error is 0.6 % (8 to 64 seeds).

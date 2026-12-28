@@ -40,7 +40,9 @@ def slab(alpha, distribution, spp, threads):
     case = dict(kind="slab", depth=1.2, mat=dict(sigma=7.5, albedo=1.0), spp=spp)
     scene = check.cycles_scene(case, threads)
     scene.collection.objects.unlink(bpy.data.objects["floor"])
-    glass = next(n for n in bpy.data.materials["m"].node_tree.nodes if n.type == "BSDF_GLASS")
+    glass = next(
+        n for n in bpy.data.materials["m"].node_tree.nodes if n.type == "BSDF_GLASS"
+    )
     glass.distribution = distribution
     glass.inputs["Roughness"].default_value = float(np.sqrt(alpha))
     return scene, case
@@ -67,16 +69,21 @@ def main():
                 for angle in ANGLES:
                     look(scene, where, angle)
                     values = [
-                        float(check.cycles_render(scene, case, FIRST + k, tmp).mean()) for k in range(SEEDS)
+                        float(check.cycles_render(scene, case, FIRST + k, tmp).mean())
+                        for k in range(SEEDS)
                     ]
                     mean, half, ok = judge(values)
-                    rows.append(dict(alpha=alpha, where=where, angle=angle, values=values))
+                    rows.append(
+                        dict(alpha=alpha, where=where, angle=angle, values=values)
+                    )
                     print(
                         f"F alpha {alpha} {where:3s} {angle:2d} deg {mean:.5f} +-{half:.5f} {'pass' if ok else 'FAIL'}",
                         flush=True,
                     )
                     with open(a.out, "w") as f:
-                        json.dump(dict(distribution=a.distribution, spp=a.spp, rows=rows), f)
+                        json.dump(
+                            dict(distribution=a.distribution, spp=a.spp, rows=rows), f
+                        )
 
 
 if __name__ == "__main__":
