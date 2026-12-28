@@ -580,3 +580,21 @@ main.workspace.has-model[data-inspector="open"] {
     justify-self: start;
   }
 }
+
+/* ?peel only: what drawing a frame costs on this device, to be read off and reported */
+.peelreadout {
+  position: absolute;
+  z-index: 4;
+  top: var(--s-2);
+  left: var(--s-2);
+  max-width: calc(100% - 2 * var(--s-2));
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--e-2);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+  pointer-events: none;
+}
