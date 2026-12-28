@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { mixFilaments, type SetFilament } from '../lib/filaments';
 import { findPrinterModel } from '../lib/printers/catalogue';
+import {
+  darkHex,
+  displayHex,
+  getTableEpoch,
+  subscribeTable,
+} from '../lib/optimizer';
 import { MAX_PHYSICAL_FILAMENTS, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
@@ -36,6 +42,7 @@ export function SpoolTiles({
   request?: WarningAction | null;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
+  useSyncExternalStore(subscribeTable, getTableEpoch);
   const printer = Sets.activePrinter();
   const set = Sets.activeSet();
   const [open, setOpen] = useState<number | null>(null);
@@ -113,6 +120,9 @@ export function SpoolTiles({
               : null;
           const only = f.calibrationOnly ? 'Not in mixes' : null;
           const marked = warnings.filter((w) => w.slots.includes(i + 1));
+          // a see-through filament shows as its own wall prints, once the table has it
+          const solo = { slots: [i + 1], ratios: [1] };
+          const dark = f.transparency ? darkHex(solo) : undefined;
           return (
             <li key={i} data-testid="spool">
               <Button
@@ -135,7 +145,12 @@ export function SpoolTiles({
                   .join(' · ')}
                 onClick={() => setOpen(i)}
               >
-                <Spool hex={f.hex} ring={ring} size={56} />
+                <Spool
+                  hex={dark ? displayHex(solo) : f.hex}
+                  dark={dark}
+                  ring={ring}
+                  size={56}
+                />
                 {marked.length > 0 && (
                   <span className="mark" data-testid={`slot-warn-${i + 1}`}>
                     <StatusSymbol kind="warn" tone="warn" />
