@@ -26,9 +26,9 @@ def variant(mi):
 
 
 def surface(alpha):
-    """The rough surface of printed plastic. Beckmann, not GGX: Mitsuba's GGX reflects once only and loses 5 % at each
-    hit (alpha 0.2), which light inside white plastic pays many times over (a white slab 0.63 for 0.70), and its
-    visible-normal sampling gave outliers of 40 times the mean. Beckmann loses nothing here (furnace: 1.00)."""
+    """The rough surface of printed plastic. Beckmann, not GGX: Mitsuba's GGX lost more (a white slab 0.63 for 0.70
+    at alpha 0.2) and its visible-normal sampling gave outliers of 40 times the mean. Beckmann also reflects only once
+    off the microfacets: light that meets the surface often from inside is lost in part (CYCLES.md, white furnace)."""
     return {
         "type": "roughdielectric",
         "distribution": "beckmann",
@@ -347,13 +347,29 @@ def main():
     ap.add_argument("--spp", type=int, default=0)
     ap.add_argument("--alpha", type=float, help="roughness instead of the scene file's")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument(
+        "--scale",
+        type=int,
+        default=1,
+        help="render this many times finer, for sensor.py",
+    )
     a = ap.parse_args()
     with open(a.scene) as f:
         spec = json.load(f)
     spec["alpha"] = a.alpha or spec["alpha"]
+    if a.scale > 1:
+        cam = spec["camera"]
+        for k in ("f", "width", "height"):
+            cam[k] *= a.scale
+        cam["crop"] = [v * a.scale for v in cam["crop"]]
+        a.spp = a.spp or spec["spp"] // a.scale**2
     _, facts = run(
         spec, a.out, a.minutes, a.spp, lambda s: print(s, flush=True), a.threads
     )
+    # what a camera model needs to go on from linear.npy (float, linear sRGB, unclipped, no denoiser)
+    batches = facts["spp"] // BATCH
+    facts.update(scale=a.scale, camera=spec["camera"], alpha=spec["alpha"])
+    facts["seeds"] = [[1 + 3 * b + c for c in range(3)] for b in range(batches)]
     with open(os.path.join(a.out, "facts.json"), "w") as f:
         json.dump(facts, f, indent=1)
     print(json.dumps({k: v for k, v in facts.items() if k != "batch_seconds"}))
