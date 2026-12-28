@@ -109,6 +109,7 @@ import {
 } from './lib/scene/project';
 import {
   joinObject,
+  objectHasEdits,
   plateHasEdits,
   removeObject,
   unshareSeeThrough,
@@ -214,7 +215,21 @@ import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
 import { resolveSeeThrough } from './lib/seeThrough';
 import { exportInWorker } from './lib/threemf/exportRun';
-import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
+import {
+  addFilesLabel,
+  appWarnings,
+  canAddSpool,
+  type WarningAction,
+} from './lib/warnings';
+import {
+  intake,
+  isModelName,
+  isReady,
+  withCompanions,
+  type Given,
+  type IntakeError,
+} from './lib/files/intake';
+import { leaf } from './lib/files/names';
 import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
@@ -324,7 +339,8 @@ const objectColours = cachedView(
 
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT =
-  '.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
+  '.zip,.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
+const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
 const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 /** how long a message that asks for nothing stays */
 /** how long "Setup cleared, Undo" stays; Ctrl+Z undoes it until something else is done */
@@ -337,6 +353,8 @@ interface Problem {
   detail?: string;
   /** offer the file picker */
   openAnother: boolean;
+  /** or a picker for the files the model lacks, which tries again with them */
+  addFiles?: { label: string; take: (files: File[]) => void };
 }
 
 /** announces a recalculated calibration */
@@ -458,8 +476,12 @@ export default function App({
   }, [info]);
   const [problem, setProblem] = useState<Problem | null>(null);
   const fail = useCallback(
-    (text: string, detail?: string, openAnother = false) =>
-      setProblem({ text, detail, openAnother }),
+    (
+      text: string,
+      detail?: string,
+      openAnother = false,
+      addFiles?: Problem['addFiles'],
+    ) => setProblem({ text, detail, openAnother, addFiles }),
     [],
   );
   const [order, setOrder] = useState<LayerOrder>('model');
@@ -726,8 +748,8 @@ export default function App({
     onKeyDown: () => void (texStep.current.held = true),
   };
   const fileInput = useRef<HTMLInputElement>(null);
-  // one chooser for both: what was asked for when it was opened
-  const choosing = useRef<'open' | 'add'>('open');
+  // one chooser for all: what takes the files, set when it is opened (unset: they are opened)
+  const choosing = useRef<'open' | 'add' | ((files: File[]) => void)>('open');
 
   /**
    * Install a loaded model with a fresh project document (the stored one on a restore). A normal open is one
@@ -842,6 +864,8 @@ export default function App({
       n?: string,
       files?: StoredFile[],
       id?: number,
+      /** what was given, to try again with more if the model lacks files */
+      retry?: (more: File[]) => void,
     ) => {
       const seq = ++texSeq.current;
       texStep.current.queued = false;
@@ -920,14 +944,22 @@ export default function App({
           }
         }
       } catch (e) {
-        if (seq === texSeq.current)
-          fail(
-            (e as Partial<LoadError>).stage === 'read'
-              ? `${n} could not be read`
-              : 'The model could not be processed',
-            (e as Error).message,
-            (e as Partial<LoadError>).stage === 'read',
-          );
+        const { stage, missing } = e as Partial<LoadError>;
+        if (seq === texSeq.current) {
+          if (missing && retry)
+            fail(`${n} could not be read`, undefined, false, {
+              label: addFilesLabel(missing),
+              take: retry,
+            });
+          else
+            fail(
+              stage === 'read'
+                ? `${n} could not be read`
+                : 'The model could not be processed',
+              (e as Error).message,
+              stage === 'read',
+            );
+        }
       } finally {
         if (seq === texSeq.current) {
           setProcessing(false);
@@ -940,12 +972,32 @@ export default function App({
   );
 
   const openFiles = useCallback(
-    async (files: File[], restoring = false) => {
+    async (given: Given, restoring = false) => {
+      let files: File[];
+      let container: string | undefined;
+      // only a ZIP or a folder is read first: plain files are taken on at once
+      if (isReady(given)) files = given;
+      else {
+        const mine = ++loadSeq.current;
+        setProblem(null);
+        setBusy(true);
+        try {
+          ({ files, container } = await intake(given));
+        } catch (e) {
+          if (mine !== loadSeq.current) return;
+          setBusy(false);
+          const what = (e as Partial<IntakeError>).what ?? 'The folder';
+          fail(`${what} could not be read`, (e as Error).message, true);
+          return;
+        }
+        if (mine !== loadSeq.current) return;
+        setBusy(false);
+      }
       const ok = files.filter((f) => isSupportedName(f.name));
-      if (!ok.length) {
+      if (!ok.length || (container && !ok.some((f) => isModelName(f.name)))) {
         fail(
-          `${files[0]?.name ?? 'This file'} is not a model`,
-          'Use 3MF, GLB, glTF, OBJ, PLY or FBX.',
+          `${container ?? files[0]?.name ?? 'This file'} is not a model`,
+          NOT_A_MODEL,
           true,
         );
         return;
@@ -963,7 +1015,7 @@ export default function App({
       addAbort.current = new AbortController();
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        await openBytes(await threemf.arrayBuffer(), threemf.name, seq);
+        await openBytes(await threemf.arrayBuffer(), leaf(threemf.name), seq);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -979,10 +1031,13 @@ export default function App({
       }
       setBusy(true);
       setProcessing(true);
+      const name = leaf(main.name);
+      // the model first, with what can belong to it: it is what a restore reads again
+      const own = [main, ...ok.filter((f) => !isModelName(f.name))];
       try {
         await tick();
         const inputs: InputFile[] = await Promise.all(
-          ok.map(async (f) => ({
+          own.map(async (f) => ({
             name: f.name,
             data: new Uint8Array(await f.arrayBuffer()),
           })),
@@ -997,10 +1052,12 @@ export default function App({
           name: f.name,
           data: f.data.slice().buffer,
         }));
-        await runTextured(inputs, p, main.name, stored);
+        await runTextured(inputs, p, name, stored, undefined, (more) =>
+          openRef.current(withCompanions(own, more)),
+        );
       } catch (e) {
         if (seq !== loadSeq.current) return;
-        fail(`${main.name} could not be read`, (e as Error).message, true);
+        fail(`${name} could not be read`, (e as Error).message, true);
         setProcessing(false);
       } finally {
         if (seq === loadSeq.current) setBusy(false);
@@ -1008,6 +1065,8 @@ export default function App({
     },
     [openBytes, runTextured, fail, cancelConversion],
   );
+  const openRef = useRef((_: File[]) => {});
+  openRef.current = (files) => void openFiles(files);
 
   const [showExamples, setShowExamples] = useState(false);
   const loadExample = useCallback(
@@ -1147,14 +1206,23 @@ export default function App({
    * Objects onto the plate, one undo step. A file with several plates, open or added, is split: its arrangement on
    * them is lost. One that cannot be split cannot be joined: nothing changes then.
    */
-  const addNow = async (files: File[], seq: number) => {
+  const addNow = async (given: Given, seq: number) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
+    let files: File[];
+    let container: string | undefined;
+    try {
+      ({ files, container } = await intake(given));
+    } catch (e) {
+      const what = (e as Partial<IntakeError>).what ?? 'The folder';
+      fail(`${what} could not be read`, (e as Error).message);
+      return;
+    }
     const list = modelsIn(files);
     if (!list.length) {
       fail(
-        `${files[0]?.name ?? 'This file'} is not a model`,
-        'Use 3MF, GLB, glTF, OBJ, PLY or FBX.',
+        `${container ?? files[0]?.name ?? 'This file'} is not a model`,
+        NOT_A_MODEL,
       );
       return;
     }
@@ -1220,21 +1288,111 @@ export default function App({
       const apart = manyPlates.size ? apartNote(next.objects) : null;
       if (apart) setInfo(apart, { warn: true });
     } catch (e) {
+      const { missing } = e as Partial<LoadError>;
       if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
-        fail(`${file} could not be read`, (e as Error).message);
+        missing
+          ? fail(`${file} could not be read`, undefined, false, {
+              label: addFilesLabel(missing),
+              take: (more) => addModels([...files, ...more]),
+            })
+          : fail(`${file} could not be read`, (e as Error).message);
     }
   };
   const addNowRef = useRef(addNow);
   addNowRef.current = addNow;
-  /** one after the other: each joins what is there when it is read */
-  const addModels = (files: File[]) => {
+  /** one after the other: each works on what is there when its turn comes */
+  const inTurn = (job: (seq: number) => Promise<void>) => {
     const seq = loadSeq.current;
     setProblem(null);
     setAdding((n) => n + 1);
     addQueue.current = addQueue.current
-      .then(() => addNowRef.current(files, seq))
+      .then(() => job(seq))
       .finally(() => setAdding((n) => n - 1));
   };
+  const addModels = (given: Given) =>
+    inTurn((seq) => addNowRef.current(given, seq));
+
+  /**
+   * The object read again with more files among its own, one undo step, keeping its place and size. Files that
+   * change nothing are kept without a step, for what is added next.
+   */
+  const completeNow = async (id: number, more: File[], seq: number) => {
+    if (seq !== loadSeq.current) return;
+    const was = history.state.objects.find((o) => o.id === id);
+    if (!was?.source.files || !was.tex) return;
+    try {
+      const { files } = await intake(more);
+      const [m] = modelsIn(withCompanions(was.source.files.map(toFile), files));
+      const { ref } = await readModel(m, {
+        tex: was.tex,
+        mode: history.state.params.matchMode ?? 'baseline',
+        signal: addAbort.current.signal,
+      });
+      const d = history.state;
+      const now = d.objects.find((o) => o.id === id);
+      if (seq !== loadSeq.current || !now) return;
+      // converted again meanwhile: once more, on top of that
+      if (now.source !== was.source) return completeNow(id, more, seq);
+      const withRef = (source: ModelRef) => ({
+        ...d,
+        objects: d.objects.map((o) => (o.id === id ? { ...o, source } : o)),
+      });
+      const sameColours =
+        deepEqual(now.source.loaded.sourcePalette, ref.loaded.sourcePalette) &&
+        now.source.loaded.states.length === ref.loaded.states.length &&
+        now.source.loaded.states.every((v, i) => v === ref.loaded.states[i]);
+      if (
+        sameColours &&
+        deepEqual(now.source.source?.missing, ref.source?.missing)
+      ) {
+        const restored = installed.current === d;
+        history.replace(withRef({ ...now.source, files: ref.files }));
+        if (restored) installed.current = history.state;
+        return;
+      }
+      // a size or palette change still being made is of the old files
+      cancelConversion();
+      texSeq.current++;
+      texStep.current = { ...texStep.current, queued: false, running: false };
+      setProcessing(false);
+      if (sameColours) history.commit(withRef(ref), 'Add files');
+      else {
+        const edited = objectHasEdits(now, d.pal);
+        const r = withSource(d, id, ref, was.tex);
+        history.commit(
+          {
+            ...d,
+            objects: [...r.objects],
+            pal:
+              r.objects.length === 1
+                ? initPalette(r.objects, d.params, d.pal, seeFn)
+                : {
+                    ...r.pal,
+                    recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
+                      seeThroughSlot: seeFn,
+                    }).recipes,
+                  },
+            selected: [],
+          },
+          'Add files',
+        );
+        if (edited)
+          setInfo('Colour edits reset', {
+            sticky: true,
+            warn: true,
+            undo: () => undo(),
+          });
+      }
+    } catch (e) {
+      if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
+        fail(
+          `${(e as Partial<IntakeError>).what ?? was.name} could not be read`,
+          (e as Error).message,
+        );
+    }
+  };
+  const completeRef = useRef(completeNow);
+  completeRef.current = completeNow;
   // the row that takes the keyboard focus: the first object of a split
   const [focusRow, setFocusRow] = useState<number | null>(null);
   const splitModel = (id: number) => {
@@ -2535,6 +2693,10 @@ export default function App({
     setLateEstimate(false);
     setShowChecklist(true);
   };
+  const pickFor = (take: (files: File[]) => void) => {
+    choosing.current = take;
+    fileInput.current?.click();
+  };
   const openPicker = () => {
     choosing.current = 'open';
     fileInput.current?.click();
@@ -2882,7 +3044,15 @@ export default function App({
       });
   };
   const hexes = new Map(fset.filaments.map((f) => [f.slot, f.hex]));
+  const lacks = (o: PlacedObject) =>
+    !!o.source.files && !!o.source.source?.missing?.length;
+  // the picked object first, so that its own button is the one shown
+  const lacking = [object, ...objects].find((o) => o && lacks(o));
   const warnings = appWarnings({
+    missing: lacking && {
+      object: lacking.id,
+      kinds: lacking.source.source!.missing!,
+    },
     set: fset,
     canAdd: canAddSpool(printer, fset.filaments.length),
     opaqueSeeThrough: rowList.filter(
@@ -2892,6 +3062,11 @@ export default function App({
   /** A warning's action: the setup opens on the spool concerned. */
   const onWarning = (action: WarningAction) => {
     setShowChecklist(false);
+    const { addTo } = action;
+    if (addTo !== undefined)
+      return pickFor((files) =>
+        inTurn((seq) => completeRef.current(addTo, files, seq)),
+      );
     setSpoolRequest({ ...action });
     setShowPrinter(true);
   };
@@ -2905,7 +3080,7 @@ export default function App({
     id: 'open',
     label: 'Open',
     icon: 'folder-open' as const,
-    onFiles: (fs: File[]) => void openFiles(fs),
+    onFiles: (fs: Given) => void openFiles(fs),
   };
   const dropTargets = dragging && (
     <DropTargets
@@ -3478,10 +3653,11 @@ export default function App({
             multiple
             onChange={(e) => {
               const fs = [...(e.target.files ?? [])];
-              const add = choosing.current === 'add';
+              const to = choosing.current;
               choosing.current = 'open';
               if (fs.length) {
-                if (add) addModels(fs);
+                if (typeof to === 'function') to(fs);
+                else if (to === 'add') addModels(fs);
                 else void openFiles(fs);
               }
               e.target.value = '';
@@ -3559,8 +3735,14 @@ export default function App({
             detail={problem.detail}
             onClose={() => setProblem(null)}
             actions={
-              problem.openAnother && (
-                <LinkButton onClick={openPicker}>Open another</LinkButton>
+              problem.addFiles ? (
+                <LinkButton onClick={() => pickFor(problem.addFiles!.take)}>
+                  {problem.addFiles.label}
+                </LinkButton>
+              ) : (
+                problem.openAnother && (
+                  <LinkButton onClick={openPicker}>Open another</LinkButton>
+                )
               )
             }
           >

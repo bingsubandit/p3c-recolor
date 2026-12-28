@@ -108,7 +108,7 @@ U.20 black strips (2026-12-27): a patch beside a black strip that reads too brig
 
 U.20 next card finder (2026-12-28): in the app, off (`cardDetectV2.ts`, `CARD_FINDER_V2`, `?finder2`). Of the 25 job-1 photos it reads 18 against 12 (development photos 6 of 8, check photos 12 of 17; the false refusals fixed on 0082 and 0087 make those two development photos); false accepts unchanged by the fixes (no card 0 of 29, cut off 0 of 44, wrong layout 0 of 55, two cards 2 of 18, both on the asked card). It takes about 2 to 3 times as long as the present finder. Open before switching on: the speed, and reading version 4 in the stage ledger.
 
-## Parked
+U.21, models of several files (approved by Maia, Dec 28): a ZIP or a dropped folder opens, companions are matched by relative path and then by name ([`app/src/lib/files/`](../app/src/lib/files/)), and a model that lacks an MTL, images or a BIN asks for them in the warning chip ("Add MTL"), which reads it again in one undo step. Done when the CI is green and a ZIP opens on the site.
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
 

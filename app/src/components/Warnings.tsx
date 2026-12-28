@@ -18,7 +18,8 @@ export function WarningList({
       {warnings.map((w) => (
         <li key={w.id} data-testid={`warning-${w.id}`}>
           <StatusSymbol kind="warn" tone={w.severity} />
-          <span>{w.text}</span>
+          {/* a warning that is its own remedy is said once, on the button */}
+          {w.text !== w.action?.label && <span>{w.text}</span>}
           {w.action && (
             <Button size="sm" onClick={() => onAction(w.action!)}>
               {w.action.label}

@@ -5,7 +5,7 @@ import {
   type Converted,
 } from '../textured/convertJob';
 import { readTexturedFiles, type InputFile } from '../textured/read';
-import type { SourceMesh } from '../textured/types';
+import type { MissingKind, SourceMesh } from '../textured/types';
 
 export type LoadJob =
   | { kind: 'textured'; files: InputFile[]; convert: Omit<ConvertJob, 'src'> }
@@ -21,9 +21,12 @@ export type LoadStage = 'read' | 'convert';
 
 export class LoadError extends Error {
   stage: LoadStage;
-  constructor(message: string, stage: LoadStage) {
+  /** kinds of files without which the model cannot be read */
+  missing?: MissingKind[];
+  constructor(message: string, stage: LoadStage, missing?: MissingKind[]) {
     super(message);
     this.stage = stage;
+    this.missing = missing;
   }
 }
 
@@ -34,7 +37,11 @@ const during = async <T>(
   try {
     return await f();
   } catch (e) {
-    throw new LoadError((e as Error).message, stage);
+    throw new LoadError(
+      (e as Error).message,
+      stage,
+      (e as Partial<LoadError>).missing,
+    );
   }
 };
 

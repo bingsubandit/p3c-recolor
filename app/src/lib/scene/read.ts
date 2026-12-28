@@ -8,6 +8,7 @@ import {
   isTexturedName,
   type InputFile,
 } from '../io';
+import { leaf } from '../files/names';
 import { loadPrepared } from '../orient/run';
 import type { StoredFile } from '../state/session';
 import { readTextured, readThreemf } from '../load/run';
@@ -27,7 +28,7 @@ export function modelsIn(files: readonly File[]): ModelFiles[] {
   const own = (f: File) => extOf(f.name) === '3mf' || isTexturedName(f.name);
   const extra = ok.filter((f) => !own(f));
   return ok.filter(own).map((f) => ({
-    name: f.name,
+    name: leaf(f.name),
     files: extOf(f.name) === '3mf' ? [f] : [f, ...extra],
   }));
 }
@@ -58,7 +59,7 @@ export async function readModel(
         loaded,
         source: null,
         texInfo: null,
-        files: [{ name: main.name, data }],
+        files: [{ name: leaf(main.name), data }],
       },
     };
   }

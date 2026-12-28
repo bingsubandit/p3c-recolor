@@ -41,7 +41,13 @@ export interface SourceMesh {
   upAxis: 'y' | 'z';
   warnings: string[];
   format: string;
+  /** files the model refers to that were not given and would change its colours */
+  missing?: MissingKind[];
 }
+
+/** In the order they are asked for. */
+export const MISSING_KINDS = ['bin', 'mtl', 'images'] as const;
+export type MissingKind = (typeof MISSING_KINDS)[number];
 
 export interface ConvertOptions {
   /** Longest side in mm. */

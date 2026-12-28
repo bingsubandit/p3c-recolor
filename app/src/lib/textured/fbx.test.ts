@@ -29,7 +29,7 @@ describe('FBX import', () => {
     expect(src.warnings).toEqual([]);
   });
 
-  it('a missing external texture warns per texture and falls back to the material colour', async () => {
+  it('a missing external texture is reported as missing and falls back to the material colour', async () => {
     const files = makeCubeFbx(png, {
       texture: 'external',
       diffuse: [0, 1, 0],
@@ -37,9 +37,8 @@ describe('FBX import', () => {
     const src = await loadSource(files);
     expect(src.materials[0].tex).toBeUndefined();
     expect(src.materials[0].flat).toBe(0x00ff00);
-    expect(src.warnings).toEqual([
-      'texture "tex.png" for material "mat" was not provided; using flat colour',
-    ]);
+    expect(src.missing).toEqual(['images']);
+    expect(src.warnings).toEqual([]);
   });
 
   it('vertex colours are read as sRGB and converted to linear', async () => {
