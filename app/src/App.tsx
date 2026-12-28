@@ -229,7 +229,9 @@ import {
   type Given,
   type IntakeError,
 } from './lib/files/intake';
+import { takerOf } from './lib/files/taker';
 import { leaf } from './lib/files/names';
+import type { MissingKind } from './lib/textured/types';
 import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
 import {
@@ -354,7 +356,11 @@ interface Problem {
   /** offer the file picker */
   openAnother: boolean;
   /** or a picker for the files the model lacks, which tries again with them */
-  addFiles?: { label: string; take: (files: File[]) => void };
+  addFiles?: {
+    label: string;
+    kinds: readonly MissingKind[];
+    take: (files: File[]) => void;
+  };
 }
 
 /** announces a recalculated calibration */
@@ -953,6 +959,7 @@ export default function App({
           if (missing && retry)
             fail(`${n} could not be read`, undefined, false, {
               label: addFilesLabel(missing),
+              kinds: missing,
               take: retry,
             });
           else
@@ -977,6 +984,8 @@ export default function App({
 
   const openFiles = useCallback(
     async (given: Given, restoring = false) => {
+      // before anything here clears the message
+      const pending = problemRef.current;
       let files: File[];
       let container: string | undefined;
       // only a ZIP or a folder is read first: plain files are taken on at once
@@ -998,6 +1007,8 @@ export default function App({
         setBusy(false);
       }
       const ok = files.filter((f) => isSupportedName(f.name));
+      const complete = companionsRef.current(ok, pending);
+      if (complete) return complete.apart();
       if (!ok.length || (container && !ok.some((f) => isModelName(f.name)))) {
         fail(
           `${container ?? files[0]?.name ?? 'This file'} is not a model`,
@@ -1069,6 +1080,15 @@ export default function App({
     },
     [openBytes, runTextured, fail, cancelConversion],
   );
+  const problemRef = useRef<Problem['addFiles']>(undefined);
+  problemRef.current = problem?.addFiles;
+  const companionsRef = useRef<
+    (
+      files: File[],
+      pending: Problem['addFiles'],
+    ) =>
+      { apart: () => void; inTurn: (seq: number) => Promise<void> } | undefined
+  >(() => undefined);
   const openRef = useRef((_: File[]) => {});
   openRef.current = (files) => void openFiles(files);
 
@@ -1210,7 +1230,11 @@ export default function App({
    * Objects onto the plate, one undo step. A file with several plates, open or added, is split: its arrangement on
    * them is lost. One that cannot be split cannot be joined: nothing changes then.
    */
-  const addNow = async (given: Given, seq: number) => {
+  const addNow = async (
+    given: Given,
+    seq: number,
+    pending: Problem['addFiles'],
+  ) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
     let files: File[];
@@ -1222,6 +1246,8 @@ export default function App({
       fail(`${what} could not be read`, (e as Error).message);
       return;
     }
+    const complete = companionsRef.current(files, pending);
+    if (complete) return complete.inTurn(seq);
     const list = modelsIn(files);
     if (!list.length) {
       fail(
@@ -1297,6 +1323,7 @@ export default function App({
         missing
           ? fail(`${file} could not be read`, undefined, false, {
               label: addFilesLabel(missing),
+              kinds: missing,
               take: (more) => addModels([...files, ...more]),
             })
           : fail(`${file} could not be read`, (e as Error).message);
@@ -1313,8 +1340,11 @@ export default function App({
       .then(() => job(seq))
       .finally(() => setAdding((n) => n - 1));
   };
-  const addModels = (given: Given) =>
-    inTurn((seq) => addNowRef.current(given, seq));
+  const addModels = (given: Given) => {
+    // before inTurn clears the message
+    const pending = problemRef.current;
+    inTurn((seq) => addNowRef.current(given, seq, pending));
+  };
 
   /**
    * The object read again with more files among its own, one undo step, keeping its place and size. Files that
@@ -1397,6 +1427,27 @@ export default function App({
   };
   const completeRef = useRef(completeNow);
   completeRef.current = completeNow;
+  // files of a model dropped or chosen without it do what the "Add ..." button does
+  companionsRef.current = (files, pending) => {
+    const to = takerOf(
+      history.state.objects.map((o) => ({
+        id: o.id,
+        missing: (o.source.files && o.source.source?.missing) || [],
+        wants: o.source.source?.wants ?? [],
+        model: o.source.files?.[0]?.name ?? '',
+      })),
+      files,
+      pending?.kinds ?? [],
+      object?.id,
+    );
+    if (to === undefined) return undefined;
+    if (to === 'pending') {
+      const take = async () => pending!.take(files);
+      return { apart: () => void take(), inTurn: take };
+    }
+    const run = (seq: number) => completeRef.current(to, files, seq);
+    return { apart: () => inTurn(run), inTurn: run };
+  };
   // the row that takes the keyboard focus: the first object of a split
   const [focusRow, setFocusRow] = useState<number | null>(null);
   const splitModel = (id: number) => {

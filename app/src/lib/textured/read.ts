@@ -36,9 +36,16 @@ export class MissingFilesError extends Error {
   }
 }
 
-/** `mesh` marked with the kinds of files it lacks. */
-function lacking(mesh: SourceMesh, has: Set<MissingKind>): SourceMesh {
-  if (has.size) mesh.missing = MISSING_KINDS.filter((k) => has.has(k));
+/** `mesh` marked with the kinds of files it lacks and the references that name them. */
+function lacking(
+  mesh: SourceMesh,
+  has: Set<MissingKind>,
+  wants: string[],
+): SourceMesh {
+  if (has.size) {
+    mesh.missing = MISSING_KINDS.filter((k) => has.has(k));
+    mesh.wants = wants;
+  }
   return mesh;
 }
 
@@ -211,13 +218,13 @@ interface GltfJson {
   images?: { uri?: string }[];
 }
 
-/** Whether a colour texture of a material in use is a file that was not given; no other map is read. */
-function lacksImage(
+/** The colour textures of the materials in use that are files not given; no other map is read. */
+function lackedImages(
   json: GltfJson,
   bytesOf: (uri: string) => Uint8Array | undefined,
-): boolean {
-  return (json.meshes ?? []).some((mesh) =>
-    mesh.primitives.some((p) => {
+): string[] {
+  return (json.meshes ?? []).flatMap((mesh) =>
+    mesh.primitives.flatMap((p) => {
       const t =
         json.materials?.[p.material ?? -1]?.pbrMetallicRoughness
           ?.baseColorTexture;
@@ -227,7 +234,7 @@ function lacksImage(
         json.images?.[
           tex.extensions?.EXT_texture_webp?.source ?? tex.source ?? -1
         ]?.uri;
-      return !!uri && !/^(data|blob):/.test(uri) && !bytesOf(uri);
+      return uri && !/^(data|blob):/.test(uri) && !bytesOf(uri) ? [uri] : [];
     }),
   );
 }
@@ -255,7 +262,7 @@ async function readGltf(
         const bytes = bytesOf(b.uri);
         if (!bytes)
           throw new MissingFilesError(
-            lacksImage(json, bytesOf) ? ['bin', 'images'] : ['bin'],
+            lackedImages(json, bytesOf).length ? ['bin', 'images'] : ['bin'],
           );
         b.uri = toDataUri(bytes);
       }
@@ -382,9 +389,11 @@ async function readGltf(
     );
   }
   if (!b.materials.length) b.materials.push({ flat: 0xcccccc, uvChannel: 0 });
+  const images = b.anyUv ? lackedImages(gltf.parser.json, bytesOf) : [];
   return lacking(
     b.finish(isGlb ? 'glb' : 'gltf', 'y', warnings),
-    new Set(b.anyUv && lacksImage(gltf.parser.json, bytesOf) ? ['images'] : []),
+    new Set(images.length ? ['images'] : []),
+    images,
   );
 }
 
@@ -400,7 +409,7 @@ async function readObj(
   const mtlName = /^\s*mtllib\s+(.+)$/m.exec(text)?.[1].trim();
   const mtl =
     (mtlName ? find(mtlName, main.name) : undefined) ?? otherMtl(files, main);
-  let lacksTexture = false;
+  const lacked: string[] = [];
   type Info = { kd?: number[]; map_kd?: string };
   let infos: Record<string, Info> = {};
   if (mtl)
@@ -435,7 +444,7 @@ async function readObj(
       if (!texByFile.has(key)) {
         const bytes = find(file, mtl!.name)?.data;
         if (!bytes) {
-          lacksTexture = true;
+          lacked.push(file);
           texByFile.set(key, null);
         } else {
           try {
@@ -503,8 +512,9 @@ async function readObj(
   // vertex colours stand in for the material colour, and without uv no texture could be drawn either
   if (mtlName && !mtl && /^\s*usemtl\s/m.test(text) && (b.anyUv || !b.anyCol))
     has.add('mtl');
-  if (lacksTexture && b.anyUv) has.add('images');
-  return lacking(b.finish('obj', 'y', warnings), has);
+  if (lacked.length && b.anyUv) has.add('images');
+  const wants = has.has('mtl') ? [mtlName!, ...lacked] : lacked;
+  return lacking(b.finish('obj', 'y', warnings), has, wants);
 }
 
 /** An MTL under another name than the OBJ asks for: the one named like the OBJ, then one beside it, then any. */
@@ -573,14 +583,14 @@ async function readFbx(
 ): Promise<SourceMesh> {
   const warnings: string[] = [];
   const find = fileFinder(files);
-  let lacksTexture = false;
+  const lacked: string[] = [];
   const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
 
   // Embedded images become blob URLs inside the loader; capture the bytes instead of creating real object URLs.
   const blobs = new Map<string, Blob>();
   type Fail = { file: string; why: string };
   const failed = new Map<THREE.Texture, Fail>();
-  const absent = new Set<THREE.Texture>();
+  const absent = new Map<THREE.Texture, string>();
   const pending: Promise<void>[] = [];
   const texLoader = {
     path: '' as string | undefined,
@@ -606,7 +616,7 @@ async function readFbx(
               );
             else bytes = find(url, main.name)?.data;
             if (!bytes) {
-              absent.add(t);
+              absent.set(t, url);
               return;
             }
             const img = await decodeImage(bytes, mimeOf(url, sniffMime(bytes)));
@@ -694,7 +704,7 @@ async function readFbx(
         );
       }
       sc.tex = td;
-    } else if (map && absent.has(map)) lacksTexture = true;
+    } else if (map && absent.has(map)) lacked.push(absent.get(map)!);
     else if (map) {
       const f = failed.get(map);
       warnings.push(
@@ -727,7 +737,8 @@ async function readFbx(
   whiteWhereVertexColored(b);
   return lacking(
     b.finish('fbx', 'y', warnings),
-    new Set(lacksTexture && b.anyUv ? ['images'] : []),
+    new Set(lacked.length && b.anyUv ? ['images'] : []),
+    lacked,
   );
 }
 
