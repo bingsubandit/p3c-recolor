@@ -113,6 +113,8 @@ interface Props {
   freezeOrder?: boolean;
   /** list only these rows (names stay those of the full list) */
   only?: ReadonlySet<number> | null;
+  /** rows pointed at */
+  marked?: ReadonlySet<number>;
 }
 
 export interface MixFilament {
@@ -174,6 +176,7 @@ export function PalettePanel({
   calStates = [],
   freezeOrder = false,
   only = null,
+  marked,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   // a region picked in the viewer brings its row into view
@@ -183,6 +186,11 @@ export function PalettePanel({
       ?.querySelector<HTMLElement>(`[data-layer="${active}"]`)
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [active]);
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>('.row.marked')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [marked]);
   // while a target picker is open the rows keep their places: a re-sort would move the row being edited
   const frozen = useRef<number[]>([]);
   const shown = useMemo(() => {
@@ -221,7 +229,7 @@ export function PalettePanel({
             <div
               key={r.id}
               data-layer={r.id}
-              className={`row ${active === r.id ? 'active' : ''} ${isHidden ? 'hid' : ''} ${r.locked ? 'locked' : ''}`}
+              className={`row ${active === r.id ? 'active' : ''} ${isHidden ? 'hid' : ''} ${r.locked ? 'locked' : ''} ${marked?.has(r.id) ? 'marked' : ''}`}
               onMouseEnter={() => onHover?.(r.id)}
               onMouseLeave={() => onHover?.(null)}
               onFocus={() => onHover?.(r.id)}
@@ -263,6 +271,9 @@ export function PalettePanel({
                       {name}
                     </span>
                     {r.users && <RowUsers users={r.users} />}
+                    {marked?.has(r.id) && (
+                      <span className="vh">, solid part</span>
+                    )}
                   </div>
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>

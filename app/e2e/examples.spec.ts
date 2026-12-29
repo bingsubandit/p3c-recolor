@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pickMenu } from './helpers';
+import { openSetup, pickMenu } from './helpers';
 
 const NAMES = [
   'Lighthouse',
@@ -53,4 +53,34 @@ test('the textured example opens through the texture path', async ({ page }) => 
   await page.goto('/');
   await page.getByRole('button', { name: 'Beach ball' }).click();
   await expect(rows(page).nth(3)).toBeVisible({ timeout: 40_000 });
+});
+
+test('Window: adding SUNLU PLA Transparent turns the glass see-through', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the glass, not the colours
+  await page.getByRole('button', { name: 'Window' }).click();
+  await expect(rows(page)).toHaveCount(2);
+  const glass = rows(page).filter({
+    has: page.getByRole('img', { name: 'transparent', exact: true }),
+  });
+  await expect(glass).toHaveCount(1);
+  await openSetup(page);
+  await page.getByRole('button', { name: 'Add filament' }).click();
+  const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
+  await picker.getByRole('searchbox').fill('SUNLU PLA Transparent');
+  await picker
+    .getByRole('button', { name: 'SUNLU PLA Transparent', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Close setup' }).click();
+  // the glass prints in the clear filament alone, shown with its estimated colour
+  await expect(glass.locator('.rowhead .mixbar')).toHaveAttribute(
+    'aria-label',
+    /Transparent 100 percent/,
+    { timeout: 60_000 },
+  );
+  await glass.locator('.rowhead').click();
+  await expect(page.getByTestId('see-estimate')).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId('transparent-added')).toHaveCount(0);
 });

@@ -445,6 +445,10 @@ button.iconbtn:not(.ui-btn):focus-visible {
   align-items: center;
   padding: 0 var(--s-2) 0 var(--s-5);
 }
+.palette .row.marked {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .palette .row.hid .ui-split,
 .palette .row.hid .rowtext {
   opacity: 0.4;

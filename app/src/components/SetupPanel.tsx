@@ -42,6 +42,7 @@ export function SetupPanel({
   onClear,
   onRestore,
   onMessage,
+  onTransparentAdded,
 }: {
   cal: FilamentCal[];
   status: SetupStatus;
@@ -60,6 +61,7 @@ export function SetupPanel({
   onClear: () => void;
   onRestore: () => void;
   onMessage: SpoolSay;
+  onTransparentAdded?: (kind: 'clear' | 'tinted') => void;
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
@@ -192,6 +194,7 @@ export function SetupPanel({
             </div>
           )}
           <SpoolTiles
+            onTransparentAdded={onTransparentAdded}
             rings={status.spools.map((s) => s.ring)}
             warnings={warnings}
             request={request}
