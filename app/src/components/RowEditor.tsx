@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { darkHex, getDarkVersion, subscribeDark } from '../lib/calibratedDark';
 import {
   Button,
   ColorPicker,
@@ -18,7 +25,6 @@ import { MAX_COMPONENTS } from '../lib/filaments';
 import {
   optimizeColor,
   predictedLin,
-  darkHex,
   fromDisplayLin,
   toDisplayHex,
   toDisplayLin,
@@ -194,6 +200,7 @@ function TargetPicker({
   onOpen: (open: boolean) => void;
   onPreview: (hex: string | null) => void;
 }) {
+  useSyncExternalStore(subscribeDark, getDarkVersion);
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

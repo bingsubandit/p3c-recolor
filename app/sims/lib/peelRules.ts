@@ -5,6 +5,7 @@ import {
   adDiffuseTransmittance,
   adValue,
 } from '../../src/lib/lightmodel/v2/ad';
+import { computeContactTable } from '../../src/lib/lightmodel/v2/contactTable';
 import {
   computeSlabTable,
   slabInput,
@@ -18,7 +19,7 @@ import {
 import { INFILL, NN, O, type Part, type Scene, WALL } from './peelReference';
 const ri = genericShared().ri;
 const rows = new Map<string, LightRow>();
-const row = (m: string) => {
+export const rowOf = (m: string) => {
   let r = rows.get(m);
   if (!r) {
     const o = {
@@ -31,6 +32,7 @@ const row = (m: string) => {
     r = {
       ...o,
       table: computeSlabTable(o),
+      contact: computeContactTable(o),
       td: g((c) =>
         adDiffuseTransmittance({
           ...slabInput(o, WALL, c, 't'),
@@ -79,8 +81,8 @@ export function rules(s: Scene, cam: number[]) {
         cos: Math.abs(d[h.a0]),
         light: E(nz(h.a0, true)),
         row: {
-          ...row(q.m),
-          mua: row(q.m).mut.map((v, c) => v * (1 - row(q.m).alb[c])),
+          ...rowOf(q.m),
+          mua: rowOf(q.m).mut.map((v, c) => v * (1 - rowOf(q.m).alb[c])),
         },
       },
       {
@@ -90,8 +92,8 @@ export function rules(s: Scene, cam: number[]) {
         cos: Math.abs(d[h.a1]),
         light: E(nz(h.a1, false)),
         row: {
-          ...row(q.m),
-          mua: row(q.m).mut.map((v, c) => v * (1 - row(q.m).alb[c])),
+          ...rowOf(q.m),
+          mua: rowOf(q.m).mut.map((v, c) => v * (1 - rowOf(q.m).alb[c])),
         },
       },
     );
@@ -108,7 +110,7 @@ export function rules(s: Scene, cam: number[]) {
   const parts = s.parts.map((q) => ({
     solid: q.solid,
     closed: true,
-    row: row(q.m),
+    row: rowOf(q.m),
     chord:
       (2 * q.size[0] * q.size[1] * q.size[2]) /
       (q.size[0] * q.size[1] + q.size[1] * q.size[2] + q.size[0] * q.size[2]),

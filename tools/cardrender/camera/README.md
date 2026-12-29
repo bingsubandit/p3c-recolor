@@ -9,7 +9,8 @@ python3 tags.py PHOTO.dng tags.json                      # needs exiftool
 python3 chain.py SCENE tags.json out.dng [--glare 48|96|192|384|768|1536|veil] [--movement SIGMA_PX ANGLE_DEG] [--green-filter signal|noise]
 python3 test_camera.py                                   # known answers per effect (numpy, scipy)
 python3 closure.py OUT                                   # line A0, then app/sims/camera_closure.sim.ts
-python3 calibrate_spread.py                              # params.SPREAD_SIGMA from the measured edge widths
+python3 mtf.py bound                                     # params.SPREAD_SIGMA from edges_mtf.json
+python3 mtf.py measure edges.json PHOTO.dng ...          # development photos only (needs rawpy, opencv)
 python3 checks.py constants|a1|a2 PHOTO.dng ...          # development photos only (needs rawpy)
 python3 checks.py a3 edges.json
 ```
@@ -51,7 +52,7 @@ as 1 from the RAW file of this photo), unclipped, without noise or denoising.
 
 | #            | effect         | note                                                                                       |
 | ------------ | -------------- | ------------------------------------------------------------------------------------------ |
-| 3            | spread         | Gaussian per camera channel, inner and outer zone, linear between R 0.28 and 0.5           |
+| 3            | spread         | one Gaussian per camera channel at all radii: an upper limit, not a measured value         |
 | 4            | lateral colour | blue and red against green, held constant beyond R 0.8                                     |
 | 5            | distortion     | `--distortion K1`; **no measured value yet**, so it is left out and the truth file says so |
 | 6            | veiling glare  | a range: off and each limit                                                                |
@@ -63,8 +64,9 @@ as 1 from the RAW file of this photo), unclipped, without noise or denoising.
 ## Limits
 
 - The green filter is a fixed linear kernel measured on flat areas; what the phone does at edges is unknown, so
-  `--green-filter noise` keeps it off the signal (green's spread is then solved without it). A4 is reported both ways.
-- The spread values are upper limits (print edges are not sharp), measured across horizontal edges only, used as round.
+  `--green-filter noise` keeps it off the signal (green's limit is then derived without its gain). A4 is reported both ways.
+- The spread (R 1.15, G 1.30, B 1.05 px) is an upper limit from the sharpest real edges (`mtf.py`); anything down to
+  near diffraction (0.2 px) is allowed.
 - ISO 250 and 320 noise constants are less certain (dark-area read noise and an interpolation, `params.py`). ISO
   outside 64 to 640 is refused.
 - A0 closure is the figure without the colour shading left after the tag (effect 8), which no decoder can undo.

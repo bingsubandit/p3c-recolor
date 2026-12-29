@@ -24,6 +24,12 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
+import {
+  darkHex,
+  getDarkVersion,
+  seeThroughRows,
+  subscribeDark,
+} from './lib/calibratedDark';
 import { SetupPanel } from './components/SetupPanel';
 import { useClearSetup } from './components/ClearSetup';
 import type { Repair } from './lib/userState/clear';
@@ -253,7 +259,6 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
-  darkHex,
   displayHex,
   getTableEpoch,
   hasRecipe,
@@ -2342,6 +2347,7 @@ export default function App({
       ...Object.fromEntries(g.members.map((e) => [e, rgb])),
     };
   }, [preview, groups, seeColors]);
+  const darkVersion = useSyncExternalStore(subscribeDark, getDarkVersion);
   const rowList: Row[] = useMemo(
     () =>
       (stale ? [] : groups).map((g) => {
@@ -2383,6 +2389,7 @@ export default function App({
       seeInfo,
       modelTargets,
       reach,
+      darkVersion,
     ],
   );
   const assignments: ColorAssignment[] = useMemo(
@@ -3693,7 +3700,7 @@ export default function App({
               >
                 <PrintSummary
                   estimate={estimate}
-                  rows={useRows}
+                  rows={seeThroughRows(useRows, fset.filaments)}
                   layerHeight={layerHeight}
                   walls={walls}
                   onClose={() => setSummaryOpen(false)}

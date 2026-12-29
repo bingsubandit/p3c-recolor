@@ -167,6 +167,8 @@ function checkerFloor(
 }
 
 /** the view counts as at rest after this long without a turn: a few frames of a slow device (assumption) */
+/** ?peel: follow the refracted ways while moving too (the readout switches it, to time both on a device) */
+const TRACE_WHILE_MOVING = true;
 const REST_MS = 100;
 
 /** The graphics card as the browser names it. */
@@ -229,6 +231,9 @@ export function Viewer({
   /** ?peel: whether this device can (null before the renderer exists) */
   const [canPeel, setCanPeel] = useState<boolean | null>(null);
   const readout = useRef<PeelReadoutHandle>(null);
+  const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
+  const traceRef = useRef(traceMoving);
+  traceRef.current = traceMoving;
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -799,8 +804,12 @@ export function Viewer({
     let moving = false;
     let rest = 0;
     let refine = 0;
-    // ms summed over the pictures of the last movement, and of the last picture at rest
-    const times = { moving: { ms: 0, n: 0 }, rest: { ms: 0, n: 0 } };
+    // ms summed over the pictures of the last movement (by how its light was drawn), and of the last picture at rest
+    const times = {
+      traced: { ms: 0, n: 0 },
+      straight: { ms: 0, n: 0 },
+      rest: { ms: 0, n: 0 },
+    };
     let inMovement = false;
     /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
     const warm = new Set<string>();
@@ -834,7 +843,8 @@ export function Viewer({
       const each = ({ ms, n }: { ms: number; n: number }) =>
         n ? ms / n : null;
       readout.current?.show({
-        moving: each(times.moving),
+        traced: each(times.traced),
+        straight: each(times.straight),
         rest: each(times.rest),
         drawn: stats
           ? `${stats.layers} layers · ${Math.round(stats.triangles)} triangles · ${stats.width}x${stats.height}`
@@ -845,7 +855,7 @@ export function Viewer({
     /** a new movement or a new picture at rest starts its own sum */
     const start = (into: keyof typeof times) => {
       if (into === 'rest' || !inMovement) times[into] = { ms: 0, n: 0 };
-      inMovement = into === 'moving';
+      inMovement = into !== 'rest';
     };
     const lights = (): PeelLights => {
       const unit = 1 / Math.PI;
@@ -866,7 +876,12 @@ export function Viewer({
         : [];
       if (!peeler || !objects.length) {
         delete el.dataset.peel;
-        const kind = moving ? 'moving' : 'rest';
+        // no light to follow here: the picture counts for the setting in use
+        const kind = !moving
+          ? 'rest'
+          : traceRef.current
+            ? 'traced'
+            : 'straight';
         start(kind);
         timed(kind, false, () => renderer.render(threeScene, camera));
         moving = false;
@@ -904,9 +919,11 @@ export function Viewer({
       moving = false;
       el.dataset.peel = 'moving';
       let stats: PeelStats | null = null;
-      start('moving');
-      timed('moving', true, () => {
-        stats = peeler.draw(frameOf(), { moving: true, sample: 0 });
+      const trace = traceRef.current;
+      const kind = trace ? 'traced' : 'straight';
+      start(kind);
+      timed(kind, true, () => {
+        stats = peeler.draw(frameOf(), { moving: true, sample: 0, trace });
       });
       show(stats);
       rest = window.setTimeout(() => still(0), REST_MS);
@@ -949,6 +966,12 @@ export function Viewer({
       resize();
     };
     canvas.addEventListener('webglcontextrestored', restored);
+    // what was drawn is gone: `data-peel` says nothing until the next picture
+    const lost = () => {
+      stopRefining();
+      delete el.dataset.peel;
+    };
+    canvas.addEventListener('webglcontextlost', lost);
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     // the bar grows when it wraps
@@ -965,6 +988,7 @@ export function Viewer({
       stopRefining();
       peeler?.dispose();
       canvas.removeEventListener('webglcontextrestored', restored);
+      canvas.removeEventListener('webglcontextlost', lost);
       render.current = () => {};
       canvas.removeEventListener('dblclick', onDbl);
       canvas.removeEventListener('pointerdown', onDown, true);
@@ -1153,7 +1177,17 @@ export function Viewer({
   return (
     <div className="viewer" ref={host}>
       <span className="anglechip" ref={chip} hidden />
-      {peel && <PeelReadout ref={readout} />}
+      {peel && (
+        <PeelReadout
+          ref={readout}
+          trace={traceMoving}
+          onTrace={(v) => {
+            setTraceMoving(v);
+            traceRef.current = v;
+            render.current();
+          }}
+        />
+      )}
       {world &&
         objects.map((o, slot) => (
           <ViewerObject

@@ -6,7 +6,6 @@
  * surfaces (the angle dependence of Fresnel reflection is left out).
  */
 import type { RGB } from '../../color';
-import type { LightRow } from '../../peelLight';
 import type { SetFilament } from '../../filaments';
 import {
   FORM_INDEX,
@@ -16,7 +15,7 @@ import {
 } from '../../seeThrough';
 import type { Recipe } from '../../types';
 import type { FilamentOptics } from '../model';
-import { adDiffuseTransmittance, adValue } from './ad';
+import { adValue } from './ad';
 import { SLAB_NODES, slabThickness, type SlabTable } from './slabNodes';
 import type { Backing, KernelInput } from './types';
 
@@ -126,26 +125,6 @@ export function computeSlabTable(o: SlabOptics): SlabTable {
     t.set(v.t, k * 3);
   }
   return { r, t };
-}
-
-/**
- * A recipe's row of the peeled view: its wall table, and the diffuse transmittance and reflectance of one wall
- * `wall` mm deep, which light the inside of a walled part (lib/peelLight.ts).
- */
-export function lightRow(o: SlabOptics, wall: number): LightRow {
-  const each = (f: (input: KernelInput) => number) =>
-    [0, 1, 2].map((c) => f(slabInput(o, wall, c, 't'))) as RGB;
-  return {
-    ...o,
-    table: computeSlabTable(o),
-    td: each((i) =>
-      adDiffuseTransmittance({
-        ...i,
-        geometry: { ...i.geometry, backing: { kind: 'escape' } },
-      }),
-    ),
-    rd: each((i) => adValue(i).diffuser!.rs),
-  };
 }
 
 /** Cache key: everything a table depends on. */

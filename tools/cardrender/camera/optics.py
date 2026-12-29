@@ -54,33 +54,16 @@ class Frame:
         return self.cx + (x - self.cx) * f, self.cy + (y - self.cy) * f
 
 
-def spread_sigma(r, c, filter_signal=True):
-    """Gaussian sigma in px at radius r: the inner value, the outer value, linear between the two zones."""
-    zones = (p.SPREAD_SIGMA[0][c], p.SPREAD_SIGMA[1][c])
+def spread_sigma(c, filter_signal=True):
+    """Gaussian sigma of channel c's spread in px, the same at every radius."""
     if c == 1 and not filter_signal:
-        zones = p.SPREAD_SIGMA_GREEN_UNFILTERED
-    return np.interp(r, p.EDGE_R, zones)
+        return p.SPREAD_SIGMA_GREEN_UNFILTERED
+    return p.SPREAD_SIGMA[c]
 
 
-def spread(plane, c, frame, x0, y0, s, filter_signal=True):
-    """A supersampled plane (s samples per px, first sample's pixel edge at x0, y0) blurred by the spread of channel c
-    where it lies (3): linear in sigma between the blurs of at most three sigmas."""
-    h, w = plane.shape
-    x = x0 + (np.arange(w, dtype="f4") + 0.5) / s
-    y = y0 + (np.arange(h, dtype="f4") + 0.5) / s
-    sig = spread_sigma(frame.radius(x[None, :], y[:, None]), c, filter_signal).astype(
-        "f4"
-    )
-    lo, hi = float(sig.min()), float(sig.max())
-    if hi - lo < 0.02:
-        return gaussian_filter(plane, (lo + hi) / 2 * s)
-    levels = np.linspace(lo, hi, 3)
-    pos = (sig - lo) / (hi - lo) * 2
-    out = np.zeros_like(plane)
-    for i, level in enumerate(levels):
-        weight = np.clip(1 - np.abs(pos - i), 0, 1)
-        out += weight * gaussian_filter(plane, float(level) * s)
-    return out
+def spread(plane, c, s, filter_signal=True):
+    """A supersampled plane (s samples per px) blurred by the spread of channel c (3)."""
+    return gaussian_filter(plane, spread_sigma(c, filter_signal) * s)
 
 
 def glare_spread(coarse, setting):

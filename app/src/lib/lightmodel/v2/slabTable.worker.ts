@@ -1,4 +1,5 @@
-import { lightRow, type SlabOptics } from './slabTable';
+import { lightRow } from './lightRow';
+import type { SlabOptics } from './slabTable';
 
 const scope = self as unknown as {
   onmessage: (
@@ -12,5 +13,8 @@ scope.onmessage = ({ data }) => {
   scope.postMessage({ id: data.id, row }, [
     row.table.r.buffer,
     row.table.t.buffer,
+    row.contact!.r0.buffer,
+    row.contact!.a.buffer,
+    row.contact!.b.buffer,
   ]);
 };
