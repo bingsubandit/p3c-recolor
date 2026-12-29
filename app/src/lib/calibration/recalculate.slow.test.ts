@@ -134,7 +134,12 @@ beforeEach(async () => {
 
 /** An older reader: every patch a fifth too light. */
 const biased = (nubs: MeasuredNub[]) =>
-  nubs.map((n) => ({ ...n, lin: n.lin.map((v) => v * 1.2) as RGB }));
+  nubs.map((n) => ({
+    ...n,
+    lin: n.lin.map((v) => v * 1.2) as RGB,
+    // the same reading relative to the references, which the lmmap fit takes
+    ...(n.rel ? { rel: n.rel.map((v) => v * 1.2) as RGB } : {}),
+  }));
 
 type Saved = [Map<string, string>, Map<string, Map<string, unknown>>];
 const made = new Map<string, Saved>();
@@ -255,7 +260,6 @@ describe('a newer reading method', () => {
 
     await calibrate(biased(honest));
     const old = inUse()[0];
-    const oldError = error();
     expect(staleFrom(old, blockOf(old, await blocks())!)).toBeUndefined();
     raise('read');
     expect(staleFrom(old, blockOf(old, await blocks())!)).toBe('read');
@@ -266,7 +270,8 @@ describe('a newer reading method', () => {
     expect(next).toMatchObject({ replaces: old.id, fittedAt: old.fittedAt });
     expect(optics()).toEqual(fresh);
     expect(table()).toBe(freshTable);
-    expect(error()).toBeLessThan(oldError);
+    // that this is better than the old one is compared over noise seeds (sims/lmmap_recalc.sim.ts, `reader-*`): one
+    // noise-free card does not decide it
     expect(error()).toBeCloseTo(freshError, 6);
     expect(currentCalibration()?.meta.fittedAt).toBe(old.fittedAt);
     // the old one stays selectable

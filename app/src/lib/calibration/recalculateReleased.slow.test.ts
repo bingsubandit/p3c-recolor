@@ -79,11 +79,13 @@ describe('a calibration stored by an earlier build', () => {
       const read = Number(folder.match(/\d+$/)![0]);
       expect(versionOf((await blockNow()).read)).toBe(read);
       expect(staleFrom(inUse(), await blockNow())).toBe('read');
+      // the read-2 build's fit: today's only while the fit method is the one it used
+      const keeps = read === 2 && versionOf(inUse().fit) >= STAGES.fit;
 
       const done = (await run())!;
-      // the read-2 build's fit is today's and today's reader reads its synthetic pictures the same, within their
-      // errors: it is kept
-      if (read === 2) {
+      // today's reader reads the read-2 build's synthetic pictures the same, within their errors: with today's fit
+      // method too, its calibration is kept
+      if (keeps) {
         expect(done.cards).toHaveLength(0);
         expect(state()).toEqual(old);
         await reload();
