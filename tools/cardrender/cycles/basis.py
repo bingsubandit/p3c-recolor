@@ -5,7 +5,7 @@ then a weighted sum of them: light adds.
 python basis.py SCENE.json OUT --alpha A [--samples N] [--frame-samples N] [--frame-step K]
 
 OUT gets crop.npy (lamps, rows, columns, 3; the camera's crop), frame.npy (the whole picture at 1/K of its width,
-no crop) and facts.json (alpha, camera, step, the scene's own lamp radiances)."""
+no crop; no crop.npy with --samples 0) and facts.json (alpha, camera, step, the scene's own lamp radiances)."""
 
 import argparse
 import json
@@ -68,8 +68,11 @@ def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4):
             )
             np.save(os.path.join(out, name + ".npy"), stack.astype("f4"))
 
-        sc.film(scene, spec, cam["width"], cam["height"], cam["f"], tuple(cam["crop"]))
-        shoot("crop", samples, 1)
+        if samples:
+            sc.film(
+                scene, spec, cam["width"], cam["height"], cam["f"], tuple(cam["crop"])
+            )
+            shoot("crop", samples, 1)
         sc.film(
             scene, spec, cam["width"] // step, cam["height"] // step, cam["f"] / step
         )

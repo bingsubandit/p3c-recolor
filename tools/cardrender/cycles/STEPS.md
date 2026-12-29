@@ -66,3 +66,26 @@ The evaluation's order is surface, neighbours, coarse picture; the coarse pictur
 neighbours here, because a lone slab has no picture detail to resolve. The angle of view is a cause of its own (rung
 g). Pass: g within 0.3 dE00 (median and every cell reported), and a to g assigned. Stop: more than 1 dE00 left at g,
 or a step of the ladder that no named switch explains.
+
+## Step 2, predictions (written before the run)
+
+`cycles/photos.py` holds every range and seed; drawn from them, before any picture:
+
+| what           | stated range                                                                                             | drawn                                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| views          | the fitted pose, and 4: azimuth -35 to 35 deg, elevation 5 to 45 deg, card 60 to 85 % of the width      | (-17, 17, 80 %), (-29, 29, 78 %), (-22, 7, 67 %), (11, 27, 64 %)                                     |
+| small lamps    | 2: square, side 5 to 30 cm, 0.5 to 2 m away, azimuth -70 to 70 deg, elevation 20 to 70 deg              | 71 mm at 0.86 m (42, 49 deg); 74 mm at 1.15 m (-3, 28 deg)                                           |
+| one photo      | a view; the room's 48 lamps; half the time a window (1 to 3 of them 5 to 40 times); each small lamp half the time, 0.3 to 10 times the room on the face |                                                                                                      |
+| the statistic  | dE00 of a photo against the mean of the other 4 of its set of 5 (as the real cards); median over photos and cells; 400 sets |                                                                                                      |
+
+Renders: one picture per lamp (50), 5 views, roughness 0.1, 0.2, 0.4, 504 px wide, 128 samples. Lamps have one colour
+(white). No sensor noise, detector or guards.
+
+Real photos (job 1, 10 opened): with black 3.27, without 1.17. **Pass:** with black 2.2 to 4.9 and without 0.8 to 1.8 at
+some roughness. **Stop:** with black under 1.6 at every roughness.
+
+| #   | prediction                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------- |
+| 2a  | without black: 0.8 to 2.0 at every roughness                                                     |
+| 2b  | with black: 1.0 to 2.5; more than without black at roughness 0.1; under the pass line 2.2        |
+| 2c  | so the step more likely than not fails to pass; a stop (under 1.6 at every roughness): even odds |
