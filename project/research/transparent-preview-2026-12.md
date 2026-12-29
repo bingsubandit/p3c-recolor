@@ -178,7 +178,9 @@ The gloss is kept although the scenes score better without it: leaving it out lo
 - A wide sheet lying on a white floor stays 13.9 off (13.8 before): it shades the floor under it, and the rule takes the floor as fully lit. A sheet or part on a white plate needs the floor's own shading.
 - The rule is only tested in even light, on boxes, with assumed optics, and in TypeScript. The shader, the viewer's lights and a print are not tested.
 
-## Step 4 as built (behind `?peel`)
+## Step 4 as built
+
+On for everyone since Dec 29, with `?peel=0` to compare and the fallbacks of `lib/peelSetup.ts` (decisions.md). What "behind `?peel`" says below is how it was built.
 
 `components/viewerPeel.ts` peels, `components/peelShader.ts` composes (`composeLit`) and `lib/peelLight.ts` is the same rule in TypeScript; `e2e/peel.spec.ts` compares them per pixel on the GPU (nested shells, side light, painted and solid parts). Behind the link until the speed is measured on real devices. `lib/peelCompose.ts` is the first rule, now read only by the sims.
 
