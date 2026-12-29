@@ -422,7 +422,12 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   await page.mouse.click(box.x + 20, box.y + box.height / 2);
   await expect(rows.first()).not.toHaveClass(/active/);
   // in a small window the colour's panel took room: the view is wider without it
-  const wide = (await page.locator('.viewer canvas').boundingBox())!;
+  const canvasBox = async () =>
+    (await page.locator('.viewer canvas').boundingBox())!;
+  await expect
+    .poll(async () => (await canvasBox()).width)
+    .toBeGreaterThan(box.width);
+  const wide = await canvasBox();
   await page.mouse.click(wide.x + wide.width / 2, wide.y + wide.height / 2);
   await expect(rows.first()).toHaveClass(/active/);
 
