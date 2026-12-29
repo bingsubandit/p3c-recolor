@@ -16,10 +16,8 @@ import * as Sets from '../src/lib/sets';
 import { planCard } from '../src/lib/calibration/card';
 import { measureCard } from '../src/lib/calibration/cardMeasure';
 import { combineMeasurements } from '../src/lib/calibration/combine';
-import {
-  buildObservations,
-  calibrationInputs,
-} from '../src/lib/calibration/inputs';
+import { calibrationInputs } from '../src/lib/calibration/inputs';
+import { buildObservations } from '../src/lib/calibration/observations';
 import { toModelScale, type MeasuredNub } from '../src/lib/calibration/measure';
 import { fitCard } from '../src/lib/calibration/runCalibration';
 import { currentTable } from '../src/lib/calibration/store';
