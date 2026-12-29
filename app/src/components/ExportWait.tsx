@@ -21,6 +21,7 @@ export function ExportWait({
   const label = estimate ? 'Finishing colours' : 'Colouring the sloped faces';
   return (
     <Dialog
+      question
       title={label}
       head={<h2>Export {name}</h2>}
       className="xp xp-wait"

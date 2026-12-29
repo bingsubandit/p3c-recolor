@@ -696,6 +696,7 @@ export function CalibrationDialog(
   if (Sets.activeSet().filaments.length < 2)
     return (
       <Dialog
+        question
         title="Calibrate"
         onClose={props.onClose}
         footer={

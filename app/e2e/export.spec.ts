@@ -96,7 +96,9 @@ test('the facts line opens the print summary at any width, and it closes again',
     await expect(page.getByTestId('print-summary')).toHaveCount(0);
     await openSummary(page);
     await expect(page.getByTestId('estimate-time')).toContainText('≈');
-    await page.getByRole('button', { name: 'Close summary' }).click();
+    // on a phone the summary is a page of the sheet, left by going back
+    const close = width < 720 ? 'Back to palette' : 'Close summary';
+    await page.getByRole('button', { name: close }).click();
     await expect(page.getByTestId('print-summary')).toHaveCount(0);
   }
 });

@@ -39,7 +39,7 @@ import {
   type PeelLights,
   type PeelStats,
 } from './viewerPeel';
-import { coveredArea } from '../lib/viewArea';
+import { coveredArea, type Covered } from '../lib/viewArea';
 import {
   FADE,
   FADE_TO,
@@ -583,17 +583,19 @@ export function Viewer({
     window.addEventListener('keyup', onShift);
 
     const controls = createTurntable(camera, canvas);
-    // the tool rail and the facts bar lie over the view: what is framed goes into the rest of it
-    const rail = el.closest('.stage')?.querySelector('.rail');
+    // the tool rail and the facts bar, or the phone's row of tools, lie over the view: what is framed goes into
+    // the rest of it
+    const over = (name: string) =>
+      el.closest('.stage')?.querySelector(name)?.getBoundingClientRect();
     const bar = el.closest('.stage')?.querySelector('.factsline');
-    let covered = { right: 0, bottom: 0 };
+    let covered: Covered = { right: 0, bottom: 0 };
     /** the camera's axis goes through the middle of the free part */
     const centre = () =>
       camera.setViewOffset(
         el.clientWidth,
         el.clientHeight,
         covered.right / 2,
-        covered.bottom / 2,
+        (covered.bottom - (covered.top ?? 0)) / 2,
         el.clientWidth,
         el.clientHeight,
       );
@@ -602,7 +604,7 @@ export function Viewer({
       const v = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       return {
         h: v * camera.aspect * (1 - covered.right / el.clientWidth),
-        v: v * (1 - covered.bottom / el.clientHeight),
+        v: v * (1 - (covered.bottom + (covered.top ?? 0)) / el.clientHeight),
       };
     };
     // Fit to view: the bounding sphere (radius r) just fits the narrower of the vertical and horizontal
@@ -645,8 +647,9 @@ export function Viewer({
       if (!el.clientWidth || !el.clientHeight) return;
       covered = coveredArea(
         el.getBoundingClientRect(),
-        rail?.getBoundingClientRect(),
-        bar?.getBoundingClientRect(),
+        over('.rail'),
+        over('.factsline'),
+        over('.stagehead'),
       );
       centre();
       if (focusRef.current) {

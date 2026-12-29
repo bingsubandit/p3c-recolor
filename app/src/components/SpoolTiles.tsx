@@ -228,6 +228,7 @@ export function SpoolTiles({
       )}
       {asking && (
         <Dialog
+          question
           title="Same spool?"
           onClose={() => setAsking(null)}
           footer={

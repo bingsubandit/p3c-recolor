@@ -589,7 +589,12 @@ test('peel app: on a phone the readout is a small button clear of the model cont
   // collapsed: a button no wider than two
   expect(line.height).toBeLessThanOrEqual(48);
   expect(line.width).toBeLessThanOrEqual(96);
-  for (const other of ['.factsline', '.rail', '.viewswitch']) {
+  for (const other of [
+    '.ui-sheet',
+    '.stagetools',
+    '.viewswitch',
+    '.stagesteps',
+  ]) {
     const o = await box(other);
     const apart =
       line.x + line.width <= o.x ||
