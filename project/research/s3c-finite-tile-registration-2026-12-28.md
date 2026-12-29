@@ -85,6 +85,8 @@ No change, and no optional extra. With the board photos taken twice as often, th
 
 Real photos. Printed size, gap, side ridges and evenness of the light on the real pieces. The edge of the board and neighbouring tiles (only the extreme "black neighbours" was calculated). Forward scattering. The grey-card sensitivity of the frozen score is not repeated for this analysis.
 
-The finite runner was never run on a real DNG photo; the rehearsal uses synthetic images and calls the same steps directly.
+The finite runner was never run on a real DNG photo; the rehearsal uses synthetic images and calls the same steps directly. (Dec 29: it has run to the end on synthetic DNG files, see Amendment 2 below.)
 
 **Found in the frozen runner, not changed here.** `app/sims/s3c_plate_run.sim.ts` (lines 71, 85, 147) uses the result of `decodeDngPhoto` as the image, but that function returns `{ image, warnings }`. On real photos `preview`, `overlay`, `read`, `h2` and `score` therefore stop with an error; checked with a stub, no photo. No wrong number can come out, but the frozen file needs a one-word fix (`.image`) by its own amendment before the photos are read. No rule, reading or prediction depends on it.
+
+**Fixed on Dec 29, before any photo,** by [Amendment 2](s3c-prereg-2026-12-24.md) of the frozen registration. Nothing in this registration or its hashed files changed.

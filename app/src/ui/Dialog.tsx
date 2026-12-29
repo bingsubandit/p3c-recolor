@@ -4,6 +4,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { IconButton } from './Button';
 
 const FOCUSABLE =
@@ -59,7 +60,9 @@ export function Dialog({
     ref.current?.focus();
     return () => before?.focus();
   }, []);
-  return (
+  // Outside the caller's place in the page: a positioned ancestor (the setup panel) would otherwise keep the
+  // overlay in its own stacking context, under the messages. Inside #root, whose styles the dialog shares.
+  return createPortal(
     <div className="overlay" onClick={closeOnScrim ? onClose : undefined}>
       <div
         ref={ref}
@@ -85,6 +88,7 @@ export function Dialog({
         <div className="ui-dialog-body">{children}</div>
         {footer && <footer className="ui-dialog-foot">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.getElementById('root') ?? document.body,
   );
 }

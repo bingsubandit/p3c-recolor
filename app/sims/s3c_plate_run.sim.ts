@@ -44,6 +44,13 @@ const env = (k: string) => {
 };
 const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 
+/** The decoded picture; the decoder's warnings are printed and decide nothing (Amendment 2). */
+function decodePhoto(file: string): ImageLike {
+  const { image, warnings } = decodeDngPhoto(readFileSync(file));
+  for (const w of warnings) console.log(`${file}: decoder warning: ${w}`);
+  return image;
+}
+
 /** A commit that exists and holds the given predictions file unchanged. */
 function frozen(commit: string | undefined, file: string | undefined) {
   if (!commit) return undefined;
@@ -68,7 +75,7 @@ async function read(unlock: Unlock): Promise<PlateMeasurements> {
     throw new Error('a rehearsal needs an explicit scratch OUT');
   const images = new Map<string, ImageLike>();
   for (const p of manifest.photos)
-    images.set(p.id, await decodeDngPhoto(readFileSync(join(dir, p.file))));
+    images.set(p.id, decodePhoto(join(dir, p.file)));
   const failed = checkOrientation(manifest, (p) => images.get(p.id)!).filter(
     (c) => !c.pass,
   );
@@ -82,7 +89,7 @@ async function read(unlock: Unlock): Promise<PlateMeasurements> {
 /** Gamma-encoded copies of the photos, brightest 0.5 % clipped so that the dark frames can be seen. */
 async function preview(dir: string, believed = false) {
   for (const p of json<PlateManifest>(join(dir, 'manifest.json')).photos) {
-    const img = await decodeDngPhoto(readFileSync(join(dir, p.file)));
+    const img = decodePhoto(join(dir, p.file));
     const n = img.width * img.height;
     const at = (i: number, c: number) =>
       img.dataF32
@@ -144,7 +151,7 @@ it('see-through test step', async () => {
     const manifest = json<PlateManifest>(join(dir, 'manifest.json'));
     const images = new Map<string, ImageLike>();
     for (const p of manifest.photos)
-      images.set(p.id, await decodeDngPhoto(readFileSync(join(dir, p.file))));
+      images.set(p.id, decodePhoto(join(dir, p.file)));
     for (const c of checkOrientation(manifest, (p) => images.get(p.id)!))
       console.log(c.pass ? 'pass' : 'FAIL', c.photo, c.face, c.detail);
   } else if (step === 'h1') write(predictH1());
