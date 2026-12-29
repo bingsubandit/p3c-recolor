@@ -85,10 +85,11 @@ export async function runCalibration({
   const saved = lmmapFit()
     ? Sets.calibrationStatus().flatMap((s, i) => (s.calibrated ? [i] : []))
     : [];
-  let fromStore = false;
+  const keepsSaved = (free: readonly number[]) =>
+    saved.some((i) => !free.includes(i));
   const run = await fitCard({
-    unwanted: (_model, free) =>
-      (fromStore = saved.some((i) => !free.includes(i))),
+    // no table of the fit's own model then: it is baked from the store after the fit is recorded
+    unwanted: (_model, free) => keepsSaved(free),
     set: Sets.activeSet(),
     // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
     // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
@@ -127,7 +128,7 @@ export async function runCalibration({
   const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
   const sharedTerms = Sets.sharedTermsKey();
   let applies = { model: res.fit.model, table: res.table };
-  if (fromStore) {
+  if (keepsSaved(free)) {
     const model = Sets.composeModel(Sets.activeSet());
     onProgress?.('bake', 0);
     // no signal: the fit is recorded already, so there is nothing left to cancel
