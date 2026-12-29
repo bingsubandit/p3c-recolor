@@ -29,3 +29,5 @@ export * from './Tile';
 export * from './DropZone';
 export * from './Thumbs';
 export * from './DropTargets';
+export * from './Sheet';
+export * from './SheetPage';

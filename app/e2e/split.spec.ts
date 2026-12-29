@@ -25,17 +25,17 @@ const undo = (page: Page) => page.getByRole('button', { name: 'Undo' });
 const redo = (page: Page) => page.getByRole('button', { name: 'Redo' });
 
 /** How far what Fit view frames reaches under the tool rail and under the facts bar, px. */
+/** How far the framed box passes under the tools at the top and past the foot of the view (where the sheet is). */
 const underTools = async (page: Page) => {
   const view = page.locator('.viewer');
   const framed = await view.getAttribute('data-framed');
   if (!framed) return null;
-  const [, , right, bottom] = JSON.parse(framed) as number[];
+  const [, top, , bottom] = JSON.parse(framed) as number[];
   const at = (await view.boundingBox())!;
-  const rail = (await page.locator('.rail').boundingBox())!;
-  const bar = (await page.locator('.factsline').boundingBox())!;
+  const head = (await page.locator('.stagehead').boundingBox())!;
   return [
-    Math.max(0, right - (rail.x - at.x)),
-    Math.max(0, bottom - (bar.y - at.y)),
+    Math.max(0, head.y + head.height - at.y - top),
+    Math.max(0, bottom - at.height),
   ];
 };
 
@@ -169,7 +169,7 @@ test('phone: split in the Objects tab', async ({ page }) => {
   await split(page).click();
   await expect(objects(page)).toHaveText(['Body', 'Lid']);
   await expect(tabs.getByRole('button', { name: 'Objects 2' })).toBeVisible();
-  // the plate is framed beside the tool rail and above the facts bar, not under them
+  // the plate is framed under the row of tools and above the sheet
   await expect.poll(() => underTools(page)).toEqual([0, 0]);
   await page.getByRole('button', { name: 'Fit view' }).click();
   await expect.poll(() => underTools(page)).toEqual([0, 0]);

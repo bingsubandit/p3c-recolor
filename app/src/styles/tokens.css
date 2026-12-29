@@ -152,6 +152,12 @@
   --h-sm: 32px; /* control heights */
   --h-md: 40px;
   --h-lg: 48px;
+  /* phone sheet: its handle, the height it rests at when low, and as a side column */
+  --sheet-handle: 28px;
+  /* low: the handle and one row */
+  --sheet-peek: calc(80px + env(safe-area-inset-bottom));
+  --sheet-w: min(320px, 45vw);
+  --ctl-min: 150px;
 }
 @media (max-width: 1279px) {
   :root {
@@ -161,7 +167,14 @@
 @media (max-width: 719px) {
   :root {
     --bar-h: 58px;
-    --dock-h: 66px;
+    --tap: 44px;
+    --h-sm: 40px;
+    --h-md: 44px;
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --bar-h: 52px;
     --tap: 44px;
     --h-sm: 40px;
     --h-md: 44px;

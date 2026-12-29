@@ -37,6 +37,7 @@ export function Dialog({
   onClose,
   closeOnScrim = true,
   alert,
+  question,
   className = '',
   testId,
   children,
@@ -49,6 +50,8 @@ export function Dialog({
   closeOnScrim?: boolean;
   /** a question that interrupts (`alertdialog`) */
   alert?: boolean;
+  /** a short question: stays a compact dialog on a phone, where the others are full pages */
+  question?: boolean;
   className?: string;
   testId?: string;
   children: ReactNode;
@@ -66,7 +69,7 @@ export function Dialog({
     <div className="overlay" onClick={closeOnScrim ? onClose : undefined}>
       <div
         ref={ref}
-        className={`ui-dialog ${className}`.trim()}
+        className={`ui-dialog${question ? ' question' : ''} ${className}`.trim()}
         role={alert ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-label={title}

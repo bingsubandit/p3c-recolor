@@ -21,6 +21,7 @@ export function Inspector({
   calStates = [],
   hidden = false,
   onClose,
+  back = false,
   onLock,
   onToggleHidden,
   onPick,
@@ -40,6 +41,8 @@ export function Inspector({
   calStates?: FilamentCal[];
   hidden?: boolean;
   onClose: () => void;
+  /** phone: the inspector is a page of the sheet, left by going back */
+  back?: boolean;
   onLock: (id: number) => void;
   onToggleHidden?: (id: number) => void;
   onPick: (id: number, recipe: Recipe) => void;
@@ -61,6 +64,18 @@ export function Inspector({
   };
   return (
     <div className="inspector" data-layer={row.id}>
+      {back && (
+        <div className="insback" data-sheet-grip>
+          <Button
+            variant="quiet"
+            icon="arrow-left"
+            aria-label="Back to palette"
+            onClick={onClose}
+          >
+            Palette
+          </Button>
+        </div>
+      )}
       <header className="inshead">
         <div className="insswatch">
           <SplitSwatch
@@ -110,14 +125,16 @@ export function Inspector({
           )}
         </div>
         <div className="insbtns">
-          <IconButton
-            size="sm"
-            icon="x"
-            label="Close inspector"
-            tip="Close"
-            tipPos="end"
-            onClick={onClose}
-          />
+          {!back && (
+            <IconButton
+              size="sm"
+              icon="x"
+              label="Close inspector"
+              tip="Close"
+              tipPos="end"
+              onClick={onClose}
+            />
+          )}
           <IconButton
             size="sm"
             icon={hidden ? 'eye-off' : 'eye'}

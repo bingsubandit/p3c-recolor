@@ -97,11 +97,13 @@
 .dock .steps {
   display: contents;
 }
-.topbar .phone-only {
-  display: none;
-}
 .topbar .export {
   margin-left: var(--s-2);
+}
+
+/* the phone layouts give these a place of their own (styles/phone.css) */
+.stagehead {
+  display: contents;
 }
 
 /* before the stored setup is read the chip and its warning keep their place, unseen */
@@ -351,31 +353,18 @@ main.workspace.has-model[data-inspector="open"] {
   main.workspace.has-model,
   main.workspace.has-model[data-inspector="open"] {
     grid-template-columns: 1fr;
-    --sheet: 52%;
-  }
-  main.workspace.has-model[data-sheet="folded"] {
-    --sheet: 4.5rem;
   }
   .topbar {
     gap: var(--s-2);
     padding: 0 6px 0 var(--s-3);
   }
-  .brand span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  .brand span,
   .topbar.has-model .brand {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-  .topbar .grow {
-    display: none;
   }
   .modeltitle {
     margin: 0;
@@ -389,112 +378,6 @@ main.workspace.has-model[data-inspector="open"] {
   }
   .who .state {
     white-space: normal;
-  }
-  .dock {
-    display: flex;
-    align-items: center;
-    gap: var(--s-1);
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: var(--dock-h);
-    padding: 0 var(--s-2);
-    background: var(--tint);
-    border-top: 1px solid var(--border);
-  }
-  .dock:empty {
-    display: none;
-  }
-  .topbar .phone-only {
-    display: inline-flex;
-  }
-  .topbar .export {
-    position: fixed;
-    right: 16px;
-    bottom: calc((var(--dock-h) - var(--h-lg)) / 2);
-    height: var(--h-lg);
-    min-width: 128px;
-    margin: 0;
-  }
-  .shell:has(.dock:not(:empty)),
-  .shell:has(.topbar .export) {
-    padding-bottom: var(--dock-h);
-  }
-  main.workspace aside.left {
-    height: var(--sheet);
-    overflow-y: auto;
-  }
-  aside.left .palhead {
-    border-bottom: 0;
-  }
-  aside.left .leftscroll {
-    flex: none;
-    overflow: visible;
-  }
-  .palctl {
-    flex-direction: column;
-  }
-  main.workspace[data-sheet="folded"] aside.left {
-    height: auto;
-  }
-  .has-model .viewer {
-    bottom: var(--sheet);
-  }
-  /* while the model is turned the rings keep clear of the view switch, and the estimate waits */
-  .has-model .stage.turning .viewer {
-    top: var(--bar-h);
-  }
-  .stage.turning .factsline,
-  .stage.turning .factspanel {
-    display: none;
-  }
-  .viewswitch {
-    top: 10px;
-  }
-  .rail {
-    top: 62px;
-    right: var(--s-2);
-  }
-  .toolpanel {
-    top: 62px;
-    right: calc(var(--tap) + var(--s-5));
-  }
-  .toolpanel.axiskeys {
-    top: 118px;
-  }
-  /* centred in what the tool rail leaves free, so the two never meet; it wraps where that is narrow */
-  .peelreadout {
-    left: var(--s-2);
-    right: calc(var(--tap) + var(--s-1) * 2 + var(--s-2) * 2);
-    bottom: calc(var(--s-2) * 2 + var(--tap));
-    align-items: center;
-  }
-  .ui-btn.factsline {
-    left: var(--s-2);
-    right: calc(var(--tap) + var(--s-1) * 2 + var(--s-2) * 2);
-    width: fit-content;
-    height: auto;
-    min-height: var(--tap);
-    margin-inline: auto;
-    padding: var(--s-1) var(--s-3);
-    row-gap: 0;
-    flex-wrap: wrap;
-    bottom: calc(var(--sheet) + var(--s-2));
-  }
-  .factsline .fact:not(:last-of-type) {
-    margin-right: var(--s-1);
-  }
-  .factspanel {
-    position: fixed;
-    z-index: 20;
-    left: var(--s-2);
-    width: calc(100% - 2 * var(--s-2));
-    bottom: calc(var(--dock-h) + var(--s-2));
-    max-height: 70dvh;
-  }
-  .messages {
-    bottom: calc(var(--dock-h) + var(--s-2));
   }
 }
 

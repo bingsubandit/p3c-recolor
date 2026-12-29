@@ -140,6 +140,7 @@ function ClearDialog({
   const cannot = !p || busy || !p.anything;
   return (
     <Dialog
+      question
       title="Clear this setup?"
       testId="clear-setup"
       onClose={onClose}
@@ -156,7 +157,7 @@ function ClearDialog({
             >
               Save file
             </Button>
-          ) : (
+          ) : p && !p.anything ? null : (
             <>
               <Button variant="danger" disabled={cannot} onClick={run}>
                 Clear
@@ -309,6 +310,7 @@ export function useClearSetup({
         />
       ) : asking === 'restore' ? (
         <Dialog
+          question
           title="Restore the cleared setup?"
           onClose={() => setAsking(null)}
           footer={
