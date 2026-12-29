@@ -45,11 +45,15 @@ async function drop(page: Page, zone: 'add' | 'open', path: string) {
     },
     { data, name },
   );
-  await page.dispatchEvent('.stage', 'dragover', { dataTransfer: transfer });
   const target = page.locator(`[data-target="${zone}"]`);
-  await expect(target).toBeVisible();
-  await target.dispatchEvent('dragover', { dataTransfer: transfer });
-  await target.dispatchEvent('drop', { dataTransfer: transfer });
+  // the zones leave when dragover stops coming for a moment, which a loaded machine can take between two calls
+  await expect(async () => {
+    await page.dispatchEvent('.stage', 'dragover', { dataTransfer: transfer });
+    await expect(target).toBeVisible({ timeout: 1000 });
+    const soon = { timeout: 1000 };
+    await target.dispatchEvent('dragover', { dataTransfer: transfer }, soon);
+    await target.dispatchEvent('drop', { dataTransfer: transfer }, soon);
+  }).toPass();
 }
 
 const platesIn = async (path: string) => {

@@ -23,14 +23,14 @@ class Svg:
             f'<line x1="{x0:.2f}" y1="{y0:.2f}" x2="{x1:.2f}" y2="{y1:.2f}" stroke="#222" stroke-width="0.25"/>'
         )
 
-    def key(self, x, y):
+    def key(self, x, y, items=4):
         for i, (m, s) in enumerate(
             (
                 ("black", "black"),
                 ("white", "white"),
                 ("clear", "see-through filament"),
                 ("open", "hole"),
-            )
+            )[:items]
         ):
             self.box(x + (0, 18, 36, 78)[i], y, 5, 3, m)
             self.text(x + (0, 18, 36, 78)[i] + 6.5, y + 2.6, s)
@@ -85,7 +85,7 @@ def card():
         else:
             s.box(ox + cx, y0, w, 2 * STEPS[c], "clear")
             s.box(ox + cx, y0 + 2 * STEPS[c], w, 1.2, "black")
-    s.key(12, 86)
+    s.key(12, 86, 3)
     s.text(12, 95, "One photo from above in even daylight.", size=2.6)
     s.save("card.svg")
 
