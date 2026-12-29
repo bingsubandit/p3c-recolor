@@ -145,7 +145,11 @@ export function useSeeThrough(i: SeeThroughInput): {
         const found = thicknesses(objects, g.members, t.thicknessMm);
         found.forEach(({ ids, mm, chord }, k) => {
           let shown: { hex: string; dark: string; lin: RGB } | undefined;
-          let reached = 0;
+          // a part that takes an opaque mix still says what that reaches
+          const reached =
+            sheet && recipe && candidates.length
+              ? reachedPercent(sheet(recipe, mm, chord ?? 0))
+              : 0;
           if (slot !== undefined) {
             const pair = sheet!(recipe!, mm, chord ?? 0);
             const dark = sheetOfOptics(
@@ -158,7 +162,6 @@ export function useSeeThrough(i: SeeThroughInput): {
               hex: linToHex(pair.white),
               dark: linToHex(dark),
             };
-            reached = reachedPercent(pair);
             for (const id of ids) lins[id] = pair.white;
           }
           if (k === 0)

@@ -65,7 +65,8 @@ export function TransparencyControl({
   };
   const shown = draft ?? wish;
   const spool = !info || info.candidates.length > 0;
-  const reached = info?.slot === undefined ? undefined : info.reached;
+  // what the chosen mix reaches, an opaque one too; nothing to say without a spool or before an estimate
+  const reached = t && spool ? info?.reached : undefined;
   const name = `Transparency ${shown} percent${reached === undefined ? '' : `, print reaches ${reached} percent`}`;
   return (
     <div className="transparency" data-testid="transparency">

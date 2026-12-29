@@ -375,6 +375,11 @@ async function seeThroughCube(page: Page, query: string) {
   });
   await app(page, query, 'unpainted_cube.3mf', SETUP, SMALL);
   await page.locator('.palette .row .rowhead').first().click();
+  // a pale part asked to be fully transparent takes the clear filament, whatever the estimate says by then
+  await page
+    .getByLabel('Colour to match', { exact: true })
+    .first()
+    .fill('#f4f4f4');
   const field = page.getByLabel('Transparency in percent');
   await field.fill('100');
   await field.blur();
