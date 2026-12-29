@@ -16,6 +16,9 @@ import type { RGB } from '../color';
 import { strataContextFor } from './arms';
 import { EVAL_MANIFEST_SCHEMA, type EvalConfig } from './evalFreeze';
 import { recipeIndexOf } from './evalPlate';
+import { measureCard } from '../calibration/cardMeasure';
+import { verifyEvalPins } from './evalPins';
+import { job1Measure } from './job1Reader';
 import {
   compareRivals,
   rivalEntries,
@@ -24,7 +27,12 @@ import {
   type RivalEntry,
 } from './evalRivals';
 import { cardPiece } from './evalSet';
-import { decodeDngPhoto, intakePhoto, type Decoder } from './intake';
+import {
+  decodeDngPhoto,
+  intakePhoto,
+  MEASURE_VERSION,
+  type Decoder,
+} from './intake';
 import {
   B_BOOTSTRAP_SEED,
   quantile7,
@@ -72,6 +80,7 @@ interface Manifest {
   /** the other methods, one file per arm and, when calibrated, capture set */
   rivals: (RivalEntry & { file: string; sha256: string })[];
   R: Record<string, number>;
+  readerPins?: Record<string, string>;
 }
 
 /** Reads a freeze folder, checks every hash and that no registered arm of the other methods is missing. */
@@ -174,7 +183,14 @@ export function scoreEval(input: {
           piece,
           { name: p.name, storedSha256: sha256Hex(p.bytes) },
           p.bytes,
-          { plan, cache, decode },
+          {
+            plan,
+            cache,
+            decode,
+            // job 1's frozen reading (its Amendment 8): the app's rule for a black strip that reads too bright
+            measure: job1Measure(measureCard),
+            measureVersion: `${MEASURE_VERSION}+own-black`,
+          },
         );
         if (r.status !== 'accepted') return r;
         const { side } = sideOfReading(r, expected);
@@ -425,6 +441,9 @@ export function runEvalScore(o: {
     o,
   );
   if (o.repoRoot) {
+    if (!freeze.manifest.readerPins)
+      throw new Error('the freeze pins no reader');
+    verifyEvalPins(freeze.manifest.readerPins, o.repoRoot);
     const git = (...a: string[]) =>
       execFileSync('git', a, { cwd: o.repoRoot!, encoding: 'utf8' }).trim();
     const files = [...EVAL_SCORER_FILES, resolve(o.freezeDir)];

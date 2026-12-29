@@ -1,6 +1,6 @@
 # DRAFT, not frozen: registration for 3A.3, the 3A set scored on mixes not used for calibration
 
-Dec 26 2026. Nothing here binds until step 2.5 names the method; the plate, the recipe seed and the predictions are made after that.
+Dec 26 2026, revised Dec 29 before any print or photo of this set. Nothing binds until the freeze. Step 2.5 named `lmmap` (provisionally), live for every set since Dec 29 (calibration stage `fit` 3). The print files and the recipe seed are fixed (below).
 
 ## Question
 
@@ -8,25 +8,35 @@ After the card workflow, how close are predicted walls of eSUN Brown, Overture M
 
 ## What existing data answers
 
-Nothing for this set: [`evidence-index.md`](../evidence-index.md), "Sets other than CMYKW, on our card: nothing", and the measurement ledger holds no eSUN Brown or Matte Skin reading. Black, white and cyan were measured as CMYKW card and print cells, never mixed with these two. So no cell below is a repeat of known data, and two prints are needed: the set's calibration card (never printed; planned by the app, 16 cells) and the evaluation plate. Both can follow job 1; neither replaces it.
+Nothing for this set: [`evidence-index.md`](../evidence-index.md), "Sets other than CMYKW, on our card: nothing", and the measurement ledger holds no eSUN Brown or Matte Skin reading. Black, white and cyan were measured as CMYKW card and print cells, never mixed with these two. No row of "Closed questions" is reopened. So no cell below is a repeat of known data, and two prints are needed: the set's calibration card (never printed; planned by the app, 16 cells; the card design is unchanged, decision of Dec 29) and the evaluation plate. Both can follow job 1; neither replaces it.
 
 ## What is measured
 
 - 28 unseen wall mixes of the three model filaments, every share at least 15 % (the sub-layer floor), dealt in turn over the four combinations, 7 each: Brown+Skin, Brown+Cyan, Skin+Cyan and all three. The count and the card format are job 1's (32 cells on two cards).
 - None is used for calibration: the tools refuse a recipe that is a card cell. The three two-filament combinations are on no card cell at any ratio ("unfamiliar"); three-filament mixes are on the card at other ratios ("familiar"). Both are reported apart.
 - 4 repeats: card mixes of model filaments printed again, scored apart (print-to-print).
-- Recipes are drawn by `evalSet.evalRecipes` with a seed written here at the freeze, from the set's recipe plan and the printed card's saved plan.
+- Recipes are drawn by `evalSet.evalRecipes` with **seed 20261229** (recipes and their places on the two cards), from the set's recipe plan and the card's plan. They are in [`recipes.json`](../test-prints/s3a/recipes.json).
+- The set ([`evalSet3a.ts`](../../app/src/lib/benchmark/evalSet3a.ts)): slot 1 eSUN PLA+ Brown, 2 Overture Matte Skin, 3 Snapmaker Cyan, 4 Overture Black, 5 Bambu white; black and white calibration only. Brown and Matte Skin take their colour from the OpenPrintTag database, with no TD, as a user adding them in the app gets them.
+
+## The method scored: the live calibration
+
+`fitCard`, the function behind the app's dialog, with the dialog's reading of each photo ([`evalSet.captureCard`](../../app/src/lib/benchmark/evalSet.ts), [`evalLive.ts`](../../app/src/lib/benchmark/evalLive.ts)).
+
+- It starts from the estimate. No saved calibration enters, so the rules on keeping and recalculating records play no part.
+- Where the accepted colour cells determine Brown, Skin and Cyan, the fit takes the colour cells only and holds black and white at the estimate as references (the form job 1 scored); else it takes all readings, strips among them. Which form ran is reported. The form with the reference strips on the card is unscored so far; this test scores it.
+- One fit per capture set, with the app's one seed. Job 1 averaged five seeds; a user gets one fit.
+- 3 photos per capture set (job 1 scored pairs).
 
 ## Steps
 
 1. Print the calibration card; photograph it (below). Calibrate from the normal photos, starting clean.
-2. Freeze: the method of 2.5 on each capture set with job 1's five fit seeds, the estimate, the two prior comparators, the Bambu, Prusa and refit formulas (`evalFreeze.freezeEval`). Commit, then draw nothing again.
-3. Print the evaluation plate; photograph both cards.
+2. Freeze: the live calibration of each capture set, the estimate, the two prior comparators, the Bambu, Prusa and refit formulas (`evalFreeze.freezeEval`). Commit, then draw nothing again.
+3. Photograph both evaluation cards. The plate may be printed at any time; it is photographed only after the freeze is committed.
 4. Score once (`sims/eval_score.sim.ts`).
 
 ## What counts
 
-The error of a recipe is its mean dE00 over capture sets and seeds, on job 1's frozen scoring (reference-relative, D1 primary). Over the 28 unseen recipes:
+The error of a recipe is its mean dE00 over capture sets, on job 1's frozen scoring (reference-relative, D1 primary, and its rule that a patch beside a too-bright black strip is not read). Over the 28 unseen recipes:
 
 | Line                                                                    | From the plan                                 | Pass rule?                            |
 | ----------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------- |
@@ -67,21 +77,33 @@ Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is
 
 **Words, fixed now.** For one arm: **ahead** if the whole interval is below 0, **behind** if the whole interval is above 0, otherwise a **tie**. For a formula as a whole, calibrated (comparisons 2 and 3): **ahead** only if ahead of both its arms that carry a verdict, **behind** if behind at least one, otherwise a **tie**.
 
-## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
+## Photos ([instructions](../test-prints/s3a/PHOTO-INSTRUCTIONS.md), job 1's protocol)
 
-One card per photo, front (small tab) to the camera, white paper in front, dark matt cloth behind, light from in front, RAW, filters and HDR off, focus on a white strip and darken until it is not pure white. Mark A and B under the feet. Evaluation cards: 3 photos each. Calibration card: 2 sessions (camera and light set up again between them), 3 photos each.
+One card per photo, front (small tab) to the camera, white paper in front, dark matt cloth behind, light from in front, RAW, filters and HDR off, focus on a white strip and darken until it is not pure white. Mark A and B under the feet of the evaluation cards. Evaluation cards: 3 photos each. Calibration card: 2 sessions (camera and light set up again between them), 3 photos each.
 
-## Size and time
+## Print files, sizes, time
 
-- Evaluation plate: two cards of 123 mm (under 130 mm), 16 cells each. A rehearsal plate of this format with this set's five slots sliced on Dec 26 at 3 h 37 m, 43 g (command line, P3C template); check_3mf OK. The final recipes will differ somewhat.
-- Calibration card: not sliced here; the app shows its time and weight.
-- Photos: about 12.
+In [`test-prints/s3a`](../test-prints/s3a/), built by `app/sims/s3a_files.sim.ts`; hashes in [`files.json`](../test-prints/s3a/files.json). Both pass check_3mf; sliced with bambu-studio-cli on the P3C template, no support, every cell's tools and sub-layers as planned (`card_slice_check.py`, `gcode_check.py --cells`).
+
+| File                       | Cards                    | Time          | Filament | Tool changes |
+| -------------------------- | ------------------------ | ------------- | -------- | ------------ |
+| `s3a-calibration-card.3mf` | 1, 16 cells, 123 mm      | 2 h 21 m 41 s | 26.5 g   | 450          |
+| `s3a-evaluation.3mf`       | 2, 16 cells each, 123 mm | 3 h 42 m 9 s  | 42.9 g   | 499          |
+
+Photos: 12.
+
+## Freeze list
+
+Made by `evalFreeze.freezeEval` after the calibration photos, committed before any photo of cards A and B; `manifest.json` and its `manifest.sha256`.
+
+- **Fixed now:** the two 3MFs, the three card plans and the recipe list (sha256 in `files.json`; the manifest holds the plans' and the evaluation plate's), the set, the published hexes with their sources, seed 20261229.
+- **At the freeze:** the commit; the calibration stages; `predictionConfigSha256`; sha256 of the reader and scorer files (`evalPins.ts`; scoring refuses when one differs); names and sha256 of the 6 calibration photos; one hashed prediction file for each live calibration (2), the estimate, the two prior comparators, Bambu, Prusa and Prusa refitted as references, and each other method (5 with the published hex, 5 with the measured colour per capture set: 15); R.
 
 ## Decisions (lead, Dec 26, before any photo of the evaluation print)
 
 1. Pass needs all of: median at most 5 and p90 at most 8; spread between repeated calibrations at most 1.5; and either a shown benefit over the estimate (lower bound of B above R) or the estimate itself meeting the median and p90 limits, written down as such (release plan, acceptance table). If the benefit is neither shown nor needed, the result is "not decided", not a pass.
 2. Visual agreement: Maia judges the printed cards beside the predicted colours under matched light. A "no" keeps the step open until it is explained; it changes no score.
 3. Two capture sets of the calibration card.
-4. Only the method chosen at 2.5 is frozen.
+4. Only the method chosen at 2.5 is frozen: the live calibration.
 5. No optimizer-chosen recipes.
 6. Brown and Matte Skin stay out of every fit, choice and constant until the score.
