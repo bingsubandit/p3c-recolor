@@ -26,6 +26,7 @@ import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { getMatchLevel } from '../lib/optimizer';
 import type { PeelSetup } from '../lib/peelSetup';
+import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 import {
   createPeel,
   peelSupported,
@@ -227,7 +228,7 @@ export function Viewer({
   peelRef.current = peel;
   /** ?peel: whether this device can (null before the renderer exists) */
   const [canPeel, setCanPeel] = useState<boolean | null>(null);
-  const readout = useRef<HTMLOutputElement>(null);
+  const readout = useRef<PeelReadoutHandle>(null);
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -798,7 +799,11 @@ export function Viewer({
     let moving = false;
     let rest = 0;
     let refine = 0;
-    const times = { moving: 0, rest: 0 };
+    // ms summed over the pictures of the last movement, and of the last picture at rest
+    const times = { moving: { ms: 0, n: 0 }, rest: { ms: 0, n: 0 } };
+    let inMovement = false;
+    /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
+    const warm = new Set<string>();
     let gpu = '';
     const stopRefining = () => {
       clearTimeout(rest);
@@ -806,25 +811,41 @@ export function Viewer({
       rest = refine = 0;
     };
     /** read one pixel back: the clock then measures drawn frames, not queued ones (only with ?peel) */
-    const timed = (into: keyof typeof times, frame: () => void) => {
+    const timed = (
+      into: keyof typeof times,
+      peeled: boolean,
+      frame: () => void,
+    ) => {
       if (!peelRef.current) return frame();
       const gl = renderer.getContext();
       const t0 = performance.now();
       frame();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      times[into] = performance.now() - t0;
+      const kind = `${into} ${peeled}`;
+      if (!warm.has(kind)) {
+        warm.add(kind);
+        return;
+      }
+      times[into].ms += performance.now() - t0;
+      times[into].n++;
     };
     const show = (stats: PeelStats | null) => {
-      const out = readout.current;
-      if (!out) return;
       gpu ||= gpuName(renderer.getContext());
-      const ms = (v: number) => (v ? `${v.toFixed(0)} ms` : '-');
-      out.textContent =
-        `moving ${ms(times.moving)} · rest ${ms(times.rest)}${stats ? ` x${peeler!.samples}` : ''}\n` +
-        (stats
-          ? `${stats.layers} layers · ${Math.round(stats.triangles)} triangles · ${stats.width}x${stats.height}\n`
-          : `no layers\n`) +
-        gpu;
+      const each = ({ ms, n }: { ms: number; n: number }) =>
+        n ? ms / n : null;
+      readout.current?.show({
+        moving: each(times.moving),
+        rest: each(times.rest),
+        drawn: stats
+          ? `${stats.layers} layers · ${Math.round(stats.triangles)} triangles · ${stats.width}x${stats.height}`
+          : 'no layers',
+        gpu,
+      });
+    };
+    /** a new movement or a new picture at rest starts its own sum */
+    const start = (into: keyof typeof times) => {
+      if (into === 'rest' || !inMovement) times[into] = { ms: 0, n: 0 };
+      inMovement = into === 'moving';
     };
     const lights = (): PeelLights => {
       const unit = 1 / Math.PI;
@@ -845,9 +866,9 @@ export function Viewer({
         : [];
       if (!peeler || !objects.length) {
         delete el.dataset.peel;
-        timed(moving ? 'moving' : 'rest', () =>
-          renderer.render(threeScene, camera),
-        );
+        const kind = moving ? 'moving' : 'rest';
+        start(kind);
+        timed(kind, false, () => renderer.render(threeScene, camera));
         moving = false;
         if (peelRef.current) show(null);
         return;
@@ -869,9 +890,12 @@ export function Viewer({
       });
       const still = (sample: number) => {
         refine = 0;
-        timed('rest', () => {
-          show(peeler.draw(frameOf(), { moving: false, sample }));
+        if (sample === 0) start('rest');
+        let drawn: PeelStats | null = null;
+        timed('rest', true, () => {
+          drawn = peeler.draw(frameOf(), { moving: false, sample });
         });
+        show(drawn);
         el.dataset.peel = sample + 1 < peeler.samples ? 'refining' : 'rest';
         if (sample + 1 < peeler.samples)
           refine = requestAnimationFrame(() => still(sample + 1));
@@ -880,7 +904,8 @@ export function Viewer({
       moving = false;
       el.dataset.peel = 'moving';
       let stats: PeelStats | null = null;
-      timed('moving', () => {
+      start('moving');
+      timed('moving', true, () => {
         stats = peeler.draw(frameOf(), { moving: true, sample: 0 });
       });
       show(stats);
@@ -919,6 +944,8 @@ export function Viewer({
     // three restores itself after a lost context but forgets the clear colour and the size's state: set both, draw
     const restored = () => {
       applyPreset();
+      // the shaders are compiled anew
+      warm.clear();
       resize();
     };
     canvas.addEventListener('webglcontextrestored', restored);
@@ -1126,7 +1153,7 @@ export function Viewer({
   return (
     <div className="viewer" ref={host}>
       <span className="anglechip" ref={chip} hidden />
-      {peel && <output className="peelreadout" ref={readout} />}
+      {peel && <PeelReadout ref={readout} />}
       {world &&
         objects.map((o, slot) => (
           <ViewerObject

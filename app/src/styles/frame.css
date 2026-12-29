@@ -464,6 +464,12 @@ main.workspace.has-model[data-inspector="open"] {
     top: 118px;
   }
   /* centred in what the tool rail leaves free, so the two never meet; it wraps where that is narrow */
+  .peelreadout {
+    left: var(--s-2);
+    right: calc(var(--tap) + var(--s-1) * 2 + var(--s-2) * 2);
+    bottom: calc(var(--s-2) * 2 + var(--tap));
+    align-items: center;
+  }
   .ui-btn.factsline {
     left: var(--s-2);
     right: calc(var(--tap) + var(--s-1) * 2 + var(--s-2) * 2);
@@ -581,21 +587,32 @@ main.workspace.has-model[data-inspector="open"] {
   }
 }
 
-/* ?peel only: what drawing a frame costs on this device, to be read off and reported */
+/* ?peel only: what drawing a picture costs on this device, one line above the print summary */
 .peelreadout {
   position: absolute;
-  z-index: 4;
-  /* under the Model / Print switch, clear of the tool rail */
-  top: calc(var(--tap) + var(--s-6));
-  left: var(--s-2);
-  max-width: calc(100% - var(--tap) - var(--s-6));
-  padding: var(--s-1) var(--s-2);
+  z-index: 7;
+  left: 16px;
+  bottom: calc(16px + var(--tap) + var(--s-2));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  max-width: calc(100% - 32px);
+  font-variant-numeric: tabular-nums;
+}
+.peelfull {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-2);
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--e-2);
   font-size: var(--fs-md);
-  font-variant-numeric: tabular-nums;
+}
+.peelfull output {
   white-space: pre-line;
-  pointer-events: none;
+  overflow-wrap: anywhere;
 }

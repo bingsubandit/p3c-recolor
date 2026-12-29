@@ -272,8 +272,13 @@ async function peeledCube(page: Page) {
 test('peel app: a see-through part is peeled, picked and turned', async ({ page }) => {
   const errors = await peeledCube(page);
   const readout = page.locator('.peelreadout');
-  await expect(readout).toContainText('8 layers · 12 triangles');
+  // one line of times; a tap opens the rest
   await expect(readout).toContainText(/rest \d+ ms/);
+  await expect(readout).not.toContainText('layers');
+  await readout.getByRole('button').click();
+  await expect(readout).toContainText('8 layers · 12 triangles');
+  await expect(readout.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await readout.getByRole('button', { name: /^moving/ }).click();
   const peeled = await picture(page);
 
   // picking: a click beside lets the row go, a click on the part takes it again
@@ -284,11 +289,14 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(rows.first()).toHaveClass(/active/);
 
-  // a turn of the camera: drawn light, then refined
-  await page.mouse.move(box.x + 60, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 160, box.y + box.height / 2, { steps: 5 });
-  await page.mouse.up();
+  // a turn of the camera: drawn light, then refined (twice: the first picture drawn light is not timed)
+  for (const x of [160, 60]) {
+    await page.mouse.move(box.x + 220 - x, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + x, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await atRest(page);
+  }
   await expect(readout).toContainText(/moving \d+ ms/);
   await atRest(page);
 
@@ -339,6 +347,26 @@ test('peel app: a peeled part survives a lost context and can be hidden', async 
   expect(errors).toEqual([]);
 });
 
+test('peel app: on a phone the readout is one line clear of the model controls', async ({ page }) => {
+  await peeledCube(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await atRest(page);
+  const box = async (selector: string) =>
+    (await page.locator(selector).boundingBox())!;
+  const line = await box('.peelreadout');
+  // one line: a button's height
+  expect(line.height).toBeLessThanOrEqual(48);
+  for (const other of ['.factsline', '.rail', '.viewswitch']) {
+    const o = await box(other);
+    const apart =
+      line.x + line.width <= o.x ||
+      o.x + o.width <= line.x ||
+      line.y + line.height <= o.y ||
+      o.y + o.height <= line.y;
+    expect(apart, `${other} ${JSON.stringify({ line, o })}`).toBe(true);
+  }
+});
+
 test('peel app: without float textures the view stays opaque', async ({ page }) => {
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
@@ -352,5 +380,6 @@ test('peel app: without float textures the view stays opaque', async ({ page }) 
   await seeThroughCube(page, '&peel');
   await page.waitForTimeout(3000);
   await expect(view(page)).not.toHaveAttribute('data-peel');
+  await page.locator('.peelreadout button').click();
   await expect(page.locator('.peelreadout')).toContainText('no layers');
 });
