@@ -18,8 +18,8 @@ import {
   MIN_TINT_T,
   partObservation,
   predictPart,
-  transparentOptics,
 } from './lightmodel/v2/transparent';
+import { spoolOptics } from './lightmodel/v2/spoolTint';
 import type { FilamentOpticsV2, ModelV2 } from './lightmodel/v2/types';
 import type { SetFilament } from './filaments';
 import { mixGrids } from './customMix';
@@ -280,7 +280,10 @@ export interface SeeThroughColor {
 const cache = new Map<string, SeeThroughColor>();
 
 /** The filament of a see-through part: its colour, see-through kind and, with a model, its 1-based slot. */
-export type SeeThroughFilament = Pick<SetFilament, 'hex' | 'transparency'> & {
+export type SeeThroughFilament = Pick<
+  SetFilament,
+  'hex' | 'transparency' | 'td'
+> & {
   slot?: number;
 };
 
@@ -293,7 +296,7 @@ const engineOf = (model: Model): ModelV2 => {
 
 /**
  * Material of a part. With a model and a slot of it, the slot's filament is the material (its optics and the
- * model's index ratio) (stage 3C G1: one representation). Without them the prior (`transparentOptics`) of that
+ * model's index ratio) (stage 3C G1: one representation). Without them the prior (`spoolOptics`) of that
  * filament, which is what a printed part is made of, and the generic index ratio of PLA. The group's own stored
  * kind, tint and attenuation (older files) count only without a see-through filament.
  */
@@ -314,7 +317,12 @@ function materialOf(
     return { model: m, slot, optics: m.filaments[slot - 1], ri: m.ri };
   }
   return {
-    optics: transparentOptics(filament?.transparency ?? t, filament?.hex),
+    optics: spoolOptics({
+      // without a see-through filament, the group's own stored tint
+      hex: filament ? filament.hex : t.tintHex,
+      td: filament?.td,
+      attenuationMm: (filament?.transparency ?? t).attenuationMm,
+    }),
     ri: genericShared().ri,
   };
 }

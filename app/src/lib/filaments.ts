@@ -28,6 +28,7 @@ import {
 import { invertFilamentEngine } from './lightmodel/engineInvert';
 import { BAKE_TARGET_DE00 } from './lightmodel/photonBudget';
 import { filamentOpaque } from './lightmodel/v2/opacity';
+import { spoolOptics } from './lightmodel/v2/spoolTint';
 import { transparentOptics } from './lightmodel/v2/transparent';
 import { BUILTIN_PUBLISHED } from './publishedFilaments';
 import { displayWhiteLevel, WHITE_LEVEL } from './whiteLevel';
@@ -534,12 +535,12 @@ export function muPriorAt(
 }
 
 /** The start of a see-through filament in the app's estimates (project/decisions.md, G1). */
-export const APP_TRANSPARENT_INIT = 'A';
+export const APP_TRANSPARENT_INIT = 'C';
 /**
  * What the stored-estimate and table-cache keys name for a set with a see-through filament: the start of its optics and
  * the geometry of its mixes (hollow, over white and over the dark tone). A new value estimates those sets again.
  */
-export const SEE_THROUGH_ESTIMATE = 'A hollow';
+export const SEE_THROUGH_ESTIMATE = 'C hollow';
 /** Whether a set's estimate depends on see-through: it has such a filament. */
 export const hasSeeThroughEstimate = (
   filaments: readonly Pick<SetFilament, 'transparency'>[],
@@ -566,13 +567,13 @@ export interface ModelFromSetOptions {
   /** prior options (benchmark comparators only; default: the production prior) */
   prior?: MuPriorOptions;
   /**
-   * Start of a filament that has `transparency` and no `optics`. 'A' (what the app's estimates pass,
-   * `APP_TRANSPARENT_INIT`): `transparentOptics` (Beer-Lambert tint from the hex at the attenuation length, scattering
-   * floor), no inversion, TD unused. 'B' (default, kept for the registered see-through test code): `muPrior` grey
-   * extinction and the albedo inversion of a solid wall, which cannot hold a tint at a high TD. Every other filament is
-   * unaffected.
+   * Start of a filament that has `transparency` and no `optics`. 'C' (what the app's estimates pass,
+   * `APP_TRANSPARENT_INIT`): `spoolOptics` (colour against the blank, grey level from the TD). 'A' and 'B' (default) are
+   * the two starts of the registered see-through test: 'A' is `transparentOptics` (Beer-Lambert tint from the hex,
+   * nothing for clear, TD unused), 'B' is `muPrior` grey extinction and the albedo inversion of a solid wall, which
+   * cannot hold a tint at a high TD. Every other filament is unaffected.
    */
-  transparentInit?: 'A' | 'B';
+  transparentInit?: 'A' | 'B' | 'C';
 }
 
 /** The colour a filament's albedo is inverted to: its hex on the model's scale. */
@@ -607,18 +608,23 @@ function* modelSteps(
   const seed = opts.seed ?? ESTIMATE_SEED;
   const n = set.filaments.length;
   const roles = filamentRoles(set.filaments);
-  // filaments started from the transparent prior (option A): see ModelFromSetOptions.transparentInit
-  const prior = set.filaments.map((f) =>
-    opts.transparentInit === 'A' && f.transparency && !f.optics
+  // filaments started from a see-through prior (options A and C): see ModelFromSetOptions.transparentInit
+  const prior = set.filaments.map((f) => {
+    const t = f.optics ? undefined : f.transparency;
+    if (!t) return undefined;
+    if (opts.transparentInit === 'C')
+      return spoolOptics({
+        hex: f.hex,
+        td: f.td,
+        attenuationMm: t.attenuationMm,
+      });
+    return opts.transparentInit === 'A'
       ? transparentOptics(
-          {
-            kind: f.transparency.kind,
-            attenuationMm: f.transparency.attenuationMm,
-          },
+          { kind: t.kind, attenuationMm: t.attenuationMm },
           f.hex,
         )
-      : undefined,
-  );
+      : undefined;
+  });
   const model: Model = {
     filaments: set.filaments.map((f, i) => ({
       mut: prior[i]

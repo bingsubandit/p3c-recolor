@@ -64,7 +64,14 @@ describe('filamentcolors.json', () => {
       ids.add(r.id);
     }
     expect(doc.attach.every((r) => r.length === 6)).toBe(true);
-    expect(doc.entries.every((r) => r.length === 7)).toBe(true);
+    expect(doc.entries.every((r) => r.length === 8)).toBe(true);
+    // the source has no tags: see-through by name
+    const see = doc.entries.filter((r) => r[7]).map((r) => r[2]);
+    expect(see).toContain('PLA Transparent');
+    for (const name of see)
+      expect(name).toMatch(/transparen|translucen|\bclear$/i);
+    expect(doc.entries.filter((r) => /nuclear/i.test(r[2]))).not.toEqual([]);
+    expect(see.filter((n) => /nuclear/i.test(n))).toEqual([]);
     for (const r of doc.entries) {
       expect(r[3]).toMatch(/^[0-9a-f]{6}$/);
       expect(doc.brands[r[0]]).toBeTruthy();
@@ -142,7 +149,10 @@ describe('mergeFilamentColors', () => {
       ['Acme', 'PLA', 'PLA Green', 9, 0, 2],
       ['Acme', 'PLA', 'PLA Clear', 100, 1, 3],
     ],
-    entries: [[0, 0, 'PLA Teal', '008080', 100, 1, 4]],
+    entries: [
+      [0, 0, 'PLA Teal', '008080', 100, 1, 4, 0],
+      [0, 0, 'PLA Transparent', 'cecabf', 100, 1, 5, 1],
+    ],
   };
   const merged = mergeFilamentColors(
     [
@@ -173,6 +183,12 @@ describe('mergeFilamentColors', () => {
       td: 100,
       tdAtLeast: true,
       tdSource: 'filamentcolors',
+    });
+    // see-through where the row says so, the kind by its colour
+    expect(merged[4].seeThrough).toBeUndefined();
+    expect(merged[5]).toMatchObject({
+      name: 'PLA Transparent',
+      seeThrough: 'clear',
     });
     expect(tdText(100, true)).toBe('TD at least 100');
     expect(tdText(4.2)).toBe('TD 4.2');
@@ -211,6 +227,8 @@ describe('tools/build_filamentcolors.py (synthetic reply)', () => {
           sw(4, 'Acme', 'PLA', 'Teal', 100),
           sw(5, 'Acme', 'PLA', 'Palette Pink', 1),
           sw(6, 'Acme', 'PLA', 'NoTd', null),
+          sw(7, 'Acme', 'PLA', 'Ice Clear', 90),
+          sw(8, 'Acme', 'PLA', 'Clear Sky Blue', 4),
         ],
       },
     ],
@@ -251,11 +269,15 @@ describe('tools/build_filamentcolors.py (synthetic reply)', () => {
 
   it('attaches on an exact match only, keeps the TD of an entry that has one, and drops the ambiguous swatch', () => {
     expect(o.attach).toEqual([['Acme', 'PLA', 'PLA Red', 2.5, 0, 1]]);
-    expect(o.entries.map((r) => r[2])).toEqual(['PLA Teal']);
-    expect(o.entries[0][4]).toBe(100);
-    expect(o.entries[0][5]).toBe(1);
+    expect(o.entries.map((r) => [r[2], r[7]])).toEqual([
+      ['PLA Clear Sky Blue', 0],
+      ['PLA Ice Clear', 1],
+      ['PLA Teal', 0],
+    ]);
+    expect(o.entries[2][4]).toBe(100);
+    expect(o.entries[2][5]).toBe(1);
     expect(log).toMatch(
-      /attached to an OpenPrintTag entry without TD: 1; own entries: 1; left out as ambiguous: 1; matched to an entry that has its own TD: 1/,
+      /attached to an OpenPrintTag entry without TD: 1; own entries: 3; left out as ambiguous: 1; matched to an entry that has its own TD: 1/,
     );
     expect(log).toMatch(/ratio/);
   });

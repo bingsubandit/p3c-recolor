@@ -3,18 +3,28 @@
 // body also lets light out through its sides (mean chord 4 V / S), lit by what is around. Shown only: matching and the
 // recipe table do not use it.
 import type { RGB } from './color';
-import { composeLit, type LightCrossing, type LightRow } from './peelLight';
+import { genericShared } from './genericOptics';
+import { sheetSlab } from './lightmodel/v2/sheetTable';
+import { SLAB_NODES } from './lightmodel/v2/slabNodes';
+import type { SlabOptics } from './lightmodel/v2/slabTable';
+import { composeLit, type LightCrossing } from './peelLight';
 import { shellsOf } from './peelParts';
 import type { LoadedModel } from './types';
 
 const WHITE: RGB = [1, 1, 1];
+/** never read: the swatch's row has its own `slab` */
+const NO_TABLE = {
+  r: new Float32Array(SLAB_NODES * 3),
+  t: new Float32Array(SLAB_NODES * 3),
+};
 
 /**
  * Seen straight through `mm` of a part with mean chord `chord`, in even white light (radiance 1 on its front and
  * sides), before a background of reflectance `behind` that does not touch it (so `behind` is what lights its back).
+ * R and T come from the sheet table: `o` has its refracting surface (o.n = FORM_INDEX).
  */
 export function solidSwatch(
-  row: LightRow,
+  o: Pick<SlabOptics, 'mut' | 'alb' | 'n'>,
   mm: number,
   chord: number,
   behind: number,
@@ -26,6 +36,16 @@ export function solidSwatch(
     cos: 1,
     light: front ? WHITE : [behind, behind, behind],
   });
+  const row = {
+    table: NO_TABLE,
+    slab: (at: number) => sheetSlab(o, at),
+    mut: o.mut,
+    alb: o.alb,
+    n: o.n,
+    ri: genericShared().ri,
+    td: [0, 0, 0] as RGB,
+    rd: [0, 0, 0] as RGB,
+  };
   const got = composeLit(
     [face(0, true), face(mm, false)],
     [{ solid: true, closed: true, row, chord }],

@@ -10,7 +10,7 @@ import {
   type SetFilament,
 } from '../../src/lib/filaments';
 import { bakeTable } from '../../src/lib/lightmodel/bake';
-import { transparentOptics } from '../../src/lib/lightmodel/v2/transparent';
+import { spoolOptics } from '../../src/lib/lightmodel/v2/spoolTint';
 import { quickOptics } from '../../src/lib/previewOptics';
 import * as Sets from '../../src/lib/sets';
 import * as Cal from '../../src/lib/calibration/store';
@@ -68,19 +68,18 @@ describe('see-through filaments in the app estimates', () => {
     expect(sum(now)).toBeGreaterThan(1.5 * sum(before));
   });
 
-  it('every app caller composes the optics of the tint itself, with TD 100 as with none', async () => {
-    const own = HEXES.map((hex) => {
-      const { mut, alb } = transparentOptics({ kind: 'tinted' }, hex);
-      return { mut, alb };
-    });
+  it('every app caller composes the optics of the colour and TD (`spoolOptics`)', async () => {
     for (const td of [100, undefined]) {
       const s = set(see(td));
+      const own = HEXES.map((hex) => {
+        const { mut, alb } = spoolOptics({ hex, td });
+        return { mut, alb };
+      });
       expect(Sets.composeModel(s).filaments).toEqual(own);
       expect(quickOptics(s).filaments).toEqual(own);
       expect((await estimateAway(s, { seed: 7 })).filaments).toEqual(own);
       expect((await buildSetTable(s, OPTS)).model.filaments).toEqual(own);
     }
-    expect(await walls(set(see(100)))).toEqual(await walls(set(see())));
   });
 });
 

@@ -3,10 +3,7 @@ import type { Row } from '../components/PalettePanel';
 import { CHECKER_DARK_R } from '../lib/checker';
 import { genericShared } from '../lib/genericOptics';
 import { recipeSlabOptics } from '../lib/lightmodel/v2/slabTable';
-import {
-  cachedLightRow,
-  loadLightRow,
-} from '../lib/lightmodel/v2/slabTableRun';
+import { FORM_INDEX } from '../lib/seeThrough';
 import { partChord, solidSwatch } from '../lib/seeThroughSolid';
 import type { RGB } from '../lib/color';
 import type { FilamentSet } from '../lib/filaments';
@@ -55,9 +52,6 @@ export interface SeeThroughInput {
   calActive: boolean;
   seeFn: SeeThroughSlotFn;
 }
-
-/** a solid part has no walls: the table's wall depth is read by walled parts only */
-const ROW_WALL = 1.2;
 
 /** Reflectance of each background on the predictions' scale, where 0.85 (BACK_W) shows as white. */
 const BEHIND_R = {
@@ -165,14 +159,11 @@ export function useSeeThrough(i: SeeThroughInput): {
         }
       thicknesses(objects, g.members, t.thicknessMm).forEach(
         ({ ids, mm, chord }, k) => {
-          const row = solid && cachedLightRow(solid, ROW_WALL);
-          if (solid && !row) {
-            const o = solid;
-            pending.push(() => void loadLightRow(o, ROW_WALL));
-          }
           const ruled = (behind: number) => {
-            if (!row || !chord || t.background === 'backlit') return undefined;
-            const lin = solidSwatch(row, mm, chord, behind).map((v) =>
+            // the sheet table holds the refracting surface only
+            if (solid?.n !== FORM_INDEX || !chord || t.background === 'backlit')
+              return undefined;
+            const lin = solidSwatch(solid, mm, chord, behind).map((v) =>
               Math.min(1, Math.max(0, v)),
             ) as RGB;
             return { lin, hex: linToHex(lin), thicknessMm: mm };
