@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Row } from '../components/PalettePanel';
 import { CHECKER_DARK_R } from '../lib/checker';
+import { genericShared } from '../lib/genericOptics';
+import { recipeSlabOptics } from '../lib/lightmodel/v2/slabTable';
+import {
+  cachedLightRow,
+  loadLightRow,
+} from '../lib/lightmodel/v2/slabTableRun';
+import { partChord, solidSwatch } from '../lib/seeThroughSolid';
 import type { RGB } from '../lib/color';
 import type { FilamentSet } from '../lib/filaments';
 import { toDisplayHex, toDisplayLin } from '../lib/optimizer';
+import { linToHex } from '../lib/color';
+import type { OpticsSource } from '../lib/previewOptics';
 import type { Model } from '../lib/lightmodel/model';
 import type { Group, SeeThroughSlotFn, Transparency } from '../lib/palette';
 import {
@@ -16,6 +25,7 @@ import {
   seeThroughFilaments,
   seeThroughMixOptions,
 } from '../lib/seeThrough';
+import { DEFAULT_SCENE_R } from '../lib/lightmodel/v2/transparent';
 import type { LoadedModel } from '../lib/types';
 import { localIds, type ColourMap } from '../lib/scene/scene';
 
@@ -43,6 +53,9 @@ export interface SeeThroughInput {
   seeFn: SeeThroughSlotFn;
 }
 
+/** a solid part has no walls: the table's wall depth is read by walled parts only */
+const ROW_WALL = 1.2;
+
 /**
  * The thicknesses a see-through group shows with, each with the colour ids it holds for: 'auto' is measured object by
  * object (a see-through colour id belongs to one object, `ownSeeThrough`).
@@ -51,20 +64,26 @@ function thicknesses(
   objects: SeeThroughInput['objects'],
   ids: readonly number[],
   set: number | 'auto' | undefined,
-): { ids: readonly number[]; mm: number }[] {
-  if (typeof set === 'number') return [{ ids, mm: set }];
+): { ids: readonly number[]; mm: number; chord?: number }[] {
   const found = objects.flatMap((o) => {
     const members = localIds(o.colours, ids);
     return members.length
       ? [
           {
             ids: members.map((e) => o.colours[e]),
-            mm: autoThickness(o.model, members)?.mm ?? FALLBACK_THICKNESS_MM,
+            mm:
+              typeof set === 'number'
+                ? set
+                : (autoThickness(o.model, members)?.mm ??
+                  FALLBACK_THICKNESS_MM),
+            chord: partChord(o.model, members),
           },
         ]
       : [];
   });
-  return found.length ? found : [{ ids, mm: FALLBACK_THICKNESS_MM }];
+  return found.length
+    ? found
+    : [{ ids, mm: typeof set === 'number' ? set : FALLBACK_THICKNESS_MM }];
 }
 
 /**
@@ -119,9 +138,36 @@ export function useSeeThrough(i: SeeThroughInput): {
           ? recipe
           : undefined;
       const mix = mixed && { recipe: mixed, filaments: fset.filaments };
+      // the part's recipe in the light the peeled view draws it with
+      let solid: ReturnType<typeof recipeSlabOptics> | undefined;
+      if (typeof recipe === 'object' && optics)
+        try {
+          solid = recipeSlabOptics(
+            recipe,
+            optics as OpticsSource,
+            fset.filaments,
+            genericShared().ri,
+          );
+        } catch {
+          solid = undefined; // not covered by the optics: the swatch as before
+        }
       thicknesses(objects, g.members, t.thicknessMm).forEach(
-        ({ ids, mm }, k) => {
-          const c = cachedSeeThroughColor(t, mm, fil, lightModel, mix);
+        ({ ids, mm, chord }, k) => {
+          const row = solid && cachedLightRow(solid, ROW_WALL);
+          if (solid && !row) {
+            const o = solid;
+            pending.push(() => void loadLightRow(o, ROW_WALL));
+          }
+          const ruled = (behind: number) => {
+            if (!row || !chord || t.background === 'backlit') return undefined;
+            const lin = solidSwatch(row, mm, chord, behind).map((v) =>
+              Math.min(1, Math.max(0, v)),
+            ) as RGB;
+            return { lin, hex: linToHex(lin), thicknessMm: mm };
+          };
+          const c =
+            ruled((t.background ?? 'white') === 'white' ? 1 : DEFAULT_SCENE_R) ??
+            cachedSeeThroughColor(t, mm, fil, lightModel, mix);
           if (!c)
             pending.push(
               () => void seeThroughColor(t, mm, fil, lightModel, mix),
@@ -131,14 +177,16 @@ export function useSeeThrough(i: SeeThroughInput): {
           let dark: string | undefined;
           if (k === 0 && t.background !== 'backlit') {
             const over = { ...t, background: 'scene' as const };
-            const d = cachedSeeThroughColor(
-              over,
-              mm,
-              fil,
-              lightModel,
-              mix,
-              CHECKER_DARK_R,
-            );
+            const d =
+              ruled(CHECKER_DARK_R) ??
+              cachedSeeThroughColor(
+                over,
+                mm,
+                fil,
+                lightModel,
+                mix,
+                CHECKER_DARK_R,
+              );
             if (d) dark = shownSeeThrough(d, over.background).hex;
             else
               pending.push(
