@@ -11,6 +11,30 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # Whether this run needs the app tests (tools/ci_scope.py, tests in tools/tests/test_ci_scope.py): not when the
+  # commit differs only in notes from one that passed them all. Every job below except `quick` waits for it; if it
+  # fails they are skipped and the run is red.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      full: ${{ steps.s.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: tools
+      - id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 tools/ci_scope.py
+
   # CI's quick gates, the local `npm run check` (tools/check.sh, also run by the pre-push hook) without its vitest
   # step: the `unit` shards below run exactly those test files (tools/tests/test_ci_gate.py holds this).
   quick:
@@ -38,6 +62,8 @@ jobs:
   # Unit and component tests with coverage, split by vitest shard: every test file runs in exactly one shard.
   # Each shard writes a blob report; the `test` job merges them.
   unit:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     name: unit (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # the unsharded coverage step took 14 to 20 minutes on Dec 24: the limits leave room for a slow runner
@@ -131,6 +157,8 @@ jobs:
   # End-to-end tests: one job per browser (sharing one 25 min budget with the unit run, a slow runner cancelled
   # the job in the WebKit step: no hang, no log), each split into two shards. Every test runs in exactly one.
   e2e:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -178,6 +206,8 @@ jobs:
 
   # The committed kernel.wasm.ts must match wasm/kernel.rs (the other jobs use the committed file).
   wasm:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -203,6 +233,8 @@ jobs:
   # Light model and calibration tests (Monte Carlo, no coverage), split by vitest shard.
   # Every test file runs in exactly one shard.
   mc:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     name: mc (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -231,6 +263,8 @@ jobs:
   # Split by test name, because single files take up to 15 minutes: shards `a` and `b` run the tests matching
   # A and B, `rest` runs every test matching neither, so a new or renamed test can never fall out.
   slow:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     name: slow (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -287,6 +321,8 @@ jobs:
           path: app/slow-report.json
 
   bench:
+    needs: scope
+    if: needs.scope.outputs.full != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -311,3 +347,12 @@ jobs:
         with:
           name: benchmark-results
           path: ${{ runner.temp }}/bench
+
+  # The mark of a run that ran every test (tools/ci_scope.py looks for it): skipped, like the tests, when they were.
+  full:
+    name: full tests passed
+    needs: [quick, unit, test, e2e, wasm, mc, slow, bench]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "every test job succeeded"
