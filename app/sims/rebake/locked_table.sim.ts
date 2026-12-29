@@ -12,11 +12,7 @@ import {
   engineObs,
   engineRgb,
 } from '../../src/lib/lightmodel/engine';
-import {
-  BUILTIN_HEXES,
-  BUILTIN_TDS,
-  uncalibratedModel,
-} from '../../scripts/benchLib';
+import { uncalibratedModel } from '../../scripts/benchLib';
 import { deltaE00, linToLab, type RGB } from '../../src/lib/color';
 
 // Locked sets, old table against new table (the 90-degree column re-baked on the engine at 0.43 dE00). SET=ledger:

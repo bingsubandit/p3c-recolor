@@ -56,3 +56,5 @@ Whether real filaments have this fault or in this form (one print showed it, and
 light spread, gloss and patch reading do; other filament kinds; black and white, which are exact here. In two of the 32
 sets the fault could not reach full size (ln 0.15 and 0.21 instead of 0.30). The width and time of the
 added cell are derived, not sliced.
+
+**Decision (lead, Dec 29):** the card stays as it is, although the swap passed the registered rule. This is a judgement made after the verdict; reasons and what reopens it: [decision ledger](../decisions.md).

@@ -641,10 +641,6 @@ it('stage 0', async () => {
 
   // (4) paper cells read from the DNG frames of V1 (F 0046, T 0043) and V2 (T 0039), same statistic as the app
   //     (median of an 8-cell strip), cells placed by eye on the decoded upright image (size in `size`)
-  interface CellSpec {
-    name: string;
-    quads: [number, number][][]; // pixel quads
-  }
   const cells = (
     x0: number,
     x1: number,

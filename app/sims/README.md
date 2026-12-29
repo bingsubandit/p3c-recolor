@@ -17,6 +17,8 @@ Long simulations run on GitHub Actions, not on the dev machine (Maia, Dec 3: use
 
 Keep scripts deterministic (fixed seeds) so a rerun reproduces the numbers.
 
+Sims are type-checked with the app (`npm run typecheck`, `tsconfig.sims.json`), so CI fails on a broken one. A file frozen by sha256, or one that needs removed code, is excluded there by name with its reason.
+
 Sims of the removed v2 fit engine, joint photometric fit, GPU kernel and robust pipeline (`photon_count_fit`, `fit_*`, `joint_*`, `black_v_diag`, `gpu_*` and others) were removed on 2026-12-13 (consolidation step S1). Their code and their docs live at the git tag `archive/pre-consolidation-2026-12`; research notes under `project/` cite those paths.
 
 ## Scripts and sims no document cites (stage 0 loose-ends audit, 2026-12-15)
