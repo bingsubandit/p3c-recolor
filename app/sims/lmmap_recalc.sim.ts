@@ -293,4 +293,6 @@ it('checks recalculation under lmmap', async () => {
     JSON.stringify({ summary, rows }),
   );
   expect(rows).toHaveLength(seeds);
+  // a recalculation from true readings is better than what a too bright reader saved, by more than the seed spread
+  if (kind === 'reader') expect(summary.aMinusB.ci95[1]).toBeLessThan(0);
 });
