@@ -232,6 +232,9 @@ def main():
     r.add_argument("--view", type=int, required=True)
     r.add_argument("--alpha", type=float, required=True)
     r.add_argument("--frame-samples", type=int, default=192)
+    r.add_argument("--light-tree", action="store_true")
+    r.add_argument("--guiding", action="store_true")
+    r.add_argument("--seed", type=int, default=2, help="the first of the two renders")
     sub.add_parser("read").add_argument("dirs", nargs="+")
     a = ap.parse_args()
     if a.what == "read":
@@ -250,6 +253,9 @@ def main():
         frame_samples=a.frame_samples,
         unit=render_radiance(spec["lights"]),
         halves=True,
+        tree=a.light_tree,
+        guiding=a.guiding,
+        seed=a.seed,
     )
     path = os.path.join(a.out, "facts.json")
     with open(path) as f:
