@@ -661,6 +661,28 @@ describe('filament material and see-through kind in the stored setup', () => {
     expect(fs[1].transparency).toBeUndefined();
   });
 
+  it('reads a stored colourless filament marked tinted as clear, a coloured one as tinted', async () => {
+    mem.set(
+      Sets.SETUP_KEY,
+      stored([
+        {
+          name: 'A',
+          hex: '#e4e7e5',
+          transparency: { kind: 'tinted' },
+        },
+        {
+          name: 'B',
+          hex: '#0066d9',
+          transparency: { kind: 'tinted' },
+        },
+      ]),
+    );
+    await Sets.restoreSetup();
+    const fs = Sets.activeSet().filaments;
+    expect(fs[0].transparency).toEqual({ kind: 'clear' });
+    expect(fs[1].transparency).toEqual({ kind: 'tinted' });
+  });
+
   it('material and transparency survive a save and restore', async () => {
     await Sets.editActiveSet((fs) =>
       fs.map((f, i) =>

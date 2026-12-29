@@ -31,6 +31,8 @@ export interface PeelView {
 
 /** Steps of one search per mean chord, steps at most, and halvings after it. */
 export const TRACE_PER_CHORD = 6;
+/** The same for a picture at rest, where there is time for more (the owner's phone: 13 ms at 6). */
+export const TRACE_PER_CHORD_REST = 24;
 export const TRACE_STEPS = 24;
 /** A search reaches as far whatever its sample count: steps at most for `per` samples per chord. */
 const stepsFor = (per: number) => (per * TRACE_STEPS) / TRACE_PER_CHORD;
