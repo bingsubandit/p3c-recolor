@@ -574,6 +574,22 @@ export interface ModelFromSetOptions {
   transparentInit?: 'A' | 'B';
 }
 
+/** The colour a filament's albedo is inverted to: its hex on the model's scale. */
+const targetBase = (hex: string): RGB =>
+  hexToLin(hex).map((v) => Math.max(TARGET_FLOOR, v * WHITE_LEVEL)) as RGB;
+
+/**
+ * A model's `measuredBase` for these filaments, without building the model: the stored base of a filament with optics,
+ * else its target.
+ */
+export const measuredBases = (
+  filaments: readonly Pick<SetFilament, 'hex' | 'optics'>[],
+  bases?: readonly (RGB | undefined)[],
+): RGB[] =>
+  filaments.map((f, i) =>
+    f.optics && bases?.[i] ? bases[i]! : targetBase(f.hex),
+  );
+
 /**
  * Light model for a set: a generator that yields (done, total) after every inverted channel so callers
  * can keep the UI responsive. Filaments with `optics` keep them; others get grey mu_t = muPrior(hex, TD) and a
@@ -622,17 +638,14 @@ function* modelSteps(
     dark: roles.flatMap((r, i) => (r.dark ? [i] : [])),
     white: roles.flatMap((r, i) => (r.white ? [i] : [])),
   };
-  const base: RGB[] = [];
+  const base = measuredBases(set.filaments, opts.bases);
   const todo =
     set.filaments.filter((f, i) => !f.optics && !prior[i]).length * 3;
   let done = 0;
   for (let i = 0; i < n; i++) {
     const f = set.filaments[i];
-    const target = hexToLin(f.hex).map((v) =>
-      Math.max(TARGET_FLOOR, v * WHITE_LEVEL),
-    ) as RGB;
-    base.push(f.optics && opts.bases?.[i] ? opts.bases[i]! : target);
     if (f.optics || prior[i]) continue;
+    const target = targetBase(f.hex);
     if (kernel === 'engine') {
       const r = invertFilamentEngine(model, i, target, {
         seed,

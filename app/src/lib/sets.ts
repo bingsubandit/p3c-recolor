@@ -101,6 +101,7 @@ import {
   parseTdSource,
   photonsForTime,
   quickTable,
+  measuredBases,
   recipePlanFor,
   setRoles,
   tableMeta,
@@ -1079,6 +1080,7 @@ async function activate(): Promise<void> {
       {
         table: shipped,
         model: () => (model ??= modelFromSet(factory, { seed: ESTIMATE_SEED })),
+        bases: () => measuredBases(factory.filaments),
       },
       accept,
     );
@@ -1091,6 +1093,7 @@ async function activate(): Promise<void> {
       {
         table: seedTables.get(s.id) ?? quickTable(s, p.maxMixComponents),
         model: () => (cached ??= composeModel(s)),
+        bases: () => composeBases(s),
       },
       accept,
     );
@@ -2383,6 +2386,12 @@ export function composeModel(set: FilamentSet): Model {
     ...opts,
     transparentInit: APP_TRANSPARENT_INIT,
   });
+}
+
+/** `composeModel(set).measuredBase`, without the inversion. */
+export function composeBases(set: FilamentSet): RGB[] {
+  const [filled, opts] = composeInputs(set, 'v1');
+  return measuredBases(filled.filaments, opts.bases);
 }
 
 /** The v2 model of a set whose calibrated filaments all have v2 records (see setFamily). */
