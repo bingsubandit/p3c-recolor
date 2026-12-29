@@ -1,6 +1,6 @@
 // The swatch of a solid see-through part, by the rule the peeled view draws it with (lib/peelLight.ts): light through
 // its two faces and, unlike an endless sheet, through its sides (mean chord 4 V / S), over a lit background.
-// NOT landed: it changes what matching and saved mixes are compared with.
+// Shown only: matching and the recipe table do not use it.
 import type { RGB } from './color';
 import { composeLit, type LightCrossing, type LightRow } from './peelLight';
 import { shellsOf } from './peelParts';
@@ -53,7 +53,10 @@ export function partChord(
     });
     const closed = [...own].filter((k) => shells.closed[k]);
     chord = closed.length
-      ? closed.reduce((sum, k) => sum + shells.chord[k], 0) / closed.length
+      ? closed.reduce(
+          (sum, k) => sum + (4 * shells.volume[k]) / shells.area[k],
+          0,
+        ) / closed.length
       : 0;
     of.set(key, chord);
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { genericShared } from './genericOptics';
-import { lightRow } from './lightmodel/v2/slabTable';
+import { lightRow } from './lightmodel/v2/lightRow';
 import { transparentOptics } from './lightmodel/v2/transparent';
 import { solidSwatch } from './seeThroughSolid';
 
