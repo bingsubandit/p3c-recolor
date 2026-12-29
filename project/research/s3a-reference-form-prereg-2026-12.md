@@ -33,3 +33,23 @@ Error: dE00 on the scorer's scale (relative to each side's own black and white).
 The `spread` truths are not a realistic stage: the estimate's median error in them is about 22 dE00 against 6.24 on job 1 (6.64 to 7.8 on the older sets). Moving one filament's per-channel optics gap onto another colour gives spectra no filament has. They are reported as registered and not used for the answer on a realistic case. Replacement, written before its run:
 
 **`hex-held`, `hex-moved`.** The gap is taken as a colour distance, not as optics. Six values: the dE00 (absolute, as the table predicts them) between the estimate's solid and job 1's `lmmap` solid of the same filament (cyan, magenta, yellow; pairs A and B; same models as above), computed in the sim and printed. Each seed draws for Brown, Skin and Cyan one of the six values and a uniform direction in Lab; the filament's published hex is moved that far (clipped to sRGB, the achieved distance saved), TD x 1.6 as rehearsed, and the truth is the estimate built from those values. Black and white held or moved as before. Seeds 1 to 12. Rules 2 to 4 as above, with these two in place of the `spread` pair.
+
+## Result (runs 52491614793 and 52497213021, app photon counts, 12 seeds each)
+
+28 plate recipes, mean dE00; D = calibrated minus estimate with its 95 % interval. In every run the fit determined Brown, Skin and Cyan and held black and white.
+
+| Truth                     | Estimate | Calibrated | D                       | D, L\* | D, a\*b\* | D, mixes with black or white |
+| ------------------------- | -------: | ---------: | ----------------------- | -----: | --------: | ---------------------------- |
+| `held`                    |     0.93 |       1.56 | +0.63 [+0.50, +0.75]    |  +0.77 |     +0.30 | +0.19 [+0.07, +0.31]         |
+| `moved`                   |     1.04 |       1.78 | +0.74 [+0.61, +0.87]    |  +0.61 |     +0.51 | -0.11 [-0.22, -0.01]         |
+| `hex-held`                |     6.54 |       1.89 | -4.64 [-5.80, -3.49]    |  -2.34 |     -5.15 | -2.29 [-2.92, -1.66]         |
+| `hex-moved`               |     6.63 |       2.05 | -4.58 [-5.81, -3.34]    |  -2.36 |     -5.15 | -2.67 [-3.31, -2.03]         |
+| `spread-held` (not fair)  |    24.90 |       2.33 | -22.58 [-25.81, -19.34] |  -7.46 |    -42.26 | -11.20 [-13.31, -9.09]       |
+| `spread-moved` (not fair) |    25.47 |       2.42 | -23.06 [-26.23, -19.88] |  -8.38 |    -42.87 | -12.05 [-14.32, -9.79]       |
+
+1. Yes: the estimate's median in `moved` is 1.00.
+2. Cost of black and white moved with them held, plate recipes: +0.11 [+0.00, +0.22] near the estimate (shown, small), +0.07 [-0.33, +0.46] in the realistic stage (not shown). Mixes with black or white: no cost (-0.31 and -0.38).
+3. No: with realistic gaps the calibrated prediction is better in all 12 seeds of both truths (hex-gap seeds 5.5 to 9.5 dE00 from the published colour).
+4. No stop: holding black and white is not the cause.
+
+Near the estimate the calibrated prediction keeps an error of about 1.5 dE00, mostly lightness (1.1 against 0.4), with black and white exactly right. It comes from the fit and the reading, not from the reference form; this run does not separate them. All synthetic: the truth is the same forward model as the fit's, so none of these numbers is an accuracy claim.

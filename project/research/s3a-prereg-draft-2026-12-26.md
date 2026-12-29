@@ -85,10 +85,10 @@ One card per photo, front (small tab) to the camera, white paper in front, dark 
 
 In [`test-prints/s3a`](../test-prints/s3a/), built by `app/sims/s3a_files.sim.ts`; hashes in [`files.json`](../test-prints/s3a/files.json). Both pass check_3mf; sliced with bambu-studio-cli on the P3C template, no support, every cell's tools and sub-layers as planned (`card_slice_check.py`, `gcode_check.py --cells`).
 
-| File                       | Cards                    | Time          | Filament | Tool changes |
-| -------------------------- | ------------------------ | ------------- | -------- | ------------ |
+| File                       | Cards                    | Time         | Filament | Tool changes |
+| -------------------------- | ------------------------ | ------------ | -------- | ------------ |
 | `s3a-calibration-card.3mf` | 1, 16 cells, 123 mm      | 2 h 22 m 4 s | 26.5 g   | 450          |
-| `s3a-evaluation.3mf`       | 2, 16 cells each, 123 mm | 3 h 42 m 9 s  | 42.9 g   | 499          |
+| `s3a-evaluation.3mf`       | 2, 16 cells each, 123 mm | 3 h 42 m 9 s | 42.9 g   | 499          |
 
 Photos: 12.
 
