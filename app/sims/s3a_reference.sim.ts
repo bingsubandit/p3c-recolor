@@ -1,6 +1,6 @@
 // project/research/s3a-reference-form-prereg-2026-12.md: calibrated against estimate on the 3A set with synthetic truths
 // that leave black and white at the estimate the live fit holds them at, or move them. No photo or frozen file is read.
-// Env: SIM_OUT = output folder (without it the test is skipped); TRUTH = held | moved | spread-held | spread-moved;
+// Env: SIM_OUT = output folder (without it the test is skipped); TRUTH = one of TRUTHS;
 // SEEDS (default 12); PHOTONS = smoke photons of the bakes (default: the app's). Actions, one job per truth.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -19,7 +19,15 @@ import { rebuildCardPlan } from '../src/lib/calibration/card';
 import { cleanEstimate } from '../src/lib/calibration/cardCoverageRun';
 import { calibrationInputs } from '../src/lib/calibration/inputs';
 import { currentModel } from '../src/lib/calibration/store';
-import { deltaE00, linToHex, linToLab, type RGB } from '../src/lib/color';
+import {
+  deltaE00,
+  hexToLin,
+  labToLin,
+  linToHex,
+  linToLab,
+  type Lab,
+  type RGB,
+} from '../src/lib/color';
 import {
   BUILTIN_SET,
   DEFAULT_TD,
@@ -34,7 +42,14 @@ import { predictedLin, setTable, type Table } from '../src/lib/optimizer';
 import { setActiveFilamentSet } from '../src/lib/printers';
 
 const ROOT = resolve(__dirname, '../..');
-const TRUTHS = ['held', 'moved', 'spread-held', 'spread-moved'] as const;
+const TRUTHS = [
+  'held',
+  'moved',
+  'spread-held',
+  'spread-moved',
+  'hex-held',
+  'hex-moved',
+] as const;
 const TRUTH = process.env.TRUTH as (typeof TRUTHS)[number];
 const SEEDS = Number(process.env.SEEDS ?? 12);
 const PHOTONS = process.env.PHOTONS
@@ -71,7 +86,7 @@ it.skipIf(!process.env.SIM_OUT)(
     // the observed gaps, fitted over published, from job 1's lmmap fits of the built-in set
     setActiveFilamentSet(BUILTIN_SET);
     const published = await cleanEstimate(BUILTIN_SET);
-    const gaps = ['pairA', 'pairB'].flatMap((pair) => {
+    const fitted = ['pairA', 'pairB'].map((pair) => {
       const m = JSON.parse(
         gunzipSync(
           readFileSync(
@@ -82,16 +97,76 @@ it.skipIf(!process.env.SIM_OUT)(
           ),
         ).toString(),
       ) as { mut: number[][]; albedo: number[][] };
-      return [0, 1, 2].map((f) => ({
+      return {
+        m,
+        model: {
+          ...published,
+          filaments: published.filaments.map((f, i) => ({
+            ...f,
+            mut: m.mut[i] as RGB,
+            alb: m.albedo[i] as RGB,
+          })),
+        },
+      };
+    });
+    const gaps = fitted.flatMap(({ m }) =>
+      [0, 1, 2].map((f) => ({
         mut: m.mut[f].map((v, c) => v / published.filaments[f].mut[c]),
         alb: m.albedo[f].map(
           (v, c) => logit(v) - logit(published.filaments[f].alb[c]),
         ),
-      }));
-    });
+      })),
+    );
+
+    // the same gap as a colour distance: the estimate's solid against the fitted solid, per filament and pair
+    const solids = async (model: Model) => {
+      const table = await bakeTable(model, {
+        base: quickTable(BUILTIN_SET),
+        specs: [0, 1, 2].map((f) => ({ comps: [f], ratios: [1] })),
+        photons: PHOTONS,
+        engine90: {},
+        workers: 0,
+      });
+      setTable(table as unknown as Table);
+      return [1, 2, 3].map(
+        (s) => predictedLin({ slots: [s], ratios: [1] }, 90) as RGB,
+      );
+    };
+    const before = await solids(published);
+    const distances: number[] = [];
+    for (const { model } of fitted) {
+      const after = await solids(model);
+      distances.push(
+        ...after.map((v, i) => deltaE00(linToLab(before[i]), linToLab(v))),
+      );
+    }
+    console.log(`solid gaps dE00: ${distances.map((x) => x.toFixed(1))}`);
+    const moved: number[][] = [];
+    /** `hex` moved `want` dE00 in a random Lab direction, as far as sRGB allows */
+    const shifted = (hex: string, want: number, rnd: () => number) => {
+      const from = linToLab(hexToLin(hex));
+      const u = [gauss(rnd), gauss(rnd), gauss(rnd)];
+      const n = Math.hypot(...u);
+      const at = (k: number) =>
+        linToHex(
+          labToLin(from.map((v, i) => v + (k * u[i]) / n) as Lab).map((v) =>
+            Math.min(1, Math.max(0, v)),
+          ) as RGB,
+        );
+      const dist = (h: string) => deltaE00(from, linToLab(hexToLin(h)));
+      let [lo, hi] = [0, 150];
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if (dist(at(mid)) < want) lo = mid;
+        else hi = mid;
+      }
+      const got = at(hi);
+      return { hex: got, dE: dist(got) };
+    };
 
     const set = set3a();
     setActiveFilamentSet(set);
+    setTable(quickTable(set));
     const estimateModel = await cleanEstimate(set);
     const file = (f: string) =>
       readFileSync(join(ROOT, 'project/test-prints/s3a', f), 'utf8');
@@ -157,7 +232,26 @@ it.skipIf(!process.env.SIM_OUT)(
       const movedRefs = async () =>
         (await cleanEstimate(scaled(set, [3, 4]))).filaments.slice(3, 5);
       let colour: FilamentOptics[];
-      if (TRUTH.startsWith('spread')) {
+      if (TRUTH.startsWith('hex')) {
+        const rnd = mulberry32(2000 + seed);
+        const draws = [0, 1, 2].map((i) =>
+          shifted(
+            set.filaments[i].hex,
+            distances[Math.floor(rnd() * distances.length)],
+            rnd,
+          ),
+        );
+        moved[seed] = draws.map((d) => d.dE);
+        const other = scaled(set, [0, 1, 2]);
+        colour = (
+          await cleanEstimate({
+            ...other,
+            filaments: other.filaments.map((f, i) =>
+              i < 3 ? { ...f, hex: draws[i].hex } : f,
+            ),
+          })
+        ).filaments.slice(0, 3);
+      } else if (TRUTH.startsWith('spread')) {
         const rnd = mulberry32(1000 + seed);
         colour = estimateModel.filaments.slice(0, 3).map((f) => {
           const g = gaps[Math.floor(rnd() * gaps.length)];
@@ -211,7 +305,7 @@ it.skipIf(!process.env.SIM_OUT)(
     for (let seed = 1; seed <= SEEDS; seed++) {
       const t0 = Date.now();
       // only the spread truths change with the seed
-      if (TRUTH.startsWith('spread') || !fixed)
+      if (/^(spread|hex)/.test(TRUTH) || !fixed)
         fixed = await bake(await truthModel(seed));
       const truth = colours(fixed);
       setTable(fixed);
@@ -261,6 +355,7 @@ it.skipIf(!process.env.SIM_OUT)(
       const calibrated = got.model ? colours(await bake(got.model)) : estimate;
       rows.push({
         seed,
+        moved: moved[seed],
         free: got.free,
         references: got.references,
         cells: capture.readings.length,
@@ -273,6 +368,7 @@ it.skipIf(!process.env.SIM_OUT)(
         JSON.stringify({
           truth: TRUTH,
           photons: PHOTONS,
+          distances,
           nModel: groups.model.length,
           rows,
         }),
