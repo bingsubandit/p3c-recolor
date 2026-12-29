@@ -78,7 +78,12 @@ function Note({ w }: { w: ChecklistWarning }) {
       {!!w.pairs?.length && (
         <div className="xp-pairs">
           {w.pairs.map((p) => (
-            <SplitSwatch key={p.id} model={p.model} print={p.print} />
+            <SplitSwatch
+              key={p.id}
+              model={p.model}
+              print={p.print}
+              printDark={p.printDark}
+            />
           ))}
         </div>
       )}

@@ -25,6 +25,8 @@ export interface ChecklistLayer {
   /** the painted colour and the predicted print, shown as a pair when they are far apart */
   target?: string;
   preview?: string;
+  /** a see-through print: `preview` over the checker's dark tone */
+  previewDark?: string;
   /** slot (1-based) the see-through part prints in; absent for a see-through layer = no see-through filament, exported opaque */
   seeThroughSlot?: number;
 }
@@ -64,7 +66,7 @@ export interface ChecklistWarning {
   /** which part of the export page the note is about */
   about: 'load' | 'print';
   /** colour pairs: painted colour and predicted print */
-  pairs?: { id: number; model: string; print: string }[];
+  pairs?: { id: number; model: string; print: string; printDark?: string }[];
   /** 'stop': the export is refused; 'warn': the print can differ from the preview; 'info': good to know */
   level: 'stop' | 'warn' | 'info';
 }
@@ -179,7 +181,14 @@ export function buildChecklist(inp: ChecklistInput): Checklist {
       about: 'print',
       pairs: far.flatMap((l) =>
         l.target && l.preview
-          ? [{ id: l.id, model: l.target, print: l.preview }]
+          ? [
+              {
+                id: l.id,
+                model: l.target,
+                print: l.preview,
+                ...(l.previewDark ? { printDark: l.previewDark } : {}),
+              },
+            ]
           : [],
       ),
       level: 'warn',
