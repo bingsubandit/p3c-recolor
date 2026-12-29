@@ -14,6 +14,7 @@ import {
   TABLE_ROWS,
   PEEL_LAYERS,
   PEEL_LAYERS_MOVING,
+  BEHIND,
 } from './peelShader';
 
 export {
@@ -37,6 +38,8 @@ export interface PeelObject {
   /** the object's mesh: the peeled mesh lies where it lies */
   mesh: THREE.Mesh;
   rows: (LightRow & { dim: boolean })[];
+  /** what draws these triangles in the scene while the peel cannot yet: hidden during a peeled frame */
+  stand?: THREE.Material;
   /**
    * `flip`: the shell is wound inwards; `chord`: its mean chord 4 V / S, mm; `ground`: what opaque surfaces in it
    * take (lib/peelGround.ts)
@@ -120,8 +123,10 @@ in vec3 vWorldNormal;
 flat in vec2 vPeel;
 layout(location = 0) out uvec4 outLayer;
 void main() {
-  // behind an opaque surface (2^-20: a few steps of the depth, so that a face touching it still counts)
-  if (gl_FragCoord.z > texelFetch(uOpaque, ivec2(gl_FragCoord.xy), 0).x + 9.5e-7) discard;
+  // behind an opaque surface (2^-20: a few steps of the depth, so that a face touching it still counts). Such a
+  // crossing is not part of the picture, but the light can leave the part there: it is kept, marked. It comes after
+  // all those in front, so it takes only layers they leave free
+  bool behind = gl_FragCoord.z > texelFetch(uOpaque, ivec2(gl_FragCoord.xy), 0).x + 9.5e-7;
   int part = int(vPeel.x + 0.5) + uPartBase;
   vec4 shell = texelFetch(uParts, ivec2(part, 0), 0);
   bool flip = shell.z > 0.5;
@@ -143,7 +148,7 @@ void main() {
   if (n.z < 0.0) e = (1.0 - abs(e.yx)) * vec2(e.x >= 0.0 ? 1.0 : -1.0, e.y >= 0.0 ? 1.0 : -1.0);
   uvec2 u = uvec2(clamp(e * 0.5 + 0.5, 0.0, 1.0) * 65535.0 + 0.5);
   uint row = uint(int(vPeel.y + 0.5) + uRowBase);
-  outLayer = uvec4(depth, uint(part) | (front ? 512u : 0u) | (row << 10), u.x | (u.y << 16), 0u);
+  outLayer = uvec4(depth, uint(part) | (front ? 512u : 0u) | (row << 10) | (behind ? ${BEHIND}u : 0u), u.x | (u.y << 16), 0u);
 }
 `;
 
@@ -256,6 +261,13 @@ function data(
   t.needsUpdate = true;
   return t;
 }
+
+/** the passes of a frame, for the warm-up */
+const BASE = 0;
+const LAYERS = 1;
+const COMPOSE = 2;
+const MIX = 3;
+const OUTPUT = 4;
 
 export function createPeel(renderer: THREE.WebGLRenderer) {
   let rest: Buffers | null = null;
@@ -428,6 +440,105 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     });
   }
 
+  // First use: nothing is peeled before every program is linked and has drawn once. Linking is waited for with
+  // compileAsync (KHR_parallel_shader_compile; without the extension it says ready at once and the first use
+  // blocks). Some drivers compile again at the first draw: each pass therefore draws once into a tiny target, and
+  // a fence says when the GPU is through it, so that no later call has to wait for it.
+  let compiled = false;
+  let waiting = false;
+  /** a lost context or a disposed peel forgets the answer still on its way */
+  let round = 0;
+  /** the targets of the warm-up draws */
+  let tiny: Buffers | null = null;
+
+  function link(f: PeelFrame) {
+    textures(f.objects);
+    place(f.objects);
+    const screens = new THREE.Scene();
+    for (const m of [composeRest, composeMoving, mix])
+      screens.add(new THREE.Mesh(quad.geometry, m));
+    // a program differs between a render target (linear) and the canvas: compile each for where it draws
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(target);
+    const linked = [
+      renderer.compileAsync(screens, flat),
+      renderer.compileAsync(peelScene, f.camera),
+      renderer.compileAsync(f.scene, f.camera),
+    ];
+    renderer.setRenderTarget(null);
+    target.dispose();
+    linked.push(
+      renderer.compileAsync(new THREE.Mesh(quad.geometry, output), flat),
+    );
+    return Promise.all(linked);
+  }
+
+  /** Resolves once the GPU has done what it was given, asked between tasks without waiting. */
+  function drawn() {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return new Promise<void>((done) => {
+      const look = () => {
+        if (
+          sync &&
+          !gl.isContextLost() &&
+          gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED
+        )
+          return void setTimeout(look, 10);
+        gl.deleteSync(sync);
+        done();
+      };
+      setTimeout(look, 0);
+    });
+  }
+
+  /** false once this round is over or there is nothing left to peel */
+  async function warmUp(frame: () => PeelFrame | null, asked: number) {
+    const first = frame();
+    if (!first) return false;
+    await link(first);
+    const passes = [
+      { moving: false, warm: BASE },
+      { moving: false, warm: LAYERS },
+      { moving: false, warm: COMPOSE },
+      { moving: true, warm: COMPOSE },
+      { moving: false, warm: MIX },
+      { moving: false, warm: OUTPUT },
+    ];
+    for (const p of passes) {
+      const f = asked === round && frame();
+      if (!f) return false;
+      draw(f, { ...p, sample: 0 });
+      await drawn();
+    }
+    return asked === round;
+  }
+
+  /** May a frame be peeled now? If not, `done` is called once it may. */
+  function ready(frame: () => PeelFrame | null, done: () => void) {
+    if (compiled || waiting) return compiled;
+    waiting = true;
+    const asked = round;
+    void warmUp(frame, asked).then((warm) => {
+      if (asked !== round) return;
+      waiting = false;
+      compiled = warm;
+      tiny?.dispose();
+      tiny = null;
+      done();
+    });
+    return false;
+  }
+
+  /** the programs are gone (lost context): ask again */
+  function forget() {
+    round++;
+    compiled = waiting = false;
+    tiny?.dispose();
+    tiny = null;
+  }
+
   const size = new THREE.Vector2();
   const clear = new THREE.Color();
   const forward = new THREE.Vector3();
@@ -439,18 +550,35 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
    */
   function draw(
     f: PeelFrame,
-    quality: { moving: boolean; sample: number; trace?: boolean },
+    quality: {
+      moving: boolean;
+      sample: number;
+      trace?: boolean;
+      /** warm-up: draw this pass only, small and off the canvas */
+      warm?: number;
+    },
   ): PeelStats {
+    const warm = quality.warm !== undefined;
+    const run = (which: number, work: () => void) => {
+      if (!warm || quality.warm === which) work();
+    };
     renderer.getDrawingBufferSize(size);
     const scale = quality.moving ? 0.5 : 1;
-    const width = Math.max(1, Math.floor(size.x * scale));
-    const height = Math.max(1, Math.floor(size.y * scale));
+    // not a power of two, as a canvas seldom is: a driver may compile another variant for one
+    const width = warm ? 3 : Math.max(1, Math.floor(size.x * scale));
+    const height = warm ? 3 : Math.max(1, Math.floor(size.y * scale));
     const layers = quality.moving ? PEEL_LAYERS_MOVING : PEEL_LAYERS;
-    let b = quality.moving ? moving : rest;
-    if (!b || b.width !== width || b.height !== height) {
+    let b = warm ? tiny : quality.moving ? moving : rest;
+    if (
+      !b ||
+      b.width !== width ||
+      b.height !== height ||
+      (warm && b.layers.length < layers)
+    ) {
       b?.dispose();
-      b = buffers(width, height, layers);
-      if (quality.moving) moving = b;
+      b = buffers(width, height, warm ? PEEL_LAYERS : layers);
+      if (warm) tiny = b;
+      else if (quality.moving) moving = b;
       else rest = b;
     }
     textures(f.objects);
@@ -473,14 +601,17 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     const range = Math.max(1e-3, mid + f.bounds.radius - near);
     const count = f.objects.reduce((n, o) => n + o.parts.length, 0);
 
+    for (const o of f.objects) if (o.stand) o.stand.visible = false;
     renderer.getClearColor(clear);
     const alpha = renderer.getClearAlpha();
     const seen = f.overlays.map((o) => o.visible);
     for (const o of f.overlays) o.visible = false;
-    renderer.setRenderTarget(b.base);
-    surfaceAlpha.value = PRINTED_ALPHA;
-    renderer.render(f.scene, camera);
-    surfaceAlpha.value = 1;
+    run(BASE, () => {
+      renderer.setRenderTarget(b.base);
+      surfaceAlpha.value = PRINTED_ALPHA;
+      renderer.render(f.scene, camera);
+      surfaceAlpha.value = 1;
+    });
 
     shared.uNear.value = near;
     shared.uRange.value = range;
@@ -488,12 +619,14 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     shared.uParts.value = parts;
     shared.uOpaque.value = b.base.depthTexture;
     renderer.setClearColor(0x000000, 0);
-    for (let i = 0; i < layers; i++) {
-      shared.uFirst.value = i ? 0 : 1;
-      shared.uPrev.value = i ? b.layers[i - 1].texture : empty;
-      renderer.setRenderTarget(b.layers[i]);
-      renderer.render(peelScene, camera);
-    }
+    run(LAYERS, () => {
+      for (let i = 0; i < layers; i++) {
+        shared.uFirst.value = i ? 0 : 1;
+        shared.uPrev.value = i ? b.layers[i - 1].texture : empty;
+        renderer.setRenderTarget(b.layers[i]);
+        renderer.render(peelScene, camera);
+      }
+    });
     renderer.setClearColor(clear, alpha);
     shared.uPrev.value = empty;
     shared.uOpaque.value = null;
@@ -538,7 +671,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       f.lights.dirs.reduce((sum, d) => sum + d.i / 4, 0);
     u.uFade.value = f.fade;
     u.uFadeTo.value.set(...f.fadeTo);
-    pass(m, b.frame);
+    run(COMPOSE, () => pass(m, b.frame));
 
     if (view && at && !quality.moving) {
       view.offsetX = at.x;
@@ -552,16 +685,17 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       mix.uniforms.uSum.value = from.texture;
       mix.uniforms.uNew.value = b.frame.texture;
       mix.uniforms.uShare.value = 1 / (quality.sample + 1);
-      pass(mix, into);
+      run(MIX, () => pass(mix, into));
       image = into;
     }
     image.texture.magFilter = THREE.LinearFilter;
     output.uniforms.uImage.value = image.texture;
     output.uniforms.uSize.value.copy(size);
-    pass(output, null);
+    // the canvas has its own program; in the warm-up the scene is drawn over it again before anyone sees it
+    run(OUTPUT, () => pass(output, null));
 
     f.overlays.forEach((o, i) => (o.visible = seen[i]));
-    const shown = f.overlays.filter((o) => o.visible);
+    const shown = warm ? [] : f.overlays.filter((o) => o.visible);
     if (shown.length) {
       const auto = renderer.autoClear;
       renderer.autoClear = false;
@@ -577,6 +711,9 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       for (const o of shown) renderer.render(o, camera);
       renderer.autoClear = auto;
     }
+    for (const o of f.objects) if (o.stand) o.stand.visible = true;
+    if (quality.warm === OUTPUT) renderer.render(f.scene, camera);
+    if (warm) renderer.setRenderTarget(null);
     return {
       layers,
       triangles: f.objects.reduce(
@@ -589,9 +726,12 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
   }
 
   return {
+    ready,
+    forget,
     draw,
     samples: JITTER.length,
     dispose() {
+      forget();
       rest?.dispose();
       moving?.dispose();
       rest = moving = null;

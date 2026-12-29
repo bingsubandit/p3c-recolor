@@ -331,7 +331,7 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
   type Pixel = {
     ray: THREE.Ray;
     ground: { dist: number; rgb: RGB; printed: boolean };
-    layers: (LightCrossing & { n: V3; e: number })[];
+    layers: (LightCrossing & { n: V3; e: number; behind: boolean })[];
     total: number;
   };
   const seen = new Map<number, Pixel>();
@@ -352,7 +352,7 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
     for (const t of tris) {
       if (!ray.intersectTriangle(t.v[0], t.v[1], t.v[2], false, hit)) continue;
       const dist = hit.distanceTo(ray.origin);
-      if (dist > ground.dist + 1e-3) continue;
+      const behind = dist > ground.dist + 1e-3;
       const facing = t.n.dot(ray.direction);
       const front = facing < 0 !== shells.inward[t.part];
       // a ray through the edge of two triangles of one face
@@ -387,6 +387,7 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
         row: b.rows[t.e - 1],
         n,
         e: t.e,
+        behind,
       });
     }
     const step = (l: LightCrossing) => Math.round(l.dist * 100);
@@ -398,7 +399,8 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
       ray,
       ground,
       layers: layers.slice(0, most),
-      total: layers.length,
+      // in the picture: those in front of what is opaque
+      total: layers.filter((l) => !l.behind).length,
     };
     return out;
   };
@@ -442,13 +444,14 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
   const of = (x: number, y: number) => {
     const here = pixel(x, y);
     const d = here.ray.direction.toArray() as V3;
-    const list: LightCrossing[] = here.layers.map((l) => ({ ...l }));
+    const shown = here.layers.filter((l) => !l.behind);
+    const list: LightCrossing[] = shown.map((l) => ({ ...l }));
     let bent = 0;
     if (!moving || s.trace)
-      here.layers.forEach((l, i) => {
+      shown.forEach((l, i) => {
         const q = parts[l.part];
         if (!l.front || !q.closed) return;
-        const next = here.layers[i + 1];
+        const next = shown[i + 1];
         // a part that starts inside this one ends its light's way first
         if (
           q.solid &&
@@ -485,7 +488,7 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
     const got = composeLit(
       list,
       parts,
-      { ...PRINT, around, cut: here.layers.length === most },
+      { ...PRINT, around, cut: shown.length === most },
       FADE,
     );
     const behind = here.ground.rgb;
