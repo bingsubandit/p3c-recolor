@@ -24,12 +24,7 @@ import {
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
-import {
-  darkHex,
-  getDarkVersion,
-  seeThroughRows,
-  subscribeDark,
-} from './lib/calibratedDark';
+import { darkHex, getDarkVersion, subscribeDark } from './lib/calibratedDark';
 import { SetupPanel } from './components/SetupPanel';
 import { useClearSetup } from './components/ClearSetup';
 import type { Repair } from './lib/userState/clear';
@@ -3700,7 +3695,7 @@ export default function App({
               >
                 <PrintSummary
                   estimate={estimate}
-                  rows={seeThroughRows(useRows, fset.filaments)}
+                  rows={useRows}
                   layerHeight={layerHeight}
                   walls={walls}
                   onClose={() => setSummaryOpen(false)}

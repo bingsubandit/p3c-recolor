@@ -151,7 +151,7 @@ export function SeeThrough({
       )}
       {t && info?.slot !== undefined && info.hex && (
         <p className="note" data-testid="see-estimate">
-          <Swatch color={info.hex} dark={info.dark} size="sm" />
+          <Swatch color={info.hex} dark={info.dark} />
           <StatusSymbol kind="estimate" /> Estimate
         </p>
       )}

@@ -87,10 +87,6 @@
   border: 1px solid var(--edge);
   border-radius: var(--r-xs);
 }
-/* squares, two down the bar's height */
-.ui-sharebar > .ui-checker {
-  background-size: 24px 24px;
-}
 .ui-sharebar span + span {
   border-left: 1px solid var(--edge-strong);
 }
