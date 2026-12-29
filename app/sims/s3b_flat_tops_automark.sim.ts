@@ -18,7 +18,11 @@ const REPEATS = Number(process.env.REPEATS ?? 240);
 const SEED = Number(process.env.SEED ?? 1000);
 
 it(`automatic marking of ${REPEATS} synthetic photos`, () => {
-  const rows = [];
+  const rows: (ReturnType<typeof cornerError> & {
+    k: number;
+    scene: ReturnType<typeof randomScene>;
+    reported: number;
+  })[] = [];
   let failed = 0,
     narrow = 0;
   for (let k = 0; k < REPEATS; k++) {

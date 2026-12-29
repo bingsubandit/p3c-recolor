@@ -109,7 +109,7 @@ const W_MAT = 4;
 /** The top chain with the 4 mm core of material `mat` inserted between the bottom shell and the 1 mm K base. */
 function withCore(g: ObsGeometry, mat: number): ObsGeometry {
   const b = g.backing;
-  if (b.kind !== 'cavity' || b.then.kind !== 'solid')
+  if (!('kind' in b) || b.kind !== 'cavity' || b.then.kind !== 'solid')
     throw new Error('unexpected top backing');
   return {
     ...g,
