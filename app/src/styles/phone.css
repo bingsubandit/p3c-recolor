@@ -142,7 +142,7 @@
 .shell[data-layout="sheet"] .ui-sheet aside.multi > .objtabs {
   flex: 1 1 0;
   min-width: 0;
-  padding: 0 var(--s-1) 0 var(--s-2);
+  padding: 0 var(--s-1) 0 var(--s-3);
 }
 .shell[data-layout="sheet"] .ui-sheet aside.multi .objtabs .ui-toggle button {
   padding-inline: var(--s-1);
@@ -298,7 +298,7 @@
 }
 
 /* ---- dialogs are full pages with their title bar; they are outside the shell (a portal) ---- */
-:root:has(.shell[data-layout]) .ui-dialog {
+:root:has(.shell[data-layout]) .ui-dialog:not(.question) {
   width: 100vw;
   max-width: none;
   height: 100dvh;
@@ -316,4 +316,43 @@
   border-radius: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* the menu is a page under the top bar that scrolls; a phone has no keys to name */
+.shell[data-layout] .allmenus .ui-dd {
+  top: var(--bar-h) !important;
+  left: 0 !important;
+  width: 100vw;
+  height: calc(100dvh - var(--bar-h));
+  max-height: none !important;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 0;
+  overscroll-behavior: contain;
+}
+.shell[data-layout] .ui-dd .kbd {
+  display: none;
+}
+
+/* the lights in one row */
+.shell[data-layout] .ui-sheet .lights {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+}
+.shell[data-layout] .ui-sheet .lights label {
+  flex: 1 0 0;
+}
+.shell[data-layout] .ui-sheet .lights span {
+  min-width: 0;
+  padding-inline: 0;
+}
+
+/* Examples: air between the switch and the pictures. Getting started: at full width the picture of the start page
+   would pass for the page itself, so it is shown small */
+:root:has(.shell[data-layout]) .ui-dialog-body > .ui-toggle {
+  margin-bottom: var(--s-3);
+}
+:root:has(.shell[data-layout]) .guide li:first-child img {
+  max-width: 45%;
+  box-shadow: var(--e-2);
 }
