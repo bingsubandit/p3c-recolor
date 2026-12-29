@@ -261,7 +261,9 @@ jobs:
 
   # Slow tier: *.slow.test.ts (vitest.slow.config.ts), see docs/testing.md.
   # Split by test name, because single files take up to 15 minutes: shards `a` and `b` run the tests matching
-  # A and B, `rest` runs every test matching neither, so a new or renamed test can never fall out.
+  # A and B, `rest` runs every test matching neither, so a new or renamed test can never fall out. The two longest
+  # lmmapSets cases (C) run in shard `a`, which has time left, one at a time: beside other heavy files they came
+  # within 30 s of the test time limit.
   slow:
     needs: scope
     if: needs.scope.outputs.full != 'false'
@@ -306,19 +308,25 @@ jobs:
           SHARD: ${{ matrix.shard }}
           A: independent estimator|fogra cells|a newer reading method|newer combining
           B: coverage decision over seed sets|nominal cells|what is left alone|shared filaments
+          C: clear loses no filament|Brown/Skin/Cyan loses no filament
         run: |
           case "$SHARD" in
             a) pattern="$A" ;;
             b) pattern="$B" ;;
-            rest) pattern="^(?!.*($A|$B))" ;;
+            rest) pattern="^(?!.*($A|$B|$C))" ;;
             *) exit 1 ;;
           esac
           npm run test:slow -- -t "$pattern" --reporter=default --reporter=json --outputFile.json=slow-report.json
+      - name: The two longest lmmapSets cases, one at a time
+        if: matrix.shard == 'a' && !cancelled()
+        run: >-
+          npm run test:slow -- lmmapSetsClear lmmapSetsSkinCyan --no-file-parallelism
+          --reporter=default --reporter=json --outputFile.json=slow-report-solo.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: slow-report-${{ matrix.shard }}
-          path: app/slow-report.json
+          path: app/slow-report*.json
 
   bench:
     needs: scope
