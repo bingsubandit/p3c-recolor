@@ -102,6 +102,7 @@ export function PrintSummary({
             parts={rows.map((r) => ({
               key: r.head,
               color: r.hex,
+              dark: r.dark,
               share: r.share,
             }))}
             label={rows
@@ -111,7 +112,7 @@ export function PrintSummary({
           <ul className="uselist">
             {rows.map((r) => (
               <li key={r.head}>
-                <Swatch color={r.hex} size="sm" round />
+                <Swatch color={r.hex} dark={r.dark} size="sm" round />
                 <span className="uname">{r.name}</span>
                 <span className="ugrams">{gramsText(r.grams)}</span>
                 <span className="uval">{shareText(r.share)}</span>
