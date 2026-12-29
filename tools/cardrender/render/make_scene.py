@@ -214,9 +214,14 @@ def card_scene(prefix, out, focal):
         -1.5,
         solids,
         (
-            lightfit.upright(wp + [0, -0.01, 0], lightfit.room(centre, -1.5)[0], solids, -1.5, centre, 1.0)[
-                :, :, None
-            ]
+            lightfit.upright(
+                wp + [0, -0.01, 0],
+                lightfit.room(centre, -1.5)[0],
+                solids,
+                -1.5,
+                centre,
+                1.0,
+            )[:, :, None]
             * white_reflectance(),
             wv,
         ),

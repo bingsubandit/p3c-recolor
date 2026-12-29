@@ -35,7 +35,7 @@ def strips(kind):
 
 
 def patches():
-    """"fit": two windows per white strip (the fit's rows); "judged": every strip and the right end's patches."""
+    """ "fit": two windows per white strip (the fit's rows); "judged": every strip and the right end's patches."""
     fit, judged = {}, {}
     for i, s in enumerate(strips("white")):
         u0, width = s["u0"], s["u1"] - s["u0"]
@@ -118,7 +118,9 @@ def main():
         print(f"{label}: " + ", ".join(out))
         if left is not None:
             name = f"white {left + 1}"
-            print(f"   left out: {name} {seen(response[name], radiance)[1] / real[name][1]:.3f}")
+            print(
+                f"   left out: {name} {seen(response[name], radiance)[1] / real[name][1]:.3f}"
+            )
         got = {k: seen(fine[k], radiance) for k in face}
         print(
             "   fine crop, right end: "
@@ -126,7 +128,9 @@ def main():
         )
         for name, number in right.items():
             r = truth.reading(got[name], got["black strip"], got["white strip"])
-            p = truth.reading(fine_real[name], fine_real["black strip"], fine_real["white strip"])
+            p = truth.reading(
+                fine_real[name], fine_real["black strip"], fine_real["white strip"]
+            )
             print(
                 f"   {name}: dE00 to photo {compare.de00(r, p):.2f}, to the rendered plastic {compare.de00(r, true[number - 1]):.2f}"
             )
@@ -143,7 +147,9 @@ def main():
         )
         label = "fit to all strips" if left is None else f"fit without white {left + 1}"
         report(label, radiance, left)
-        print(f"   smoothing {about['smoothing']:g}, strip rows rms {about['wall_relative_rms'][1]:.3f}")
+        print(
+            f"   smoothing {about['smoothing']:g}, strip rows rms {about['wall_relative_rms'][1]:.3f}"
+        )
         if left is None:
             result = radiance
     if a.out:

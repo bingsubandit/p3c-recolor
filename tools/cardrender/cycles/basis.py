@@ -21,7 +21,17 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "render")]
 import scene as sc  # noqa: E402
 
 
-def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4, unit=None, halves=False):
+def run(
+    spec,
+    out,
+    alpha,
+    samples=256,
+    frame_samples=128,
+    step=4,
+    threads=4,
+    unit=None,
+    halves=False,
+):
     import bpy
     import OpenEXR
 
@@ -57,9 +67,7 @@ def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4, uni
                 }
 
             def get(part):
-                return np.stack(
-                    [channels[f"ViewLayer.{part}.{c}"] for c in "RGB"], -1
-                )
+                return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in "RGB"], -1)
 
             stack = np.stack([get(f"Combined_L{i}") for i in range(len(real))])
             share = float(stack.sum() / get("Combined").sum())

@@ -23,17 +23,21 @@ replaces real photos.
 | `render.py`                | Mitsuba 3 path tracer: rough dielectric (Beckmann), the plastics' optics as a medium, area lights, thin lens; resumable    |
 | `lightfit.py`              | the light of one photo from its bare paper (and the card's white strips): non-negative least squares over a room of lights |
 | `make_scene.py`, `scenes/` | scene files of the proof crops: camera pose from marked points, lights, geometry; numbers only                             |
+| `lamps.py`                 | the lamps of a photo fitted to its paper and to rendered white strips, each strip predicted when left out                  |
+| `truth.py`, `reader.py`    | the true value of the rendered plastic (exact flat slab); the reader's formula on fixed windows of a rendered card         |
 | `compare.py`               | real crop beside render, local only                                                                                        |
 | `to_chain.py`, `ridges.py` | a render as the camera chain's input; line contrast, rendered against real                                                 |
 
 The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render.py` is the Mitsuba cross-check.
 
-| file in `cycles/`                            | what                                                                             |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `scene.py`                                   | a scene file of `render/scenes` in Cycles: linear float region and coarse frame  |
-| `check.py`, `exact.py`                       | engine accuracy checks against the exact slab solution and Mitsuba               |
-| `furnace.py`, `relief.py`                    | the rough surface: energy, and directions against real relief                    |
-| `pc/`, `.github/workflows/cardrender-pc.yml` | the folder for the owner's Windows PC: portable Blender, AMD card (HIP), checked |
+| file in `cycles/`                                   | what                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `scene.py`                                          | a scene file of `render/scenes` in Cycles: linear float region and coarse frame  |
+| `basis.py`                                          | one picture per lamp: any lamp brightness afterwards, by arithmetic              |
+| `even.py`, `photos.py`, [STEPS.md](cycles/STEPS.md) | steps 1 and 2 of the Dec 29 evaluation: renders, lines, predictions, results     |
+| `check.py`, `exact.py`                              | engine accuracy checks against the exact slab solution and Mitsuba               |
+| `furnace.py`, `relief.py`                           | the rough surface: energy, and directions against real relief                    |
+| `pc/`, `.github/workflows/cardrender-pc.yml`        | the folder for the owner's Windows PC: portable Blender, AMD card (HIP), checked |
 
 Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: fine roughness (an input, GGX alpha 0.1 to 0.4, drawn per scene),
 line cross-section, printing irregularities, lens blur beyond the thin lens, the room's size (3 x 3 x 1.5 m), paper

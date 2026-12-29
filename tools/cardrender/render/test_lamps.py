@@ -27,7 +27,9 @@ def picture(cam, colour_at):
     cx, cy = cam["width"] / 2, cam["height"] / 2
     x, y = np.meshgrid(np.arange(cam["width"]) + 0.5, np.arange(cam["height"]) + 0.5)
     depth = -cam["eye"][1]
-    return colour_at(59.5 + (x - cx) * depth / cam["f"], 10 - (y - cy) * depth / cam["f"])
+    return colour_at(
+        59.5 + (x - cx) * depth / cam["f"], 10 - (y - cy) * depth / cam["f"]
+    )
 
 
 class Lamps(unittest.TestCase):
@@ -49,9 +51,7 @@ class Lamps(unittest.TestCase):
         walls = np.array([[u, -3.01, z] for u in (-8, 8) for z in (4, 14)], float)
         unit = lightfit.upright(walls, lights, boxes, 0.0, (0, 0), 0.9)
         rows = np.repeat(unit[:, :, None], 3, 2)
-        found, _ = lightfit.fit(
-            points, paper, (0, 0), 0.0, boxes, (rows, unit @ lamps)
-        )
+        found, _ = lightfit.fit(points, paper, (0, 0), 0.0, boxes, (rows, unit @ lamps))
         radiance = np.array([q["radiance"] for q in found])
         np.testing.assert_allclose(unit @ radiance / (unit @ lamps), 1, atol=0.03)
 

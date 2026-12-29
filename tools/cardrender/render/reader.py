@@ -62,7 +62,10 @@ def parts(image, cam, step):
     def strips(centres, half):
         return np.array(
             [
-                [window(image, cam, step, u - half, u + half, z, z + 6) for u in centres]
+                [
+                    window(image, cam, step, u - half, u + half, z, z + 6)
+                    for u in centres
+                ]
                 for z in ROWS
             ]
         )
