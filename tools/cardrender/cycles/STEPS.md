@@ -139,3 +139,32 @@ Run 52623093141 (4.8 runner-hours), dE00:
   the free runners. Her graphics card was not tried.
 - Predictions 2a and 2b did not hold (noise); 2c (fails to pass) held.
 - Runner-hours, steps 0 to 2: 9.4 of 12 (step 1 2.8, step 2 void run 1.8, rerun 4.8).
+
+## Step 2, where the noise comes from (lead, Dec 29: part A), and predictions for the test render
+
+`cycles/noise_share.py` on run 52623093141 (old numbers, seen; used for sampling only, never for a line):
+
+- **The two small lamps cause nearly all of it**: median 0.97 to 0.99 of a reading's noise variance in a lighting (mean
+  0.69 to 0.71, as a quarter of the lightings have neither on). No room lamp holds more than 0.022.
+- By surface: cells 0.56 to 0.61, white strips 0.15 to 0.22, black strips 0.19 to 0.27.
+- A reading's noise is 10 to 15 % of its value (median), 39 to 92 % in the worst tenth.
+- Sparse grain more than a heavy tail: in the small lamps' pictures 78 to 84 % of a cell's pixels are zero in both
+  renders; the worst 1 % of pixels hold 20 to 29 % of a cell's noise (room lamps 9 to 12 %). No angle stands out: all
+  views and roughness values look alike.
+- **Cause found in the settings**: the engine checks run with Cycles' light tree off, and then a lamp is asked in
+  proportion to its **area**. A small lamp is about 1/100 of a room lamp's area, so it was asked about 3 times in 10 000
+  whatever its brightness. Brightening it (the first rerun) could not help.
+
+Test render, predictions first (view 0, roughness 0.1, 2 x 24 samples; new run, no line read from it):
+
+| #   | prediction                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------ |
+| A1  | light tree on: the noise variance of a reading at equal samples falls by 5 times or more          |
+| A2  | path guiding on top: by a further factor, but it costs time; per hour within 0.5 to 2 times of A1 |
+| A3  | the two settings agree in the mean with the old one within the old one's noise (both unbiased)    |
+
+**Noise-corrected spread** (`photos.moved_in_a_set`, tested in `cycles/test_spread.py` before any use): the squared
+distance of a photo to the others is the inner product of that difference taken from two independent renders, in the
+metric of dE00. On made-up photos of known spread it is 0.93 to 1.05 of the true figure when the noise is up to half the
+spread, 0.87 to 1.06 up to equal noise, 0.83 to 1.13 at twice; the plain figure is above the true one in every case
+(1.04 to 3.4 times). **A line is decided only if the corrected figure, over its band, falls on one side.** New seeds only.
