@@ -363,6 +363,18 @@ export function analyseEval(
         {
           error: s,
           B: stat(diff),
+          /** per filament combination, description only: median over its recipes of estimate minus calibrated error */
+          benefitByGroup: Object.fromEntries(
+            groups.map((g) => [
+              `slots ${g}`,
+              quantile7(
+                where((x) => x.group === g).map(
+                  (i) => estimate[i] - perRecipe[i],
+                ),
+                0.5,
+              ),
+            ]),
+          ),
           Blower: lower,
           R: R[m],
           medianWithin: s.all.median <= RELEASE_MEDIAN,
@@ -384,7 +396,7 @@ export function analyseEval(
 
 /**
  * The other methods over the primary recipes, with the paired intervals and words of the registration. An arm's error of
- * a recipe is its mean over capture sets, as ours is (ours also over the fit seeds); ours calibrated is the shipped
+ * a recipe is its mean over capture sets, as ours is (ours then over the fit seeds; 3A.3 registers one); ours calibrated is the shipped
  * method, ours uncalibrated the estimate.
  */
 export function analyseRivals(

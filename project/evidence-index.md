@@ -10,6 +10,7 @@ Dec 29: a cyan + yellow cell on the calibration card ([result](research/card-cy-
 Clipped solid yellow under lmmap (Dec 28, opened data, a lead): lmmap still forces a solid to its exact reading, floored at 1e-5; choosing yellow's blue on the card's own mixes lowers yellow + black (4 recipes) from 11.8 to 7.1 mean dE00, all cells 4.9 to 4.4, greens 7.1 to 7.6 (6 refits). Scripts: /home/user/p3c-keep/interior/.
 Dec 28: camera noise from 33 development photos ([camera-model](research/camera-model-2026-12.md)): the DNG NoiseProfile is wrong in the dark, and the raw gain stops rising near ISO 250.
 Dec 29: rendered card photos (T.1) are **parked** ([decision](decisions.md)): they miss the real photos by 4.8 to 8.3 dE00. Do not restart them without new measurements of the surface, the lamps and the black plastic.
+Dec 29: the 3A set (cyan, eSUN brown, Matte Skin) has no reading yet; its test is [registered](research/s3a-prereg-2026-12-29.md) and needs the two prints named there. Do not propose another print for it.
 
 **Quality.** A: RAW, own black and white references, accepted. B: RAW with a known fault. C: phone-processed photo or other references; never base a decision on it (standing rule). X: unusable.
 **Test?** "Yes" means it can still score a frozen prediction once. "No" means it was fitted, scored or used for a choice; it can still be calibration input, size a test, or show that a question is already answered.
