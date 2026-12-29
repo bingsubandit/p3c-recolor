@@ -29,7 +29,6 @@ import {
   runCoverage,
 } from '../src/lib/calibration/cardCoverageRun';
 import { BUILTIN_SET } from '../src/lib/filaments';
-import { PREBAKED_PHOTONS } from '../src/lib/genericOptics';
 import { fitAll } from '../src/lib/lightmodel/calibrate';
 import {
   engineModel,
@@ -64,7 +63,7 @@ it(`repeat floor: ${SET_ID}, ${SEARCH}, ${SEEDS} seeds`, async () => {
   const all = [...list.card, ...list.sample];
 
   resetOptimizerState();
-  const start = calibratedStart(BUILTIN_SET, { photons: PREBAKED_PHOTONS });
+  const start = calibratedStart(BUILTIN_SET);
   const plan = planCard();
   const readings = readingsOf(targets, cs.photos);
   const obs = fitObservations(readings, plan, start.bases);

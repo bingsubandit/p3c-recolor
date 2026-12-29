@@ -26,13 +26,14 @@ import { planBlackV } from '../src/lib/calibration/blackV/plan';
 import type { V3 } from '../src/lib/calibration/v3/types';
 
 type P2 = { x: number; y: number };
+type Quad = [V3, V3, V3, V3];
 interface Win {
   id: string;
   piece: number;
   photo: 'F' | 'T';
   feature: string;
   stat: 'median' | 'p30';
-  corners3dMm: V3[];
+  corners3dMm: Quad;
 }
 
 function inset(q: P2[], px: number, py: number): number {
@@ -55,7 +56,7 @@ function inset(q: P2[], px: number, py: number): number {
 }
 
 /** The whole part a window sits on, as a 3D quad: a pin's full outline, a skin column (6 mm, K z 1-6 or W z 6-11), a tile (its 6 mm x 12 mm top). */
-function partOf(w: Win, pinW: number): V3[] {
+function partOf(w: Win, pinW: number): Quad {
   const c = w.corners3dMm;
   const xs = c.map((p) => p[0]),
     zs = c.map((p) => p[2]);

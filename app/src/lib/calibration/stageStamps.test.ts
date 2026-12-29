@@ -129,9 +129,9 @@ it('the pre-baked tables are of today’s light model', () => {
 });
 
 it('writes no stamp at version 1', () => {
-  expect(stamps('fit', 'model')).toEqual({ fit: 2 });
+  expect(stamps('fit', 'model')).toEqual({ fit: 3 });
   STAGES.model = 2;
-  expect(stamps('fit', 'model')).toEqual({ fit: 2, model: 2 });
+  expect(stamps('fit', 'model')).toEqual({ fit: 3, model: 2 });
 });
 
 it('keeps what a newer build added to the store', () => {
