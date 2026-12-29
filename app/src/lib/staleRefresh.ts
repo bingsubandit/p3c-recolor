@@ -3,6 +3,7 @@ import {
   buildGroups,
   solve,
   type PaletteState,
+  type SeeMatch,
   type SeeThroughSlotFn,
 } from './palette';
 
@@ -24,6 +25,7 @@ export function refreshStale(
   areas: Record<number, number>,
   params: OptimizerParams,
   seeThroughSlot?: SeeThroughSlotFn,
+  see?: SeeMatch,
 ): PaletteState {
   const lost = new Set<number>();
   for (const g of buildGroups(pal, areas))
@@ -36,7 +38,7 @@ export function refreshStale(
   };
   return {
     ...kept,
-    recipes: solve(kept, areas, params, { force: true, seeThroughSlot })
+    recipes: solve(kept, areas, params, { force: true, seeThroughSlot, see })
       .recipes,
   };
 }

@@ -228,17 +228,17 @@ describe('palette rows and calibration state', () => {
     ).toHaveAttribute('aria-current', 'true');
   });
 
-  it('a see-through part shows its badge instead of a meter', () => {
+  it('a transparent part shows its percentage beside the meter', () => {
     const { container } = panel([
       row({
         kind: 'part',
-        transparency: { kind: 'clear' },
-        seeThrough: { candidates: [], slot: 5 },
+        transparency: { kind: 'clear', percent: 80 },
+        seeThrough: { candidates: [], slot: 5, wish: 80, reached: 66 },
       }),
     ]);
-    expect(container.querySelector('.meter')).toBeNull();
+    expect(container.querySelector('.meter')).not.toBeNull();
     expect(
-      screen.getByRole('img', { name: 'transparent' }),
+      screen.getByRole('img', { name: 'Transparency 66 percent' }),
     ).toBeInTheDocument();
   });
 });

@@ -590,47 +590,24 @@ button.iconbtn:not(.ui-btn):focus-visible {
   font-size: var(--fs-sm);
 }
 .inspector .rowtools,
-.inspector .seethrough {
-  margin: var(--s-3) var(--s-4) 0;
-}
-.seethrough {
+.transparency {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
+  margin-top: var(--s-3);
 }
-.seethrough .adjhead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-}
-.seethrough .seefields {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--s-2) var(--s-3);
-}
-/* one row per field, all sharing the label and control columns */
-.seethrough .seefields .ui-field {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-.seethrough .lab {
-  font-weight: var(--fw-strong);
-}
-.seethrough .lab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-.seethrough .ui-input[type="number"] {
-  width: 80px;
-}
-.seethrough .note {
-  margin: 0;
+.transparency .seerow {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+}
+.transparency .seelabel {
+  flex: 1;
+  font-weight: var(--fw-strong);
+}
+.seemark {
+  align-items: center;
+  font-size: var(--fs-sm);
 }
 .rsec {
   padding: var(--s-2) var(--s-4) var(--s-4);

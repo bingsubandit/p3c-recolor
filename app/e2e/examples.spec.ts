@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup, pickMenu } from './helpers';
+import { openSetup, pickMenu, setupReaches } from './helpers';
 
 const NAMES = [
   'Lighthouse',
@@ -55,15 +55,18 @@ test('the textured example opens through the texture path', async ({ page }) => 
   await expect(rows(page).nth(3)).toBeVisible({ timeout: 40_000 });
 });
 
-test('Window: adding SUNLU PLA Transparent turns the glass see-through', async ({ page }) => {
+/** Window with SUNLU PLA Transparent added as another spool; the glass and frame rows. */
+async function windowWithClear(page: Page, query: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?calphotons=100'); // a quick estimate: the test is about the glass, not the colours
+  await page.goto(query);
   await page.getByRole('button', { name: 'Window' }).click();
   await expect(rows(page)).toHaveCount(2);
-  const glass = rows(page).filter({
-    has: page.getByRole('img', { name: 'transparent', exact: true }),
+  const frame = rows(page).filter({
+    has: page.getByText('Colour 1', { exact: true }),
   });
-  await expect(glass).toHaveCount(1);
+  const glass = rows(page).filter({
+    has: page.getByText('Colour 2', { exact: true }),
+  });
   await openSetup(page);
   await page.getByRole('button', { name: 'Add filament' }).click();
   const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
@@ -72,15 +75,46 @@ test('Window: adding SUNLU PLA Transparent turns the glass see-through', async (
     .getByRole('button', { name: 'SUNLU PLA Transparent', exact: true })
     .click();
   await page.getByRole('button', { name: 'Close setup' }).click();
-  // the glass prints in the clear filament alone, shown with its estimated colour
+  // the glass takes a mix with the transparent filament
   await expect(glass.locator('.rowhead .mixbar')).toHaveAttribute(
     'aria-label',
-    /Transparent 100 percent/,
+    /Transparent \d+ percent/,
     { timeout: 60_000 },
   );
+  return { frame: frame.locator('.rowhead .mixbar'), glass };
+}
+
+test('Window: no clear in the opaque frame while the rough estimate is shown', async ({ page }) => {
+  // the default photon count: the full estimate takes minutes
+  const { frame } = await windowWithClear(page, '/');
+  await expect(page.getByTestId('setup-chip')).toContainText(/Updating \d+%/);
+  await expect(frame).not.toHaveAttribute('aria-label', /Transparent/);
+});
+
+test('Window: adding SUNLU PLA Transparent turns the glass see-through', async ({ page }) => {
+  // a quick estimate: the test is about the glass, not the colours
+  const { frame, glass } = await windowWithClear(page, '/?calphotons=100');
+  await setupReaches(page, 'estimate');
+  await expect(page.getByTestId('setup-chip')).not.toContainText('Updating');
+  await expect(frame).not.toHaveAttribute('aria-label', /Transparent/);
+  // the row says what the mix reaches
+  const mark = glass.getByRole('img', {
+    name: /^Transparency [1-9]\d* percent$/,
+  });
+  await expect(mark).toBeVisible({ timeout: 60_000 });
   await glass.locator('.rowhead').click();
   await expect(page.getByTestId('see-estimate')).toBeVisible({
     timeout: 60_000,
   });
+  // the slider says the same number as the row
+  const reached = /(\d+) percent/.exec(
+    (await mark.getAttribute('aria-label'))!,
+  )![1];
+  await expect(
+    page.getByRole('slider', { name: 'Transparency' }),
+  ).toHaveAttribute(
+    'aria-valuetext',
+    `Transparency 80 percent, print reaches ${reached} percent`,
+  );
   await expect(page.getByTestId('transparent-added')).toHaveCount(0);
 });

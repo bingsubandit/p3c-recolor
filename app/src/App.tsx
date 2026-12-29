@@ -225,6 +225,7 @@ import {
   type Transparency,
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
+import { partOfGroup, seeMatchOf } from './lib/sheetOf';
 import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
@@ -322,6 +323,7 @@ function initPalette(
     recipes: solve(base, sceneAreas(objects), params, {
       force: true,
       seeThroughSlot,
+      see: seeMatchOf(objects),
     }).recipes,
   };
 }
@@ -854,7 +856,7 @@ export default function App({
                   saved.palette,
                   sceneAreas(objects),
                   saved.params,
-                  { seeThroughSlot: seeFn },
+                  { seeThroughSlot: seeFn, see: seeMatchOf(objects) },
                 ).recipes,
               },
           hidden: saved.hidden,
@@ -1008,6 +1010,7 @@ export default function App({
                       ...r.pal,
                       recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
                         seeThroughSlot: seeFn,
+                        see: seeMatchOf(r.objects),
                       }).recipes,
                     },
               selected: [],
@@ -1281,6 +1284,7 @@ export default function App({
               ...kept.pal,
               recipes: solve(kept.pal, sceneAreas(restored), saved.params, {
                 seeThroughSlot: seeFn,
+                see: seeMatchOf(restored),
               }).recipes,
             },
         hidden: saved.hidden,
@@ -1375,6 +1379,7 @@ export default function App({
             ...next.pal,
             recipes: solve(next.pal, sceneAreas(next.objects), d.params, {
               seeThroughSlot: seeFn,
+              see: seeMatchOf(next.objects),
             }).recipes,
           },
           selected: [],
@@ -1474,6 +1479,7 @@ export default function App({
                     ...r.pal,
                     recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
                       seeThroughSlot: seeFn,
+                      see: seeMatchOf(r.objects),
                     }).recipes,
                   },
             selected: [],
@@ -1545,6 +1551,7 @@ export default function App({
           ...r.pal,
           recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
             seeThroughSlot: seeFn,
+            see: seeMatchOf(r.objects),
           }).recipes,
         },
         hidden: d.hidden.flatMap((x) => row(x) ?? []),
@@ -1744,7 +1751,7 @@ export default function App({
     const d = history.state;
     systemChange('Update colours for the new filaments', {
       ...d,
-      pal: refreshStale(d.pal, areas, d.params, seeFn),
+      pal: refreshStale(d.pal, areas, d.params, seeFn, seeMatchOf(d.objects)),
     });
     // `pal` and `setupVersion` are triggers: the colours are refreshed again after any change of them while stale
   }, [
@@ -1797,6 +1804,7 @@ export default function App({
     const rec = solve(pal, areas, params, {
       force: true,
       seeThroughSlot: seeFn,
+      see: seeMatchOf(objects),
     }).recipes;
     return hook && window.__p3cForceResolveChange
       ? forceChange(pal, areas, rec)
@@ -1808,9 +1816,14 @@ export default function App({
     next: PaletteState,
     force: boolean,
     p: OptimizerParams = params,
+    of: readonly PlacedObject[] = history.state.objects,
   ): PaletteState => ({
     ...next,
-    recipes: solve(next, areas, p, { force, seeThroughSlot: seeFn }).recipes,
+    recipes: solve(next, areas, p, {
+      force,
+      seeThroughSlot: seeFn,
+      see: seeMatchOf(of),
+    }).recipes,
   });
   /**
    * A user edit as one undo step. `solve` fills the colours that lack a recipe ('missing') or solves every
@@ -1911,6 +1924,7 @@ export default function App({
                   recipes: solve(to.pal, sceneAreas(to.objects), next, {
                     force: true,
                     seeThroughSlot: seeFn,
+                    see: seeMatchOf(to.objects),
                   }).recipes,
                 },
           selected: [],
@@ -1997,7 +2011,10 @@ export default function App({
         return {
           ...x,
           setup: state,
-          pal: pal === x.pal ? pal : solvedRef.current(pal, false, x.params),
+          pal:
+            pal === x.pal
+              ? pal
+              : solvedRef.current(pal, false, x.params, x.objects),
         };
       };
       const next = withSetup(d);
@@ -2040,7 +2057,9 @@ export default function App({
           Sets.slotKeys(setup),
         );
         const next =
-          pal === d.pal ? pal : solvedRef.current(pal, false, d.params);
+          pal === d.pal
+            ? pal
+            : solvedRef.current(pal, false, d.params, d.objects);
         if (
           outdated.current.has(d.pal) ||
           Sets.setFilaments(d.setup) !== Sets.setFilaments(setup)
@@ -2390,7 +2409,13 @@ export default function App({
   const curve = useCallback(
     () =>
       model && !stale
-        ? errorCurve(pal, areas, seeFn, params.matchMode ?? 'baseline')
+        ? errorCurve(
+            pal,
+            areas,
+            seeFn,
+            params.matchMode ?? 'baseline',
+            seeMatchOf(objects),
+          )
         : [],
     [pal, areas, tableEpoch, stale, model, fset, params.matchMode],
   );
@@ -2410,6 +2435,11 @@ export default function App({
         const recipe = pal.recipes[g.id];
         const see = seeInfo.get(g.id);
         const printed = see?.slot !== undefined;
+        const kind = g.members.every(
+          (e) => plateColours?.groupKinds?.[e] === 'part',
+        )
+          ? ('part' as const)
+          : ('paint' as const);
         return {
           id: g.id,
           members: g.members,
@@ -2419,15 +2449,16 @@ export default function App({
           recipe,
           locked: g.locked,
           custom: g.custom,
-          kind: g.members.every((e) => plateColours?.groupKinds?.[e] === 'part')
-            ? ('part' as const)
-            : ('paint' as const),
+          kind,
+          ...(kind === 'part'
+            ? { chordMm: partOfGroup(objects, g).chord }
+            : {}),
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
           previewHex: printed && see.hex ? see.hex : displayHex(recipe),
           previewDark: printed && see.hex ? see.dark : darkHex(recipe),
-          // a see-through part is not matched to its painted colour
-          de: printed ? 0 : groupDe(g, pal, areas, recipe),
+          // a transparent part is matched by its colour over white
+          de: printed ? (see.de ?? 0) : groupDe(g, pal, areas, recipe),
           // out of reach: no mix is within the print tolerance (so never beside "Very close")
           ...(!printed && reach[g.id] >= PRINT_TOLERANCE_DE
             ? { mapped: reach[g.id] }
@@ -2460,7 +2491,10 @@ export default function App({
     [groups, pal, corrVersion, tableEpoch, stale],
   );
   const summary = useMemo(
-    () => (model && !stale ? summarize(pal, areas, params, seeFn) : null),
+    () =>
+      model && !stale
+        ? summarize(pal, areas, params, seeFn, seeMatchOf(objects))
+        : null,
     [pal, areas, model, corrVersion, tableEpoch, stale, fset],
   );
   const swatchColors = useMemo(
@@ -2628,20 +2662,15 @@ export default function App({
   const onTransparency = (id: number, t: Transparency | undefined) => {
     if (!plateColours) return;
     const g = groups.find((x) => x.members.includes(id));
-    // the stored kind is that of the filament the part prints in (older readers choose by it)
+    // the stored kind is that of a filament the part may print in (older readers choose by it)
     const slot = t && g && resolveSeeThroughSlot(t, g.target, fset.filaments);
     const kind = fset.filaments.find((f) => f.slot === slot)?.transparency
       ?.kind;
     const next = t && kind ? { ...t, kind } : t;
     const r = setTransparency(pal, groups, plateColours.groupKinds, id, next);
     if (!r.ok) return;
-    // the group changes between optimised and one single slot: solve it again
     const recipes = { ...r.state.recipes };
-    const was = pal.transparency?.[id];
-    const printsIn = (x: Transparency) =>
-      JSON.stringify(seeFn(x, g!.target) ?? null);
-    if (g && (!next || !was || printsIn(next) !== printsIn(was)))
-      for (const e of g.members) delete recipes[e];
+    for (const e of g?.members ?? []) delete recipes[e];
     const own = ownSeeThrough(
       history.state.objects,
       unshareSeeThrough(history.state.objects, { ...r.state, recipes }),
@@ -2650,6 +2679,24 @@ export default function App({
       solve: 'missing',
       extra: { objects: [...own.objects] },
     });
+  };
+  /**
+   * A setting saved before the percentage gets one when the user changes the part's colour or mix: what it
+   * shows now, so that the change is matched.
+   */
+  const withPercent = (p: PaletteState, id: number): PaletteState => {
+    const t = p.transparency?.[id];
+    if (!t || t.percent !== undefined) return p;
+    const row = rowList.find((r) => r.id === id);
+    const percent = Math.max(1, row?.seeThrough?.wish ?? 100);
+    const transparency = { ...p.transparency };
+    for (const e of row?.members ?? [])
+      transparency[e] = {
+        kind: t.kind,
+        percent,
+        thicknessMm: t.thicknessMm,
+      };
+    return { ...p, transparency };
   };
   const onTransparentAdded = (kind: 'clear' | 'tinted') => {
     const loaded = objects[0]?.source.loaded;
@@ -3230,7 +3277,7 @@ export default function App({
     set: fset,
     canAdd: canAddSpool(printer, fset.filaments.length),
     opaqueSeeThrough: rowList.filter(
-      (r) => r.seeThrough && r.seeThrough.slot === undefined,
+      (r) => r.seeThrough && !r.seeThrough.candidates.length,
     ).length,
   });
   /** A warning's action: the setup opens on the spool concerned. */
@@ -3670,15 +3717,22 @@ export default function App({
           onLock={onLock}
           onToggleHidden={toggleHidden}
           onPick={(id, recipe) =>
-            edit('Pick mix', setRecipe(pal, groups, id, recipe))
+            edit(
+              'Pick mix',
+              setRecipe(withPercent(pal, id), groups, id, recipe),
+            )
           }
           onTarget={(id, hex) => {
             const g = groups.find((x) => x.id === id);
             if (g)
-              edit('Change colour', editTarget(pal, g.members, hex), {
-                solve: 'missing',
-                key: `target:${id}`,
-              });
+              edit(
+                'Change colour',
+                editTarget(withPercent(pal, id), g.members, hex),
+                {
+                  solve: 'missing',
+                  key: `target:${id}`,
+                },
+              );
           }}
           onEditing={setEditingTarget}
           onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
@@ -3695,11 +3749,18 @@ export default function App({
               );
           }}
           onCustomMix={(id, recipe) =>
-            edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
-              key: `mix:${id}`,
-            })
+            edit(
+              'Custom mix',
+              setCustomMix(withPercent(pal, id), groups, id, recipe),
+              { key: `mix:${id}` },
+            )
           }
           onTransparency={onTransparency}
+          onAddFilament={
+            canAddSpool(printer, fset.filaments.length)
+              ? () => onWarning({ label: 'Add filament' })
+              : undefined
+          }
           onUnmerge={(id) => {
             edit('Unmerge colours', unmerge(pal, groups, id), {
               extra: { selected: [] },

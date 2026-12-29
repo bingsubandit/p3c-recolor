@@ -103,7 +103,7 @@ describe('example models', () => {
     };
     const [frame, pane] = example.usedExtruders;
     const out = withGlass(pal, object({ [frame]: 2, [pane]: 3 }), '#4F8FD0');
-    expect(out.transparency).toEqual({ 3: { kind: 'clear' } });
+    expect(out.transparency).toEqual({ 3: { kind: 'clear', percent: 80 } });
     expect(out.links).toEqual([]);
     expect(withGlass(pal, object({ [frame]: 2, [pane]: 3 }), undefined)).toBe(
       pal,

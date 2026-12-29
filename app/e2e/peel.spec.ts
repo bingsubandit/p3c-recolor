@@ -375,9 +375,12 @@ async function seeThroughCube(page: Page, query: string) {
   });
   await app(page, query, 'unpainted_cube.3mf', SETUP, SMALL);
   await page.locator('.palette .row .rowhead').first().click();
-  await page
-    .getByRole('checkbox', { name: 'Transparent', exact: true })
-    .check();
+  const field = page.getByLabel('Transparency in percent');
+  await field.fill('100');
+  await field.blur();
+  await expect(page.getByTestId('see-estimate')).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 test('peel app: an opaque model is drawn pixel for pixel as without ?peel', async ({ browser }) => {

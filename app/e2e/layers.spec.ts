@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { openSetup, openSummary, oldSpools } from './helpers';
 
@@ -31,7 +31,7 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(page.locator('aside.right .alts')).toBeVisible();
   await expect(page.getByTestId('print-summary')).toHaveCount(0);
   // painted colors are surface-only: no see-through control
-  await expect(page.getByLabel('Transparent', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Transparency in percent')).toHaveCount(0);
 
   // hide and show all
   await rows.nth(0).getByRole('button', { name: 'Hide colour' }).click();
@@ -71,6 +71,13 @@ test('layers: select, hide, lock, merge', async ({ page }) => {
   await expect(rows).toHaveCount(3);
 });
 
+/** Set the selected part's transparency; leaving the field sends it on. */
+async function transparency(page: Page, percent: number) {
+  const field = page.getByLabel('Transparency in percent');
+  await field.fill(String(percent));
+  await field.blur();
+}
+
 test('layers: a see-through part without a clear filament says what to add and exports opaque', async ({ page }) => {
   await page.goto('/');
   await upload(page, 'unpainted_cube.3mf');
@@ -78,11 +85,10 @@ test('layers: a see-through part without a clear filament says what to add and e
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
   await expect(page.getByText('solid part')).toBeVisible();
-  await page
-    .getByRole('checkbox', { name: 'Transparent', exact: true })
-    .check();
-  await expect(page.getByText('transparent', { exact: true })).toBeVisible();
-  await expect(page.getByText('Needs a transparent spool')).toBeVisible();
+  await transparency(page, 80);
+  await expect(
+    page.getByText('Prints opaque: no transparent filament'),
+  ).toBeVisible();
   // the export checklist warns that the print stays opaque
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   await expect(
@@ -119,7 +125,7 @@ const CLEAR_SETUP = JSON.stringify({
   setId: 'e2e-clear',
 });
 
-test('layers: a see-through part with an added colour is exported solid in the mix of the two', async ({ page }) => {
+test('layers: a transparent part is exported solid in a mix with the clear filament', async ({ page }) => {
   await page.addInitScript((setup) => {
     if (!localStorage.getItem('seeded')) {
       localStorage.setItem('seeded', '1');
@@ -132,15 +138,10 @@ test('layers: a see-through part with an added colour is exported solid in the m
   const rows = page.locator('.palette .row');
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
-  await page
-    .getByRole('checkbox', { name: 'Transparent', exact: true })
-    .check();
-  await expect(page.getByText('transparent', { exact: true })).toBeVisible();
+  await transparency(page, 100);
   await expect(page.getByTestId('see-estimate')).toBeVisible();
-  // a colour added to the clear filament: the part prints in a mix of the two
-  await page.getByLabel('Transparency added colour').selectOption('1');
-  await page.getByLabel('Transparency colour amount').selectOption('0.2');
-  await expect(page.getByTestId('see-estimate')).toBeVisible();
+  const bar = rows.first().locator('.rowhead .mixbar');
+  await expect(bar).toHaveAttribute('aria-label', /Clear \d+ percent/);
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
@@ -161,13 +162,20 @@ test('layers: a see-through part with an added colour is exported solid in the m
   const ms = await zip.file('Metadata/model_settings.config')!.async('string');
   expect(ms).toContain('key="sparse_infill_density" value="100%"');
   expect(ms).toContain('key="sparse_infill_pattern" value="zig-zag"');
-  // the first mixed slot after the five physical ones: cyan under clear
+  // the first mixed slot after the five physical ones
   expect(ms).toContain('key="extruder" value="6"');
   const ps = JSON.parse(
     await zip.file('Metadata/project_settings.config')!.async('string'),
   );
-  expect(ps.filament_mixed_components[5]).toBe('1,5');
-  expect(ps.filament_mixed_sublayer_ratios[5]).toBe('0.2000,0.8000');
+  // "Cyan 45 percent, Clear 55 percent"
+  const clear = Number(
+    /Clear (\d+) percent/.exec((await bar.getAttribute('aria-label'))!)![1],
+  );
+  // the mix in the file is the one the palette shows, clear on top
+  expect(ps.filament_mixed_components[5]).toMatch(/,5$/);
+  expect(
+    Number(ps.filament_mixed_sublayer_ratios[5].split(',').at(-1)),
+  ).toBeCloseTo(clear / 100, 2);
 });
 
 test('export checklist opens before export, lists slots and settings, and the download is a valid 3MF', async ({ page }) => {
@@ -250,28 +258,16 @@ test('layers: one see-through checkbox on a filament and on a part, kept over un
 
   const rows = page.locator('.palette .row');
   await rows.first().locator('.rowhead').click();
-  const box = page.getByRole('checkbox', { name: 'Transparent', exact: true });
-  await box.check();
-  const filament = page.getByLabel('Transparency filament');
-  const added = page.getByLabel('Transparency added colour');
-  const thickness = page.getByLabel('Transparency thickness in mm');
-  await filament.selectOption('4');
-  await thickness.fill('3');
-  await added.selectOption('1');
+  const field = page.getByLabel('Transparency in percent');
+  await transparency(page, 80);
   await expect(page.getByTestId('see-estimate')).toBeVisible();
-  await box.uncheck();
-  await expect(filament).toHaveCount(0);
+  await transparency(page, 0);
+  await expect(page.getByTestId('see-estimate')).toHaveCount(0);
   await page.keyboard.press('Control+z');
-  await expect(box).toBeChecked();
-  await expect(filament).toHaveValue('4');
-  await expect(thickness).toHaveValue('3');
-  await expect(added).toHaveValue('1');
+  await expect(field).toHaveValue('80');
 
   await page.waitForTimeout(1500); // the session is written after a pause
   await page.reload();
   // the selected row is part of the session: its controls are back without a click
-  await expect(box).toBeChecked();
-  await expect(filament).toHaveValue('4');
-  await expect(thickness).toHaveValue('3');
-  await expect(added).toHaveValue('1');
+  await expect(field).toHaveValue('80');
 });
