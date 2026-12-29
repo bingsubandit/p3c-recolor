@@ -56,7 +56,7 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signa
     offsets = optics.path(movement)
     # support of the filters and shifts: rendered samples nearer the region's edge than this are not used
     trim = int(
-        np.ceil(4 * max(p.SPREAD_SIGMA[1]) + 2 + (movement[0] * 2 if movement else 0))
+        np.ceil(4 * max(p.SPREAD_SIGMA) + 2 + (movement[0] * 2 if movement else 0))
     )
     edge = -border * p.COARSE
     amp = 0.0 if glare is None else p.GLARE[glare]
@@ -72,10 +72,7 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signa
         & (uy >= y0 + trim)
         & (uy < y0 + rh - trim)
     )
-    planes = {
-        c: optics.spread(fine[..., c], c, frame, x0, y0, s, filter_signal)
-        for c in range(3)
-    }
+    planes = {c: optics.spread(fine[..., c], c, s, filter_signal) for c in range(3)}
     planes = {c: optics.spline(v) for c, v in planes.items()}
     sub = (np.arange(s, dtype="f4") + 0.5) / s - 0.5
 
@@ -148,7 +145,8 @@ def run(
     m = mosaic(scene, tags, glare, movement, distortion, filter_signal)
     rendered = None
     if scene.get("render_noise") is not None:
-        rendered = (noise_map(scene, tags), p.SPREAD_SIGMA[0])
+        sigma = [optics.spread_sigma(c, filter_signal) for c in range(3)]
+        rendered = (noise_map(scene, tags), sigma)
     raw = sensor.expose(
         m, iso, np.random.default_rng(seed), noise, filter_signal, rendered
     )
