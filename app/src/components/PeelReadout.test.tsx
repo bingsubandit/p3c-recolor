@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
+
+afterEach(cleanup);
+
+const report = {
+  moving: 12.4,
+  rest: 40,
+  drawn: '8 layers · 12 triangles · 100x80',
+  gpu: 'Test GPU',
+};
+
+describe('PeelReadout', () => {
+  it('shows one line of times and, after a tap, the rest with a copy button', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    const ref = createRef<PeelReadoutHandle>();
+    const { container } = render(<PeelReadout ref={ref} />);
+    expect(container.textContent).toBe('');
+    act(() => ref.current!.show(report));
+    expect(container.textContent).toBe('moving 12 ms · rest 40 ms');
+
+    fireEvent.click(screen.getByRole('button'));
+    const full =
+      'moving 12 ms · rest 40 ms (per picture)\n8 layers · 12 triangles · 100x80\nTest GPU';
+    expect(container.querySelector('output')!.textContent).toBe(full);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    });
+    expect(writeText).toHaveBeenCalledWith(full);
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^moving/ }));
+    expect(container.querySelector('output')).toBeNull();
+  });
+
+  it('shows a dash for a time not yet measured', () => {
+    const ref = createRef<PeelReadoutHandle>();
+    const { container } = render(<PeelReadout ref={ref} />);
+    act(() => ref.current!.show({ ...report, moving: null }));
+    expect(container.textContent).toBe('moving - · rest 40 ms');
+  });
+});
