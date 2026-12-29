@@ -1,0 +1,35 @@
+# Brown, Skin and Cyan: 2 prints, 12 photos
+
+- **What existing data says:** nothing measured for this set: no eSUN Brown or Matte Skin reading exists, and black, white and cyan were never mixed with them.
+- **What this print settles:** whether the calibrated app predicts mixes of another filament set it has not seen (median dE00 at most 5, p90 at most 8), and whether calibrating beats the estimate.
+- **Plan step:** 3A.3, the exit of 3A.
+
+**Spools:** 1 eSUN PLA+ Brown, 2 Overture Matte Skin, 3 Snapmaker Cyan, 4 Overture black, 5 Bambu white.
+
+## Print
+
+1. `s3a-calibration-card.3mf`: one card, about 2 h 22 m, 26 g.
+2. `s3a-evaluation.3mf`: two cards, about 3 h 42 m, 43 g.
+3. Before taking the evaluation cards off the plate, write **A** under the front card's foot and **B** under the back card's foot.
+4. **The side with the small tab is the front.** Only fronts are photographed.
+
+## Set up
+
+5. One card per photo, standing, front to the camera.
+6. White paper flat in front of it, in the picture.
+7. Something dark and matt (black T-shirt) directly behind, touching the card, not sticking up above it.
+8. Light from in front and centred, never from behind or from one side. No flash.
+9. All black strips should look equally dark, also the end ones. All white strips about equally bright. No shadow on the card.
+
+## Camera
+
+10. RAW (DNG). Live Photo, filters and HDR off.
+11. Phone level with the middle of the card, straight on, resting on something; the card fills most of the width.
+12. Tap a white strip, pull the brightness down until the white is not pure white, press and hold to lock.
+
+## Photos
+
+13. **Calibration card:** 3 photos. Then take camera and lamp down, set them up again, and take 3 more. Name them `S1_1` to `S1_3` and `S2_1` to `S2_3`.
+14. Send those 6 and wait. **Do not photograph cards A and B until told** (the predictions are fixed first).
+15. **Cards A and B:** 3 photos each, `A_1` to `A_3` and `B_1` to `B_3`.
+16. Remove location data before sending. A photo taken again gets the next number. Put nothing else in the folder.
