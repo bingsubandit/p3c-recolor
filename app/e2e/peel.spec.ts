@@ -508,6 +508,60 @@ test('peel app: a peeled part survives a lost context and can be hidden', async 
   expect(errors).toEqual([]);
 });
 
+test('peel app: the page draws on while the shaders compile, then peels', async ({ page }) => {
+  // a driver that takes as long as the test wants: KHR_parallel_shader_compile's answer is held back
+  await page.addInitScript(() => {
+    const held = window as unknown as { linked: boolean; asked: number };
+    held.linked = false;
+    held.asked = 0;
+    const status = 0x91b1; // COMPLETION_STATUS_KHR
+    const gl = WebGL2RenderingContext.prototype;
+    const { getExtension, getProgramParameter } = gl;
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      return name === 'KHR_parallel_shader_compile'
+        ? { COMPLETION_STATUS_KHR: status }
+        : (getExtension as (n: string) => unknown).call(this, name);
+    } as unknown as typeof getExtension;
+    gl.getProgramParameter = function (
+      this: WebGL2RenderingContext,
+      program: WebGLProgram,
+      name: number,
+    ) {
+      if (name !== status) return getProgramParameter.call(this, program, name);
+      held.asked += 1;
+      return held.linked;
+    };
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seeThroughCube(page, '&peel');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { asked: number }).asked),
+    )
+    .toBeGreaterThan(0);
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  const waiting = await picture(page);
+
+  // the see-through part is in that picture: without it the picture is another
+  const hide = async (name: 'Hide colour' | 'Show colour') => {
+    await page.locator('.palette .row').first().hover();
+    await page.getByRole('button', { name }).first().click();
+  };
+  await hide('Hide colour');
+  expect((await picture(page)).equals(waiting)).toBe(false);
+  await hide('Show colour');
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+
+  await page.evaluate(() => {
+    (window as unknown as { linked: boolean }).linked = true;
+  });
+  await atRest(page);
+  expect((await picture(page)).equals(waiting)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('peel app: on a phone the readout is one line clear of the model controls', async ({ page }) => {
   await peeledCube(page);
   await page.setViewportSize({ width: 390, height: 844 });

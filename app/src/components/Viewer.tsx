@@ -871,9 +871,42 @@ export function Viewer({
     };
     const paint = () => {
       stopRefining();
-      const objects = peeler
-        ? [...meshes.current.values()].flatMap((m) => (m.peel ? [m.peel] : []))
-        : [];
+      const peeled = () =>
+        peeler
+          ? [...meshes.current.values()].flatMap((m) =>
+              m.peel ? [m.peel] : [],
+            )
+          : [];
+      const objects = peeled();
+      const frameOf = (seeThrough = objects) => ({
+        scene: threeScene,
+        camera,
+        objects: seeThrough,
+        overlays: [
+          gizmo.group,
+          ...(overlay.current ? [overlay.current.faces.group] : []),
+        ],
+        lights: lights(),
+        print: peelRef.current!.print,
+        white: getMatchLevel(),
+        fadeTo: FADE_TO,
+        fade: FADE,
+        bounds: unionOf(meshes.current.values())!,
+      });
+      const compiling =
+        !!peeler &&
+        !!objects.length &&
+        !peeler.ready(() => {
+          const now = peeled();
+          return now.length ? frameOf(now) : null;
+        }, request);
+      if (compiling) {
+        // the shaders are on their way: the picture without the peel, untimed, and the page stays responsive
+        delete el.dataset.peel;
+        renderer.render(threeScene, camera);
+        moving = false;
+        return;
+      }
       if (!peeler || !objects.length) {
         delete el.dataset.peel;
         // no light to follow here: the picture counts for the setting in use
@@ -888,21 +921,6 @@ export function Viewer({
         if (peelRef.current) show(null);
         return;
       }
-      const frameOf = () => ({
-        scene: threeScene,
-        camera,
-        objects,
-        overlays: [
-          gizmo.group,
-          ...(overlay.current ? [overlay.current.faces.group] : []),
-        ],
-        lights: lights(),
-        print: peelRef.current!.print,
-        white: getMatchLevel(),
-        fadeTo: FADE_TO,
-        fade: FADE,
-        bounds: unionOf(meshes.current.values())!,
-      });
       const still = (sample: number) => {
         refine = 0;
         if (sample === 0) start('rest');
@@ -963,6 +981,7 @@ export function Viewer({
       applyPreset();
       // the shaders are compiled anew
       warm.clear();
+      peeler?.forget();
       resize();
     };
     canvas.addEventListener('webglcontextrestored', restored);

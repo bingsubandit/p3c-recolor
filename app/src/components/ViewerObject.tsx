@@ -282,14 +282,14 @@ export function ViewerObject({
       surface.paint.apply(mats[mats.length - 1]);
       matOf.set(a.sourceExtruder, mats.length - 1);
     }
-    // peeled rows: not drawn by the scene (the peel draws them), still picked
+    // peeled rows: drawn by the peel, still picked. Until it can draw them, and only then, a stand-in like the
+    // opaque material does
     const rowOf = new Map<number, number>();
+    let stand: THREE.Material | undefined;
     if (rows?.size) {
-      const ghost = new THREE.MeshBasicMaterial({
-        visible: false,
-        side: THREE.DoubleSide,
-      });
-      mats.push(ghost);
+      stand = opaque.clone();
+      surface.paint.apply(stand);
+      mats.push(stand);
       for (const e of rows.keys()) {
         rowOf.set(e, rowOf.size);
         matOf.set(e, mats.length - 1);
@@ -335,7 +335,7 @@ export function ViewerObject({
         ? predictedLinRegular(a.recipe, 0)
         : hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
     });
-    if (found) sc.peel = { ...found, rows: peelRows.current };
+    if (found) sc.peel = { ...found, rows: peelRows.current, stand };
     world.render();
     return () => {
       if (sc.peel) disposePeelGeometry(sc.peel.geometry);
