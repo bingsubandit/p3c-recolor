@@ -137,3 +137,43 @@ test('an OBJ alone asks for its MTL, then its images, each one undo step', async
   await reloaded(page);
   await expect(warnings(page)).toHaveCount(0);
 });
+
+/** Drop files on the open editor's "Add to plate" area. */
+async function dropOnModel(page: Page, ...given: (typeof obj)[]) {
+  const data = await page.evaluateHandle(
+    (given) => {
+      const d = new DataTransfer();
+      for (const [name, b64] of given)
+        d.items.add(
+          new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name),
+        );
+      return d;
+    },
+    given.map((f) => [f.name, f.buffer.toString('base64')]),
+  );
+  const zone = page.locator('[data-target="add"]');
+  // the zones leave when dragover stops coming for a moment: ask for them again if so
+  await expect(async () => {
+    await page.dispatchEvent('body', 'dragover', { dataTransfer: data });
+    await zone.dispatchEvent('drop', { dataTransfer: data }, { timeout: 1000 });
+  }).toPass();
+}
+
+test('dropping the lacking files onto the model does what the button does', async ({ page }) => {
+  await page.goto('/?calphotons=100');
+  await page.locator('.stage input[type=file]').setInputFiles(obj);
+  await expect(warning(page, 'Add MTL')).toBeVisible();
+
+  // not of a kind that is asked for
+  await dropOnModel(page, tex);
+  await expect(page.getByText('tex.png is not a model')).toBeVisible();
+
+  await dropOnModel(page, mtl);
+  await expect(warning(page, 'Add images')).toBeVisible();
+  await expect(undo(page)).toHaveAttribute('data-step', /^Add files/);
+  await dropOnModel(page, tex);
+  await expect(warnings(page)).toHaveCount(0);
+  await expect(rows(page)).not.toHaveCount(1);
+  await undo(page).click();
+  await expect(warning(page, 'Add images')).toBeVisible();
+});
