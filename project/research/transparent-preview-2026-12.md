@@ -194,12 +194,12 @@ The gloss is kept although the scenes score better without it: leaving it out lo
 
 The `?peel` readout offers 6, 12 and 24 samples per chord (default 6, the rule), to be timed on real devices; it goes when the count is chosen. The 24 seen scenes through the app path, mean / worst dE00 (llvmpipe, 1000 x 1000):
 
-| samples | set 1 edges | set 1 faces | set 2 edges | set 2 faces | ms per picture, set 1 / 2 |
-|---|---|---|---|---|---|
-| 6 | 2.46 / 6.40 | 3.50 / 7.26 | 3.05 / 4.75 | 3.08 / 5.82 | 383 / 318 |
-| 12 | 2.47 / 6.40 | 3.49 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 507 / 379 |
-| 24 | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 593 / 425 |
-| 48 (not offered) | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.14 / 5.82 | 816 / 532 |
+| samples          | set 1 edges | set 1 faces | set 2 edges | set 2 faces | ms per picture, set 1 / 2 |
+| ---------------- | ----------- | ----------- | ----------- | ----------- | ------------------------- |
+| 6                | 2.46 / 6.40 | 3.50 / 7.26 | 3.05 / 4.75 | 3.08 / 5.82 | 383 / 318                 |
+| 12               | 2.47 / 6.40 | 3.49 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 507 / 379                 |
+| 24               | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 593 / 425                 |
+| 48 (not offered) | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.14 / 5.82 | 816 / 532                 |
 
 **What a rule has per crossing:** distance, shell, row, facing, cosine, light on the face, solid or walled, the shell's mean chord, and per pixel the opaque colour behind. **What it has not:** anything else about a shell away from the ray. Numbers per shell computed once on the CPU cost nothing per pixel; light gathered from neighbouring pixels would cost further passes.
 
