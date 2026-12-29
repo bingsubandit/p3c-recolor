@@ -311,12 +311,53 @@ const atRest = (page: Page) =>
 
 /** The canvas alone: the readout and, in a small window, the colour's panel lie over it. */
 async function picture(page: Page) {
-  await page.addStyleTag({
-    content:
-      '.peelreadout, .inspector, .inspector * { visibility: hidden !important }',
-  });
   await page.waitForTimeout(500);
-  return page.locator('.viewer canvas').screenshot();
+  // the canvas alone: a control drawn over it is not part of the picture
+  return page.locator('.viewer canvas').screenshot({
+    style:
+      'body * { visibility: hidden !important } .viewer canvas { visibility: visible !important }',
+  });
+}
+
+/** How two pictures differ, so that a failure on a machine we cannot look at says where. */
+function difference(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async (sources) => {
+      const [p, q] = await Promise.all(
+        sources.map(async (source) => {
+          const blob = await (await fetch(source)).blob();
+          const bitmap = await createImageBitmap(blob);
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(bitmap, 0, 0);
+          return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        }),
+      );
+      const out = { pixels: 0, worst: 0, box: [] as number[] };
+      if (p.width !== q.width || p.height !== q.height) {
+        return { pixels: -1, worst: 0, box: [p.width, p.height, q.width] };
+      }
+      for (let i = 0; i < p.data.length; i += 4) {
+        const d = Math.max(
+          ...[0, 1, 2].map((c) => Math.abs(p.data[i + c] - q.data[i + c])),
+        );
+        if (!d) continue;
+        const x = (i / 4) % p.width;
+        const y = Math.floor(i / 4 / p.width);
+        const [x0, y0, x1, y1] = out.box.length ? out.box : [x, y, x, y];
+        out.box = [
+          Math.min(x0, x),
+          Math.min(y0, y),
+          Math.max(x1, x),
+          Math.max(y1, y),
+        ];
+        out.pixels += 1;
+        out.worst = Math.max(out.worst, d);
+      }
+      return out;
+    },
+    [a, b].map((png) => `data:image/png;base64,${png.toString('base64')}`),
+  );
 }
 
 /** The traced picture is drawn pixel by pixel in software here: a small window keeps one picture within seconds. */
@@ -447,7 +488,11 @@ test('peel app: a peeled part survives a lost context and can be hidden', async 
     await back;
   });
   await atRest(page);
-  expect((await picture(page)).equals(before)).toBe(true);
+  expect(await difference(page, before, await picture(page))).toEqual({
+    pixels: 0,
+    worst: 0,
+    box: [],
+  });
 
   // hidden: nothing left to peel; shown again: peeled as before
   await rows.first().hover();
