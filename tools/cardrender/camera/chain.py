@@ -30,6 +30,8 @@ def load_scene(folder):
         for light in scene["lights"]
     )
     scene["fine"], scene["coarse"] = total("region"), total("frame")
+    if scene.get("render_noise"):
+        scene["render_noise"] = np.load(os.path.join(folder, scene["render_noise"]))
     return scene
 
 
@@ -116,6 +118,21 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signa
     return out * p.SPAN
 
 
+def noise_map(scene, tags):
+    """The render noise's ratio to the sensor's at each sensor pixel: the region's map, nothing outside it. The
+    falloff (7) that follows dims the light and its render noise, the sensor's noise less."""
+    frame = optics.Frame(
+        tags, scene.get("width", p.WIDTH), scene.get("height", p.HEIGHT)
+    )
+    out = np.zeros((frame.h, frame.w, 3), "f4")
+    r = scene["region"]
+    place = (slice(r["y0"], r["y0"] + r["h"]), slice(r["x0"], r["x0"] + r["w"]))
+    y, x = np.mgrid[place].astype("f4") + 0.5
+    for c in range(3):
+        out[(*place, c)] = scene["render_noise"][..., c] * frame.falloff(x, y, c)
+    return out
+
+
 def run(
     scene,
     tags,
@@ -129,7 +146,12 @@ def run(
 ):
     iso = tags["ISO"] if iso is None else iso
     m = mosaic(scene, tags, glare, movement, distortion, filter_signal)
-    raw = sensor.expose(m, iso, np.random.default_rng(seed), noise, filter_signal)
+    rendered = None
+    if scene.get("render_noise") is not None:
+        rendered = (noise_map(scene, tags), p.SPREAD_SIGMA[0])
+    raw = sensor.expose(
+        m, iso, np.random.default_rng(seed), noise, filter_signal, rendered
+    )
     truth = {
         "iso": iso,
         "glare": glare,
@@ -138,6 +160,9 @@ def run(
         if distortion is None
         else distortion,
         "noise": noise,
+        "render_noise_mean_ratio": None
+        if scene.get("render_noise") is None
+        else scene["render_noise"].mean((0, 1)).tolist(),
         "green_filter": "signal and noise" if filter_signal else "noise only",
         "seed": seed,
         "clipped": float((raw >= p.WHITE).mean()),

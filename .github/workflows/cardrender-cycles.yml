@@ -11,14 +11,34 @@ permissions:
   contents: read
 jobs:
   render:
-    name: relief ${{ matrix.alpha }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        alpha: ["0.1", "0.2", "0.4"]
+        include:
+          - name: card-0
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 0 --threads 4
+          - name: card-1
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 11 --threads 4
+          - name: card-2
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 22 --threads 4
+          - name: card-3
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 33 --threads 4
+          - name: card-4
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 44 --threads 4
+          - name: card-5
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 176 --first 55 --threads 4
+          - name: card-alpha0.1
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 128 --alpha 0.1 --threads 4
+          - name: card-alpha0.2
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 128 --alpha 0.2 --threads 4
+          - name: card-alpha0.4
+            run: scene.py ../render/scenes/card_0056.json ../../../out --samples 128 --alpha 0.4 --threads 4
+          - name: t1
+            run: scene.py ../render/scenes/t1_0048.json ../../../out --samples 128 --threads 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,10 +51,11 @@ jobs:
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
           sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
           grep -c "max=65536" "$f"
-      - run: mkdir out && python tools/cardrender/cycles/relief.py ${{ matrix.alpha }} out/relief-${{ matrix.alpha }}.json | grep -E "^R |slopes|Error|Traceback|assert"
+      - run: mkdir out && cd tools/cardrender/cycles && python ${{ matrix.run }} | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+        shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: relief-${{ matrix.alpha }}
+          name: ${{ matrix.name }}
           path: out
           retention-days: 14

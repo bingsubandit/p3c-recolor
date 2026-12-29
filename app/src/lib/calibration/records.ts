@@ -333,11 +333,12 @@ export function lookupFit(
 }
 
 /**
- * The calibrations in use for a set's filaments (`keys`, per slot): `lookupFit` for each, except that a record whose
- * filaments the set takes brings its references along, so its fit keeps the black and white it was made against. They
- * count before any other calibration of those filaments. Where two such records held one filament, the newer one's
- * value counts (this printer first, equal times by id) and the set still takes both records' filaments: the older
- * one's colours were then fitted against slightly different references, which costs less than losing a calibration.
+ * The calibrations in use for a set's filaments (`keys`, per slot): `lookupFit` for each, and the references records
+ * hold. A record the set takes fits from brings its references along, and they count before any other calibration
+ * of those filaments, so its fit keeps the black and white it was made against; where two such records held one
+ * filament, the newer one's value counts (this printer first, equal times by id). A filament that has no
+ * calibration of its own also takes the reference of any other record with a fitted filament of the set, superseded
+ * or forgotten ones included: a calibration stays with its filament until that filament is forgotten.
  */
 export function lookupSetFits(
   store: CalibrationStore,
@@ -348,29 +349,47 @@ export function lookupSetFits(
   const picks = keys.map((k) => lookupFit(store, k, printerModel, family));
   const here = (r: CalibrationRecord) =>
     Number(r.printerModel === printerModel);
-  const giving = [
+  const newestFirst = (records: CalibrationRecord[]) =>
+    records.sort(
+      (a, b) =>
+        here(b) - here(a) ||
+        time(b.fittedAt) - time(a.fittedAt) ||
+        a.id.localeCompare(b.id),
+    );
+  const giving = newestFirst([
     ...new Set(picks.flatMap((p) => (p.record ? [p.record] : []))),
-  ].sort(
-    (a, b) =>
-      here(b) - here(a) ||
-      time(b.fittedAt) - time(a.fittedAt) ||
-      a.id.localeCompare(b.id),
+  ]);
+  const fitted = new Set(keys.flatMap((k) => keysOf(store, k)));
+  const holding = newestFirst(
+    store.records.filter(
+      (r) =>
+        r.family === family &&
+        r.filaments.some((f) => !f.asReference && fitted.has(f.key)),
+    ),
   );
   return picks.map((p, i) => {
     const names = keysOf(store, keys[i]);
-    for (const record of giving) {
-      const optics = record.filaments.find(
-        (f) => f.asReference && names.includes(f.key),
-      );
-      if (optics)
-        return {
-          state:
-            record.printerModel === printerModel ? 'calibrated' : 'elsewhere',
-          record,
-          optics,
-        };
-    }
-    return p;
+    const referenceIn = (
+      records: CalibrationRecord[],
+    ): FitInUse | undefined => {
+      for (const record of records) {
+        const optics = record.filaments.find(
+          (f) =>
+            f.asReference &&
+            names.includes(f.key) &&
+            !isRetired(store, record.id, f.key),
+        );
+        if (optics)
+          return {
+            state:
+              record.printerModel === printerModel ? 'calibrated' : 'elsewhere',
+            record,
+            optics,
+          };
+      }
+      return undefined;
+    };
+    return referenceIn(giving) ?? (p.optics ? p : (referenceIn(holding) ?? p));
   });
 }
 

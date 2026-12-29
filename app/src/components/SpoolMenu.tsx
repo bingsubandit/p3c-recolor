@@ -16,7 +16,8 @@ const day = (r: Sets.FilamentRecord): string =>
 
 /**
  * The calibrations of one filament: which one is used, using an earlier one, saving them to a file and forgetting
- * them. Nothing is shown for a filament that has none. `onDone` follows a change of what is used.
+ * them. Nothing is shown for a filament that has none. A filament that is only used as a reference has nothing to
+ * choose or save, but can be forgotten. `onDone` follows a change of what is used.
  */
 export function SpoolMenu({
   filament,
@@ -28,7 +29,12 @@ export function SpoolMenu({
   onDone: () => void;
 }) {
   const all = Sets.filamentHistory(filament);
-  if (!all.length) return null;
+  const key = Sets.filamentKeyOf(filament);
+  const reference = Sets.calibrationStatus().some(
+    (s, i) =>
+      s.reference && Sets.filamentKeyOf(Sets.activeSet().filaments[i]) === key,
+  );
+  if (!all.length && !reference) return null;
   const { name } = filament;
   const used = all.find((r) => r.inUse);
   const earlier = all.filter((r) => r !== used);
@@ -71,7 +77,11 @@ export function SpoolMenu({
     {
       kind: 'heading',
       id: 'used',
-      label: used ? `In use: ${when(used)}` : 'None in use',
+      label: reference
+        ? 'Used as reference'
+        : used
+          ? `In use: ${when(used)}`
+          : 'None in use',
     },
     ...(earlier.length
       ? [
@@ -100,7 +110,7 @@ export function SpoolMenu({
       id: 'forget',
       label: 'Forget calibration',
       danger: true,
-      disabled: !used,
+      disabled: !used && !reference,
       onSelect: forget,
     },
   ];

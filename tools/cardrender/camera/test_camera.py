@@ -242,5 +242,44 @@ class Files(unittest.TestCase):
         self.assertEqual(v, T["Vignette"])
 
 
+class RenderNoise(unittest.TestCase):
+    def test_with_the_render_noise_the_total_is_the_sensors(self):
+        """A flat grey with white render noise of 0.9 of the sensor's variance, through spread and sensor."""
+        level, ratio, iso, s = 300.0, 0.9, 125, 3
+        b, read = sensor.noise_terms(iso)
+        light = level / p.SPAN
+        to_cam = np.linalg.inv(colour.camera_to_srgb(T))
+        grey = np.linalg.solve(to_cam, [light] * 3)
+        flat = lambda x, y: np.broadcast_to(grey, (*x.shape, 3))
+        scene = testscene.scene(flat, (1800, 1350, 432, 336), s=s)
+        rng = np.random.default_rng(3)
+        fine = scene["fine"] @ to_cam.T.astype("f4")
+        for c in range(3):  # variance per sensor px: the mean of its s * s samples
+            var = ratio * (b[c] * level + read[c] ** 2)
+            fine[..., c] += rng.normal(0, s * np.sqrt(var) / p.SPAN, fine.shape[:2])
+        scene["fine"] = fine @ np.linalg.inv(to_cam).T.astype("f4")
+        box = (slice(1380, 1656), slice(1830, 2202))  # inside the region, by the centre
+        noisy = chain.mosaic(scene, T)
+        clean = chain.mosaic(testscene.scene(flat, (1800, 1350, 432, 336), s=s), T)[box]
+        half = np.full((*noisy.shape, 3), ratio, "f4")
+        for rendered in ((half, p.SPREAD_SIGMA[0]), None):
+            raw = sensor.expose(
+                noisy, iso, np.random.default_rng(4), True, False, rendered
+            )
+            noise = raw[box].astype(float) - p.BLACK - clean
+            for dy, dx, c in sensor.SITES:
+                if c == 1:  # here the green filter acts on the added noise only
+                    continue
+                v = noise[dy::2, dx::2]
+                v = v - v.mean()
+                want = b[c] * clean[dy::2, dx::2].mean() + read[c] ** 2 + p.OFFSET**2
+                if rendered:
+                    self.assertAlmostEqual(v.var() / want, 1, delta=0.05)
+                    lag = (v[:, 1:] * v[:, :-1]).mean() / v.var()
+                    self.assertLess(abs(lag), 0.03)
+                else:  # the sensor's whole noise on top of the render's is too much
+                    self.assertGreater(v.var() / want, 1.015)
+
+
 if __name__ == "__main__":
     unittest.main()
