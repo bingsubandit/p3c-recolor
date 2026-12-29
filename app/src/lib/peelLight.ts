@@ -17,6 +17,8 @@ import { slabLookup, type SlabTable } from './lightmodel/v2/slabTable';
 
 export interface LightRow {
   table: SlabTable;
+  /** R and T at a thickness from elsewhere than `table` (the swatch: sheetTable.ts) */
+  slab?: (mm: number) => { r: RGB; t: RGB };
   /** extinction per channel, 1/mm, and albedo */
   mut: RGB;
   alb: RGB;
@@ -96,7 +98,7 @@ const direct = (mut: number, mm: number, f1: number, f2: number) => {
  * at the ray's own angle instead of the table's normal incidence. Without absorption r + t + d + f1 = 1.
  */
 function wallShares(row: LightRow, mm: number, f1: number, f2: number) {
-  const tab = slabLookup(row.table, mm);
+  const tab = row.slab?.(mm) ?? slabLookup(row.table, mm);
   const f0 = fresnelAir(row.n, 1);
   const enter = (1 - f1) / (1 - f0);
   return [0, 1, 2].map((c) => {

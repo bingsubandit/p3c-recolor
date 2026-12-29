@@ -95,7 +95,8 @@ describe('a solid see-through part with a freshly calibrated set', () => {
         ...estimate,
         filaments: estimate.filaments.map((f) => ({
           mut: [f.mut[0] * 2, f.mut[1] * 2, f.mut[2] * 2],
-          alb: [...f.alb],
+          // a thick scattering part's colour is its albedo's: the extinction alone would not show
+          alb: [f.alb[0] * 0.9, f.alb[1] * 0.9, f.alb[2] * 0.9],
         })),
       },
       [0, 1],

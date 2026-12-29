@@ -3,6 +3,7 @@
 // the file when it opens and merges it into the OpenPrintTag list; precedence per filament is the user's own
 // value, then OpenPrintTag's TD, then this one. Sources are never averaged.
 import { type OpenPrintTagEntry } from './openprinttag';
+import { seeThroughKind } from './seeKind';
 
 export interface FilamentColorsMeta {
   source: string;
@@ -14,8 +15,11 @@ export interface FilamentColorsMeta {
 }
 /** [brand, material, name, td, atLeast, swatch]: a TD for the OpenPrintTag entry of that brand, material and name */
 type AttachRow = [string, string, string, number, number, number];
-/** [brand, material, name, hex, td, atLeast, swatch]: a swatch with no OpenPrintTag counterpart */
-type OwnRow = [number, number, string, string, number, number, number];
+/**
+ * [brand, material, name, hex, td, atLeast, swatch, seeThrough]: a swatch with no OpenPrintTag counterpart;
+ * seeThrough 1: its name says transparent, translucent or clear (the source has no tags).
+ */
+type OwnRow = [number, number, string, string, number, number, number, number];
 export interface FilamentColorsFile {
   meta: FilamentColorsMeta;
   brands: string[];
@@ -110,13 +114,14 @@ export function mergeFilamentColors(
         }
       : e;
   });
-  for (const [b, m, name, hex, td, atLeast] of fc.entries)
+  for (const [b, m, name, hex, td, atLeast, , see] of fc.entries)
     out.push({
       brand: fc.brands[b],
       material: m >= 0 ? fc.materials[m] : undefined,
       name,
       hex: `#${hex}`,
       multiColor: false,
+      ...(see ? { seeThrough: seeThroughKind(`#${hex}`) } : {}),
       td,
       tdSource: 'filamentcolors',
       ...(atLeast ? { tdAtLeast: true } : {}),

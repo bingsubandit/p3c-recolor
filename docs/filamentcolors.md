@@ -11,7 +11,7 @@ Starting guesses for the filament picker (`components/FilamentPicker.tsx`) from 
 ## Files
 
 - `tools/build_filamentcolors.py`: `fetch RAW.json` (one request at a time, generic User-Agent, follows `next`, about 8 requests of `https://filamentcolors.xyz/api/swatch/?td=0-100&page_size=100`) and `build RAW.json` (deterministic from the saved reply). The raw reply is not in the repo. Needs only the standard library; read the reply with `python3 -I`.
-- `app/public/filamentcolors.json`: its own static file, served beside `index.html`, never inlined, not merged into the MIT file. `attach` rows `[brand, material, name, td, atLeast, swatch]` give a TD to the OpenPrintTag entry of that brand, material and name; `entries` rows `[brand, material, name, hex, td, atLeast, swatch]` are swatches with no counterpart.
+- `app/public/filamentcolors.json`: its own static file, served beside `index.html`, never inlined, not merged into the MIT file. `attach` rows `[brand, material, name, td, atLeast, swatch]` give a TD to the OpenPrintTag entry of that brand, material and name; `entries` rows `[brand, material, name, hex, td, atLeast, swatch, seeThrough]` are swatches with no counterpart; `seeThrough` is set from the name (`transparen*`, `translucen*`, or `clear` as the last word), since the source has no tags.
 - `app/src/lib/filaments/filamentcolors.ts`: `loadFilamentColors()` (one same-origin fetch when the picker opens, after the full list; a failure is not cached and shows nothing: the picker works as before), `mergeFilamentColors()`, labels.
 - Tests: `src/lib/filaments/filamentcolors.test.ts` (file, merge, the script on a synthetic reply), `tests/component/FilamentPickerColors.test.tsx`, the credits test, `e2e/filamentColors.spec.ts`.
 

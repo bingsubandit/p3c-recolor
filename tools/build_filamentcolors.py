@@ -32,6 +32,14 @@ CHANGES = (
     "colour, TD and swatch id. TD 100 is the top of the site's 0-100 scale (at least 100, flagged)."
 )
 TD_TOP = 100.0
+# The source has no tags: a swatch is see-through when its name says so. "clear" only as the last word ("Ice Clear",
+# "Transparent/Clear"); before another word it names a colour ("Clear Sky Blue").
+SEE_THROUGH = re.compile(r"transparen|translucen|\bclear$", re.I)
+
+
+def see_through(name):
+    return 1 if SEE_THROUGH.search(name) else 0
+
 
 # Brand names that normalisation (lower case, letters and digits only) does not make equal. Reviewed by hand
 # against the OpenPrintTag brand list; every other brand matches only if the normalised names are equal.
@@ -174,14 +182,15 @@ def build(raw, opt):
             "source": SOURCE, "licence": LICENCE, "licenceUrl": LICENCE_URL, "author": AUTHOR,
             "retrieved": raw["retrieved"], "changes": CHANGES, "schema": 1, "tdTop": TD_TOP,
             "attachColumns": ["brand", "material", "name", "td", "atLeast", "swatch"],
-            "columns": ["brand", "material", "name", "hex", "td", "atLeast", "swatch"],
+            "columns": ["brand", "material", "name", "hex", "td", "atLeast", "swatch", "seeThrough"],
         },
         "brands": brands,
         "materials": mats,
         "attach": [[o["brand"], o["material"], o["name"], s["td"], flag(s["td"]), s["id"]] for o, s in attach],
         "entries": [
             [brands.index(s["optBrand"] or s["brand"]), mats.index(s["material"]) if s["material"] else -1,
-             f"{s['type']} {s['colour']}", s["hex"], s["td"], flag(s["td"]), s["id"]]
+             f"{s['type']} {s['colour']}", s["hex"], s["td"], flag(s["td"]), s["id"],
+             see_through(f"{s['type']} {s['colour']}")]
             for s in own
         ],
     }  # fmt: skip
