@@ -24,8 +24,18 @@ import type { Surface } from '../lib/standingFaces';
 import { loadStanding } from '../lib/standingFacesRun';
 import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
+import { getMatchLevel } from '../lib/optimizer';
+import type { PeelSetup } from '../lib/peelSetup';
+import {
+  createPeel,
+  peelSupported,
+  type PeelLights,
+  type PeelStats,
+} from './viewerPeel';
 import { coveredArea } from '../lib/viewArea';
 import {
+  FADE,
+  FADE_TO,
   place,
   unionOf,
   ViewerObject,
@@ -70,6 +80,8 @@ export interface ViewObject {
   slices?: Record<number, Recipe>[];
   /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
   offset?: readonly [number, number];
+  /** source extruders of see-through parts: peeled, they are solid bodies */
+  solid?: number[];
 }
 
 /** What a project of several is framed by: the corners of a box, and how many plates there are. */
@@ -103,6 +115,8 @@ interface Props {
   /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
   optics?: OpticsSource;
   transparency?: boolean;
+  /** ?peel: see-through regions are depth-peeled (components/viewerPeel.ts), with a readout of the frame time */
+  peel?: PeelSetup;
   /** click on a model (no drag): the object and source extruder under the pointer; null for empty space */
   onPickRegion?: (hit: { id: number; extruder: number } | null) => void;
   /** the rotate tool is on: rings and standing faces; a click on the model no longer selects a colour row */
@@ -151,6 +165,15 @@ function checkerFloor(
   };
 }
 
+/** the view counts as at rest after this long without a turn: a few frames of a slow device (assumption) */
+const REST_MS = 100;
+
+/** The graphics card as the browser names it. */
+function gpuName(gl: WebGL2RenderingContext | WebGLRenderingContext): string {
+  const x = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
 /** Margin of a framed box of several objects: less than a sphere needs, its corners are exact. */
 const FOCUS_MARGIN = 1.08;
 /** width of the selected object's ring, mm */
@@ -168,6 +191,7 @@ export function Viewer({
   mode,
   optics,
   transparency = false,
+  peel,
   onPickRegion,
   rotate,
   resetTick = 0,
@@ -199,6 +223,11 @@ export function Viewer({
   );
   const toolRef = useRef(rotate);
   toolRef.current = rotate;
+  const peelRef = useRef(peel);
+  peelRef.current = peel;
+  /** ?peel: whether this device can (null before the renderer exists) */
+  const [canPeel, setCanPeel] = useState<boolean | null>(null);
+  const readout = useRef<HTMLOutputElement>(null);
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -230,6 +259,9 @@ export function Viewer({
     // the refraction buffer is blurred anyway (frosted FDM): half resolution costs little look, saves fill rate
     renderer.transmissionResolutionScale = 0.5;
     el.appendChild(renderer.domElement);
+    const peeled = peelRef.current && peelSupported(renderer);
+    const peeler = peeled ? createPeel(renderer) : null;
+    setCanPeel(!!peeled);
 
     const threeScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
@@ -390,7 +422,7 @@ export function Viewer({
       c.style.left = `${Math.min(el.clientWidth - 40, Math.max(40, ((at.x + 1) / 2) * el.clientWidth))}px`;
       c.style.top = `${Math.max(48, ((1 - at.y) / 2) * el.clientHeight)}px`;
       c.hidden = false;
-      request();
+      requestMoving();
     };
     const release = (commit: boolean) => {
       const t = turning;
@@ -757,14 +789,112 @@ export function Viewer({
           Math.max(...ys),
         ]);
       } else delete el.dataset.framed;
-      renderer.render(threeScene, camera);
+      paint();
       report();
+    };
+
+    // ---- the picture: the scene as it is, or (?peel, with something see-through) peeled ----
+    /** the camera or a ring is moving: draw light, refine once it stops */
+    let moving = false;
+    let rest = 0;
+    let refine = 0;
+    const times = { moving: 0, rest: 0 };
+    let gpu = '';
+    const stopRefining = () => {
+      clearTimeout(rest);
+      cancelAnimationFrame(refine);
+      rest = refine = 0;
+    };
+    /** read one pixel back: the clock then measures drawn frames, not queued ones (only with ?peel) */
+    const timed = (into: keyof typeof times, frame: () => void) => {
+      if (!peelRef.current) return frame();
+      const gl = renderer.getContext();
+      const t0 = performance.now();
+      frame();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      times[into] = performance.now() - t0;
+    };
+    const show = (stats: PeelStats | null) => {
+      const out = readout.current;
+      if (!out) return;
+      gpu ||= gpuName(renderer.getContext());
+      const ms = (v: number) => (v ? `${v.toFixed(0)} ms` : '-');
+      out.textContent =
+        `moving ${ms(times.moving)} · rest ${ms(times.rest)}${stats ? ` x${peeler!.samples}` : ''}\n` +
+        (stats
+          ? `${stats.layers} layers · ${Math.round(stats.triangles)} triangles · ${stats.width}x${stats.height}\n`
+          : `no layers\n`) +
+        gpu;
+    };
+    const lights = (): PeelLights => {
+      const unit = 1 / Math.PI;
+      return {
+        ambient: amb.intensity * unit,
+        sky: hemi.color.r * hemi.intensity * unit,
+        ground: hemi.groundColor.r * hemi.intensity * unit,
+        dirs: dirs.map((d) => ({
+          dir: d.position.clone().sub(d.target.position).normalize(),
+          i: d.intensity * unit,
+        })),
+      };
+    };
+    const paint = () => {
+      stopRefining();
+      const objects = peeler
+        ? [...meshes.current.values()].flatMap((m) => (m.peel ? [m.peel] : []))
+        : [];
+      if (!peeler || !objects.length) {
+        delete el.dataset.peel;
+        timed(moving ? 'moving' : 'rest', () =>
+          renderer.render(threeScene, camera),
+        );
+        moving = false;
+        if (peelRef.current) show(null);
+        return;
+      }
+      const frameOf = () => ({
+        scene: threeScene,
+        camera,
+        objects,
+        overlays: [
+          gizmo.group,
+          ...(overlay.current ? [overlay.current.faces.group] : []),
+        ],
+        lights: lights(),
+        print: peelRef.current!.print,
+        white: getMatchLevel(),
+        fadeTo: FADE_TO,
+        fade: FADE,
+        bounds: unionOf(meshes.current.values())!,
+      });
+      const still = (sample: number) => {
+        refine = 0;
+        timed('rest', () => {
+          show(peeler.draw(frameOf(), { moving: false, sample }));
+        });
+        el.dataset.peel = sample + 1 < peeler.samples ? 'refining' : 'rest';
+        if (sample + 1 < peeler.samples)
+          refine = requestAnimationFrame(() => still(sample + 1));
+      };
+      if (!moving) return still(0);
+      moving = false;
+      el.dataset.peel = 'moving';
+      let stats: PeelStats | null = null;
+      timed('moving', () => {
+        stats = peeler.draw(frameOf(), { moving: true, sample: 0 });
+      });
+      show(stats);
+      rest = window.setTimeout(() => still(0), REST_MS);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(draw);
     };
+    const requestMoving = () => {
+      moving = true;
+      request();
+    };
     render.current = request;
-    controls.addEventListener('change', request);
+    controls.addEventListener('change', requestMoving);
     let win = '';
     // setSize empties the canvas, and a ResizeObserver runs after that frame's animation callbacks: a draw asked
     // for with requestAnimationFrame would come one frame late and an empty canvas would be painted in between.
@@ -786,6 +916,12 @@ export function Viewer({
       cancelAnimationFrame(raf);
       draw();
     };
+    // three restores itself after a lost context but forgets the clear colour and the size's state: set both, draw
+    const restored = () => {
+      applyPreset();
+      resize();
+    };
+    canvas.addEventListener('webglcontextrestored', restored);
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     // the bar grows when it wraps
@@ -799,6 +935,9 @@ export function Viewer({
 
     return () => {
       cancelAnimationFrame(raf);
+      stopRefining();
+      peeler?.dispose();
+      canvas.removeEventListener('webglcontextrestored', restored);
       render.current = () => {};
       canvas.removeEventListener('dblclick', onDbl);
       canvas.removeEventListener('pointerdown', onDown, true);
@@ -987,6 +1126,7 @@ export function Viewer({
   return (
     <div className="viewer" ref={host}>
       <span className="anglechip" ref={chip} hidden />
+      {peel && <output className="peelreadout" ref={readout} />}
       {world &&
         objects.map((o, slot) => (
           <ViewerObject
@@ -997,7 +1137,9 @@ export function Viewer({
             object={o}
             mode={mode}
             optics={optics}
-            transparency={transparency}
+            // without float textures a peeling view stays opaque
+            transparency={transparency && (!peel || canPeel !== false)}
+            peel={canPeel ? peel : undefined}
             onSeeThrough={onSeeThrough}
           />
         ))}

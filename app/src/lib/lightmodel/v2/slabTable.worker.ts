@@ -1,11 +1,16 @@
-import { computeSlabTable, type SlabOptics } from './slabTable';
+import { lightRow, type SlabOptics } from './slabTable';
 
 const scope = self as unknown as {
-  onmessage: (e: MessageEvent<{ id: number; optics: SlabOptics }>) => void;
+  onmessage: (
+    e: MessageEvent<{ id: number; optics: SlabOptics; wall: number }>,
+  ) => void;
   postMessage: (m: unknown, transfer: Transferable[]) => void;
 };
 
 scope.onmessage = ({ data }) => {
-  const table = computeSlabTable(data.optics);
-  scope.postMessage({ id: data.id, table }, [table.r.buffer, table.t.buffer]);
+  const row = lightRow(data.optics, data.wall);
+  scope.postMessage({ id: data.id, row }, [
+    row.table.r.buffer,
+    row.table.t.buffer,
+  ]);
 };

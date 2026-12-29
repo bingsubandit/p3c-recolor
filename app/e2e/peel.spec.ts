@@ -1,0 +1,356 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+import { build } from 'vite';
+import type { Box, Scenario } from './peelHarness';
+
+// The depth-peeled view (?peel, components/viewerPeel.ts). First the renderer alone on boxes, against the same
+// composition in TypeScript (lib/peelLight.ts) on the ray's own crossings.
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+let harness: string;
+
+test.beforeAll(async () => {
+  const out = await build({
+    root: APP,
+    configFile: false,
+    logLevel: 'error',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: join(APP, 'e2e', 'peelHarness.ts'),
+        formats: ['iife'],
+        name: 'peelHarness',
+      },
+    },
+  });
+  const first = (Array.isArray(out) ? out[0] : out) as {
+    output: { code?: string }[];
+  };
+  harness = first.output[0].code!;
+});
+
+async function open(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.setContent('<!doctype html><body></body>');
+  await page.addScriptTag({ content: harness });
+  expect(await page.evaluate(() => window.peelHarness.supported)).toBe(true);
+  return errors;
+}
+
+const box = (
+  y: number,
+  depth: number,
+  row: number,
+  more: Partial<Box> = {},
+): Box => ({ at: [1.3, y, 0.7], size: [20, depth, 18], row, ...more });
+
+const run = (page: Page, s: Scenario) =>
+  page.evaluate((x) => window.peelHarness.run(x), s);
+
+/** 8-bit levels: the half-float average and the rounding of the output */
+const LEVELS = 2;
+
+async function matches(page: Page, s: Scenario, crossings: number) {
+  const r = await run(page, s);
+  expect(r.error).toBe(0);
+  expect(r.crossings).toBe(crossings);
+  for (let c = 0; c < 3; c++)
+    expect(
+      Math.abs(r.got[c] - r.want[c]),
+      `${JSON.stringify(r)}`,
+    ).toBeLessThanOrEqual(LEVELS);
+  return r.got;
+}
+
+const SCENES: Record<string, [Scenario, number]> = {
+  'two overlapping cubes': [{ boxes: [box(-5, 20, 0), box(8, 20, 1)] }, 4],
+  'two overlapping cubes the other way round': [
+    { boxes: [box(-5, 20, 1), box(8, 20, 0)] },
+    4,
+  ],
+  'touching cubes': [{ boxes: [box(-10, 20, 0), box(10, 20, 1)] }, 4],
+  'a cube inside a cube': [{ boxes: [box(0, 30, 0), box(0, 10, 2)] }, 4],
+  'a solid cube inside a walled one': [
+    { boxes: [box(0, 30, 0), box(0, 10, 2, { solid: true })] },
+    4,
+  ],
+  'three cubes inside one another, lit from the side': [
+    {
+      boxes: [box(0, 40, 0), box(0, 26, 1), box(0, 12, 2)],
+      lit: true,
+    },
+    6,
+  ],
+  'a solid cube before a hollow one, lit from the side': [
+    {
+      boxes: [box(-10, 10, 0, { solid: true }), box(10, 10, 1)],
+      lit: true,
+    },
+    4,
+  ],
+  'an inward wound cube, lit from the side': [
+    { boxes: [box(0, 20, 0, { inward: true })], lit: true },
+    2,
+  ],
+  'a painted cube': [{ boxes: [box(0, 20, 0, { far: 1 })] }, 2],
+  'an open box': [{ boxes: [box(0, 20, 0, { open: true })] }, 1],
+  'a solid cube': [{ boxes: [box(0, 20, 1, { solid: true })] }, 2],
+  'an inward wound cube': [{ boxes: [box(0, 20, 0, { inward: true })] }, 2],
+  'an opaque box behind': [
+    {
+      boxes: [box(0, 20, 0)],
+      opaque: {
+        at: [1.3, 30, 0.7],
+        size: [20, 10, 18],
+        color: [0.1, 0.6, 0.2],
+      },
+    },
+    2,
+  ],
+  'an opaque box between': [
+    {
+      boxes: [box(-20, 10, 0), box(20, 10, 1)],
+      opaque: { at: [1.3, 0, 0.7], size: [20, 6, 18], color: [0.6, 0.1, 0.2] },
+    },
+    2,
+  ],
+  'five boxes: past the eighth crossing': [
+    { boxes: [0, 1, 2, 3, 4].map((i) => box(-24 + 12 * i, 6, i % 3)) },
+    10,
+  ],
+  'while moving: four layers': [
+    { boxes: [box(-24, 6, 0), box(-12, 6, 1), box(0, 6, 2)], moving: true },
+    6,
+  ],
+  'a faded row': [{ boxes: [box(-10, 10, 0), box(10, 10, 1)], dim: [1] }, 4],
+  'real tables: solid behind walled': [
+    {
+      boxes: [box(-10, 8, 0), box(10, 8, 1, { solid: true })],
+      real: true,
+    },
+    4,
+  ],
+};
+
+for (const [name, [scene, crossings]] of Object.entries(SCENES))
+  test(`peel: ${name}`, async ({ page }) => {
+    const errors = await open(page);
+    await matches(page, scene, crossings);
+    expect(errors).toEqual([]);
+  });
+
+test('peel: order, winding', async ({ page }) => {
+  await open(page);
+  const of = async (name: string) => (await run(page, SCENES[name][0])).got;
+  expect(await of('two overlapping cubes')).not.toEqual(
+    await of('two overlapping cubes the other way round'),
+  );
+  expect(await of('an inward wound cube')).toEqual(
+    (await run(page, { boxes: [box(0, 20, 0)] })).got,
+  );
+});
+
+test('peel: the picture survives a lost context', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(
+    (s) => window.peelHarness.lost(s),
+    SCENES['two overlapping cubes'][0],
+  );
+  expect(r.after).toEqual(r.before);
+});
+
+test('peel: dispose frees what it made', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(
+    (s) => window.peelHarness.disposal(s),
+    SCENES['two overlapping cubes'][0],
+  );
+  expect(r.during.textures).toBeGreaterThan(r.before.textures);
+  expect(r.after).toEqual(r.before);
+});
+
+// ---- in the app ----
+const FIX = join(APP, 'tests', 'fixtures', 'files');
+/** CMY, white and a clear filament */
+const SETUP = JSON.stringify({
+  version: 1,
+  sets: [
+    {
+      id: 'e2e-clear',
+      name: 'CMYW + Clear',
+      filaments: [
+        ['Cyan', '#0086D6', 7.5],
+        ['Magenta', '#EC008C', 4.3],
+        ['Yellow', '#FFD100', 4.6],
+        ['Bambu White', '#FFFFFF', 3],
+        ['Clear', '#F2F2F2', 12],
+      ].map(([name, hex, td], i) => ({
+        slot: i + 1,
+        name,
+        hex,
+        td,
+        ...(i === 4
+          ? { transparency: { kind: 'clear', attenuationMm: 20 } }
+          : {}),
+      })),
+    },
+  ],
+  printerId: 'bambu-p3c',
+  setId: 'e2e-clear',
+});
+
+/** `setup`: the stored printer and filament setup; without one, the app's own default set */
+async function app(
+  page: Page,
+  query: string,
+  file = 'unpainted_cube.3mf',
+  setup: string | null = SETUP,
+) {
+  await page.addInitScript((value) => {
+    if (value && !localStorage.getItem('seeded')) {
+      localStorage.setItem('seeded', '1');
+      localStorage.setItem('p3c-recolor.setup.v1', value);
+    }
+  }, setup);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/?calphotons=100${query}`);
+  await page.locator('.stage input[type=file]').setInputFiles(join(FIX, file));
+  await expect(page.locator('.palette .row').first()).toBeVisible();
+}
+
+const view = (page: Page) => page.locator('.viewer');
+const atRest = (page: Page) =>
+  expect(view(page)).toHaveAttribute('data-peel', 'rest', { timeout: 40_000 });
+
+/** The canvas alone: the readout lies over it. */
+async function picture(page: Page) {
+  await page.addStyleTag({
+    content: '.peelreadout { visibility: hidden !important }',
+  });
+  await page.waitForTimeout(500);
+  return page.locator('.viewer canvas').screenshot();
+}
+
+async function seeThroughCube(page: Page, query: string) {
+  await app(page, query);
+  await page.locator('.palette .row .rowhead').first().click();
+  await page
+    .getByRole('checkbox', { name: 'Transparent', exact: true })
+    .check();
+}
+
+test('peel app: an opaque model is drawn pixel for pixel as without ?peel', async ({ browser }) => {
+  const shot = async (query: string) => {
+    const page = await browser.newPage();
+    await app(page, query, 'painted_cube.3mf', null);
+    await page.waitForTimeout(1500);
+    const png = await picture(page);
+    await expect(view(page)).not.toHaveAttribute('data-peel');
+    await page.close();
+    return png;
+  };
+  expect((await shot('&peel')).equals(await shot(''))).toBe(true);
+});
+
+/** The see-through cube, peeled and at rest; the page's errors are collected. */
+async function peeledCube(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seeThroughCube(page, '&peel');
+  // the set's estimate would change the colours (and its notice the picture) while pictures are compared
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await atRest(page);
+  return errors;
+}
+
+test('peel app: a see-through part is peeled, picked and turned', async ({ page }) => {
+  const errors = await peeledCube(page);
+  const readout = page.locator('.peelreadout');
+  await expect(readout).toContainText('8 layers · 12 triangles');
+  await expect(readout).toContainText(/rest \d+ ms/);
+  const peeled = await picture(page);
+
+  // picking: a click beside lets the row go, a click on the part takes it again
+  const rows = page.locator('.palette .row');
+  const box = (await page.locator('.viewer canvas').boundingBox())!;
+  await page.mouse.click(box.x + 20, box.y + box.height / 2);
+  await expect(rows.first()).not.toHaveClass(/active/);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(rows.first()).toHaveClass(/active/);
+
+  // a turn of the camera: drawn light, then refined
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(readout).toContainText(/moving \d+ ms/);
+  await atRest(page);
+
+  // the rotate rings lie over the peeled picture
+  await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await expect(view(page)).toHaveAttribute('data-rings', /\d/);
+  await atRest(page);
+  await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await atRest(page);
+
+  // and it is not the picture without peeling
+  await page.goto('/?calphotons=100');
+  await expect(page.locator('.palette .row').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect((await picture(page)).equals(peeled)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('peel app: a peeled part survives a lost context and can be hidden', async ({ page }) => {
+  const errors = await peeledCube(page);
+  const rows = page.locator('.palette .row');
+  const before = await picture(page);
+  await page.locator('.viewer canvas').evaluate(async (canvas) => {
+    const gl = (canvas as HTMLCanvasElement).getContext('webgl2')!;
+    const lose = gl.getExtension('WEBGL_lose_context')!;
+    const event = (name: string) =>
+      new Promise((done) =>
+        canvas.addEventListener(name, done, { once: true }),
+      );
+    const gone = event('webglcontextlost');
+    lose.loseContext();
+    await gone;
+    await new Promise((done) => setTimeout(done, 50));
+    const back = event('webglcontextrestored');
+    lose.restoreContext();
+    await back;
+  });
+  await atRest(page);
+  expect((await picture(page)).equals(before)).toBe(true);
+
+  // hidden: nothing left to peel; shown again: peeled as before
+  await rows.first().hover();
+  await page.getByRole('button', { name: 'Hide colour' }).first().click();
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  await page.getByRole('button', { name: 'Show colour' }).first().click();
+  await atRest(page);
+
+  expect(errors).toEqual([]);
+});
+
+test('peel app: without float textures the view stays opaque', async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const real = Reflect.get(proto, 'getExtension') as (
+      name: string,
+    ) => unknown;
+    Reflect.set(proto, 'getExtension', function (this: unknown, name: string) {
+      return name === 'EXT_color_buffer_float' ? null : real.call(this, name);
+    });
+  });
+  await seeThroughCube(page, '&peel');
+  await page.waitForTimeout(3000);
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  await expect(page.locator('.peelreadout')).toContainText('no layers');
+});

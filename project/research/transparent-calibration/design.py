@@ -49,10 +49,14 @@ SHOWN_T = (1.2, 2.0, 4.0, 8.0)
 
 FIL = 5
 IDX = dict(n=5, t=6, W=7, K=8, P=9, D=12)
+# two unknowns used by card_walls.py only: ln of what the side walls send back, and the roughness of the front
+R_WALL, ROUGH = 0.1, 0.1
+SHARED = 17  # unknowns that all photos share
 BASE_SD = (
     [SD_A] * 3
     + [SD_S, CLOUD_SLOPE, INDEX, FIRST_LAYER, R_WHITE, R_BLACK]
     + [R_OTHER] * 6
+    + [R_WALL, ROUGH]
 )
 
 
@@ -77,6 +81,8 @@ def physical(tab, fi, kind, t, floor, npar):
         j[range(3), [IDX[floor] + c for c in range(3)]] = d[4]
     elif floor:
         j[:, IDX[floor]] = d[4]
+    for extra in range(len(d) - 5):
+        j[:, 15 + extra] = d[5 + extra]
     return v, j
 
 
@@ -93,10 +99,10 @@ def plain(floor, npar):
 
 def jacobian(design, tab, fi):
     """Jacobian of all Lab readings; design = list of photos (light, room, repeats, readings (kind, t, x mm))."""
-    npar = 15 + 8 * len(design)
+    npar = SHARED + 8 * len(design)
     rows, sd = [], list(BASE_SD)
     for p, (light, room, repeats, readings) in enumerate(design):
-        b = 15 + 8 * p
+        b = SHARED + 8 * p
         lit = light == "front"
         sd += (
             [2, 2, 2, GRADIENT]
@@ -145,7 +151,7 @@ GROUP = dict(
 def shown_jac(flat, fi):
     out = []
     for kind, t in SHOWN:
-        v, j = physical(flat, fi, kind, t, None, 15)
+        v, j = physical(flat, fi, kind, t, None, SHARED)
         out.append(
             (o.lab(np.maximum(v, 1e-5)), dlab(np.maximum(v, 1e-5)) @ j[:, : FIL + 1])
         )
@@ -175,7 +181,7 @@ def score(design, tab, flat, only=None):
         if design:
             j, sd = jacobian(design, tab, fi)
         else:
-            j, sd = np.zeros((1, 15)), np.array(BASE_SD)
+            j, sd = np.zeros((1, SHARED)), np.array(BASE_SD)
         cov = np.linalg.inv(j.T @ j + np.diag(1 / sd**2))
         errs.append(error(shown_jac(flat, fi), cov[: FIL + 1, : FIL + 1]))
         bits.append(
