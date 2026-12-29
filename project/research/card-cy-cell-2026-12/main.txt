@@ -1,0 +1,57 @@
+sets 32 validity 0.299
+mean dE00 pooled over the three truths; change against the card now (one-sided 95 % upper limit); allowed worsening s_g
+C+Y    estimate  6.48 now  3.77 | swap -0.169 (-0.041) | add -0.108 (-0.042) | s 0.509
+M+Y    estimate  7.83 now  2.45 | swap +0.004 (+0.109) | add -0.010 (+0.064) | s 0.505
+C+M    estimate  6.89 now  2.33 | swap -0.218 (-0.090) | add -0.003 (+0.077) | s 0.511
+C+M+Y  estimate 10.96 now  2.38 | swap -0.099 (+0.051) | add -0.109 (-0.036) | s 0.362
+white  estimate  4.61 now  2.44 | swap -0.076 (-0.030) | add +0.002 (+0.038) | s 0.254
+black  estimate  7.53 now  2.84 | swap -0.080 (+0.065) | add +0.080 (+0.155) | s 0.415
+mean   estimate  7.38 now  2.70 | swap -0.106 (-0.012) | add -0.025 (+0.022) | s 0.294
+worst  estimate 15.65 now  6.09 | swap -0.298 (-0.130) | add -0.057 (+0.090) | s 0.641
+
+by truth
+three    C+Y    now  1.05 swap -0.007 add +0.001
+three    M+Y    now  1.38 swap -0.031 add +0.015
+three    C+M    now  1.32 swap +0.010 add +0.057
+three    C+M+Y  now  1.14 swap -0.083 add +0.037
+three    white  now  1.22 swap -0.062 add +0.030
+three    black  now  1.72 swap +0.047 add +0.075
+three    mean   now  1.30 swap -0.021 add +0.036
+three    worst  now  3.01 swap -0.021 add +0.056
+spectral C+Y    now  2.66 swap -0.258 add -0.141
+spectral M+Y    now  2.56 swap -0.061 add -0.095
+spectral C+M    now  2.63 swap -0.377 add +0.026
+spectral C+M+Y  now  2.77 swap -0.214 add -0.156
+spectral white  now  2.46 swap -0.103 add -0.010
+spectral black  now  3.36 swap -0.243 add +0.137
+spectral mean   now  2.74 swap -0.209 add -0.040
+spectral worst  now  6.05 swap -0.603 add -0.061
+green    C+Y    now  7.60 swap -0.240 add -0.184
+green    M+Y    now  3.41 swap +0.105 add +0.052
+green    C+M    now  3.04 swap -0.289 add -0.092
+green    C+M+Y  now  3.22 swap +0.001 add -0.209
+green    white  now  3.63 swap -0.062 add -0.013
+green    black  now  3.46 swap -0.043 add +0.028
+green    mean   now  4.06 swap -0.088 add -0.070
+green    worst  now  9.21 swap -0.271 add -0.167
+
+by true strength (cyan, yellow in ln 2)
+(-1, 1) 8 swap C+Y -0.161 swap M+Y -0.003 swap mean -0.074 add C+Y -0.142 add M+Y -0.121 add mean -0.069
+(0, 0) 8 swap C+Y -0.054 swap M+Y +0.242 swap mean +0.042 add C+Y -0.067 add M+Y +0.113 add mean +0.008
+(1, -1) 8 swap C+Y -0.315 swap M+Y -0.202 swap mean -0.328 add C+Y -0.125 add M+Y -0.032 add mean -0.040
+(1, 1) 8 swap C+Y -0.144 swap M+Y -0.020 swap mean -0.065 add C+Y -0.098 add M+Y +0.001 add mean +0.001
+
+worst recipe of the group, mean over sets
+C+Y    now 4.59 swap -0.165 add -0.101
+M+Y    now 3.18 swap -0.032 add -0.044
+C+M    now 3.28 swap -0.253 add -0.010
+C+M+Y  now 3.32 swap -0.079 add -0.134
+white  now 4.37 swap -0.116 add -0.063
+black  now 4.78 swap -0.227 add +0.108
+
+ swap passes {"1 mean over groups falls": true, "2 C+Y falls, by 0.15 or more": true, "3 no other group worse than s_g": true, "4 worst recipe not worse than s": true, "5 no group worse than s_g in any truth": true, "6 C+Y gain larger than any loss": true}
+
+ add does not pass {"1 mean over groups falls": false, "2 C+Y falls, by 0.15 or more": false, "3 no other group worse than s_g": true, "4 worst recipe not worse than s": true, "5 no group worse than s_g in any truth": true, "6 C+Y gain larger than any loss": true}
+
+add against swap, mean over the groups +0.081 (+0.173)
+RECOMMENDED: swap
