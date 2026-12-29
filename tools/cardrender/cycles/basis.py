@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One picture per lamp of a scene, each lamp at radiance 1 (Cycles light groups). Any lamp brightness and colour is
+"""One picture per lamp of a scene, each per unit of that lamp's radiance (Cycles light groups). Any lamp brightness and colour is
 then a weighted sum of them: light adds.
 
 python basis.py SCENE.json OUT --alpha A [--samples N] [--frame-samples N] [--frame-step K]
@@ -21,13 +21,16 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "render")]
 import scene as sc  # noqa: E402
 
 
-def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4):
+def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4, unit=None, halves=False):
     import bpy
     import OpenEXR
 
     real = [q["radiance"] for q in spec["lights"]]
-    for q in spec["lights"]:
-        q["radiance"] = [1.0, 1.0, 1.0]
+    # the radiance each lamp is rendered at, divided out again: the renderer spends its samples by the light a lamp
+    # gives, so a lamp far weaker than the others comes out as noise
+    unit = np.ones(len(real)) if unit is None else np.asarray(unit, float)
+    for q, v in zip(spec["lights"], unit):
+        q["radiance"] = [float(v)] * 3
     os.makedirs(out, exist_ok=True)
     cam = spec["camera"]
     with tempfile.TemporaryDirectory() as tmp:
@@ -66,7 +69,10 @@ def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4):
                 f"sum of lamps / whole {share:.4f}, {time.time() - start:.0f} s",
                 flush=True,
             )
-            np.save(os.path.join(out, name + ".npy"), stack.astype("f4"))
+            np.save(
+                os.path.join(out, name + ".npy"),
+                (stack / unit[:, None, None, None]).astype("f4"),
+            )
 
         if samples:
             sc.film(
@@ -77,6 +83,8 @@ def run(spec, out, alpha, samples=256, frame_samples=128, step=4, threads=4):
             scene, spec, cam["width"] // step, cam["height"] // step, cam["f"] / step
         )
         shoot("frame", frame_samples, 2)
+        if halves:  # the same again with other samples, to tell the render's own noise
+            shoot("frame2", frame_samples, 3)
     facts = dict(alpha=alpha, camera=cam, step=step, radiance=real)
     with open(os.path.join(out, "facts.json"), "w") as f:
         json.dump(facts, f)

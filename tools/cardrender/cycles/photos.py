@@ -104,6 +104,20 @@ def scene_of(spec, view):
     return spec
 
 
+def on_face(lamps):
+    """Light on the middle of the face per unit radiance of each of the 50 lamps."""
+    shapes = [
+        {k: np.array(q[k], float) for k in ("centre", "a", "b")} for q in lamps[:48]
+    ] + small_lamps()
+    return lightfit.transfer(TARGET[None], shapes, [], (0, -1, 0), 1.0)[0]
+
+
+def render_radiance(lamps):
+    """Each small lamp is rendered as bright on the face as the whole room, the room's lamps at 1."""
+    light = on_face(lamps)
+    return np.r_[np.ones(48), light[:48].sum() / light[48:]]
+
+
 def weights(spec, rng):
     """One lighting: the brightness of each of the 50 lamps."""
     lamps = spec["lights"]
@@ -114,17 +128,12 @@ def weights(spec, rng):
         i = rng.integers(16, 48)  # a wall lamp
         near = np.argsort(((centres - centres[i]) ** 2).sum(1))[: rng.integers(1, 4)]
         out[near] *= rng.uniform(*WINDOW_TIMES)
-    # light on the middle of the face per unit radiance of each lamp
-    shapes = [
-        {k: np.array(q[k], float) for k in ("centre", "a", "b")}
-        for q in lamps[:48]
-    ] + small_lamps()
-    on_face = lightfit.transfer(TARGET[None], shapes, [], (0, -1, 0), 1.0)[0]
-    room = on_face[:48].sum()
+    light = on_face(lamps)
+    room = light[:48].sum()
     for j in (48, 49):
         if rng.random() < ON:
             share = np.exp(rng.uniform(*np.log(LAMP_SHARE)))
-            out[j] = share * room / on_face[j]
+            out[j] = share * room / light[j]
     return out
 
 
@@ -141,31 +150,42 @@ def read(folders):
     for folder in folders:
         with open(os.path.join(folder, "facts.json")) as f:
             facts = json.load(f)
-        stack = np.load(os.path.join(folder, "frame.npy"))
-        each = [reader.parts(image, facts["camera"], facts["step"]) for image in stack]
-        parts = [np.stack([p[i] for p in each]) for i in range(3)]
+        halves = []
+        for name in ("frame.npy", "frame2.npy"):
+            stack = np.load(os.path.join(folder, name))
+            each = [
+                reader.parts(image, facts["camera"], facts["step"]) for image in stack
+            ]
+            halves.append([np.stack([p[i] for p in each]) for i in range(3)])
+        parts = halves
         by_alpha.setdefault(facts["alpha"], {})[facts["view"]] = (parts, facts)
     black = black_cells()
     for alpha, seen in sorted(by_alpha.items()):
         assert sorted(seen) == list(range(5)), (alpha, sorted(seen))
         spec = seen[0][1]["scene"]
         rng = np.random.default_rng(SEED_PHOTOS)
-        moved = []
+        moved, noise = [], []
         for _ in range(SETS):
             photos = []
             for _ in range(IN_A_SET):
-                parts = seen[int(rng.integers(5))][0]
+                halves = seen[int(rng.integers(5))][0]
                 w = weights(spec, rng)
-                photos.append(
-                    reader.readings(
-                        *[np.einsum("l...c,l->...c", p, w) for p in parts]
-                    )
-                )
+                lit = [
+                    [np.einsum("l...c,l->...c", p, w) for p in half] for half in halves
+                ]
+                one, two = (reader.readings(*half) for half in lit)
+                # half the difference of two renders of one photo is the noise left in their mean
+                noise.append(compare.de00(one, two) / 2)
+                photos.append(reader.readings(*[(x + y) / 2 for x, y in zip(*lit)]))
             photos = np.array(photos)
             for i in range(IN_A_SET):
                 others = np.delete(photos, i, 0).mean(0)
                 moved.append(compare.de00(photos[i], others))
-        moved = np.array(moved)
+        moved, noise = np.array(moved), np.array(noise)
+        print(
+            f"alpha {alpha}: render noise, cells with black {np.median(noise[:, black]):.2f},"
+            f" without {np.median(noise[:, ~black]):.2f}"
+        )
         print(
             f"alpha {alpha}: cells with black {np.median(moved[:, black]):.2f}, without {np.median(moved[:, ~black]):.2f},"
             f" all {np.median(moved):.2f}"
@@ -181,7 +201,7 @@ def main():
     r.add_argument("out")
     r.add_argument("--view", type=int, required=True)
     r.add_argument("--alpha", type=float, required=True)
-    r.add_argument("--frame-samples", type=int, default=128)
+    r.add_argument("--frame-samples", type=int, default=192)
     sub.add_parser("read").add_argument("dirs", nargs="+")
     a = ap.parse_args()
     if a.what == "read":
@@ -192,7 +212,15 @@ def main():
     with open(a.scene) as f:
         spec = scene_of(json.load(f), views()[a.view])
     lights = [dict(q) for q in spec["lights"]]
-    basis.run(spec, a.out, a.alpha, samples=0, frame_samples=a.frame_samples)
+    basis.run(
+        spec,
+        a.out,
+        a.alpha,
+        samples=0,
+        frame_samples=a.frame_samples,
+        unit=render_radiance(spec["lights"]),
+        halves=True,
+    )
     path = os.path.join(a.out, "facts.json")
     with open(path) as f:
         facts = json.load(f)

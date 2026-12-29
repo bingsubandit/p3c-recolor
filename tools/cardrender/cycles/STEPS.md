@@ -88,6 +88,14 @@ Run 52608134800. Median dE00 to the true value over the 16 cells, roughness 0.1 
   reader has no correction for this; the model says it happens, no photo was asked.
 - The eight predictions of step 1 held. Medians do not add.
 
+## Step 2, first run: **void, the small lamps were noise** (run 52619142552, 1.8 runner-hours)
+
+It printed 6.0 / 5.5 / 5.6 with black and 5.9 / 6.6 / 6.3 without (roughness 0.1 / 0.2 / 0.4). The two small lamps gave
+about 1/500 of a room lamp's share of samples: 79 and 98 % of the pixels of a white strip were zero in their pictures,
+and scaled up to their drawn brightness that noise made the photos. Not evidence either way. Rerun: the same views,
+lamps, ranges, seeds, lines and predictions; each small lamp is rendered as bright on the face as the room and divided
+out again, 2 x 192 samples in place of 128, so the noise left can be stated.
+
 ## Step 2, predictions (written before the run)
 
 `cycles/photos.py` holds every range and seed; drawn from them, before any picture:
