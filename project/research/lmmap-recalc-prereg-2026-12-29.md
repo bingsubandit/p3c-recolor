@@ -26,3 +26,9 @@ cause (not verified): black and white are held at the estimate.
   b = lmmap on the biased ones. Error: the test's (median dE00 over the true colour-cell readings).
 - If `reader-all` is not really worse, the test's one-card comparison may be replaced by this one over seeds. If it is,
   stop and report: a limit of holding black and white. `AUTO_RECALCULATE` stays false either way.
+
+## Results (added after the runs; 8 seeds, mean difference a - b in dE00 [95 % interval])
+
+- `refit-builtin` -0.81 [-1.60, -0.03]; `refit-main3a` -0.94 [-2.38, 0.50]. Neither really worse: the rule is used.
+- `reader-all` -1.56 [-1.76, -1.36]; `reader-colours` -1.48 [-1.65, -1.31]. Recalculation is better in both: the
+  one-card comparison of the slow test is replaced by this one. The cause of its one noise-free case is not found.
