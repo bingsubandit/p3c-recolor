@@ -19,28 +19,16 @@ jobs:
       max-parallel: 6
       matrix:
         include:
-          - name: face-0.1
-            run: diag.py render ../render/scenes/card_0056.json face ../../../out --alpha 0.1 --scale 6 --samples 64
-          - name: face-0.4
-            run: diag.py render ../render/scenes/card_0056.json face ../../../out --alpha 0.4 --scale 6 --samples 64
-          - name: level-ref
-            run: diag.py render ../render/scenes/card_0056.json ref ../../../out
-          - name: level-black-volume
-            run: diag.py render ../render/scenes/card_0056.json black-volume ../../../out
-          - name: level-no-surface
-            run: diag.py render ../render/scenes/card_0056.json no-surface ../../../out
-          - name: level-white-dim
-            run: diag.py render ../render/scenes/card_0056.json white-dim ../../../out
-          - name: level-light-uniform
-            run: diag.py render ../render/scenes/card_0056.json light-uniform ../../../out
-          - name: level-no-phone
-            run: diag.py render ../render/scenes/card_0056.json no-phone ../../../out
-          - name: t1-ref
-            run: diag.py render ../render/scenes/t1_0048.json ref ../../../out
-          - name: t1-groove-overlap
-            run: diag.py render ../render/scenes/t1_0048.json groove-overlap ../../../out
-          - name: t1-groove-none
-            run: diag.py render ../render/scenes/t1_0048.json groove-none ../../../out
+          - name: sky-rough-0.1
+            run: even.py card ../render/scenes/card_0056_full.json ../../../out --surface rough --alpha 0.1
+          - name: sky-rough-0.4
+            run: even.py card ../render/scenes/card_0056_full.json ../../../out --surface rough --alpha 0.4
+          - name: sky-flat
+            run: even.py card ../render/scenes/card_0056_full.json ../../../out --surface flat
+          - name: sky-flat-fine
+            run: even.py card ../render/scenes/card_0056_full.json ../../../out --surface flat --step 2 --samples 256
+          - name: slabs
+            run: even.py slabs ../render/scenes/card_0056_full.json ../../../out --samples 2048
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

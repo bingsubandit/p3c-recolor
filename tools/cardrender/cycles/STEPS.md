@@ -44,3 +44,25 @@ drawn lamps, so neither rests on this fit; continued with that said.
   top 2.7 / 1.6 of the photo: the black surfaces stay wrong.
 - True value, stated: the exact radiance of an endless smooth 6 mm slab of the recipe under even light, first surface
   reflection included, put through the reader's formula with the white and black slabs (`render/truth.py`).
+
+## Step 1, predictions (written before any reading of these renders was computed)
+
+The common error: median over the 16 cells of dE00 between a cell's reading and its true value, the reading taken from
+the mean of the evaluation's 200 drawn lightings (`render/reader.py`, the evaluation's formula; roughness 0.1 / 0.4).
+
+The ladder, each rung the one above with one thing switched off:
+
+| rung | scene                                                                                     | prediction (0.1 / 0.4)     |
+| ---- | ----------------------------------------------------------------------------------------- | -------------------------- |
+| a    | 200 drawn lightings (existing renders)                                                    | 2.4 / 4.4 again            |
+| b    | the room's 48 lamps equal (existing renders)                                              | 1.5 to 3.5 / 2.5 to 5      |
+| c    | uniform sky: no lamps, paper or phone (`even.py card`)                                    | 1.0 to 3.0 / 2.0 to 4.0    |
+| d    | surface off: flat smooth faces, the interface the true value assumes stays                | 0.5 to 1.5                 |
+| e    | coarse picture off: the same at twice the resolution                                      | within 0.3 of d            |
+| f    | neighbours off: each plastic alone, endless slab, at the camera's angle (`even.py slabs`) | 0.1 to 0.8                 |
+| g    | the same seen along the normal, as the true value is                                      | 0.3 or less (the E1 check) |
+
+The evaluation's order is surface, neighbours, coarse picture; the coarse picture is switched off before the
+neighbours here, because a lone slab has no picture detail to resolve. The angle of view is a cause of its own (rung
+g). Pass: g within 0.3 dE00 (median and every cell reported), and a to g assigned. Stop: more than 1 dE00 left at g,
+or a step of the ladder that no named switch explains.
