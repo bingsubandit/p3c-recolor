@@ -585,7 +585,12 @@ test('peel app: on a phone the readout is one line clear of the model controls',
   const line = await box('.peelreadout');
   // one line: a button's height
   expect(line.height).toBeLessThanOrEqual(48);
-  for (const other of ['.factsline', '.rail', '.viewswitch']) {
+  for (const other of [
+    '.ui-sheet',
+    '.stagetools',
+    '.viewswitch',
+    '.stagesteps',
+  ]) {
     const o = await box(other);
     const apart =
       line.x + line.width <= o.x ||

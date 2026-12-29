@@ -1,0 +1,154 @@
+// The phone layout: the sheet by drag with the model turned beside it, and no control lying on another.
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+const CUBE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'tests',
+  'fixtures',
+  'files',
+  'painted_cube.3mf',
+);
+
+async function open(page: Page) {
+  await page.goto('/?calphotons=100');
+  await page.locator('.stage input[type=file]').setInputFiles(CUBE);
+  await expect(page.locator('.palette .row')).toHaveCount(3);
+}
+
+const handle = (page: Page) =>
+  page.getByRole('button', { name: /^Panel height/ });
+
+async function dragHandle(page: Page, by: number) {
+  const b = (await handle(page).boundingBox())!;
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + by, { steps: 8 });
+  await page.mouse.up();
+}
+
+/** Controls in view that pass the window's edge or lie on one another; under a full sheet the stage does not count. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const full = document.querySelector('.ui-sheet[data-snap="full"]');
+    const within = full
+      ? '.topbar, .ui-sheet'
+      : '.topbar, .ui-sheet, .stagehead, .stagesteps';
+    // what a scrolled or clipped parent leaves of a control
+    const seen = (el: Element) => {
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const q = p.getBoundingClientRect();
+        left = Math.max(left, q.left);
+        top = Math.max(top, q.top);
+        right = Math.min(right, q.right);
+        bottom = Math.min(bottom, q.bottom);
+      }
+      return { left, top, right, bottom };
+    };
+    const shown = [...document.querySelectorAll('button, input, label')]
+      .filter((el) => el.closest(within) && !el.closest('[hidden]'))
+      .filter((el) => getComputedStyle(el).opacity !== '0')
+      .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => ({ el, r: seen(el) }))
+      .filter(({ r }) => r.right - r.left > 2 && r.bottom - r.top > 2);
+    const name = (el: Element) =>
+      el.getAttribute('aria-label') || el.textContent || el.className;
+    const out = shown
+      .filter(({ r }) => r.left < -0.5 || r.right > window.innerWidth + 0.5)
+      .map(({ el }) => `${name(el)} off the screen`);
+    // a row's own parts lie on the row's button on purpose
+    const row = (el: Element) => el.closest('.rowhead');
+    for (const [i, a] of shown.entries())
+      for (const b of shown.slice(i + 1))
+        if (
+          !a.el.contains(b.el) &&
+          !b.el.contains(a.el) &&
+          !(row(a.el) && row(a.el) === row(b.el)) &&
+          Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0.5 &&
+          Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 0.5
+        )
+          out.push(`${name(a.el)} on ${name(b.el)}`);
+    return out;
+  });
+
+test('a colour opens, the sheet is dragged and the model is turned beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const sheet = page.locator('.ui-sheet');
+  const canvas = page.locator('.viewer canvas');
+  await page.locator('.palette .row .rowhead').first().click();
+  await expect(page.getByRole('heading', { name: 'Colour 1' })).toBeVisible();
+  const half = (await canvas.boundingBox())!.height;
+  await dragHandle(page, -350);
+  await expect(sheet).toHaveAttribute('data-snap', 'full');
+  await dragHandle(page, 600);
+  await expect(sheet).toHaveAttribute('data-snap', 'peek');
+  // the view takes what the sheet leaves
+  await expect
+    .poll(async () => (await canvas.boundingBox())!.height)
+    .toBeGreaterThan(half + 150);
+  const before = await canvas.screenshot();
+  const b = (await canvas.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.7, b.y + b.height * 0.5, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await canvas.screenshot()).equals(before))
+    .toBe(false);
+  // a temporary page is dragged away from low: back to the palette
+  await dragHandle(page, 140);
+  await expect(page.locator('.palette .row').first()).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Colour 1' })).toHaveCount(0);
+});
+
+for (const [name, size] of [
+  ['small', { width: 360, height: 640 }],
+  ['usual', { width: 390, height: 664 }],
+  ['tall', { width: 430, height: 932 }],
+] as const)
+  test(`no control lies on another: a ${name} phone`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page);
+    expect(await faults(page), 'half').toEqual([]);
+    for (const [key, state] of [
+      ['End', 'low'],
+      ['Home', 'full'],
+    ]) {
+      await handle(page).press(key);
+      await page.waitForTimeout(400);
+      expect(await faults(page), state).toEqual([]);
+    }
+    await handle(page).press('ArrowDown');
+    await page.locator('.palette .row .rowhead').first().click();
+    await page.waitForTimeout(400);
+    expect(await faults(page), 'colour').toEqual([]);
+    await page.getByRole('button', { name: 'Back to palette' }).click();
+    await page.getByRole('button', { name: /^Print summary/ }).click();
+    expect(await faults(page), 'summary').toEqual([]);
+  });
+
+test.describe('held sideways', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  test('the panel is a column beside the model and no control lies on another', async ({ page }) => {
+    await open(page);
+    await expect(handle(page)).toHaveCount(0);
+    const sheet = (await page.locator('.ui-sheet').boundingBox())!;
+    const stage = (await page.locator('.stage').boundingBox())!;
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(stage.x + 1);
+    expect(stage.width).toBeGreaterThan(450);
+    expect(await faults(page), 'palette').toEqual([]);
+    await page.locator('.palette .row .rowhead').first().click();
+    expect(await faults(page), 'colour').toEqual([]);
+  });
+});

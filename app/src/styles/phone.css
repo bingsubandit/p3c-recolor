@@ -1,0 +1,236 @@
+/* The phone layouts (`hooks/usePhoneLayout.ts`): the model has the screen, the panel is a bottom sheet (upright) or
+   a column at the side (sideways). Loaded after the other sheets. */
+
+/* the top bar: menu, setup, Export */
+.shell[data-layout] .topbar {
+  height: auto;
+  min-height: var(--bar-h);
+  padding: env(safe-area-inset-top) max(var(--s-2), env(safe-area-inset-right))
+    0 max(var(--s-2), env(safe-area-inset-left));
+}
+.shell[data-layout] .topbar :is(.modeltitle, .grow) {
+  display: none;
+}
+.shell[data-layout] .topbar .export {
+  position: static;
+  flex: none;
+  min-width: 0;
+  height: var(--tap);
+  margin: 0 0 0 auto;
+}
+.shell[data-layout] .dock {
+  display: contents;
+}
+
+@media (max-width: 370px) {
+  .shell[data-layout="sheet"] .topbar .setupchip .spools {
+    display: none;
+  }
+}
+
+/* every control is a full target */
+.shell[data-layout] :is(.ui-btn:not(.setupchip), .ui-ibtn, .ui-toggle button) {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.shell[data-layout] main button.iconbtn:not(.ui-btn) {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+/* ---- workspace ---- */
+.shell[data-layout="sheet"] main.workspace.has-model {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell[data-layout="side"] main.workspace.has-model {
+  grid-template-columns: var(--sheet-w) minmax(0, 1fr);
+}
+.shell[data-layout] main.workspace .splitter {
+  display: none;
+}
+.shell[data-layout="side"] .ui-sheet {
+  grid-column: 1;
+  grid-row: 1;
+}
+.shell[data-layout="side"] .stage {
+  grid-column: 2;
+  grid-row: 1;
+}
+/* the two pages of the sheet */
+.shell[data-layout] .ui-sheet > aside {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: none;
+  visibility: visible;
+  transition: none;
+  container-type: inline-size;
+}
+.shell[data-layout] .ui-sheet aside.left .leftscroll {
+  flex: none;
+  overflow: visible;
+}
+.shell[data-layout] .ui-sheet aside .palhead {
+  padding-top: 0;
+  border-bottom: 0;
+}
+.shell[data-layout] .ui-sheet aside.left .palctl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--ctl-min), 1fr));
+  align-items: start;
+}
+
+/* a colour is a page of the sheet: hide and keep-mix sit beside the way back */
+.shell[data-layout] .ui-sheet .inspector {
+  position: relative;
+}
+.shell[data-layout] .ui-sheet .insback {
+  display: flex;
+  padding: 0 var(--s-2);
+}
+.shell[data-layout] .ui-sheet .insbtns {
+  position: absolute;
+  top: 0;
+  right: var(--s-3);
+  flex-direction: row;
+}
+
+/* sideways the column is narrow and has the desktop's width of window: rows as on a phone held upright */
+.shell[data-layout="side"] .ui-sheet .palette .rowhead {
+  grid-template-columns: auto minmax(0, 1fr) auto var(--s-6) calc(
+      var(--tap) * 2
+    );
+}
+.shell[data-layout="side"] .ui-sheet .rowbtns {
+  flex-direction: row;
+}
+.shell[data-layout="side"] .ui-sheet .rowbtns .ui-ibtn {
+  width: var(--tap);
+  height: var(--tap);
+}
+.shell[data-layout="side"] .ui-sheet .factsline .ic.flip {
+  display: none;
+}
+
+/* the print summary: one slim line in the sheet */
+.shell[data-layout] .ui-sheet .ui-btn.factsline {
+  position: static;
+  flex: none;
+  align-self: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: auto;
+  height: auto;
+  margin: 0 var(--s-3);
+  box-shadow: none;
+  background: var(--tint);
+}
+.shell[data-layout] .ui-sheet .factspanel {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  top: calc(var(--sheet-handle) + var(--tap));
+  bottom: env(safe-area-inset-bottom);
+  width: auto;
+  max-height: none;
+  overflow-y: auto;
+  box-shadow: none;
+}
+.shell[data-layout="side"] .ui-sheet .factspanel {
+  top: var(--tap);
+}
+
+/* ---- the stage ---- */
+/* the canvas is what the sheet leaves free; at full it stays as at half */
+.shell[data-layout="sheet"] .has-model .viewer {
+  top: 0;
+  bottom: 50%;
+}
+.shell[data-layout="sheet"]
+  .has-model:has(.ui-sheet[data-snap="peek"])
+  .viewer {
+  bottom: var(--sheet-peek);
+}
+.shell[data-layout] .stagehead {
+  display: block;
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--tap) + var(--s-2) * 2 + var(--s-1) * 2);
+  pointer-events: none;
+}
+.shell[data-layout] .stagehead :is(.viewswitch, .ui-toolbar, .toolpanel) {
+  pointer-events: auto;
+}
+.shell[data-layout] .stagehead .viewswitch {
+  top: var(--s-2);
+  left: var(--s-2);
+  translate: none;
+}
+.shell[data-layout] .stagehead .stagetools {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  display: flex;
+  gap: var(--s-1);
+  padding: var(--s-1);
+}
+.shell[data-layout] .stagehead .toolpanel:not(.stagetools) {
+  top: calc(var(--tap) + var(--s-6));
+  right: var(--s-2);
+  max-width: calc(100% - var(--s-4));
+}
+.shell[data-layout] .stagehead .toolpanel.axiskeys {
+  top: calc(var(--tap) * 2 + var(--s-7));
+}
+.shell[data-layout] .stagesteps {
+  position: absolute;
+  z-index: 5;
+  left: var(--s-2);
+  bottom: calc(50% + var(--s-2));
+  display: flex;
+  gap: 0;
+  padding: 0;
+}
+.shell[data-layout="sheet"]
+  .has-model:has(.ui-sheet[data-snap="peek"])
+  .stagesteps {
+  bottom: calc(var(--sheet-peek) + var(--s-2));
+}
+.shell[data-layout="side"] .stagesteps {
+  bottom: calc(var(--s-2) + env(safe-area-inset-bottom));
+}
+.shell[data-layout] .peelreadout {
+  left: auto;
+  right: var(--s-2);
+  bottom: calc(50% + var(--s-2));
+  align-items: flex-end;
+  max-width: calc(100% - var(--tap) * 2 - var(--s-6));
+}
+.shell[data-layout="sheet"]
+  .has-model:has(.ui-sheet[data-snap="peek"])
+  .peelreadout {
+  bottom: calc(var(--sheet-peek) + var(--s-2));
+}
+.shell[data-layout="side"] .peelreadout {
+  bottom: var(--s-2);
+}
+/* messages come in under the top bar and the tools, clear of the sheet */
+:root:not(:has(.setuppanel)) .shell[data-layout]:has(.ui-sheet) .messages {
+  top: calc(var(--bar-h) + var(--tap) + var(--s-6));
+  bottom: auto;
+}

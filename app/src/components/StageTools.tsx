@@ -9,8 +9,10 @@ import { useExclusive } from '../hooks/useExclusive';
 import { AXES, SNAP_DEG, type Axis } from '../lib/rotateGizmo';
 import {
   Button,
+  Icon,
   IconButton,
   LightDial,
+  Menu,
   Segmented,
   Toggle,
   Toolbar,
@@ -158,7 +160,10 @@ export function StageRail({
   plate,
   onPlate,
   orient,
+  compact = false,
 }: {
+  /** phone: a short row, the rarer tools in a menu */
+  compact?: boolean;
   onFit: () => void;
   light: LightId;
   onLight: (id: LightId) => void;
@@ -185,7 +190,9 @@ export function StageRail({
         return;
       e.preventDefault();
       // what was focused goes away with the tool: the focus returns to the button that opened it
-      const back = open ? '[aria-label^="Lighting"]' : '[aria-label="Rotate"]';
+      const back = open
+        ? '[aria-label^="Lighting"], [aria-label="More view tools"]'
+        : '[aria-label="Rotate"]';
       if (at?.closest('.toolpanel'))
         root.current?.querySelector<HTMLElement>(back)?.focus();
       setOpen(false);
@@ -219,31 +226,72 @@ export function StageRail({
       onClick={run}
     />
   );
+  const fit = tool('maximize', 'Fit view', 'Fit view', onFit);
+  const rotate = tool('rotate-3d', 'Rotate', 'Rotate', () => onToggle(!on), {
+    'aria-expanded': on,
+  });
   return (
     <div ref={root}>
-      <Toolbar name="View tools" column className="rail">
-        {tool('maximize', 'Fit view', 'Fit view', onFit)}
-        {tool(
-          'sun',
-          `Lighting: ${presetOf(light).label}`,
-          'Lighting',
-          () => setOpen((o) => !o),
-          { 'aria-expanded': open },
-        )}
-        {tool('rotate-3d', 'Rotate', 'Rotate', () => onToggle(!on), {
-          'aria-expanded': on,
-        })}
-        {tool('grid-3x3', 'Build plate', 'Build plate', () => onPlate(!plate), {
-          pressed: plate,
-        })}
-        {tool(
-          'droplets',
-          'Show transparency',
-          'Show transparency',
-          () => onSeeThrough(!seeThrough),
-          { pressed: seeThrough },
-        )}
-      </Toolbar>
+      {compact ? (
+        <Toolbar name="View tools" className="stagetools">
+          {fit}
+          {rotate}
+          <Menu
+            label="More view tools"
+            align="end"
+            items={[
+              {
+                id: 'light',
+                label: `Lighting: ${presetOf(light).label}`,
+                icon: 'sun',
+                onSelect: () => setOpen(true),
+              },
+              {
+                id: 'plate',
+                label: 'Build plate',
+                checked: plate,
+                onSelect: () => onPlate(!plate),
+              },
+              {
+                id: 'see',
+                label: 'Show transparency',
+                checked: seeThrough,
+                onSelect: () => onSeeThrough(!seeThrough),
+              },
+            ]}
+          >
+            <Icon name="ellipsis" size={20} />
+          </Menu>
+        </Toolbar>
+      ) : (
+        <Toolbar name="View tools" column className="rail">
+          {fit}
+          {tool(
+            'sun',
+            `Lighting: ${presetOf(light).label}`,
+            'Lighting',
+            () => setOpen((o) => !o),
+            { 'aria-expanded': open },
+          )}
+          {rotate}
+          {tool(
+            'grid-3x3',
+            'Build plate',
+            'Build plate',
+            () => onPlate(!plate),
+            {
+              pressed: plate,
+            },
+          )}
+          {tool(
+            'droplets',
+            'Show transparency',
+            'Show transparency',
+            () => onSeeThrough(!seeThrough),
+            { pressed: seeThrough },
+          )}
+        </Toolbar>
+      )}
       {open && (
         <LightPanel
           value={light}

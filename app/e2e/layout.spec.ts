@@ -21,7 +21,7 @@ test.describe('phone layout (390x844)', () => {
     await expect(page.locator('.palette .row')).toHaveCount(3);
     const stage = await page.locator('.stage').boundingBox();
     expect(stage!.width).toBeGreaterThan(380);
-    const sheet = await page.locator('aside.left').boundingBox();
+    const sheet = await page.locator('.ui-sheet').boundingBox();
     expect(sheet!.width).toBeGreaterThan(380);
     // the sheet sits on the lower part of the viewer, the model stays visible above it
     expect(sheet!.y).toBeGreaterThan(stage!.y + stage!.height * 0.3);
@@ -30,36 +30,35 @@ test.describe('phone layout (390x844)', () => {
     );
     const canvas = await page.locator('canvas').boundingBox();
     expect(canvas!.height).toBeGreaterThan(300);
+    expect(canvas!.y + canvas!.height).toBeLessThanOrEqual(sheet!.y + 1);
     const exp = page.getByRole('button', { name: /^Export 3MF/ });
     await expect(exp).toBeInViewport({ ratio: 1 });
-    expect((await exp.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    expect((await exp.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    // the handle folds the sheet down to its header and opens it again
-    await page.getByRole('button', { name: 'Close palette' }).click();
-    await expect(page.locator('.palette .row').first()).toBeHidden();
-    await page.getByRole('button', { name: 'Open palette' }).click();
-    await expect(page.locator('.palette .row').first()).toBeVisible();
+    // the handle lowers the sheet to its header and brings it back
+    const handle = page.getByRole('button', { name: /^Panel height/ });
+    const row = page.locator('.palette .row').first();
+    await handle.press('End');
+    await expect(row).not.toBeInViewport();
+    await handle.click();
+    await expect(row).toBeInViewport();
   });
 
-  test('selecting a colour opens a full-height inspector sheet; closing it returns to the palette', async ({ page }) => {
+  test('a colour opens in the same sheet; going back returns to the palette', async ({ page }) => {
     await page.goto('/');
     await page.locator('.stage input[type=file]').setInputFiles(CUBE);
     await expect(page.locator('.palette .row')).toHaveCount(3);
-    await expect(page.locator('aside.right')).toBeHidden();
+    await expect(page.locator('aside.right')).toHaveCount(0);
     await page.locator('.palette .row .rowhead').first().click();
-    const ins = page.locator('aside.right');
-    await expect(ins).toBeVisible();
-    const main = await page.locator('main').boundingBox();
-    const b = await ins.boundingBox();
-    expect(b!.width).toBeGreaterThan(380);
-    expect(b!.height).toBeGreaterThan(main!.height - 2);
+    const ins = page.locator('.ui-sheet aside.right');
     await expect(ins.getByRole('heading', { name: 'Colour 1' })).toBeVisible();
-    await ins.getByRole('button', { name: 'Close inspector' }).click();
-    await expect(ins).toBeHidden();
+    await expect(page.locator('.palette .row').first()).toBeHidden();
+    await ins.getByRole('button', { name: 'Back to palette' }).click();
+    await expect(ins).toHaveCount(0);
     await expect(page.locator('.palette .row').first()).toBeVisible();
   });
 
@@ -125,22 +124,21 @@ test('phone: the Setup panel stays inside the screen', async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
-test('phone: open, undo, redo and Export sit in a bottom dock, at least 44 px', async ({ page }) => {
+test('phone: undo and redo are on the stage and Export in the top bar, at least 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadCube(page);
-  for (const name of ['Open model', 'Undo', 'Redo', 'Export 3MF']) {
+  const stage = (await page.locator('.stage').boundingBox())!;
+  for (const name of ['Undo', 'Redo', 'Export 3MF']) {
     const b = (await page
       .getByRole('button', { name, exact: true })
       .boundingBox())!;
-    expect(b.y, name).toBeGreaterThan(844 - 80);
+    if (name === 'Export 3MF') expect(b.y + b.height).toBeLessThan(stage.y + 1);
+    else expect(b.y, name).toBeGreaterThan(stage.y);
     expect(b.height, name).toBeGreaterThanOrEqual(44);
     expect(b.width, name).toBeGreaterThanOrEqual(44);
   }
-  for (const id of ['setup-chip']) {
-    const b = (await page.getByTestId(id).boundingBox())!;
-    expect(b.height).toBeGreaterThanOrEqual(44);
-  }
-  // above the dock and the palette sheet the model stays visible
+  const chip = (await page.getByTestId('setup-chip').boundingBox())!;
+  expect(chip.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.stage canvas')).toBeInViewport();
 });
 

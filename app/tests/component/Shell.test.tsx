@@ -23,7 +23,6 @@ describe('TopBar', () => {
       onUndo: vi.fn(),
       onRedo: vi.fn(),
     },
-    onOpen: vi.fn(),
     exportButton: { disabled: false, tip: 'Save it', onExport: vi.fn() },
   });
 
@@ -37,9 +36,7 @@ describe('TopBar', () => {
         .getAllByRole('menuitem')
         .map((b) => b.textContent),
     ).toEqual(['File', 'Help']);
-    await user.click(screen.getByRole('button', { name: 'Open model' }));
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
-    expect(p.onOpen).toHaveBeenCalled();
     expect(p.exportButton.onExport).toHaveBeenCalled();
   });
 

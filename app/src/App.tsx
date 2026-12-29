@@ -16,6 +16,8 @@ import './styles/frame.css';
 import './styles/setup.css';
 import './styles/export.css';
 import './styles/objects.css';
+import './styles/phone.css';
+import { usePhoneLayout } from './hooks/usePhoneLayout';
 import {
   PalettePanel,
   PaletteTools,
@@ -57,7 +59,7 @@ import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
 import { EXAMPLES, fetchExample, type ExampleModel } from './lib/examples';
-import { TopBar } from './components/TopBar';
+import { HistoryButtons, TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
@@ -126,7 +128,14 @@ import { droppedByJoin, type Dropped } from './lib/threemf/assemble';
 import type { RawModel } from './lib/threemf/load';
 import { ObjectPicture, ObjectsList } from './components/ObjectsList';
 import { useThumbnails } from './hooks/useThumbnails';
-import { Chip, DropTargets, Toggle } from './ui';
+import {
+  Chip,
+  DropTargets,
+  Sheet,
+  Toggle,
+  Toolbar,
+  type SheetSnap,
+} from './ui';
 import { useShallow } from './hooks/useShallow';
 import {
   createProjectHistory,
@@ -523,7 +532,16 @@ export default function App({
   }, [showPrinter]);
   useExclusive(summaryOpen, () => setSummaryOpen(false));
   // phone: the palette is a bottom sheet that can be folded down to its header
-  const [sheetOpen, setSheetOpen] = useState(true);
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
+  const phone = usePhoneLayout();
+  const raiseSheet = () => setSheetSnap((v) => (v === 'peek' ? 'half' : v));
+  // on a phone a colour opens in the sheet: it comes up, and the print summary makes room
+  useEffect(() => {
+    if (phone && active !== null) {
+      raiseSheet();
+      setSummaryOpen(false);
+    }
+  }, [phone, active]);
   // a target picker is open in the inspector: the palette rows keep their places
   const [editingTarget, setEditingTarget] = useState(false);
   /** a colour being dragged in the picker: only the model's faces of that row follow it until its mix is solved */
@@ -3190,25 +3208,389 @@ export default function App({
       }
     />
   );
+  const historyBar =
+    editor || canUndo || canRedo || clearUndoable
+      ? {
+          canUndo: canUndo || clearUndoable,
+          canRedo,
+          undoLabel: clearUndoable ? 'Clear setup' : undoLabel,
+          redoLabel,
+          onUndo: undo,
+          onRedo: redo,
+        }
+      : null;
+  const facts = model && (
+    <FactsLine
+      estimate={estimate}
+      open={summaryOpen}
+      onToggle={() => {
+        setActive(null);
+        setSummaryOpen((o) => !o);
+      }}
+    >
+      <PrintSummary
+        estimate={estimate}
+        rows={useRows}
+        layerHeight={layerHeight}
+        walls={walls}
+        onClose={() => setSummaryOpen(false)}
+      />
+    </FactsLine>
+  );
+  const leftAside = model && (
+    <aside
+      className={listShown ? 'left multi' : 'left'}
+      aria-label="Palette"
+      hidden={!!phone && (!!activeRow || summaryOpen)}
+      data-tab={listShown ? sheetTab : undefined}
+    >
+      {listShown && (
+        <>
+          <div className="objtabs">
+            <Toggle
+              name="Sheet"
+              value={sheetTab}
+              onChange={(t) => {
+                setSheetTab(t);
+                raiseSheet();
+              }}
+              options={[
+                { value: 'palette', label: `Palette ${groups.length}` },
+                { value: 'objects', label: `Objects ${objects.length}` },
+              ]}
+            />
+            {sheetTab === 'objects' && (
+              <IconButton
+                icon="plus"
+                label="Add model…"
+                onClick={addPicker}
+              />
+            )}
+          </div>
+          <div className="objbox">
+            <div className="objhead">
+              <h2>Objects</h2>
+              <span className="count">{objects.length}</span>
+              <span className="grow" />
+              <IconButton
+                icon="plus"
+                label="Add model…"
+                tip="Add model…"
+                tipPos="end"
+                onClick={addPicker}
+              />
+            </div>
+            <ObjectsList
+              objects={entries}
+              selected={picked?.id ?? null}
+              focus={focusRow}
+              onFocused={() => setFocusRow(null)}
+              onSelect={selectFromList}
+              onRemove={removeModel}
+              onSplit={splitModel}
+            />
+          </div>
+        </>
+      )}
+      <header className="palhead" data-sheet-grip>
+        <div className="palrow">
+          <h2>Palette</h2>
+          {!only && (
+            <span className="palcount">
+              {groups.length}
+              <span className="word">
+                {' '}
+                colour{groups.length === 1 ? '' : 's'}
+              </span>
+            </span>
+          )}
+          <PaletteTools
+            rows={rowList}
+            order={order}
+            onOrder={setOrder}
+            farOnly={farOnly}
+            onFarOnly={setFarOnly}
+            hiddenCount={hidden.length}
+            onShowAll={() =>
+              history.commit(
+                { ...history.state, hidden: [] },
+                'Show all colours',
+              )
+            }
+          >
+            <Popover
+              icon="settings"
+              label="Palette settings"
+              tip="Palette settings"
+              badge={pal.size != null}
+              pressed={pal.size != null}
+              className="settings"
+            >
+              <div className="setpop">
+                <label>
+                  Palette size:{' '}
+                  <b>
+                    {pal.size == null
+                      ? 'no limit'
+                      : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
+                  </b>
+                  <Slider
+                    min={0}
+                    max={sizeMax}
+                    step={1}
+                    value={pal.size ?? sizeMax}
+                    aria-label="Palette size"
+                    onChange={(e) => {
+                      const v = +e.target.value;
+                      edit(
+                        'Palette size',
+                        { ...pal, size: v >= sizeMax ? null : v },
+                        { solve: 'all', key: 'size' },
+                      );
+                    }}
+                  />
+                </label>
+                <ErrorCurve
+                  now={summary?.cost}
+                  compute={curve}
+                  size={pal.size ?? null}
+                  max={sizeMax}
+                />
+                <Button
+                  icon="rotate-ccw"
+                  title="Kept mixes stay as they are"
+                  onClick={() => reoptimizeAll()}
+                >
+                  Re-mix all
+                </Button>
+              </div>
+            </Popover>
+          </PaletteTools>
+        </div>
+        {only && picked && (
+          <div className="palfilter">
+            <Chip
+              closeLabel="Show all colours"
+              onClose={() => setPick(null)}
+            >
+              <ObjectPicture small src={pictureOf(picked.source.loaded)} />
+              <span className="objname">{picked.name}</span>
+            </Chip>
+            <span className="palcount">
+              {only.size} of {groups.length}
+            </span>
+          </div>
+        )}
+        <div className="palctl">
+          <label className="sliderrow">
+            <span className="two">
+              <span>Simpler mixes</span>
+              <span>Closer colour</span>
+            </span>
+            <Slider
+              aria-label="Simpler mixes or closer colour"
+              min={0}
+              max={LAMBDA_MAX}
+              step={0.05}
+              value={LAMBDA_MAX - (pal.lambda ?? 0)}
+              onChange={(e) => {
+                edit(
+                  'Simpler mixes',
+                  {
+                    ...pal,
+                    lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
+                  },
+                  { key: 'switches' },
+                );
+                reoptPending.current = {
+                  label: 'Simpler mixes',
+                  token: history.token(),
+                };
+                setReoptTick((t) => t + 1);
+              }}
+            />
+          </label>
+          <div className="matchmode">
+            <span aria-hidden="true">Match colours</span>
+            <Segmented
+              name="Match colours"
+              value={params.matchMode ?? 'baseline'}
+              onChange={(v) =>
+                void chooseMatchMode(
+                  v,
+                  v === 'baseline' ? 'Keep hue' : 'Closest colour',
+                )
+              }
+              options={[
+                {
+                  value: 'baseline',
+                  label: 'Keep hue',
+                  picture: <Example kind="hue" />,
+                },
+                {
+                  value: 'none',
+                  label: 'Closest colour',
+                  picture: <Example kind="near" />,
+                },
+              ]}
+            />
+            {keptEdits === (params.matchMode ?? 'baseline') && (
+              <p className="hint" role="status">
+                Colour edits kept; texture colours not redone.
+              </p>
+            )}
+            {sameMixes === pal && (
+              <p className="hint" role="status">
+                No mix changed.
+              </p>
+            )}
+          </div>
+          {source && (
+            <label className="sliderrow">
+              <span className="two">
+                <span>
+                  Palette colours: <b>{tex.paletteSize}</b>
+                </span>
+              </span>
+              <Slider
+                aria-label="Palette colours"
+                min={2}
+                max={maxPaletteColors(printer.physicalSlots)}
+                step={1}
+                value={tex.paletteSize}
+                {...holdTex}
+                onChange={(e) =>
+                  setTex({ ...tex, paletteSize: +e.target.value })
+                }
+              />
+            </label>
+          )}
+        </div>
+        {lessCertain > 0 &&
+          calStates.some((c) => c.state !== 'uncalibrated') && (
+            <p className="certnote" role="status">
+              <Icon name="circle-alert" size={16} />
+              <span>
+                {lessCertain} colour{lessCertain === 1 ? '' : 's'} less certain:{' '}
+                {joinNames(uncalUsed)} {uncalUsed.length > 1 ? 'are' : 'is'} not
+                calibrated.
+              </span>
+            </p>
+          )}
+      </header>
+      <div className="leftscroll">
+        <PalettePanel
+          rows={shownRows}
+          only={only}
+          selected={selected}
+          onSelect={select}
+          onLock={onLock}
+          mixFilaments={fset.filaments}
+          calStates={calStates}
+          freezeOrder={editingTarget}
+          order={order}
+          farOnly={farOnly}
+          hidden={hidden}
+          active={active}
+          onActive={setActive}
+          onHover={setHover}
+          onToggleHidden={toggleHidden}
+          onClearSelection={() => setSelected([])}
+          onMerge={() =>
+            edit(`Merge ${selected.length} colours`, mergeMany(pal, selected), {
+              solve: 'missing',
+              extra: { selected: [] },
+            })
+          }
+        />
+        <div className="tools">
+          {source && (
+            <Section title="Textured model" defaultOpen>
+              <div className="controls">
+                <label>
+                  Size (longest side, mm)
+                  <TextField
+                    type="number"
+                    min={5}
+                    max={250}
+                    step={1}
+                    aria-label="Size (longest side, mm)"
+                    value={tex.sizeMm}
+                    {...holdTex}
+                    onChange={(e) => {
+                      const v = +e.target.value;
+                      if (v >= 5 && v <= 250) setTex({ ...tex, sizeMm: v });
+                    }}
+                  />
+                </label>
+                {texInfo && processing && <p className="note">Updating…</p>}
+                {texInfo?.warnings.map((w, i) => (
+                  <p key={i} className="note">
+                    {w}
+                  </p>
+                ))}
+              </div>
+            </Section>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+  const rightAside = model && activeRow && (
+    <aside className="right" aria-label="Inspector">
+      <Inspector
+        back={!!phone}
+        row={activeRow}
+        rows={rowList}
+        params={params}
+        mixFilaments={fset.filaments}
+        calStates={calStates}
+        hidden={hidden.includes(activeRow.id)}
+        onClose={closeInspector}
+        onLock={onLock}
+        onToggleHidden={toggleHidden}
+        onPick={(id, recipe) =>
+          edit('Pick mix', setRecipe(pal, groups, id, recipe))
+        }
+        onTarget={(id, hex) => {
+          const g = groups.find((x) => x.id === id);
+          if (g)
+            edit('Change colour', editTarget(pal, g.members, hex), {
+              solve: 'missing',
+              key: `target:${id}`,
+            });
+        }}
+        onEditing={setEditingTarget}
+        onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
+        updating={preview?.id === activeRow.id}
+        onResetTarget={(id) => {
+          const g = groups.find((x) => x.id === id);
+          if (g)
+            edit('Reset colour', restoreTargets(pal, g.members, modelTargets), {
+              solve: 'missing',
+            });
+        }}
+        onCustomMix={(id, recipe) =>
+          edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
+            key: `mix:${id}`,
+          })
+        }
+        onTransparency={onTransparency}
+        onUnmerge={(id) => {
+          edit('Unmerge colours', unmerge(pal, groups, id), {
+            extra: { selected: [] },
+          });
+        }}
+      />
+    </aside>
+  );
   return (
-    <div className="app shell">
+    <div className="app shell" data-layout={phone ?? undefined}>
       <TopBar
         modelName={model ? name : (coming?.name ?? null)}
         modelMore={coming ? coming.more : more}
         menus={menus}
-        onOpen={openPicker}
-        history={
-          editor || canUndo || canRedo || clearUndoable
-            ? {
-                canUndo: canUndo || clearUndoable,
-                canRedo,
-                undoLabel: clearUndoable ? 'Clear setup' : undoLabel,
-                redoLabel,
-                onUndo: undo,
-                onRedo: redo,
-              }
-            : null
-        }
+        history={historyBar}
         warnings={
           <div className={setupRead ? 'setupbits' : 'setupbits unread'}>
             <WarningChip warnings={warnings} onAction={onWarning} />
@@ -3267,7 +3649,6 @@ export default function App({
       <main
         className={editor ? 'workspace has-model' : 'workspace'}
         data-inspector={activeRow || coming?.inspector ? 'open' : 'closed'}
-        data-sheet={sheetOpen ? 'open' : 'folded'}
         style={
           {
             '--panel-w': `${panelWidth}px`,
@@ -3277,326 +3658,8 @@ export default function App({
           } as CSSProperties
         }
       >
-        {model && (
-          <aside
-            className={listShown ? 'left multi' : 'left'}
-            aria-label="Palette"
-            data-tab={listShown ? sheetTab : undefined}
-          >
-            {listShown && (
-              <>
-                <div className="objtabs">
-                  <Toggle
-                    name="Sheet"
-                    value={sheetTab}
-                    onChange={(t) => {
-                      setSheetTab(t);
-                      setSheetOpen(true);
-                    }}
-                    options={[
-                      { value: 'palette', label: `Palette ${groups.length}` },
-                      { value: 'objects', label: `Objects ${objects.length}` },
-                    ]}
-                  />
-                  {sheetTab === 'objects' && (
-                    <IconButton
-                      icon="plus"
-                      label="Add model…"
-                      onClick={addPicker}
-                    />
-                  )}
-                  <IconButton
-                    className="sheethandle tabhandle"
-                    icon="grip-horizontal"
-                    label={sheetOpen ? 'Close palette' : 'Open palette'}
-                    aria-expanded={sheetOpen}
-                    onClick={() => setSheetOpen(!sheetOpen)}
-                  />
-                </div>
-                <div className="objbox">
-                  <div className="objhead">
-                    <h2>Objects</h2>
-                    <span className="count">{objects.length}</span>
-                    <span className="grow" />
-                    <IconButton
-                      icon="plus"
-                      label="Add model…"
-                      tip="Add model…"
-                      tipPos="end"
-                      onClick={addPicker}
-                    />
-                  </div>
-                  <ObjectsList
-                    objects={entries}
-                    selected={picked?.id ?? null}
-                    focus={focusRow}
-                    onFocused={() => setFocusRow(null)}
-                    onSelect={selectFromList}
-                    onRemove={removeModel}
-                    onSplit={splitModel}
-                  />
-                </div>
-              </>
-            )}
-            <header className="palhead">
-              <div className="palrow">
-                <h2>Palette</h2>
-                {!only && (
-                  <span className="palcount">
-                    {groups.length}
-                    <span className="word">
-                      {' '}
-                      colour{groups.length === 1 ? '' : 's'}
-                    </span>
-                  </span>
-                )}
-                <PaletteTools
-                  rows={rowList}
-                  order={order}
-                  onOrder={setOrder}
-                  farOnly={farOnly}
-                  onFarOnly={setFarOnly}
-                  hiddenCount={hidden.length}
-                  onShowAll={() =>
-                    history.commit(
-                      { ...history.state, hidden: [] },
-                      'Show all colours',
-                    )
-                  }
-                >
-                  <Popover
-                    icon="settings"
-                    label="Palette settings"
-                    tip="Palette settings"
-                    badge={pal.size != null}
-                    pressed={pal.size != null}
-                    className="settings"
-                  >
-                    <div className="setpop">
-                      <label>
-                        Palette size:{' '}
-                        <b>
-                          {pal.size == null
-                            ? 'no limit'
-                            : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
-                        </b>
-                        <Slider
-                          min={0}
-                          max={sizeMax}
-                          step={1}
-                          value={pal.size ?? sizeMax}
-                          aria-label="Palette size"
-                          onChange={(e) => {
-                            const v = +e.target.value;
-                            edit(
-                              'Palette size',
-                              { ...pal, size: v >= sizeMax ? null : v },
-                              { solve: 'all', key: 'size' },
-                            );
-                          }}
-                        />
-                      </label>
-                      <ErrorCurve
-                        now={summary?.cost}
-                        compute={curve}
-                        size={pal.size ?? null}
-                        max={sizeMax}
-                      />
-                      <Button
-                        icon="rotate-ccw"
-                        title="Kept mixes stay as they are"
-                        onClick={() => reoptimizeAll()}
-                      >
-                        Re-mix all
-                      </Button>
-                    </div>
-                  </Popover>
-                </PaletteTools>
-                <IconButton
-                  className="sheethandle"
-                  icon="grip-horizontal"
-                  label={sheetOpen ? 'Close palette' : 'Open palette'}
-                  aria-expanded={sheetOpen}
-                  onClick={() => setSheetOpen(!sheetOpen)}
-                />
-              </div>
-              {only && picked && (
-                <div className="palfilter">
-                  <Chip
-                    closeLabel="Show all colours"
-                    onClose={() => setPick(null)}
-                  >
-                    <ObjectPicture
-                      small
-                      src={pictureOf(picked.source.loaded)}
-                    />
-                    <span className="objname">{picked.name}</span>
-                  </Chip>
-                  <span className="palcount">
-                    {only.size} of {groups.length}
-                  </span>
-                </div>
-              )}
-              <div className="palctl">
-                <label className="sliderrow">
-                  <span className="two">
-                    <span>Simpler mixes</span>
-                    <span>Closer colour</span>
-                  </span>
-                  <Slider
-                    aria-label="Simpler mixes or closer colour"
-                    min={0}
-                    max={LAMBDA_MAX}
-                    step={0.05}
-                    value={LAMBDA_MAX - (pal.lambda ?? 0)}
-                    onChange={(e) => {
-                      edit(
-                        'Simpler mixes',
-                        {
-                          ...pal,
-                          lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
-                        },
-                        { key: 'switches' },
-                      );
-                      reoptPending.current = {
-                        label: 'Simpler mixes',
-                        token: history.token(),
-                      };
-                      setReoptTick((t) => t + 1);
-                    }}
-                  />
-                </label>
-                <div className="matchmode">
-                  <span aria-hidden="true">Match colours</span>
-                  <Segmented
-                    name="Match colours"
-                    value={params.matchMode ?? 'baseline'}
-                    onChange={(v) =>
-                      void chooseMatchMode(
-                        v,
-                        v === 'baseline' ? 'Keep hue' : 'Closest colour',
-                      )
-                    }
-                    options={[
-                      {
-                        value: 'baseline',
-                        label: 'Keep hue',
-                        picture: <Example kind="hue" />,
-                      },
-                      {
-                        value: 'none',
-                        label: 'Closest colour',
-                        picture: <Example kind="near" />,
-                      },
-                    ]}
-                  />
-                  {keptEdits === (params.matchMode ?? 'baseline') && (
-                    <p className="hint" role="status">
-                      Colour edits kept; texture colours not redone.
-                    </p>
-                  )}
-                  {sameMixes === pal && (
-                    <p className="hint" role="status">
-                      No mix changed.
-                    </p>
-                  )}
-                </div>
-                {source && (
-                  <label className="sliderrow">
-                    <span className="two">
-                      <span>
-                        Palette colours: <b>{tex.paletteSize}</b>
-                      </span>
-                    </span>
-                    <Slider
-                      aria-label="Palette colours"
-                      min={2}
-                      max={maxPaletteColors(printer.physicalSlots)}
-                      step={1}
-                      value={tex.paletteSize}
-                      {...holdTex}
-                      onChange={(e) =>
-                        setTex({ ...tex, paletteSize: +e.target.value })
-                      }
-                    />
-                  </label>
-                )}
-              </div>
-              {lessCertain > 0 &&
-                calStates.some((c) => c.state !== 'uncalibrated') && (
-                  <p className="certnote" role="status">
-                    <Icon name="circle-alert" size={16} />
-                    <span>
-                      {lessCertain} colour{lessCertain === 1 ? '' : 's'} less
-                      certain: {joinNames(uncalUsed)}{' '}
-                      {uncalUsed.length > 1 ? 'are' : 'is'} not calibrated.
-                    </span>
-                  </p>
-                )}
-            </header>
-            <div className="leftscroll">
-              <PalettePanel
-                rows={shownRows}
-                only={only}
-                selected={selected}
-                onSelect={select}
-                onLock={onLock}
-                mixFilaments={fset.filaments}
-                calStates={calStates}
-                freezeOrder={editingTarget}
-                order={order}
-                farOnly={farOnly}
-                hidden={hidden}
-                active={active}
-                onActive={setActive}
-                onHover={setHover}
-                onToggleHidden={toggleHidden}
-                onClearSelection={() => setSelected([])}
-                onMerge={() =>
-                  edit(
-                    `Merge ${selected.length} colours`,
-                    mergeMany(pal, selected),
-                    { solve: 'missing', extra: { selected: [] } },
-                  )
-                }
-              />
-              <div className="tools">
-                {source && (
-                  <Section title="Textured model" defaultOpen>
-                    <div className="controls">
-                      <label>
-                        Size (longest side, mm)
-                        <TextField
-                          type="number"
-                          min={5}
-                          max={250}
-                          step={1}
-                          aria-label="Size (longest side, mm)"
-                          value={tex.sizeMm}
-                          {...holdTex}
-                          onChange={(e) => {
-                            const v = +e.target.value;
-                            if (v >= 5 && v <= 250)
-                              setTex({ ...tex, sizeMm: v });
-                          }}
-                        />
-                      </label>
-                      {texInfo && processing && (
-                        <p className="note">Updating…</p>
-                      )}
-                      {texInfo?.warnings.map((w, i) => (
-                        <p key={i} className="note">
-                          {w}
-                        </p>
-                      ))}
-                    </div>
-                  </Section>
-                )}
-              </div>
-            </div>
-          </aside>
-        )}
-        {coming && <aside className="left" aria-label="Palette" />}
+        {!phone && leftAside}
+        {coming && !phone && <aside className="left" aria-label="Palette" />}
         {editor && (
           <Splitter
             side="left"
@@ -3656,51 +3719,44 @@ export default function App({
               />
               {(processing || busy || adding > 0) && loadingNote}
               {dropTargets}
-              <ViewSwitch mode={mode} onMode={setMode} />
-              <StageRail
-                onFit={() => setResetTick((t) => t + 1)}
-                light={effLight.id}
-                onLight={pickLight}
-                dir={dirOf(effLight)}
-                onDir={(d) =>
-                  changeLight({
-                    ...effLight,
-                    dirs: { ...effLight.dirs, [effLight.id]: d },
-                  })
-                }
-                onDirReset={() => {
-                  const dirs = { ...effLight.dirs };
-                  delete dirs[effLight.id];
-                  changeLight({ ...effLight, dirs });
-                }}
-                seeThrough={transparency}
-                onSeeThrough={setTransparencyPick}
-                plate={showPlate}
-                onPlate={setShowPlate}
-                orient={{
-                  on: rotating,
-                  rotated: !isIdentityRot(rot),
-                  onToggle: setRotating,
-                  onTurn: turnModel,
-                  onReset: () => orient('Reset orientation', ROT_IDENT),
-                }}
-              />
-              <FactsLine
-                estimate={estimate}
-                open={summaryOpen}
-                onToggle={() => {
-                  setActive(null);
-                  setSummaryOpen((o) => !o);
-                }}
-              >
-                <PrintSummary
-                  estimate={estimate}
-                  rows={useRows}
-                  layerHeight={layerHeight}
-                  walls={walls}
-                  onClose={() => setSummaryOpen(false)}
+              <div className="stagehead">
+                <ViewSwitch mode={mode} onMode={setMode} />
+                <StageRail
+                  compact={!!phone}
+                  onFit={() => setResetTick((t) => t + 1)}
+                  light={effLight.id}
+                  onLight={pickLight}
+                  dir={dirOf(effLight)}
+                  onDir={(d) =>
+                    changeLight({
+                      ...effLight,
+                      dirs: { ...effLight.dirs, [effLight.id]: d },
+                    })
+                  }
+                  onDirReset={() => {
+                    const dirs = { ...effLight.dirs };
+                    delete dirs[effLight.id];
+                    changeLight({ ...effLight, dirs });
+                  }}
+                  seeThrough={transparency}
+                  onSeeThrough={setTransparencyPick}
+                  plate={showPlate}
+                  onPlate={setShowPlate}
+                  orient={{
+                    on: rotating,
+                    rotated: !isIdentityRot(rot),
+                    onToggle: setRotating,
+                    onTurn: turnModel,
+                    onReset: () => orient('Reset orientation', ROT_IDENT),
+                  }}
                 />
-              </FactsLine>
+              </div>
+              {phone && historyBar && (
+                <Toolbar name="History" className="stagesteps">
+                  <HistoryButtons history={historyBar} />
+                </Toolbar>
+              )}
+              {!phone && facts}
             </>
           ) : coming ? (
             <>
@@ -3763,57 +3819,21 @@ export default function App({
             onReset={() => setPanelWidth(PANEL_DEFAULT)}
           />
         )}
-        {coming?.inspector && (
+        {coming?.inspector && !phone && (
           <aside className="right" aria-label="Inspector" />
         )}
-        {model && activeRow && (
-          <aside className="right" aria-label="Inspector">
-            <Inspector
-              row={activeRow}
-              rows={rowList}
-              params={params}
-              mixFilaments={fset.filaments}
-              calStates={calStates}
-              hidden={hidden.includes(activeRow.id)}
-              onClose={closeInspector}
-              onLock={onLock}
-              onToggleHidden={toggleHidden}
-              onPick={(id, recipe) =>
-                edit('Pick mix', setRecipe(pal, groups, id, recipe))
-              }
-              onTarget={(id, hex) => {
-                const g = groups.find((x) => x.id === id);
-                if (g)
-                  edit('Change colour', editTarget(pal, g.members, hex), {
-                    solve: 'missing',
-                    key: `target:${id}`,
-                  });
-              }}
-              onEditing={setEditingTarget}
-              onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
-              updating={preview?.id === activeRow.id}
-              onResetTarget={(id) => {
-                const g = groups.find((x) => x.id === id);
-                if (g)
-                  edit(
-                    'Reset colour',
-                    restoreTargets(pal, g.members, modelTargets),
-                    { solve: 'missing' },
-                  );
-              }}
-              onCustomMix={(id, recipe) =>
-                edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
-                  key: `mix:${id}`,
-                })
-              }
-              onTransparency={onTransparency}
-              onUnmerge={(id) => {
-                edit('Unmerge colours', unmerge(pal, groups, id), {
-                  extra: { selected: [] },
-                });
-              }}
-            />
-          </aside>
+        {!phone && rightAside}
+        {phone && editor && (
+          <Sheet
+            docked={phone === 'side'}
+            snap={sheetSnap}
+            onSnap={setSheetSnap}
+            onDismiss={activeRow ? closeInspector : undefined}
+          >
+            {!activeRow && facts}
+            {leftAside}
+            {rightAside}
+          </Sheet>
         )}
       </main>
       {mySetup.prompt}
