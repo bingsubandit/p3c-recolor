@@ -17,6 +17,7 @@ import {
   type BakeRunOptions,
   type RecipeSpec,
   type RecipeTable,
+  type BakeOptions,
 } from './lightmodel/bake';
 import {
   invertChannel,
@@ -869,6 +870,17 @@ export interface BuiltTable {
   plan: RecipePlan;
 }
 
+/**
+ * How a set's see-through filaments are baked (BakeOptions.seeThrough): the same for a table built from the set's
+ * optics and for one baked right after a fit. No see-through filament: no `comps`, and the bake is the opaque one.
+ */
+export const seeThroughBake = (
+  set: Pick<FilamentSet, 'filaments'>,
+): NonNullable<BakeOptions['seeThrough']> => ({
+  comps: set.filaments.flatMap((f, i) => (f.transparency ? [i] : [])),
+  darkR: CHECKER_DARK_R,
+});
+
 /** Bake the recipe table for a set from its (default or given) optics in the browser's worker pool. */
 export async function buildSetTable(
   set: FilamentSet,
@@ -947,10 +959,7 @@ export async function buildSetTable(
           : {}),
       seed,
       workers,
-      seeThrough: {
-        comps: set.filaments.flatMap((f, i) => (f.transparency ? [i] : [])),
-        darkR: CHECKER_DARK_R,
-      },
+      seeThrough: seeThroughBake(set),
       onProgress: (d) => opts.onProgress?.(offset + d, wanted.length),
       signal: opts.signal,
     });
