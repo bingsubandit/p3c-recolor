@@ -318,16 +318,6 @@
   />
   <text x="54.50" y="88.60" font-size="3" text-anchor="start" font-weight="normal"
     >see-through filament</text>
-  <rect
-    x="90.00"
-    y="86.00"
-    width="5.00"
-    height="3.00"
-    fill="url(#h)"
-    stroke="#666"
-    stroke-width="0.15"
-  />
-  <text x="96.50" y="88.60" font-size="3" text-anchor="start" font-weight="normal">hole</text>
   <text x="12.00" y="95.00" font-size="2.6" text-anchor="start" font-weight="normal"
     >One photo from above in even daylight.</text>
 </svg>
