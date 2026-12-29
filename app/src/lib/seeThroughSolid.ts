@@ -1,6 +1,7 @@
-// The swatch of a solid see-through part, by the rule the peeled view draws it with (lib/peelLight.ts): light through
-// its two faces and, unlike an endless sheet, through its sides (mean chord 4 V / S), over a lit background.
-// Shown only: matching and the recipe table do not use it.
+// The swatch of a solid see-through part, by the rule the peeled view draws it with (lib/peelLight.ts): each face is
+// lit by what stands before it (the light on the front, what is behind on the back) and, unlike an endless sheet, the
+// body also lets light out through its sides (mean chord 4 V / S), lit by what is around. Shown only: matching and the
+// recipe table do not use it.
 import type { RGB } from './color';
 import { composeLit, type LightCrossing, type LightRow } from './peelLight';
 import { shellsOf } from './peelParts';
@@ -9,8 +10,8 @@ import type { LoadedModel } from './types';
 const WHITE: RGB = [1, 1, 1];
 
 /**
- * Seen straight through `mm` of a part with mean chord `chord`, in even white light, over a background of
- * reflectance `behind`.
+ * Seen straight through `mm` of a part with mean chord `chord`, in even white light (radiance 1 on its front and
+ * sides), before a background of reflectance `behind` that does not touch it (so `behind` is what lights its back).
  */
 export function solidSwatch(
   row: LightRow,
@@ -23,7 +24,7 @@ export function solidSwatch(
     part: 0,
     front,
     cos: 1,
-    light: WHITE,
+    light: front ? WHITE : [behind, behind, behind],
   });
   const got = composeLit(
     [face(0, true), face(mm, false)],

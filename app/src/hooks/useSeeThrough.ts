@@ -25,6 +25,7 @@ import {
   seeThroughFilaments,
   seeThroughMixOptions,
 } from '../lib/seeThrough';
+import { BACK_K, BACK_W } from '../lib/lightmodel/v2/opacity';
 import { DEFAULT_SCENE_R } from '../lib/lightmodel/v2/transparent';
 import type { LoadedModel } from '../lib/types';
 import { localIds, type ColourMap } from '../lib/scene/scene';
@@ -55,6 +56,14 @@ export interface SeeThroughInput {
 
 /** a solid part has no walls: the table's wall depth is read by walled parts only */
 const ROW_WALL = 1.2;
+
+/** Reflectance of each background on the predictions' scale, where 0.85 (BACK_W) shows as white. */
+const BEHIND_R = {
+  white: BACK_W,
+  black: BACK_K,
+  scene: DEFAULT_SCENE_R,
+  backlit: 0,
+} as const;
 
 /**
  * The thicknesses a see-through group shows with, each with the colour ids it holds for: 'auto' is measured object by
@@ -166,9 +175,8 @@ export function useSeeThrough(i: SeeThroughInput): {
             return { lin, hex: linToHex(lin), thicknessMm: mm };
           };
           const c =
-            ruled(
-              (t.background ?? 'white') === 'white' ? 1 : DEFAULT_SCENE_R,
-            ) ?? cachedSeeThroughColor(t, mm, fil, lightModel, mix);
+            ruled(BEHIND_R[t.background ?? 'white']) ??
+            cachedSeeThroughColor(t, mm, fil, lightModel, mix);
           if (!c)
             pending.push(
               () => void seeThroughColor(t, mm, fil, lightModel, mix),

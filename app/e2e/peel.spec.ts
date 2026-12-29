@@ -583,7 +583,7 @@ test('peel app: on a phone the readout is a small button clear of the model cont
   await atRest(page);
   const box = async (selector: string) =>
     (await page.locator(selector).boundingBox())!;
-  const line = await box('.peelreadout');
+  const line = await box('.peelreadout > .ui-btn');
   // collapsed: a button no wider than two
   expect(line.height).toBeLessThanOrEqual(48);
   expect(line.width).toBeLessThanOrEqual(96);
