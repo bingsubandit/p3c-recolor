@@ -6,19 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { deltaE00, linToLab, type RGB } from '../src/lib/color';
-import {
-  box,
-  boxes,
-  cube,
-  mc,
-  O,
-  reseed,
-  RK,
-  RW,
-  type Scene,
-  tint,
-  view,
-} from './lib/peelReference';
+import { boxes, mc, reseed, RW } from './lib/peelReference';
 import { baselines } from './lib/peelBaselines';
 import { rules } from './lib/peelRules';
 import { NEW } from './lib/peelScenes2';

@@ -12,7 +12,7 @@ export interface Span {
   n1: Vec;
 }
 export interface Shape {
-  span(p: number[], d: number[]): Span | null;
+  span(p: readonly number[], d: readonly number[]): Span | null;
   inside(p: number[]): boolean;
   /** the same body with every face moved in */
   shrink(by: number): Shape | null;
