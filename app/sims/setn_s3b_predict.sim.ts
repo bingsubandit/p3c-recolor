@@ -60,7 +60,7 @@ const mc = (r: RecipeRef, g: ObsGeometry) => mcLib(r, g, PHOTONS);
 
 function withCore(g: ObsGeometry, mat: number): ObsGeometry {
   const b = g.backing;
-  if (b.kind !== 'cavity' || b.then.kind !== 'solid')
+  if (!('kind' in b) || b.kind !== 'cavity' || b.then.kind !== 'solid')
     throw new Error('unexpected top backing');
   return {
     ...g,

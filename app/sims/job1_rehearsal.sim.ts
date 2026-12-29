@@ -44,7 +44,7 @@ import {
   JOB1_SEARCHES,
 } from '../src/lib/benchmark/calibratedArm';
 import { runFreeze } from '../src/lib/benchmark/job1Freeze';
-import { runJob1Score } from '../src/lib/benchmark/job1Score';
+import { runJob1Score, type PlateRecord } from '../src/lib/benchmark/job1Score';
 import { rebuildCardPlan } from '../src/lib/calibration/card';
 import { deltaE00, linToLab, type RGB } from '../src/lib/color';
 import {
@@ -206,12 +206,14 @@ it.skipIf(STAGE !== 'chain')(
         'project/test-prints/eval-2b-job1/p3c_eval2b_provisional.3mf',
       ),
     });
+    // buildFinalPlate writes more than the fields the scorer reads (`PlateRecord`)
+    const record = plate.record as PlateRecord & Record<string, unknown>;
     summary.plate = {
-      check3mf: plate.record.check3mf,
-      templateRules: plate.record.templateRules,
-      stopRule: plate.record.stopRule,
-      slice: plate.record.slice,
-      splitSlot: plate.record.splitSlot,
+      check3mf: record.check3mf,
+      templateRules: record.templateRules,
+      stopRule: record.stopRule,
+      slice: record.slice,
+      splitSlot: record.splitSlot,
     };
     expect(plate.record.check3mf).toBe('OK');
 
