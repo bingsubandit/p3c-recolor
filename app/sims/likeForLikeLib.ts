@@ -342,10 +342,12 @@ export class Evaluator {
   protected cache = new Map<string, RGB>();
   protected albCache = new Map<string, RGB>();
   evals = 0;
-  constructor(
-    readonly d: Data,
-    readonly interior: Interior,
-  ) {}
+  readonly d: Data;
+  readonly interior: Interior;
+  constructor(d: Data, interior: Interior) {
+    this.d = d;
+    this.interior = interior;
+  }
   protected glob(p: Params): string {
     return `${this.interior === 'mirror' ? p.rback : this.interior}|${p.ri}|${p.deposit}`;
   }

@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { deltaE00, linToLab, type Lab, type RGB } from '../../src/lib/color';
 import { solveMonotone } from '../../src/lib/lightmodel/calibrate';
 import { levenbergMarquardt } from '../../src/lib/lightmodel/leastSquares';

@@ -54,7 +54,7 @@ it(`anchor gp ${GATE} ${DRAW}`, () => {
   const pool = printableSpecs(n).filter(
     (s) => s.comps.length > 1 && !design.specs.some((a) => same(a, s)),
   );
-  const recs = [];
+  const recs: typeof pool = [];
   for (let i = 0; i < NREC; i++)
     recs.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   const allRows = ANCHOR_ANGLES.flatMap((angle) =>

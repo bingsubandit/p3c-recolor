@@ -112,7 +112,6 @@ it('e5', () => {
     : { photons: 3000, rounds: 2, invertIters: 14, finalPhotons: 6000 };
   const allVt: number[] = [],
     allPair: number[] = [];
-  const cvs: string[] = [];
   const perReal: { real: number; vt: number[]; pair: number[] }[] = [];
   const floor: number[] = [];
   const times: number[] = [];
