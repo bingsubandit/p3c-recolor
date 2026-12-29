@@ -169,6 +169,36 @@ def card_paper(rgb, j, focal):
     lay = card.layout()
     W, H, D = lay["width"], lay["height"], lay["depth"]
     size = (rgb.shape[1], rgb.shape[0])
+    world = np.array([[0, 0, H], [W, 0, H], [W, 0, 0], [0, 0, 0]], float)
+    pixels = np.array([[c["x"], c["y"]] for c in j["corners"]])
+    pose, f, rms = pose_fit(
+        world, pixels, size, np.array([W / 2, -200.0, 50]), [W / 2, 0, H / 2], focal
+    )
+    solids = [[0, W, 0, D, 0, H], [-2, W + 2, -4, D + 4, -1.5, 0]]
+    points, values, _ = paper_points(
+        rgb, pose, f, (-80, 230, -120, 150), -1.5, solids, "APC_0056"
+    )
+    return pose, f, rms, solids, points, values
+
+
+def card_scene(prefix, out, focal):
+    lay = card.layout()
+    W, H, D = lay["width"], lay["height"], lay["depth"]
+    mats, boxes = card.materials()
+    with open(SLICED) as f:
+        sliced = json.load(f)
+    heights = [[0.2]] * len(lay["strips"])
+    for i, c in enumerate(lay["cells"]):
+        front = sliced[f"cell{i + 1}"]["front"]
+        assert front["comps"] == sorted(c["slots"]), (i, front["comps"], c["slots"])
+        heights.append(front["meanSublayerMm"])
+    cells = [[a, b, c, d, m, heights[i]] for i, (a, b, c, d, m) in enumerate(boxes)]
+    materials = [dict(sigma_t=list(t), albedo=list(a)) for t, a in mats] + [
+        optics()(card.BLACK_SLOT)
+    ]
+    black = len(materials) - 1
+    rgb, j = load(prefix)
+    size = (rgb.shape[1], rgb.shape[0])
     pose, f, rms, solids, points, values = card_paper(rgb, j, focal)
     centre = (W / 2, 0)
     # the card's four white strips, not compared in the proof: they say what light reaches an upright face

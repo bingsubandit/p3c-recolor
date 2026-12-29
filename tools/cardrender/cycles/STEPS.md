@@ -23,3 +23,24 @@ green, on the whole-card picture (the right strip also on the fine crop). A roug
 | 0b  | alpha 0.1: left-out right strip 0.95 to 1.10, the others 0.85 to 1.15 (pass uncertain; no stop)     |
 | 0c  | alpha 0.4: left-out right strip 0.85 to 1.10, the others 0.80 to 1.20                                |
 | 0d  | the right end's readings against the photo stay 3 to 9 dE00 (the plastics' share does not go away)   |
+
+## Step 0, result: **not passed; stop line not reached**
+
+`render/lamps.py`, green, render / photo on the strip left out of the fit:
+
+| roughness | white 1   | white 2 | white 3   | white 4 (right) | all four in 0.95 to 1.05 |
+| --------- | --------- | ------- | --------- | --------------- | ------------------------ |
+| 0.1       | **0.877** | 1.084   | **0.907** | 1.031           | no                       |
+| 0.4       | 1.047     | 0.988   | 1.029     | **0.896**       | no                       |
+
+No left-out strip is above 1.15. The right strip alone (the one the evaluation quotes) is 1.03 at 0.1 and 0.90 at 0.4.
+The misses are low, on outer or middle strips; nothing was changed after seeing them. Step 1 uses even light and step 2
+drawn lamps, so neither rests on this fit; continued with that said.
+
+- 0a holds: scene's own lamps, part scene: 1.302, 0.812, 1.042, 1.047.
+- 0b, 0c, 0d hold. Readings of the right end's cells with the fitted lamps: 3.3 to 8.4 dE00 from the photo, 1.6 to 4.4
+  from the rendered plastic's true value (1.6 to 2.7 at roughness 0.1).
+- Fitted to all four strips, strips are 0.98 to 1.02, but the right black strip is 0.57 (0.1) / 0.51 (0.4) and the base
+  top 2.7 / 1.6 of the photo: the black surfaces stay wrong.
+- True value, stated: the exact radiance of an endless smooth 6 mm slab of the recipe under even light, first surface
+  reflection included, put through the reader's formula with the white and black slabs (`render/truth.py`).
