@@ -38,6 +38,7 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `Toolbar`                                  | A floating group of tools or settings over the stage                                                                            |
 | `DropTargets`                              | While files are dragged: the places they can be dropped, side by side                                                           |
 | `Sheet`                                    | The phone's bottom sheet: low, half, full, by handle, tap or keys; a column when sideways                                       |
+| `SheetPage`                                | A page of the sheet: title bar with the way back                                                                                |
 | `Dial`                                     | The light direction                                                                                                             |
 | `ListRow`                                  | A list row that opens details and holds its own buttons                                                                         |
 | `Stat`, `ShareBar`, `Sparkline`            | A figure with its name; shares of a whole; a small series                                                                       |

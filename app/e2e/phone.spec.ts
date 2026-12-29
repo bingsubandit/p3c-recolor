@@ -31,6 +31,18 @@ async function dragHandle(page: Page, by: number) {
   await page.mouse.up();
 }
 
+/** Colour rows shown whole in the sheet. */
+const wholeRows = (page: Page) =>
+  page.evaluate(() => {
+    const box = document
+      .querySelector('.ui-sheet > aside.left')!
+      .getBoundingClientRect();
+    return [...document.querySelectorAll('.palette .row')].filter((row) => {
+      const r = row.getBoundingClientRect();
+      return r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+    }).length;
+  });
+
 /** Controls in view that pass the window's edge or lie on one another; under a full sheet the stage does not count. */
 const faults = (page: Page) =>
   page.evaluate(() => {
@@ -77,6 +89,32 @@ const faults = (page: Page) =>
           out.push(`${name(a.el)} on ${name(b.el)}`);
     return out;
   });
+
+for (const [size, rows] of [
+  [{ width: 360, height: 640 }, 2],
+  [{ width: 390, height: 844 }, 3],
+] as const)
+  test(`at half ${rows} colours show whole at ${size.width} wide`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page);
+    expect(await wholeRows(page)).toBeGreaterThanOrEqual(rows);
+  });
+
+test('setup and the export dialog are full pages with a title and a close', async ({ page }) => {
+  const size = { width: 390, height: 664 };
+  await page.setViewportSize(size);
+  await open(page);
+  await page.getByTestId('setup-chip').click();
+  const setup = page.getByRole('dialog', { name: 'Setup' });
+  await expect(setup.getByRole('heading', { name: 'Setup' })).toBeVisible();
+  expect(await setup.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+  await setup.getByRole('button', { name: 'Close setup' }).click();
+  await page.getByRole('button', { name: /^Export 3MF/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export 3MF' });
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+});
 
 test('a colour opens, the sheet is dragged and the model is turned beside it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -133,8 +171,15 @@ for (const [name, size] of [
     await page.waitForTimeout(400);
     expect(await faults(page), 'colour').toEqual([]);
     await page.getByRole('button', { name: 'Back to palette' }).click();
-    await page.getByRole('button', { name: /^Print summary/ }).click();
-    expect(await faults(page), 'summary').toEqual([]);
+    for (const [button, title] of [
+      [/^Print summary/, 'Print summary'],
+      ['Palette settings', 'Palette settings'],
+    ] as const) {
+      await page.getByRole('button', { name: button }).click();
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      expect(await faults(page), title).toEqual([]);
+      await page.getByRole('button', { name: 'Back to palette' }).click();
+    }
   });
 
 test.describe('held sideways', () => {

@@ -61,7 +61,7 @@ import { ExamplesDialog } from './components/ExamplePicker';
 import { EXAMPLES, fetchExample, type ExampleModel } from './lib/examples';
 import { HistoryButtons, TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
-import { StageRail, ViewSwitch } from './components/StageTools';
+import { LightPanel, StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
 import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
@@ -78,7 +78,7 @@ import { Credits } from './components/Credits';
 import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
-import { LIGHT_PRESETS } from './lib/viewerLighting';
+import { LIGHT_PRESETS, type LightDir } from './lib/viewerLighting';
 import { EmptyState } from './components/EmptyState';
 import { SetupCard } from './components/SetupCard';
 import { filamentKey, identityOfLegacy } from './lib/userState/identity';
@@ -132,6 +132,7 @@ import {
   Chip,
   DropTargets,
   Sheet,
+  SheetPage,
   Toggle,
   Toolbar,
   type SheetSnap,
@@ -534,12 +535,15 @@ export default function App({
   // phone: the palette is a bottom sheet that can be folded down to its header
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
   const phone = usePhoneLayout();
+  /** phone: the pages of the sheet that are not a colour or the print summary */
+  const [sheetPage, setSheetPage] = useState<'settings' | 'light' | null>(null);
   const raiseSheet = () => setSheetSnap((v) => (v === 'peek' ? 'half' : v));
   // on a phone a colour opens in the sheet: it comes up, and the print summary makes room
   useEffect(() => {
     if (phone && active !== null) {
       raiseSheet();
       setSummaryOpen(false);
+      setSheetPage(null);
     }
   }, [phone, active]);
   // a target picker is open in the inspector: the palette rows keep their places
@@ -3219,6 +3223,167 @@ export default function App({
           onRedo: redo,
         }
       : null;
+  const sizeControls = (
+    <div className="setpop">
+      <label>
+        Palette size:{' '}
+        <b>
+          {pal.size == null
+            ? 'no limit'
+            : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
+        </b>
+        <Slider
+          min={0}
+          max={sizeMax}
+          step={1}
+          value={pal.size ?? sizeMax}
+          aria-label="Palette size"
+          onChange={(e) => {
+            const v = +e.target.value;
+            edit(
+              'Palette size',
+              { ...pal, size: v >= sizeMax ? null : v },
+              { solve: 'all', key: 'size' },
+            );
+          }}
+        />
+      </label>
+      <ErrorCurve
+        now={summary?.cost}
+        compute={curve}
+        size={pal.size ?? null}
+        max={sizeMax}
+      />
+      <Button
+        icon="rotate-ccw"
+        title="Kept mixes stay as they are"
+        onClick={() => reoptimizeAll()}
+      >
+        Re-mix all
+      </Button>
+    </div>
+  );
+  const mixControls = (
+    <div className="palctl">
+      <label className="sliderrow">
+        <span className="two">
+          <span>Simpler mixes</span>
+          <span>Closer colour</span>
+        </span>
+        <Slider
+          aria-label="Simpler mixes or closer colour"
+          min={0}
+          max={LAMBDA_MAX}
+          step={0.05}
+          value={LAMBDA_MAX - (pal.lambda ?? 0)}
+          onChange={(e) => {
+            edit(
+              'Simpler mixes',
+              {
+                ...pal,
+                lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
+              },
+              { key: 'switches' },
+            );
+            reoptPending.current = {
+              label: 'Simpler mixes',
+              token: history.token(),
+            };
+            setReoptTick((t) => t + 1);
+          }}
+        />
+      </label>
+      <div className="matchmode">
+        <span aria-hidden="true">Match colours</span>
+        <Segmented
+          name="Match colours"
+          value={params.matchMode ?? 'baseline'}
+          onChange={(v) =>
+            void chooseMatchMode(
+              v,
+              v === 'baseline' ? 'Keep hue' : 'Closest colour',
+            )
+          }
+          options={[
+            {
+              value: 'baseline',
+              label: 'Keep hue',
+              picture: <Example kind="hue" />,
+            },
+            {
+              value: 'none',
+              label: 'Closest colour',
+              picture: <Example kind="near" />,
+            },
+          ]}
+        />
+        {keptEdits === (params.matchMode ?? 'baseline') && (
+          <p className="hint" role="status">
+            Colour edits kept; texture colours not redone.
+          </p>
+        )}
+        {sameMixes === pal && (
+          <p className="hint" role="status">
+            No mix changed.
+          </p>
+        )}
+      </div>
+      {source && (
+        <label className="sliderrow">
+          <span className="two">
+            <span>
+              Palette colours: <b>{tex.paletteSize}</b>
+            </span>
+          </span>
+          <Slider
+            aria-label="Palette colours"
+            min={2}
+            max={maxPaletteColors(printer.physicalSlots)}
+            step={1}
+            value={tex.paletteSize}
+            {...holdTex}
+            onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })}
+          />
+        </label>
+      )}
+    </div>
+  );
+  const certNote = lessCertain > 0 &&
+    calStates.some((c) => c.state !== 'uncalibrated') && (
+      <p className="certnote" role="status">
+        <Icon name="circle-alert" size={16} />
+        <span>
+          {lessCertain} colour{lessCertain === 1 ? '' : 's'} less certain:{' '}
+          {joinNames(uncalUsed)} {uncalUsed.length > 1 ? 'are' : 'is'} not
+          calibrated.
+        </span>
+      </p>
+    );
+  /** what the sheet shows in place of the palette */
+  const phonePage = !phone
+    ? null
+    : summaryOpen
+      ? 'summary'
+      : (sheetPage ?? (activeRow ? 'colour' : null));
+  const closePage = () => {
+    setSummaryOpen(false);
+    setSheetPage(null);
+    if (activeRow) closeInspector();
+  };
+  const changeDir = (d: LightDir) =>
+    changeLight({
+      ...effLight,
+      dirs: { ...effLight.dirs, [effLight.id]: d },
+    });
+  const resetDir = () => {
+    const dirs = { ...effLight.dirs };
+    delete dirs[effLight.id];
+    changeLight({ ...effLight, dirs });
+  };
+  const lightProps = {
+    onDir: changeDir,
+    onDirReset: resetDir,
+  };
   const facts = model && (
     <FactsLine
       estimate={estimate}
@@ -3226,6 +3391,10 @@ export default function App({
       onToggle={() => {
         setActive(null);
         setSummaryOpen((o) => !o);
+        if (phone) {
+          setSheetPage(null);
+          raiseSheet();
+        }
       }}
     >
       <PrintSummary
@@ -3241,7 +3410,7 @@ export default function App({
     <aside
       className={listShown ? 'left multi' : 'left'}
       aria-label="Palette"
-      hidden={!!phone && (!!activeRow || summaryOpen)}
+      hidden={phonePage !== null}
       data-tab={listShown ? sheetTab : undefined}
     >
       {listShown && (
@@ -3318,53 +3487,30 @@ export default function App({
               )
             }
           >
-            <Popover
-              icon="settings"
-              label="Palette settings"
-              tip="Palette settings"
-              badge={pal.size != null}
-              pressed={pal.size != null}
-              className="settings"
-            >
-              <div className="setpop">
-                <label>
-                  Palette size:{' '}
-                  <b>
-                    {pal.size == null
-                      ? 'no limit'
-                      : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
-                  </b>
-                  <Slider
-                    min={0}
-                    max={sizeMax}
-                    step={1}
-                    value={pal.size ?? sizeMax}
-                    aria-label="Palette size"
-                    onChange={(e) => {
-                      const v = +e.target.value;
-                      edit(
-                        'Palette size',
-                        { ...pal, size: v >= sizeMax ? null : v },
-                        { solve: 'all', key: 'size' },
-                      );
-                    }}
-                  />
-                </label>
-                <ErrorCurve
-                  now={summary?.cost}
-                  compute={curve}
-                  size={pal.size ?? null}
-                  max={sizeMax}
-                />
-                <Button
-                  icon="rotate-ccw"
-                  title="Kept mixes stay as they are"
-                  onClick={() => reoptimizeAll()}
-                >
-                  Re-mix all
-                </Button>
-              </div>
-            </Popover>
+            {phone ? (
+              <IconButton
+                icon="settings"
+                label="Palette settings"
+                pressed={pal.size != null}
+                onClick={() => {
+                  setActive(null);
+                  setSummaryOpen(false);
+                  setSheetPage('settings');
+                  raiseSheet();
+                }}
+              />
+            ) : (
+              <Popover
+                icon="settings"
+                label="Palette settings"
+                tip="Palette settings"
+                badge={pal.size != null}
+                pressed={pal.size != null}
+                className="settings"
+              >
+                {sizeControls}
+              </Popover>
+            )}
           </PaletteTools>
         </div>
         {only && picked && (
@@ -3381,102 +3527,8 @@ export default function App({
             </span>
           </div>
         )}
-        <div className="palctl">
-          <label className="sliderrow">
-            <span className="two">
-              <span>Simpler mixes</span>
-              <span>Closer colour</span>
-            </span>
-            <Slider
-              aria-label="Simpler mixes or closer colour"
-              min={0}
-              max={LAMBDA_MAX}
-              step={0.05}
-              value={LAMBDA_MAX - (pal.lambda ?? 0)}
-              onChange={(e) => {
-                edit(
-                  'Simpler mixes',
-                  {
-                    ...pal,
-                    lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
-                  },
-                  { key: 'switches' },
-                );
-                reoptPending.current = {
-                  label: 'Simpler mixes',
-                  token: history.token(),
-                };
-                setReoptTick((t) => t + 1);
-              }}
-            />
-          </label>
-          <div className="matchmode">
-            <span aria-hidden="true">Match colours</span>
-            <Segmented
-              name="Match colours"
-              value={params.matchMode ?? 'baseline'}
-              onChange={(v) =>
-                void chooseMatchMode(
-                  v,
-                  v === 'baseline' ? 'Keep hue' : 'Closest colour',
-                )
-              }
-              options={[
-                {
-                  value: 'baseline',
-                  label: 'Keep hue',
-                  picture: <Example kind="hue" />,
-                },
-                {
-                  value: 'none',
-                  label: 'Closest colour',
-                  picture: <Example kind="near" />,
-                },
-              ]}
-            />
-            {keptEdits === (params.matchMode ?? 'baseline') && (
-              <p className="hint" role="status">
-                Colour edits kept; texture colours not redone.
-              </p>
-            )}
-            {sameMixes === pal && (
-              <p className="hint" role="status">
-                No mix changed.
-              </p>
-            )}
-          </div>
-          {source && (
-            <label className="sliderrow">
-              <span className="two">
-                <span>
-                  Palette colours: <b>{tex.paletteSize}</b>
-                </span>
-              </span>
-              <Slider
-                aria-label="Palette colours"
-                min={2}
-                max={maxPaletteColors(printer.physicalSlots)}
-                step={1}
-                value={tex.paletteSize}
-                {...holdTex}
-                onChange={(e) =>
-                  setTex({ ...tex, paletteSize: +e.target.value })
-                }
-              />
-            </label>
-          )}
-        </div>
-        {lessCertain > 0 &&
-          calStates.some((c) => c.state !== 'uncalibrated') && (
-            <p className="certnote" role="status">
-              <Icon name="circle-alert" size={16} />
-              <span>
-                {lessCertain} colour{lessCertain === 1 ? '' : 's'} less certain:{' '}
-                {joinNames(uncalUsed)} {uncalUsed.length > 1 ? 'are' : 'is'} not
-                calibrated.
-              </span>
-            </p>
-          )}
+        {!phone && mixControls}
+        {!phone && certNote}
       </header>
       <div className="leftscroll">
         <PalettePanel
@@ -3493,7 +3545,8 @@ export default function App({
           hidden={hidden}
           active={active}
           onActive={setActive}
-          onHover={setHover}
+          // on a phone a finger would leave its hover behind, and the model faded
+          onHover={phone ? undefined : setHover}
           onToggleHidden={toggleHidden}
           onClearSelection={() => setSelected([])}
           onMerge={() =>
@@ -3503,6 +3556,7 @@ export default function App({
             })
           }
         />
+        {phone && certNote}
         <div className="tools">
           {source && (
             <Section title="Textured model" defaultOpen>
@@ -3536,54 +3590,60 @@ export default function App({
       </div>
     </aside>
   );
-  const rightAside = model && activeRow && (
-    <aside className="right" aria-label="Inspector">
-      <Inspector
-        back={!!phone}
-        row={activeRow}
-        rows={rowList}
-        params={params}
-        mixFilaments={fset.filaments}
-        calStates={calStates}
-        hidden={hidden.includes(activeRow.id)}
-        onClose={closeInspector}
-        onLock={onLock}
-        onToggleHidden={toggleHidden}
-        onPick={(id, recipe) =>
-          edit('Pick mix', setRecipe(pal, groups, id, recipe))
-        }
-        onTarget={(id, hex) => {
-          const g = groups.find((x) => x.id === id);
-          if (g)
-            edit('Change colour', editTarget(pal, g.members, hex), {
-              solve: 'missing',
-              key: `target:${id}`,
+  const rightAside = model &&
+    activeRow &&
+    (!phone || phonePage === 'colour') && (
+      <aside className="right" aria-label="Inspector">
+        <Inspector
+          back={!!phone}
+          row={activeRow}
+          rows={rowList}
+          params={params}
+          mixFilaments={fset.filaments}
+          calStates={calStates}
+          hidden={hidden.includes(activeRow.id)}
+          onClose={closeInspector}
+          onLock={onLock}
+          onToggleHidden={toggleHidden}
+          onPick={(id, recipe) =>
+            edit('Pick mix', setRecipe(pal, groups, id, recipe))
+          }
+          onTarget={(id, hex) => {
+            const g = groups.find((x) => x.id === id);
+            if (g)
+              edit('Change colour', editTarget(pal, g.members, hex), {
+                solve: 'missing',
+                key: `target:${id}`,
+              });
+          }}
+          onEditing={setEditingTarget}
+          onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
+          updating={preview?.id === activeRow.id}
+          onResetTarget={(id) => {
+            const g = groups.find((x) => x.id === id);
+            if (g)
+              edit(
+                'Reset colour',
+                restoreTargets(pal, g.members, modelTargets),
+                {
+                  solve: 'missing',
+                },
+              );
+          }}
+          onCustomMix={(id, recipe) =>
+            edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
+              key: `mix:${id}`,
+            })
+          }
+          onTransparency={onTransparency}
+          onUnmerge={(id) => {
+            edit('Unmerge colours', unmerge(pal, groups, id), {
+              extra: { selected: [] },
             });
-        }}
-        onEditing={setEditingTarget}
-        onPreview={(id, hex) => setPreview(hex ? { id, hex } : null)}
-        updating={preview?.id === activeRow.id}
-        onResetTarget={(id) => {
-          const g = groups.find((x) => x.id === id);
-          if (g)
-            edit('Reset colour', restoreTargets(pal, g.members, modelTargets), {
-              solve: 'missing',
-            });
-        }}
-        onCustomMix={(id, recipe) =>
-          edit('Custom mix', setCustomMix(pal, groups, id, recipe), {
-            key: `mix:${id}`,
-          })
-        }
-        onTransparency={onTransparency}
-        onUnmerge={(id) => {
-          edit('Unmerge colours', unmerge(pal, groups, id), {
-            extra: { selected: [] },
-          });
-        }}
-      />
-    </aside>
-  );
+          }}
+        />
+      </aside>
+    );
   return (
     <div className="app shell" data-layout={phone ?? undefined}>
       <TopBar
@@ -3727,17 +3787,17 @@ export default function App({
                   light={effLight.id}
                   onLight={pickLight}
                   dir={dirOf(effLight)}
-                  onDir={(d) =>
-                    changeLight({
-                      ...effLight,
-                      dirs: { ...effLight.dirs, [effLight.id]: d },
-                    })
+                  {...lightProps}
+                  onLightPage={
+                    phone
+                      ? () => {
+                          setActive(null);
+                          setSummaryOpen(false);
+                          setSheetPage('light');
+                          raiseSheet();
+                        }
+                      : undefined
                   }
-                  onDirReset={() => {
-                    const dirs = { ...effLight.dirs };
-                    delete dirs[effLight.id];
-                    changeLight({ ...effLight, dirs });
-                  }}
                   seeThrough={transparency}
                   onSeeThrough={setTransparencyPick}
                   plate={showPlate}
@@ -3828,11 +3888,39 @@ export default function App({
             docked={phone === 'side'}
             snap={sheetSnap}
             onSnap={setSheetSnap}
-            onDismiss={activeRow ? closeInspector : undefined}
+            onDismiss={phonePage ? closePage : undefined}
           >
-            {!activeRow && facts}
+            {!phonePage && facts}
             {leftAside}
             {rightAside}
+            {phonePage && phonePage !== 'colour' && (
+              <aside className="page" key={phonePage}>
+                {phonePage === 'summary' ? (
+                  <SheetPage title="Print summary" onBack={closePage}>
+                    <PrintSummary
+                      estimate={estimate}
+                      rows={useRows}
+                      layerHeight={layerHeight}
+                      walls={walls}
+                    />
+                  </SheetPage>
+                ) : phonePage === 'light' ? (
+                  <SheetPage title="Lighting" onBack={closePage}>
+                    <LightPanel
+                      value={effLight.id}
+                      onPick={pickLight}
+                      dir={dirOf(effLight)}
+                      {...lightProps}
+                    />
+                  </SheetPage>
+                ) : (
+                  <SheetPage title="Palette settings" onBack={closePage}>
+                    {mixControls}
+                    {sizeControls}
+                  </SheetPage>
+                )}
+              </aside>
+            )}
           </Sheet>
         )}
       </main>

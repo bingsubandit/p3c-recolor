@@ -113,7 +113,7 @@ function RotateTools({ rotated, onTurn, onReset }: OrientProps) {
   );
 }
 
-function LightPanel({
+export function LightPanel({
   value,
   onPick,
   dir,
@@ -161,7 +161,10 @@ export function StageRail({
   onPlate,
   orient,
   compact = false,
+  onLightPage,
 }: {
+  /** phone: the light panel is a page of the sheet */
+  onLightPage?: () => void;
   /** phone: a short row, the rarer tools in a menu */
   compact?: boolean;
   onFit: () => void;
@@ -244,7 +247,7 @@ export function StageRail({
                 id: 'light',
                 label: `Lighting: ${presetOf(light).label}`,
                 icon: 'sun',
-                onSelect: () => setOpen(true),
+                onSelect: onLightPage ?? (() => setOpen(true)),
               },
               {
                 id: 'plate',

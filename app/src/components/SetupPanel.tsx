@@ -1,3 +1,4 @@
+import { usePhoneLayout } from '../hooks/usePhoneLayout';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import * as Cal from '../lib/calibration/store';
 import type { FilamentCal } from '../lib/filamentStatus';
@@ -64,6 +65,7 @@ export function SetupPanel({
   useSyncExternalStore(Cal.subscribe, Cal.getVersion);
   const set = Sets.activeSet();
   const printer = Sets.activePrinter();
+  const phone = usePhoneLayout() !== null;
   const ref = useRef<HTMLDivElement>(null);
   const [about, setAbout] = useState(false);
   const [printerOpen, setPrinterOpen] = useState(false);
@@ -105,6 +107,12 @@ export function SetupPanel({
         floating
         className="setuppanel"
         aria-label="Setup"
+        // a full page on a phone, with the title bar of one
+        {...(phone && {
+          title: 'Setup',
+          onClose,
+          closeLabel: 'Close setup',
+        })}
         tabIndex={-1}
         footer={
           <FileRow
@@ -160,7 +168,9 @@ export function SetupPanel({
                 Manage
                 <Icon name="chevron-down" className="flip" />
               </Menu>
-              <IconButton icon="x" label="Close setup" onClick={onClose} />
+              {!phone && (
+                <IconButton icon="x" label="Close setup" onClick={onClose} />
+              )}
             </div>
           </header>
           {edit?.id === set.id && (

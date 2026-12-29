@@ -153,8 +153,9 @@
   --h-md: 40px;
   --h-lg: 48px;
   /* phone sheet: its handle, the height it rests at when low, and as a side column */
-  --sheet-handle: 44px;
-  --sheet-peek: calc(148px + env(safe-area-inset-bottom));
+  --sheet-handle: 28px;
+  /* low: the handle and one row */
+  --sheet-peek: calc(80px + env(safe-area-inset-bottom));
   --sheet-w: min(320px, 45vw);
   --ctl-min: 150px;
 }

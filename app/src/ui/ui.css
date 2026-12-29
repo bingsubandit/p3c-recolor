@@ -1567,7 +1567,6 @@ button.linkbtn:not(.ui-btn):disabled {
   display: flex;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
-  overflow: hidden;
   background: var(--surface);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   box-shadow: var(--e-3);
@@ -1577,7 +1576,7 @@ button.linkbtn:not(.ui-btn):disabled {
   height: var(--sheet-peek);
 }
 .ui-sheet[data-snap="full"] {
-  height: calc(100% - var(--s-2));
+  height: calc(100% - var(--s-5));
 }
 .ui-sheet.held {
   transition: none;
@@ -1595,9 +1594,14 @@ button.linkbtn:not(.ui-btn):disabled {
 #root .ui-sheet-handle {
   flex: none;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-content: start;
+  /* a full target that takes little room: its upper part lies above the sheet's edge */
+  position: relative;
+  z-index: 1;
   width: 100%;
-  height: var(--sheet-handle);
+  height: var(--tap);
+  margin-top: calc(var(--sheet-handle) - var(--tap));
   padding: 0;
   border: 0;
   background: transparent;
@@ -1612,10 +1616,32 @@ button.linkbtn:not(.ui-btn):disabled {
   box-shadow: var(--ring);
 }
 .ui-sheet-handle i {
+  margin-top: calc(var(--tap) - var(--sheet-handle) + var(--s-2));
   width: var(--s-7);
   height: var(--s-1);
   border-radius: var(--s-1);
   background: var(--accent-line);
+}
+/* a page of the sheet: its title bar stays while the page scrolls */
+.ui-page-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  margin-bottom: var(--s-2);
+  padding: 0 var(--s-2);
+  background: var(--surface);
+}
+.ui-page-head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+}
+.ui-page-body {
+  padding: 0 var(--s-3) var(--s-4);
 }
 .ui-sheet.docked {
   position: static;

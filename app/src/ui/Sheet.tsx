@@ -22,7 +22,7 @@ export const FLICK_PX_MS = 0.5;
 /** the speed is that of the last stretch of the drag, ms */
 const FLICK_WINDOW_MS = 100;
 /** what stays uncovered above a full sheet, px */
-export const SHEET_GAP_PX = 8;
+export const SHEET_GAP_PX = 24;
 /** things in a grip area that keep their own presses */
 const OWN_PRESS = 'button, a, input, select, textarea, label, [role="menu"]';
 

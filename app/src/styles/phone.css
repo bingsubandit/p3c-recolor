@@ -103,6 +103,7 @@
   position: absolute;
   top: 0;
   right: var(--s-3);
+  z-index: 3;
   flex-direction: row;
 }
 
@@ -123,6 +124,48 @@
   display: none;
 }
 
+/* nothing in the sheet is squeezed: it scrolls */
+.shell[data-layout] .ui-sheet > aside > * {
+  flex: none;
+}
+.shell[data-layout] .ui-sheet .objbox,
+.shell[data-layout] .ui-sheet .objects {
+  max-height: none;
+  overflow: visible;
+}
+/* several objects, upright: the tabs and the palette's tools share a row, and the colours keep the height */
+.shell[data-layout="sheet"] .ui-sheet > aside.left.multi {
+  flex-flow: row wrap;
+  align-content: flex-start;
+  align-items: center;
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi > .objtabs {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--s-1) 0 var(--s-2);
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi .objtabs .ui-toggle button {
+  padding-inline: var(--s-1);
+  white-space: nowrap;
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi .paltools {
+  gap: 0;
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi > :not(.objtabs, .palhead) {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi > .palhead {
+  padding: 0 var(--s-2) 0 0;
+}
+/* a size container has no width of its own: in that row it takes its content's */
+.shell[data-layout="sheet"] .ui-sheet aside.multi .palrow {
+  container-type: normal;
+}
+.shell[data-layout="sheet"] .ui-sheet aside.multi > .palhead:has(.palfilter) {
+  flex: 1 0 100%;
+}
+
 /* the print summary: one slim line in the sheet */
 .shell[data-layout] .ui-sheet .ui-btn.factsline {
   position: static;
@@ -136,20 +179,39 @@
   box-shadow: none;
   background: var(--tint);
 }
-.shell[data-layout] .ui-sheet .factspanel {
-  position: absolute;
-  z-index: 7;
-  left: 0;
-  right: 0;
-  top: calc(var(--sheet-handle) + var(--tap));
-  bottom: env(safe-area-inset-bottom);
-  width: auto;
-  max-height: none;
-  overflow-y: auto;
+/* low, only the handle and one row show: the summary line, or a page's title bar */
+.shell[data-layout="sheet"] .ui-sheet[data-snap="peek"]:not(.held) > .left {
+  visibility: hidden;
+}
+.shell[data-layout] .ui-sheet .summary .sumhead {
+  display: none;
+}
+.shell[data-layout] .ui-sheet .toolpanel.light {
+  position: static;
+  max-width: none;
   box-shadow: none;
 }
-.shell[data-layout="side"] .ui-sheet .factspanel {
-  top: var(--tap);
+.shell[data-layout] .ui-sheet .insback {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: var(--tap);
+  background: var(--surface);
+}
+.shell[data-layout] .ui-sheet .inshead {
+  padding-top: var(--s-2);
+}
+.shell[data-layout] .ui-sheet .palctl {
+  margin: 0 0 var(--s-4);
+}
+.shell[data-layout] .ui-sheet .palhead {
+  padding-bottom: 0;
+}
+.shell[data-layout] .ui-sheet .leftscroll {
+  padding-top: 0;
+}
+.shell[data-layout] .ui-sheet .certnote {
+  margin: var(--s-2) var(--s-4);
 }
 
 /* ---- the stage ---- */
@@ -201,7 +263,7 @@
   position: absolute;
   z-index: 5;
   left: var(--s-2);
-  bottom: calc(50% + var(--s-2));
+  bottom: calc(50% + var(--s-5));
   display: flex;
   gap: 0;
   padding: 0;
@@ -209,7 +271,7 @@
 .shell[data-layout="sheet"]
   .has-model:has(.ui-sheet[data-snap="peek"])
   .stagesteps {
-  bottom: calc(var(--sheet-peek) + var(--s-2));
+  bottom: calc(var(--sheet-peek) + var(--s-5));
 }
 .shell[data-layout="side"] .stagesteps {
   bottom: calc(var(--s-2) + env(safe-area-inset-bottom));
@@ -217,14 +279,14 @@
 .shell[data-layout] .peelreadout {
   left: auto;
   right: var(--s-2);
-  bottom: calc(50% + var(--s-2));
+  bottom: calc(50% + var(--s-5));
   align-items: flex-end;
   max-width: calc(100% - var(--tap) * 2 - var(--s-6));
 }
 .shell[data-layout="sheet"]
   .has-model:has(.ui-sheet[data-snap="peek"])
   .peelreadout {
-  bottom: calc(var(--sheet-peek) + var(--s-2));
+  bottom: calc(var(--sheet-peek) + var(--s-5));
 }
 .shell[data-layout="side"] .peelreadout {
   bottom: var(--s-2);
@@ -233,4 +295,25 @@
 :root:not(:has(.setuppanel)) .shell[data-layout]:has(.ui-sheet) .messages {
   top: calc(var(--bar-h) + var(--tap) + var(--s-6));
   bottom: auto;
+}
+
+/* ---- dialogs are full pages with their title bar; they are outside the shell (a portal) ---- */
+:root:has(.shell[data-layout]) .ui-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+:root:has(.shell[data-layout]) .setuppanel.ui-panel {
+  inset: 0;
+  width: auto;
+  max-height: none;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
