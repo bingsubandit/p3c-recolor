@@ -42,11 +42,11 @@ afterEach(() => {
 });
 
 describe('CalibrationDialog uses calibrationInputs', () => {
-  it('passes the current model and the active set, and gets the bases the dialog computed before', () => {
+  it('passes the current model’s measured base and the active set, and gets the bases the dialog computed before', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     expect(spy).toHaveBeenCalled();
     const [args, out] = spy.mock.calls[0];
-    expect(args[0]).toEqual(currentModel());
+    expect(args[0]).toEqual({ measuredBase: currentModel().measuredBase });
     expect(args[1]).toBe(BUILTIN_SET);
     // the inline formula of the dialog before the extraction
     const m = currentModel();

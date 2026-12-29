@@ -8,7 +8,11 @@ import {
   REQUIRE_PAPER_WHEN_LOW_CONTRAST,
   setNeedsPaper,
 } from '../lib/calibration/referenceContrast';
-import { currentModel, getVersion, subscribe } from '../lib/calibration/store';
+import {
+  currentMeasuredBase,
+  getVersion,
+  subscribe,
+} from '../lib/calibration/store';
 import { printerComparable, printerKey } from '../lib/printers';
 import { calibratedElsewhere, setNotes } from '../lib/setNotes';
 import * as Sets from '../lib/sets';
@@ -103,7 +107,11 @@ export function useBases() {
   const ver = useSyncExternalStore(subscribe, getVersion);
   // stable reference: a new object each render would re-run the measurements
   return useMemo(
-    () => calibrationInputs(currentModel(), Sets.activeSet()).bases,
+    () =>
+      calibrationInputs(
+        { measuredBase: currentMeasuredBase() },
+        Sets.activeSet(),
+      ).bases,
     [ver],
   );
 }

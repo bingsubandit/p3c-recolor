@@ -11,7 +11,12 @@ import {
   reportStorageFailure,
   reportUnsavedTable,
 } from '../state/storage';
-import { BUILTIN_SET, modelFromSet, setRoles } from '../filaments';
+import {
+  BUILTIN_SET,
+  measuredBases,
+  modelFromSet,
+  setRoles,
+} from '../filaments';
 import { getActiveFilamentSet } from '../printers';
 import { ESTIMATE_SEED } from '../genericOptics';
 import {
@@ -193,11 +198,24 @@ const notify = () => {
 
 /** Optics for the active set while it has no stored calibration (custom sets: default optics from hex/TD). */
 let fallbackModel: (() => Model) | null = null;
+let fallbackBases: (() => Model['measuredBase']) | null = null;
 let fallbackTable: Table | null = null;
 /** The model fits start from: the calibrated one if present, else the set's default, else the generic estimate. */
 export const currentModel = (): Model =>
   cloneModel(current?.model ?? fallbackModel?.() ?? genericDefaultModel());
 export const currentCalibration = (): Calibration | null => current;
+/**
+ * `currentModel().measuredBase` without building the estimate, which takes long enough to stall a render: the reading
+ * of a photo needs nothing else of the model.
+ */
+export const currentMeasuredBase = (): Model['measuredBase'] =>
+  current
+    ? current.model.measuredBase
+    : fallbackBases
+      ? fallbackBases()
+      : fallbackModel
+        ? fallbackModel().measuredBase
+        : measuredBases(BUILTIN_SET.filaments);
 /** The active calibration's v2 model, when it was fitted with plate v3. */
 export const currentModelV2 = (): ModelV2 | null => current?.modelV2 ?? null;
 /** The recipe table in effect (the optimizer's live table when there is no calibration). */
@@ -238,13 +256,19 @@ export const getActiveKey = (): string => activeKey;
  */
 export async function switchCalibration(
   key: string,
-  fallback?: { table: Table; model: () => Model } | null,
+  fallback?: {
+    table: Table;
+    model: () => Model;
+    /** the model's `measuredBase`, where it is cheaper than the model */
+    bases?: () => Model['measuredBase'];
+  } | null,
   /** whether a stored calibration belongs to the set being switched to; one that does not is kept, not applied */
   accept?: (c: Calibration) => boolean,
 ): Promise<void> {
   activeKey = key;
   unmatched = null;
   fallbackModel = fallback?.model ?? null;
+  fallbackBases = fallback?.bases ?? null;
   fallbackTable = fallback?.table ?? null;
   bumpContext();
   const mine = epoch;

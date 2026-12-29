@@ -42,7 +42,10 @@ export function fitOptions(
  * White: the model's measured base of the set's white-role filament. Black: that of the opaque dark filament.
  * A slot without a measured base gives `undefined` (the measurement then falls back to its own scale).
  */
-export function calibrationInputs(model: Model, set: FilamentSet) {
+export function calibrationInputs(
+  model: Pick<Model, 'measuredBase'>,
+  set: FilamentSet,
+) {
   const white = setRoles(set).white;
   const dark = opaqueDarkSlot(set);
   const bases: Bases = {
