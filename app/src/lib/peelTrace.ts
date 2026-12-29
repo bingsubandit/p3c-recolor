@@ -56,7 +56,11 @@ export function refractIn(d: V3, normal: V3, n: number): V3 {
   return unit(along([d[0] / n, d[1] / n, d[2] / n], normal, ci / n - ct));
 }
 
-const hidden = (view: PeelView, p: V3) => view.depth(p) > view.opaque(p).dist;
+/** Behind a printed opaque surface; the floor is not one: no part reaches below it, and it touches undersides. */
+const hidden = (view: PeelView, p: V3) => {
+  const g = view.opaque(p);
+  return g.printed && view.depth(p) > g.dist;
+};
 
 /**
  * Whether a point is in the part (1), outside (0), or in a later part, which replaces it (2). Behind an opaque
@@ -187,8 +191,12 @@ export function solidPath(
   return { mm, f: 1, n: null, bounces: TRACE_BOUNCES + 1 };
 }
 
-/** Directions in the face searched for a neighbouring wall. */
+/**
+ * Directions in the face searched for a neighbouring wall, and how far, in walls: 2 reaches every wall whose face is
+ * turned by 33 degrees or more from this one, also midway between two directions (sin 33 cos 22.5 = 1 / 2).
+ */
 export const RIM_PROBES = 8;
+export const RIM_REACH = 2;
 
 /**
  * A walled part next to one of its edges: the refracted ray is still in plastic, that of the neighbouring wall, when
@@ -239,8 +247,8 @@ export function rimPath(
     for (let k = 0; k < RIM_PROBES; k++) {
       const w = (2 * Math.PI * k) / RIM_PROBES;
       const e = along(along([0, 0, 0], a, Math.cos(w)), b, Math.sin(w));
-      if (inside(view, part, along(q, e, wall))) continue;
-      const hit = traceExit(view, part, q, e, wall, 1);
+      if (inside(view, part, along(q, e, RIM_REACH * wall))) continue;
+      const hit = traceExit(view, part, q, e, RIM_REACH * wall, 1);
       if (!hit || hit.opaque || hit.other) continue;
       const gap = hit.mm * dot(e, hit.n);
       if (gap < near) {

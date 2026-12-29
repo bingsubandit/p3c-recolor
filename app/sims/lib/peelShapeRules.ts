@@ -54,7 +54,7 @@ export function predict(w: World, cam: V3, d: V3, edges: boolean) {
             ]
           : [];
       })
-      .filter((l) => l.dist <= end)
+      .filter((l) => l.dist <= end + 1e-4)
       .sort(
         (u, v) =>
           u.dist - v.dist || u.part * 2 + +u.front - v.part * 2 - +v.front,
