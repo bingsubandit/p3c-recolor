@@ -167,6 +167,11 @@ export async function runCalibration({
 
 export interface CardFitInput {
   set: FilamentSet;
+  /**
+   * The calibration being done again fitted black or white: `lmmap` then takes every reading, as today's fit does, so
+   * that they are fitted again and not replaced by references.
+   */
+  everyReading?: boolean;
   /** the model whose shared terms and held filaments the fit starts from, read once the coverage is known */
   inUse: () => Model;
   /** the table the new one replaces (its filaments, roles and most filaments per mix) */
@@ -255,6 +260,7 @@ export async function fitCard({
   onCoverage,
   onEstimate,
   unwanted,
+  everyReading,
 }: CardFitInput) {
   // With `lmmap` the fit starts from the estimate: no optics carried over (not the set's, not an earlier fit's, not
   // shared terms). Its readings are the scored ones where the card allows (`scoredForm`), else today's.
@@ -278,9 +284,17 @@ export async function fitCard({
         })
       : clean;
   onProgress?.('coverage', 0);
-  const scored = clean
-    ? await scoredForm(plan, clean, set, photographed.photos, accepted, signal)
-    : undefined;
+  const scored =
+    clean && !everyReading
+      ? await scoredForm(
+          plan,
+          clean,
+          set,
+          photographed.photos,
+          accepted,
+          signal,
+        )
+      : undefined;
   const fitted = scored?.fitted ?? read;
   const cardPhotos = scored ? { ...photographed, dropped: [] } : photographed;
   const obs = buildObservations(plan, fitted);
