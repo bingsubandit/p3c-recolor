@@ -291,6 +291,7 @@ async function app(
   query: string,
   file = 'unpainted_cube.3mf',
   setup: string | null = SETUP,
+  size = { width: 1280, height: 800 },
 ) {
   await page.addInitScript((value) => {
     if (value && !localStorage.getItem('seeded')) {
@@ -298,7 +299,7 @@ async function app(
       localStorage.setItem('p3c-recolor.setup.v1', value);
     }
   }, setup);
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(size);
   await page.goto(`/?calphotons=100${query}`);
   await page.locator('.stage input[type=file]').setInputFiles(join(FIX, file));
   await expect(page.locator('.palette .row').first()).toBeVisible();
@@ -308,17 +309,21 @@ const view = (page: Page) => page.locator('.viewer');
 const atRest = (page: Page) =>
   expect(view(page)).toHaveAttribute('data-peel', 'rest', { timeout: 40_000 });
 
-/** The canvas alone: the readout lies over it. */
+/** The canvas alone: the readout and, in a small window, the colour's panel lie over it. */
 async function picture(page: Page) {
   await page.addStyleTag({
-    content: '.peelreadout { visibility: hidden !important }',
+    content:
+      '.peelreadout, .inspector, .inspector * { visibility: hidden !important }',
   });
   await page.waitForTimeout(500);
   return page.locator('.viewer canvas').screenshot();
 }
 
+/** The traced picture is drawn pixel by pixel in software here: a small window keeps one picture within seconds. */
+const SMALL = { width: 1100, height: 600 };
+
 async function seeThroughCube(page: Page, query: string) {
-  await app(page, query);
+  await app(page, query, 'unpainted_cube.3mf', SETUP, SMALL);
   await page.locator('.palette .row .rowhead').first().click();
   await page
     .getByRole('checkbox', { name: 'Transparent', exact: true })
@@ -366,7 +371,9 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   const box = (await page.locator('.viewer canvas').boundingBox())!;
   await page.mouse.click(box.x + 20, box.y + box.height / 2);
   await expect(rows.first()).not.toHaveClass(/active/);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // in a small window the colour's panel took room: the view is wider without it
+  const wide = (await page.locator('.viewer canvas').boundingBox())!;
+  await page.mouse.click(wide.x + wide.width / 2, wide.y + wide.height / 2);
   await expect(rows.first()).toHaveClass(/active/);
 
   // a turn of the camera: drawn light, then refined (twice: the first picture drawn light is not timed)
@@ -399,22 +406,24 @@ test('peel app: the light while moving can be switched, and both are timed', asy
   const errors = await peeledCube(page);
   const readout = page.locator('.peelreadout');
   const box = (await page.locator('.viewer canvas').boundingBox())!;
-  // twice: the first picture of a kind is not timed
-  const turns = async () => {
-    for (const x of [160, 60]) {
-      await page.mouse.move(box.x + 220 - x, box.y + box.height / 2);
+  // the first picture of a kind is not timed, and a slow device draws one picture for a whole short drag: drag
+  // until the time is there
+  let x = 160;
+  const timed = (of: RegExp) =>
+    expect(async () => {
+      x = 220 - x;
+      // high up: the opened readout covers the lower half
+      const y = box.y + box.height / 5;
+      await page.mouse.move(box.x + 220 - x, y);
       await page.mouse.down();
-      await page.mouse.move(box.x + x, box.y + box.height / 2, { steps: 3 });
+      await page.mouse.move(box.x + x, y, { steps: 3 });
       await page.mouse.up();
-      await atRest(page);
-    }
-  };
-  await turns();
+      await expect(readout).toContainText(of, { timeout: 3000 });
+    }).toPass();
   await readout.getByRole('button').click();
-  await expect(readout).toContainText(/moving traced \d+ ms/);
+  await timed(/moving traced \d+ ms/);
   await readout.getByRole('button', { name: 'Straight' }).click();
-  await turns();
-  await expect(readout).toContainText(/moving straight \d+ ms/);
+  await timed(/moving straight \d+ ms/);
   expect(errors).toEqual([]);
 });
 

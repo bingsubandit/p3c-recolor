@@ -437,71 +437,96 @@ struct Way {
   vec3 rgb;
 };
 
-Way solidPath(int which, vec3 p, vec3 t, float chord, float n) {
-  float mm = 0.0;
-  for (int k = 0; k <= ${TRACE_BOUNCES}; k++) {
-    Hit e = traceExit(which, p, t, chord / ${TRACE_PER_CHORD}.0, ${TRACE_STEPS});
-    if (!e.found) return Way(true, mm + chord, 1.0, vec3(0.0), false, k, false, vec3(0.0));
-    if (e.other) return Way(k > 0, mm + e.mm, 1.0, vec3(0.0), false, k, false, vec3(0.0));
-    mm += e.mm;
-    if (e.stops) return Way(true, mm, 0.0, vec3(0.0), false, k, true, e.rgb);
-    float c = dot(t, e.n);
-    float f = fresnelInside(n, min(1.0, c));
-    if (f < 1.0) return Way(true, mm, f, e.n, true, k, false, vec3(0.0));
-    p = p + t * e.mm - e.n * (1e-3 * chord);
-    t = t - 2.0 * c * e.n;
-  }
-  return Way(true, mm, 1.0, vec3(0.0), false, ${TRACE_BOUNCES} + 1, false, vec3(0.0));
-}
+// solidPath and rimPath of lib/peelTrace.ts, as one loop with one search in it: a compiler copies a function into
+// every place that calls it, and the search is most of the shader. \`state\`: what the next search is for.
+const int SEGMENT = 0;
+const int OWN_WALL = 1;
+const int PROBE = 2;
+const int GUIDED = 3;
 
-Way rimPath(int which, vec3 p, vec3 nrm, vec3 t, float wall, float chord, float n) {
+Way tracePath(bool body, int which, vec3 at, vec3 nrm, vec3 t, float wall, float chord, float n) {
   Way none = Way(false, 0.0, 0.0, vec3(0.0), false, 0, false, vec3(0.0));
-  float slant = wall / -dot(t, nrm);
-  Hit own = traceExit(which, p, t, slant / 2.0, 2);
+  int state = body ? SEGMENT : OWN_WALL;
+  int k = 0;
+  vec3 start = at;
+  vec3 dir = t;
+  float mm = 0.0;
+  // the rim: the refracted ray past its own wall, the neighbouring face found there
+  float slant = body ? 0.0 : wall / -dot(t, nrm);
+  vec3 q = at + t * slant;
+  vec3 a = vec3(0.0);
+  vec3 b = vec3(0.0);
+  float near = wall;
   bool has = false;
   vec3 side = vec3(0.0);
-  vec3 start = p;
-  float mm = slant;
-  if (own.found && (own.stops || own.other)) return none;
-  if (own.found && own.mm < slant) {
-    has = true;
-    side = own.n;
-    mm = own.mm;
-    start = p + t * own.mm - own.n * (wall / 2.0);
-  } else {
-    vec3 q = p + t * slant;
-    vec3 a = normalize(abs(nrm.z) > 0.9 ? vec3(1.0, 0.0, 0.0) - nrm.x * nrm : vec3(0.0, 0.0, 1.0) - nrm.z * nrm);
-    vec3 b = cross(nrm, a);
-    float near = wall;
-    for (int k = 0; k < ${RIM_PROBES}; k++) {
+  // one search per turn: ${TRACE_BOUNCES} + 1 segments, or the own wall, ${RIM_PROBES} probes, one turn to choose, the guided ones
+  for (int turn = 0; turn < ${RIM_PROBES + TRACE_BOUNCES + 2}; turn++) {
+    vec3 from = start;
+    vec3 to = dir;
+    float len = 1.0;
+    float stp = chord / ${TRACE_PER_CHORD}.0;
+    int most = ${TRACE_STEPS};
+    if (state == OWN_WALL) {
+      stp = slant / 2.0;
+      most = 2;
+    } else if (state == PROBE) {
+      if (k == ${RIM_PROBES}) {
+        // the neighbouring wall is chosen: is it met beyond the critical angle?
+        if (!has || fresnelInside(n, abs(dot(t, side))) < 1.0) return none;
+        dir = t - dot(t, side) * side;
+        state = GUIDED;
+        k = 1;
+        continue;
+      }
       float w = 6.283185307179586 * float(k) / ${RIM_PROBES}.0;
-      vec3 e = a * cos(w) + b * sin(w);
-      if (insidePart(which, q + e * (${RIM_REACH}.0 * wall)) != 0) continue;
-      Hit hit = traceExit(which, q, e, ${RIM_REACH}.0 * wall, 1);
-      if (!hit.found || hit.stops || hit.other) continue;
-      float gap = hit.mm * dot(e, hit.n);
+      to = a * cos(w) + b * sin(w);
+      k++;
+      if (insidePart(which, q + to * (${RIM_REACH}.0 * wall)) != 0) continue;
+      from = q;
+      stp = ${RIM_REACH}.0 * wall;
+      most = 1;
+    } else if (state == GUIDED) {
+      len = length(dir);
+      to = dir / len;
+    }
+    Hit e = traceExit(which, from, to, stp, most);
+    if (state == PROBE) {
+      if (!e.found || e.stops || e.other) continue;
+      float gap = e.mm * dot(to, e.n);
       if (gap < near) {
         near = gap;
         has = true;
-        side = hit.n;
-        start = q + hit.n * (gap - wall / 2.0);
+        side = e.n;
+        start = q + e.n * (gap - wall / 2.0);
       }
+    } else if (state == OWN_WALL) {
+      if (e.found && (e.stops || e.other)) return none;
+      mm = slant;
+      if (e.found && e.mm < slant) {
+        has = true;
+        side = e.n;
+        mm = e.mm;
+        start = at + t * e.mm - e.n * (wall / 2.0);
+        k = ${RIM_PROBES};
+      } else {
+        a = normalize(abs(nrm.z) > 0.9 ? vec3(1.0, 0.0, 0.0) - nrm.x * nrm : vec3(0.0, 0.0, 1.0) - nrm.z * nrm);
+        b = cross(nrm, a);
+        k = 0;
+      }
+      state = PROBE;
+    } else {
+      if (!e.found) return Way(true, mm + chord, 1.0, vec3(0.0), false, k, false, vec3(0.0));
+      if (e.other) return Way(state == GUIDED || k > 0, mm + e.mm / len, 1.0, vec3(0.0), false, k, false, vec3(0.0));
+      mm += e.mm / len;
+      if (e.stops) return Way(true, mm, 0.0, vec3(0.0), false, k, true, e.rgb);
+      float c = dot(dir, e.n);
+      float f = fresnelInside(n, min(1.0, c));
+      if (f < 1.0) return Way(true, mm, f, e.n, true, k, false, vec3(0.0));
+      start = start + (dir / len) * e.mm - e.n * (1e-3 * chord);
+      dir = dir - 2.0 * c * e.n;
+      k++;
+      if (k > ${TRACE_BOUNCES}) break;
     }
-  }
-  if (!has || fresnelInside(n, abs(dot(t, side))) < 1.0) return none;
-  vec3 dir = t - dot(t, side) * side;
-  for (int k = 1; k <= ${TRACE_BOUNCES}; k++) {
-    float len = length(dir);
-    Hit e = traceExit(which, start, dir / len, chord / ${TRACE_PER_CHORD}.0, ${TRACE_STEPS});
-    if (!e.found) return Way(true, mm + chord, 1.0, vec3(0.0), false, k, false, vec3(0.0));
-    if (e.other) return Way(true, mm + e.mm / len, 1.0, vec3(0.0), false, k, false, vec3(0.0));
-    mm += e.mm / len;
-    if (e.stops) return Way(true, mm, 0.0, vec3(0.0), false, k, true, e.rgb);
-    float c = dot(dir, e.n);
-    float f = fresnelInside(n, min(1.0, c));
-    if (f < 1.0) return Way(true, mm, f, e.n, true, k, false, vec3(0.0));
-    start = start + (dir / len) * e.mm - e.n * (1e-3 * chord);
-    dir = dir - 2.0 * c * e.n;
   }
   return Way(true, mm, 1.0, vec3(0.0), false, ${TRACE_BOUNCES} + 1, false, vec3(0.0));
 }
@@ -522,9 +547,7 @@ void tracePaths(vec3 ray, float far) {
     vec3 at = uCam + ray * dist[i];
     float chord = texelFetch(uParts, ivec2(p, 0), 0).w;
     offScreen = false;
-    Way w;
-    if (solid[i]) w = solidPath(p, at, t, chord, n);
-    else w = rimPath(p, at, nrm, t, uWall, chord, n);
+    Way w = tracePath(solid[i], p, at, nrm, t, uWall, chord, n);
     if (!w.found || offScreen) continue;
     hasPath[i] = true;
     if (solid[i] && !w.hasN && !w.stops && w.bounces == 0) {
@@ -565,6 +588,8 @@ uniform float uWall;
 uniform float uInfill;
 uniform float uWhite;
 uniform float uAround;
+// layers peeled: the ones above are empty
+uniform int uMost;
 uniform float uAmbient;
 uniform float uSky;
 uniform float uGround;
@@ -669,7 +694,7 @@ ${names.map((i) => `  take(${i}, layerAt(${i}, px));`).join('\n')}
     dist[i] *= stretch;
     cosine[i] = min(1.0, abs(dot(ray, normal[i])));
   }
-  bool cut = count == N;
+  bool cut = count == uMost;
 ${
   trace
     ? `  float z = texelFetch(uDepth, px, 0).x;

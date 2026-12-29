@@ -303,6 +303,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       uDepth: null,
       uTable: null,
       uParts: null,
+      uMost: PEEL_LAYERS,
       uUnproject: new THREE.Matrix4(),
       uViewProj: new THREE.Matrix4(),
       uCamWorld: new THREE.Matrix4(),
@@ -325,7 +326,6 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     });
   const composeRest = compose(PEEL_LAYERS, true);
   const composeMoving = compose(PEEL_LAYERS_MOVING, false);
-  const composeMovingTrace = compose(PEEL_LAYERS_MOVING, true);
   const mix = screen(MIX_FRAGMENT, { uSum: null, uNew: null, uShare: 1 });
   const output = screen(OUTPUT_FRAGMENT, {
     uImage: null,
@@ -498,13 +498,13 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     shared.uPrev.value = empty;
     shared.uOpaque.value = null;
 
-    const m = !quality.moving
-      ? composeRest
-      : quality.trace
-        ? composeMovingTrace
-        : composeMoving;
+    // traced while moving: the rest's program with the upper layers empty, so that one traced program is compiled
+    const m = !quality.moving || quality.trace ? composeRest : composeMoving;
     const u = m.uniforms;
-    b.layers.forEach((l, i) => (u[`uLayer${i}`].value = l.texture));
+    const bound = m === composeRest ? PEEL_LAYERS : PEEL_LAYERS_MOVING;
+    for (let i = 0; i < bound; i++)
+      u[`uLayer${i}`].value = i < layers ? b.layers[i].texture : empty;
+    u.uMost.value = layers;
     u.uBase.value = b.base.texture;
     u.uDepth.value = b.base.depthTexture;
     u.uViewProj.value.multiplyMatrices(
@@ -600,14 +600,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       parts?.dispose();
       table = parts = null;
       made = [];
-      for (const m of [
-        composeRest,
-        composeMoving,
-        composeMovingTrace,
-        mix,
-        output,
-        depthOnly,
-      ])
+      for (const m of [composeRest, composeMoving, mix, output, depthOnly])
         m.dispose();
       quad.geometry.dispose();
       empty.dispose();

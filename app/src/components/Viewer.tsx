@@ -876,7 +876,12 @@ export function Viewer({
         : [];
       if (!peeler || !objects.length) {
         delete el.dataset.peel;
-        const kind = moving ? 'straight' : 'rest';
+        // no light to follow here: the picture counts for the setting in use
+        const kind = !moving
+          ? 'rest'
+          : traceRef.current
+            ? 'traced'
+            : 'straight';
         start(kind);
         timed(kind, false, () => renderer.render(threeScene, camera));
         moving = false;
@@ -961,6 +966,12 @@ export function Viewer({
       resize();
     };
     canvas.addEventListener('webglcontextrestored', restored);
+    // what was drawn is gone: `data-peel` says nothing until the next picture
+    const lost = () => {
+      stopRefining();
+      delete el.dataset.peel;
+    };
+    canvas.addEventListener('webglcontextlost', lost);
     const ro = new ResizeObserver(resize);
     ro.observe(el);
     // the bar grows when it wraps
@@ -977,6 +988,7 @@ export function Viewer({
       stopRefining();
       peeler?.dispose();
       canvas.removeEventListener('webglcontextrestored', restored);
+      canvas.removeEventListener('webglcontextlost', lost);
       render.current = () => {};
       canvas.removeEventListener('dblclick', onDbl);
       canvas.removeEventListener('pointerdown', onDown, true);
