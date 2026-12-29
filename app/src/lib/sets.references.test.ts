@@ -5,6 +5,7 @@ import * as Cal from './calibration/store';
 import { withLegacy } from './calibration/recordStore';
 import { calibrations } from './calibration/recordStore';
 import { filamentCalStates } from './filamentStatus';
+import type { FilamentSet } from './filaments';
 import * as Sets from './sets';
 import { readLegacyTexts } from './userState/store';
 import { installMemStorage } from '../../tests/helpers/memStorage';
@@ -85,5 +86,99 @@ describe('a fit with references', () => {
         r.filaments.filter((f) => !f.asReference).map((f) => f.key),
       ),
     ).toHaveLength(3);
+  });
+});
+
+// A calibration belongs to its filament and stays until that filament is forgotten: two sets that differ in the white
+// only, each calibrated with black and white read as references, then forgotten from in the second.
+describe('references across sets that share the colours', () => {
+  const calibrate = (at: string) => {
+    const model = Cal.currentModel();
+    return Sets.recordFit(
+      model,
+      [0, 1, 2],
+      undefined,
+      undefined,
+      { fittedAt: at },
+      undefined,
+      undefined,
+      [3, 4],
+    );
+  };
+  const states = () =>
+    filamentCalStates(Sets.calibrationStatus()).map((s) => s.state);
+  const OWN = [
+    'calibrated',
+    'calibrated',
+    'calibrated',
+    'reference',
+    'reference',
+  ];
+  const NONE = 'uncalibrated';
+  /** the states of the starter set and of the second set, also after a reload */
+  const both = async (b: string) => {
+    const read = async () => {
+      await Sets.selectSet(starter);
+      const a = states();
+      await Sets.selectSet(b);
+      return [a, states()];
+    };
+    const now = await read();
+    await Sets.resetSetupForTests();
+    await Sets.restoreSetup();
+    expect(await read()).toEqual(now);
+    return now;
+  };
+  let starter = '';
+  const twoSets = async () => {
+    await Sets.resetSetupForTests();
+    starter = Sets.activeSet().id;
+    await calibrate('2026-12-10T12:00:00.000Z');
+    const b: FilamentSet = {
+      id: 'second',
+      name: 'second',
+      filaments: Sets.activeSet().filaments.map((f, i) =>
+        i === 4
+          ? {
+              brand: 'Synthetic',
+              name: 'Other White',
+              hex: '#f0f0f0',
+              td: 5,
+              slot: 5,
+            }
+          : f,
+      ),
+    };
+    await Sets.saveSet(b);
+    await Sets.selectSet(b.id);
+    await calibrate('2026-12-11T12:00:00.000Z');
+    return b.id;
+  };
+
+  it('the starter keeps its white when the second set is calibrated', async () => {
+    const b = await twoSets();
+    expect(await both(b)).toEqual([OWN, OWN]);
+  });
+
+  it('forgetting the second set’s filaments leaves the starter’s white, and undo brings all back', async () => {
+    const b = await twoSets();
+    const entries = await Sets.forgetCalibration(...Sets.activeSet().filaments);
+    expect(await both(b)).toEqual([
+      [NONE, NONE, NONE, NONE, 'reference'],
+      [NONE, NONE, NONE, NONE, NONE],
+    ]);
+    await Sets.undoForget(entries);
+    expect(await both(b)).toEqual([OWN, OWN]);
+  });
+
+  it('forgetting the white itself removes it everywhere', async () => {
+    const b = await twoSets();
+    await Sets.selectSet(starter);
+    const white = Sets.activeSet().filaments[4];
+    const entries = await Sets.forgetCalibration(white);
+    const without = [...OWN.slice(0, 4), NONE];
+    expect(await both(b)).toEqual([without, OWN]);
+    await Sets.undoForget(entries);
+    expect(await both(b)).toEqual([OWN, OWN]);
   });
 });
