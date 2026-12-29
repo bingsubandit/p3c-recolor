@@ -10,8 +10,6 @@ export interface FilamentRow {
   name: string;
   brand?: string;
   hex: string;
-  /** a see-through filament: `hex` is it over white, this over the checker's dark tone */
-  dark?: string;
   /** grams printed into this filament, waste included */
   grams: number;
   /** share of all filament used, 0..1 */

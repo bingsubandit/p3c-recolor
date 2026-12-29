@@ -308,7 +308,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           A: independent estimator|fogra cells|a newer reading method|newer combining
           B: coverage decision over seed sets|nominal cells|what is left alone|shared filaments
-          C: clear loses no filament|Brown/Skin/Cyan loses no filament
+          C: clear (> )?loses no filament|Brown/Skin/Cyan (> )?loses no filament
         run: |
           case "$SHARD" in
             a) pattern="$A" ;;

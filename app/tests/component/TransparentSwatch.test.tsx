@@ -5,27 +5,20 @@ import { PrintSummary } from '../../src/components/PrintSummary';
 import { SeeThrough } from '../../src/components/SeeThrough';
 import type { Row } from '../../src/components/PalettePanel';
 
-const row = (head: number, dark?: string) => ({
+const row = (head: number) => ({
   head,
   name: `f${head}`,
   hex: '#335577',
-  dark,
   grams: 1,
   share: 0.5,
 });
 
 describe('see-through colours are drawn on the checker', () => {
-  it('in the print summary, the bar and the list; opaque stays plain', () => {
+  it('the print summary names filaments in their own colour, without a checker', () => {
     const { container } = render(
-      <PrintSummary estimate={null} rows={[row(1, '#112233'), row(2)]} />,
+      <PrintSummary estimate={null} rows={[row(1), row(2)]} />,
     );
-    const bar = [...container.querySelectorAll('.ui-sharebar > span')];
-    expect(bar.map((s) => s.className)).toEqual(['ui-checker', '']);
-    const swatches = [...container.querySelectorAll('.ui-swatch')];
-    expect(swatches.map((s) => s.classList.contains('ui-checker'))).toEqual([
-      true,
-      false,
-    ]);
+    expect(container.querySelector('.ui-checker')).toBeNull();
   });
 
   it('in the transparency panel', () => {
@@ -46,8 +39,9 @@ describe('see-through colours are drawn on the checker', () => {
         onChange={() => {}}
       />,
     );
+    // the medium swatch: in the small one the squares are too small to read
     expect(
-      getByTestId('see-estimate').querySelector('.ui-swatch.ui-checker'),
+      getByTestId('see-estimate').querySelector('.ui-swatch.md.ui-checker'),
     ).not.toBeNull();
   });
 });
