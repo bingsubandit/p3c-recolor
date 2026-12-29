@@ -14,7 +14,7 @@ export type Stage = 'read' | 'combine' | 'fit' | 'model';
  * The `lmmap` search in the app's fit (fitSearch.ts), stage `fit` version 3. Off again: set false (`?lmmap` then
  * turns it on for one page).
  */
-export const LMMAP_FIT = true;
+export const LMMAP_FIT = false;
 export const lmmapFit = (): boolean =>
   LMMAP_FIT ||
   (typeof location !== 'undefined' &&
@@ -36,7 +36,7 @@ export const FINDER_READ = 4;
 export const STAGES: Record<Stage, number> = {
   read: 3,
   combine: 2,
-  fit: lmmapFit() ? 3 : 2,
+  fit: lmmapFit() ? 3 : 4,
   model: 1,
 };
 

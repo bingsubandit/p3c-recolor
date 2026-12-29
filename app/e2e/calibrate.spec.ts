@@ -341,14 +341,14 @@ test('calibration: an older fit is recalculated in the background and Undo bring
   const said = page.getByText('Colours updated', { exact: true });
   await expect(said).toBeVisible({ timeout: 540_000 });
   expect(await records()).toEqual([
-    { replaces: true, fit: 3, out: false },
+    { replaces: true, fit: 4, out: false },
     { replaces: false, fit: 1, out: true },
   ]);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
     .poll(records)
     .toEqual([
-      { replaces: true, fit: 3, out: true },
+      { replaces: true, fit: 4, out: true },
       { replaces: false, fit: 1, out: false },
     ]);
   // taken back: not done again
