@@ -140,7 +140,8 @@
   align-items: center;
 }
 .shell[data-layout="sheet"] .ui-sheet aside.multi > .objtabs {
-  flex: 1 1 0;
+  /* narrower than two tabs' worth beside the tools, the tools go to a row of their own */
+  flex: 1 1 calc(var(--tap) * 4);
   min-width: 0;
   padding: 0 var(--s-1) 0 var(--s-3);
 }
