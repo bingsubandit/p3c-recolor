@@ -45,7 +45,7 @@ describe('PeelReadout', () => {
 
     fireEvent.click(screen.getByRole('button'));
     const full =
-      'moving traced 12 ms · moving straight - · rest 40 ms (per picture)\n6 samples per chord · 8 layers · 12 triangles · 100x80\nTest GPU';
+      'moving traced 12 ms · moving straight - · rest 40 ms (per picture)\n6 samples per chord at rest, 6 moving · 8 layers · 12 triangles · 100x80\nTest GPU';
     expect(container.querySelector('output')!.textContent).toBe(full);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
@@ -75,5 +75,30 @@ describe('PeelReadout', () => {
     );
     act(() => ref.current!.show(report));
     expect(container.textContent).toBe('moving - · rest 40 ms');
+  });
+
+  it('is only a small button on a phone', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const ref = createRef<PeelReadoutHandle>();
+    const { container } = render(
+      <PeelReadout
+        ref={ref}
+        trace
+        onTrace={() => {}}
+        samples={24}
+        onSamples={() => {}}
+      />,
+    );
+    act(() => ref.current!.show(report));
+    expect(container.textContent).toBe('ms');
+    fireEvent.click(screen.getByRole('button'));
+    expect(container.querySelector('output')!.textContent).toContain(
+      'rest 40 ms',
+    );
+    vi.unstubAllGlobals();
   });
 });
