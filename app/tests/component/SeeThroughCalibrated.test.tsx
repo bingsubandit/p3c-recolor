@@ -22,7 +22,8 @@ const SET: FilamentSet = {
   id: 'see',
   name: 'see',
   filaments: [
-    { ...C, td: 6, transparency: { kind: 'tinted' as const } },
+    // TD 100: at the solid's TD of 6 the 10 mm cube would hide what is behind it
+    { ...C, td: 100, transparency: { kind: 'tinted' as const } },
     W,
   ].map((f, i) => ({ ...f, slot: i + 1 })),
 };
@@ -95,7 +96,8 @@ describe('a solid see-through part with a freshly calibrated set', () => {
         ...estimate,
         filaments: estimate.filaments.map((f) => ({
           mut: [f.mut[0] * 2, f.mut[1] * 2, f.mut[2] * 2],
-          alb: [...f.alb],
+          // a thick scattering part's colour is its albedo's: the extinction alone would not show
+          alb: [f.alb[0] * 0.9, f.alb[1] * 0.9, f.alb[2] * 0.9],
         })),
       },
       [0, 1],

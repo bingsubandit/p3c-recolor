@@ -37,6 +37,8 @@ Not design values: data colours (filaments, model, photo marks) and drawings (SV
 | `Toggle`                                   | Which view is shown: buttons side by side, one pressed                                                                          |
 | `Toolbar`                                  | A floating group of tools or settings over the stage                                                                            |
 | `DropTargets`                              | While files are dragged: the places they can be dropped, side by side                                                           |
+| `Sheet`                                    | The phone's bottom sheet: low, half, full, by handle, tap or keys; a column when sideways                                       |
+| `SheetPage`                                | A page of the sheet: title bar with the way back                                                                                |
 | `Dial`                                     | The light direction                                                                                                             |
 | `ListRow`                                  | A list row that opens details and holds its own buttons                                                                         |
 | `Stat`, `ShareBar`, `Sparkline`            | A figure with its name; shares of a whole; a small series                                                                       |
@@ -58,6 +60,10 @@ Type: Figtree (SIL Open Font License, embedded from `app/src/assets/fonts/` with
 ## Symbols
 
 Solid ring: calibrated spool. Dashed ring: estimate. Half-filled circle: some filaments calibrated. Disc with two arrows: calibrated on another printer. Green check: done, measured. Amber triangle: look here. Red octagon: cannot continue. Grey arc: working. Five bars: match. Split swatch: model left, print right, always. Lock: mix kept. Drop: transparent. Two arrows: filament changes. Clock: time. Weight: grams.
+
+## Phones
+
+The model is the main thing on screen. One bottom sheet holds what is beside it on a desktop, and a detail is a page of that sheet with a way back, not a second sheet. The 3D view is what the sheet leaves free (at full it stays as at half). Controls over the view are few and in one row; the rarer ones are under a "more" menu. Targets are 44 px. Which layout applies is decided in one place (`hooks/usePhoneLayout.ts`), styled in `styles/phone.css`. These are aims, not hard rules.
 
 ## Behaviour
 

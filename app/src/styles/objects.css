@@ -133,15 +133,9 @@
   .objects {
     overflow: visible;
   }
-  aside.left.multi .sheethandle:not(.tabhandle) {
-    display: none;
-  }
   aside.left.multi[data-tab="objects"] .palhead,
   aside.left.multi[data-tab="objects"] .leftscroll,
   aside.left.multi[data-tab="palette"] .objbox {
-    display: none;
-  }
-  main.workspace[data-sheet="folded"] .objbox {
     display: none;
   }
 }

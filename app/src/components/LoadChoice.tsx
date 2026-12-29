@@ -44,6 +44,7 @@ export function LoadChoice({
 }) {
   return (
     <Dialog
+      question
       title={
         rows.length === 1
           ? `Two versions of ${rows[0].title}`
