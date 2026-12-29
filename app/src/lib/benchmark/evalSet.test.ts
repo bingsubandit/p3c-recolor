@@ -25,6 +25,8 @@ import {
   rebuildCardPlan,
   serializeCardPlan,
 } from '../calibration/card';
+import { calibrationInputs } from '../calibration/inputs';
+import { currentModel } from '../calibration/store';
 import { BUILTIN_SET, quickTable } from '../filaments';
 import { resetTable, setTable } from '../optimizer';
 import { getActiveFilamentSet, setActiveFilamentSet } from '../printers';
@@ -261,6 +263,7 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
             ),
           },
         ],
+        calibrationInputs(currentModel(), SET_3A).bases,
         decodePng,
       ),
     );
