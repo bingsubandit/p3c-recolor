@@ -12,6 +12,7 @@
  */
 import type { RGB } from './color';
 import { fresnelAir } from './internalReflectance';
+import { contactLookup, type ContactTable } from './lightmodel/v2/contactTable';
 import { slabLookup, type SlabTable } from './lightmodel/v2/slabTable';
 
 export interface LightRow {
@@ -25,6 +26,8 @@ export interface LightRow {
   /** diffuse transmittance and reflectance of one wall */
   td: RGB;
   rd: RGB;
+  /** the recipe on an opaque ground (contactTable.ts) */
+  contact?: ContactTable;
   /** faded: another row is highlighted (display only) */
   dim?: boolean;
 }
@@ -35,6 +38,11 @@ export interface LightPart {
   row: LightRow;
   /** mean chord 4 V / S of the closed shell, mm (Cauchy); 0 when open */
   chord: number;
+  /**
+   * what opaque surfaces printed onto a solid part take of the light inside it: the sum of (1 - reflectance) times
+   * their area in it, over its free surface
+   */
+  ground?: RGB;
 }
 
 export interface LightCrossing {
@@ -44,8 +52,21 @@ export interface LightCrossing {
   cos: number;
   /** mean radiance that reaches this face from outside its part, 1 = the light of a white surface facing the light */
   light: RGB;
+  /** the way of the refracted ray where it is not the straight one (peelTrace.ts) */
+  path?: LightWay;
   /** the recipe of this face on a painted shell (default: the part's). What fills the part takes its first face's. */
   row?: LightRow;
+}
+
+/** A bent way through a part: how long, the reflectance of the face it leaves through, the light on that face. */
+export interface LightWay {
+  mm: number;
+  f: number;
+  light: RGB;
+  /** it was reflected inside: it does not come from what lies behind this pixel */
+  bent: boolean;
+  /** it ends on an opaque surface printed onto the part, which has this radiance in air */
+  opaque?: RGB;
 }
 
 export interface LightPrint {
@@ -53,6 +74,8 @@ export interface LightPrint {
   infill: number;
   /** mean radiance over all directions, around a part that stands free */
   around: RGB;
+  /** crossings were left out behind the last one (the layer limit) */
+  cut?: boolean;
 }
 
 const insideCos = (cos: number, n: number) =>
@@ -91,8 +114,8 @@ function wallShares(row: LightRow, mm: number, f1: number, f2: number) {
  * Share of light set free inside a body that leaves it, from the balance of a well mixed interior: per unit of
  * radiance S/4 (1 - ri) leaves and mua V is absorbed.
  */
-const escape = (mua: number, chord: number, ri: number) =>
-  (1 - ri) / (1 - ri + mua * chord);
+const escape = (mua: number, chord: number, ri: number, ground = 0) =>
+  (1 - ri) / (1 - ri + mua * chord + ground);
 
 /** Light inside a walled part per unit around it: what the walls let in, kept by them, dimmed by the infill. */
 export function insideLight(p: LightPart, infill: number, c: number): number {
@@ -162,13 +185,54 @@ export function composeLit(
     const outerLight = within ? lit(outer) : l.light;
     const f1 = fresnelAir(row.n, l.cos);
     const gloss = i > 0 ? f1 : 0;
-    if (part.solid && part.closed) {
-      if (l.front && next) {
+    if (l.path?.bent && !part.solid) {
+      // guided: what leaves at the end of the way, and what is set free on it, which gets out as from a wide
+      // wall, half of it to each side
+      const w = l.path;
+      const mean = within ? outerLight : print.around;
+      for (let c = 0; c < 3; c++) {
+        const mua = row.mut[c] * (1 - row.alb[c]);
+        const q = Math.exp(-row.mut[c] * w.mm);
+        const pool = row.alb[c] * (1 - q) + q * w.f;
+        const around = (mean[c] + lit(l.part)[c]) / 2;
+        const source =
+          gloss * outerLight[c] +
+          (1 - f1) *
+            (q * (1 - w.f) * w.light[c] +
+              pool * escape(mua, 2 * print.wall, row.ri) * around);
+        face(c, source, 0);
+      }
+    } else if (part.solid && part.closed && l.path?.opaque && row.contact) {
+      const ground = l.path.opaque;
+      const k = contactLookup(row.contact, l.path.mm);
+      const enter = (1 - f1) / (1 - fresnelAir(row.n, 1));
+      for (let c = 0; c < 3; c++) {
+        // the reflectance of the ground: its radiance over the mean light around it
+        const rho = Math.min(1, ground[c] / print.around[c]);
+        const mua = row.mut[c] * (1 - row.alb[c]);
+        const q = Math.exp(-row.mut[c] * l.path.mm);
+        // the table's layer covers the ground and is lit from the front (chord 4 t); the body also through its sides
+        const sides =
+          (1 - f1) *
+          (row.alb[c] * (1 - q) + q * rho) *
+          (escape(mua, part.chord, row.ri, part.ground?.[c]) -
+            escape(mua, 4 * l.path.mm, row.ri, 1 - rho));
+        const source =
+          (gloss + enter * k.r0[c]) * outerLight[c] +
+          (enter * k.a[c] * ground[c]) / (1 - k.b[c] * rho) +
+          sides * (within ? outerLight : print.around)[c];
+        face(c, Math.max(0, source), 0);
+      }
+    } else if (part.solid && part.closed) {
+      if (l.front && (next || l.path)) {
         // up to the next surface: its own exit, or the part that replaces it
-        const own = next.part === l.part;
-        const mm = next.dist - l.dist;
-        const f2 = own ? fresnelAir(row.n, next.cos) : 0;
-        const back = own && hollow(next.after) ? lit(next.after) : next.light;
+        const own = !next || next.part === l.part;
+        const mm = l.path?.mm ?? next.dist - l.dist;
+        const f2 = own ? (l.path?.f ?? fresnelAir(row.n, next.cos)) : 0;
+        const back =
+          own && next && hollow(next.after)
+            ? lit(next.after)
+            : (l.path?.light ?? next.light);
         const mean = within ? outerLight : print.around;
         wallShares(row, mm, f1, f2).forEach((w, c) => {
           const mua = row.mut[c] * (1 - row.alb[c]);
@@ -176,13 +240,14 @@ export function composeLit(
           const kept = (1 - f1) * (row.alb[c] * (1 - q) + q * f2);
           const sides =
             kept *
-            (escape(mua, part.chord, row.ri) - escape(mua, 2 * mm, row.ri));
+            (escape(mua, part.chord, row.ri, part.ground?.[c]) -
+              escape(mua, 2 * mm, row.ri));
           const source =
             gloss * outerLight[c] +
             w.r * outerLight[c] +
-            w.t * back[c] +
+            (w.t + (l.path?.bent ? w.d : 0)) * back[c] +
             sides * mean[c];
-          face(c, Math.max(0, source), w.d);
+          face(c, Math.max(0, source), l.path?.bent ? 0 : w.d);
         });
       }
     } else {
@@ -213,5 +278,11 @@ export function composeLit(
       }
     }
   });
+  // an opaque surface in the hollow of a part has the light of that hollow, not the open one it was drawn in
+  const last = seen.at(-1);
+  if (last && !print.cut && hollow(last.after)) {
+    const e = lit(last.after);
+    for (let c = 0; c < 3; c++) through[c] *= e[c] / print.around[c];
+  }
   return { color, through };
 }
