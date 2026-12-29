@@ -4,7 +4,7 @@
 - **What this print settles:** whether the calibrated app predicts mixes of another filament set it has not seen (median dE00 at most 5, p90 at most 8), and whether calibrating beats the estimate.
 - **Plan step:** 3A.3, the exit of 3A.
 
-**Spools:** 1 eSUN PLA+ Brown, 2 Overture Matte Skin, 3 Snapmaker Cyan, 4 Overture black, 5 Bambu white.
+**Spools:** 1 Snapmaker Cyan, 2 eSUN PLA+ Brown, 3 Overture Matte Skin, 4 Overture black, 5 Bambu white.
 
 ## Print
 

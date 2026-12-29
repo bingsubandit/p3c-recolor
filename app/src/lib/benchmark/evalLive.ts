@@ -6,6 +6,7 @@ import { JOB1_FIT_SEEDS } from '../calibration/fitSearch';
 import { fitCard } from '../calibration/runCalibration';
 import { currentModel } from '../calibration/store';
 import type { FilamentSet } from '../filaments';
+import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
 import type { EvalCalibration } from './evalFreeze';
 import type { CardCapture } from './evalSet';
@@ -22,10 +23,14 @@ export async function liveCalibration(o: {
   /** smoke runs only; absent: the app's photon counts */
   photons?: number;
   signal?: AbortSignal;
+  /** simulations: the fitted model only, no table is baked (`table` is then the estimate) */
+  fitOnly?: boolean;
 }): Promise<{
   calibration: EvalCalibration;
   free: number[];
   references: number[];
+  /** the fitted model; undefined: nothing was determined */
+  model?: Model;
 }> {
   const { plan, capture } = o;
   const combined = combineMeasurements(
@@ -43,6 +48,7 @@ export async function liveCalibration(o: {
     cardPhotos: { photos: capture.perPhoto, dropped: combined.dropped },
     photons: o.photons,
     workers: 0,
+    ...(o.fitOnly ? { unwanted: () => true } : {}),
     signal: o.signal ?? new AbortController().signal,
   });
   return {
@@ -54,5 +60,6 @@ export async function liveCalibration(o: {
     },
     free: run?.free ?? [],
     references: run?.references ?? [],
+    model: run?.res.fit.model,
   };
 }
