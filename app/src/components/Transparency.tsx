@@ -96,7 +96,7 @@ export function TransparencyControl({
       />
       {t && !spool && (
         <p className="note warn" role="status">
-          <StatusSymbol kind="warn" /> Prints opaque: no transparent filament
+          <StatusSymbol kind="warn" /> Prints opaque: no transparent filament{' '}
           {onAddFilament && (
             <LinkButton onClick={onAddFilament}>Add filament</LinkButton>
           )}
@@ -121,7 +121,7 @@ export function TransparencyControl({
       )}
       {t && typeof t.thicknessMm === 'number' && (
         <p className="note">
-          Thickness {t.thicknessMm} mm
+          Thickness {t.thicknessMm} mm{' '}
           <LinkButton
             onClick={() => onChange(row.id, { ...t, thicknessMm: undefined })}
           >
