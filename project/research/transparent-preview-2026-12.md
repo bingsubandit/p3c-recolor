@@ -188,9 +188,18 @@ The gloss is kept although the scenes score better without it: leaving it out lo
 
 **Known limits of the viewer, beyond those of the rule.** A solid part is drawn from an entry to the next see-through surface: where its exit lies behind an opaque surface (an opaque core or base inside or through it) or past the eighth crossing, it is not drawn in front of that. A walled part draws there. Fixing it changes the rule and needs new scenes. Moving, only four crossings are peeled.
 
-**Behind opaque surfaces (Dec 29).** See-through crossings behind an opaque surface are peeled too (they come last, so they take only free layers), marked, and read by the search alone; the picture is composed as before. Without them a way that leaves the part behind an opaque core seemed to stay in it and left stepped patches. `app/sims/lib/peelShapeRules.ts`, which the rule was scored with, still drops them. The 24 seen scenes through the app path, mean dE00 before and after: edges 2.48 / 2.46 and 3.07 / 3.05, faces 3.60 / 3.52 and 3.11 / 3.09; one scene's edges are 0.05 worse. The opaque surface itself is still one per pixel, so its mirrored images are striped.
+**Behind opaque surfaces (Dec 29).** See-through crossings behind an opaque surface are peeled too (they come last, so they take only free layers), marked, and read by the search alone; the picture is composed as before. Without them a way that leaves the part behind an opaque core seemed to stay in it and left stepped patches. `app/sims/lib/peelShapeRules.ts`, which the rule was scored with, still drops them: scores against that reference implementation are not evidence for this part. The 24 seen scenes through the app path, mean dE00 before and after: edges 2.48 / 2.46 and 3.07 / 3.05, faces 3.60 / 3.52 and 3.11 / 3.09; one scene's edges are 0.05 worse. The opaque surface itself is still one per pixel, so its mirrored images are striped.
 
-**Steps.** The search samples 6 points per mean chord and meets a later see-through part only at a sample, so the outline of an inner part seen through the bent ray is saw-toothed. On a clear cube with a see-through cube inside, the pixels that differ from exact geometry are 6771 of 140407 at 6 samples, 3469 at 12, 2167 at 24, 1267 at 48. More samples cost in proportion and change the rule.
+**Steps.** The search samples 6 points per mean chord and meets a later see-through part only at a sample, so the outline of an inner part seen through the bent ray is saw-toothed. On a clear cube with a see-through cube inside, the pixels that differ from exact geometry are 6771 of 140407 at 6 samples, 3469 at 12, 2167 at 24, 1267 at 48. More samples cost in proportion and change the rule. The crossings are missed, not placed coarsely: of the 6771, 5970 are rays on which no sample fell inside the inner cube (median length inside: a quarter of a step), 145 had one and still missed it, 566 are reported where there is none. Found ones are placed 0.44 of a step late, which changes a path length, not the outline. Refining the found interval (bisection, secant) therefore cannot remove the teeth and was not built.
+
+The `?peel` readout offers 6, 12 and 24 samples per chord (default 6, the rule), to be timed on real devices; it goes when the count is chosen. The 24 seen scenes through the app path, mean / worst dE00 (llvmpipe, 1000 x 1000):
+
+| samples | set 1 edges | set 1 faces | set 2 edges | set 2 faces | ms per picture, set 1 / 2 |
+|---|---|---|---|---|---|
+| 6 | 2.46 / 6.40 | 3.50 / 7.26 | 3.05 / 4.75 | 3.08 / 5.82 | 383 / 318 |
+| 12 | 2.47 / 6.40 | 3.49 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 507 / 379 |
+| 24 | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.09 / 5.82 | 593 / 425 |
+| 48 (not offered) | 2.46 / 6.40 | 3.45 / 7.26 | 3.05 / 4.75 | 3.14 / 5.82 | 816 / 532 |
 
 **What a rule has per crossing:** distance, shell, row, facing, cosine, light on the face, solid or walled, the shell's mean chord, and per pixel the opaque colour behind. **What it has not:** anything else about a shell away from the ray. Numbers per shell computed once on the CPU cost nothing per pixel; light gathered from neighbouring pixels would cost further passes.
 

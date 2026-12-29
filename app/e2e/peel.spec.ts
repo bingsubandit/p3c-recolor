@@ -188,6 +188,11 @@ const GRIDS: Record<string, Scenario> = {
     },
     near: true,
   },
+  'a solid cube, turned, 24 samples': {
+    boxes: [cube({ solid: true })],
+    per: 24,
+  },
+  'a walled cube, turned, 12 samples': { boxes: [cube()], per: 12 },
   'while moving, traced': {
     boxes: [cube({ solid: true })],
     moving: true,
@@ -469,6 +474,10 @@ test('peel app: the light while moving can be switched, and both are timed', asy
   await timed(/moving traced \d+ ms/);
   await readout.getByRole('button', { name: 'Straight' }).click();
   await timed(/moving straight \d+ ms/);
+  // the sample count of the search, for timing on a device: shown with the times it was taken with
+  await readout.getByRole('button', { name: '24 samples' }).click();
+  await expect(readout).toContainText('24 samples per chord');
+  await atRest(page);
   expect(errors).toEqual([]);
 });
 

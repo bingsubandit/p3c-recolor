@@ -26,6 +26,7 @@ import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { getMatchLevel } from '../lib/optimizer';
 import type { PeelSetup } from '../lib/peelSetup';
+import { TRACE_PER_CHORD } from '../lib/peelTrace';
 import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 import {
   createPeel,
@@ -234,6 +235,9 @@ export function Viewer({
   const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
   const traceRef = useRef(traceMoving);
   traceRef.current = traceMoving;
+  const [samples, setSamples] = useState(TRACE_PER_CHORD);
+  const samplesRef = useRef(samples);
+  samplesRef.current = samples;
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -811,6 +815,8 @@ export function Viewer({
       rest: { ms: 0, n: 0 },
     };
     let inMovement = false;
+    /** the sample count the movement's times were taken with */
+    let timedSamples = samplesRef.current;
     /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
     const warm = new Set<string>();
     let gpu = '';
@@ -892,7 +898,12 @@ export function Viewer({
         fadeTo: FADE_TO,
         fade: FADE,
         bounds: unionOf(meshes.current.values())!,
+        perChord: samplesRef.current,
       });
+      if (timedSamples !== samplesRef.current) {
+        timedSamples = samplesRef.current;
+        times.traced = { ms: 0, n: 0 };
+      }
       const compiling =
         !!peeler &&
         !!objects.length &&
@@ -1200,6 +1211,12 @@ export function Viewer({
         <PeelReadout
           ref={readout}
           trace={traceMoving}
+          samples={samples}
+          onSamples={(v) => {
+            setSamples(v);
+            samplesRef.current = v;
+            render.current();
+          }}
           onTrace={(v) => {
             setTraceMoving(v);
             traceRef.current = v;

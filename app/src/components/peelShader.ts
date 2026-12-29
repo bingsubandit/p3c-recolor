@@ -356,8 +356,9 @@ Hit traceExit(int which, vec3 p, vec3 t, float stp, int most) {
   float lo = 0.0;
   float hi = 0.0;
   bool was = hidden(p);
-  for (int k = 1; k <= ${TRACE_STEPS}; k++) {
-    if (k > most || hi > 0.0) break;
+  // a bound no compiler unrolls: it follows the sample count
+  for (int k = 1; k <= most; k++) {
+    if (hi > 0.0) break;
     float s = float(k) * stp;
     vec3 here = p + t * s;
     bool now = hidden(here);
@@ -464,8 +465,8 @@ Way tracePath(bool body, int which, vec3 at, vec3 nrm, vec3 t, float wall, float
     vec3 from = start;
     vec3 to = dir;
     float len = 1.0;
-    float stp = chord / ${TRACE_PER_CHORD}.0;
-    int most = ${TRACE_STEPS};
+    float stp = chord / float(uPer);
+    int most = uPer * ${TRACE_STEPS / TRACE_PER_CHORD};
     if (state == OWN_WALL) {
       stp = slant / 2.0;
       most = 2;
@@ -593,6 +594,8 @@ uniform float uWhite;
 uniform float uAround;
 // layers peeled: the ones above are empty
 uniform int uMost;
+// samples of one search per mean chord
+uniform int uPer;
 uniform float uAmbient;
 uniform float uSky;
 uniform float uGround;

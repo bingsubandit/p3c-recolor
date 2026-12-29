@@ -32,6 +32,8 @@ export interface PeelView {
 /** Steps of one search per mean chord, steps at most, and halvings after it. */
 export const TRACE_PER_CHORD = 6;
 export const TRACE_STEPS = 24;
+/** A search reaches as far whatever its sample count: steps at most for `per` samples per chord. */
+const stepsFor = (per: number) => (per * TRACE_STEPS) / TRACE_PER_CHORD;
 export const TRACE_HALVINGS = 5;
 /** Closer than this an opaque surface touches a face, mm: a quarter of a layer. */
 export const CONTACT = 0.05;
@@ -174,10 +176,11 @@ export function solidPath(
   t: V3,
   chord: number,
   n: number,
+  per = TRACE_PER_CHORD,
 ): LightPath | null {
   let mm = 0;
   for (let k = 0; k <= TRACE_BOUNCES; k++) {
-    const e = traceExit(view, part, p, t, chord / TRACE_PER_CHORD);
+    const e = traceExit(view, part, p, t, chord / per, stepsFor(per));
     if (!e) return { mm: mm + chord, f: 1, n: null, bounces: k };
     if (e.other) return k ? { mm: mm + e.mm, f: 1, n: null, bounces: k } : null;
     mm += e.mm;
@@ -212,6 +215,7 @@ export function rimPath(
   wall: number,
   chord: number,
   n: number,
+  per = TRACE_PER_CHORD,
 ): LightPath | null {
   const slant = wall / -dot(t, normal);
   const own = traceExit(view, part, p, t, slant / 2, 2);
@@ -262,7 +266,14 @@ export function rimPath(
   let dir = along(t, side, -dot(t, side));
   for (let k = 1; k <= TRACE_BOUNCES; k++) {
     const len = Math.hypot(...dir);
-    const e = traceExit(view, part, start, unit(dir), chord / TRACE_PER_CHORD);
+    const e = traceExit(
+      view,
+      part,
+      start,
+      unit(dir),
+      chord / per,
+      stepsFor(per),
+    );
     if (!e) return { mm: mm + chord, f: 1, n: null, bounces: k };
     if (e.other) return { mm: mm + e.mm / len, f: 1, n: null, bounces: k };
     mm += e.mm / len;

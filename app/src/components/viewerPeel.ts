@@ -16,6 +16,7 @@ import {
   PEEL_LAYERS_MOVING,
   BEHIND,
 } from './peelShader';
+import { TRACE_PER_CHORD } from '../lib/peelTrace';
 
 export {
   PEEL_LAYERS,
@@ -76,6 +77,8 @@ export interface PeelFrame {
   fade: number;
   /** bounding sphere of everything: the depth range the peel resolves */
   bounds: THREE.Sphere;
+  /** samples of one search per mean chord, where it is not the rule's own */
+  perChord?: number;
 }
 
 export interface PeelStats {
@@ -316,6 +319,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       uTable: null,
       uParts: null,
       uMost: PEEL_LAYERS,
+      uPer: TRACE_PER_CHORD,
       uUnproject: new THREE.Matrix4(),
       uViewProj: new THREE.Matrix4(),
       uCamWorld: new THREE.Matrix4(),
@@ -638,6 +642,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     for (let i = 0; i < bound; i++)
       u[`uLayer${i}`].value = i < layers ? b.layers[i].texture : empty;
     u.uMost.value = layers;
+    u.uPer.value = f.perChord ?? TRACE_PER_CHORD;
     u.uBase.value = b.base.texture;
     u.uDepth.value = b.base.depthTexture;
     u.uViewProj.value.multiplyMatrices(

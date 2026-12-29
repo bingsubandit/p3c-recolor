@@ -29,8 +29,15 @@ describe('PeelReadout', () => {
     });
     const ref = createRef<PeelReadoutHandle>();
     const onTrace = vi.fn();
+    const onSamples = vi.fn();
     const { container } = render(
-      <PeelReadout ref={ref} trace onTrace={onTrace} />,
+      <PeelReadout
+        ref={ref}
+        trace
+        onTrace={onTrace}
+        samples={6}
+        onSamples={onSamples}
+      />,
     );
     expect(container.textContent).toBe('');
     act(() => ref.current!.show(report));
@@ -38,7 +45,7 @@ describe('PeelReadout', () => {
 
     fireEvent.click(screen.getByRole('button'));
     const full =
-      'moving traced 12 ms · moving straight - · rest 40 ms (per picture)\n8 layers · 12 triangles · 100x80\nTest GPU';
+      'moving traced 12 ms · moving straight - · rest 40 ms (per picture)\n6 samples per chord · 8 layers · 12 triangles · 100x80\nTest GPU';
     expect(container.querySelector('output')!.textContent).toBe(full);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
@@ -48,6 +55,8 @@ describe('PeelReadout', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Straight' }));
     expect(onTrace).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByRole('button', { name: '24 samples' }));
+    expect(onSamples).toHaveBeenCalledWith(24);
 
     fireEvent.click(screen.getByRole('button', { name: /^moving/ }));
     expect(container.querySelector('output')).toBeNull();
@@ -56,7 +65,13 @@ describe('PeelReadout', () => {
   it('shows a dash for a time not yet measured', () => {
     const ref = createRef<PeelReadoutHandle>();
     const { container } = render(
-      <PeelReadout ref={ref} trace={false} onTrace={() => {}} />,
+      <PeelReadout
+        ref={ref}
+        trace={false}
+        onTrace={() => {}}
+        samples={6}
+        onSamples={() => {}}
+      />,
     );
     act(() => ref.current!.show(report));
     expect(container.textContent).toBe('moving - · rest 40 ms');

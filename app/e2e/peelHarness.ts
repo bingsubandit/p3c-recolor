@@ -62,6 +62,8 @@ export interface Scenario {
   moving?: boolean;
   /** follow the refracted ways while moving (always at rest) */
   trace?: boolean;
+  /** samples per chord, where it is not the rule's own */
+  per?: number;
   /** a wide-angle camera close by */
   near?: boolean;
   /** compare a grid of pixels, not the middle one */
@@ -279,6 +281,7 @@ function build(s: Scenario) {
     fadeTo: FADE.to,
     fade: FADE.share,
     bounds: new THREE.Sphere(new THREE.Vector3(), 60),
+    perChord: s.per,
   };
   return { rows, model, frame, geometry, found, walls, surfaces };
 }
@@ -465,8 +468,8 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
         const start = along(cam, d, l.dist);
         const t = refractIn(d, l.n, n);
         const way = q.solid
-          ? solidPath(view, l.part, start, t, q.chord, n)
-          : rimPath(view, l.part, start, l.n, t, PRINT.wall, q.chord, n);
+          ? solidPath(view, l.part, start, t, q.chord, n, s.per)
+          : rimPath(view, l.part, start, l.n, t, PRINT.wall, q.chord, n, s.per);
         if (!way) return;
         const lost = q.solid && !way.n && !way.opaque && way.bounces === 0;
         if (way.bounces || way.opaque) bent++;
