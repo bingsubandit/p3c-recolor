@@ -152,8 +152,11 @@ async function dropOnModel(page: Page, ...given: (typeof obj)[]) {
     given.map((f) => [f.name, f.buffer.toString('base64')]),
   );
   const zone = page.locator('[data-target="add"]');
-  await page.dispatchEvent('body', 'dragover', { dataTransfer: data });
-  await zone.dispatchEvent('drop', { dataTransfer: data });
+  // the zones leave when dragover stops coming for a moment: ask for them again if so
+  await expect(async () => {
+    await page.dispatchEvent('body', 'dragover', { dataTransfer: data });
+    await zone.dispatchEvent('drop', { dataTransfer: data }, { timeout: 1000 });
+  }).toPass();
 }
 
 test('dropping the lacking files onto the model does what the button does', async ({ page }) => {
