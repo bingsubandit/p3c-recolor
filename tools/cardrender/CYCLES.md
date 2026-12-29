@@ -190,7 +190,7 @@ to 104 min), T1 at 128 samples 32 min. A whole card photo is about 9 times the c
 ## Crops through the camera chain (step 4, run 52407793087)
 
 Amplitude of the printed lines over the patch's mean (`render/ridges.py`), photo against render, with the green filter
-on the signal / on noise only; glare at any of its limits changes it only through the mean.
+on the signal / on noise only; glare changes it mostly through the mean (card: every limit; T1: off, 48 px, 1536 px, veil).
 
 | patch (line period)          | photo  | glare off       | glare limits, both modes | render before the chain |
 | ---------------------------- | ------ | --------------- | ------------------------ | ----------------------- |
