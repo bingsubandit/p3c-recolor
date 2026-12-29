@@ -103,6 +103,7 @@
   "app/src/lib/lightmodel/v2/model.ts": "05a068c3a72b7328913c12f273fd571cd6a4ac3caeabf035a333df9274b0d5d6",
   "app/src/lib/lightmodel/v2/opacity.ts": "2ccf5746da5cf4a11b63c52398d250ed9c7b81130be4b4d06234dc24118d42b5",
   "app/src/lib/lightmodel/v2/predict.ts": "31018e8c87ed5af4a60d44c26e4bd0c618f2f1820a5a8f02915fece5982aa1a4",
+  "app/src/lib/lightmodel/v2/spoolTint.ts": "7dee00f0ba0313517334b3344fa340119202e51c099779c54b8be91b1badeb59",
   "app/src/lib/lightmodel/v2/transparent.ts": "3e0eb18e4af372466ab702ed621039ff455325cd29bd1d3092406bae3e290a7c",
   "app/src/lib/materials.ts": "1b13ee426bf476ded8e92528eb7d6f2f9d4728cbb569cc9c9c2966e3e5381520",
   "app/src/lib/onestep/medoid.ts": "36a16f69543cc2007caed8d2f8f655923efe320694bd467741d277938806ac68",

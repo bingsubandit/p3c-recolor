@@ -2,6 +2,10 @@
 
 Code: `app/src/lib/lightmodel/v2/transparent.ts`, tests in `transparent.test.ts` (sanity checks only, not validation against prints). Scope: a transparent closed-mesh PART (per-group `Transparency` of `palette.ts`), not surface alpha. The preview, the optimiser and the export now use it for see-through solid parts (section "Wiring" below); no existing prediction or fit (`model_cone.json`) changed, and with no see-through setting every output is byte-identical.
 
+## The app's prior (`spoolOptics`, Dec 29)
+
+`lightmodel/v2/spoolTint.ts`, used by the estimates, the preview and the swatch; no clear / tinted switch, UNCALIBRATED. The catalogue colour is read against a blank (the database's colour of colourless clear plastic, `#e4e7e5`): T_c = lin_c / blank_c, at most 1, over the attenuation length. A published TD gives the extinction 14/TD (luminance-weighted): the colour says the absorption, the rest is scattering (at least 0.14 /mm). Where absorption and floor already exceed it, the grey part of the colour (the picture's level) gives way and the hue stays; a saturated colour can exceed the TD by its hue alone, mostly at "TD at least 100", which leaves no room beside the floor. A stated attenuation length is used as it is, without TD. The section below is the start of the registered see-through test (3C.2), which keeps it.
+
 ## Optics prior (`transparentOptics`)
 
 Input: kind `clear | tinted`, `tintHex`, `attenuationMm` L (as `Transparency` and `SetFilament.transparency`).
