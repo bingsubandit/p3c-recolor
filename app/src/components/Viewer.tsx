@@ -26,7 +26,7 @@ import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { getMatchLevel } from '../lib/optimizer';
 import type { PeelSetup } from '../lib/peelSetup';
-import { TRACE_PER_CHORD } from '../lib/peelTrace';
+import { TRACE_PER_CHORD, TRACE_PER_CHORD_REST } from '../lib/peelTrace';
 import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 import {
   createPeel,
@@ -235,7 +235,7 @@ export function Viewer({
   const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
   const traceRef = useRef(traceMoving);
   traceRef.current = traceMoving;
-  const [samples, setSamples] = useState(TRACE_PER_CHORD);
+  const [samples, setSamples] = useState(TRACE_PER_CHORD_REST);
   const samplesRef = useRef(samples);
   samplesRef.current = samples;
   const chip = useRef<HTMLSpanElement>(null);
@@ -815,8 +815,6 @@ export function Viewer({
       rest: { ms: 0, n: 0 },
     };
     let inMovement = false;
-    /** the sample count the movement's times were taken with */
-    let timedSamples = samplesRef.current;
     /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
     const warm = new Set<string>();
     let gpu = '';
@@ -884,7 +882,10 @@ export function Viewer({
             )
           : [];
       const objects = peeled();
-      const frameOf = (seeThrough = objects) => ({
+      const frameOf = (
+        seeThrough = objects,
+        perChord = samplesRef.current,
+      ) => ({
         scene: threeScene,
         camera,
         objects: seeThrough,
@@ -898,12 +899,8 @@ export function Viewer({
         fadeTo: FADE_TO,
         fade: FADE,
         bounds: unionOf(meshes.current.values())!,
-        perChord: samplesRef.current,
+        perChord,
       });
-      if (timedSamples !== samplesRef.current) {
-        timedSamples = samplesRef.current;
-        times.traced = { ms: 0, n: 0 };
-      }
       const compiling =
         !!peeler &&
         !!objects.length &&
@@ -952,7 +949,11 @@ export function Viewer({
       const kind = trace ? 'traced' : 'straight';
       start(kind);
       timed(kind, true, () => {
-        stats = peeler.draw(frameOf(), { moving: true, sample: 0, trace });
+        stats = peeler.draw(frameOf(objects, TRACE_PER_CHORD), {
+          moving: true,
+          sample: 0,
+          trace,
+        });
       });
       show(stats);
       rest = window.setTimeout(() => still(0), REST_MS);

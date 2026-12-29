@@ -78,6 +78,7 @@ import { createEstimateScheduler } from './estimateScheduler';
 import { defaultWorkerCount } from './workers';
 import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';
 import { loadLegacyShipped, shippedOf } from './shippedTables';
+import { seeThroughKind } from './filaments/seeKind';
 import { materialOf, materialTypes } from './materials';
 import {
   setPrintProcess,
@@ -676,7 +677,12 @@ function cleanSet(x: unknown): FilamentSet {
         (f.transparency.kind === 'clear' || f.transparency.kind === 'tinted')
           ? {
               transparency: {
-                kind: f.transparency.kind,
+                // earlier releases stored 'tinted' for colourless filaments the database tags 'translucent'
+                kind:
+                  f.transparency.kind === 'tinted' &&
+                  !f.transparency.attenuationMm
+                    ? seeThroughKind(f.hex)
+                    : f.transparency.kind,
                 ...(typeof f.transparency.attenuationMm === 'number' &&
                 f.transparency.attenuationMm > 0
                   ? { attenuationMm: f.transparency.attenuationMm }
