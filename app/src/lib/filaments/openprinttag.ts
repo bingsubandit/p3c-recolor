@@ -23,7 +23,10 @@ export interface OpenPrintTagEntry {
   hex?: string;
   /** more than one colour (silk dual colour, rainbow...): `hex` is only the first colour */
   multiColor: boolean;
-  /** `transparent`: by its colour (`seeThroughKind`; no colour is 'clear'); `translucent`: 'tinted' */
+  /**
+   * From the `transparent` or `translucent` tag, by the colour (`seeThroughKind`, as for a filament typed by hand): the
+   * database tags colourless products 'translucent' too. No colour: 'clear' and 'tinted' respectively.
+   */
   seeThrough?: 'clear' | 'tinted';
   /** transmission distance in mm, when the database has it */
   td?: number;
@@ -72,11 +75,10 @@ export function expand(snap: Snapshot): OpenPrintTagEntry[] {
     multiColor: (flags & 1) === 1,
     ...(flags >> 1
       ? {
-          seeThrough:
-            flags >> 1 === 1
-              ? hex
-                ? seeThroughKind(`#${hex}`)
-                : ('clear' as const)
+          seeThrough: hex
+            ? seeThroughKind(`#${hex}`)
+            : flags >> 1 === 1
+              ? ('clear' as const)
               : ('tinted' as const),
         }
       : {}),

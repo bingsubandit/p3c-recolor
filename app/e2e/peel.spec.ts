@@ -480,8 +480,9 @@ test('peel app: the light while moving can be switched, and both are timed', asy
   await readout.getByRole('button', { name: 'Straight' }).click();
   await timed(/moving straight \d+ ms/);
   // the sample count of the search, for timing on a device: shown with the times it was taken with
-  await readout.getByRole('button', { name: '24 samples' }).click();
-  await expect(readout).toContainText('24 samples per chord');
+  await expect(readout).toContainText('24 samples per chord at rest');
+  await readout.getByRole('button', { name: '12 samples' }).click();
+  await expect(readout).toContainText('12 samples per chord at rest');
   await atRest(page);
   expect(errors).toEqual([]);
 });
@@ -576,15 +577,16 @@ test('peel app: the page draws on while the shaders compile, then peels', async 
   expect(errors).toEqual([]);
 });
 
-test('peel app: on a phone the readout is one line clear of the model controls', async ({ page }) => {
+test('peel app: on a phone the readout is a small button clear of the model controls', async ({ page }) => {
   await peeledCube(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await atRest(page);
   const box = async (selector: string) =>
     (await page.locator(selector).boundingBox())!;
-  const line = await box('.peelreadout');
-  // one line: a button's height
+  const line = await box('.peelreadout > .ui-btn');
+  // collapsed: a button no wider than two
   expect(line.height).toBeLessThanOrEqual(48);
+  expect(line.width).toBeLessThanOrEqual(96);
   for (const other of [
     '.ui-sheet',
     '.stagetools',

@@ -1,7 +1,11 @@
 // One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
 // record in the filament library, apply. The dialog only shows its progress and its outcome.
 import * as Sets from '../sets';
-import { modelFromSetAsync, type FilamentSet } from '../filaments';
+import {
+  modelFromSetAsync,
+  seeThroughBake,
+  type FilamentSet,
+} from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
 import { ESTIMATE_SEED, genericShared } from '../genericOptics';
@@ -135,6 +139,7 @@ export async function runCalibration({
     const table = await bakeFitted(model, currentTable(), {
       photons: photons ?? CALIBRATED_PHOTONS,
       engine90: photons ? { photons } : {},
+      seeThrough: seeThroughBake(Sets.activeSet()),
       workers,
       onBake: (d, t) => onProgress?.('bake', d / t),
     });
@@ -364,6 +369,7 @@ export async function fitCard({
     fit,
     photons: photons ?? CALIBRATED_PHOTONS,
     engine90: photons ? { photons } : {},
+    seeThrough: seeThroughBake(set),
     workers,
     signal,
     ...(unwanted ? { skipBake: (r) => unwanted(r.model, free, obs) } : {}),
