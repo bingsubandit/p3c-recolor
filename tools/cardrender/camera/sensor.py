@@ -55,9 +55,45 @@ def green_filter(m):
     return out
 
 
-def expose(m, iso, rng, noise=True, filter_signal=True):
+def rendered_spectrum(shape, sigma):
+    """Spectrum, on one Bayer plane, of white render noise after the lens spread and the pixel box, per unit of the
+    variance it has before the spread: |sinc * Gaussian|^2 summed over the pixel grid's aliases and averaged over the
+    plane's."""
+    fy = np.fft.fftfreq(shape[0]) / 2  # cycles per sensor px
+    fx = np.fft.fftfreq(shape[1]) / 2
+
+    def along(f):
+        return (
+            sum(
+                np.sinc(f + half + k) ** 2
+                * np.exp(-4 * np.pi**2 * sigma**2 * (f + half + k) ** 2)
+                for half in (0, 0.5)
+                for k in (-1, 0, 1)
+            )
+            / 2
+        )
+
+    return np.outer(along(fy), along(fx))
+
+
+def rest_field(shape, sigma, ratio, rng):
+    """Unit white noise minus what the render's own noise already holds: Gaussian with the spectrum
+    1 - ratio * rendered_spectrum at each place (ratio: a number or an array of `shape`), so that both together are
+    white with the sensor's variance. It is a mix of two independent fields, one white and one with the spectrum
+    1 - rendered_spectrum."""
+    keep = np.sqrt(np.clip(1 - rendered_spectrum(shape, sigma), 0, 1))
+    short = np.fft.ifft2(np.fft.fft2(rng.standard_normal(shape)) * keep).real
+    white = rng.standard_normal(shape)
+    return (np.sqrt(ratio) * short + np.sqrt(1 - ratio) * white).astype("f4")
+
+
+def expose(m, iso, rng, noise=True, filter_signal=True, rendered=None):
     """m: noiseless mosaic in codes above black. Returns the file's codes. The green filter was measured on flat areas;
-    filter_signal=False lets it act on the noise alone."""
+    filter_signal=False lets it act on the noise alone.
+
+    `rendered`: (ratio, [R, G, B] spread sigma) where m comes with render noise of `ratio` (rows, columns, 3 by
+    colour; or one number per colour, at most 1) times the sensor's random variance (photon and read) per pixel before the spread. Only the rest is then added, as Gaussian
+    noise (25 electrons and more at the black patches, so the Poisson's skew is below 0.2)."""
     m = m.astype("f4", copy=True)
     clean = None if filter_signal else m.copy()
     if noise:
@@ -65,12 +101,16 @@ def expose(m, iso, rng, noise=True, filter_signal=True):
         gain, offset = fixed_maps(m.shape)
         for dy, dx, c in SITES:
             v = m[dy::2, dx::2]
-            electrons = rng.poisson(np.maximum(v, 0) / b[c])
-            v = electrons.astype("f4") * np.float32(b[c]) * (1 + gain[dy::2, dx::2])
-            v += (
-                rng.standard_normal(v.shape, "f4") * np.float32(read[c])
-                + offset[dy::2, dx::2]
-            )
-            m[dy::2, dx::2] = v
+            if rendered is None:
+                electrons = rng.poisson(np.maximum(v, 0) / b[c])
+                v = electrons.astype("f4") * np.float32(b[c]) * (1 + gain[dy::2, dx::2])
+                v += rng.standard_normal(v.shape, "f4") * np.float32(read[c])
+            else:
+                ratio = np.broadcast_to(np.float32(rendered[0]), (*m.shape, 3))
+                ratio, sigma = ratio[dy::2, dx::2, c], rendered[1][c]
+                sd = np.sqrt(b[c] * np.maximum(v, 0) + read[c] ** 2).astype("f4")
+                v = v * (1 + gain[dy::2, dx::2])
+                v += sd * rest_field(v.shape, sigma, ratio, rng)
+            m[dy::2, dx::2] = v + offset[dy::2, dx::2]
     m = green_filter(m) if filter_signal else clean + green_filter(m - clean)
     return np.clip(np.round(m + p.BLACK), 0, p.WHITE).astype("<u2")

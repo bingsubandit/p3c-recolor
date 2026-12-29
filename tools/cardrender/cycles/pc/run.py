@@ -107,12 +107,16 @@ def measure(kind, name, tmp, hiprt):
         )
         case, regions = dict(spp=4096), dict(all=(0, CARD_PATCH[2]))
     use(scene, kind, hiprt)
-    values = []
+    values, start = [], time.time()
     for k in range(SEEDS):
         image = sc.shot(scene, FIRST + k, case["spp"], tmp)[
             ..., 1 if name == "card-patch" else 0
         ]
         values.append([float(image[:, a:b].mean()) for a, b in regions.values()])
+        spent = time.time() - start
+        if spent > 120 and k + 1 < SEEDS:  # only the long check: say it is alive
+            left = spent / (k + 1) * (SEEDS - k - 1) / 60
+            say(f"   {k + 1} of {SEEDS}, about {left:.0f} minutes left in this check")
     return list(regions), values
 
 

@@ -73,6 +73,34 @@ describe('the spool menu', () => {
     ]);
   });
 
+  it('a filament only used as a reference can be forgotten', async () => {
+    const user = userEvent.setup();
+    await Sets.recordFit(
+      Cal.currentModel(),
+      [0, 1, 2],
+      undefined,
+      undefined,
+      { fittedAt: day(5) },
+      undefined,
+      undefined,
+      [3, 4],
+    );
+    render(<Panel />);
+    await user.click(screen.getByRole('button', { name: /^Slot 5:/ }));
+    const white = Sets.activeSet().filaments[4].name;
+    await user.click(
+      screen.getByRole('button', { name: `Calibration of ${white}` }),
+    );
+    expect(screen.getByRole('menu')).toHaveTextContent('Used as reference');
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Forget calibration' }),
+    );
+    await waitFor(() =>
+      expect(Sets.calibrationStatus()[4].calibrated).toBe(false),
+    );
+    expect(Sets.calibrationStatus()[3].reference).toBe(true);
+  });
+
   it('forgets one filament only; it can be taken into use again after a reload', async () => {
     const user = userEvent.setup();
     await calibrate(day(5), 0.2);

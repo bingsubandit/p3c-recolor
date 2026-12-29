@@ -24,6 +24,7 @@ replaces real photos.
 | `lightfit.py`              | the light of one photo from its bare paper (and the card's white strips): non-negative least squares over a room of lights |
 | `make_scene.py`, `scenes/` | scene files of the proof crops: camera pose from marked points, lights, geometry; numbers only                             |
 | `compare.py`               | real crop beside render, local only                                                                                        |
+| `to_chain.py`, `ridges.py` | a render as the camera chain's input; line contrast, rendered against real                                                 |
 
 The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render.py` is the Mitsuba cross-check.
 
@@ -34,7 +35,7 @@ The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render
 | `furnace.py`, `relief.py`                    | the rough surface: energy, and directions against real relief                    |
 | `pc/`, `.github/workflows/cardrender-pc.yml` | the folder for the owner's Windows PC: portable Blender, AMD card (HIP), checked |
 
-Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: roughness (renders show 0.1, 0.2 and 0.4),
+Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: fine roughness (an input, GGX alpha 0.1 to 0.4, drawn per scene),
 line cross-section, printing irregularities, lens blur beyond the thin lens, the room's size (3 x 3 x 1.5 m), paper
 albedo 0.8, aperture 1.86 mm. Paper shading says little about lights low behind the camera. GGX is not used: in Mitsuba
 it loses energy at every hit, which light inside white plastic pays many times over (`render.py`, `surface`).

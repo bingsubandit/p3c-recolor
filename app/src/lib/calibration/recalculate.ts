@@ -388,8 +388,16 @@ export async function recalculateRecord(
       isStored(opticsOf(model, keys, moved))
     );
   };
+  const fittedReference = [plan.refs.black, plan.refs.white].some(
+    (nub) =>
+      nub !== undefined &&
+      fittedOf(record).some(
+        (f) => f.key === keys[plan.nubs[nub].recipe.slots[0] - 1],
+      ),
+  );
   const run = await fitCard({
     set,
+    everyReading: fittedReference,
     inUse,
     base: () => base,
     plan,

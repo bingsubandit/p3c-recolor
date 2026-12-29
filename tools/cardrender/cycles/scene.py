@@ -283,6 +283,16 @@ def region_of(cam, scale, margin):
     return (x0 * scale, y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale)
 
 
+# The fine roughness of the printed surface is not measured: an input with this range (GGX alpha), never one value.
+# The layer lines and top lines are geometry; only what is finer than them is this number. Never set it by look.
+ALPHA_RANGE = (0.1, 0.4)
+
+
+def draw_alpha(seed):
+    """The roughness of the scene drawn with `seed`."""
+    return float(np.random.default_rng(seed).uniform(*ALPHA_RANGE))
+
+
 def save(path, array):
     np.save(path + ".part.npy", array.astype("f4"))
     os.replace(path + ".part.npy", path)
@@ -293,16 +303,19 @@ def run(
     out,
     scale=8,
     margin=64,
-    alpha=0.2,
+    alpha=None,
     samples=128,
     batch=16,
     kind="CPU",
     threads=0,
     log=print,
     work=None,
+    first=0,
 ):
-    """Region in batches, then the coarse frame. The running sum is kept in `work` (default `out`). Returns the
-    facts."""
+    """Region in batches, then the coarse frame. The running sum is kept in `work` (default `out`). Without `alpha`
+    the roughness is drawn from its range with the scene's name as seed. Returns the facts."""
+    if alpha is None:
+        alpha = draw_alpha(list(spec["name"].encode()))
     work = work or out
     os.makedirs(out, exist_ok=True)
     os.makedirs(work, exist_ok=True)
@@ -329,10 +342,12 @@ def run(
         total = np.load(os.path.join(work, f"sum{done}.npy")) if done else 0.0
         start = time.time()
         for b in range(done, batches):
-            total = total + shot(scene, 1 + b, batch, tmp).astype(float)
+            total = total + shot(scene, 1 + first + b, batch, tmp).astype(float)
             path = os.path.join(work, f"sum{b + 1}.npy")
             np.save(path + ".part.npy", total)
             os.replace(path + ".part.npy", path)
+            if b + 1 == batches // 2:  # to tell the render's own noise (render/to_chain.py)
+                save(os.path.join(out, "half.npy"), total / (b + 1))
             if b:
                 old = os.path.join(work, f"sum{b}.npy")
                 if os.path.exists(old):
@@ -353,8 +368,10 @@ def run(
         region_decoded=[v / scale for v in region],
         margin_sensor_px=margin,
         samples_per_pixel=max(batches, done) * batch,
-        seeds=list(range(1, max(batches, done) + 1)),
+        half_samples=batches // 2 * batch,
+        seeds=list(range(1 + first, first + max(batches, done) + 1)),
         alpha=alpha,
+        alpha_range=list(ALPHA_RANGE),
         camera=cam,
         device=cards,
     )
@@ -369,11 +386,12 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--scale", type=int, default=8)
     ap.add_argument("--margin", type=int, default=64)
-    ap.add_argument("--alpha", type=float, default=0.2)
+    ap.add_argument("--alpha", type=float)
     ap.add_argument("--samples", type=int, default=128)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="CPU")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--first", type=int, default=0, help="batches rendered elsewhere")
     a = ap.parse_args()
     with open(a.scene) as f:
         spec = json.load(f)
@@ -388,6 +406,7 @@ def main():
         a.device,
         a.threads,
         lambda s: print(s, flush=True),
+        first=a.first,
     )
 
 
