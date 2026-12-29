@@ -87,6 +87,14 @@ class Scope(unittest.TestCase):
         sha = self.commit({"docs/n.md": "2"})
         self.assertTrue(self.full(sha))
 
+    def test_runs_on_code_that_differs_are_not_asked_about(self):
+        for n in range(3):
+            self.run_for(self.commit({"app/a.ts": f"v{n}"}))
+        sha = self.commit({"app/a.ts": "new"})
+        asked = []
+        self.assertTrue(self.full(sha, api=lambda p: asked.append(p) or self.api(p)))
+        self.assertEqual(len(asked), 1, asked)
+
     def test_code_change(self):
         self.run_for(self.base)
         for files in (

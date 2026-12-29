@@ -37,8 +37,8 @@ CODE_DIRS = ("project/test-prints/",)
 CODE_NAME = re.compile(r"freeze|frozen|prereg|amendment|hashes", re.I)
 # The unit job compares this list with the commit before the push, so a run on another base does not vouch for it
 DESIGN_DEBT = "app/design-debt.json"
-# tested ancestors tried, nearest first (merges can put a side branch's tested commit before main's)
-ANCESTORS_TRIED = 5
+# runs without the full mark asked about before giving up, nearest first (about 2 s each)
+RUNS_ASKED = 20
 
 
 def is_note(path):
@@ -119,23 +119,20 @@ def decide(sha, before, event, attempt, api, repo):
     by_sha = {}
     for run in runs:
         by_sha.setdefault(run["head_sha"], []).append(run)
-    tried = 0
+    # the diff is cheap and an API call takes seconds: only commits that could vouch for this one are asked about
+    asked = 0
     for commit in git("rev-list", "--topo-order", sha).split():
-        if commit == sha or commit not in by_sha:
+        if commit == sha or commit not in by_sha or not notes_only(commit, sha):
             continue
-        run = next((r for r in by_sha[commit] if ran_all_tests(api, repo, r)), None)
-        if run is None:
-            continue
-        if notes_only(commit, sha):
-            return False, (
-                f"only notes changed since {commit[:8]}, which passed every test: run {run['id']}"
-            )
-        tried += 1
-        if tried == ANCESTORS_TRIED:
+        for run in by_sha[commit]:
+            if ran_all_tests(api, repo, run):
+                return False, (
+                    f"only notes changed since {commit[:8]}, which passed every test: run {run['id']}"
+                )
+            asked += 1
+        if asked >= RUNS_ASKED:
             break
-    if tried:
-        return True, "code changed since the last commits that passed every test"
-    return True, "no ancestor with a successful full run"
+    return True, "no ancestor that differs only in notes has a successful full run"
 
 
 def main(env, api=gh_api):
