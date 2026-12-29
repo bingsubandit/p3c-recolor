@@ -565,6 +565,9 @@ void tracePaths(vec3 ray, float far) {
 }
 `;
 
+/** A crossing behind an opaque surface, in a layer's second channel. */
+export const BEHIND = 1 << 18;
+
 export const composeFragment = (layers: number, trace: boolean) => {
   const names = Array.from({ length: layers }, (_, i) => i);
   return /* glsl */ `
@@ -648,8 +651,10 @@ vec3 unpackNormal(uint v) {
   return normalize(n);
 }
 
-void take(int i, uvec4 v) {
-  if (v.x == 0u || count != i) return;
+// the crossings of the picture: those in front of what is opaque. The search reads the textures, and so all of them
+void take(uvec4 v) {
+  if (v.x == 0u || (v.y & ${BEHIND}u) != 0u) return;
+  int i = count;
   dist[i] = viewDepth(v.x);
   part[i] = int(v.y & 511u);
   front[i] = (v.y & 512u) != 0u;
@@ -667,7 +672,7 @@ ${COMPOSE}
 ${trace ? TRACE : ''}
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
-${names.map((i) => `  take(${i}, layerAt(${i}, px));`).join('\n')}
+${names.map((i) => `  take(layerAt(${i}, px));`).join('\n')}
   vec3 base = texelFetch(uBase, px, 0).rgb;
   if (count == 0) {
     outColor = vec4(base, 1.0);

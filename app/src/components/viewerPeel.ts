@@ -14,6 +14,7 @@ import {
   TABLE_ROWS,
   PEEL_LAYERS,
   PEEL_LAYERS_MOVING,
+  BEHIND,
 } from './peelShader';
 
 export {
@@ -122,8 +123,10 @@ in vec3 vWorldNormal;
 flat in vec2 vPeel;
 layout(location = 0) out uvec4 outLayer;
 void main() {
-  // behind an opaque surface (2^-20: a few steps of the depth, so that a face touching it still counts)
-  if (gl_FragCoord.z > texelFetch(uOpaque, ivec2(gl_FragCoord.xy), 0).x + 9.5e-7) discard;
+  // behind an opaque surface (2^-20: a few steps of the depth, so that a face touching it still counts). Such a
+  // crossing is not part of the picture, but the light can leave the part there: it is kept, marked. It comes after
+  // all those in front, so it takes only layers they leave free
+  bool behind = gl_FragCoord.z > texelFetch(uOpaque, ivec2(gl_FragCoord.xy), 0).x + 9.5e-7;
   int part = int(vPeel.x + 0.5) + uPartBase;
   vec4 shell = texelFetch(uParts, ivec2(part, 0), 0);
   bool flip = shell.z > 0.5;
@@ -145,7 +148,7 @@ void main() {
   if (n.z < 0.0) e = (1.0 - abs(e.yx)) * vec2(e.x >= 0.0 ? 1.0 : -1.0, e.y >= 0.0 ? 1.0 : -1.0);
   uvec2 u = uvec2(clamp(e * 0.5 + 0.5, 0.0, 1.0) * 65535.0 + 0.5);
   uint row = uint(int(vPeel.y + 0.5) + uRowBase);
-  outLayer = uvec4(depth, uint(part) | (front ? 512u : 0u) | (row << 10), u.x | (u.y << 16), 0u);
+  outLayer = uvec4(depth, uint(part) | (front ? 512u : 0u) | (row << 10) | (behind ? ${BEHIND}u : 0u), u.x | (u.y << 16), 0u);
 }
 `;
 

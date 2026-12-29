@@ -23,7 +23,7 @@ export interface PeelView {
   dir(p: V3): V3;
   /** distance of a point along its pixel's ray */
   depth(p: V3): number;
-  /** the crossings in the pixel of a point, front to back */
+  /** the crossings in the pixel of a point, front to back, those behind an opaque surface included */
   layers(p: V3): readonly Peeled[];
   /** the opaque surface in the pixel of a point: distance, radiance, and whether it is printed (not the floor) */
   opaque(p: V3): { dist: number; rgb: RGB; printed: boolean };
@@ -63,8 +63,8 @@ const hidden = (view: PeelView, p: V3) => {
 };
 
 /**
- * Whether a point is in the part (1), outside (0), or in a later part, which replaces it (2). Behind an opaque
- * surface, where nothing is known: as in front of it.
+ * Whether a point is in the part (1), outside (0), or in a later part, which replaces it (2). The part's crossings
+ * behind an opaque surface are needed here: without them a way that leaves the part behind one seemed to stay in it.
  */
 function inside(view: PeelView, part: number, p: V3): 0 | 1 | 2 {
   const z = view.depth(p);
