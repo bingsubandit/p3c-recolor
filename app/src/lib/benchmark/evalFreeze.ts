@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { CardPlan } from '../calibration/card';
 import { rebuildCardPlan, serializeCardPlan } from '../calibration/card';
 import type { RGB } from '../color';
+import { STAGES } from '../calibration/stages';
 import type { FilamentSet } from '../filaments';
 import { predictedLin, setTable, type Table } from '../optimizer';
 import { predictionConfigRecord } from '../predictionConfig';
@@ -31,6 +32,7 @@ import {
 } from './evalRivals';
 import type { CardCapture, EvalCard, EvalRecipe } from './evalSet';
 import { spreadS, type Predictions } from './job1Analysis';
+import { evalReaderPins } from './evalPins';
 import { FREEZE_PREDICTIONS_SCHEMA } from './job1Freeze';
 import { sha256Hex } from './registrationCache';
 import { canonicalJson } from './targets';
@@ -274,6 +276,10 @@ export async function freezeEval(o: EvalFreezeOptions) {
     commit: o.commit,
     rehearsal: !!o.rehearsal,
     predictionConfigSha256: config.sha256,
+    /** the app's calibration stages the fits ran with */
+    stages: STAGES,
+    /** the files that turn a photo into a score: the scorer refuses when one has changed */
+    readerPins: evalReaderPins(),
     config: cfg,
     cards,
     plate3mfSha256: o.plate3mfSha256,

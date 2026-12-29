@@ -13,6 +13,25 @@ import {
   serializeCardPlan,
   type CardPlan,
 } from '../calibration/card';
+import { armInputs } from '../calibration/armInputs';
+import {
+  acceptedRecipeCells,
+  acceptedSet,
+  minRecipeCells,
+} from '../calibration/cardCells';
+import { outlineFault } from '../calibration/cardEnds';
+import {
+  cardQuality,
+  cardReadings,
+  measureCard,
+  type CardMeasurement,
+  type CardShot,
+} from '../calibration/cardMeasure';
+import { cardSide } from '../calibration/cardSide';
+import type { QualityIssue } from '../calibration/photoQuality';
+import { combineMeasurements } from '../calibration/combine';
+import type { Bases } from '../calibration/inputs';
+import type { MeasuredNub } from '../calibration/measure';
 import { CARD_DESIGN_SLOT_V1 } from '../calibration/cardCanon';
 import { rec, type Item } from '../calibration/print';
 import { recipePlanFor, type FilamentSet } from '../filaments';
@@ -20,20 +39,19 @@ import { minFractionAt, DEFAULT_LAYER_HEIGHT_MM } from '../optimizer';
 import {
   mulberry32,
   recipeKey,
-  readingsOf,
   type CardReading,
   type ListedRecipe,
 } from './calibratedArm';
 import { draw } from './evalCardList';
 import {
   intakePhoto,
+  MEASURE_VERSION,
   type Decoder,
   type IntakePiece,
-  type PhotoReading,
 } from './intake';
+import { job1Measure } from './job1Reader';
 import { memoryCache, sha256Hex } from './registrationCache';
 import type { Region } from './registry';
-import { buildTargetsV2 } from './targetsV2';
 
 /** Recipe cells of one evaluation card (the card format: two rows of eight). */
 export const CELLS_PER_CARD = CARD.maxCells;
@@ -199,43 +217,94 @@ export function cardPiece(
 export interface CardCapture {
   id: string;
   photos: { name: string; sha256: string }[];
+  /** what the live fit takes: every photo's readings, strips included, and the cells the dialog would accept */
+  perPhoto: MeasuredNub[][];
+  accepted: number[];
+  /** per accepted colour cell, the values the fit uses: the other methods are calibrated from these */
   readings: CardReading[];
 }
 
 /**
- * One capture set of the calibration card as fit input: the photos read by the app's card pipeline and combined by the
- * frozen targets rule, as job 1's capture sets were. A cell that no accepted photo reads is left out of the fit (the
- * coverage rule then sees it as rejected); a set without an accepted photo throws.
+ * One capture set of the calibration card, read as the app's dialog reads it: the card reader with its own-black-strip
+ * rule, no readings from a photo of the back or with the outline off the card, the cells with a blocking quality issue
+ * not accepted. A cell that is not accepted is left out of the fit; a set without a usable photo, or with fewer colour
+ * cells than the dialog asks for, throws.
  */
 export function captureCard(
   id: string,
   plan: CardPlan,
   photos: { name: string; bytes: Uint8Array }[],
+  bases: Bases,
   decode?: Decoder,
 ): CardCapture {
   const planSha = sha256Hex(serializeCardPlan(plan));
   const piece = cardPiece(`card-${id}`, plan, planSha, 'fit');
   const cache = memoryCache();
-  const read: PhotoReading[] = photos.map((p) =>
-    intakePhoto(
+  const used: CardCapture['photos'] = [];
+  const perPhoto: MeasuredNub[][] = [];
+  const issues: QualityIssue[] = [];
+  const refused: string[] = [];
+  for (const p of photos) {
+    const seen: { shot?: CardShot; m?: CardMeasurement } = {};
+    const sha256 = sha256Hex(p.bytes);
+    const r = intakePhoto(
       piece,
-      { name: p.name, storedSha256: sha256Hex(p.bytes) },
+      { name: p.name, storedSha256: sha256 },
       p.bytes,
-      { plan, cache, decode },
-    ),
-  );
-  const ok = read.filter((r) => r.status === 'accepted');
-  if (!ok.length)
-    throw new Error(
-      `capture set ${id}: no accepted photo (${read.map((r) => r.reasons.join(' ')).join('; ')})`,
+      {
+        plan,
+        cache,
+        decode,
+        bases,
+        measure: (shot, pl, b) => {
+          seen.shot = shot;
+          seen.m = job1Measure(measureCard)(shot, pl, b, {});
+          return seen.m;
+        },
+        measureVersion: `${MEASURE_VERSION}+own-black`,
+      },
     );
-  const { targets } = buildTargetsV2(piece, read);
-  return {
-    id,
-    photos: ok.map((r) => ({ name: r.photo, sha256: r.storedSha256 })),
-    readings: readingsOf(
-      targets,
-      ok.map((r) => r.photo),
-    ),
-  };
+    if (r.status !== 'accepted') {
+      refused.push(`${p.name}: ${r.reasons.join(' ')}`);
+      continue;
+    }
+    const nubs = cardReadings(seen.m!, plan);
+    const why =
+      cardSide(nubs, plan).side === 'back'
+        ? 'the back of the card'
+        : outlineFault(seen.shot!.image, seen.shot!.corners, plan)
+          ? 'the outline is not on the card'
+          : !nubs.length
+            ? 'no readings'
+            : null;
+    if (why) {
+      refused.push(`${p.name}: ${why}`);
+      continue;
+    }
+    used.push({ name: p.name, sha256 });
+    perPhoto.push(nubs);
+    issues.push(...cardQuality(seen.m!, plan));
+  }
+  if (!perPhoto.length)
+    throw new Error(
+      `capture set ${id}: no accepted photo (${refused.join('; ')})`,
+    );
+  const combined = combineMeasurements(
+    perPhoto,
+    plan.nubs.filter((n) => n.kind === 'recipe').map((n) => n.index),
+  );
+  const accepted = [...acceptedSet(combined.nubs, issues, false)];
+  if (acceptedRecipeCells(plan, new Set(accepted)) < minRecipeCells(plan))
+    throw new Error(
+      `capture set ${id}: too few colour cells read; photograph the card again`,
+    );
+  const readings = armInputs(plan, perPhoto, new Set(accepted), bases).map(
+    (n) => ({
+      index: n.index,
+      rel: n.rel!,
+      relSe: n.relSe!,
+      photos: used.map((x) => x.name),
+    }),
+  );
+  return { id, photos: used, perPhoto, accepted, readings };
 }
