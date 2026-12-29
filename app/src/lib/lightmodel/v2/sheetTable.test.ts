@@ -1,15 +1,59 @@
+// WRITE_SHEET_TABLE=1 writes assets/sheet_table.json anew, after a change of the grid or of the kernel.
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { adValue } from './ad';
 import {
   SHEET_ALBEDOS,
+  SHEET_BELOW,
   SHEET_DEPTHS,
-  exactSheet,
+  SHEET_SCALE,
   sheetAlbedo,
   sheetAt,
   sheetDepth,
+  sheetDirect,
   sheetPercent,
   sheetSlab,
 } from './sheetTable';
-import { slabAt } from './slabTable';
+import { slabAt, slabInput } from './slabTable';
+import { FORM_INDEX } from '../../seeThrough';
+
+/** R and T of one sheet by adding-doubling. */
+function exactSheet(tau: number, alb: number): { r: number; t: number } {
+  const o = {
+    mut: [1, 1, 1] as [number, number, number],
+    alb: [alb, alb, alb] as [number, number, number],
+    n: FORM_INDEX,
+    ri: 0,
+  };
+  // a zero depth is the two surfaces alone; the kernel needs a positive one
+  const mm = Math.max(tau, 1e-9);
+  return {
+    r: adValue(slabInput(o, mm, 0, 'r')).value,
+    t: adValue(slabInput(o, mm, 0, 't')).diffuser!.ts,
+  };
+}
+
+function writeTable(): void {
+  const nodes: number[] = [];
+  for (let i = 0; i < SHEET_DEPTHS; i++)
+    for (let j = 0; j < SHEET_ALBEDOS; j++) {
+      const v = exactSheet(sheetDepth(i), sheetAlbedo(j));
+      const d = sheetDirect(Math.max(sheetDepth(i), 1e-9));
+      for (const x of [v.r - d.r, v.t - d.t]) {
+        const stored = Math.round((x + SHEET_BELOW) * SHEET_SCALE);
+        if (stored < 0 || stored > 65535)
+          throw new Error(`node out of range: ${x}`);
+        nodes.push(stored);
+      }
+    }
+  const data = Buffer.from(Uint16Array.from(nodes).buffer).toString('base64');
+  writeFileSync(
+    resolve(__dirname, '../../../assets/sheet_table.json'),
+    `${JSON.stringify({ depths: SHEET_DEPTHS, albedos: SHEET_ALBEDOS, data })}\n`,
+  );
+}
+if (process.env.WRITE_SHEET_TABLE) writeTable();
 
 /** the largest step of an 8-bit sRGB value in linear light (at white) */
 const STEP = 1 - ((254 / 255 + 0.055) / 1.055) ** 2.4;
@@ -42,7 +86,8 @@ describe('sheetTable', () => {
           Math.abs(got.t - want.t),
         );
       }
-    expect(worst).toBeLessThan(1e-9);
+    // the stored 16 bit
+    expect(worst).toBeLessThan(1 / SHEET_SCALE);
   }, 120_000);
 
   it('is within one 8-bit step over white, dark and black at random points', () => {

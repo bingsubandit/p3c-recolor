@@ -18,7 +18,7 @@ import { ROT_IDENT, T_IDENT } from '../lib/orientation';
 import { regionExtruders } from '../lib/orient/job';
 import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
-import type { PeelSetup } from '../lib/peelSetup';
+import { peelWanted, type PeelSetup } from '../lib/peelSetup';
 import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
 import {
   disposePeelGeometry,
@@ -226,7 +226,11 @@ export function ViewerObject({
     world.render();
   }, [world, sc, result]);
 
-  const peeling = !!peel && transparency && mode === 'predicted';
+  const peeling =
+    !!peel &&
+    transparency &&
+    mode === 'predicted' &&
+    peelWanted(peel.filaments, assignments, solid);
   const rows = usePeelRows(
     peeling ? peel : undefined,
     assignments,
@@ -250,7 +254,8 @@ export function ViewerObject({
     const mats: THREE.Material[] = [opaque];
     const matOf = new Map<number, number>();
     const hide = new Set(hidden);
-    const wantTrans = !peel && !!optics && transparency && mode === 'predicted';
+    const wantTrans =
+      !peeling && !!optics && transparency && mode === 'predicted';
     for (const a of wantTrans ? assignments : []) {
       if (seeThrough?.[a.sourceExtruder]) continue;
       let o;
@@ -356,7 +361,7 @@ export function ViewerObject({
     transparency,
     hidden,
     seeThrough,
-    peel,
+    peeling,
     peelKey,
     solid.join(),
   ]);
