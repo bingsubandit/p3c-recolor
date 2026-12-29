@@ -356,8 +356,9 @@ Hit traceExit(int which, vec3 p, vec3 t, float stp, int most) {
   float lo = 0.0;
   float hi = 0.0;
   bool was = hidden(p);
-  for (int k = 1; k <= ${TRACE_STEPS}; k++) {
-    if (k > most || hi > 0.0) break;
+  // a bound no compiler unrolls: it follows the sample count
+  for (int k = 1; k <= most; k++) {
+    if (hi > 0.0) break;
     float s = float(k) * stp;
     vec3 here = p + t * s;
     bool now = hidden(here);
@@ -464,8 +465,8 @@ Way tracePath(bool body, int which, vec3 at, vec3 nrm, vec3 t, float wall, float
     vec3 from = start;
     vec3 to = dir;
     float len = 1.0;
-    float stp = chord / ${TRACE_PER_CHORD}.0;
-    int most = ${TRACE_STEPS};
+    float stp = chord / float(uPer);
+    int most = uPer * ${TRACE_STEPS / TRACE_PER_CHORD};
     if (state == OWN_WALL) {
       stp = slant / 2.0;
       most = 2;
@@ -565,6 +566,9 @@ void tracePaths(vec3 ray, float far) {
 }
 `;
 
+/** A crossing behind an opaque surface, in a layer's second channel. */
+export const BEHIND = 1 << 18;
+
 export const composeFragment = (layers: number, trace: boolean) => {
   const names = Array.from({ length: layers }, (_, i) => i);
   return /* glsl */ `
@@ -590,6 +594,8 @@ uniform float uWhite;
 uniform float uAround;
 // layers peeled: the ones above are empty
 uniform int uMost;
+// samples of one search per mean chord
+uniform int uPer;
 uniform float uAmbient;
 uniform float uSky;
 uniform float uGround;
@@ -648,8 +654,10 @@ vec3 unpackNormal(uint v) {
   return normalize(n);
 }
 
-void take(int i, uvec4 v) {
-  if (v.x == 0u || count != i) return;
+// the crossings of the picture: those in front of what is opaque. The search reads the textures, and so all of them
+void take(uvec4 v) {
+  if (v.x == 0u || (v.y & ${BEHIND}u) != 0u) return;
+  int i = count;
   dist[i] = viewDepth(v.x);
   part[i] = int(v.y & 511u);
   front[i] = (v.y & 512u) != 0u;
@@ -667,7 +675,7 @@ ${COMPOSE}
 ${trace ? TRACE : ''}
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
-${names.map((i) => `  take(${i}, layerAt(${i}, px));`).join('\n')}
+${names.map((i) => `  take(layerAt(${i}, px));`).join('\n')}
   vec3 base = texelFetch(uBase, px, 0).rgb;
   if (count == 0) {
     outColor = vec4(base, 1.0);

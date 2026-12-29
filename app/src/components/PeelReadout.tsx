@@ -18,6 +18,8 @@ export interface PeelReadoutHandle {
   show: (report: PeelReport) => void;
 }
 
+const SAMPLE_CHOICES = [6, 12, 24];
+
 const ms = (v: number | null) => (v === null ? '-' : `${v.toFixed(0)} ms`);
 
 /** One short line at the bottom of the view; a tap opens the whole text, to be copied and sent. */
@@ -25,11 +27,16 @@ export function PeelReadout({
   ref,
   trace,
   onTrace,
+  samples,
+  onSamples,
 }: {
   ref?: Ref<PeelReadoutHandle>;
   /** follow the refracted ways while moving too */
   trace: boolean;
   onTrace: (trace: boolean) => void;
+  /** samples of one search per mean chord: chosen by timing them on real devices, then this goes */
+  samples: number;
+  onSamples: (samples: number) => void;
 }) {
   const [report, setReport] = useState<PeelReport | null>(null);
   const [open, setOpen] = useState(false);
@@ -38,7 +45,7 @@ export function PeelReadout({
   if (!report) return null;
   const moving = trace ? report.traced : report.straight;
   const line = `moving ${ms(moving)} · rest ${ms(report.rest)}`;
-  const text = `moving traced ${ms(report.traced)} · moving straight ${ms(report.straight)} · rest ${ms(report.rest)} (per picture)\n${report.drawn}\n${report.gpu}`;
+  const text = `moving traced ${ms(report.traced)} · moving straight ${ms(report.straight)} · rest ${ms(report.rest)} (per picture)\n${samples} samples per chord · ${report.drawn}\n${report.gpu}`;
   return (
     <div className="peelreadout">
       {open && (
@@ -52,6 +59,15 @@ export function PeelReadout({
               { value: 'straight', label: 'Straight' },
             ]}
             onChange={(v) => onTrace(v === 'traced')}
+          />
+          <Toggle
+            name="Samples per chord"
+            value={String(samples)}
+            options={SAMPLE_CHOICES.map((n) => ({
+              value: String(n),
+              label: `${n} samples`,
+            }))}
+            onChange={(v) => onSamples(Number(v))}
           />
           <Button
             size="sm"

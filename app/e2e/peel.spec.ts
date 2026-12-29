@@ -188,6 +188,11 @@ const GRIDS: Record<string, Scenario> = {
     },
     near: true,
   },
+  'a solid cube, turned, 24 samples': {
+    boxes: [cube({ solid: true })],
+    per: 24,
+  },
+  'a walled cube, turned, 12 samples': { boxes: [cube()], per: 12 },
   'while moving, traced': {
     boxes: [cube({ solid: true })],
     moving: true,
@@ -417,7 +422,12 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   await page.mouse.click(box.x + 20, box.y + box.height / 2);
   await expect(rows.first()).not.toHaveClass(/active/);
   // in a small window the colour's panel took room: the view is wider without it
-  const wide = (await page.locator('.viewer canvas').boundingBox())!;
+  const canvasBox = async () =>
+    (await page.locator('.viewer canvas').boundingBox())!;
+  await expect
+    .poll(async () => (await canvasBox()).width)
+    .toBeGreaterThan(box.width);
+  const wide = await canvasBox();
   await page.mouse.click(wide.x + wide.width / 2, wide.y + wide.height / 2);
   await expect(rows.first()).toHaveClass(/active/);
 
@@ -469,6 +479,10 @@ test('peel app: the light while moving can be switched, and both are timed', asy
   await timed(/moving traced \d+ ms/);
   await readout.getByRole('button', { name: 'Straight' }).click();
   await timed(/moving straight \d+ ms/);
+  // the sample count of the search, for timing on a device: shown with the times it was taken with
+  await readout.getByRole('button', { name: '24 samples' }).click();
+  await expect(readout).toContainText('24 samples per chord');
+  await atRest(page);
   expect(errors).toEqual([]);
 });
 
@@ -505,6 +519,60 @@ test('peel app: a peeled part survives a lost context and can be hidden', async 
   await page.getByRole('button', { name: 'Show colour' }).first().click();
   await atRest(page);
 
+  expect(errors).toEqual([]);
+});
+
+test('peel app: the page draws on while the shaders compile, then peels', async ({ page }) => {
+  // a driver that takes as long as the test wants: KHR_parallel_shader_compile's answer is held back
+  await page.addInitScript(() => {
+    const held = window as unknown as { linked: boolean; asked: number };
+    held.linked = false;
+    held.asked = 0;
+    const status = 0x91b1; // COMPLETION_STATUS_KHR
+    const gl = WebGL2RenderingContext.prototype;
+    const { getExtension, getProgramParameter } = gl;
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      return name === 'KHR_parallel_shader_compile'
+        ? { COMPLETION_STATUS_KHR: status }
+        : (getExtension as (n: string) => unknown).call(this, name);
+    } as unknown as typeof getExtension;
+    gl.getProgramParameter = function (
+      this: WebGL2RenderingContext,
+      program: WebGLProgram,
+      name: number,
+    ) {
+      if (name !== status) return getProgramParameter.call(this, program, name);
+      held.asked += 1;
+      return held.linked;
+    };
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seeThroughCube(page, '&peel');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { asked: number }).asked),
+    )
+    .toBeGreaterThan(0);
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  const waiting = await picture(page);
+
+  // the see-through part is in that picture: without it the picture is another
+  const hide = async (name: 'Hide colour' | 'Show colour') => {
+    await page.locator('.palette .row').first().hover();
+    await page.getByRole('button', { name }).first().click();
+  };
+  await hide('Hide colour');
+  expect((await picture(page)).equals(waiting)).toBe(false);
+  await hide('Show colour');
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+
+  await page.evaluate(() => {
+    (window as unknown as { linked: boolean }).linked = true;
+  });
+  await atRest(page);
+  expect((await picture(page)).equals(waiting)).toBe(false);
   expect(errors).toEqual([]);
 });
 

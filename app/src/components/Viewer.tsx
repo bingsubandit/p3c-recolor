@@ -26,6 +26,7 @@ import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { getMatchLevel } from '../lib/optimizer';
 import type { PeelSetup } from '../lib/peelSetup';
+import { TRACE_PER_CHORD } from '../lib/peelTrace';
 import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 import {
   createPeel,
@@ -234,6 +235,9 @@ export function Viewer({
   const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
   const traceRef = useRef(traceMoving);
   traceRef.current = traceMoving;
+  const [samples, setSamples] = useState(TRACE_PER_CHORD);
+  const samplesRef = useRef(samples);
+  samplesRef.current = samples;
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -811,6 +815,8 @@ export function Viewer({
       rest: { ms: 0, n: 0 },
     };
     let inMovement = false;
+    /** the sample count the movement's times were taken with */
+    let timedSamples = samplesRef.current;
     /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
     const warm = new Set<string>();
     let gpu = '';
@@ -871,9 +877,47 @@ export function Viewer({
     };
     const paint = () => {
       stopRefining();
-      const objects = peeler
-        ? [...meshes.current.values()].flatMap((m) => (m.peel ? [m.peel] : []))
-        : [];
+      const peeled = () =>
+        peeler
+          ? [...meshes.current.values()].flatMap((m) =>
+              m.peel ? [m.peel] : [],
+            )
+          : [];
+      const objects = peeled();
+      const frameOf = (seeThrough = objects) => ({
+        scene: threeScene,
+        camera,
+        objects: seeThrough,
+        overlays: [
+          gizmo.group,
+          ...(overlay.current ? [overlay.current.faces.group] : []),
+        ],
+        lights: lights(),
+        print: peelRef.current!.print,
+        white: getMatchLevel(),
+        fadeTo: FADE_TO,
+        fade: FADE,
+        bounds: unionOf(meshes.current.values())!,
+        perChord: samplesRef.current,
+      });
+      if (timedSamples !== samplesRef.current) {
+        timedSamples = samplesRef.current;
+        times.traced = { ms: 0, n: 0 };
+      }
+      const compiling =
+        !!peeler &&
+        !!objects.length &&
+        !peeler.ready(() => {
+          const now = peeled();
+          return now.length ? frameOf(now) : null;
+        }, request);
+      if (compiling) {
+        // the shaders are on their way: the picture without the peel, untimed, and the page stays responsive
+        delete el.dataset.peel;
+        renderer.render(threeScene, camera);
+        moving = false;
+        return;
+      }
       if (!peeler || !objects.length) {
         delete el.dataset.peel;
         // no light to follow here: the picture counts for the setting in use
@@ -888,21 +932,6 @@ export function Viewer({
         if (peelRef.current) show(null);
         return;
       }
-      const frameOf = () => ({
-        scene: threeScene,
-        camera,
-        objects,
-        overlays: [
-          gizmo.group,
-          ...(overlay.current ? [overlay.current.faces.group] : []),
-        ],
-        lights: lights(),
-        print: peelRef.current!.print,
-        white: getMatchLevel(),
-        fadeTo: FADE_TO,
-        fade: FADE,
-        bounds: unionOf(meshes.current.values())!,
-      });
       const still = (sample: number) => {
         refine = 0;
         if (sample === 0) start('rest');
@@ -963,6 +992,7 @@ export function Viewer({
       applyPreset();
       // the shaders are compiled anew
       warm.clear();
+      peeler?.forget();
       resize();
     };
     canvas.addEventListener('webglcontextrestored', restored);
@@ -1181,6 +1211,12 @@ export function Viewer({
         <PeelReadout
           ref={readout}
           trace={traceMoving}
+          samples={samples}
+          onSamples={(v) => {
+            setSamples(v);
+            samplesRef.current = v;
+            render.current();
+          }}
           onTrace={(v) => {
             setTraceMoving(v);
             traceRef.current = v;

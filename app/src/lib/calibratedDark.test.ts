@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installMemStorage } from '../../tests/helpers/memStorage';
-import { darkHex, seeThroughRows, subscribeDark } from './calibratedDark';
+import { darkHex, subscribeDark } from './calibratedDark';
 import { hash53 } from './calibration/card';
 import * as Cal from './calibration/store';
 import { CHECKER_DARK_R } from './checker';
@@ -79,22 +79,8 @@ describe('over-dark colour of a calibrated table', () => {
     expect(await Cal.storedText()).toBe(saved);
   });
 
-  it('gives the print summary a checker for the see-through filaments only', async () => {
+  it('asks for no work twice', async () => {
     await derived(solo(1));
-    await derived(solo(2));
-    const rows = [1, 2, 3].map((head) => ({
-      head,
-      name: `f${head}`,
-      hex: '#123456',
-      grams: 1,
-      share: 1 / 3,
-    }));
-    const out = seeThroughRows(rows, SET.filaments);
-    expect(out.map((r) => !!r.dark)).toEqual([true, true, false]);
-    expect(out[2]).toBe(rows[2]);
-  });
-
-  it('asks for no work twice', () => {
     const spy = vi.spyOn(globalThis, 'setTimeout');
     darkHex(solo(1));
     darkHex(solo(1));

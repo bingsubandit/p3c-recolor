@@ -10,43 +10,19 @@
 //   gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/dispatches -f ref=<branch> \
 //     -f 'inputs[command]=npx vitest run -c sims/vitest.sims.config.ts sims/eval_rehearsal.sim.ts' \
 //     -f 'inputs[variants]=["FULL=1"]' -f 'inputs[label]=eval-rehearsal'
-import { execSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { expect, it } from 'vitest';
-import { installMemStorage } from '../tests/helpers/memStorage';
+import { it } from 'vitest';
 import { renderCardPhoto } from '../tests/helpers/cardPhoto';
 import { decodePng, renderPlatePhotos } from '../tests/helpers/platePhoto';
 import { estimateTable, REFERENCE_PHOTONS } from '../src/lib/benchmark/arms';
 import { mulberry32 } from '../src/lib/benchmark/calibratedArm';
-import {
-  freezeEval,
-  type EvalCalibration,
-  type EvalConfig,
-} from '../src/lib/benchmark/evalFreeze';
-import { LIVE_SEED, liveCalibration } from '../src/lib/benchmark/evalLive';
 import { runEvalScore } from '../src/lib/benchmark/evalScore';
-import {
-  captureCard,
-  evalCards,
-  evalRecipes,
-} from '../src/lib/benchmark/evalSet';
-import { published3a, set3a } from '../src/lib/benchmark/evalSet3a';
-import { sha256Hex } from '../src/lib/benchmark/registrationCache';
-import {
-  planCard,
-  rebuildCardPlan,
-  serializeCardPlan,
-} from '../src/lib/calibration/card';
-import { calibrationInputs } from '../src/lib/calibration/inputs';
-import { currentModel } from '../src/lib/calibration/store';
 import { linToHex, type RGB } from '../src/lib/color';
 import { DEFAULT_TD, type FilamentSet } from '../src/lib/filaments';
 import { predictedLin, setTable } from '../src/lib/optimizer';
-import { setActiveFilamentSet } from '../src/lib/printers';
+import { freeze3a, setup3a } from './freeze3a';
 
-const ROOT = resolve(__dirname, '../..');
-const FILES = join(ROOT, 'project/test-prints/s3a');
 const PHOTONS = process.env.PHOTONS ? Number(process.env.PHOTONS) : undefined;
 /** synthetic truth: a set that differs from the published values, so that a fit has something to find */
 const TRUTH_TD = 1.6;
@@ -70,14 +46,8 @@ it.skipIf(!process.env.SIM_OUT)(
       );
       console.log(k, JSON.stringify(v));
     };
-    const file = (f: string) => readFileSync(join(FILES, f), 'utf8');
-    const hashes = JSON.parse(file('files.json')) as Record<string, string>;
-    for (const f of Object.keys(hashes).filter((x) => x.endsWith('.json')))
-      expect(sha256Hex(file(f)), f).toBe(hashes[f]);
-
-    installMemStorage();
-    const set = set3a();
-    setActiveFilamentSet(set);
+    const setup = await setup3a(PHOTONS);
+    const { set, estimate, card } = setup;
     const truthSet: FilamentSet = {
       ...set,
       filaments: set.filaments.map((f) => ({
@@ -88,9 +58,6 @@ it.skipIf(!process.env.SIM_OUT)(
     const truth = await estimateTable(truthSet, {
       photons: PHOTONS ?? REFERENCE_PHOTONS,
     });
-    const estimate = await estimateTable(set, {
-      photons: PHOTONS ?? REFERENCE_PHOTONS,
-    });
     const truthLin = (slots: number[], ratios: number[]) => {
       setTable(truth);
       const v = predictedLin({ slots, ratios }, 90) as RGB;
@@ -98,13 +65,6 @@ it.skipIf(!process.env.SIM_OUT)(
       return v;
     };
 
-    // 1. the printed calibration card: the committed plan, which must be what the app plans for this set
-    setTable(estimate);
-    const card = rebuildCardPlan(file('plan_calibration.json'));
-    const ids = (p: typeof card) =>
-      p.nubs.map((n) => [n.kind, n.recipe.slots, n.recipe.ratios]);
-    expect(ids(card)).toEqual(ids(planCard()));
-    expect(serializeCardPlan(card)).toBe(file('plan_calibration.json'));
     note('card', { cells: card.cells, footWidth: card.footWidth });
 
     // 2. two capture sets of three synthetic photos each
@@ -112,109 +72,38 @@ it.skipIf(!process.env.SIM_OUT)(
     const cardTruth = card.nubs.map((n) =>
       truthLin(n.recipe.slots, n.recipe.ratios),
     );
-    const bases = calibrationInputs(currentModel(), set).bases;
-    const captures = ['session1', 'session2'].map((id, s) =>
-      captureCard(
-        id,
-        card,
-        [0, 1, 2].map((p) => {
-          const plan = structuredClone(card);
-          plan.nubs.forEach((n, i) => {
-            n.hex = linToHex(
-              i < plan.cells
-                ? (cardTruth[i].map((v) =>
-                    Math.min(0.98, Math.max(0.005, v + NOISE_SD * gauss(rnd))),
-                  ) as RGB)
-                : cardTruth[i],
-            );
-          });
-          return {
-            name: `${id}_${p + 1}.png`,
-            bytes: new Uint8Array(
-              renderCardPhoto(plan, {
-                gradientX: 0.08 + 0.02 * (3 * s + p),
-              }).png,
-            ),
-          };
-        }),
-        bases,
-        decodePng,
-      ),
-    );
-    note(
-      'capture',
-      captures.map((c) => ({
-        id: c.id,
-        photos: c.photos.length,
-        cells: c.readings.length,
-      })),
-    );
+    const sessions = ['session1', 'session2'].map((id, s) => ({
+      id,
+      photos: [0, 1, 2].map((p) => {
+        const plan = structuredClone(card);
+        plan.nubs.forEach((n, i) => {
+          n.hex = linToHex(
+            i < plan.cells
+              ? (cardTruth[i].map((v) =>
+                  Math.min(0.98, Math.max(0.005, v + NOISE_SD * gauss(rnd))),
+                ) as RGB)
+              : cardTruth[i],
+          );
+        });
+        return {
+          name: `${id}_${p + 1}.png`,
+          bytes: new Uint8Array(
+            renderCardPhoto(plan, { gradientX: 0.08 + 0.02 * (3 * s + p) }).png,
+          ),
+        };
+      }),
+    }));
 
-    // 3. the live fit of each capture set
-    const calibrations: EvalCalibration[] = [];
-    const fits: unknown[] = [];
-    for (const capture of captures) {
-      const t = Date.now();
-      const got = await liveCalibration({
-        set,
-        estimate,
-        plan: card,
-        capture,
-        photons: PHOTONS,
-      });
-      calibrations.push(got.calibration);
-      fits.push({
-        set: capture.id,
-        free: got.free,
-        references: got.references,
-        fitted: !!got.calibration.table,
-        seconds: Math.round((Date.now() - t) / 1000),
-      });
-      note('fits', fits);
-    }
-
-    // 4. the evaluation cards: the committed recipes and plans, which must be what the seed draws
-    setTable(estimate);
-    const listed = JSON.parse(file('recipes.json')) as {
-      seed: number;
-      recipes: EvalConfig['recipes'];
-    };
-    expect(
-      evalRecipes(set, card, { nPrimary: 28, nRepeat: 4, seed: listed.seed }),
-    ).toEqual(listed.recipes);
-    const cards = evalCards(set, listed.recipes, listed.seed).map((c) => {
-      const text = file(`plan_${c.name}.json`);
-      expect(ids(rebuildCardPlan(text))).toEqual(ids(c.plan));
-      return { name: c.name, plan: rebuildCardPlan(text), text };
-    });
-
-    // 5. freeze every arm, before the plate's photos are made
+    // 3 to 5. read, fit, freeze every arm, before the plate's photos are made: the real freeze's path
     const freezeDir = join(out, 'freeze');
-    const config: EvalConfig = {
+    const { cards } = await freeze3a(setup, {
       id: 'rehearsal-3a',
-      set,
-      recipes: listed.recipes,
-      methods: ['lmmap'],
-      shipped: 'lmmap',
-      captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
-      seeds: [LIVE_SEED],
-      calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
-      publishedHex: published3a(),
-    };
-    const frozen = await freezeEval({
-      config,
-      cards,
-      calibrations,
-      calibrationCard: card,
-      captures,
-      fallback: estimate,
+      sessions,
       outDir: freezeDir,
-      commit: execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim(),
-      plate3mfSha256: hashes['s3a-evaluation.3mf'],
-      photons: PHOTONS,
+      decode: decodePng,
       rehearsal: true,
+      note,
     });
-    note('R', frozen.R);
 
     // 6. synthetic plate photos, then the scorer, once
     const photoDir = join(out, 'photos');

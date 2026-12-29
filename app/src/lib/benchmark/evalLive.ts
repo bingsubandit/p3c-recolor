@@ -57,6 +57,8 @@ export async function liveCalibration(o: {
       set: capture.id,
       seed: LIVE_SEED,
       table: run ? (run.res.table as unknown as Table) : null,
+      free: run?.free ?? [],
+      references: run?.references ?? [],
     },
     free: run?.free ?? [],
     references: run?.references ?? [],

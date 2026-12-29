@@ -23,7 +23,7 @@ export interface PeelView {
   dir(p: V3): V3;
   /** distance of a point along its pixel's ray */
   depth(p: V3): number;
-  /** the crossings in the pixel of a point, front to back */
+  /** the crossings in the pixel of a point, front to back, those behind an opaque surface included */
   layers(p: V3): readonly Peeled[];
   /** the opaque surface in the pixel of a point: distance, radiance, and whether it is printed (not the floor) */
   opaque(p: V3): { dist: number; rgb: RGB; printed: boolean };
@@ -32,6 +32,8 @@ export interface PeelView {
 /** Steps of one search per mean chord, steps at most, and halvings after it. */
 export const TRACE_PER_CHORD = 6;
 export const TRACE_STEPS = 24;
+/** A search reaches as far whatever its sample count: steps at most for `per` samples per chord. */
+const stepsFor = (per: number) => (per * TRACE_STEPS) / TRACE_PER_CHORD;
 export const TRACE_HALVINGS = 5;
 /** Closer than this an opaque surface touches a face, mm: a quarter of a layer. */
 export const CONTACT = 0.05;
@@ -63,8 +65,8 @@ const hidden = (view: PeelView, p: V3) => {
 };
 
 /**
- * Whether a point is in the part (1), outside (0), or in a later part, which replaces it (2). Behind an opaque
- * surface, where nothing is known: as in front of it.
+ * Whether a point is in the part (1), outside (0), or in a later part, which replaces it (2). The part's crossings
+ * behind an opaque surface are needed here: without them a way that leaves the part behind one seemed to stay in it.
  */
 function inside(view: PeelView, part: number, p: V3): 0 | 1 | 2 {
   const z = view.depth(p);
@@ -174,10 +176,11 @@ export function solidPath(
   t: V3,
   chord: number,
   n: number,
+  per = TRACE_PER_CHORD,
 ): LightPath | null {
   let mm = 0;
   for (let k = 0; k <= TRACE_BOUNCES; k++) {
-    const e = traceExit(view, part, p, t, chord / TRACE_PER_CHORD);
+    const e = traceExit(view, part, p, t, chord / per, stepsFor(per));
     if (!e) return { mm: mm + chord, f: 1, n: null, bounces: k };
     if (e.other) return k ? { mm: mm + e.mm, f: 1, n: null, bounces: k } : null;
     mm += e.mm;
@@ -212,6 +215,7 @@ export function rimPath(
   wall: number,
   chord: number,
   n: number,
+  per = TRACE_PER_CHORD,
 ): LightPath | null {
   const slant = wall / -dot(t, normal);
   const own = traceExit(view, part, p, t, slant / 2, 2);
@@ -262,7 +266,14 @@ export function rimPath(
   let dir = along(t, side, -dot(t, side));
   for (let k = 1; k <= TRACE_BOUNCES; k++) {
     const len = Math.hypot(...dir);
-    const e = traceExit(view, part, start, unit(dir), chord / TRACE_PER_CHORD);
+    const e = traceExit(
+      view,
+      part,
+      start,
+      unit(dir),
+      chord / per,
+      stepsFor(per),
+    );
     if (!e) return { mm: mm + chord, f: 1, n: null, bounces: k };
     if (e.other) return { mm: mm + e.mm / len, f: 1, n: null, bounces: k };
     mm += e.mm / len;

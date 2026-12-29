@@ -8,9 +8,7 @@ import { currentCalibration, type Calibration } from './calibration/store';
 import { bake90, bakeSnapshot, ENGINE_PILOT } from './lightmodel/bakeCore';
 import { engineModel } from './lightmodel/engine';
 import { modelFromSnapshot } from './lightmodel/material';
-import { darkHex as tableDarkHex, displayHex, toDisplayHex } from './optimizer';
-import type { FilamentRow } from './printSummary';
-import type { SetFilament } from './filaments';
+import { darkHex as tableDarkHex, toDisplayHex } from './optimizer';
 import { getActiveFilamentSet } from './printers';
 import { recipeKey } from './recipeKey';
 import type { Recipe } from './types';
@@ -80,16 +78,3 @@ export function darkHex(recipe: Recipe): string | undefined {
   const v = values.get(key);
   return v && toDisplayHex(v);
 }
-
-/** The print summary's rows, a see-through filament as its own wall prints (as on its spool tile). */
-export const seeThroughRows = (
-  rows: readonly FilamentRow[],
-  filaments: readonly Pick<SetFilament, 'transparency'>[],
-): FilamentRow[] =>
-  rows.map((r) => {
-    const solo = { slots: [r.head], ratios: [1] };
-    const dark = filaments[r.head - 1]?.transparency
-      ? darkHex(solo)
-      : undefined;
-    return dark ? { ...r, hex: displayHex(solo), dark } : r;
-  });

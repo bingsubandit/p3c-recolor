@@ -1,30 +1,15 @@
-import { checkerStyle } from './checker';
 /** A bar cut into the shares of the parts, each in its own data colour. */
 export function ShareBar({
   parts,
   label,
 }: {
-  /** `dark`: a see-through colour, drawn as a checker (`color` over white, `dark` over the dark tone) */
-  parts: {
-    key: string | number;
-    color: string;
-    dark?: string;
-    share: number;
-  }[];
+  parts: { key: string | number; color: string; share: number }[];
   label: string;
 }) {
   return (
     <div className="ui-sharebar" role="img" aria-label={label}>
       {parts.map((p) => (
-        <span
-          key={p.key}
-          className={p.dark ? 'ui-checker' : undefined}
-          style={
-            p.dark
-              ? { flexGrow: p.share, ...checkerStyle(p.color, p.dark) }
-              : { flexGrow: p.share, background: p.color }
-          }
-        />
+        <span key={p.key} style={{ flexGrow: p.share, background: p.color }} />
       ))}
     </div>
   );
