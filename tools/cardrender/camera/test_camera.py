@@ -1,15 +1,17 @@
 """Known answers for every effect of the chain. python3 test_camera.py"""
 
+import json
 import unittest
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from scipy.optimize import least_squares
 from scipy.special import erf
 
-import calibrate_spread
 import chain
 import colour
 import dng
+import mtf
 import optics
 import params as p
 import sensor
@@ -18,6 +20,26 @@ import testscene
 
 T = testscene.TAGS
 FRAME = optics.Frame(T)
+
+
+def edge_mtf(sigma, c, filtered):
+    """MTF at MTF_FREQUENCY of a step through a Gaussian, the pixel box and (filtered) the green filter."""
+    n, s, slant = 96, 8, np.radians(5)
+    at = (np.arange(n * s) + 0.5) / s - n / 2
+    d = at[:, None] * np.cos(slant) - at[None, :] * np.sin(slant)
+    plane = gaussian_filter((d > 0).astype("f4"), sigma * s, mode="nearest")
+    pix = plane.reshape(n, s, n, s).mean((1, 3)).astype("f4")
+    if filtered:
+        pix = sensor.green_filter(pix)
+    at = np.arange(n) + 0.5 - n / 2
+    d = at[:, None] * np.cos(slant) - at[None, :] * np.sin(slant)
+    mine = np.zeros((n, n), bool)
+    for dy, dx, colour_ in sensor.SITES:
+        if colour_ == c:
+            mine[dy::2, dx::2] = True
+    mine &= np.abs(d) < mtf.H
+    mine[:8] = mine[-8:] = mine[:, :8] = mine[:, -8:] = False
+    return mtf.analyse(d[mine], pix[mine])["mtf"][1]
 
 
 def planes(raw):
@@ -33,39 +55,32 @@ class Spread(unittest.TestCase):
     def test_energy_and_flat_field(self):
         point = np.zeros((90, 90), "f4")
         point[45, 45] = 1
-        out = optics.spread(point, 1, FRAME, FRAME.cx - 15, FRAME.cy - 15, 3)
+        out = optics.spread(point, 1, 3)
         self.assertAlmostEqual(float(out.sum()), 1, places=4)
-        # across both zones, where sigma changes with the radius, a flat field stays flat
-        flat = optics.spread(
-            np.ones((60, 3000), "f4"), 0, FRAME, FRAME.cx + 500, FRAME.cy, 3
-        )
+        flat = optics.spread(np.ones((60, 90), "f4"), 0, 3)
         self.assertLess(np.abs(flat - 1).max(), 1e-5)
 
-    def test_edge_widths_are_the_measured_ones(self):
-        for zone in range(2):
-            for c in range(3):
-                width = calibrate_spread.fitted_width(p.SPREAD_SIGMA[zone][c], c)
-                self.assertAlmostEqual(width, p.EDGE_SIGMA[zone][c], delta=0.005)
+    def test_an_edge_reads_back_the_spread(self):
+        """Spread, pixel box and green filter, read by the estimator that bounds them: its sigma is the chain's."""
+        for c in range(3):
+            read = mtf.sigma(edge_mtf(p.SPREAD_SIGMA[c], c, c == 1), c)
+            self.assertAlmostEqual(read, p.SPREAD_SIGMA[c], delta=0.01)
 
-    def test_edge_widths_with_the_filter_on_noise_only(self):
-        kept, sensor.green_filter = sensor.green_filter, lambda m: m
-        try:
-            for zone, r in enumerate((0.1, 0.7)):
-                sigma = float(optics.spread_sigma(r, 1, filter_signal=False))
-                self.assertAlmostEqual(
-                    calibrate_spread.fitted_width(sigma, 1),
-                    p.EDGE_SIGMA[zone][1],
-                    delta=0.005,
-                )
-        finally:
-            sensor.green_filter = kept
+    def test_green_without_the_filter_on_the_signal_passes_as_much(self):
+        self.assertAlmostEqual(
+            edge_mtf(p.SPREAD_SIGMA_GREEN_UNFILTERED, 1, False),
+            edge_mtf(p.SPREAD_SIGMA[1], 1, True),
+            delta=0.003,
+        )
+        self.assertEqual(
+            optics.spread_sigma(1, filter_signal=False), p.SPREAD_SIGMA_GREEN_UNFILTERED
+        )
 
-    def test_zones(self):
-        for zone, r in enumerate((0.1, 0.7)):
-            for c in range(3):
-                self.assertEqual(
-                    float(optics.spread_sigma(r, c)), p.SPREAD_SIGMA[zone][c]
-                )
+    def test_the_spread_is_the_bound_of_the_real_edges(self):
+        with open(mtf.EDGES) as f:
+            edges = json.load(f)
+        self.assertEqual(mtf.bound(edges), p.SPREAD_SIGMA)
+        self.assertTrue(all(p.SPREAD_SIGMA_MIN < s for s in p.SPREAD_SIGMA))
 
 
 class Geometry(unittest.TestCase):
@@ -262,7 +277,7 @@ class RenderNoise(unittest.TestCase):
         noisy = chain.mosaic(scene, T)
         clean = chain.mosaic(testscene.scene(flat, (1800, 1350, 432, 336), s=s), T)[box]
         half = np.full((*noisy.shape, 3), ratio, "f4")
-        for rendered in ((half, p.SPREAD_SIGMA[0]), None):
+        for rendered in ((half, p.SPREAD_SIGMA), None):
             raw = sensor.expose(
                 noisy, iso, np.random.default_rng(4), True, False, rendered
             )

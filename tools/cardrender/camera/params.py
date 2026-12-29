@@ -9,16 +9,12 @@ WIDTH, HEIGHT = 4032, 3024
 HALF_DIAGONAL = 2520.0  # radius R = distance from the centre / this, px
 COARSE = 8  # sensor px per px of the coarse whole-frame render (4032 / 504)
 
-# 3, remaining spread. Width of an edge as fitted on the raw samples (sharpest tenth, horizontal edges), R G B.
-# Inner: R < 0.28; outer: R > 0.5. These are upper limits (print edges are not sharp).
-EDGE_R = (0.28, 0.50)
-EDGE_SIGMA = ((1.20, 1.39, 1.09), (1.61, 1.71, 1.33))
-# The Gaussian that gives those edge widths after the pixel box (and, for green, the green filter): from
-# calibrate_spread.py, which inverts the edge fit through this chain.
-SPREAD_SIGMA = ((1.165, 1.458, 1.051), (1.584, 1.780, 1.299))
-
-# green when the green filter acts on noise only (it then does not shape the edge): inner, outer
-SPREAD_SIGMA_GREEN_UNFILTERED = (1.360, 1.686)
+# 3, remaining spread: one Gaussian for all radii, sigma in sensor px, R G B. UPPER LIMITS, not measured values (lead,
+# Dec 29): the least blur real edges show, since an edge cannot be sharper than the camera and none of the edges is
+# known to be a knife edge. Rule and edges: mtf.py, edges_mtf.json. Anything down to SPREAD_SIGMA_MIN is allowed.
+SPREAD_SIGMA = (1.15, 1.30, 1.05)
+SPREAD_SIGMA_MIN = 0.2  # near diffraction: 0.21 x 0.53 um x f/1.6 = 0.18 um on 2 um px
+MTF_FREQUENCY = 1 / 5.5  # cycles per sensor px, at which the edges bound the spread
 
 # 4, lateral colour: radial shift in px (outward positive) = c1 R + c3 R^3 + c5 R^5 (ca.py on edges.json)
 LATERAL = {0: (0.3561, -2.7632, 2.6637), 2: (-0.3858, 10.9833, -15.1738)}
@@ -96,3 +92,16 @@ def _green_kernel():
 
 GREEN_KERNEL = _green_kernel()
 GREEN_K2 = float((GREEN_KERNEL**2).sum())  # white-noise variance left after the filter
+
+
+def _green_unfiltered():
+    """Green's limit when the green filter acts on noise only: the edges bound spread times filter gain, so without the
+    gain g on the signal the Gaussian must lose what the filter gave: s^2 - ln g / (2 pi^2 f^2)."""
+    at = np.arange(-3, 4)
+    g = (GREEN_KERNEL.sum(1) * np.cos(2 * np.pi * MTF_FREQUENCY * at)).sum()
+    return float(
+        np.sqrt(SPREAD_SIGMA[1] ** 2 - np.log(g) / (2 * np.pi**2 * MTF_FREQUENCY**2))
+    )
+
+
+SPREAD_SIGMA_GREEN_UNFILTERED = _green_unfiltered()
