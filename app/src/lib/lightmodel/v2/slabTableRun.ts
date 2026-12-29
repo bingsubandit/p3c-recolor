@@ -1,20 +1,16 @@
-// The wall tables off the main thread, one worker, cached by optics.
-import {
-  computeSlabTable,
-  slabKey,
-  type SlabOptics,
-  type SlabTable,
-} from './slabTable';
+// The peeled view's rows (wall tables) off the main thread, one worker, cached by optics and wall depth.
+import type { LightRow } from '../../peelLight';
+import { lightRow, slabKey, type SlabOptics } from './slabTable';
 // inline: the single-file build cannot load a separate worker script (see lightmodel/bake.ts)
 import SlabWorker from './slabTable.worker?worker&inline';
 
 /** distinct recipes kept: a palette holds at most a few dozen mixes */
 const CACHE_MAX = 256;
-const cache = new Map<string, SlabTable>();
-const waiting = new Map<string, Promise<SlabTable>>();
+const cache = new Map<string, LightRow>();
+const waiting = new Map<string, Promise<LightRow>>();
 const jobs = new Map<
   number,
-  { done: (t: SlabTable) => void; fail: (e: Error) => void }
+  { done: (row: LightRow) => void; fail: (e: Error) => void }
 >();
 let worker: Worker | null = null;
 let next = 0;
@@ -22,8 +18,8 @@ let next = 0;
 function start(): Worker {
   if (worker) return worker;
   const w = new SlabWorker();
-  w.onmessage = (e: MessageEvent<{ id: number; table: SlabTable }>) => {
-    jobs.get(e.data.id)?.done(e.data.table);
+  w.onmessage = (e: MessageEvent<{ id: number; row: LightRow }>) => {
+    jobs.get(e.data.id)?.done(e.data.row);
     jobs.delete(e.data.id);
   };
   w.onerror = (e) => {
@@ -36,28 +32,32 @@ function start(): Worker {
   return w;
 }
 
-/** The table when it is already there, else undefined. */
-export const cachedSlabTable = (o: SlabOptics): SlabTable | undefined =>
-  cache.get(slabKey(o));
+const keyOf = (o: SlabOptics, wall: number) => `${slabKey(o)}|${wall}`;
 
-export function loadSlabTable(o: SlabOptics): Promise<SlabTable> {
-  const key = slabKey(o);
+/** The row when it is already there, else undefined. */
+export const cachedLightRow = (
+  o: SlabOptics,
+  wall: number,
+): LightRow | undefined => cache.get(keyOf(o, wall));
+
+export function loadLightRow(o: SlabOptics, wall: number): Promise<LightRow> {
+  const key = keyOf(o, wall);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   let p = waiting.get(key);
   if (!p) {
     p =
       typeof Worker === 'undefined'
-        ? Promise.resolve().then(() => computeSlabTable(o))
-        : new Promise<SlabTable>((done, fail) => {
+        ? Promise.resolve().then(() => lightRow(o, wall))
+        : new Promise<LightRow>((done, fail) => {
             const id = next++;
             jobs.set(id, { done, fail });
-            start().postMessage({ id, optics: o });
+            start().postMessage({ id, optics: o, wall });
           });
-    p = p.then((table) => {
+    p = p.then((row) => {
       if (cache.size >= CACHE_MAX) cache.clear();
-      cache.set(key, table);
-      return table;
+      cache.set(key, row);
+      return row;
     });
     waiting.set(key, p);
     const settled = () => waiting.delete(key);

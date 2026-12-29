@@ -1,0 +1,40 @@
+as assumed, scattering 0.03
+  finite: absorption 0.0199-0.0201 scattering 0.0300-0.0301 tint 1.3000-1.3017 | worst pure: boards 0.07 behind 0.06 (median 0.04) | worst mixtures: boards 0.28 behind 0.29 (median 0.20) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0110-0.0111 scattering 0.0375-0.0378 tint 1.2778-1.2800 | worst pure: boards 1.14 behind 1.77 (median 0.82) | worst mixtures: boards 2.11 behind 8.28 (median 5.61) | passes of 3, pure/mixtures 3/0
+as assumed, scattering 0.14
+  finite: absorption 0.0199-0.0200 scattering 0.1396-0.1402 tint 1.3001-1.3012 | worst pure: boards 0.14 behind 0.18 (median 0.05) | worst mixtures: boards 0.26 behind 0.37 (median 0.17) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0135-0.0139 scattering 0.1471-0.1491 tint 1.2770-1.2801 | worst pure: boards 1.25 behind 4.15 (median 2.38) | worst mixtures: boards 1.43 behind 7.74 (median 5.40) | passes of 3, pure/mixtures 3/0
+as assumed, scattering 0.45
+  finite: absorption 0.0200-0.0201 scattering 0.4482-0.4502 tint 1.2984-1.3005 | worst pure: boards 0.19 behind 0.43 (median 0.09) | worst mixtures: boards 0.15 behind 0.43 (median 0.14) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0179-0.0182 scattering 0.4551-0.4586 tint 1.2863-1.2885 | worst pure: boards 0.71 behind 7.05 (median 4.15) | worst mixtures: boards 0.45 behind 6.55 (median 4.83) | passes of 3, pure/mixtures 3/3
+as assumed, scattering 0.86
+  finite: absorption 0.0200-0.0200 scattering 0.8597-0.8612 tint 1.3005-1.3030 | worst pure: boards 0.07 behind 0.42 (median 0.12) | worst mixtures: boards 0.14 behind 0.35 (median 0.05) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0319-0.0328 scattering 0.9294-0.9341 tint 1.3088-1.3152 | worst pure: boards 4.48 behind 4.05 (median 2.95) | worst mixtures: boards 2.87 behind 2.04 (median 1.72) | passes of 3, pure/mixtures 3/3
+as assumed, scattering 1.5
+  finite: absorption 0.0199-0.0200 scattering 1.4944-1.4979 tint 1.2995-1.3009 | worst pure: boards 0.08 behind 0.32 (median 0.09) | worst mixtures: boards 0.07 behind 0.93 (median 0.18) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0316-0.0325 scattering 1.6276-1.6346 tint 1.4055-1.4093 | worst pure: boards 3.30 behind 3.02 (median 2.52) | worst mixtures: boards 2.47 behind 1.06 (median 0.91) | passes of 3, pure/mixtures 3/3
+neighbours, scattering 0.14
+  finite: absorption 0.0560-0.0566 scattering 0.1232-0.1236 tint 1.3261-1.3282 | worst pure: boards 3.57 behind 2.05 (median 0.40) | worst mixtures: boards 6.38 behind 5.48 (median 2.99) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0390-0.0406 scattering 0.1330-0.1339 tint 1.2996-1.3011 | worst pure: boards 2.59 behind 2.45 (median 0.98) | worst mixtures: boards 3.63 behind 2.09 (median 2.01) | passes of 3, pure/mixtures 3/3
+neighbours, scattering 0.86
+  finite: absorption 0.0239-0.0243 scattering 0.8549-0.8562 tint 1.3040-1.3051 | worst pure: boards 1.06 behind 1.07 (median 0.08) | worst mixtures: boards 0.50 behind 1.13 (median 0.62) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0320-0.0340 scattering 0.9128-0.9254 tint 1.3215-1.3337 | worst pure: boards 2.54 behind 4.05 (median 3.12) | worst mixtures: boards 2.58 behind 2.09 (median 1.79) | passes of 3, pure/mixtures 3/3
+rough, scattering 0.14
+  finite: absorption 0.0198-0.0200 scattering 0.1402-0.1411 tint 1.2986-1.3025 | worst pure: boards 0.16 behind 0.16 (median 0.06) | worst mixtures: boards 0.17 behind 0.46 (median 0.20) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0131-0.0137 scattering 0.1467-0.1499 tint 1.2763-1.2816 | worst pure: boards 1.28 behind 4.24 (median 2.41) | worst mixtures: boards 1.56 behind 7.87 (median 5.45) | passes of 3, pure/mixtures 3/0
+rough, scattering 0.86
+  finite: absorption 0.0199-0.0201 scattering 0.8601-0.8606 tint 1.3015-1.3023 | worst pure: boards 0.18 behind 0.38 (median 0.10) | worst mixtures: boards 0.15 behind 0.35 (median 0.08) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0315-0.0326 scattering 0.9315-0.9326 tint 1.3115-1.3164 | worst pure: boards 4.42 behind 4.02 (median 3.09) | worst mixtures: boards 2.83 behind 2.14 (median 1.78) | passes of 3, pure/mixtures 3/3
+thick, scattering 0.14
+  finite: absorption 0.0200-0.0201 scattering 0.1411-0.1414 tint 1.2988-1.3024 | worst pure: boards 0.15 behind 0.14 (median 0.11) | worst mixtures: boards 0.20 behind 0.54 (median 0.32) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0133-0.0138 scattering 0.1464-0.1492 tint 1.2781-1.2820 | worst pure: boards 1.28 behind 4.36 (median 2.48) | worst mixtures: boards 1.44 behind 8.24 (median 5.66) | passes of 3, pure/mixtures 3/0
+thin, scattering 0.14
+  finite: absorption 0.0200-0.0201 scattering 0.1396-0.1398 tint 1.2986-1.3013 | worst pure: boards 0.13 behind 0.17 (median 0.07) | worst mixtures: boards 0.26 behind 0.45 (median 0.21) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0134-0.0140 scattering 0.1465-0.1496 tint 1.2765-1.2811 | worst pure: boards 1.25 behind 4.15 (median 2.36) | worst mixtures: boards 1.47 behind 7.65 (median 5.36) | passes of 3, pure/mixtures 3/0
+walls, scattering 0.14
+  finite: absorption 0.0201-0.0203 scattering 0.1404-0.1419 tint 1.3093-1.3136 | worst pure: boards 0.59 behind 0.24 (median 0.21) | worst mixtures: boards 0.22 behind 0.50 (median 0.38) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0140-0.0148 scattering 0.1498-0.1540 tint 1.2969-1.3044 | worst pure: boards 1.19 behind 4.00 (median 2.41) | worst mixtures: boards 1.33 behind 7.60 (median 5.23) | passes of 3, pure/mixtures 3/0
+walls, scattering 0.86
+  finite: absorption 0.0200-0.0201 scattering 0.8611-0.8622 tint 1.3015-1.3063 | worst pure: boards 0.07 behind 0.29 (median 0.14) | worst mixtures: boards 0.12 behind 0.37 (median 0.06) | passes of 3, pure/mixtures 3/3
+  frozen: absorption 0.0309-0.0324 scattering 0.9266-0.9302 tint 1.3201-1.3242 | worst pure: boards 4.36 behind 4.01 (median 3.38) | worst mixtures: boards 2.80 behind 2.42 (median 1.94) | passes of 3, pure/mixtures 3/3
+board photos twice as often: errors change by at most 0.04 dE00

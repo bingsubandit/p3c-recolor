@@ -169,7 +169,7 @@ Known answers (`peelLight.test.ts`): with no absorption and even light the resul
 
 The gloss is kept although the scenes score better without it: leaving it out loses light that is really reflected. The likely reason is that it reflects an open sky, while the part in front covers some of it (not tested).
 
-**The test** (`app/sims/peel_scenes2.sim.ts`, commit ee3f7dea, run 52391697689, 120 000 photons, 0.01 mm gap). Scene means, new rule and `R + T B`: solid blue cube 0.97 / 8.24; solid lime block on black 1.44 / 6.03; solid rose in hollow amber 0.45 / 6.23; solid dark red in hollow clear on black 3.82 / 2.04; solid amber before hollow blue 3.49 / 12.72; hollow smoke before solid lime 1.92 / 6.84; clear shell, amber shell, blue core 2.31 / 16.00; overlapping hollow rose and blue 9.50 / 13.32; solid clear with solid dark red core 7.48 / 7.09; hollow lime from below 1.50 / 1.10; rose plate on black 1.55 / 1.67; three hollow cubes 2.04 / 7.13. Absorption only and today's three.js parameters were not run on these scenes. They are now seen: a changed rule needs new ones.
+**The test** (`app/sims/peel_scenes2.sim.ts`, commit ee3f7dea, run 52391697689, 120 000 photons, 0.01 mm gap). Scene means, new rule and `R + T B`: solid blue cube 0.97 / 8.24; solid lime block on black 1.44 / 6.03; solid rose in hollow amber 0.45 / 6.23; solid dark red in hollow clear on black 3.82 / 2.04; solid amber before hollow blue 3.49 / 12.72; hollow smoke before solid lime 1.92 / 6.84; clear shell, amber shell, blue core 2.31 / 16.00; overlapping hollow rose and blue 9.50 / 13.32; solid clear with solid dark red core 7.48 / 7.09; hollow lime from below 1.50 / 1.10; rose plate on black 1.55 / 1.67; three hollow cubes 2.04 / 7.13. Added after the run, on the same scenes and seeds (run 52403768146, same numbers for both rules): absorption and the two surfaces only 27.18, today's three.js parameters 22.27, so the registered condition "better than both" holds. The scenes are now seen: a changed rule needs new ones.
 
 **Known limits.**
 
@@ -177,3 +177,17 @@ The gloss is kept although the scenes score better without it: leaving it out lo
 - A dark core inside a solid clear body also darkens the clear body; the rule does not know this (7.5, view too light).
 - A wide sheet lying on a white floor stays 13.9 off (13.8 before): it shades the floor under it, and the rule takes the floor as fully lit. A sheet or part on a white plate needs the floor's own shading.
 - The rule is only tested in even light, on boxes, with assumed optics, and in TypeScript. The shader, the viewer's lights and a print are not tested.
+
+## Step 4 as built (behind `?peel`)
+
+`components/viewerPeel.ts` peels, `components/peelShader.ts` composes (`composeLit`) and `lib/peelLight.ts` is the same rule in TypeScript; `e2e/peel.spec.ts` compares them per pixel on the GPU (nested shells, side light, painted and solid parts). Behind the link until the speed is measured on real devices. `lib/peelCompose.ts` is the first rule, now read only by the sims.
+
+**Lights.** A face's `Ef`/`Eb` is the shade the opaque view gives its outward normal (ambient, hemisphere and directional lights; an open shell: the side seen). The mean light around a free part is the same rig averaged over all directions: ambient + (sky + ground) / 2 + a quarter of each directional light. No new number. Source light is divided by the white level as opaque colours are. The rule was tested in even light only.
+
+**Choices the test does not cover.** A painted shell has several recipes: each face takes its own, and what fills the shell (inner light, infill) takes that of its first face on the ray. The highlight fades the other rows' faces, not their infill.
+
+**Known limits of the viewer, beyond those of the rule.** A solid part is drawn from an entry to the next see-through surface: where its exit lies behind an opaque surface (an opaque core or base inside or through it) or past the eighth crossing, it is not drawn in front of that. A walled part draws there. Fixing it changes the rule and needs new scenes. Moving, only four crossings are peeled.
+
+**What a rule has per crossing:** distance, shell, row, facing, cosine, light on the face, solid or walled, the shell's mean chord, and per pixel the opaque colour behind. **What it has not:** anything else about a shell away from the ray. Numbers per shell computed once on the CPU cost nothing per pixel; light gathered from neighbouring pixels would cost further passes.
+
+Chosen here: the crossings are kept as 8 bytes per pixel and layer (plus 4 of depth), so about 16 MB per layer at 1440 x 900; a row is peeled by the old 5 % rule read from its table; the opaque view's edge smoothing is matched by 4 jittered frames at rest.
