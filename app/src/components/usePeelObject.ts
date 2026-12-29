@@ -9,6 +9,7 @@ import {
   loadLightRow,
 } from '../lib/lightmodel/v2/slabTableRun';
 import type { LightRow } from '../lib/peelLight';
+import { shellGrounds } from '../lib/peelGround';
 import { shellsOf } from '../lib/peelParts';
 import type { PeelSetup } from '../lib/peelSetup';
 import { MIN_TRANSMITTANCE, type OpticsSource } from '../lib/previewOptics';
@@ -95,6 +96,8 @@ export function peelGeometry(
   rowOf: ReadonlyMap<number, number>,
   hidden: ReadonlySet<number>,
   solid: readonly number[],
+  /** reflectance of the opaque colour of an extruder, on the light model's scale */
+  opaque: (extruder: number) => RGB,
 ): Omit<PeelObject, 'rows'> | null {
   if (!rowOf.size) return null;
   const { states } = model;
@@ -125,6 +128,10 @@ export function peelGeometry(
     geometry.setAttribute(name, mesh.geometry.getAttribute(name));
   geometry.setAttribute('aPeel', new THREE.BufferAttribute(data, 2));
   geometry.setIndex(index);
+  const grounds = shellGrounds(model, shells, solidShell, (i) => {
+    const e = states[i] || fallback;
+    return rowOf.has(e) || hidden.has(e) ? null : opaque(e);
+  });
   return {
     geometry,
     mesh,
@@ -135,7 +142,7 @@ export function peelGeometry(
         !(k === PEEL_MAX_PARTS - 1 && shells.closed.length > PEEL_MAX_PARTS),
       flip: shells.inward[k],
       solid: solidShell[k],
-      chord: shells.chord[k],
+      ...grounds[k],
     })),
   };
 }

@@ -5,7 +5,7 @@ import { build } from 'vite';
 import type { Box, Scenario } from './peelHarness';
 
 // The depth-peeled view (?peel, components/viewerPeel.ts). First the renderer alone on boxes, against the same
-// composition in TypeScript (lib/peelLight.ts) on the ray's own crossings.
+// composition in TypeScript (lib/peelLight.ts, lib/peelTrace.ts) on the ray's own crossings.
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 let harness: string;
 
@@ -145,6 +145,86 @@ for (const [name, [scene, crossings]] of Object.entries(SCENES))
     expect(errors).toEqual([]);
   });
 
+// every 25th pixel of a picture with edges, corners and bent ways in it
+const turned: [number, number] = [0.5, 0.6];
+const cube = (more: Partial<Box> = {}): Box => ({
+  at: [0, 0, 0],
+  size: [20, 20, 20],
+  row: 0,
+  turn: turned,
+  ...more,
+});
+const GRIDS: Record<string, Scenario> = {
+  'a solid cube, turned': { boxes: [cube({ solid: true })] },
+  'a walled cube, turned': { boxes: [cube()] },
+  'two overlapping cubes, turned': {
+    boxes: [cube({ solid: true }), cube({ at: [7, 6, 3], row: 1 })],
+  },
+  'a painted cube, turned': { boxes: [cube({ solid: true, far: 1 })] },
+  'a fine mesh': { boxes: [cube({ solid: true, cut: 8 })] },
+  'a fine walled mesh': { boxes: [cube({ cut: 8 })] },
+  'a cylinder': {
+    boxes: [cube({ solid: true, round: true, turn: [0.6, 0] })],
+  },
+  'a solid cube, wide angle': {
+    boxes: [cube({ solid: true })],
+    near: true,
+    lit: true,
+  },
+  'a walled cube, wide angle': { boxes: [cube()], near: true },
+  'an opaque core': {
+    boxes: [
+      cube({ solid: true }),
+      cube({ size: [8, 8, 8], row: 1, paint: [0.6, 0.1, 0.1] }),
+    ],
+  },
+  'on a printed base': {
+    boxes: [cube({ solid: true, turn: [0, 0.6] })],
+    opaque: {
+      at: [0, 0, -12],
+      size: [30, 30, 4],
+      color: [0.1, 0.5, 0.2],
+      printed: true,
+    },
+    near: true,
+  },
+  'while moving, traced': {
+    boxes: [cube({ solid: true })],
+    moving: true,
+    trace: true,
+  },
+  'while moving, straight': {
+    boxes: [cube({ solid: true })],
+    moving: true,
+  },
+};
+
+for (const [name, scene] of Object.entries(GRIDS))
+  test(`peel per pixel: ${name}`, async ({ page }) => {
+    const errors = await open(page);
+    const r = await run(page, { ...scene, grid: true });
+    expect(r.error).toBe(0);
+    const covered = r.pixels.filter((q) => q.crossings);
+    const off = covered.filter((q) =>
+      q.got.some((v, c) => Math.abs(v - q.want[c]) > LEVELS),
+    );
+    const worst = Math.max(
+      ...covered.map((q) =>
+        Math.max(...q.got.map((v, c) => Math.abs(v - q.want[c]))),
+      ),
+    );
+    console.log(
+      `GRID ${name}: ${covered.length} covered, ${covered.filter((q) => q.bent).length} bent, ${off.length} off, worst ${worst}`,
+    );
+    // a lookup is one pixel of the peeled layers: where a way meets an edge or grazes a face, the last bits of
+    // depth and normal decide which face it takes
+    // a moving picture's pixel mixes four of a grid twice as coarse: any of the four can be such a one
+    expect(off.length, JSON.stringify(off.slice(0, 4))).toBeLessThanOrEqual(
+      Math.ceil(covered.length / (scene.moving ? 6 : 50)),
+    );
+    expect(errors).toEqual([]);
+  });
+
 test('peel: order, winding', async ({ page }) => {
   await open(page);
   const of = async (name: string) => (await run(page, SCENES[name][0])).got;
@@ -211,6 +291,7 @@ async function app(
   query: string,
   file = 'unpainted_cube.3mf',
   setup: string | null = SETUP,
+  size = { width: 1280, height: 800 },
 ) {
   await page.addInitScript((value) => {
     if (value && !localStorage.getItem('seeded')) {
@@ -218,7 +299,7 @@ async function app(
       localStorage.setItem('p3c-recolor.setup.v1', value);
     }
   }, setup);
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(size);
   await page.goto(`/?calphotons=100${query}`);
   await page.locator('.stage input[type=file]').setInputFiles(join(FIX, file));
   await expect(page.locator('.palette .row').first()).toBeVisible();
@@ -228,17 +309,66 @@ const view = (page: Page) => page.locator('.viewer');
 const atRest = (page: Page) =>
   expect(view(page)).toHaveAttribute('data-peel', 'rest', { timeout: 40_000 });
 
-/** The canvas alone: the readout lies over it. */
+/** The canvas alone: the readout and, in a small window, the colour's panel lie over it. */
 async function picture(page: Page) {
-  await page.addStyleTag({
-    content: '.peelreadout { visibility: hidden !important }',
-  });
   await page.waitForTimeout(500);
-  return page.locator('.viewer canvas').screenshot();
+  // the canvas alone: a control drawn over it is not part of the picture
+  return page.locator('.viewer canvas').screenshot({
+    style:
+      'body * { visibility: hidden !important } .viewer canvas { visibility: visible !important }',
+  });
 }
 
+/** How two pictures differ, so that a failure on a machine we cannot look at says where. */
+function difference(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async (sources) => {
+      const [p, q] = await Promise.all(
+        sources.map(async (source) => {
+          const blob = await (await fetch(source)).blob();
+          const bitmap = await createImageBitmap(blob);
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(bitmap, 0, 0);
+          return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        }),
+      );
+      const out = { pixels: 0, worst: 0, box: [] as number[] };
+      if (p.width !== q.width || p.height !== q.height) {
+        return { pixels: -1, worst: 0, box: [p.width, p.height, q.width] };
+      }
+      for (let i = 0; i < p.data.length; i += 4) {
+        const d = Math.max(
+          ...[0, 1, 2].map((c) => Math.abs(p.data[i + c] - q.data[i + c])),
+        );
+        if (!d) continue;
+        const x = (i / 4) % p.width;
+        const y = Math.floor(i / 4 / p.width);
+        const [x0, y0, x1, y1] = out.box.length ? out.box : [x, y, x, y];
+        out.box = [
+          Math.min(x0, x),
+          Math.min(y0, y),
+          Math.max(x1, x),
+          Math.max(y1, y),
+        ];
+        out.pixels += 1;
+        out.worst = Math.max(out.worst, d);
+      }
+      return out;
+    },
+    [a, b].map((png) => `data:image/png;base64,${png.toString('base64')}`),
+  );
+}
+
+/** The traced picture is drawn pixel by pixel in software here: a small window keeps one picture within seconds. */
+const SMALL = { width: 1100, height: 600 };
+
 async function seeThroughCube(page: Page, query: string) {
-  await app(page, query);
+  // half the pixels each way: these tests are about behaviour, and a traced pixel is costly in software
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 });
+  });
+  await app(page, query, 'unpainted_cube.3mf', SETUP, SMALL);
   await page.locator('.palette .row .rowhead').first().click();
   await page
     .getByRole('checkbox', { name: 'Transparent', exact: true })
@@ -286,7 +416,9 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   const box = (await page.locator('.viewer canvas').boundingBox())!;
   await page.mouse.click(box.x + 20, box.y + box.height / 2);
   await expect(rows.first()).not.toHaveClass(/active/);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // in a small window the colour's panel took room: the view is wider without it
+  const wide = (await page.locator('.viewer canvas').boundingBox())!;
+  await page.mouse.click(wide.x + wide.width / 2, wide.y + wide.height / 2);
   await expect(rows.first()).toHaveClass(/active/);
 
   // a turn of the camera: drawn light, then refined (twice: the first picture drawn light is not timed)
@@ -315,6 +447,31 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('peel app: the light while moving can be switched, and both are timed', async ({ page }) => {
+  const errors = await peeledCube(page);
+  const readout = page.locator('.peelreadout');
+  const box = (await page.locator('.viewer canvas').boundingBox())!;
+  // the first picture of a kind is not timed, and a slow device draws one picture for a whole short drag: drag
+  // until the time is there
+  let x = 160;
+  const timed = (of: RegExp) =>
+    expect(async () => {
+      x = 220 - x;
+      // high up: the opened readout covers the lower half
+      const y = box.y + box.height / 5;
+      await page.mouse.move(box.x + 220 - x, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x, y, { steps: 3 });
+      await page.mouse.up();
+      await expect(readout).toContainText(of, { timeout: 3000 });
+    }).toPass();
+  await readout.getByRole('button').click();
+  await timed(/moving traced \d+ ms/);
+  await readout.getByRole('button', { name: 'Straight' }).click();
+  await timed(/moving straight \d+ ms/);
+  expect(errors).toEqual([]);
+});
+
 test('peel app: a peeled part survives a lost context and can be hidden', async ({ page }) => {
   const errors = await peeledCube(page);
   const rows = page.locator('.palette .row');
@@ -335,7 +492,11 @@ test('peel app: a peeled part survives a lost context and can be hidden', async 
     await back;
   });
   await atRest(page);
-  expect((await picture(page)).equals(before)).toBe(true);
+  expect(await difference(page, before, await picture(page))).toEqual({
+    pixels: 0,
+    worst: 0,
+    box: [],
+  });
 
   // hidden: nothing left to peel; shown again: peeled as before
   await rows.first().hover();

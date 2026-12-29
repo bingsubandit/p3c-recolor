@@ -1,27 +1,37 @@
 // The peeled renderer on boxes, in a bare page (peel.spec.ts bundles this): what the GPU draws at one pixel against
-// lib/peelCompose.ts on the crossings of the same ray found by ray-triangle intersection.
+// lib/peelLight.ts with the ways of lib/peelTrace.ts, both on crossings found by ray-triangle intersection through the
+// middle of the same pixels.
 import * as THREE from 'three';
+import { markPrinted } from '../src/components/viewerPaint';
 import { createPeel, type PeelFrame } from '../src/components/viewerPeel';
 import {
   disposePeelGeometry,
   peelGeometry,
 } from '../src/components/usePeelObject';
 import { genericShared } from '../src/lib/genericOptics';
-import {
-  lightRow,
-  SLAB_NODES,
-  slabThickness,
-} from '../src/lib/lightmodel/v2/slabTable';
+import { SLAB_NODES, slabThickness } from '../src/lib/lightmodel/v2/slabTable';
+import { lightRow } from '../src/lib/lightmodel/v2/lightRow';
 import { transparentOptics } from '../src/lib/lightmodel/v2/transparent';
 import {
   composeLit,
   type LightCrossing,
   type LightRow,
 } from '../src/lib/peelLight';
+import { fresnelAir } from '../src/lib/internalReflectance';
+import {
+  along,
+  dot,
+  refractIn,
+  rimPath,
+  solidPath,
+  type PeelView,
+  type V3,
+} from '../src/lib/peelTrace';
 import { shellsOf } from '../src/lib/peelParts';
 import type { LoadedModel } from '../src/lib/types';
 
 type Vec = [number, number, number];
+type RGB = [number, number, number];
 
 export interface Box {
   /** centre and size, mm; the camera looks along +y */
@@ -35,12 +45,27 @@ export interface Box {
   open?: boolean;
   /** wound inwards */
   inward?: boolean;
+  /** an opaque body of this colour, printed with the model */
+  paint?: Vec;
+  /** turned about x then z, radians */
+  turn?: [number, number];
+  /** triangles along each side */
+  cut?: number;
+  /** a cylinder along z of diameter size[0] and height size[2] */
+  round?: boolean;
 }
 
 export interface Scenario {
   boxes: Box[];
-  opaque?: { at: Vec; size: Vec; color: Vec };
+  /** an opaque box that is not part of the model; `printed`: it can end a way of light */
+  opaque?: { at: Vec; size: Vec; color: Vec; printed?: boolean };
   moving?: boolean;
+  /** follow the refracted ways while moving (always at rest) */
+  trace?: boolean;
+  /** a wide-angle camera close by */
+  near?: boolean;
+  /** compare a grid of pixels, not the middle one */
+  grid?: boolean;
   /** rows with the tables of real optics instead of made-up ones */
   real?: boolean;
   dim?: number[];
@@ -50,6 +75,8 @@ export interface Scenario {
 
 const SIZE = 101;
 const PIXEL = 50;
+/** pixels of a `grid` scene */
+const GRID = Array.from({ length: 17 }, (_, i) => 10 + 5 * i);
 const BACKGROUND: Vec = [0.5, 0.45, 0.4];
 const PRINT = { wall: 1.2, infill: 0.05 };
 const EVEN = { ambient: 1, sky: 0, ground: 0, dirs: [] };
@@ -73,8 +100,14 @@ function madeUp(r: Vec, mu: Vec): LightRow {
       table.r[k * 3 + c] = r[c];
       table.t[k * 3 + c] = Math.exp(-mu[c] * slabThickness(k));
     }
+  const ground = (k0: number) =>
+    Float32Array.from(
+      { length: SLAB_NODES * 3 },
+      (_, i) => k0 * r[i % 3] + 0.1,
+    );
   return {
     table,
+    contact: { r0: ground(0.5), a: ground(0.3), b: ground(0.2) },
     mut: mu,
     alb: [0.6, 0.5, 0.4],
     n: 1.459,
@@ -101,13 +134,27 @@ function realRows(): LightRow[] {
   return real;
 }
 
+/** extruder of the opaque body `i` */
+const PAINT = 100;
+
 /** The boxes as one loaded model: a part per box, the extruder is the row + 1. */
 function modelOf(boxes: Box[]): LoadedModel {
   const positions: number[] = [];
   const states: number[] = [];
   const partIds: number[] = [];
   boxes.forEach((b, i) => {
-    const g = new THREE.BoxGeometry(...b.size).toNonIndexed();
+    const k = b.cut ?? 1;
+    const g = (
+      b.round
+        ? new THREE.CylinderGeometry(
+            b.size[0] / 2,
+            b.size[0] / 2,
+            b.size[2],
+            24,
+          ).rotateX(Math.PI / 2)
+        : new THREE.BoxGeometry(...b.size, k, k, k)
+    ).toNonIndexed();
+    if (b.turn) g.rotateX(b.turn[0]).rotateZ(b.turn[1]);
     g.translate(...b.at);
     const p = g.getAttribute('position').array;
     for (let t = 0; t < p.length; t += 9) {
@@ -120,7 +167,7 @@ function modelOf(boxes: Box[]): LoadedModel {
           : tri),
       );
       const away = tri[1] === tri[4] && tri[4] === tri[7] && tri[1] > b.at[1];
-      states.push((away ? (b.far ?? b.row) : b.row) + 1);
+      states.push(b.paint ? PAINT + i : (away ? (b.far ?? b.row) : b.row) + 1);
       partIds.push(i);
     }
     g.dispose();
@@ -147,9 +194,16 @@ const background = () =>
 background();
 const camera = new THREE.PerspectiveCamera(2.4, 1, 500, 2000);
 camera.up.set(0, 0, 1);
-camera.position.set(0, -1000, 0);
-camera.lookAt(0, 0, 0);
-camera.updateMatrixWorld();
+/** the telephoto view of the boxes, or a wide one from close by */
+function aim(near: boolean) {
+  camera.fov = near ? 45 : 2.4;
+  camera.near = near ? 1 : 500;
+  camera.position.set(0, near ? -55 : -1000, 0);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+aim(false);
 let peel = createPeel(renderer);
 
 const srgb = (v: number) => {
@@ -180,22 +234,40 @@ function build(s: Scenario) {
     new Map(rows.map((_, i) => [i + 1, i])),
     new Set(),
     solid,
+    (e) => s.boxes[e - PAINT].paint!,
   )!;
   const scene = new THREE.Scene();
-  let wall: THREE.Mesh | undefined;
-  if (s.opaque) {
-    wall = new THREE.Mesh(
-      new THREE.BoxGeometry(...s.opaque.size),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color().setRGB(
-          ...s.opaque.color,
-          THREE.LinearSRGBColorSpace,
-        ),
-      }),
-    );
-    wall.position.set(...s.opaque.at);
+  const walls: THREE.Mesh[] = [];
+  /** the opaque surfaces, for the picture and for the rays of `expected` */
+  const surfaces: { mesh: THREE.Mesh; color: Vec; printed: boolean }[] = [];
+  const put = (
+    geo: THREE.BufferGeometry,
+    color: Vec,
+    printed: boolean,
+  ): THREE.Mesh => {
+    const material = new THREE.MeshBasicMaterial({
+      color: new THREE.Color().setRGB(...color, THREE.LinearSRGBColorSpace),
+    });
+    if (printed) material.onBeforeCompile = markPrinted;
+    material.customProgramCacheKey = () => `${printed}`;
+    const wall = new THREE.Mesh(geo, material);
     scene.add(wall);
+    walls.push(wall);
+    surfaces.push({ mesh: wall, color, printed });
+    return wall;
+  };
+  if (s.opaque) {
+    put(
+      new THREE.BoxGeometry(...s.opaque.size),
+      s.opaque.color,
+      !!s.opaque.printed,
+    ).position.set(...s.opaque.at);
   }
+  s.boxes.forEach((b) => {
+    if (b.paint)
+      put(new THREE.BoxGeometry(...b.size).translate(...b.at), b.paint, true);
+  });
+  scene.updateMatrixWorld();
   const frame: PeelFrame = {
     scene,
     camera,
@@ -208,121 +280,304 @@ function build(s: Scenario) {
     fade: FADE.share,
     bounds: new THREE.Sphere(new THREE.Vector3(), 60),
   };
-  return { rows, model, frame, geometry, found, wall };
+  return { rows, model, frame, geometry, found, walls, surfaces };
 }
 
-/** The colour lib/peelLight.ts gives for the ray through the middle of the canvas. */
+/** What lib/peelLight.ts and lib/peelTrace.ts give for the rays through the middles of pixels. */
 function expected(s: Scenario, b: ReturnType<typeof build>) {
-  const ray = new THREE.Ray(
-    camera.position.clone(),
-    new THREE.Vector3(0, 1, 0),
-  );
   const shells = shellsOf(b.model);
   const p = b.model.positions;
-  const v = [0, 1, 2].map(() => new THREE.Vector3());
-  const layers: LightCrossing[] = [];
-  const hit = new THREE.Vector3();
-  const stop = s.opaque
-    ? s.opaque.at[1] - s.opaque.size[1] / 2 - camera.position.y
-    : Infinity;
   const rig = b.frame.lights;
-  for (let t = 0; t < b.model.states.length; t++) {
-    v.forEach((x, k) => x.fromArray(p, t * 9 + k * 3));
-    if (!ray.intersectTriangle(v[0], v[1], v[2], false, hit)) continue;
-    const n = new THREE.Triangle(v[0], v[1], v[2]).getNormal(
-      new THREE.Vector3(),
-    );
-    const dist = hit.distanceTo(ray.origin);
-    const part = shells.of[t];
-    if (dist > stop + 1e-3) continue;
-    const facing = n.dot(ray.direction);
-    // outward for a closed shell, the side seen for an open one
-    const out = n
-      .clone()
-      .multiplyScalar(
-        b.found.parts[part].closed
-          ? shells.inward[part]
-            ? -1
-            : 1
-          : facing < 0
-            ? 1
-            : -1,
-      );
-    const light =
+  const eye = camera.position;
+  const cam: V3 = [eye.x, eye.y, eye.z];
+  const moving = !!s.moving;
+  const most = moving ? 4 : 8;
+  // the peel while moving is drawn at half the size
+  const size = moving ? Math.floor(SIZE / 2) : SIZE;
+  const light = (n: V3): RGB => {
+    const v =
       rig.ambient +
       rig.ground +
-      (rig.sky - rig.ground) * (0.5 + 0.5 * out.z) +
-      rig.dirs.reduce((sum, d) => sum + d.i * Math.max(0, out.dot(d.dir)), 0);
-    layers.push({
-      dist,
-      part,
-      front: facing < 0 !== shells.inward[part],
-      cos: Math.abs(facing),
-      light: [light, light, light],
-      row: b.rows[b.model.states[t] - 1],
-    });
-  }
-  const step = (l: LightCrossing) => Math.round(l.dist * 100);
-  layers.sort(
-    (x, y) =>
-      step(x) - step(y) || x.part * 2 + +x.front - y.part * 2 - +y.front,
-  );
-  const around =
+      (rig.sky - rig.ground) * (0.5 + 0.5 * n[2]) +
+      rig.dirs.reduce(
+        (sum, d) => sum + d.i * Math.max(0, dot(n, d.dir.toArray())),
+        0,
+      );
+    return [v, v, v];
+  };
+  const all =
     rig.ambient +
     (rig.sky + rig.ground) / 2 +
     rig.dirs.reduce((sum, d) => sum + d.i / 4, 0);
+  const around: RGB = [all, all, all];
+
+  const tris = Array.from({ length: b.model.states.length }, (_, t) => {
+    const v = [0, 1, 2].map((k) =>
+      new THREE.Vector3().fromArray(p, t * 9 + k * 3),
+    );
+    const n = new THREE.Triangle(v[0], v[1], v[2]).getNormal(
+      new THREE.Vector3(),
+    );
+    return { v, n, part: shells.of[t], e: b.model.states[t] };
+  }).filter((t) => t.e < PAINT);
+  const rayAt = (x: number, y: number, of: number) => {
+    const caster = new THREE.Raycaster();
+    caster.setFromCamera(
+      new THREE.Vector2(((x + 0.5) / of) * 2 - 1, ((y + 0.5) / of) * 2 - 1),
+      camera,
+    );
+    return caster;
+  };
+  type Pixel = {
+    ray: THREE.Ray;
+    ground: { dist: number; rgb: RGB; printed: boolean };
+    layers: (LightCrossing & { n: V3; e: number })[];
+    total: number;
+  };
+  const seen = new Map<number, Pixel>();
+  const cast = (caster: THREE.Raycaster): Pixel => {
+    const ray = caster.ray;
+    let ground = {
+      dist: Infinity,
+      rgb: BACKGROUND as RGB,
+      printed: false,
+    };
+    for (const o of b.surfaces) {
+      const h = caster.intersectObject(o.mesh)[0];
+      if (h && h.distance < ground.dist)
+        ground = { dist: h.distance, rgb: o.color, printed: o.printed };
+    }
+    const hit = new THREE.Vector3();
+    const layers: Pixel['layers'] = [];
+    for (const t of tris) {
+      if (!ray.intersectTriangle(t.v[0], t.v[1], t.v[2], false, hit)) continue;
+      const dist = hit.distanceTo(ray.origin);
+      if (dist > ground.dist + 1e-3) continue;
+      const facing = t.n.dot(ray.direction);
+      const front = facing < 0 !== shells.inward[t.part];
+      // a ray through the edge of two triangles of one face
+      if (
+        layers.some(
+          (l) =>
+            l.part === t.part &&
+            l.front === front &&
+            Math.abs(l.dist - dist) < 1e-4,
+        )
+      )
+        continue;
+      // outward for a closed shell, the side seen for an open one
+      const out = t.n
+        .clone()
+        .multiplyScalar(
+          b.found.parts[t.part].closed
+            ? shells.inward[t.part]
+              ? -1
+              : 1
+            : facing < 0
+              ? 1
+              : -1,
+        );
+      const n: V3 = [out.x, out.y, out.z];
+      layers.push({
+        dist,
+        part: t.part,
+        front,
+        cos: Math.abs(facing),
+        light: light(n),
+        row: b.rows[t.e - 1],
+        n,
+        e: t.e,
+      });
+    }
+    const step = (l: LightCrossing) => Math.round(l.dist * 100);
+    layers.sort(
+      (u, v) =>
+        step(u) - step(v) || u.part * 2 + +u.front - v.part * 2 - +v.front,
+    );
+    const out = {
+      ray,
+      ground,
+      layers: layers.slice(0, most),
+      total: layers.length,
+    };
+    return out;
+  };
+  const pixel = (x: number, y: number): Pixel => {
+    const key = y * size + x;
+    let had = seen.get(key);
+    if (!had) seen.set(key, (had = cast(rayAt(x, y, size))));
+    return had;
+  };
+  const at = (q: V3) => {
+    const c = new THREE.Vector3(...q).project(camera);
+    const clamp = (v: number) =>
+      Math.min(size - 1, Math.max(0, Math.floor((v * 0.5 + 0.5) * size)));
+    return pixel(clamp(c.x), clamp(c.y));
+  };
+  const range = (q: V3) =>
+    Math.hypot(q[0] - cam[0], q[1] - cam[1], q[2] - cam[2]);
+  const view: PeelView = {
+    dir: (q) => {
+      const d = range(q);
+      return [(q[0] - cam[0]) / d, (q[1] - cam[1]) / d, (q[2] - cam[2]) / d];
+    },
+    depth: range,
+    layers: (q) => at(q).layers,
+    opaque: (q) => at(q).ground,
+  };
+
   const parts = b.found.parts.map((x, k) => {
-    // mean chord 4 V / S of the box
-    const [w, h, d] = s.boxes[k].size;
+    const box = s.boxes[k];
+    const [w, h, d] = box.size;
+    // mean chord 4 V / S of a box, unless a core or a face changes it (peelGround.test.ts)
+    const plain = !box.round && !s.boxes.some((q) => q.paint);
     return {
       ...x,
-      row: b.rows[s.boxes[k].row],
-      chord: x.closed ? (2 * w * h * d) / (w * h + h * d + w * d) : 0,
+      row: b.rows[box.row],
+      chord:
+        x.closed && plain ? (2 * w * h * d) / (w * h + h * d + w * d) : x.chord,
     };
   });
-  const got = composeLit(
-    layers.slice(0, s.moving ? 4 : 8),
-    parts,
-    { ...PRINT, around: [around, around, around] },
-    FADE,
-  );
-  const behind = s.opaque?.color ?? BACKGROUND;
-  return {
-    crossings: layers.length,
-    rgb: got.color.map((c, i) => srgb(c + got.through[i] * behind[i])),
+
+  const of = (x: number, y: number) => {
+    const here = pixel(x, y);
+    const d = here.ray.direction.toArray() as V3;
+    const list: LightCrossing[] = here.layers.map((l) => ({ ...l }));
+    let bent = 0;
+    if (!moving || s.trace)
+      here.layers.forEach((l, i) => {
+        const q = parts[l.part];
+        if (!l.front || !q.closed) return;
+        const next = here.layers[i + 1];
+        // a part that starts inside this one ends its light's way first
+        if (
+          q.solid &&
+          next &&
+          next.part !== l.part &&
+          next.front &&
+          next.part > l.part
+        )
+          return;
+        const n = (l.row ?? q.row).n;
+        const start = along(cam, d, l.dist);
+        const t = refractIn(d, l.n, n);
+        const way = q.solid
+          ? solidPath(view, l.part, start, t, q.chord, n)
+          : rimPath(view, l.part, start, l.n, t, PRINT.wall, q.chord, n);
+        if (!way) return;
+        const lost = q.solid && !way.n && !way.opaque && way.bounces === 0;
+        if (way.bounces || way.opaque) bent++;
+        list[i].path = lost
+          ? {
+              mm: Math.min(q.chord, here.ground.dist - l.dist),
+              f: fresnelAir(n, l.cos),
+              light: around,
+              bent: false,
+            }
+          : {
+              mm: way.mm,
+              f: way.f,
+              light: way.opaque ?? (way.n ? light(way.n) : around),
+              bent: way.bounces > 0,
+              opaque: way.opaque,
+            };
+      });
+    const got = composeLit(
+      list,
+      parts,
+      { ...PRINT, around, cut: here.layers.length === most },
+      FADE,
+    );
+    const behind = here.ground.rgb;
+    return {
+      crossings: here.total,
+      bent,
+      lin: got.color.map((c, i) => c + got.through[i] * behind[i]),
+    };
   };
+  return of;
 }
 
 function free(b: ReturnType<typeof build>) {
   disposePeelGeometry(b.found.geometry);
   b.geometry.dispose();
-  b.wall?.geometry.dispose();
-  (b.wall?.material as THREE.Material | undefined)?.dispose();
+  for (const w of b.walls) {
+    w.geometry.dispose();
+    (w.material as THREE.Material).dispose();
+  }
 }
 
 function paint(s: Scenario, b: ReturnType<typeof build>) {
   for (let i = 0; i < (s.moving ? 1 : peel.samples); i++)
-    peel.draw(b.frame, { moving: !!s.moving, sample: i });
+    peel.draw(b.frame, { moving: !!s.moving, sample: i, trace: s.trace });
   const gl = renderer.getContext();
-  const px = new Uint8Array(4);
+  const px = new Uint8Array(SIZE * SIZE * 4);
   renderer.setRenderTarget(null);
-  gl.readPixels(PIXEL, PIXEL, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  return [px[0], px[1], px[2]];
+  gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return (x: number, y: number) => {
+    const o = (y * SIZE + x) * 4;
+    return [px[o], px[o + 1], px[o + 2]];
+  };
 }
 
 function run(s: Scenario) {
+  aim(!!s.near);
   const b = build(s);
   const got = paint(s, b);
   const want = expected(s, b);
+  const pixels = s.grid
+    ? GRID.flatMap((y) => GRID.map((x) => [x, y]))
+    : [[PIXEL, PIXEL]];
+  // a moving picture is half the size: the middle of the four canvas pixels of one of its own
+  // a moving picture is half the size, stretched over the canvas with linear filtering
+  const half = Math.floor(SIZE / 2);
+  const results = pixels.map(([x, y]) => {
+    let w = want(x, y);
+    if (s.moving) {
+      const u = ((x + 0.5) / SIZE) * half - 0.5;
+      const v = ((y + 0.5) / SIZE) * half - 0.5;
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const four = [
+        [i, j],
+        [i + 1, j],
+        [i, j + 1],
+        [i + 1, j + 1],
+      ].map(([a, b]) => want(a, b));
+      const share = [
+        (1 - u + i) * (1 - v + j),
+        (u - i) * (1 - v + j),
+        (1 - u + i) * (v - j),
+        (u - i) * (v - j),
+      ];
+      // at the silhouette the stretched picture also mixes in what the scene's own pass put there
+      w = {
+        ...w,
+        crossings: Math.min(...four.map((q) => q.crossings)),
+        lin: [0, 1, 2].map((c) =>
+          four.reduce((sum, q, k) => sum + share[k] * q.lin[c], 0),
+        ),
+      };
+    }
+    return {
+      x,
+      y,
+      got: got(x, y),
+      want: w.lin.map(srgb),
+      crossings: w.crossings,
+      bent: w.bent,
+    };
+  });
   const error = renderer.getContext().getError();
   free(b);
-  return { got, want: want.rgb, crossings: want.crossings, error };
+  const mid = results.length === 1 ? results[0] : results[results.length >> 1];
+  return { ...mid, pixels: results, error };
 }
 
 /** The same picture after the context was lost and came back. */
 async function lost(s: Scenario) {
+  aim(!!s.near);
   const b = build(s);
-  const before = paint(s, b);
+  const before = paint(s, b)(PIXEL, PIXEL);
   const gl = renderer.getContext();
   const lose = gl.getExtension('WEBGL_lose_context')!;
   const event = (name: string) =>
@@ -336,7 +591,7 @@ async function lost(s: Scenario) {
   await back;
   // three forgets the clear colour with the context (the app sets its preset again, Viewer.tsx)
   background();
-  const after = paint(s, b);
+  const after = paint(s, b)(PIXEL, PIXEL);
   free(b);
   return { before, after };
 }
@@ -347,6 +602,7 @@ function disposal(s: Scenario) {
   peel = createPeel(renderer);
   const count = () => ({ ...renderer.info.memory });
   const before = count();
+  aim(!!s.near);
   const b = build(s);
   paint(s, b);
   paint({ ...s, moving: true }, b);

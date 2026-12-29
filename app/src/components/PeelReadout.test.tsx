@@ -13,7 +13,8 @@ import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 afterEach(cleanup);
 
 const report = {
-  moving: 12.4,
+  traced: 12.4,
+  straight: null,
   rest: 40,
   drawn: '8 layers · 12 triangles · 100x80',
   gpu: 'Test GPU',
@@ -27,14 +28,17 @@ describe('PeelReadout', () => {
       value: { writeText },
     });
     const ref = createRef<PeelReadoutHandle>();
-    const { container } = render(<PeelReadout ref={ref} />);
+    const onTrace = vi.fn();
+    const { container } = render(
+      <PeelReadout ref={ref} trace onTrace={onTrace} />,
+    );
     expect(container.textContent).toBe('');
     act(() => ref.current!.show(report));
     expect(container.textContent).toBe('moving 12 ms · rest 40 ms');
 
     fireEvent.click(screen.getByRole('button'));
     const full =
-      'moving 12 ms · rest 40 ms (per picture)\n8 layers · 12 triangles · 100x80\nTest GPU';
+      'moving traced 12 ms · moving straight - · rest 40 ms (per picture)\n8 layers · 12 triangles · 100x80\nTest GPU';
     expect(container.querySelector('output')!.textContent).toBe(full);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
@@ -42,14 +46,19 @@ describe('PeelReadout', () => {
     expect(writeText).toHaveBeenCalledWith(full);
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Straight' }));
+    expect(onTrace).toHaveBeenCalledWith(false);
+
     fireEvent.click(screen.getByRole('button', { name: /^moving/ }));
     expect(container.querySelector('output')).toBeNull();
   });
 
   it('shows a dash for a time not yet measured', () => {
     const ref = createRef<PeelReadoutHandle>();
-    const { container } = render(<PeelReadout ref={ref} />);
-    act(() => ref.current!.show({ ...report, moving: null }));
+    const { container } = render(
+      <PeelReadout ref={ref} trace={false} onTrace={() => {}} />,
+    );
+    act(() => ref.current!.show(report));
     expect(container.textContent).toBe('moving - · rest 40 ms');
   });
 });
