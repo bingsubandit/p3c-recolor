@@ -3,6 +3,7 @@
 // with the wall tables (lib/peelCompose.ts is the same rule in TypeScript). Method as in the depth peeling demo of
 // gkjohnson (MIT, https://github.com/gkjohnson/three-depthpeeling-demo); no code taken from it.
 import * as THREE from 'three';
+import { PRINTED_ALPHA, surfaceAlpha } from './viewerPaint';
 import type { RGB } from '../lib/color';
 import { SLAB_NODES } from '../lib/lightmodel/v2/slabNodes';
 import type { PeelPrint } from '../lib/peelCompose';
@@ -10,6 +11,7 @@ import type { LightRow } from '../lib/peelLight';
 import {
   composeFragment,
   DEPTH_STEPS,
+  TABLE_ROWS,
   PEEL_LAYERS,
   PEEL_LAYERS_MOVING,
 } from './peelShader';
@@ -35,8 +37,17 @@ export interface PeelObject {
   /** the object's mesh: the peeled mesh lies where it lies */
   mesh: THREE.Mesh;
   rows: (LightRow & { dim: boolean })[];
-  /** `flip`: the shell is wound inwards; `chord`: its mean chord 4 V / S, mm */
-  parts: { solid: boolean; closed: boolean; flip: boolean; chord: number }[];
+  /**
+   * `flip`: the shell is wound inwards; `chord`: its mean chord 4 V / S, mm; `ground`: what opaque surfaces in it
+   * take (lib/peelGround.ts)
+   */
+  parts: {
+    solid: boolean;
+    closed: boolean;
+    flip: boolean;
+    chord: number;
+    ground?: RGB;
+  }[];
 }
 
 /** The lights of the opaque view, as irradiance / pi (what a Lambert surface multiplies its colour by). */
@@ -78,20 +89,18 @@ export const peelSupported = (renderer: THREE.WebGLRenderer): boolean =>
 const PEEL_VERTEX = /* glsl */ `
 in vec2 aPeel;
 out vec3 vView;
-out vec3 vNormal;
 out vec3 vWorldNormal;
 flat out vec2 vPeel;
 void main() {
   vPeel = aPeel;
   vec4 p = modelViewMatrix * vec4(position, 1.0);
   vView = p.xyz;
-  vNormal = normalMatrix * normal;
   vWorldNormal = mat3(modelMatrix) * normal;
   gl_Position = projectionMatrix * p;
 }
 `;
 
-// One crossing: (depth key, part | facing | row | cosine | shade). The depth key orders by distance along the view
+// One crossing: (depth key, part | facing | row, normal). The depth key orders by distance along the view
 // axis and, within one step, by part and facing, so that touching faces are two layers in a fixed order.
 const PEEL_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -106,13 +115,7 @@ uniform int uRowBase;
 uniform float uNear;
 uniform float uRange;
 uniform uint uKeys;
-uniform float uAmbient;
-uniform float uSky;
-uniform float uGround;
-uniform vec3 uDir[3];
-uniform float uDirI[3];
 in vec3 vView;
-in vec3 vNormal;
 in vec3 vWorldNormal;
 flat in vec2 vPeel;
 layout(location = 0) out uvec4 outLayer;
@@ -132,21 +135,15 @@ void main() {
     if (prev == 0u || depth <= prev) discard;
   }
   gl_FragDepth = float(depth) / ${DEPTH_STEPS}.0;
-  float c = abs(dot(normalize(vNormal), normalize(vView)));
-  // the light that reaches the face from outside its shell; an open shell is lit on the side seen, as the
-  // opaque view lights it
+  // the outward normal of a closed shell; an open shell's is the side seen, as the opaque view lights it
   float side = shell.y > 0.5 ? (flip ? -1.0 : 1.0) : (gl_FrontFacing ? 1.0 : -1.0);
   vec3 n = normalize(vWorldNormal) * side;
-  float light = uAmbient + mix(uGround, uSky, 0.5 * n.z + 0.5);
-  for (int i = 0; i < 3; i++) light += uDirI[i] * max(0.0, dot(n, uDir[i]));
+  // octahedral, 16 bits each
+  vec2 e = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
+  if (n.z < 0.0) e = (1.0 - abs(e.yx)) * vec2(e.x >= 0.0 ? 1.0 : -1.0, e.y >= 0.0 ? 1.0 : -1.0);
+  uvec2 u = uvec2(clamp(e * 0.5 + 0.5, 0.0, 1.0) * 65535.0 + 0.5);
   uint row = uint(int(vPeel.y + 0.5) + uRowBase);
-  outLayer = uvec4(
-    depth,
-    uint(part) | (front ? 512u : 0u) | (row << 10) |
-      (uint(c * 127.0 + 0.5) << 18) | (uint(clamp(light, 0.0, 127.0 / 64.0) * 64.0 + 0.5) << 25),
-    0u,
-    0u
-  );
+  outLayer = uvec4(depth, uint(part) | (front ? 512u : 0u) | (row << 10), u.x | (u.y << 16), 0u);
 }
 `;
 
@@ -207,8 +204,8 @@ function buffers(width: number, height: number, layers: number): Buffers {
     const t = new THREE.WebGLRenderTarget(width, height, {
       ...near,
       type: THREE.UnsignedIntType,
-      format: THREE.RGIntegerFormat,
-      internalFormat: 'RG32UI',
+      format: THREE.RGBAIntegerFormat,
+      internalFormat: 'RGBA32UI',
       depthBuffer: true,
       stencilBuffer: false,
     });
@@ -276,13 +273,13 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
   };
 
   const empty = new THREE.DataTexture(
-    new Uint32Array(2),
+    new Uint32Array(4),
     1,
     1,
-    THREE.RGIntegerFormat,
+    THREE.RGBAIntegerFormat,
     THREE.UnsignedIntType,
   );
-  empty.internalFormat = 'RG32UI';
+  empty.internalFormat = 'RGBA32UI';
   empty.needsUpdate = true;
 
   const shared = {
@@ -293,24 +290,28 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     uNear: { value: 0 },
     uRange: { value: 1 },
     uKeys: { value: 2 },
-    uAmbient: { value: 1 },
-    uSky: { value: 0 },
-    uGround: { value: 0 },
-    uDir: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)) },
-    uDirI: { value: [0, 0, 0] },
   };
   const peelScene = new THREE.Scene();
   const meshes = new Map<THREE.BufferGeometry, THREE.Mesh>();
 
-  const compose = (layers: number) =>
-    screen(composeFragment(layers), {
+  const compose = (layers: number, trace: boolean) =>
+    screen(composeFragment(layers, trace), {
       ...Object.fromEntries(
         Array.from({ length: layers }, (_, i) => [`uLayer${i}`, null]),
       ),
       uBase: null,
+      uDepth: null,
       uTable: null,
       uParts: null,
       uUnproject: new THREE.Matrix4(),
+      uViewProj: new THREE.Matrix4(),
+      uCamWorld: new THREE.Matrix4(),
+      uCam: new THREE.Vector3(),
+      uAmbient: 1,
+      uSky: 0,
+      uGround: 0,
+      uDir: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)),
+      uDirI: [0, 0, 0],
       uSize: new THREE.Vector2(),
       uNear: 0,
       uRange: 1,
@@ -322,8 +323,9 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       uFade: 0,
       uFadeTo: new THREE.Vector3(),
     });
-  const composeRest = compose(PEEL_LAYERS);
-  const composeMoving = compose(PEEL_LAYERS_MOVING);
+  const composeRest = compose(PEEL_LAYERS, true);
+  const composeMoving = compose(PEEL_LAYERS_MOVING, false);
+  const composeMovingTrace = compose(PEEL_LAYERS_MOVING, true);
   const mix = screen(MIX_FRAGMENT, { uSum: null, uNew: null, uShare: 1 });
   const output = screen(OUTPUT_FRAGMENT, {
     uImage: null,
@@ -356,28 +358,39 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     });
     // after the nodes: (mut, n) / dim, (alb, ri) / td, rd
     const w = SLAB_NODES + 3;
-    const t = new Float32Array(Math.max(1, rows.length) * 2 * w * 4);
+    const t = new Float32Array(Math.max(1, rows.length) * TABLE_ROWS * w * 4);
     rows.forEach((r, i) => {
-      for (let k = 0; k < SLAB_NODES; k++) {
-        t.set(r.table.r.subarray(k * 3, k * 3 + 3), (2 * i * w + k) * 4);
-        t.set(r.table.t.subarray(k * 3, k * 3 + 3), ((2 * i + 1) * w + k) * 4);
-      }
-      const at = (y: number, x: number) => (y * w + SLAB_NODES + x) * 4;
-      t.set([...r.mut, r.n], at(2 * i, 0));
-      t[at(2 * i + 1, 0)] = r.dim ? 1 : 0;
-      t.set([...r.alb, r.ri], at(2 * i, 1));
-      t.set(r.td, at(2 * i + 1, 1));
-      t.set(r.rd, at(2 * i, 2));
+      const y = i * TABLE_ROWS;
+      const lines = [
+        r.table.r,
+        r.table.t,
+        r.contact?.r0,
+        r.contact?.a,
+        r.contact?.b,
+      ];
+      lines.forEach((line, j) => {
+        for (let k = 0; line && k < SLAB_NODES; k++)
+          t.set(line.subarray(k * 3, k * 3 + 3), ((y + j) * w + k) * 4);
+      });
+      const at = (j: number, x: number) => ((y + j) * w + SLAB_NODES + x) * 4;
+      t.set([...r.mut, r.n], at(0, 0));
+      t[at(1, 0)] = r.dim ? 1 : 0;
+      t.set([...r.alb, r.ri], at(0, 1));
+      t.set(r.td, at(1, 1));
+      t.set(r.rd, at(0, 2));
     });
-    const p = new Float32Array(Math.max(1, list.length) * 4);
-    list.forEach((x, i) =>
+    // two rows: the shell, and what opaque surfaces in it take
+    const wide = Math.max(1, list.length);
+    const p = new Float32Array(wide * 2 * 4);
+    list.forEach((x, i) => {
       p.set(
         [x.solid ? 1 : 0, x.closed ? 1 : 0, x.flip ? 1 : 0, x.chord],
         i * 4,
-      ),
-    );
+      );
+      p.set(x.ground ?? [0, 0, 0], (wide + i) * 4);
+    });
     table = data(t, w);
-    parts = data(p, p.length / 4);
+    parts = data(p, wide);
   }
 
   function place(objects: readonly PeelObject[]) {
@@ -426,7 +439,7 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
    */
   function draw(
     f: PeelFrame,
-    quality: { moving: boolean; sample: number },
+    quality: { moving: boolean; sample: number; trace?: boolean },
   ): PeelStats {
     renderer.getDrawingBufferSize(size);
     const scale = quality.moving ? 0.5 : 1;
@@ -465,21 +478,15 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     const seen = f.overlays.map((o) => o.visible);
     for (const o of f.overlays) o.visible = false;
     renderer.setRenderTarget(b.base);
+    surfaceAlpha.value = PRINTED_ALPHA;
     renderer.render(f.scene, camera);
+    surfaceAlpha.value = 1;
 
     shared.uNear.value = near;
     shared.uRange.value = range;
     shared.uKeys.value = Math.max(2, count * 2);
     shared.uParts.value = parts;
     shared.uOpaque.value = b.base.depthTexture;
-    shared.uAmbient.value = f.lights.ambient;
-    shared.uSky.value = f.lights.sky;
-    shared.uGround.value = f.lights.ground;
-    for (let i = 0; i < 3; i++) {
-      const d = f.lights.dirs[i];
-      shared.uDirI.value[i] = d?.i ?? 0;
-      if (d) shared.uDir.value[i].copy(d.dir);
-    }
     renderer.setClearColor(0x000000, 0);
     for (let i = 0; i < layers; i++) {
       shared.uFirst.value = i ? 0 : 1;
@@ -491,10 +498,29 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
     shared.uPrev.value = empty;
     shared.uOpaque.value = null;
 
-    const m = quality.moving ? composeMoving : composeRest;
+    const m = !quality.moving
+      ? composeRest
+      : quality.trace
+        ? composeMovingTrace
+        : composeMoving;
     const u = m.uniforms;
     b.layers.forEach((l, i) => (u[`uLayer${i}`].value = l.texture));
     u.uBase.value = b.base.texture;
+    u.uDepth.value = b.base.depthTexture;
+    u.uViewProj.value.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    u.uCamWorld.value.copy(camera.matrixWorld);
+    u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
+    u.uAmbient.value = f.lights.ambient;
+    u.uSky.value = f.lights.sky;
+    u.uGround.value = f.lights.ground;
+    for (let i = 0; i < 3; i++) {
+      const d = f.lights.dirs[i];
+      u.uDirI.value[i] = d?.i ?? 0;
+      if (d) u.uDir.value[i].copy(d.dir);
+    }
     u.uTable.value = table;
     u.uParts.value = parts;
     u.uUnproject.value.copy(camera.projectionMatrixInverse);
@@ -574,7 +600,14 @@ export function createPeel(renderer: THREE.WebGLRenderer) {
       parts?.dispose();
       table = parts = null;
       made = [];
-      for (const m of [composeRest, composeMoving, mix, output, depthOnly])
+      for (const m of [
+        composeRest,
+        composeMoving,
+        composeMovingTrace,
+        mix,
+        output,
+        depthOnly,
+      ])
         m.dispose();
       quad.geometry.dispose();
       empty.dispose();

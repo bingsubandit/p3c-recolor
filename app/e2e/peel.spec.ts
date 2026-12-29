@@ -5,7 +5,7 @@ import { build } from 'vite';
 import type { Box, Scenario } from './peelHarness';
 
 // The depth-peeled view (?peel, components/viewerPeel.ts). First the renderer alone on boxes, against the same
-// composition in TypeScript (lib/peelLight.ts) on the ray's own crossings.
+// composition in TypeScript (lib/peelLight.ts, lib/peelTrace.ts) on the ray's own crossings.
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 let harness: string;
 
@@ -142,6 +142,86 @@ for (const [name, [scene, crossings]] of Object.entries(SCENES))
   test(`peel: ${name}`, async ({ page }) => {
     const errors = await open(page);
     await matches(page, scene, crossings);
+    expect(errors).toEqual([]);
+  });
+
+// every 25th pixel of a picture with edges, corners and bent ways in it
+const turned: [number, number] = [0.5, 0.6];
+const cube = (more: Partial<Box> = {}): Box => ({
+  at: [0, 0, 0],
+  size: [20, 20, 20],
+  row: 0,
+  turn: turned,
+  ...more,
+});
+const GRIDS: Record<string, Scenario> = {
+  'a solid cube, turned': { boxes: [cube({ solid: true })] },
+  'a walled cube, turned': { boxes: [cube()] },
+  'two overlapping cubes, turned': {
+    boxes: [cube({ solid: true }), cube({ at: [7, 6, 3], row: 1 })],
+  },
+  'a painted cube, turned': { boxes: [cube({ solid: true, far: 1 })] },
+  'a fine mesh': { boxes: [cube({ solid: true, cut: 8 })] },
+  'a fine walled mesh': { boxes: [cube({ cut: 8 })] },
+  'a cylinder': {
+    boxes: [cube({ solid: true, round: true, turn: [0.6, 0] })],
+  },
+  'a solid cube, wide angle': {
+    boxes: [cube({ solid: true })],
+    near: true,
+    lit: true,
+  },
+  'a walled cube, wide angle': { boxes: [cube()], near: true },
+  'an opaque core': {
+    boxes: [
+      cube({ solid: true }),
+      cube({ size: [8, 8, 8], row: 1, paint: [0.6, 0.1, 0.1] }),
+    ],
+  },
+  'on a printed base': {
+    boxes: [cube({ solid: true, turn: [0, 0.6] })],
+    opaque: {
+      at: [0, 0, -12],
+      size: [30, 30, 4],
+      color: [0.1, 0.5, 0.2],
+      printed: true,
+    },
+    near: true,
+  },
+  'while moving, traced': {
+    boxes: [cube({ solid: true })],
+    moving: true,
+    trace: true,
+  },
+  'while moving, straight': {
+    boxes: [cube({ solid: true })],
+    moving: true,
+  },
+};
+
+for (const [name, scene] of Object.entries(GRIDS))
+  test(`peel per pixel: ${name}`, async ({ page }) => {
+    const errors = await open(page);
+    const r = await run(page, { ...scene, grid: true });
+    expect(r.error).toBe(0);
+    const covered = r.pixels.filter((q) => q.crossings);
+    const off = covered.filter((q) =>
+      q.got.some((v, c) => Math.abs(v - q.want[c]) > LEVELS),
+    );
+    const worst = Math.max(
+      ...covered.map((q) =>
+        Math.max(...q.got.map((v, c) => Math.abs(v - q.want[c]))),
+      ),
+    );
+    console.log(
+      `GRID ${name}: ${covered.length} covered, ${covered.filter((q) => q.bent).length} bent, ${off.length} off, worst ${worst}`,
+    );
+    // a lookup is one pixel of the peeled layers: where a way meets an edge or grazes a face, the last bits of
+    // depth and normal decide which face it takes
+    // a moving picture's pixel mixes four of a grid twice as coarse: any of the four can be such a one
+    expect(off.length, JSON.stringify(off.slice(0, 4))).toBeLessThanOrEqual(
+      Math.ceil(covered.length / (scene.moving ? 6 : 50)),
+    );
     expect(errors).toEqual([]);
   });
 
@@ -312,6 +392,29 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   await expect(page.locator('.palette .row').first()).toBeVisible();
   await page.waitForTimeout(1500);
   expect((await picture(page)).equals(peeled)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('peel app: the light while moving can be switched, and both are timed', async ({ page }) => {
+  const errors = await peeledCube(page);
+  const readout = page.locator('.peelreadout');
+  const box = (await page.locator('.viewer canvas').boundingBox())!;
+  // twice: the first picture of a kind is not timed
+  const turns = async () => {
+    for (const x of [160, 60]) {
+      await page.mouse.move(box.x + 220 - x, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x, box.y + box.height / 2, { steps: 3 });
+      await page.mouse.up();
+      await atRest(page);
+    }
+  };
+  await turns();
+  await readout.getByRole('button').click();
+  await expect(readout).toContainText(/moving traced \d+ ms/);
+  await readout.getByRole('button', { name: 'Straight' }).click();
+  await turns();
+  await expect(readout).toContainText(/moving straight \d+ ms/);
   expect(errors).toEqual([]);
 });
 

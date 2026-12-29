@@ -327,7 +327,14 @@ export function ViewerObject({
       if (matOf.size) mesh.material = mats;
       onSeeThrough(id, matOf.size > 0);
     }
-    const found = peelGeometry(mesh, model, rowOf, hide, solid);
+    // what an opaque colour gives back, for the light inside a part it is printed onto
+    const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
+    const found = peelGeometry(mesh, model, rowOf, hide, solid, (e) => {
+      const a = of.get(e);
+      return mode === 'predicted' && a
+        ? predictedLinRegular(a.recipe, 0)
+        : hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
+    });
     if (found) sc.peel = { ...found, rows: peelRows.current };
     world.render();
     return () => {
