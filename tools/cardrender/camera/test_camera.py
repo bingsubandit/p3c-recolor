@@ -261,7 +261,8 @@ class RenderNoise(unittest.TestCase):
         box = (slice(1380, 1656), slice(1830, 2202))  # inside the region, by the centre
         noisy = chain.mosaic(scene, T)
         clean = chain.mosaic(testscene.scene(flat, (1800, 1350, 432, 336), s=s), T)[box]
-        for rendered in (([ratio] * 3, p.SPREAD_SIGMA[0]), None):
+        half = np.full((*noisy.shape, 3), ratio, "f4")
+        for rendered in ((half, p.SPREAD_SIGMA[0]), None):
             raw = sensor.expose(
                 noisy, iso, np.random.default_rng(4), True, False, rendered
             )

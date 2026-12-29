@@ -171,3 +171,55 @@ unmeasured, so relief of an assumed size would be no truer, and the referee mixe
 is an input with the range GGX alpha 0.1 to 0.4 (`scene.ALPHA_RANGE`), each scene draws its value from it, and results
 state how much a card reading moves across it; if that is more than the reading's own noise, stop and say what
 measurement of the real surface would settle it. Never set it to make a render look right.
+
+## Noise budget (step 3, lead: render noise up to the sensor's own)
+
+Measured with `cycles/noise.py` (run 52396107770: 32 seeds of 64 samples, 80 x 80 sensor px): the render's noise is
+Gaussian (excess kurtosis -0.15 to -0.17, a Gaussian read with 32 seeds gives -0.18) and uncorrelated between sensor
+pixels (lag 1 under 0.004), with no specks beyond what its variance gives. Samples per render pixel (16 render pixels
+to a sensor pixel) for the sensor's own variance, median and 99th percentile of pixels, per camera R G B: card wall at
+ISO 80: 116 / 208, 588 / 1048, 487 / 858; T1 cap at ISO 320: 62 / 108, 60 / 106, 75 / 130. So **1024 samples for the
+card at ISO 80, 128 for T1 at ISO 320** (share of pixels above the sensor's variance in the two renders: none).
+
+The lens spread blurs the render's noise, so sensor noise cannot simply be reduced by its variance: the chain adds
+noise with the sensor's white spectrum minus that of the blurred render noise (`camera/sensor.py`, `render_noise`).
+
+Time on a free 4-core runner: the card crop (460 x 458 sensor px) at 1056 samples took 8.4 runner-hours (6 parts of 63
+to 104 min), T1 at 128 samples 32 min. A whole card photo is about 9 times the crop, so about 75 runner-hours.
+
+## Crops through the camera chain (step 4, run 52407793087)
+
+Amplitude of the printed lines over the patch's mean (`render/ridges.py`), photo against render, with the green filter
+on the signal / on noise only; glare at any of its limits changes it only through the mean.
+
+| patch (line period)          | photo  | glare off       | glare limits, both modes | render before the chain |
+| ---------------------------- | ------ | --------------- | ------------------------ | ----------------------- |
+| card, white wall (0.2 mm)    | 12.6 % | 2.2 / 3.0 %     | 1.1 to 2.6 %             | 39 %                    |
+| card, mixed wall (0.2 mm)    | 3.5 %  | 0.24 % (floor)  | 0.18 to 0.24 % (floor)   | 5.4 %                   |
+| card, black base top         | 1.0 %  | under the floor | under the floor          | 15 %                    |
+| T1, magenta cap top (0.38mm) | 4.2 %  | 8.6 %           | 7.1 to 8.3 %             | not measured            |
+
+**The ridge judgement fails**: after the chain the card's 0.2 mm layer lines are 4 to 15 times weaker than in the photo,
+and T1's lines twice as strong. A synthetic sine through the chain keeps 0.10 (green, 5.5 sensor px period; a Gaussian
+of the spread's size would keep 0.24), so the spread and the green filter remove what the photo shows. The spread values
+are upper limits fitted to print edges. Not changed here: it is the camera chain's, and nothing may be set by look.
+
+Mean levels, glare off, render over photo: white wall 0.64, mixed wall 1.01, black base top 1.82, T1 top 1.00.
+
+## How much a reading moves with the roughness (stop condition met)
+
+Linear render, 128 samples, alpha 0.1 / 0.2 / 0.4, patch means of the card crop (no black strip in it, so no black
+point is taken off). Sensor noise of each patch mean: 0.04 to 0.4 %.
+
+| patch          | level, range over alpha | over the white strip |
+| -------------- | ----------------------- | -------------------- |
+| white strip    | 10 to 17 %              | -                    |
+| mixed patch    | 9 to 12 %               | 21 to 28 %           |
+| black base top | 51 to 71 %              | 42 to 55 %           |
+
+The movement is 20 to 500 times the reading's noise, so work stops before the build scenes. What would settle it: the
+surface's angular reflection, measured with one small lamp of known size and place. A flat printed black piece (black
+keeps light from the inside out of it) with its top lines, on white paper, photographed in RAW at five or more angles
+around the lamp's mirror direction; alpha is the value whose renders of that geometry give the same highlight width and
+fall-off, fitted on some angles and checked on the others. The old photos cannot do it: their lights are themselves
+fitted, from matt paper.

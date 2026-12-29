@@ -62,7 +62,7 @@ def check_noise():
     level, noise = 0.1, 0.004
     part = lambda: level + rng.normal(0, noise * 2**0.5, (1200, 1200, 3))
     a, b = part(), part()
-    got = to_chain.noise_ratio((a + b) / 2, a, 64, 32, tags)
+    got = to_chain.noise_ratio((a + b) / 2, a, 64, 32, tags).mean((0, 1))
     to_codes = np.linalg.inv(colour.camera_to_srgb(tags)) * p.SPAN
     var = (to_codes**2).sum(1) * noise**2 / 16  # 4 x 4 samples per sensor px
     gain, read = sensor.noise_terms(125)

@@ -78,18 +78,21 @@ def rendered_spectrum(shape, sigma):
 
 def rest_field(shape, sigma, ratio, rng):
     """Unit white noise minus what the render's own noise already holds: Gaussian with the spectrum
-    1 - ratio * rendered_spectrum, so that both together are white with the sensor's variance."""
-    keep = np.sqrt(1 - ratio * rendered_spectrum(shape, sigma))
-    z = np.fft.ifft2(np.fft.fft2(rng.standard_normal(shape)) * keep).real
-    return z.astype("f4")
+    1 - ratio * rendered_spectrum at each place (ratio: a number or an array of `shape`), so that both together are
+    white with the sensor's variance. It is a mix of two independent fields, one white and one with the spectrum
+    1 - rendered_spectrum."""
+    keep = np.sqrt(np.clip(1 - rendered_spectrum(shape, sigma), 0, 1))
+    short = np.fft.ifft2(np.fft.fft2(rng.standard_normal(shape)) * keep).real
+    white = rng.standard_normal(shape)
+    return (np.sqrt(ratio) * short + np.sqrt(1 - ratio) * white).astype("f4")
 
 
 def expose(m, iso, rng, noise=True, filter_signal=True, rendered=None):
     """m: noiseless mosaic in codes above black. Returns the file's codes. The green filter was measured on flat areas;
     filter_signal=False lets it act on the noise alone.
 
-    `rendered`: ([R, G, B] ratio, [R, G, B] spread sigma) where m comes with render noise of `ratio` times the
-    sensor's random variance (photon and read) per pixel before the spread. Only the rest is then added, as Gaussian
+    `rendered`: (ratio, [R, G, B] spread sigma) where m comes with render noise of `ratio` (rows, columns, 3 by
+    colour; or one number per colour, at most 1) times the sensor's random variance (photon and read) per pixel before the spread. Only the rest is then added, as Gaussian
     noise (25 electrons and more at the black patches, so the Poisson's skew is below 0.2)."""
     m = m.astype("f4", copy=True)
     clean = None if filter_signal else m.copy()
@@ -103,7 +106,8 @@ def expose(m, iso, rng, noise=True, filter_signal=True, rendered=None):
                 v = electrons.astype("f4") * np.float32(b[c]) * (1 + gain[dy::2, dx::2])
                 v += rng.standard_normal(v.shape, "f4") * np.float32(read[c])
             else:
-                ratio, sigma = rendered[0][c], rendered[1][c]
+                ratio = np.broadcast_to(np.float32(rendered[0]), (*m.shape, 3))
+                ratio, sigma = ratio[dy::2, dx::2, c], rendered[1][c]
                 sd = np.sqrt(b[c] * np.maximum(v, 0) + read[c] ** 2).astype("f4")
                 v = v * (1 + gain[dy::2, dx::2])
                 v += sd * rest_field(v.shape, sigma, ratio, rng)

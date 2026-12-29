@@ -13,6 +13,7 @@ import os
 import sys
 
 import numpy as np
+from scipy.ndimage import uniform_filter
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../camera")
@@ -33,22 +34,27 @@ def turned_region(x, y, w, h, width, height, turns):
     return x, y, w, h
 
 
+# sensor px: the box over which the noise ratio is estimated, one difference per pixel being all there is
+NOISE_BOX = 25
+
+
 def noise_ratio(full, half, samples, half_samples, tags):
     """The render's variance per sensor pixel over the sensor's photon and read variance, per camera colour, from the
     render and the mean of its first `half_samples`: their difference has the variance of the render's times
-    samples / half_samples - 1."""
+    samples / half_samples - 1. A map (rows, columns, 3), averaged over NOISE_BOX."""
+    s = 4  # samples per sensor px along an axis
     to_codes = np.linalg.inv(colour.camera_to_srgb(tags)).T.astype("f4") * p.SPAN
-    h, w = full.shape[0] // 4, full.shape[1] // 4
+    h, w = full.shape[0] // s, full.shape[1] // s
 
     def per_pixel(a):
-        a = a[: 4 * h, : 4 * w] @ to_codes
-        return a.reshape(h, 4, w, 4, 3).mean((1, 3))
+        a = a[: s * h, : s * w] @ to_codes
+        return a.reshape(h, s, w, s, 3).mean((1, 3))
 
     mean = per_pixel(full)
     var = (per_pixel(half) - mean) ** 2 / (samples / half_samples - 1)
     b, read = sensor.noise_terms(tags["ISO"])
     sensors = b * np.maximum(mean, 0) + read**2
-    return (var / sensors).mean((0, 1)).tolist()
+    return uniform_filter(var / sensors, (NOISE_BOX, NOISE_BOX, 1)).astype("f4")
 
 
 def load(render_dirs):
@@ -102,10 +108,24 @@ def convert(render_dirs, tags, out):
         lights=[dict(region="region.npy", frame="frame.npy", scale=[1, 1, 1])],
     )
     if half is not None:
-        ratio = noise_ratio(fine, half, facts["samples_per_pixel"], half_samples, tags)
-        if max(ratio) > 1:
-            raise ValueError(f"render noise above the sensor's, more samples: {ratio}")
-        scene["render_noise"] = ratio
+        ratio = noise_ratio(
+            np.load(os.path.join(out, "region.npy")),
+            np.rot90(half, turns),
+            facts["samples_per_pixel"],
+            half_samples,
+            tags,
+        )
+        over = (ratio > 1).mean((0, 1))
+        # the render's noise may be up to the sensor's own; where an estimate is above, nothing is added
+        if ratio.mean((0, 1)).max() > 1 or over.max() > 0.05:
+            raise ValueError(f"render noise above the sensor's, more samples: {over}")
+        np.save(os.path.join(out, "noise.npy"), np.minimum(ratio, 1))
+        scene["render_noise"] = "noise.npy"
+        print(
+            "render noise over sensor noise, mean and share above 1:",
+            ratio.mean((0, 1)).round(3).tolist(),
+            over.round(4).tolist(),
+        )
     with open(os.path.join(out, "scene.json"), "w") as f:
         json.dump(scene, f, indent=1)
     return scene
