@@ -292,4 +292,5 @@ The first result stays recorded as failed. Same renders, same photos.
 
 ## Parked (lead, Dec 29)
 
-T.1 is parked; no more renders. The reasons and what continuing would take: [decisions](../../project/decisions.md).
+T.1 was parked, then reopened the same day with another goal: [cycles/STEPS.md](cycles/STEPS.md),
+[decisions](../../project/decisions.md).
