@@ -191,3 +191,75 @@ The gloss is kept although the scenes score better without it: leaving it out lo
 **What a rule has per crossing:** distance, shell, row, facing, cosine, light on the face, solid or walled, the shell's mean chord, and per pixel the opaque colour behind. **What it has not:** anything else about a shell away from the ray. Numbers per shell computed once on the CPU cost nothing per pixel; light gathered from neighbouring pixels would cost further passes.
 
 Chosen here: the crossings are kept as 8 bytes per pixel and layer (plus 4 of depth), so about 16 MB per layer at 1440 x 900; a row is peeled by the old 5 % rule read from its table; the opaque view's edge smoothing is matched by 4 jittered frames at rest.
+
+## Edges, and opaque surfaces inside a part (Dec 29)
+
+**Conclusion.** Real edges are crisp, and the view faded them because it takes the straight ray. The light is now followed as it bends into the plastic and is totally reflected at the neighbouring face, through the layers that are already peeled. On 10 new scenes (registered, one run) edges give a mean dE00 of **3.10** (limit 5), worst scene **4.76** (limit 12); today's rule 22.68 and 49.73. Faces: 3.10 and 5.80, before 4.57 and 12.86. PASSED. No extra pass is needed. Code: branch `peel-edges`, `app/src/lib/peelTrace.ts`, `peelLight.ts`, `lightmodel/v2/contactTable.ts`. Not in the app yet.
+
+**Cause, against the Monte Carlo** (20 mm cube, tinted, red / green / blue, distance from the silhouette):
+
+| Part   | From the edge | Reference             | Today's rule          |
+| ------ | ------------- | --------------------- | --------------------- |
+| solid  | 0.1 mm        | 0.351 / 0.019 / 0.060 | 0.748 / 0.574 / 0.672 |
+| solid  | 1 mm          | 0.358 / 0.013 / 0.060 | 0.579 / 0.053 / 0.279 |
+| solid  | 4 mm          | 0.348 / 0.008 / 0.037 | 0.407 / 0.009 / 0.050 |
+| hollow | 0.1 mm        | 0.463 / 0.020 / 0.076 | 0.790 / 0.532 / 0.682 |
+| hollow | 1.5 mm        | 0.656 / 0.042 / 0.270 | 0.639 / 0.042 / 0.272 |
+
+- Solid: the straight ray leaves the neighbouring face after no distance. In plastic of index 1.459 light that came in through one face meets a face at a right angle to it at a cosine of at most 1 / n = 0.685; it can leave only above 0.728. So it never leaves there: it is reflected and goes on to the far side. The colour is the same up to the edge.
+- Hollow: next to every edge, the front ones too, lies the neighbouring wall seen end on. It guides the light along itself. The reference shows a darker rim one wall wide with a sharp border.
+- A cylinder or sphere has no such corner, but at its rim the bent way is 1.4 radii, not 0: also no fading, only the growing gloss.
+- For the same reason a solid part shows the floor only where the light meets the opposite face. Today's rule shows the floor through every pair of faces.
+
+**Method.** Image-space refraction (Wyman 2005) with total internal reflection (Davis and Wyman 2007).
+
+1. Refract the camera ray at the entry (Snell). March through the peeled layers of the pixels it passes, in steps of a sixth of the part's mean chord (at most 24), then halve 5 times. The face it leaves through is the layer nearest to the last point inside; its plane gives the exact distance.
+2. If the inside Fresnel reflectance there is 1, reflect and go on, at most 3 times. Otherwise stop. Result: length `mm`, exit reflectance `f2`, exit normal, and whether it was reflected (`bent`).
+3. Solid part: the rule of Dec 28 with this `mm` and `f2`. If `bent`, the straight share `d` sees the hemisphere light at the exit's normal, not the pixel behind: `color += through * d * E(exit)`, `through = 0`.
+4. Walled part, front faces: at the point where the ray has crossed its own wall, look in 8 directions along the face, 2 walls far, for a face less than one wall away (or take the one it met first). If the ray meets that face beyond the critical angle, it is guided: follow its direction along that wall (the length divided by that share of the direction) until it can leave. Then, with `q = exp(-mut * mm)`:
+   `color += through * (gloss*Ef + (1-f1) * (q*(1-f2)*E(exit) + (alb*(1-q) + q*f2) * p(2*wall) * (Emean + Ein)/2))`, `through = 0`. `p` and the light terms are those of Dec 28.
+5. If another part replaces this one on the way, the reflected light is taken as mixed there (`f2 = 1`); before any reflection the old rule stays.
+
+The step, halving and direction counts are resolution, not tuning: half or double the steps, or 4 or 16 directions, changes the mean error by at most 0.04 dE00.
+
+**Opaque surfaces.**
+
+- _Opaque core or base in a solid part._ The way ends on it. A layer printed onto an opaque ground is the adding equation (Saunderson's correction is its case without a layer): `r0 + a*rho / (1 - b*rho)`, with `r0`, `a`, `b` by thickness from adding-doubling (`contactTable.ts`, 53 ms per recipe; three more table rows, or two texels more per node). `a*rho` is `a` times the opaque colour as drawn; `rho` below is that colour over the mean light. Light through the sides, as on Dec 28: `(1-f1) * (alb*(1-q) + q*rho) * (p(chord, G) - p(4*mm, 1-rho)) * Emean`, `p(x, g) = (1-ri) / (1-ri + mua*x + g)`. `G` is per part and channel: the sum of `(1 - rho)` times the area of opaque surface in or on it, over its free surface. `chord` leaves out the volume of the core. Compute both once on the CPU from the opaque triangles that lie in or on the part.
+- _Opaque core in a walled part._ It is drawn as lit in the open but has only the light of the hollow: multiply what is behind by `Ein / Emean`.
+- _Exit past the layer limit._ The mean chord `4 V / S` (no longer than the way to the opaque surface) with the entry's reflectance. This is the expected length of a way through a body. An entry past the limit is still not drawn.
+- The floor is not an opaque surface in this sense: it touches undersides and must not end a way.
+
+**What the shader needs.** The normal of each crossing (today only its cosine is kept): a third 32-bit channel per layer in the same peel pass, so about 4 bytes more per pixel and layer (8 if the format must have four channels). The opaque depth and a flag "printed, not floor" (the alpha of the opaque pass). Everything else is in the compose pass. Cost by count: 19 pixels looked up per screen pixel on average over the test rays, 122 at most, each up to 8 layer reads. Many rays there were chosen at edges, so a whole picture should be cheaper. **The time on a real GPU is not measured.** While the view moves, the old rule could stay.
+
+**Tests.** Rays chosen by the geometry alone: 0.1, 0.5 and 1 mm inside the silhouette, 0.5 mm beside a front edge; faces on a grid.
+
+| Set (commit, run)                                                                | Edges: mean, worst | Before       | Faces: mean, worst | Before      |
+| -------------------------------------------------------------------------------- | ------------------ | ------------ | ------------------ | ----------- |
+| 1: 14 scenes, `sims/peel_edges.sim.ts` (155bedc8, 52437459307)                   | 3.05, 7.88         | 18.82, 36.34 | 3.74, 7.31         | 5.55, 11.70 |
+| 2: 10 scenes, bottom edge too, `sims/peel_edges2.sim.ts` (591e90ef, 52438761767) | 3.10, 4.76         | 22.68, 49.73 | 3.10, 5.80         | 4.57, 12.86 |
+
+Set 1 passed, but a picture made after it showed two faults it had no rays for: a part on the floor faded at its bottom edge, and the rim was missed where faces meet at a flat angle. Both were faults of the search. They were mended and set 2 registered. Both sets are now seen. Shapes in them: boxes, prisms of 3 to 12 sides, cylinders, a sphere, five opaque cores, two opaque bases, one scene past the layer limit. The 31 older scenes: mean 2.36, worst 9.18 (before 2.54 and 9.46).
+
+**Not covered.**
+
+- Faces of hollow parts low over a floor are 9 to 14 too light on single rays: the part shades the floor under it. This is the known limit of Dec 28 and now the largest one.
+- After a reflection the light ends in the mean light, not in the part that really stands there (one ray 18 off in the old overlapping scene).
+- The ray does not know what an opaque surface hides from the camera.
+- The image behind is not shifted. The back edges of a hollow part get no rim. A see-through core does not darken the solid part around it.
+- Folds flatter than 33 degrees and parts that leave the screen: the old rule or the mean chord.
+- Meshes with many small triangles, painted parts, the viewer's directional lights, perspective, the shader and a print are not tested. The simulated pixel was 0.05 mm.
+
+**The swatch of a solid part is too dark.** Yellow, 20 mm, attenuation 5 mm (red / green):
+
+| Case                                        | Red / green   |
+| ------------------------------------------- | ------------- |
+| reference, 20 mm cube on white, 30 deg down | 0.492 / 0.382 |
+| 3D view                                     | 0.502 / 0.392 |
+| swatch                                      | 0.230 / 0.174 |
+| reference, endless 20 mm sheet on white     | 0.222 / 0.160 |
+
+The 3D view is right. The swatch predicts an endless sheet lying on white: no light comes in through the sides, and the white under it is lit only through the sheet. It also has no refracting surface. Fix: for a solid part use the solid rule above with the part's own `4 V / S` over the lit background, the same numbers as the view.
+
+**Steps.** 1. Store normals and the printed flag in the peel. 2. Add the contact table to the worker, and `G` and the core's volume to the shell data. 3. Port `peelTrace.ts` and the changed `composeLit` to the shader; compare per pixel as `e2e/peel.spec.ts` does. 4. Measure the time on the owner's devices; if it is too slow, trace only at rest. 5. Swatch of solid parts from the same rule. 6. Then the floor's shading, as its own step with its own scenes.
+
+Sources: Wyman 2005, "An approximate image-space approach for interactive refraction", ACM Trans. Graph. 24(3); Davis and Wyman 2007, "Interactive refractions with total internal reflection", Graphics Interface, doi 10.1145/1268517.1268548; Saunderson 1942, J. Opt. Soc. Am. 32.
