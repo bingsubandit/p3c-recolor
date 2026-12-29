@@ -61,7 +61,7 @@ test('Window: adding SUNLU PLA Transparent turns the glass see-through', async (
   await page.getByRole('button', { name: 'Window' }).click();
   await expect(rows(page)).toHaveCount(2);
   const glass = rows(page).filter({
-    has: page.getByRole('img', { name: 'transparent' }),
+    has: page.getByRole('img', { name: 'transparent', exact: true }),
   });
   await expect(glass).toHaveCount(1);
   await openSetup(page);
