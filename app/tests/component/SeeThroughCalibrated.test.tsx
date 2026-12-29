@@ -22,7 +22,8 @@ const SET: FilamentSet = {
   id: 'see',
   name: 'see',
   filaments: [
-    { ...C, td: 6, transparency: { kind: 'tinted' as const } },
+    // TD 100: at the solid's TD of 6 the 10 mm cube would hide what is behind it
+    { ...C, td: 100, transparency: { kind: 'tinted' as const } },
     W,
   ].map((f, i) => ({ ...f, slot: i + 1 })),
 };
