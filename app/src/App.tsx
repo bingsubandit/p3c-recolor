@@ -263,6 +263,7 @@ import {
   getTableEpoch,
   hasRecipe,
   mixesBlackWithColour,
+  usesHandOnly,
   recipeKey,
   getTopEpoch,
   subscribeTop,
@@ -2322,6 +2323,7 @@ export default function App({
     stale,
     groups,
     transparency: pal.transparency,
+    recipes: pal.recipes,
     fset,
     optics,
     calActive,
@@ -2334,7 +2336,9 @@ export default function App({
     return groups.some((g) => {
       const t = pal.transparency?.[g.id];
       const r = pal.recipes[g.id];
-      if (!t || !r) return false;
+      // an opaque colour left with a colourless clear, after the spool in a slot changed
+      if (!t && r && !g.locked) return usesHandOnly(r);
+      if (!t || !r || t.percent !== undefined) return false;
       const want = resolveSeeThrough(t, g.target, fset.filaments);
       const single = r.slots.length === 1 ? r.slots[0] : undefined;
       return want

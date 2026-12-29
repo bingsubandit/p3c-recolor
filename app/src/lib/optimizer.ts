@@ -196,8 +196,11 @@ const usesReserved = (r: Recipe): boolean =>
   r.slots.some((s) => reserved.has(s));
 /** Slots of colourless clear filaments: in a model only by the user's hand, never by automatic choice. */
 let handOnly = new Set<number>();
-const notAutomatic = (r: Recipe): boolean =>
-  usesReserved(r) || r.slots.some((s) => handOnly.has(s));
+/** Whether a recipe holds a colourless clear filament that no opaque colour is given by itself. */
+export const usesHandOnly = (r: Recipe): boolean =>
+  r.slots.some((s) => handOnly.has(s));
+
+const notAutomatic = (r: Recipe): boolean => usesReserved(r) || usesHandOnly(r);
 /**
  * Set those slots. The table keeps every recipe (the calibration card's own mixes are looked up in it); only the
  * choice of model recipes changes, so a change swaps nothing and bakes nothing. Listeners are not told here: the
@@ -571,6 +574,13 @@ function matchLab(e: Entry): Lab {
   const d = deltaHook(e.key);
   const lin = d ? labToLin(addDelta(e.lab90, d)) : e.lin[e.lin.length - 1];
   return linToLab(toModelScale(lin));
+}
+
+/** The mixes a transparent part is matched in: the model recipes, the colourless clear ones included. */
+export function seeCandidates(): { recipe: Recipe; lab: Lab }[] {
+  return entries
+    .filter((e) => feasible(e) && !usesReserved(e.recipe))
+    .map((e) => ({ recipe: e.recipe, lab: matchLab(e) }));
 }
 
 /**

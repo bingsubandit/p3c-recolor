@@ -1,12 +1,14 @@
 // Palette logic: surface-area shares, manual merges, the one-step solve (closest printable recipes with at most
 // N mixed ones), locks. Pure functions over a small PaletteState so the UI stays thin.
-import { deltaE00, hexToLab, labToHex, type Lab } from './color';
+import { deltaE00, hexToLab, hexToLin, labToHex, type Lab } from './color';
 import {
   candidateRecipes,
   recipeKey,
   recipeLab,
   type OptimizerParams,
   DEFAULT_PARAMS,
+  seeCandidates,
+  usesHandOnly,
 } from './optimizer';
 import { MAX_STUDIO_MIXED } from './printerLimits';
 import type { Recipe } from './types';
@@ -21,6 +23,7 @@ import {
   type MappingMode,
   activeGamut,
 } from './onestep/solve';
+import { seeRow, type SheetOf } from './onestep/seeMatch';
 
 /** Areas being summed per colour; `shares` normalises them. */
 export interface AreaSum {
@@ -106,6 +109,12 @@ export interface Transparency {
   slot?: number;
   /** colour the user added to that filament: its slot (1-based) and share of every layer (0..1) */
   mix?: { slot: number; share: number };
+  /**
+   * Wanted transparency in percent (project/research/transparency-control-2026-12.md): the mix is then matched
+   * to colour and percentage, and `slot` and `mix` are not read. Absent: saved before the percentage, `slot`
+   * and `mix` hold. 0 is stored as no setting.
+   */
+  percent?: number;
 }
 
 export type SetTransparencyResult =
@@ -324,6 +333,58 @@ export interface SolveOptions {
   force?: boolean;
   /** see-through groups take a single slot and skip the optimiser (see SeeThroughSlotFn) */
   seeThroughSlot?: SeeThroughSlotFn;
+  /** matches the see-through groups that have a percentage */
+  see?: SeeMatch;
+}
+
+/** What matching a transparent part needs beyond its colour. */
+export interface SeeMatch {
+  sheet: SheetOf;
+  /** thickness and mean chord of a group's part, mm */
+  of: (g: Group) => { mm: number; chord: number };
+}
+
+const seeClient = (
+  state: PaletteState,
+  g: Group,
+  see: SeeMatch | undefined,
+): Client | undefined => {
+  const percent = state.transparency?.[g.id]?.percent;
+  if (percent === undefined || !see) return undefined;
+  const t = state.transparency![g.id];
+  const { mm, chord } = see.of(g);
+  return {
+    lab: hexToLab(g.target),
+    w: g.area || 1e-9,
+    see: {
+      percent,
+      mm: typeof t.thicknessMm === 'number' ? t.thicknessMm : mm,
+      chord,
+      lin: hexToLin(g.target),
+    },
+  };
+};
+
+/** Distance of each of `recipes` to a transparent group, its wish moved into the range all mixes reach. */
+function seeDistances(
+  client: Client,
+  recipes: readonly Recipe[],
+  sheet: SheetOf,
+): number[] {
+  const { percent, mm, chord, lin } = client.see!;
+  const all = seeRow(
+    client.lab,
+    lin,
+    percent,
+    seeCandidates().map((c) => sheet(c.recipe, mm, chord)),
+  );
+  return seeRow(
+    client.lab,
+    lin,
+    percent,
+    recipes.map((r) => sheet(r, mm, chord)),
+    all,
+  ).d;
 }
 
 /** Slot or recipe of a see-through group (every member shares the setting), or undefined for an opaque one. */
@@ -333,7 +394,9 @@ export function groupSeeThroughSlot(
   slotOf?: SeeThroughSlotFn,
 ): number | Recipe | undefined {
   const t = state.transparency?.[g.id];
-  return t && slotOf ? slotOf(t, g.target) : undefined;
+  return t && t.percent === undefined && slotOf
+    ? slotOf(t, g.target)
+    : undefined;
 }
 
 /**
@@ -377,19 +440,29 @@ export function solve(
     const consistent = have.every(
       (r) => r && recipeKey(r) === recipeKey(have[0]),
     );
+    const t = state.transparency?.[g.id];
+    // a part with a percentage that cannot be matched here keeps what it has
+    const unmatched = t?.percent !== undefined && !opts.see;
+    // an opaque colour never keeps a colourless clear: left over when the spool in a slot changed
+    const stale = !t && !!have[0] && usesHandOnly(have[0]);
     if (g.locked && own) chosen.set(g.id, own);
-    else if (!force && consistent && have[0]) chosen.set(g.id, have[0]);
+    else if ((!force || unmatched) && consistent && have[0] && !stale)
+      chosen.set(g.id, have[0]);
     else free.push(g);
   }
   if (free.length) {
-    const clients: Client[] = free.map((g) => ({
-      lab: hexToLab(g.target),
-      w: g.area || 1e-9,
-    }));
+    const clients: Client[] = free.map(
+      (g) =>
+        seeClient(state, g, opts.see) ?? {
+          lab: hexToLab(g.target),
+          w: g.area || 1e-9,
+        },
+    );
     const r = oneStepSolve(clients, {
       N: size,
       lambda,
       pinned: [...chosen.values()],
+      sheet: opts.see?.sheet,
     });
     free.forEach((g, i) => chosen.set(g.id, r.recipes[i]));
   }
@@ -413,7 +486,7 @@ export function solve(
   }
   // assigned onto the summary, not spread: a spread would work out its lazy numbers
   return Object.assign(
-    summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot),
+    summarize({ ...state, recipes }, areas, p, opts.seeThroughSlot, opts.see),
     { recipes },
   );
 }
@@ -422,38 +495,56 @@ export function solve(
  * Area-weighted ΔE00 to the ORIGINAL target colours, the same number as `summarize(...).cost` (the total shown
  * in the settings), against the number of free mixed recipes opened: entry k is the error when the solve may
  * open k recipes (greedy and swaps), k = 0..number of free groups. Locked and hand-set groups keep their
- * recipe and add their fixed share; see-through groups are left out, as in `summarize`.
+ * recipe and add their fixed share; see-through groups are left out, as in `summarize`; those with a
+ * percentage count with the distance they are matched by (seeMatch.ts).
  */
 export function errorCurve(
   state: PaletteState,
   areas: Record<number, number>,
   seeThroughSlot?: SeeThroughSlotFn,
   mode?: MappingMode,
+  see?: SeeMatch,
 ): number[] {
   const groups = buildGroups(state, areas);
   const pinned: Recipe[] = [];
   const free: Group[] = [];
+  const clients: Client[] = [];
   let fixed = 0;
   for (const g of groups) {
     if (groupSeeThroughSlot(state, g, seeThroughSlot) !== undefined) continue;
+    const client = seeClient(state, g, see);
+    if (!client && state.transparency?.[g.id]?.percent !== undefined) continue;
     const r = state.recipes[g.members[0]];
     if (g.locked && r) {
       pinned.push(r);
-      fixed += g.area * groupDe(g, state, areas, r);
-    } else free.push(g);
+      fixed +=
+        g.area *
+        (client
+          ? seeDistances(client, [r], see!.sheet)[0]
+          : groupDe(g, state, areas, r));
+    } else {
+      free.push(g);
+      clients.push(client ?? { lab: hexToLab(g.target), w: g.area || 1e-9 });
+    }
   }
   if (!free.length) return [fixed];
-  const clients: Client[] = free.map((g) => ({
-    lab: hexToLab(g.target),
-    w: g.area || 1e-9,
-  }));
-  const pr = buildProblem(clients, { N: 0, lambda: 0, pinned, mode });
+  const pr = buildProblem(clients, {
+    N: 0,
+    lambda: 0,
+    pinned,
+    mode,
+    sheet: see?.sheet,
+  });
   const out: number[] = [];
   for (let k = 0; k <= free.length; k++) {
     const a = solveSize(pr, k).assign;
     let c = fixed;
     free.forEach((g, i) => {
-      c += g.area * groupDe(g, state, areas, pr.facilities[a[i]].recipe);
+      c +=
+        g.area *
+        (clients[i].see
+          ? pr.inp.d[a[i] * free.length + i]
+          : groupDe(g, state, areas, pr.facilities[a[i]].recipe));
     });
     out.push(c);
   }
@@ -492,12 +583,22 @@ export function summarize(
   areas: Record<number, number>,
   params: Partial<OptimizerParams> = DEFAULT_PARAMS,
   seeThroughSlot?: SeeThroughSlotFn,
+  see?: SeeMatch,
 ): Omit<Solution, 'recipes'> {
-  // see-through groups are not matched to a painted colour: they are left out of the costs
-  const groups = buildGroups(state, areas).filter(
-    (g) => groupSeeThroughSlot(state, g, seeThroughSlot) === undefined,
+  // see-through groups printed in a given spool are not matched to a painted colour: they are left out of the
+  // costs; those with a percentage count with the distance they are matched by
+  const all = buildGroups(state, areas);
+  const groups = all.filter(
+    (g) =>
+      groupSeeThroughSlot(state, g, seeThroughSlot) === undefined &&
+      state.transparency?.[g.id]?.percent === undefined,
   );
-  const cost = totalCost(groups, state, areas, state.recipes);
+  let cost = totalCost(groups, state, areas, state.recipes);
+  for (const g of all) {
+    const client = seeClient(state, g, see);
+    const r = state.recipes[g.members[0]];
+    if (client && r) cost += g.area * seeDistances(client, [r], see!.sheet)[0];
+  }
   let uncapped: number | undefined;
   return {
     cost,
@@ -634,7 +735,7 @@ export function setTransparency(
 ): SetTransparencyResult {
   const g = groups.find((x) => x.members.includes(ext));
   if (!g) return { ok: false, reason: 'unknown-extruder' };
-  if (t === undefined) {
+  if (t === undefined || t.percent === 0) {
     const rest = { ...state.transparency };
     for (const e of g.members) delete rest[e];
     const { transparency: _old, ...base } = state;
@@ -647,6 +748,7 @@ export function setTransparency(
     return { ok: false, reason: 'paint-group' };
   if (
     (t.kind !== 'clear' && t.kind !== 'tinted') ||
+    (t.percent !== undefined && !(t.percent > 0 && t.percent <= 100)) ||
     (t.attenuationMm !== undefined &&
       !(Number.isFinite(t.attenuationMm) && t.attenuationMm > 0)) ||
     (typeof t.thicknessMm === 'number' &&

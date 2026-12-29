@@ -20,6 +20,7 @@ import {
   autoThickness,
   cachedSeeThroughColor,
   partLightModel,
+  printsSolid,
   resolveSeeThroughSlot,
   seeThroughColor,
   seeThroughFilaments,
@@ -27,7 +28,7 @@ import {
 } from '../lib/seeThrough';
 import { BACK_K, BACK_W } from '../lib/lightmodel/v2/opacity';
 import { DEFAULT_SCENE_R } from '../lib/lightmodel/v2/transparent';
-import type { LoadedModel } from '../lib/types';
+import type { LoadedModel, Recipe } from '../lib/types';
 import { localIds, type ColourMap } from '../lib/scene/scene';
 
 /** Over a lit board or scene the colour is shown white-relative like every print colour; backlit it is not. */
@@ -46,6 +47,7 @@ export interface SeeThroughInput {
   stale: boolean;
   groups: Group[];
   transparency: Record<number, Transparency> | undefined;
+  recipes?: Record<number, Recipe>;
   fset: FilamentSet;
   /** the light-model optics a calibrated or estimated set previews with */
   optics: unknown;
@@ -112,6 +114,7 @@ export function useSeeThrough(i: SeeThroughInput): {
     stale,
     groups,
     transparency,
+    recipes,
     fset,
     optics,
     calActive,
@@ -256,9 +259,17 @@ export function useSeeThrough(i: SeeThroughInput): {
   const seeExtruders = useMemo(
     () =>
       groups
-        .filter((g) => seeInfo.get(g.id)?.slot !== undefined)
+        .filter((g) => {
+          const t = transparency?.[g.id];
+          return (
+            !stale &&
+            !!objects.length &&
+            !!t &&
+            printsSolid(t, g.target, recipes?.[g.id], fset.filaments)
+          );
+        })
         .flatMap((g) => g.members),
-    [groups, seeInfo],
+    [objects, stale, groups, transparency, recipes, fset],
   );
   return { seeInfo, seeColors, seeExtruders };
 }

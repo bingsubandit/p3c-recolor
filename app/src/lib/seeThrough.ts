@@ -73,6 +73,27 @@ export function resolveSeeThroughSlot(
   return c[d.indexOf(Math.min(...d))]?.slot;
 }
 
+/**
+ * Whether a part with the setting `t` that prints in `recipe` is exported solid (100 % infill, shells all
+ * through). With a percentage: the mix holds a transparent filament. Without one (saved before it): the set has
+ * a filament the setting resolves to.
+ */
+export function printsSolid(
+  t: Transparency,
+  colour: string,
+  recipe: Recipe | undefined,
+  filaments: readonly SetFilament[],
+): boolean {
+  if (t.percent === undefined)
+    return resolveSeeThroughSlot(t, colour, filaments) !== undefined;
+  return (
+    t.percent > 0 &&
+    !!recipe?.slots.some((s) =>
+      seeThroughFilaments(filaments).some((f) => f.slot === s),
+    )
+  );
+}
+
 type MixFilament = Pick<
   SetFilament,
   'slot' | 'name' | 'calibrationOnly' | 'transparency'

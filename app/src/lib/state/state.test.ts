@@ -10,6 +10,7 @@ import {
   PANEL_MIN,
   SESSION_MIGRATIONS,
   SESSION_VERSION,
+  cleanPalette,
   clearProject,
   emptySession,
   loadProjectFiles,
@@ -494,5 +495,22 @@ describe('legacy keys', () => {
     expect(KEYS.setup).toBe('p3c-recolor.setup.v1');
     expect(KEYS.corrections).toBe('p3c-recolor.corrections.v1');
     expect(KEYS.library).toBe('p3c-recolor.filament-library.v1');
+  });
+});
+
+describe('transparency percentage in a session', () => {
+  const read = (t: object) =>
+    cleanPalette({ targets: { 1: '#112233' }, transparency: { 1: t } })
+      ?.transparency;
+  it('is kept beside the old fields, without a version step', () => {
+    expect(SESSION_VERSION).toBe(5);
+    const full = { kind: 'clear', percent: 65, slot: 2, thicknessMm: 1.2 };
+    expect(read(full)).toEqual({ 1: full });
+  });
+  it('0 percent is no setting, and a value outside 0 to 100 is dropped', () => {
+    expect(read({ kind: 'clear', percent: 0 })).toBeUndefined();
+    expect(read({ kind: 'clear', percent: 140 })).toEqual({
+      1: { kind: 'clear' },
+    });
   });
 });

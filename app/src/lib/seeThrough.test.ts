@@ -3,6 +3,7 @@ import { BUILTIN_SET, type SetFilament } from './filaments';
 import { linToLab } from './color';
 import {
   SEE_THROUGH_ESTIMATE_LABEL,
+  printsSolid,
   resolveSeeThroughSlot,
   seeThroughColor,
   seeThroughFilaments,
@@ -94,5 +95,33 @@ describe('seeThroughColor (estimate from predictPart, uncalibrated)', () => {
   });
   it('the label says estimate, not calibrated', () => {
     expect(SEE_THROUGH_ESTIMATE_LABEL).toBe('estimate, not calibrated');
+  });
+});
+
+describe('printsSolid', () => {
+  const set = [
+    { slot: 1, name: 'C', hex: '#0086d6' },
+    {
+      slot: 2,
+      name: 'Clear',
+      hex: '#f4f4f4',
+      transparency: { kind: 'clear' as const },
+    },
+  ];
+  const clear = { slots: [2], ratios: [1] };
+  const cyan = { slots: [1], ratios: [1] };
+  it('without a percentage keeps the condition of before: the set has a spool for the setting', () => {
+    expect(printsSolid({ kind: 'clear' }, '#4f8fd0', cyan, set)).toBe(true);
+    expect(
+      printsSolid({ kind: 'clear' }, '#4f8fd0', cyan, set.slice(0, 1)),
+    ).toBe(false);
+  });
+  it('with a percentage asks what the mix holds', () => {
+    const t = { kind: 'clear' as const, percent: 60 };
+    expect(printsSolid(t, '#4f8fd0', clear, set)).toBe(true);
+    expect(printsSolid(t, '#4f8fd0', cyan, set)).toBe(false);
+    expect(printsSolid({ ...t, percent: 0 }, '#4f8fd0', clear, set)).toBe(
+      false,
+    );
   });
 });
