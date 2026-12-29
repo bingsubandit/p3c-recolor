@@ -1,3 +1,4 @@
+import { checkerStyle } from './checker';
 import { Icon } from '../components/Icon';
 
 /** A patch of a data colour (a filament, a model colour, a predicted print). */
@@ -6,8 +7,11 @@ export function Swatch({
   size = 'md',
   round,
   label,
+  dark,
 }: {
   color: string;
+  /** a see-through colour: `color` is it over white, this over the checker's dark tone */
+  dark?: string;
   size?: 'sm' | 'md' | 'lg';
   round?: boolean;
   /** accessible name; without it the patch is decoration */
@@ -15,10 +19,15 @@ export function Swatch({
 }) {
   return (
     <span
-      className={`ui-swatch ${size}${round ? ' round' : ''}`}
-      style={{ background: color }}
-      {...(label
-        ? { role: 'img', 'aria-label': label }
+      className={`ui-swatch ${size}${round ? ' round' : ''}${dark ? ' ui-checker' : ''}`}
+      style={dark ? checkerStyle(color, dark) : { background: color }}
+      {...(label || dark
+        ? {
+            role: 'img',
+            'aria-label': [label, dark && 'transparent']
+              .filter(Boolean)
+              .join(', '),
+          }
         : { 'aria-hidden': true })}
     />
   );
@@ -31,9 +40,12 @@ export function SplitSwatch({
   size = 'md',
   locked,
   printNote,
+  printDark,
 }: {
   model: string;
   print: string;
+  /** a see-through print: `print` is it over white, this over the checker's dark tone */
+  printDark?: string;
   size?: 'md' | 'lg';
   /** the mix is kept: a lock on the corner */
   locked?: boolean;
@@ -52,9 +64,12 @@ export function SplitSwatch({
         aria-label={`Colour to match ${model.toUpperCase()}`}
       />
       <span
-        style={{ background: print }}
+        className={printDark ? 'ui-checker' : undefined}
+        style={
+          printDark ? checkerStyle(print, printDark) : { background: print }
+        }
         role="img"
-        aria-label={`Will print ${print.toUpperCase()}`}
+        aria-label={`Will print ${print.toUpperCase()}${printDark ? ', transparent' : ''}`}
         title={printNote}
       />
       <Icon name="arrow-right" size={14} className="ui-split-arrow" />

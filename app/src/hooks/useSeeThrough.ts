@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Row } from '../components/PalettePanel';
+import { CHECKER_DARK_R } from '../lib/checker';
 import type { RGB } from '../lib/color';
 import type { FilamentSet } from '../lib/filaments';
 import { toDisplayHex, toDisplayLin } from '../lib/optimizer';
@@ -126,6 +127,33 @@ export function useSeeThrough(i: SeeThroughInput): {
               () => void seeThroughColor(t, mm, fil, lightModel, mix),
             );
           const shown = c && shownSeeThrough(c, t.background);
+          // the row's dark squares: the same part over the checker's dark tone (none when lit from behind)
+          let dark: string | undefined;
+          if (k === 0 && t.background !== 'backlit') {
+            const over = { ...t, background: 'scene' as const };
+            const d = cachedSeeThroughColor(
+              over,
+              mm,
+              fil,
+              lightModel,
+              mix,
+              CHECKER_DARK_R,
+            );
+            if (d) dark = shownSeeThrough(d, over.background).hex;
+            else
+              pending.push(
+                () =>
+                  void seeThroughColor(
+                    over,
+                    mm,
+                    fil,
+                    lightModel,
+                    mix,
+                    undefined,
+                    CHECKER_DARK_R,
+                  ),
+              );
+          }
           if (shown) for (const id of ids) lins[id] = shown.lin;
           // the row shows the first object's
           if (k === 0)
@@ -137,6 +165,7 @@ export function useSeeThrough(i: SeeThroughInput): {
               thicknessMm: mm,
               auto,
               ...shown,
+              ...(dark ? { dark } : {}),
             });
         },
       );

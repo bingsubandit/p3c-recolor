@@ -18,6 +18,7 @@ import { MAX_COMPONENTS } from '../lib/filaments';
 import {
   optimizeColor,
   predictedLin,
+  darkHex,
   fromDisplayLin,
   toDisplayHex,
   toDisplayLin,
@@ -302,7 +303,7 @@ function MixOptions({
                 aria-label={`Use ${mixLabel(a.recipe, filaments)}`}
                 onClick={() => onPick(a.recipe)}
               >
-                <Swatch color={a.previewHex} />
+                <Swatch color={a.previewHex} dark={darkHex(a.recipe)} />
                 <MixBar recipe={a.recipe} filaments={filaments} />
                 <Meter de={a.de} extra={uncertain?.(a.recipe)} />
               </Button>

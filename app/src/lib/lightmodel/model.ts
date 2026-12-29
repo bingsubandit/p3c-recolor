@@ -240,6 +240,8 @@ export interface Recipe {
   lin: number[][];
   /** flat top (linear RGB), v2 bake only */
   top_lin?: number[];
+  /** a mix with a see-through filament: its hollow wall over the checker's dark tone (the 90 degree column is it over white) */
+  dark?: number[];
 }
 
 /** Recipe enumeration identical to bake_cone.py (0-based component indices). */
