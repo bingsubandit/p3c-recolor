@@ -17,7 +17,6 @@ import { coveringOptics, quickOptics } from '../../src/lib/previewOptics';
 import * as Sets from '../../src/lib/sets';
 import type { LoadedModel } from '../../src/lib/types';
 
-
 const [C, , , , W] = BUILTIN_SET.filaments;
 const SET: FilamentSet = {
   id: 'see',

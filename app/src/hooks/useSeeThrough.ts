@@ -166,8 +166,9 @@ export function useSeeThrough(i: SeeThroughInput): {
             return { lin, hex: linToHex(lin), thicknessMm: mm };
           };
           const c =
-            ruled((t.background ?? 'white') === 'white' ? 1 : DEFAULT_SCENE_R) ??
-            cachedSeeThroughColor(t, mm, fil, lightModel, mix);
+            ruled(
+              (t.background ?? 'white') === 'white' ? 1 : DEFAULT_SCENE_R,
+            ) ?? cachedSeeThroughColor(t, mm, fil, lightModel, mix);
           if (!c)
             pending.push(
               () => void seeThroughColor(t, mm, fil, lightModel, mix),
