@@ -1,5 +1,5 @@
 // One object of the plate in the viewer's scene: its mesh, colour table and materials. Draws no DOM.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { hexToLin, type RGB } from '../lib/color';
 import {
@@ -18,7 +18,14 @@ import { ROT_IDENT, T_IDENT } from '../lib/orientation';
 import { regionExtruders } from '../lib/orient/job';
 import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
+import type { PeelSetup } from '../lib/peelSetup';
 import { createPaint, LUT_ROWS, LUT_STEPS } from './viewerPaint';
+import {
+  disposePeelGeometry,
+  peelGeometry,
+  usePeelRows,
+} from './usePeelObject';
+import type { PeelObject } from './viewerPeel';
 import type { ViewMode, ViewObject } from './Viewer';
 
 /** What an object has in the scene. */
@@ -31,6 +38,8 @@ export interface SceneMesh {
   model: LoadedModel;
   /** where the mesh lies: the 3MF transform */
   t: number[];
+  /** the see-through triangles, while the view peels them (?peel) */
+  peel?: PeelObject;
 }
 
 /** The viewer's scene, as its objects see it. */
@@ -74,8 +83,8 @@ export function place(
 }
 
 /** Linear colour of the viewer background, used to fade out the regions that are not highlighted. */
-const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
-const FADE = 0.7;
+export const FADE_TO: [number, number, number] = [0.88, 0.87, 0.84];
+export const FADE = 0.7;
 const EMPTY: number[] = [];
 const NO_OFFSET: readonly [number, number] = [0, 0];
 
@@ -103,6 +112,8 @@ interface Props {
   mode: ViewMode;
   optics?: OpticsSource;
   transparency: boolean;
+  /** ?peel: see-through rows are peeled instead of drawn through three.js transmission */
+  peel?: PeelSetup;
   /** whether this object draws something see-through */
   onSeeThrough: (id: number, on: boolean) => void;
 }
@@ -113,6 +124,7 @@ export function ViewerObject({
   mode,
   optics,
   transparency,
+  peel,
   onSeeThrough,
 }: Props) {
   const {
@@ -122,6 +134,7 @@ export function ViewerObject({
     hidden = EMPTY,
     highlight = null,
     slices,
+    solid = EMPTY,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -213,6 +226,19 @@ export function ViewerObject({
     world.render();
   }, [world, sc, result]);
 
+  const peeling = !!peel && transparency && mode === 'predicted';
+  const rows = usePeelRows(
+    peeling ? peel : undefined,
+    assignments,
+    optics,
+    seeThrough,
+    solid,
+  );
+  // the see-through extruders in the order of their rows, and the tables: the triangles are listed anew only when
+  // these change
+  const peelKey = rows ? [...rows.keys()].join() : '';
+  const peelRows = useRef<PeelObject['rows']>([]);
+
   // Materials per region: translucent recipes get a transmissive material (own geometry group, the
   // triangles are listed through an index buffer so the colour attribute keeps its order); all other
   // regions stay on the single cheap Lambert material with no groups.
@@ -224,7 +250,7 @@ export function ViewerObject({
     const mats: THREE.Material[] = [opaque];
     const matOf = new Map<number, number>();
     const hide = new Set(hidden);
-    const wantTrans = !!optics && transparency && mode === 'predicted';
+    const wantTrans = !peel && !!optics && transparency && mode === 'predicted';
     for (const a of wantTrans ? assignments : []) {
       if (seeThrough?.[a.sourceExtruder]) continue;
       let o;
@@ -255,6 +281,19 @@ export function ViewerObject({
       noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
       surface.paint.apply(mats[mats.length - 1]);
       matOf.set(a.sourceExtruder, mats.length - 1);
+    }
+    // peeled rows: not drawn by the scene (the peel draws them), still picked
+    const rowOf = new Map<number, number>();
+    if (rows?.size) {
+      const ghost = new THREE.MeshBasicMaterial({
+        visible: false,
+        side: THREE.DoubleSide,
+      });
+      mats.push(ghost);
+      for (const e of rows.keys()) {
+        rowOf.set(e, rowOf.size);
+        matOf.set(e, mats.length - 1);
+      }
     }
     if (matOf.size || hide.size) {
       const states = model.states;
@@ -288,8 +327,12 @@ export function ViewerObject({
       if (matOf.size) mesh.material = mats;
       onSeeThrough(id, matOf.size > 0);
     }
+    const found = peelGeometry(mesh, model, rowOf, hide, solid);
+    if (found) sc.peel = { ...found, rows: peelRows.current };
     world.render();
     return () => {
+      if (sc.peel) disposePeelGeometry(sc.peel.geometry);
+      sc.peel = undefined;
       geo.setIndex(null);
       geo.clearGroups();
       mesh.material = opaque;
@@ -297,7 +340,31 @@ export function ViewerObject({
       onSeeThrough(id, false);
       world.render();
     };
-  }, [world, sc, mode, assignments, optics, transparency, hidden, seeThrough]);
+  }, [
+    world,
+    sc,
+    mode,
+    assignments,
+    optics,
+    transparency,
+    hidden,
+    seeThrough,
+    peel,
+    peelKey,
+    solid.join(),
+  ]);
+
+  // the peeled rows' tables, and which of them a highlighted row fades
+  useEffect(() => {
+    if (!rows) return;
+    const dim = highlight ? new Set(highlight) : null;
+    peelRows.current = [...rows].map(([e, row]) => ({
+      ...row,
+      dim: !!dim && !dim.has(e),
+    }));
+    if (sc.peel) sc.peel = { ...sc.peel, rows: peelRows.current };
+    world.render();
+  }, [world, sc, rows, highlight]);
 
   // the colour of each mix at every surface angle: kept while only a flat colour (see-through, a drag) changes
   const mixLuts = useMemo(() => {

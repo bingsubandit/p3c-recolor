@@ -16,7 +16,7 @@ import {
   slabThickness,
   type SlabOptics,
 } from './slabTable';
-import { loadSlabTable, cachedSlabTable } from './slabTableRun';
+import { cachedLightRow, loadLightRow } from './slabTableRun';
 import { Family } from './testStats';
 import { transparentOptics } from './transparent';
 
@@ -141,13 +141,14 @@ describe('slab table', () => {
     expect(slabKey(then)).not.toBe(slabKey(now));
   });
 
-  it('is cached by optics', async () => {
-    expect(cachedSlabTable(optics)).toBeUndefined();
+  it('is cached by optics and wall depth', async () => {
+    expect(cachedLightRow(optics, 1.2)).toBeUndefined();
     const [a, b] = await Promise.all([
-      loadSlabTable(optics),
-      loadSlabTable({ ...optics }),
+      loadLightRow(optics, 1.2),
+      loadLightRow({ ...optics }, 1.2),
     ]);
     expect(a).toBe(b);
-    expect(cachedSlabTable(optics)).toBe(a);
+    expect(cachedLightRow(optics, 1.2)).toBe(a);
+    expect(cachedLightRow(optics, 0.8)).toBeUndefined();
   }, 60_000);
 });

@@ -1,0 +1,15 @@
+wide W mua 0.01 mus 0.14 t 3: traced 0.65452 +- 0.00017, exact 0.65431, difference 0.00021
+wide K mua 0.01 mus 0.14 t 3: traced 0.15678 +- 0.00041, exact 0.15771, difference -0.00094
+wide T mua 0.01 mus 0.14 t 3: traced 0.90588 +- 0.00059, exact 0.90284, difference 0.00304
+wide W mua 0.1 mus 0.5 t 6: traced 0.16878 +- 0.00027, exact 0.16964, difference -0.00086
+wide K mua 0.1 mus 0.5 t 6: traced 0.16293 +- 0.00031, exact 0.16375, difference -0.00082
+wide T mua 0.1 mus 0.5 t 6: traced 0.10528 +- 0.00024, exact 0.10311, difference 0.00217
+wide W mua 0.3 mus 2 t 2: traced 0.19812 +- 0.00036, exact 0.19877, difference -0.00065
+wide K mua 0.3 mus 2 t 2: traced 0.19540 +- 0.00026, exact 0.19593, difference -0.00054
+wide T mua 0.3 mus 2 t 2: traced 0.07305 +- 0.00020, exact 0.07181, difference 0.00124
+wide W mua 0 mus 0.05 t 1: traced 0.80602 +- 0.00006, exact 0.80605, difference -0.00003
+wide K mua 0 mus 0.05 t 1: traced 0.07058 +- 0.00025, exact 0.07087, difference -0.00029
+wide T mua 0 mus 0.05 t 1: traced 1.05064 +- 0.00034, exact 1.05002, difference 0.00062
+wide W mua 1 mus 0.5 t 4: traced 0.02531 +- 0.00015, exact 0.02561, difference -0.00030
+wide K mua 1 mus 0.5 t 4: traced 0.02531 +- 0.00011, exact 0.02561, difference -0.00030
+wide T mua 1 mus 0.5 t 4: traced 0.00330 +- 0.00001, exact 0.00310, difference 0.00020
