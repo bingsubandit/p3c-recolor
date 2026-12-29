@@ -30,5 +30,8 @@ for r in json.load(open('frozen-size.json')):
   echo
   echo "== verify.py"
   python3 verify.py
+  echo
+  echo "== card_walls.py (its results are made by walls.sh on GitHub)"
+  python3 card_walls.py check
 } 2>&1 | tee results.txt
 python3 draw.py
