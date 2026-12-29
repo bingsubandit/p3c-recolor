@@ -42,9 +42,30 @@ Power at n = 28 with 2 capture sets, job 1's formula and assumed spreads: detect
 
 ## The other methods (added Dec 28, before any data)
 
-Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is scored without calibration **and** with the same calibration card, on the same capture sets as ours, in every variant of [the fair-comparison registration](fair-comparison-prereg-2026-12-28.md). All are frozen in step 2 with our predictions and all are reported, with paired 95 % intervals (ours minus theirs, over the 28 unseen recipes). No pass rule depends on them. This set is nobody's home ground except for black, white and cyan, which our development prints used.
+Every other method (Bambu, Prusa published and refitted, PaintPort, ImageMap) is scored with the published hex and with the measured colour of the pure filament from **the same calibration card**, on the same capture sets as ours. All are frozen in step 2 with our predictions and all are reported, with paired 95 % intervals (ours minus theirs, over the 28 unseen recipes). No pass rule depends on them. This set is nobody's home ground except for black, white and cyan, which our development prints used.
 
-Missing in the tools: `freezeEval` writes only the uncalibrated Bambu and Prusa formulas. It must also call `tools/bench/fair_comparison.py set` with the capture sets' readings and write one reference file per arm and capture set; `evalScore` already scores every reference file, but its summary must average an arm over the capture sets and add the paired interval.
+**Change of Dec 28, made after job 1 was scored but before any 3A.3 or sealed-set photo.** Owner: "Best fitting colors is not a fair comparison, its working backwards. The actual user flow for their models is just inputting the correct color based on the filament color." The rival arms are each formula as shipped with a colour typed in, and no other: (1) the filament's published hex, (2) the measured colour of the pure filament (variant a). The registration's fitted variants (b, c, c-mixes) are removed. Both arms are reported; the better of the two is never presented as the method. Verdicts: Bambu, Prusa as published, PaintPort, ImageMap, each with both arms.
+
+**Prusa refitted: no verdict (Dec 28, before any photo).** Prusa with constants we refitted on its own fitting set is one extra entry marked **not as shipped**: no user has those constants, and the owner's rule is the tool as shipped with a colour typed in. It was scored on job 1 before this decision; both its arms stay frozen and reported, so nothing is hidden.
+
+**A filament with no published colour (Dec 28, before any photo).** Snapmaker publishes none for Cyan. The published-hex arm then types in the FOGRA39 stand-in; it is reported, marked **no published colour; stand-in**, and carries no verdict. For a set with such a filament the measured colour carries the verdict. The freeze refuses if the calibration card gives no measured colour for that filament.
+
+**Published hex.** Each filament's real one, with its source, goes into the freeze configuration (`publishedHex`, required for every slot): the maker's, else the OpenPrintTag database's ([`openprinttag.json`](../../app/src/assets/openprinttag.json), database commit 040fd69b).
+
+- Brown: eSUN PLA+ Brown (sold as PLA+ / Pro, basic finish), the database entry "PLA+ Brown". The database has no separate PLA Pro brown entry; "PLA+HS Brown" and "PLA Basic Brown" are other product lines.
+- Matte Skin: the database entry Overture "Matte PLA Skin".
+- Black and white: the values of `publishedFilaments.ts`.
+- Cyan: none (above).
+
+**Tools (built Dec 28, nothing frozen with them yet).** `evalFreeze.freezeEval` calls `fair_comparison.py set` with the calibration card readings that our own fits use, and writes one hashed file per arm without calibration and one per arm and capture set with it (`evalRivals.ts`). A registered arm that is missing, unlisted or changed makes the scoring fail.
+
+**Numbers (`evalScore.analyseRivals`).** Over the 28 unseen recipes. An arm's error of a recipe is its mean over capture sets, as ours is (ours also over the fit seeds). Per arm: mean, median, p90, worst, number under 5, recipes where ours is nearer, and ours minus theirs, mean over recipes, with a paired percentile 95 % bootstrap over recipes (10,000, seed 20261228). Three comparisons with words:
+
+1. the estimate against the published hex;
+2. the shipped calibrated method against the measured colour;
+3. the shipped calibrated method against the published hex.
+
+**Words, fixed now.** For one arm: **ahead** if the whole interval is below 0, **behind** if the whole interval is above 0, otherwise a **tie**. For a formula as a whole, calibrated (comparisons 2 and 3): **ahead** only if ahead of both its arms that carry a verdict, **behind** if behind at least one, otherwise a **tie**.
 
 ## Photos (job 1's protocol, `test-prints/eval-2b-job1/PHOTO-INSTRUCTIONS.md`)
 

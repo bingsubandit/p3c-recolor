@@ -82,7 +82,14 @@ export const stable = (x: unknown): string =>
 
 /** What makes two fits of a filament the same one, wherever and whenever a copy was made. */
 export const fitSignature = (family: string, f: FilamentOptics): string =>
-  JSON.stringify([family, f.key, f.mut, f.alb, f.g ?? null]);
+  JSON.stringify([
+    family,
+    f.key,
+    f.mut,
+    f.alb,
+    f.g ?? null,
+    ...(f.asReference ? ['reference'] : []),
+  ]);
 
 const time = (iso: string): number => {
   const t = Date.parse(iso);
@@ -98,14 +105,29 @@ export function addFits(
   store: CalibrationStore,
   fits: readonly Fit[],
 ): CalibrationStore {
+  // a reference belongs to its record: two records that held a filament at one estimate each keep theirs
+  const signature = (
+    meta: Pick<FitMeta, 'family' | 'fittedAt' | 'printerModel'>,
+    f: FilamentOptics,
+  ): string =>
+    fitSignature(meta.family, f) +
+    (f.asReference ? stable([meta.fittedAt, meta.printerModel]) : '');
+  // the same values without the mark are a copy of the reference (the stored table has them), not a fit
   const have = new Set(
     store.records.flatMap((r) =>
-      r.filaments.map((f) => fitSignature(r.family, f)),
+      r.filaments.flatMap((f) =>
+        f.asReference
+          ? [
+              signature(r, f),
+              fitSignature(r.family, { ...f, asReference: undefined }),
+            ]
+          : [signature(r, f)],
+      ),
     ),
   );
   const copies = new Map<string, Fit[]>();
   for (const f of fits) {
-    const s = fitSignature(f.meta.family, f.optics);
+    const s = signature(f.meta, f.optics);
     if (have.has(s)) continue;
     const c = copies.get(s);
     if (c) c.push(f);
@@ -130,11 +152,11 @@ export function addFits(
   const inUse = new Set([
     ...store.records.flatMap((r) =>
       r.filaments
-        .filter((f) => !isRetired(store, r.id, f.key))
+        .filter((f) => !f.asReference && !isRetired(store, r.id, f.key))
         .map((f) => slot(r.family, f.key)),
     ),
     ...chosen
-      .filter((f) => !f.retired && !f.tableOnly)
+      .filter((f) => !f.retired && !f.tableOnly && !f.optics.asReference)
       .map((f) => slot(f.meta.family, f.optics.key)),
   ]);
   const groups = new Map<string, Fit[]>();
@@ -197,7 +219,11 @@ export function use(
       time(o.fittedAt) >= time(r.fittedAt)
     )
       for (const f of o.filaments)
-        if (keys.includes(f.key) && !isRetired(store, o.id, f.key))
+        if (
+          keys.includes(f.key) &&
+          !f.asReference &&
+          !isRetired(store, o.id, f.key)
+        )
           retired.push({ record: o.id, key: f.key, at });
   return { ...store, retired };
 }
@@ -220,7 +246,10 @@ export function recordNew(
         ...store,
         records: [{ id, ...meta, filaments: unique }, ...store.records],
       };
-  return unique.reduce((s, f) => use(s, id, f.key), next);
+  // a reference is not a calibration of its filament: it takes no other one out of use
+  return unique
+    .filter((f) => !f.asReference)
+    .reduce((s, f) => use(s, id, f.key), next);
 }
 
 /** Everything of both stores, `a`'s records and order first. */
@@ -268,7 +297,10 @@ export interface FitInUse {
   record?: CalibrationRecord;
   optics?: FilamentOptics;
 }
-/** The calibration in use for a filament: the newest not retired, this printer first, its earlier keys included. */
+/**
+ * The calibration in use for a filament: the newest not retired, this printer first, its earlier keys included.
+ * References are no calibration of their filament (`lookupSetFits`).
+ */
 export function lookupFit(
   store: CalibrationStore,
   key: string,
@@ -281,7 +313,10 @@ export function lookupFit(
     .flatMap((record) =>
       record.filaments
         .filter(
-          (f) => keys.includes(f.key) && !isRetired(store, record.id, f.key),
+          (f) =>
+            keys.includes(f.key) &&
+            !f.asReference &&
+            !isRetired(store, record.id, f.key),
         )
         .map((optics) => ({
           record,
@@ -295,6 +330,48 @@ export function lookupFit(
     state: m.state,
     ...(m.pick ? { record: m.pick.record, optics: m.pick.optics } : {}),
   };
+}
+
+/**
+ * The calibrations in use for a set's filaments (`keys`, per slot): `lookupFit` for each, except that a record whose
+ * filaments the set takes brings its references along, so its fit keeps the black and white it was made against. They
+ * count before any other calibration of those filaments. Where two such records held one filament, the newer one's
+ * value counts (this printer first, equal times by id) and the set still takes both records' filaments: the older
+ * one's colours were then fitted against slightly different references, which costs less than losing a calibration.
+ */
+export function lookupSetFits(
+  store: CalibrationStore,
+  keys: readonly string[],
+  printerModel: string,
+  family: 'v1' | 'v2' = 'v1',
+): FitInUse[] {
+  const picks = keys.map((k) => lookupFit(store, k, printerModel, family));
+  const here = (r: CalibrationRecord) =>
+    Number(r.printerModel === printerModel);
+  const giving = [
+    ...new Set(picks.flatMap((p) => (p.record ? [p.record] : []))),
+  ].sort(
+    (a, b) =>
+      here(b) - here(a) ||
+      time(b.fittedAt) - time(a.fittedAt) ||
+      a.id.localeCompare(b.id),
+  );
+  return picks.map((p, i) => {
+    const names = keysOf(store, keys[i]);
+    for (const record of giving) {
+      const optics = record.filaments.find(
+        (f) => f.asReference && names.includes(f.key),
+      );
+      if (optics)
+        return {
+          state:
+            record.printerModel === printerModel ? 'calibrated' : 'elsewhere',
+          record,
+          optics,
+        };
+    }
+    return p;
+  });
 }
 
 /** Forget a filament's calibrations (all of them, so no older one comes back). `entries` is what undo takes. */

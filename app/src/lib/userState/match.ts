@@ -55,7 +55,9 @@ export const recordsFor = (
 ): CalibrationRecord[] =>
   records.filter(
     (r) =>
-      !r.held && r.family === family && r.filaments.some((f) => f.key === key),
+      !r.held &&
+      r.family === family &&
+      r.filaments.some((f) => f.key === key && !f.asReference),
   );
 
 /** The match of one filament key against the calibration records of a user state. */

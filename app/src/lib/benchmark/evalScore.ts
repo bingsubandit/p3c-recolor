@@ -16,6 +16,13 @@ import type { RGB } from '../color';
 import { strataContextFor } from './arms';
 import { EVAL_MANIFEST_SCHEMA, type EvalConfig } from './evalFreeze';
 import { recipeIndexOf } from './evalPlate';
+import {
+  compareRivals,
+  rivalEntries,
+  RIVALS_BLIND,
+  RIVALS_CALIBRATED,
+  type RivalEntry,
+} from './evalRivals';
 import { cardPiece } from './evalSet';
 import { decodeDngPhoto, intakePhoto, type Decoder } from './intake';
 import {
@@ -38,6 +45,9 @@ export const EVAL_SCORER_FILES = [
   'app/src/lib/benchmark/job1Side.ts',
   'app/src/lib/calibration/cardSide.ts',
   'app/sims/eval_score.sim.ts',
+  'app/src/lib/benchmark/evalRivals.ts',
+  'tools/bench/fair_comparison.py',
+  'tools/bench/colorlib.py',
 ];
 
 interface Frozen {
@@ -59,10 +69,12 @@ interface Manifest {
     sha256: string;
   }[];
   references: { arm: string; file: string; sha256: string }[];
+  /** the other methods, one file per arm and, when calibrated, capture set */
+  rivals: (RivalEntry & { file: string; sha256: string })[];
   R: Record<string, number>;
 }
 
-/** Reads a freeze folder and checks every hash. */
+/** Reads a freeze folder, checks every hash and that no registered arm of the other methods is missing. */
 export function readFreeze(
   read: (file: string) => string,
   opts: { allowRehearsal?: boolean } = {},
@@ -76,11 +88,19 @@ export function readFreeze(
     throw new Error(`freeze manifest schema ${manifest.schema}`);
   if (manifest.rehearsal && !opts.allowRehearsal)
     throw new Error('the freeze is a REHEARSAL; a real run refuses it');
+  const key = (e: RivalEntry) => `${e.arm} ${e.set}`;
+  const listed = (manifest.rivals ?? []).map(key).sort();
+  const expected = rivalEntries(manifest.config.captureSets.map((s) => s.id))
+    .map(key)
+    .sort();
+  if (JSON.stringify(listed) !== JSON.stringify(expected))
+    throw new Error('the freeze does not hold the registered arms');
   const files = new Map<string, string>();
   for (const f of [
     ...manifest.cards,
     ...manifest.calibrations,
     ...manifest.references,
+    ...manifest.rivals,
   ]) {
     const t = read(f.file);
     if (sha256Hex(t) !== f.sha256)
@@ -101,6 +121,11 @@ export interface EvalScore {
   errors: Record<string, number[][][]>;
   /** reference arm -> error per recipe */
   references: Record<string, number[]>;
+  /** the other methods: uncalibrated[arm][recipe], calibrated[arm][recipe][capture set] */
+  rivals: {
+    uncalibrated: Record<string, number[]>;
+    calibrated: Record<string, number[][]>;
+  };
   photos: {
     card: string;
     name: string;
@@ -247,7 +272,23 @@ export function scoreEval(input: {
       errorsOf(predictionOf(r.file), r.arm, 'estimate'),
     ]),
   );
-  return { errors, references, photos };
+  const rivals: EvalScore['rivals'] = { uncalibrated: {}, calibrated: {} };
+  for (const f of manifest.rivals) {
+    const e = errorsOf(
+      predictionOf(f.file),
+      f.arm,
+      f.set === null ? 'estimate' : 'calibrated',
+    );
+    if (f.set === null) rivals.uncalibrated[f.arm] = e;
+    else {
+      const si = cfg.captureSets.findIndex((s) => s.id === f.set);
+      const m = (rivals.calibrated[f.arm] ??= cfg.recipes.map(() => []));
+      e.forEach((v, r) => {
+        m[r][si] = v;
+      });
+    }
+  }
+  return { errors, references, rivals, photos };
 }
 
 const mean = (a: readonly number[]) => a.reduce((s, x) => s + x, 0) / a.length;
@@ -325,6 +366,40 @@ export function analyseEval(
   };
 }
 
+/**
+ * The other methods over the primary recipes, with the paired intervals and words of the registration. An arm's error of
+ * a recipe is its mean over capture sets, as ours is (ours also over the fit seeds); ours calibrated is the shipped
+ * method, ours uncalibrated the estimate.
+ */
+export function analyseRivals(
+  cfg: Pick<EvalConfig, 'recipes' | 'shipped' | 'publishedHex'>,
+  score: Pick<EvalScore, 'errors' | 'references' | 'rivals'>,
+) {
+  const primary = cfg.recipes.flatMap((x, i) =>
+    x.role === 'primary' ? [i] : [],
+  );
+  const at = (e: readonly number[]) => primary.map((i) => e[i]);
+  const bySet = (m: number[][]) => at(m.map(mean));
+  const need = <T>(x: Record<string, T>, k: string): T => {
+    if (!x[k]) throw new Error(`${k}: not scored`);
+    return x[k];
+  };
+  return compareRivals({
+    standIn: Object.values(cfg.publishedHex ?? {}).some((p) => p.standIn),
+    estimate: at(score.references.estimate),
+    calibrated: at(score.errors[cfg.shipped].map((r) => mean(r.map(mean)))),
+    blind: Object.fromEntries(
+      RIVALS_BLIND.map((a) => [a, at(need(score.rivals.uncalibrated, a))]),
+    ),
+    withCard: Object.fromEntries(
+      RIVALS_CALIBRATED.map((a) => [
+        a,
+        bySet(need(score.rivals.calibrated, a)),
+      ]),
+    ),
+  });
+}
+
 /** The card of a photo from its name (`A_1.dng`) or from `sheet.csv` (lines `file,card`). */
 function cardOf(name: string, sheet: Map<string, string>): string {
   const card = sheet.get(name) ?? /^([A-Z])[_-]/i.exec(name)?.[1];
@@ -387,7 +462,10 @@ export function runEvalScore(o: {
     })),
   });
   const { manifest } = freeze;
-  const analysis = analyseEval(manifest.config, score, manifest.R);
+  const analysis = {
+    ...analyseEval(manifest.config, score, manifest.R),
+    otherMethods: analyseRivals(manifest.config, score),
+  };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(
     resultFile,

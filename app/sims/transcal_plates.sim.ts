@@ -2,6 +2,8 @@
 // out. Design: project/research/transparent-calibration-design-2026-12.md. Lengths mm; no colour values.
 //   card    one piece, printed face down: four steps, each over bonded black, over bonded white and open
 //   holder  black plate with a keyed channel, floor half open; strip and strip-standing: the loose step strip for it
+//   card-up-*, card-standing-*: the card without its open row, all cells level at the photographed face, which is the
+//           top (ironed as *-ironed) or a printed wall; walls between the cells black, white, or white with a black core
 //   upright one piece standing: stepped wall, air slot, black and white back wall, two open columns
 // Run from app/: SIM_OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/transcal_plates.sim.ts
 import { expect, it } from 'vitest';
@@ -93,6 +95,65 @@ function card(): Box[] {
   });
   return out;
 }
+
+/** Side walls of the level card: outer rim, so that room light does not enter through it. */
+const RIM = 2;
+/**
+ * The card built backwards from its face y = 0: rows over black and over white one above the other, or side by side.
+ * Walls black, white, or white with a black core; the back is black in every case.
+ */
+function levelCard(long: boolean, walls: Slot | 'core'): Box[] {
+  const deep = Math.max(...STEPS) + FLOOR_W + FLOOR_K;
+  const rim = walls === 'black' ? WALL : RIM;
+  const out: Box[] = [];
+  const up = rim + CELL + WALL;
+  const top = (long ? rim : up) + CELL + rim;
+  const body: Slot = walls === 'black' ? 'black' : 'white';
+  let x = rim;
+  const cell = (z: number, t: number, floor: Slot) => {
+    out.push(box(x, x + CELL, 0, t, z, z + CELL, 'clear'));
+    const d = floor === 'white' ? FLOOR_W : FLOOR_K;
+    out.push(box(x, x + CELL, t, t + d, z, z + CELL, floor));
+  };
+  const steps = long
+    ? [null, 0, 0, 1, 1, null, 2, 2, 3, 3, null]
+    : [null, 0, 1, null, 2, 3, null];
+  steps.forEach((s, i) => {
+    if (s === null) {
+      const half = CELL / 2;
+      const z = long ? rim + half : up;
+      out.push(box(x, x + REF, 0, FLOOR_W, rim, z, 'black'));
+      out.push(
+        box(x, x + REF, 0, FLOOR_W, z, long ? z + half : z + CELL, 'white'),
+      );
+      x += REF + WALL;
+    } else {
+      if (long) cell(rim, STEPS[s], steps[i - 1] === s ? 'white' : 'black');
+      else {
+        cell(rim, STEPS[s], 'black');
+        cell(up, STEPS[s], 'white');
+      }
+      x += CELL + WALL;
+    }
+    // one line of black inside the wall to the next cell
+    if (walls === 'core' && i < steps.length - 1)
+      out.push(box(x - 0.8, x - 0.4, 0, deep, 0, top, 'black'));
+  });
+  if (walls === 'core' && !long)
+    out.push(box(0, x, 0, deep, up - 0.8, up - 0.4, 'black'));
+  const width = x - WALL + rim;
+  return [
+    box(0, width, 0, deep, 0, top, body),
+    ...out,
+    box(0, width, deep - FLOOR_K, deep, 0, top, 'black'),
+  ];
+}
+/** The same card with its face on top. */
+const cardUp = (walls: Slot | 'core') =>
+  levelCard(false, walls).map(({ b, m }) => ({
+    b: [b[0], b[1], b[4], b[5], -b[3], -b[2]] as Box['b'],
+    m,
+  }));
 
 const PAD_Y = 26;
 const FIT = 0.2;
@@ -246,6 +307,14 @@ const DESIGNS: Record<string, () => Box[]> = {
   strip: () => strip(false),
   'strip-standing': () => strip(true),
   upright,
+  'card-up-black': () => cardUp('black'),
+  'card-up-white': () => cardUp('white'),
+  'card-up-white-ironed': () => cardUp('white'),
+  'card-up-core': () => cardUp('core'),
+  'card-standing-white': () => levelCard(false, 'white'),
+  'card-standing-long-black': () => levelCard(true, 'black'),
+  'card-standing-long-white': () => levelCard(true, 'white'),
+  'card-standing-long-core': () => levelCard(true, 'core'),
 };
 
 it('candidate prints', async () => {
@@ -281,6 +350,7 @@ it('candidate prints', async () => {
     const cfg = 'Metadata/project_settings.config';
     const d = JSON.parse(await z.file(cfg)!.async('string'));
     applyPreset(d, preset, [SLOT.clear]);
+    if (name.endsWith('ironed')) d.ironing_type = 'topmost';
     z.file(cfg, JSON.stringify(d, null, 4));
     fs.writeFileSync(
       path.join(out, `${name}.3mf`),
@@ -291,5 +361,5 @@ it('candidate prints', async () => {
     );
     console.log(name, hi.map(f).join(' x '), 'mm');
   }
-  expect(Object.keys(DESIGNS).length).toBe(5);
+  expect(Object.keys(DESIGNS).length).toBe(13);
 }, 600_000);

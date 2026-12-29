@@ -300,9 +300,11 @@ const opticsOf = (
   model: Model,
   keys: readonly string[],
   moved: readonly number[],
+  /** held by the fit at their estimate (fitCard), kept as references */
+  references: readonly number[] = [],
 ): FilamentOptics[] => [
   ...new Map(
-    moved.map((i) => {
+    [...references, ...moved].map((i) => {
       const f = model.filaments[i];
       const base = model.measuredBase?.[i] as RGB | undefined;
       const optics: FilamentOptics = {
@@ -310,19 +312,24 @@ const opticsOf = (
         mut: [...f.mut] as RGB,
         alb: [...f.alb] as RGB,
         ...(base ? { base: [...base] as RGB } : {}),
+        ...(references.includes(i) ? { asReference: true as const } : {}),
       };
       return [keys[i], optics];
     }),
   ).values(),
 ];
 
-/** Whether a stored record holds exactly these optics under today's light model. */
+/** What a record was fitted to: its references are no result of it. */
+const fittedOf = (r: { filaments: readonly FilamentOptics[] }) =>
+  r.filaments.filter((f) => !f.asReference);
+
+/** Whether a stored record holds exactly these fitted optics under today's light model. */
 const isStored = (filaments: readonly FilamentOptics[]): boolean =>
   calibrations().records.some(
     (r) =>
       r.family === 'v1' &&
       versionOf(r.model) >= STAGES.model &&
-      r.filaments.length === filaments.length &&
+      fittedOf(r).length === filaments.length &&
       filaments.every((f) =>
         r.filaments.some((o) => o.key === f.key && sameOptics(o, f)),
       ),
@@ -376,7 +383,7 @@ export async function recalculateRecord(
   const unwanted = (model: Model, free: number[], obs: Observation[]) => {
     const moved = movedIn(free, obs);
     return (
-      !record.filaments.every((f) => moved.some((i) => keys[i] === f.key)) ||
+      !fittedOf(record).every((f) => moved.some((i) => keys[i] === f.key)) ||
       !usable(model) ||
       isStored(opticsOf(model, keys, moved))
     );
@@ -402,11 +409,11 @@ export async function recalculateRecord(
     },
   });
   if (!run) return null;
-  const { res, readings, obs, free } = run;
+  const { res, readings, obs, free, references } = run;
   const model = res.fit.model;
   if (unwanted(model, free, obs)) return null;
   const moved = movedIn(free, obs);
-  const filaments = opticsOf(model, keys, moved);
+  const filaments = opticsOf(model, keys, moved, references);
   const {
     id: _id,
     filaments: _f,

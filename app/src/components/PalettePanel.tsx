@@ -31,6 +31,8 @@ export interface Row {
   modelTarget?: string;
   recipe: Recipe;
   previewHex: string;
+  /** a see-through print colour: it over the checker's dark tone */
+  previewDark?: string;
   de: number;
   locked: boolean;
   /** the mix was set by hand in the mix editor (it is also locked) */
@@ -64,6 +66,8 @@ export interface SeeInfo {
   hex?: string;
   /** the same in linear light, for the viewer */
   lin?: [number, number, number];
+  /** the part over the checker's dark tone, as shown */
+  dark?: string;
 }
 
 export type LayerOrder = 'model' | 'area' | 'match';
@@ -235,6 +239,7 @@ export function PalettePanel({
                 <SplitSwatch
                   model={r.target}
                   print={r.previewHex}
+                  printDark={r.previewDark}
                   locked={r.locked}
                   printNote={corrected ? 'Matched to your print' : undefined}
                 />

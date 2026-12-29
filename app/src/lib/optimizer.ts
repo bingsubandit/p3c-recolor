@@ -177,6 +177,8 @@ export function recipeFeasible(
 }
 
 interface Entry {
+  /** a see-through mix over the checker's dark tone */
+  dark?: RGB;
   recipe: Recipe;
   key: string;
   lin: RGB[];
@@ -314,6 +316,7 @@ function buildEntries(t: Table): void {
       key: recipeKey({ slots: r.c, ratios: r.r }),
       lin,
       linTop,
+      dark: r.dark as RGB | undefined,
       lab90: linToLab(lin[lin.length - 1]),
       black,
       colored: r.c.some(
@@ -545,6 +548,12 @@ export function basePredictedLin(recipe: Recipe, angleDeg: number): RGB {
   const e = find(recipe);
   if (!e) throw new Error('recipe not in table: ' + JSON.stringify(recipe));
   return upFace(e, angleDeg).lin;
+}
+
+/** Of a see-through mix, its colour over the checker's dark tone as shown; undefined for any other. */
+export function darkHex(recipe: Recipe): string | undefined {
+  const dark = find(recipe)?.dark;
+  return dark && toDisplayHex(dark);
 }
 
 /** Effective Lab of an entry at 90 deg (observed correction applied). */

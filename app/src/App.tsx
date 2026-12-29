@@ -213,6 +213,7 @@ import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode } from './components/Viewer';
+import { PEEL_ON, peelPrint } from './lib/peelSetup';
 import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
 import { exportInWorker } from './lib/threemf/exportRun';
 import {
@@ -250,6 +251,7 @@ import {
   DEFAULT_PARAMS,
   TABLE_VERSION,
   assignmentFor,
+  darkHex,
   displayHex,
   getTableEpoch,
   hasRecipe,
@@ -701,6 +703,16 @@ export default function App({
     null,
   );
   const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
+  const peel = useMemo(
+    () =>
+      PEEL_ON
+        ? {
+            filaments: fset.filaments,
+            print: peelPrint(processSettings(printer)),
+          }
+        : undefined,
+    [fset, printer],
+  );
   const [busy, setBusy] = useState(false);
   const [tex, setTex] = useState<TexParams>({
     sizeMm: DEFAULT_CONVERT.sizeMm,
@@ -2300,6 +2312,7 @@ export default function App({
           transparency: pal.transparency?.[g.id],
           ...(see ? { seeThrough: see } : {}),
           previewHex: printed && see.hex ? see.hex : displayHex(recipe),
+          previewDark: printed && see.hex ? see.dark : darkHex(recipe),
           // a see-through part is not matched to its painted colour
           de: printed ? 0 : groupDe(g, pal, areas, recipe),
           // out of reach: no mix is within the print tolerance (so never beside "Very close")
@@ -2440,6 +2453,7 @@ export default function App({
               transparency: r.transparency,
               target: r.target,
               preview: r.previewHex,
+              previewDark: r.previewDark,
               seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,
@@ -3000,6 +3014,18 @@ export default function App({
       frame,
       assignments: objectAssignments(colours, assignments),
       seeThrough: viewColors && objectColours(colours, viewColors),
+      solid:
+        peel &&
+        objectExtruders(
+          colours,
+          // a colour being tried on a part is shown flat
+          preview
+            ? seeExtruders.filter(
+                (e) =>
+                  !groups.find((g) => g.id === preview.id)?.members.includes(e),
+              )
+            : seeExtruders,
+        ),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
       slices: objectTops[at]?.slices,
@@ -3549,6 +3575,7 @@ export default function App({
                 mode={mode}
                 optics={optics}
                 transparency={transparency}
+                peel={peel}
                 resetTick={resetTick}
                 light={{ id: effLight.id, dir: dirOf(effLight) }}
                 rotate={

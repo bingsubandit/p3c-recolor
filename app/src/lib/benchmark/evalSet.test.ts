@@ -2,25 +2,43 @@
 // data as the job-1 scorer does, bit for bit, on the same hand-written freeze and rendered photos; then the whole chain
 // but the fits for the 3A set. No real photo, calibration or measurement.
 import '../../../tests/helpers/oldTable';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
+import { renderCardPhoto } from '../../../tests/helpers/cardPhoto';
 import {
   decodePng,
   renderPlatePhotos,
 } from '../../../tests/helpers/platePhoto';
 import { SET_3A } from '../../../tests/helpers/set3a';
 import { writeSyntheticFreeze } from '../../../tests/helpers/syntheticFreeze';
-import { planCard, rebuildCardPlan } from '../calibration/card';
+import {
+  planCard,
+  rebuildCardPlan,
+  serializeCardPlan,
+} from '../calibration/card';
 import { BUILTIN_SET, quickTable } from '../filaments';
 import { resetTable, setTable } from '../optimizer';
 import { getActiveFilamentSet, setActiveFilamentSet } from '../printers';
 import { quickArm } from './arms';
 import { recipeKey } from './calibratedArm';
 import { freezeEval, stripRecipes, type EvalConfig } from './evalFreeze';
-import { evalCards, evalPlate3mf, evalRecipes, mixSlots } from './evalSet';
+import { RIVALS_CALIBRATED, rivalEntries, rivalFile } from './evalRivals';
+import {
+  captureCard,
+  evalCards,
+  evalPlate3mf,
+  evalRecipes,
+  mixSlots,
+} from './evalSet';
 import { analyseEval, readFreeze, runEvalScore, scoreEval } from './evalScore';
 import { buildFinalPlate } from './finalPlate';
 import { benefit } from './job1Analysis';
@@ -157,6 +175,7 @@ describe('job 1 data: the general scorer gives the job-1 numbers', () => {
           })),
           calibrations: old.manifest.calibrations,
           references: old.manifest.references,
+          rivals: [],
           R: old.manifest.R,
         },
       },
@@ -229,18 +248,38 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
 
     const root = tmp();
     const outDir = join(root, 'freeze');
+    // two capture sets of the calibration card, simulated: the estimate's colours, a different light gradient each
+    const captures = ['s1', 's2'].map((id, s) =>
+      captureCard(
+        id,
+        card,
+        [
+          {
+            name: `${id}.png`,
+            bytes: new Uint8Array(
+              renderCardPhoto(card, { gradientX: 0.08 + 0.06 * s }).png,
+            ),
+          },
+        ],
+        decodePng,
+      ),
+    );
     const config: EvalConfig = {
       id: 'test3a',
       set: SET_3A,
       recipes,
       methods: ['coord'],
       shipped: 'coord',
-      captureSets: [
-        { id: 's1', photos: [] },
-        { id: 's2', photos: [] },
-      ],
+      captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
       seeds: [1, 2],
-      calibrationCardPlanSha256: '',
+      calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
+      // as the real set: cyan (slot 3) has no published colour
+      publishedHex: Object.fromEntries(
+        SET_3A.filaments.map((f) => [
+          f.slot!,
+          { hex: f.hex, source: 'test', standIn: f.slot === 3 },
+        ]),
+      ),
     };
     const calibrations = config.captureSets.flatMap((s, i) =>
       config.seeds.map((seed) => ({
@@ -254,6 +293,8 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
       config,
       cards,
       calibrations,
+      calibrationCard: card,
+      captures,
       fallback: estimate,
       outDir,
       commit: 'test',
@@ -264,6 +305,24 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     await expect(
       freezeEval({ ...opts, calibrations: calibrations.slice(1) }),
     ).rejects.toThrow(/expected 1/);
+    await expect(
+      freezeEval({ ...opts, captures: captures.slice(1) }),
+    ).rejects.toThrow(/not of the configured photos/);
+    await expect(
+      freezeEval({ ...opts, config: { ...config, publishedHex: undefined } }),
+    ).rejects.toThrow(/published hexes/);
+    await expect(
+      freezeEval({ ...opts, config: { ...config, publishedHex: {} } }),
+    ).rejects.toThrow(/no published hex/);
+    const noSolids = captures.map((c) => ({
+      ...c,
+      readings: c.readings.filter(
+        (x) => card.nubs[x.index].recipe.slots.length > 1,
+      ),
+    }));
+    await expect(freezeEval({ ...opts, captures: noSolids })).rejects.toThrow(
+      /no measured colour/,
+    );
     await freezeEval(opts);
     await expect(freezeEval(opts)).rejects.toThrow(/nothing is rewritten/);
     const read = (f: string) => readFileSync(join(outDir, f), 'utf8');
@@ -302,5 +361,59 @@ describe('the 3A set: recipes, cards, freeze and score', () => {
     expect(analysis.methods.coord.error.all.n).toBe(28);
     expect(analysis.methods.coord.error.unfamiliar.n).toBeGreaterThan(0);
     expect(() => runEvalScore(run)).toThrow(/done once/);
+
+    // the other methods: every registered arm, per capture set when calibrated, and its errors and intervals
+    expect(Object.keys(score.rivals.calibrated).sort()).toEqual(
+      [...RIVALS_CALIBRATED].sort(),
+    );
+    expect(score.rivals.calibrated['prusa:a']).toHaveLength(32);
+    expect(score.rivals.calibrated['prusa:a'][0]).toHaveLength(2);
+    const other = analysis.otherMethods;
+    expect(Object.keys(other.withoutCalibration.arms)).toHaveLength(5);
+    expect(Object.keys(other.withCalibration.arms)).toHaveLength(5);
+    const arm = other.withCalibration.arms['prusa:a'];
+    expect(arm.n).toBe(28);
+    expect(arm.oursMinusTheirs.lo).toBeLessThanOrEqual(arm.oursMinusTheirs.hi);
+    expect(Object.keys(other.formulas)).toEqual([
+      'bambu',
+      'prusa',
+      'pp_yn2',
+      'imagemap',
+    ]);
+    // the stand-in arms and Prusa refitted are reported without a word
+    expect(other.withoutCalibration.arms.prusa.n).toBe(28);
+    expect(other.withoutCalibration.arms.prusa.mark).toBe(
+      'no published colour; stand-in',
+    );
+    expect(other.withoutCalibration.arms.prusa).not.toHaveProperty('verdict');
+    expect(other.withCalibration.arms['prusa-refit:a'].mark).toBe(
+      'not as shipped',
+    );
+    expect(other.formulas.prusa).toBe(arm.verdict);
+
+    // a changed, a missing and an unlisted arm file each make the scoring fail
+    const allow = { allowRehearsal: true };
+    const entry = rivalEntries(['s1', 's2']).find((e) => e.set === 's2')!;
+    const name = rivalFile(entry);
+    const text = read(name);
+    writeFileSync(join(outDir, name), `${text} `);
+    expect(() => readFreeze(read, allow)).toThrow(/hash differs/);
+    rmSync(join(outDir, name));
+    expect(() => readFreeze(read, allow)).toThrow(/ENOENT/);
+    writeFileSync(join(outDir, name), text);
+    const manifest = JSON.parse(read('manifest.json'));
+    manifest.rivals = manifest.rivals.slice(1);
+    const short = JSON.stringify(manifest);
+    expect(() =>
+      readFreeze(
+        (f) =>
+          f === 'manifest.json'
+            ? short
+            : f === 'manifest.sha256'
+              ? `${sha256Hex(short)}  manifest.json`
+              : read(f),
+        allow,
+      ),
+    ).toThrow(/registered arms/);
   }, 600_000);
 });
