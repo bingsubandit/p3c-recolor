@@ -26,7 +26,10 @@ export function SpoolTiles({
   request,
   onSay = () => undefined,
   elsewhere = [],
+  onTransparentAdded,
 }: {
+  /** the user put a transparent filament where there was none */
+  onTransparentAdded?: (kind: 'clear' | 'tinted') => void;
   /** what the spool menu did, for the message */
   onSay?: SpoolSay;
   /** slots calibrated on another printer, with that printer */
@@ -73,8 +76,16 @@ export function SpoolTiles({
     setMsg(null);
     Sets.setCalibrationOnly(slot, on).catch(fail);
   };
-  const replace = (i: number, f: SetFilament) =>
-    Sets.editActiveSet((fs) => fs.map((x, k) => (k === i ? f : x))).catch(fail);
+  const added = (i: number, f: SetFilament) => {
+    if (f.transparency && !set.filaments[i]?.transparency)
+      onTransparentAdded?.(f.transparency.kind);
+  };
+  const replace = (i: number, f: SetFilament) => {
+    added(i, f);
+    return Sets.editActiveSet((fs) =>
+      fs.map((x, k) => (k === i ? f : x)),
+    ).catch(fail);
+  };
   const apply = (i: number, f: SetFilament) => {
     setOpen(null);
     if (Sets.losesCalibration(i, f)) setAsking({ i, f });
@@ -83,8 +94,10 @@ export function SpoolTiles({
   const answer = (same: boolean) => {
     if (!asking) return;
     setAsking(null);
-    if (same) Sets.keepSpool(asking.i, asking.f).catch(fail);
-    else void replace(asking.i, asking.f);
+    if (same) {
+      added(asking.i, asking.f);
+      Sets.keepSpool(asking.i, asking.f).catch(fail);
+    } else void replace(asking.i, asking.f);
   };
   const remove = (i: number) => {
     setOpen(null);
