@@ -364,6 +364,10 @@ function difference(page: Page, a: Buffer, b: Buffer) {
 const SMALL = { width: 1100, height: 600 };
 
 async function seeThroughCube(page: Page, query: string) {
+  // half the pixels each way: these tests are about behaviour, and a traced pixel is costly in software
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 });
+  });
   await app(page, query, 'unpainted_cube.3mf', SETUP, SMALL);
   await page.locator('.palette .row .rowhead').first().click();
   await page
