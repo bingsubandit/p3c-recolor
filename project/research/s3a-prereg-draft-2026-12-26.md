@@ -16,7 +16,7 @@ Nothing for this set: [`evidence-index.md`](../evidence-index.md), "Sets other t
 - None is used for calibration: the tools refuse a recipe that is a card cell. The three two-filament combinations are on no card cell at any ratio ("unfamiliar"); three-filament mixes are on the card at other ratios ("familiar"). Both are reported apart.
 - 4 repeats: card mixes of model filaments printed again, scored apart (print-to-print).
 - Recipes are drawn by `evalSet.evalRecipes` with **seed 20261229** (recipes and their places on the two cards), from the set's recipe plan and the card's plan. They are in [`recipes.json`](../test-prints/s3a/recipes.json).
-- The set ([`evalSet3a.ts`](../../app/src/lib/benchmark/evalSet3a.ts)): slot 1 eSUN PLA+ Brown, 2 Overture Matte Skin, 3 Snapmaker Cyan, 4 Overture Black, 5 Bambu white; black and white calibration only. Brown and Matte Skin take their colour from the OpenPrintTag database, with no TD, as a user adding them in the app gets them.
+- The set ([`evalSet3a.ts`](../../app/src/lib/benchmark/evalSet3a.ts)): slot 1 Snapmaker Cyan, 2 eSUN PLA+ Brown, 3 Overture Matte Skin (changed Dec 29 before any print, so that two spools change, not three), 4 Overture Black, 5 Bambu white; black and white calibration only. Brown and Matte Skin take their colour from the OpenPrintTag database, with no TD, as a user adding them in the app gets them.
 
 ## The method scored: the live calibration
 
@@ -24,7 +24,7 @@ Nothing for this set: [`evidence-index.md`](../evidence-index.md), "Sets other t
 
 - It starts from the estimate. No saved calibration enters, so the rules on keeping and recalculating records play no part.
 - Where the accepted colour cells determine Brown, Skin and Cyan, the fit takes the colour cells only and holds black and white at the estimate as references (the form job 1 scored); else it takes all readings, strips among them. Which form ran is reported. The form with the reference strips on the card is unscored so far; this test scores it.
-- One fit per capture set, with the app's one seed. Job 1 averaged five seeds; a user gets one fit.
+- One fit per capture set, with the app's one seed. Job 1 averaged five seeds; a user gets one fit, so R (the spread between calibrations) has no seed averaging.
 - 3 photos per capture set (job 1 scored pairs).
 
 ## Steps
@@ -87,7 +87,7 @@ In [`test-prints/s3a`](../test-prints/s3a/), built by `app/sims/s3a_files.sim.ts
 
 | File                       | Cards                    | Time          | Filament | Tool changes |
 | -------------------------- | ------------------------ | ------------- | -------- | ------------ |
-| `s3a-calibration-card.3mf` | 1, 16 cells, 123 mm      | 2 h 21 m 41 s | 26.5 g   | 450          |
+| `s3a-calibration-card.3mf` | 1, 16 cells, 123 mm      | 2 h 22 m 4 s | 26.5 g   | 450          |
 | `s3a-evaluation.3mf`       | 2, 16 cells each, 123 mm | 3 h 42 m 9 s  | 42.9 g   | 499          |
 
 Photos: 12.

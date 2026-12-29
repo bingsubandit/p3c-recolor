@@ -20,9 +20,9 @@ export function set3a(): FilamentSet {
     id: 'main3a',
     name: 'main3a',
     filaments: [
+      { ...cyan },
       entry('eSUN', 'PLA+ Brown'),
       entry('Overture', 'Matte PLA Skin'),
-      { ...cyan },
       { ...black, calibrationOnly: true },
       { ...white, calibrationOnly: true },
     ].map((f, i) => ({ ...f, slot: i + 1 })),
@@ -33,16 +33,16 @@ export function set3a(): FilamentSet {
 export function published3a(): Record<number, PublishedHex> {
   const database = `OpenPrintTag database ${OPENPRINTTAG_META.commit.slice(0, 8)}`;
   const source = [
+    'none published: FOGRA39 stand-in (publishedFilaments.ts)',
     `${database}, eSUN PLA+ Brown`,
     `${database}, Overture Matte PLA Skin`,
-    'none published: FOGRA39 stand-in (publishedFilaments.ts)',
     'publishedFilaments.ts, Overture PLA Black',
     'publishedFilaments.ts, Bambu PLA Basic Jade White',
   ];
   return Object.fromEntries(
     set3a().filaments.map((f, i) => [
       f.slot,
-      { hex: f.hex, source: source[i], standIn: i === 2 },
+      { hex: f.hex, source: source[i], standIn: i === 0 },
     ]),
   );
 }
