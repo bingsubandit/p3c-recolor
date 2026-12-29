@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { check3mf, hasPython, meshProblems } from '../../tests/check3mf';
-import { EXAMPLES } from './examples';
+import { EXAMPLES, withGlass } from './examples';
+import type { PaletteState } from './palette';
+import { localThickness } from './partThickness';
 import { convertSource, loadSource } from './textured';
 import { installNodeImageDecoder } from './textured/nodeImage';
 import { exportP3C } from './threemf/export';
@@ -67,10 +69,57 @@ describe('example models', () => {
     }
   });
 
-  it('window: two solid parts, so each can be set to see-through', async () => {
+  it('window: two solid parts, the glass a 1.2 mm pane in the colour that starts transparent', async () => {
     const model = await open('window.3mf');
     expect(model.usedExtruders).toHaveLength(2);
     expect(Object.values(model.groupKinds!)).toEqual(['part', 'part']);
+    const { glass } = EXAMPLES.find((e) => e.id === 'window')!;
+    const pane = model.usedExtruders.filter(
+      (e) => model.sourcePalette[e - 1].toLowerCase() === glass!.toLowerCase(),
+    );
+    expect(pane).toHaveLength(1);
+    expect(
+      localThickness(model.positions, model.states, model.partIds, pane)!.mm,
+    ).toBeCloseTo(1.2, 3);
+  });
+
+  it('glass: only the parts of the example turn transparent, apart from a merged colour of another object', async () => {
+    const example = await open('window.3mf');
+    const object = (colours: Record<number, number>) => ({
+      source: {
+        loaded: example,
+        source: null,
+        texInfo: null,
+        files: null,
+      },
+      colours,
+    });
+    const pal: PaletteState = {
+      targets: { 1: '#4f8fd0', 2: '#7a2e22', 3: '#4f8fd0' },
+      recipes: {},
+      locked: [],
+      separated: [],
+      links: [[1, 3]],
+    };
+    const [frame, pane] = example.usedExtruders;
+    const out = withGlass(pal, object({ [frame]: 2, [pane]: 3 }), '#4F8FD0');
+    expect(out.transparency).toEqual({ 3: { kind: 'clear' } });
+    expect(out.links).toEqual([]);
+    expect(withGlass(pal, object({ [frame]: 2, [pane]: 3 }), undefined)).toBe(
+      pal,
+    );
+    // painted colours are never set
+    const painted = await open('lighthouse.3mf');
+    expect(
+      withGlass(
+        pal,
+        {
+          source: { loaded: painted, source: null, texInfo: null, files: null },
+          colours: Object.fromEntries(painted.usedExtruders.map((e) => [e, e])),
+        },
+        painted.sourcePalette[0],
+      ),
+    ).toBe(pal);
   });
 
   it('slopes: every colour has faces every 15 degrees from wall to flat, and a curve beside them', async () => {

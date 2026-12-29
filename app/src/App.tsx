@@ -56,7 +56,12 @@ import { TextField } from './ui/Field';
 import { Segmented } from './ui/Choice';
 import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
-import { EXAMPLES, fetchExample, type ExampleModel } from './lib/examples';
+import {
+  EXAMPLES,
+  fetchExample,
+  withGlass,
+  type ExampleModel,
+} from './lib/examples';
 import { TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { StageRail, ViewSwitch } from './components/StageTools';
@@ -294,8 +299,13 @@ function initPalette(
   params: OptimizerParams,
   keep?: PaletteState,
   seeThroughSlot?: SeeThroughSlotFn,
+  glass?: string,
 ): PaletteState {
-  const base = freshPalette(sceneColours(objects), keep);
+  const base = withGlass(
+    freshPalette(sceneColours(objects), keep),
+    objects[0],
+    glass,
+  );
   return {
     ...base,
     recipes: solve(base, sceneAreas(objects), params, {
@@ -482,6 +492,17 @@ export default function App({
     const t = setTimeout(() => setInfoState(null), MESSAGE_MS);
     return () => clearTimeout(t);
   }, [info]);
+  /** said after a transparent filament was added, for the model that was open then */
+  const [spoolNote, setSpoolNote] = useState<{
+    text: string;
+    model: LoadedModel;
+    parts: boolean;
+  } | null>(null);
+  /** rows "Show parts" points at */
+  const [marked, setMarked] = useState<ReadonlySet<number>>();
+  useEffect(() => {
+    if (active !== null) setMarked(undefined);
+  }, [active]);
   const [problem, setProblem] = useState<Problem | null>(null);
   const fail = useCallback(
     (
@@ -781,7 +802,11 @@ export default function App({
     (
       ref: ModelRef,
       n: string,
-      { initial = false, tex }: { initial?: boolean; tex?: TexParams } = {},
+      {
+        initial = false,
+        tex,
+        glass,
+      }: { initial?: boolean; tex?: TexParams; glass?: string } = {},
     ) => {
       const saved = restoreRef.current;
       restoreRef.current = null;
@@ -819,7 +844,7 @@ export default function App({
         doc = {
           ...emptyDoc(DEFAULT_PARAMS, history.state.setup),
           objects,
-          pal: initPalette(objects, DEFAULT_PARAMS, undefined, seeFn),
+          pal: initPalette(objects, DEFAULT_PARAMS, undefined, seeFn, glass),
         };
       }
       if (saved || initial) {
@@ -846,7 +871,12 @@ export default function App({
   }, [startup]);
 
   const openBytes = useCallback(
-    async (bytes: ArrayBuffer, n: string, seq = ++loadSeq.current) => {
+    async (
+      bytes: ArrayBuffer,
+      n: string,
+      seq = ++loadSeq.current,
+      glass?: string,
+    ) => {
       setBusy(true);
       try {
         const loaded = await readThreemf(bytes, addAbort.current.signal);
@@ -862,6 +892,7 @@ export default function App({
             files: [{ name: n, data: bytes }],
           },
           n,
+          { glass },
         );
         return true;
       } catch (e) {
@@ -995,7 +1026,7 @@ export default function App({
   );
 
   const openFiles = useCallback(
-    async (given: Given, restoring = false) => {
+    async (given: Given, restoring = false, glass?: string) => {
       // before anything here clears the message
       const pending = problemRef.current;
       let files: File[];
@@ -1042,7 +1073,8 @@ export default function App({
       addAbort.current = new AbortController();
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        await openBytes(await threemf.arrayBuffer(), leaf(threemf.name), seq);
+        const bytes = await threemf.arrayBuffer();
+        await openBytes(bytes, leaf(threemf.name), seq, glass);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -1106,10 +1138,10 @@ export default function App({
 
   const [showExamples, setShowExamples] = useState(false);
   const loadExample = useCallback(
-    async ({ file }: ExampleModel) => {
+    async ({ file, glass }: ExampleModel) => {
       setProblem(null);
       try {
-        await openFiles([await fetchExample(file)]);
+        await openFiles([await fetchExample(file)], false, glass);
       } catch {
         fail('The example is missing', 'Open your own model instead.', true);
       }
@@ -1117,10 +1149,10 @@ export default function App({
     [openFiles, fail],
   );
 
-  const addExample = async ({ file }: ExampleModel) => {
+  const addExample = async ({ file, glass }: ExampleModel) => {
     setProblem(null);
     try {
-      addModels([await fetchExample(file)]);
+      addModels([await fetchExample(file)], glass);
     } catch {
       fail('The example is missing', 'Open your own model instead.', true);
     }
@@ -1246,6 +1278,7 @@ export default function App({
     given: Given,
     seq: number,
     pending: Problem['addFiles'],
+    glass?: string,
   ) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
@@ -1306,6 +1339,8 @@ export default function App({
       for (const r of read) {
         const object = placedObject(r.ref, r.name, { tex: r.tex });
         next = { ...next, ...joinObject(next.objects, next.pal, object) };
+        const joined = next.objects[next.objects.length - 1];
+        next = { ...next, pal: withGlass(next.pal, joined, glass) };
         split(next.objects[next.objects.length - 1]);
       }
       history.commit(
@@ -1352,10 +1387,10 @@ export default function App({
       .then(() => job(seq))
       .finally(() => setAdding((n) => n - 1));
   };
-  const addModels = (given: Given) => {
+  const addModels = (given: Given, glass?: string) => {
     // before inTurn clears the message
     const pending = problemRef.current;
-    inTurn((seq) => addNowRef.current(given, seq, pending));
+    inTurn((seq) => addNowRef.current(given, seq, pending, glass));
   };
 
   /**
@@ -2590,6 +2625,28 @@ export default function App({
       extra: { objects: [...own.objects] },
     });
   };
+  const onTransparentAdded = (kind: 'clear' | 'tinted') => {
+    const loaded = objects[0]?.source.loaded;
+    if (!loaded || Object.keys(pal.transparency ?? {}).length) return;
+    const parts = rowList.some((r) => r.kind === 'part');
+    setSpoolNote({
+      model: loaded,
+      parts,
+      text: parts
+        ? `${kind === 'clear' ? 'Clear' : 'Tinted clear'} added. Set a part's transparency to use it.`
+        : 'This model has no part that can be transparent.',
+    });
+  };
+  const showParts = () => {
+    setSpoolNote(null);
+    setShowPrinter(false);
+    setSheetOpen(true);
+    setSheetTab('palette');
+    setActive(null);
+    setMarked(
+      new Set(rowList.filter((r) => r.kind === 'part').map((r) => r.id)),
+    );
+  };
   // colours whose mix uses a filament that is not calibrated: less certain
   const uncalUsed = useMemo(
     () =>
@@ -3544,6 +3601,7 @@ export default function App({
                 mixFilaments={fset.filaments}
                 calStates={calStates}
                 freezeOrder={editingTarget}
+                marked={marked}
                 order={order}
                 farOnly={farOnly}
                 hidden={hidden}
@@ -3926,6 +3984,22 @@ export default function App({
             {fset.name}?
           </Message>
         )}
+        {spoolNote &&
+          spoolNote.model === objects[0]?.source.loaded &&
+          !Object.keys(pal.transparency ?? {}).length && (
+            <Message
+              kind="done"
+              testId="transparent-added"
+              onClose={() => setSpoolNote(null)}
+              actions={
+                spoolNote.parts && (
+                  <LinkButton onClick={showParts}>Show parts</LinkButton>
+                )
+              }
+            >
+              {spoolNote.text}
+            </Message>
+          )}
         {info && (
           <Message
             kind={info.warn ? 'warn' : 'done'}
@@ -3998,6 +4072,7 @@ export default function App({
                 : setInfo(text, { undo: o?.undo, sticky: !!o?.undo })
             }
             onClose={() => setShowPrinter(false)}
+            onTransparentAdded={onTransparentAdded}
             onCalibrate={() => {
               setShowPrinter(false);
               setShowCal(true);

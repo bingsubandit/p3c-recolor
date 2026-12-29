@@ -211,25 +211,34 @@ def details() -> list[Part]:
 
 # ---- window: a plain frame and a pane, each its own solid part ----------------------------------------------
 
-FRAME, PANE = "#7A2E22", "#A9D4F0"
+FRAME, PANE = "#7A2E22", "#4F8FD0"
 
 
 def window() -> list[Part]:
     xs = [0.0, 4.0, 10.0, 50.0, 56.0, 60.0]
     ys = [0.0, 5.0, 8.0, 11.0, 16.0]
     zs = [0.0, 4.0, 10.0, 42.0, 48.0]
+    # the pane is 1.2 mm in the middle of the 6 mm wall
+    glass = [7.4, 8.6]
 
-    def pane(c):
-        return 10 < c[0] < 50 and 5 < c[1] < 11 and 10 < c[2] < 42
+    def opening(c):
+        return 10 < c[0] < 50 and 10 < c[2] < 42
 
     def frame(c):
         sill = c[2] < 4
         wall = 4 < c[0] < 56 and 5 < c[1] < 11
-        return sill or (wall and not pane(c))
+        return sill or (wall and not opening(c))
 
     return [
         blocks(xs, ys, zs, frame, lambda c, n: FRAME, painted=False),
-        blocks(xs, ys, zs, pane, lambda c, n: PANE, painted=False),
+        blocks(
+            [10.0, 50.0],
+            glass,
+            [10.0, 42.0],
+            lambda c: True,
+            lambda c, n: PANE,
+            painted=False,
+        ),
     ]
 
 
