@@ -47,7 +47,7 @@ import { refineForTargets } from '../src/lib/calibration/refine';
 import { modelToJson } from '../src/lib/calibration/store';
 import { BUILTIN_SET } from '../src/lib/filaments';
 import { ESTIMATE_SEED } from '../src/lib/genericOptics';
-import { DEFAULT_ANGLES, type RecipeTable } from '../src/lib/lightmodel/bake';
+import { DEFAULT_ANGLES } from '../src/lib/lightmodel/bake';
 import { bakeRecord, bakeSnapshot } from '../src/lib/lightmodel/bakeCore';
 import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import { predictionConfigRecord } from '../src/lib/predictionConfig';
@@ -187,17 +187,12 @@ it(`job 1 calibrations: ${ARM} on ${SET_ID}, ${JOB1_FIT_SEEDS.length} seeds`, as
     try {
       if (!free.length)
         throw new Error('the accepted cells determine no filament');
-      const res = await fitAndBake(
-        start.model,
-        obs,
-        defaultTable as unknown as RecipeTable,
-        {
-          fit: calibratedFitOptions(def, start.fitOptions(free, SMOKE), seed),
-          photons: PHOTONS,
-          engine90: SMOKE ? { photons: SMOKE } : {},
-          workers: 0,
-        },
-      );
+      const res = await fitAndBake(start.model, obs, defaultTable, {
+        fit: calibratedFitOptions(def, start.fitOptions(free, SMOKE), seed),
+        photons: PHOTONS,
+        engine90: SMOKE ? { photons: SMOKE } : {},
+        workers: 0,
+      });
       const msFitBake = Date.now() - t1;
       setTable(res.table as unknown as Table);
       const calibrated = predictAll(fixed);

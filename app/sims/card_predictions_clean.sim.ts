@@ -14,7 +14,7 @@ import {
   type FilamentSet,
 } from '../src/lib/filaments';
 import { bakeRecipes } from '../src/lib/lightmodel/bakeCore';
-import { hexToLin, linToHex, linToLab, type RGB } from '../src/lib/color';
+import { linToHex, linToLab, type RGB } from '../src/lib/color';
 import {
   internalDiffuseReflectance,
   plaIndex,

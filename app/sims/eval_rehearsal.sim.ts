@@ -55,7 +55,6 @@ import {
 import { fitAndBake } from '../src/lib/calibration/fit';
 import { hexToLin, linToHex, type RGB } from '../src/lib/color';
 import type { FilamentSet } from '../src/lib/filaments';
-import type { RecipeTable } from '../src/lib/lightmodel/bake';
 import { CALIBRATED_PHOTONS } from '../src/lib/lightmodel/bakeCore';
 import { predictedLin, setTable, type Table } from '../src/lib/optimizer';
 import { setActiveFilamentSet } from '../src/lib/printers';
@@ -191,21 +190,16 @@ it.skipIf(!process.env.SIM_OUT)(
           let table: Table | null = null;
           let error: string | null = null;
           try {
-            const res = await fitAndBake(
-              start.model,
-              obs,
-              estimate as unknown as RecipeTable,
-              {
-                fit: calibratedFitOptions(
-                  def,
-                  start.fitOptions(cov.calibrated, FULL ? null : PHOTONS),
-                  seed,
-                ),
-                photons: FULL ? CALIBRATED_PHOTONS : PHOTONS,
-                engine90: FULL ? {} : { photons: PHOTONS },
-                workers: 0,
-              },
-            );
+            const res = await fitAndBake(start.model, obs, estimate, {
+              fit: calibratedFitOptions(
+                def,
+                start.fitOptions(cov.calibrated, FULL ? null : PHOTONS),
+                seed,
+              ),
+              photons: FULL ? CALIBRATED_PHOTONS : PHOTONS,
+              engine90: FULL ? {} : { photons: PHOTONS },
+              workers: 0,
+            });
             table = res.table as unknown as Table;
           } catch (e) {
             error = String((e as Error).message);

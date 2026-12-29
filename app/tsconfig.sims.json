@@ -23,5 +23,13 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["sims"]
+  "include": ["sims"],
+  "exclude": [
+    // Frozen by sha256 (project/test-prints/s3b-flat-tops/SHA256SUMS): unused constant only, not edited.
+    "sims/s3b_flat_tops.sim.ts",
+    // Frozen by sha256 (project/test-prints/s3b-tops/predictions.json, sim_file): two type errors, not edited.
+    "sims/s3b_top_methods.sim.ts",
+    // Measures the partial-bake export, removed in 2879dfd4: fails at run time on this code. Reproduce at ae6e24c3.
+    "sims/partial_export.sim.ts"
+  ]
 }

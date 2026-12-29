@@ -31,7 +31,7 @@ import { statOf } from '../src/lib/calibration/v3/sample';
 import { readPaperStrip } from '../src/lib/calibration/v3/paper';
 import { quadPixels } from '../src/lib/calibration/v3/sample';
 import { cmykwPlan } from '../src/lib/calibration/v3/synth';
-import type { V3, V3Photo } from '../src/lib/calibration/v3/types';
+import type { V3Photo } from '../src/lib/calibration/v3/types';
 
 const plan = cmykwPlan();
 
@@ -219,7 +219,7 @@ it('measure', async () => {
             m.camera,
           )
         : undefined;
-    const proj = (q: V3[]) =>
+    const proj = (q: Parameters<typeof projectQuad>[1]) =>
       projectQuad(m.camera, q).map((p) => [+p.x.toFixed(1), +p.y.toFixed(1)]);
     writeFileSync(
       join(out, e.key + '.json'),

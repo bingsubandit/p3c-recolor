@@ -85,10 +85,11 @@ export async function runCalibration({
   const saved = lmmapFit()
     ? Sets.calibrationStatus().flatMap((s, i) => (s.calibrated ? [i] : []))
     : [];
-  let fromStore = false;
+  const keepsSaved = (free: readonly number[]) =>
+    saved.some((i) => !free.includes(i));
   const run = await fitCard({
-    unwanted: (_model, free) =>
-      (fromStore = saved.some((i) => !free.includes(i))),
+    // no table of the fit's own model then: it is baked from the store after the fit is recorded
+    unwanted: (_model, free) => keepsSaved(free),
     set: Sets.activeSet(),
     // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
     // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
@@ -127,7 +128,7 @@ export async function runCalibration({
   const allDone = Sets.calibrationStatus().every((f) => f.calibrated);
   const sharedTerms = Sets.sharedTermsKey();
   let applies = { model: res.fit.model, table: res.table };
-  if (fromStore) {
+  if (keepsSaved(free)) {
     const model = Sets.composeModel(Sets.activeSet());
     onProgress?.('bake', 0);
     // no signal: the fit is recorded already, so there is nothing left to cancel
@@ -167,6 +168,11 @@ export async function runCalibration({
 
 export interface CardFitInput {
   set: FilamentSet;
+  /**
+   * The calibration being done again fitted black or white: `lmmap` then takes every reading, as today's fit does, so
+   * that they are fitted again and not replaced by references.
+   */
+  everyReading?: boolean;
   /** the model whose shared terms and held filaments the fit starts from, read once the coverage is known */
   inUse: () => Model;
   /** the table the new one replaces (its filaments, roles and most filaments per mix) */
@@ -255,6 +261,7 @@ export async function fitCard({
   onCoverage,
   onEstimate,
   unwanted,
+  everyReading,
 }: CardFitInput) {
   // With `lmmap` the fit starts from the estimate: no optics carried over (not the set's, not an earlier fit's, not
   // shared terms). Its readings are the scored ones where the card allows (`scoredForm`), else today's.
@@ -278,9 +285,17 @@ export async function fitCard({
         })
       : clean;
   onProgress?.('coverage', 0);
-  const scored = clean
-    ? await scoredForm(plan, clean, set, photographed.photos, accepted, signal)
-    : undefined;
+  const scored =
+    clean && !everyReading
+      ? await scoredForm(
+          plan,
+          clean,
+          set,
+          photographed.photos,
+          accepted,
+          signal,
+        )
+      : undefined;
   const fitted = scored?.fitted ?? read;
   const cardPhotos = scored ? { ...photographed, dropped: [] } : photographed;
   const obs = buildObservations(plan, fitted);

@@ -5,6 +5,8 @@ import * as Sets from '../sets';
 import { genericShared } from '../genericOptics';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { planCard } from './card';
+import { lookupFit } from './records';
+import { calibrations } from './recordStore';
 import type { CardCoverage } from './cardCoverage';
 import { cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
@@ -104,7 +106,8 @@ describe('runCalibration', () => {
     expect(currentCalibration()?.meta).toMatchObject({
       before: 3,
       after: 1,
-      nObservations: measured.length,
+      // every filament is determined: the scored form, colour cells only
+      nObservations: plan.cells,
     });
     expect(currentCalibration()?.meta.partial).toBeUndefined();
   });
@@ -177,13 +180,27 @@ describe('shared terms of a new calibration', () => {
     expect(terms(Sets.composeModel(Sets.activeSet()))).toEqual(genericShared());
   });
 
-  it('a partial calibration keeps the terms of the model in use, which the held filaments were fitted with', async () => {
+  it('a partial calibration starts from the estimate, and a filament it does not determine keeps its saved one', async () => {
     await calibratedOnOldTerms();
-    coverage.mockReturnValue([0, 1, 2]);
+    const saved = calibrations().records[0];
+    const before = Sets.composeModel(Sets.activeSet());
+    // one colour is not determined: today's readings, and only the other two move
+    coverage.mockReturnValue([0, 1]);
     await runCalibration(input());
-    expect(started.mock.lastCall![0]).toMatchObject(OLD);
-    expect(currentModel()).toMatchObject(OLD);
-  });
+    expect(terms(started.mock.lastCall![0])).toEqual(genericShared());
+    // the record it was saved in is as it was, and still the one in use
+    expect(calibrations().records).toContainEqual(saved);
+    for (const i of [2, 3, 4]) {
+      const key = saved.filaments[i].key;
+      expect(lookupFit(calibrations(), key, saved.printerModel).record).toEqual(
+        saved,
+      );
+    }
+    // and the table in effect is of what is stored, not of the estimate the fit held it at
+    const now = Sets.composeModel(Sets.activeSet());
+    expect(currentModel().filaments).toEqual(now.filaments);
+    expect(now.filaments[2].mut).toEqual(before.filaments[2].mut);
+  }, 120_000);
 
   it('a set on the current terms starts from exactly the model in use with the fitted filaments reset', async () => {
     await Sets.recordFit(currentModel(), all);
