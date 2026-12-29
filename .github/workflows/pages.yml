@@ -1,7 +1,8 @@
 name: Deploy site to GitHub Pages
 # Deploys only after CI succeeded for the same commit on main, or a manual dispatch for a commit whose CI
 # passed (see the guard job; the tests are not re-run here, so a flaky
-# test cannot block a deploy that CI already passed, and nothing untested deploys).
+# test cannot block a deploy that CI already passed, and nothing untested deploys: a CI run that skipped the
+# app tests succeeds only when the same code passed them before, tools/ci_scope.py).
 on:
   workflow_run:
     workflows: [CI]
