@@ -8,8 +8,9 @@ export interface Shells {
   closed: boolean[];
   /** a closed shell wound inwards: its front faces are the exits */
   inward: boolean[];
-  /** mean chord 4 V / S of a closed shell (Cauchy), mm; 0 when open */
-  chord: number[];
+  /** volume and surface of a closed shell, mm3 and mm2; 0 when open */
+  volume: number[];
+  area: number[];
 }
 
 const cache = new WeakMap<Float32Array, Shells>();
@@ -37,7 +38,8 @@ export function shellsOf(
   }
   const closed: boolean[] = [];
   const inward: boolean[] = [];
-  const chord: number[] = [];
+  const volumes: number[] = [];
+  const areas: number[] = [];
   for (const list of tris) {
     const verts = new Float64Array(list.length * 9);
     list.forEach((t, k) => verts.set(p.subarray(t * 9, t * 9 + 9), k * 9));
@@ -65,10 +67,11 @@ export function shellsOf(
         a[2] * (b[0] * c[1] - b[1] * c[0]);
     }
     inward.push(volume < 0);
-    // V = volume / 6, S = area / 2
-    chord.push(area ? ((4 / 3) * Math.abs(volume)) / area : 0);
+    // `volume` is six times the body's, `area` twice its surface
+    volumes.push(Math.abs(volume) / 6);
+    areas.push(area / 2);
   }
-  const out = { of, closed, inward, chord };
+  const out = { of, closed, inward, volume: volumes, area: areas };
   cache.set(model.positions, out);
   return out;
 }

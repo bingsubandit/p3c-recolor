@@ -57,6 +57,24 @@ const COLOUR = `
 }
 `;
 
+/**
+ * The alpha painted surfaces are drawn with: 1, except while the peeled view draws its opaque picture, where
+ * PRINTED_ALPHA tells the printed surfaces from the floor (viewerPeel.ts).
+ */
+export const surfaceAlpha = { value: 1 };
+export const PRINTED_ALPHA = 0.5;
+
+/** Draw a material's surfaces as printed ones (`surfaceAlpha`). Call inside its `onBeforeCompile`. */
+export function markPrinted(sh: THREE.WebGLProgramParametersWithUniforms) {
+  sh.uniforms.uSurfaceAlpha = surfaceAlpha;
+  sh.fragmentShader =
+    'uniform float uSurfaceAlpha;\n' +
+    sh.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      '#include <dithering_fragment>\ngl_FragColor.a *= uSurfaceAlpha;',
+    );
+}
+
 export function createPaint(): Paint {
   const uniforms: Paint['uniforms'] = {
     uLut: { value: texture(new Float32Array(LUT_STEPS * LUT_ROWS * 4)) },
@@ -74,6 +92,7 @@ export function createPaint(): Paint {
       material.onBeforeCompile = (sh, renderer) => {
         before(sh, renderer);
         Object.assign(sh.uniforms, uniforms);
+        markPrinted(sh);
         sh.vertexShader =
           PARS +
           sh.vertexShader.replace(

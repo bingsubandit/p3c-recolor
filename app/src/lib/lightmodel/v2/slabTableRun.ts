@@ -1,6 +1,7 @@
 // The peeled view's rows (wall tables) off the main thread, one worker, cached by optics and wall depth.
 import type { LightRow } from '../../peelLight';
-import { lightRow, slabKey, type SlabOptics } from './slabTable';
+import { lightRow } from './lightRow';
+import { slabKey, type SlabOptics } from './slabTable';
 // inline: the single-file build cannot load a separate worker script (see lightmodel/bake.ts)
 import SlabWorker from './slabTable.worker?worker&inline';
 
