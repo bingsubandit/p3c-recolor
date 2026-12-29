@@ -67,6 +67,27 @@ neighbours here, because a lone slab has no picture detail to resolve. The angle
 g). Pass: g within 0.3 dE00 (median and every cell reported), and a to g assigned. Stop: more than 1 dE00 left at g,
 or a step of the ladder that no named switch explains.
 
+## Step 1, result: **passed (E1: 0.06 dE00 with everything off, limit 0.3; nothing unexplained)**
+
+Run 52608134800. Median dE00 to the true value over the 16 cells, roughness 0.1 / 0.4:
+
+| rung | scene                       | error       | what the switch removed (dE00 between this rung's readings and the one above, median; worst cell) |
+| ---- | --------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| a    | 200 drawn lightings         | 2.40 / 4.38 |                                                                                                   |
+| b    | 48 lamps equal              | 2.61 / 4.16 | lamps' distribution: nothing to speak of                                                          |
+| c    | uniform sky                 | 2.45 / 4.43 | paper, phone, room: nothing to speak of                                                           |
+| d    | surface off                 | 0.73        | **rough ridged surface: 1.66; 2.2** (0.1) and **3.47; 4.4** (0.4)                                  |
+| e    | twice the resolution        | 0.70        | coarse picture: 0.24; 0.5                                                                         |
+| f    | neighbours off, camera angle | 0.20       | neighbours and edges: 0.68; 3.7 (the yellow cell)                                                  |
+| g    | along the normal            | 0.06 (max 0.12) | angle of view: 0.16; 0.8                                                                      |
+
+- The common error is mostly the surface: the true value is that of a flat smooth face, and the reader's ratio does not
+  take out what a rough ridged face adds. It doubles from roughness 0.1 to 0.4, which is not measured.
+- Next is light crossing between neighbours, almost all of it in one cell: solid yellow, beside a black strip, reads its
+  red channel 0.67 where the plastic's true value is 0.76, with the surface off (alone on an endless slab: 0.76). The
+  reader has no correction for this; the model says it happens, no photo was asked.
+- The eight predictions of step 1 held. Medians do not add.
+
 ## Step 2, predictions (written before the run)
 
 `cycles/photos.py` holds every range and seed; drawn from them, before any picture:
