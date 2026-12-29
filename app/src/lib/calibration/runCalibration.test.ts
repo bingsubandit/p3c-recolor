@@ -1,6 +1,7 @@
 // The calibration run on its own: what it reports, records and applies, and that an abort or a changed set leaves
 // nothing behind. Coverage and fit (Monte Carlo) are stood in for; the sets and the calibration store are real.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILTIN_SET } from '../filaments';
 import * as Sets from '../sets';
 import { genericShared } from '../genericOptics';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -15,6 +16,7 @@ import { currentCalibration, currentModel, currentTable } from './store';
 const coverage = vi.fn<() => number[]>();
 const started = vi.fn<(m: ReturnType<typeof currentModel>) => void>();
 const fitting = vi.fn<() => Promise<void>>();
+const seen = vi.fn<(comps: number[] | undefined) => void>();
 vi.mock('./cardCoverageRun', async (orig) => ({
   ...(await orig<typeof import('./cardCoverageRun')>()),
   runCoverage: async () => ({
@@ -29,12 +31,14 @@ vi.mock('./fit', async (orig) => ({
     table: ReturnType<typeof currentTable>,
     o: {
       signal: AbortSignal;
+      seeThrough?: { comps: number[] };
       onStage: (s: 'fit' | 'bake') => void;
       onFit: (f: number) => void;
       onBake: (d: number, t: number) => void;
     },
   ) => {
     started(model);
+    seen(o.seeThrough?.comps);
     o.onStage('fit');
     o.onFit(0.5);
     await fitting();
@@ -80,6 +84,18 @@ afterEach(async () => {
 });
 
 describe('runCalibration', () => {
+  it('bakes the see-through filaments of the set as such', async () => {
+    await Sets.saveSet({
+      id: 'see',
+      name: 'see',
+      filaments: BUILTIN_SET.filaments.map((f, i) =>
+        i ? f : { ...f, transparency: { kind: 'tinted' as const } },
+      ),
+    });
+    await runCalibration(input());
+    expect(seen).toHaveBeenLastCalledWith([0]);
+  });
+
   it('reports the stages, records the fit and applies the table', async () => {
     const progress: [string, number][] = [];
     const onSummary = vi.fn();
