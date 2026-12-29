@@ -3,51 +3,31 @@ name: Card render Cycles check
 # branch that changes the check.
 on:
   workflow_dispatch:
-  push:
-    branches: [cardrender-render]
-    paths:
-      ["tools/cardrender/cycles/**", ".github/workflows/cardrender-cycles.yml"]
 permissions:
   contents: read
 jobs:
   render:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
         include:
-          - name: face-0.1
-            run: diag.py render ../render/scenes/card_0056.json face ../../../out --alpha 0.1 --scale 6 --samples 64
-          - name: face-0.4
-            run: diag.py render ../render/scenes/card_0056.json face ../../../out --alpha 0.4 --scale 6 --samples 64
-          - name: level-ref
-            run: diag.py render ../render/scenes/card_0056.json ref ../../../out
-          - name: level-black-volume
-            run: diag.py render ../render/scenes/card_0056.json black-volume ../../../out
-          - name: level-no-surface
-            run: diag.py render ../render/scenes/card_0056.json no-surface ../../../out
-          - name: level-white-dim
-            run: diag.py render ../render/scenes/card_0056.json white-dim ../../../out
-          - name: level-light-uniform
-            run: diag.py render ../render/scenes/card_0056.json light-uniform ../../../out
-          - name: level-no-phone
-            run: diag.py render ../render/scenes/card_0056.json no-phone ../../../out
-          - name: t1-ref
-            run: diag.py render ../render/scenes/t1_0048.json ref ../../../out
-          - name: t1-groove-overlap
-            run: diag.py render ../render/scenes/t1_0048.json groove-overlap ../../../out
-          - name: t1-groove-none
-            run: diag.py render ../render/scenes/t1_0048.json groove-none ../../../out
+          - name: basis-part-0.1
+            run: basis.py basis_part.json ../../../out --alpha 0.1
+          - name: basis-full-0.1
+            run: basis.py basis_full.json ../../../out --alpha 0.1
+          - name: basis-full-0.4
+            run: basis.py basis_full.json ../../../out --alpha 0.4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
-      - run: pip install bpy==5.3.1 numpy scipy
+      - run: pip install bpy==5.3.1 numpy scipy OpenEXR
       - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
         run: |
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
