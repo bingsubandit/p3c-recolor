@@ -96,6 +96,8 @@ export async function bakeFitted(
   opts: {
     photons?: number;
     engine90?: BakeOptions['engine90'] | false;
+    /** the set's see-through filaments (filaments.ts, `seeThroughBake`) */
+    seeThrough?: BakeOptions['seeThrough'];
     workers?: number;
     onBake?: (done: number, total: number) => void;
     signal?: AbortSignal;
@@ -112,6 +114,7 @@ export async function bakeFitted(
     photons: opts.photons,
     ...(opts.engine90 === false ? {} : { engine90: opts.engine90 ?? {} }),
     workers: opts.workers,
+    seeThrough: opts.seeThrough,
     onProgress: opts.onBake,
     signal: opts.signal,
   });
@@ -131,6 +134,8 @@ export async function fitAndBake(
     photons?: number;
     /** 90-degree column on the engine (default: planned photons); `false` keeps the v1 kernel */
     engine90?: BakeOptions['engine90'] | false;
+    /** see `bakeFitted` */
+    seeThrough?: BakeOptions['seeThrough'];
     workers?: number;
     onFit?: (fraction: number) => void;
     onBake?: (done: number, total: number) => void;
