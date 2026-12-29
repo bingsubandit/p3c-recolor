@@ -223,3 +223,26 @@ keeps light from the inside out of it) with its top lines, on white paper, photo
 around the lamp's mirror direction; alpha is the value whose renders of that geometry give the same highlight width and
 fall-off, fitted on some angles and checked on the others. The old photos cannot do it: their lights are themselves
 fitted, from matt paper.
+
+## Correction to steps 3 and 4: "white wall" was the black strip
+
+The patch named "white wall" above (card crop, u 116 to 119) is the card's black end strip (material 0 of the scene);
+"mixed wall" is a colour cell; the "white strip" of the roughness table is the same black strip, and "mixed patch over
+the white strip" is a cell over black. The crop held a black strip and no white one, not the other way round. The
+numbers stand under those names: the black strip renders at 0.64 of the photo, the black base top at 1.82.
+
+## Roughness in a reading (lead; criterion written before the renders)
+
+The card's end face with its own white strip, two colour cells and black strip is rendered at alpha 0.1 and 0.4
+(`cycles/diag.py`, variant `face`). Each cell is read as the reader does: (cell - black) / (white - black) per linear
+channel, put on the reader's base colours, then Lab. The change between the two alphas in dE00 is set against the
+reader's photo-to-photo spread on the opened job 1 photos (same card, different light: median 1.40 dE00 over 188
+leave-one-out comparisons). **If both cells change by less than 1.40, roughness is no longer an obstacle and stays a
+stated range; otherwise it remains one.**
+
+## Levels (diagnosis only)
+
+One part switched at a time in the small card crop (`cycles/diag.py`): the black plastic's light from inside, all
+surface reflection, white's albedo, the fitted lights' brightness pattern, the phone. Each patch is compared with the
+photo, and with the paper of the same picture, which takes the exposure out. Nothing is adopted from it. T1: the top
+lines' grooves as now (0.1 mm, half-round), as two overlapping half-round ends leave them (0.038 mm), and flat.
