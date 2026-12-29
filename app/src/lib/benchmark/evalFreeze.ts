@@ -65,6 +65,9 @@ export interface EvalCalibration {
   seed: number;
   /** the fitted table; null: the fit failed and the user keeps the fallback table */
   table: Table | null;
+  /** the fit's form, for the record: the filaments it determined and those it held as references (0-based) */
+  free?: number[];
+  references?: number[];
 }
 
 export interface EvalFreezeOptions {
@@ -217,6 +220,7 @@ export async function freezeEval(o: EvalFreezeOptions) {
       set: c.set,
       seed: c.seed,
       status: c.table ? 'ok' : 'failed',
+      ...(c.free ? { free: c.free, references: c.references } : {}),
     };
     calibrations.push({
       ...meta,
