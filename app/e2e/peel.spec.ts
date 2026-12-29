@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import type { Box, Scenario } from './peelHarness';
 
@@ -380,7 +380,7 @@ async function seeThroughCube(page: Page, query: string) {
     .check();
 }
 
-test('peel app: an opaque model is drawn pixel for pixel as without ?peel', async ({ browser }) => {
+test('peel app: an opaque model is drawn pixel for pixel as without peeling', async ({ browser }) => {
   const shot = async (query: string) => {
     const page = await browser.newPage();
     await app(page, query, 'painted_cube.3mf', null);
@@ -390,7 +390,9 @@ test('peel app: an opaque model is drawn pixel for pixel as without ?peel', asyn
     await page.close();
     return png;
   };
-  expect((await shot('&peel')).equals(await shot(''))).toBe(true);
+  const before = await shot('&peel=0');
+  expect((await shot('')).equals(before)).toBe(true);
+  expect((await shot('&peel')).equals(before)).toBe(true);
 });
 
 /** The see-through cube, peeled and at rest; the page's errors are collected. */
@@ -450,7 +452,7 @@ test('peel app: a see-through part is peeled, picked and turned', async ({ page 
   await atRest(page);
 
   // and it is not the picture without peeling
-  await page.goto('/?calphotons=100');
+  await page.goto('/?calphotons=100&peel=0');
   await expect(page.locator('.palette .row').first()).toBeVisible();
   await page.waitForTimeout(1500);
   expect((await picture(page)).equals(peeled)).toBe(false);
@@ -598,7 +600,7 @@ test('peel app: on a phone the readout is a small button clear of the model cont
   }
 });
 
-test('peel app: without float textures the view stays opaque', async ({ page }) => {
+test('peel app: without float textures the view without peeling draws', async ({ page }) => {
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
     const real = Reflect.get(proto, 'getExtension') as (
@@ -613,4 +615,124 @@ test('peel app: without float textures the view stays opaque', async ({ page }) 
   await expect(view(page)).not.toHaveAttribute('data-peel');
   await page.locator('.peelreadout button').click();
   await expect(page.locator('.peelreadout')).toContainText('no layers');
+});
+
+/**
+ * The pictures' times decide, and this machine's are not a device's: a clock a thousand times slow. It still runs, so
+ * that the page's own waits end.
+ */
+function fastClock() {
+  const real = performance.now.bind(performance);
+  performance.now = () => real() / 1000;
+}
+
+/** A renderer with a graphics card's name: this machine's rasterises in software, where peeling is not tried. */
+function graphicsCard() {
+  const gl = WebGL2RenderingContext.prototype;
+  const real = gl.getParameter;
+  gl.getParameter = function (this: WebGL2RenderingContext, p: number) {
+    // UNMASKED_RENDERER_WEBGL
+    return p === 0x9246 ? 'a graphics card' : real.call(this, p);
+  };
+}
+
+/** The see-through cube as `?peel=0` draws it. */
+async function unpeeled(browser: Browser) {
+  const page = await browser.newPage();
+  await seeThroughCube(page, '&peel=0');
+  await page.waitForTimeout(1500);
+  const png = await picture(page);
+  await page.close();
+  return png;
+}
+
+test('peel app: by default it peels without a readout, and follows Show transparency', async ({ page }) => {
+  await page.addInitScript(graphicsCard);
+  await page.addInitScript(fastClock);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seeThroughCube(page, '');
+  await atRest(page);
+  await expect(page.locator('.peelreadout')).toHaveCount(0);
+  const show = page.getByRole('button', {
+    name: 'Show transparency',
+    exact: true,
+  });
+  await show.click();
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  await show.click();
+  await atRest(page);
+  expect(errors).toEqual([]);
+});
+
+test('peel app: a lost context ends the peeling for good', async ({ browser, page }) => {
+  await page.addInitScript(graphicsCard);
+  await page.addInitScript(fastClock);
+  await seeThroughCube(page, '');
+  await atRest(page);
+  await page.locator('.viewer canvas').evaluate(async (canvas) => {
+    const lose = (canvas as HTMLCanvasElement)
+      .getContext('webgl2')!
+      .getExtension('WEBGL_lose_context')!;
+    const event = (name: string) =>
+      new Promise((done) =>
+        canvas.addEventListener(name, done, { once: true }),
+      );
+    const gone = event('webglcontextlost');
+    lose.loseContext();
+    await gone;
+    await new Promise((done) => setTimeout(done, 50));
+    const back = event('webglcontextrestored');
+    lose.restoreContext();
+    await back;
+  });
+  await expect(view(page)).toHaveAttribute('data-peel-off', 'lost');
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  expect(
+    await difference(page, await unpeeled(browser), await picture(page)),
+  ).toEqual({ pixels: 0, worst: 0, box: [] });
+});
+
+test('peel app: a device whose pictures stay too slow draws without peeling', async ({ page }) => {
+  await page.addInitScript(graphicsCard);
+  // each read back of the timed picture takes 150 ms more
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const real = gl.readPixels as (...a: unknown[]) => void;
+    Reflect.set(gl, 'readPixels', function (this: unknown, ...a: unknown[]) {
+      const end = Date.now() + 150;
+      while (Date.now() < end);
+      real.apply(this, a);
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seeThroughCube(page, '');
+  // the samples at rest are given up first, then the peeling: turning the view draws the pictures that show it
+  const canvas = page.locator('.viewer canvas');
+  await expect(async () => {
+    await canvas.hover();
+    await page.mouse.wheel(0, 1);
+    await expect(view(page)).toHaveAttribute('data-peel-off', 'slow', {
+      timeout: 3000,
+    });
+  }).toPass({ timeout: 90_000 });
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  await page.waitForTimeout(1000);
+  await expect(view(page)).not.toHaveAttribute('data-peel');
+  expect(errors).toEqual([]);
+});
+
+test('peel app: software rendering draws without peeling from the start', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const real = gl.getParameter;
+    gl.getParameter = function (this: WebGL2RenderingContext, p: number) {
+      return p === 0x9246 ? 'llvmpipe' : real.call(this, p);
+    };
+  });
+  await seeThroughCube(page, '');
+  await expect(view(page)).toHaveAttribute('data-peel-off', 'software');
+  await page.waitForTimeout(1500);
+  await expect(view(page)).not.toHaveAttribute('data-peel');
 });

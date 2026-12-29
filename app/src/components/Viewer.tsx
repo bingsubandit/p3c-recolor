@@ -25,7 +25,12 @@ import { loadStanding } from '../lib/standingFacesRun';
 import type { ViewFrame } from '../hooks/useOrientation';
 import { createBuildPlate, type PlateSpec } from './buildPlate';
 import { getMatchLevel } from '../lib/optimizer';
-import type { PeelSetup } from '../lib/peelSetup';
+import {
+  PEEL_DEBUG,
+  peelSlow,
+  softwareGl,
+  type PeelSetup,
+} from '../lib/peelSetup';
 import { TRACE_PER_CHORD, TRACE_PER_CHORD_REST } from '../lib/peelTrace';
 import { PeelReadout, type PeelReadoutHandle } from './PeelReadout';
 import {
@@ -117,7 +122,7 @@ interface Props {
   /** light-model optics per filament slot; with `transparency` on, translucent regions render see-through */
   optics?: OpticsSource;
   transparency?: boolean;
-  /** ?peel: see-through regions are depth-peeled (components/viewerPeel.ts), with a readout of the frame time */
+  /** see-through regions are depth-peeled (components/viewerPeel.ts); absent: ?peel=0 */
   peel?: PeelSetup;
   /** click on a model (no drag): the object and source extruder under the pointer; null for empty space */
   onPickRegion?: (hit: { id: number; extruder: number } | null) => void;
@@ -229,7 +234,7 @@ export function Viewer({
   toolRef.current = rotate;
   const peelRef = useRef(peel);
   peelRef.current = peel;
-  /** ?peel: whether this device can (null before the renderer exists) */
+  /** whether this device can peel, false once it gave up (null before the renderer exists) */
   const [canPeel, setCanPeel] = useState<boolean | null>(null);
   const readout = useRef<PeelReadoutHandle>(null);
   const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
@@ -269,8 +274,10 @@ export function Viewer({
     // the refraction buffer is blurred anyway (frosted FDM): half resolution costs little look, saves fill rate
     renderer.transmissionResolutionScale = 0.5;
     el.appendChild(renderer.domElement);
-    const peeled = peelRef.current && peelSupported(renderer);
-    const peeler = peeled ? createPeel(renderer) : null;
+    const software = !PEEL_DEBUG && softwareGl(gpuName(renderer.getContext()));
+    if (software) el.dataset.peelOff = 'software';
+    const peeled = peelRef.current && !software && peelSupported(renderer);
+    let peeler = peeled ? createPeel(renderer) : null;
     setCanPeel(!!peeled);
 
     const threeScene = new THREE.Scene();
@@ -803,7 +810,7 @@ export function Viewer({
       report();
     };
 
-    // ---- the picture: the scene as it is, or (?peel, with something see-through) peeled ----
+    // ---- the picture: the scene as it is, or (with something see-through) peeled ----
     /** the camera or a ring is moving: draw light, refine once it stops */
     let moving = false;
     let rest = 0;
@@ -815,6 +822,7 @@ export function Viewer({
       rest: { ms: 0, n: 0 },
     };
     let inMovement = false;
+    let peeledOnce = false;
     /** ?peel: the kinds of picture drawn once. A first one compiles its shaders, and its time is not counted. */
     const warm = new Set<string>();
     let gpu = '';
@@ -829,7 +837,8 @@ export function Viewer({
       peeled: boolean,
       frame: () => void,
     ) => {
-      if (!peelRef.current) return frame();
+      // only the peeled pictures are timed, unless the readout shows the others too
+      if (!peelRef.current || !(peeled || PEEL_DEBUG)) return frame();
       const gl = renderer.getContext();
       const t0 = performance.now();
       frame();
@@ -839,9 +848,39 @@ export function Viewer({
         warm.add(kind);
         return;
       }
-      times[into].ms += performance.now() - t0;
+      const ms = performance.now() - t0;
+      times[into].ms += ms;
       times[into].n++;
+      if (peeled && !PEEL_DEBUG) judge(into === 'rest', ms);
     };
+    // the way back to the view without peeling is one way: the view never changes to and fro
+    const giveUp = (why: 'slow' | 'lost' | 'shader') => {
+      if (!peeler) return;
+      peeler.dispose();
+      peeler = null;
+      stopRefining();
+      delete el.dataset.peel;
+      el.dataset.peelOff = why;
+      setCanPeel(false);
+      request();
+    };
+    /** the latest times of the peeled pictures, moving and at rest */
+    const recent = { moving: [] as number[], rest: [] as number[] };
+    const judge = (still: boolean, ms: number) => {
+      const list = recent[still ? 'rest' : 'moving'];
+      list.push(ms);
+      if (!peelSlow(list)) return;
+      // at rest the search's samples are the cost that can be given up first
+      if (still && samplesRef.current > TRACE_PER_CHORD) {
+        samplesRef.current = TRACE_PER_CHORD;
+        list.length = 0;
+      } else giveUp('slow');
+    };
+    if (peeler)
+      renderer.debug.onShaderError = (gl, program) => {
+        console.error('peel shader', gl.getProgramInfoLog(program));
+        giveUp('shader');
+      };
     const show = (stats: PeelStats | null) => {
       gpu ||= gpuName(renderer.getContext());
       const each = ({ ms, n }: { ms: number; n: number }) =>
@@ -933,12 +972,16 @@ export function Viewer({
         refine = 0;
         if (sample === 0) start('rest');
         let drawn: PeelStats | null = null;
+        const peel = peeler!;
+        peeledOnce = true;
         timed('rest', true, () => {
-          drawn = peeler.draw(frameOf(), { moving: false, sample });
+          drawn = peel.draw(frameOf(), { moving: false, sample });
         });
+        // the picture's time ended the peeling
+        if (!peeler) return;
         show(drawn);
-        el.dataset.peel = sample + 1 < peeler.samples ? 'refining' : 'rest';
-        if (sample + 1 < peeler.samples)
+        el.dataset.peel = sample + 1 < peel.samples ? 'refining' : 'rest';
+        if (sample + 1 < peel.samples)
           refine = requestAnimationFrame(() => still(sample + 1));
       };
       if (!moving) return still(0);
@@ -948,13 +991,16 @@ export function Viewer({
       const trace = traceRef.current;
       const kind = trace ? 'traced' : 'straight';
       start(kind);
+      const peel = peeler;
+      peeledOnce = true;
       timed(kind, true, () => {
-        stats = peeler.draw(frameOf(objects, TRACE_PER_CHORD), {
+        stats = peel.draw(frameOf(objects, TRACE_PER_CHORD), {
           moving: true,
           sample: 0,
           trace,
         });
       });
+      if (!peeler) return;
       show(stats);
       rest = window.setTimeout(() => still(0), REST_MS);
     };
@@ -1001,6 +1047,8 @@ export function Viewer({
     const lost = () => {
       stopRefining();
       delete el.dataset.peel;
+      // after a peeled picture: the peeling may be what the device could not hold
+      if (peeledOnce && !PEEL_DEBUG) giveUp('lost');
     };
     canvas.addEventListener('webglcontextlost', lost);
     const ro = new ResizeObserver(resize);
@@ -1208,7 +1256,7 @@ export function Viewer({
   return (
     <div className="viewer" ref={host}>
       <span className="anglechip" ref={chip} hidden />
-      {peel && (
+      {peel && PEEL_DEBUG && (
         <PeelReadout
           ref={readout}
           trace={traceMoving}
@@ -1235,8 +1283,7 @@ export function Viewer({
             object={o}
             mode={mode}
             optics={optics}
-            // without float textures a peeling view stays opaque
-            transparency={transparency && (!peel || canPeel !== false)}
+            transparency={transparency}
             peel={canPeel ? peel : undefined}
             onSeeThrough={onSeeThrough}
           />
