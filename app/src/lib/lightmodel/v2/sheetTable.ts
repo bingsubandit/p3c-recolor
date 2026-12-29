@@ -3,18 +3,18 @@
  * mix and thickness at once: in adding-doubling they depend only on the optical depth tau = mut x mm and the albedo, so
  * one table over (tau, alb) replaces a table per wall (project/research/transparency-control-2026-12.md, step 2). The
  * conventions are those of slabTable.ts: camera cone at normal incidence, R over black without the front gloss, T all
- * that leaves the far face. Nodes are computed when first read (about 0.7 ms each) and kept; `fillSheetTable` computes
- * the rest.
+ * that leaves the far face. The nodes depend on nothing of the user's, so they are computed beforehand
+ * (assets/sheet_table.json, written and checked by sheetTable.test.ts): 16 bit each, less than 1e-5 of rounding.
  *
  * Interpolation is bilinear in the node index, ln tau and s = sqrt(1 - alb) (R is smooth in s near a pure scatterer,
  * not in alb). The unscattered light is exact Bouguer and Fresnel, so it is taken off the nodes and added at the asked
  * tau.
  */
+import table from '../../../assets/sheet_table.json';
 import type { RGB } from '../../color';
 import { FORM_INDEX } from '../../seeThrough';
 import { fresnelAir } from '../../internalReflectance';
-import { adValue } from './ad';
-import { slabInput, type SlabOptics } from './slabTable';
+import type { SlabOptics } from './slabTable';
 
 export const SHEET_ALBEDOS = 56;
 export const SHEET_DEPTHS = 48;
@@ -29,47 +29,29 @@ export const sheetAlbedo = (j: number): number =>
   1 - (j / (SHEET_ALBEDOS - 1)) ** 2;
 
 /** The unscattered light of the sheet, all echoes between its faces summed: straight through, and back. */
-function direct(tau: number): { t: number; r: number } {
+export function sheetDirect(tau: number): { t: number; r: number } {
   const f = fresnelAir(FORM_INDEX, 1);
   const q = Math.exp(-tau);
   const e = (1 - f) / (1 - f * f * q * q);
   return { t: e * (1 - f) * q, r: e * (1 - f) * f * q * q };
 }
 
-/** R and T of one sheet by adding-doubling. */
-export function exactSheet(tau: number, alb: number): { r: number; t: number } {
-  const o = {
-    mut: [1, 1, 1] as RGB,
-    alb: [alb, alb, alb] as RGB,
-    n: FORM_INDEX,
-    ri: 0,
-  };
-  // a zero depth is the two surfaces alone; the kernel needs a positive one
-  const mm = Math.max(tau, 1e-9);
-  return {
-    r: adValue(slabInput(o, mm, 0, 'r')).value,
-    t: adValue(slabInput(o, mm, 0, 't')).diffuser!.ts,
-  };
-}
+/**
+ * A stored node is (value + SHEET_BELOW) x SHEET_SCALE. The scattered R and T lie in [0, 1], but for a thin sheet, where
+ * the exact unscattered light taken off can exceed the kernel's own sum by a little.
+ */
+export const SHEET_SCALE = 64000;
+export const SHEET_BELOW = 0.01;
 
-/** scattered R and T per node, NaN until computed */
-const nodes = new Float64Array(SHEET_DEPTHS * SHEET_ALBEDOS * 2).fill(NaN);
+/** scattered R and T per node: node (depth i, albedo j) at (i x SHEET_ALBEDOS + j) x 2, little-endian 16 bit */
+let nodes: Uint16Array | undefined;
 
-function node(i: number, j: number): number {
-  const k = (i * SHEET_ALBEDOS + j) * 2;
-  if (Number.isNaN(nodes[k])) {
-    const tau = sheetDepth(i);
-    const v = exactSheet(tau, sheetAlbedo(j));
-    const d = direct(Math.max(tau, 1e-9));
-    nodes[k] = v.r - d.r;
-    nodes[k + 1] = v.t - d.t;
-  }
-  return k;
-}
-
-export function fillSheetTable(): void {
-  for (let i = 0; i < SHEET_DEPTHS; i++)
-    for (let j = 0; j < SHEET_ALBEDOS; j++) node(i, j);
+function read(): Uint16Array {
+  const bytes = atob(table.data);
+  return Uint16Array.from(
+    { length: bytes.length / 2 },
+    (_, k) => bytes.charCodeAt(2 * k) | (bytes.charCodeAt(2 * k + 1) << 8),
+  );
 }
 
 export function sheetAt(tau: number, alb: number): { r: number; t: number } {
@@ -82,8 +64,9 @@ export function sheetAt(tau: number, alb: number): { r: number; t: number } {
   const y = Math.sqrt(Math.min(1, Math.max(0, 1 - alb))) * (SHEET_ALBEDOS - 1);
   const i = Math.min(SHEET_DEPTHS - 2, Math.floor(x));
   const j = Math.min(SHEET_ALBEDOS - 2, Math.floor(y));
-  const d = direct(Math.max(0, tau));
+  const d = sheetDirect(Math.max(0, tau));
   const out = { r: d.r, t: d.t };
+  nodes ??= read();
   for (const [a, wa] of [
     [i, 1 - (x - i)],
     [i + 1, x - i],
@@ -92,12 +75,9 @@ export function sheetAt(tau: number, alb: number): { r: number; t: number } {
       [j, 1 - (y - j)],
       [j + 1, y - j],
     ]) {
-      const w = wa * wb;
-      // a node without weight need not be computed
-      if (!w) continue;
-      const k = node(a, b);
-      out.r += w * nodes[k];
-      out.t += w * nodes[k + 1];
+      const k = (a * SHEET_ALBEDOS + b) * 2;
+      out.r += wa * wb * (nodes[k] / SHEET_SCALE - SHEET_BELOW);
+      out.t += wa * wb * (nodes[k + 1] / SHEET_SCALE - SHEET_BELOW);
     }
   return out;
 }
