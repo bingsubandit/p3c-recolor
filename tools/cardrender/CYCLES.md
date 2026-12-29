@@ -194,8 +194,8 @@ on the signal / on noise only; glare changes it mostly through the mean (card: e
 
 | patch (line period)          | photo  | glare off       | glare limits, both modes | render before the chain |
 | ---------------------------- | ------ | --------------- | ------------------------ | ----------------------- |
-| card, white wall (0.2 mm)    | 12.6 % | 2.2 / 3.0 %     | 1.1 to 2.6 %             | 39 %                    |
-| card, mixed wall (0.2 mm)    | 3.5 %  | 0.24 % (floor)  | 0.18 to 0.24 % (floor)   | 5.4 %                   |
+| card, black strip (0.2 mm)   | 12.6 % | 2.2 / 3.0 %     | 1.1 to 2.6 %             | 39 %                    |
+| card, colour cell (0.2 mm)   | 3.5 %  | 0.24 % (floor)  | 0.18 to 0.24 % (floor)   | 5.4 %                   |
 | card, black base top         | 1.0 %  | under the floor | under the floor          | 15 %                    |
 | T1, magenta cap top (0.38mm) | 4.2 %  | 8.6 %           | 7.1 to 8.3 %             | not measured            |
 
@@ -204,17 +204,17 @@ and T1's lines twice as strong. A synthetic sine through the chain keeps 0.10 (g
 of the spread's size would keep 0.24), so the spread and the green filter remove what the photo shows. The spread values
 are upper limits fitted to print edges. Not changed here: it is the camera chain's, and nothing may be set by look.
 
-Mean levels, glare off, render over photo: white wall 0.64, mixed wall 1.01, black base top 1.82, T1 top 1.00.
+Mean levels, glare off, render over photo: black strip 0.64, colour cell 1.01, black base top 1.82, T1 top 1.00.
 
 ## How much a reading moves with the roughness (stop condition met)
 
 Linear render, 128 samples, alpha 0.1 / 0.2 / 0.4, patch means of the card crop (no black strip in it, so no black
 point is taken off). Sensor noise of each patch mean: 0.04 to 0.4 %.
 
-| patch          | level, range over alpha | over the white strip |
+| patch          | level, range over alpha | over the black strip |
 | -------------- | ----------------------- | -------------------- |
-| white strip    | 10 to 17 %              | -                    |
-| mixed patch    | 9 to 12 %               | 21 to 28 %           |
+| black strip    | 10 to 17 %              | -                    |
+| colour cell    | 9 to 12 %               | 21 to 28 %           |
 | black base top | 51 to 71 %              | 42 to 55 %           |
 
 The movement is 20 to 500 times the reading's noise, so work stops before the build scenes. What would settle it: the
@@ -224,12 +224,8 @@ around the lamp's mirror direction; alpha is the value whose renders of that geo
 fall-off, fitted on some angles and checked on the others. The old photos cannot do it: their lights are themselves
 fitted, from matt paper.
 
-## Correction to steps 3 and 4: "white wall" was the black strip
-
-The patch named "white wall" above (card crop, u 116 to 119) is the card's black end strip (material 0 of the scene);
-"mixed wall" is a colour cell; the "white strip" of the roughness table is the same black strip, and "mixed patch over
-the white strip" is a cell over black. The crop held a black strip and no white one, not the other way round. The
-numbers stand under those names: the black strip renders at 0.64 of the photo, the black base top at 1.82.
+The patches of the two tables above were first named wrongly (the card's black end strip as a white wall and a white
+strip); the names are corrected here, the numbers are unchanged. The crop of steps 3 and 4 holds no white strip.
 
 ## Roughness in a reading (lead; criterion written before the renders)
 
@@ -293,3 +289,7 @@ The first result stays recorded as failed. Same renders, same photos.
 | card, colour cell (0.2 mm)    | 3.5 %  | 0.24 % (floor)         | 1.16 / 1.24 %        | 0.83 to 1.18 %          |
 | card, black base top          | 1.0 %  | under the floor        | under the floor      | under the floor         |
 | T1, magenta cap top (0.38 mm) | 4.2 %  | 8.6 %                  | 11.8 / 11.3 %        | 9.4 to 11.3 %           |
+
+## Parked (lead, Dec 29)
+
+T.1 is parked; no more renders. The reasons and what continuing would take: [decisions](../../project/decisions.md).

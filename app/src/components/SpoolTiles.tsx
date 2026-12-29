@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { darkHex, getDarkVersion, subscribeDark } from '../lib/calibratedDark';
 import { tdSourceLabel, tdText } from '../lib/filaments/filamentcolors';
 import { mixFilaments, type SetFilament } from '../lib/filaments';
 import { findPrinterModel } from '../lib/printers/catalogue';
-import {
-  darkHex,
-  displayHex,
-  getTableEpoch,
-  subscribeTable,
-} from '../lib/optimizer';
+import { displayHex, getTableEpoch, subscribeTable } from '../lib/optimizer';
 import { MAX_PHYSICAL_FILAMENTS, maxFilaments } from '../lib/printers/slots';
 import * as Sets from '../lib/sets';
 import type { Ring } from '../lib/setupStatus';
@@ -43,6 +39,7 @@ export function SpoolTiles({
 }) {
   useSyncExternalStore(Sets.subscribeSetup, Sets.getSetupVersion);
   useSyncExternalStore(subscribeTable, getTableEpoch);
+  useSyncExternalStore(subscribeDark, getDarkVersion);
   const printer = Sets.activePrinter();
   const set = Sets.activeSet();
   const [open, setOpen] = useState<number | null>(null);

@@ -43,8 +43,8 @@ def lines(angle, z_from, origin, length, width):
 
 PATCHES = {
     "card-right-end": {
-        "white wall": patch([116.3, 0, 2], [2.4, 0, 0], [0, 0, 6], LAYER),
-        "mixed wall": patch([111.5, 0, 2], [4, 0, 0], [0, 0, 6], LAYER),
+        "black strip": patch([116.3, 0, 2], [2.4, 0, 0], [0, 0, 6], LAYER),
+        "colour cell": patch([111.5, 0, 2], [4, 0, 0], [0, 0, 6], LAYER),
         "base top": lines(135, -0.001, (118.5, -3.3), 2.5, 2.5),
     },
     "t1-cap-magenta": {
