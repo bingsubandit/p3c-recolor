@@ -43,6 +43,8 @@ export interface SourceMesh {
   format: string;
   /** files the model refers to that were not given and would change its colours */
   missing?: MissingKind[];
+  /** the references to them, as written in the model or its MTL */
+  wants?: string[];
 }
 
 /** In the order they are asked for. */
