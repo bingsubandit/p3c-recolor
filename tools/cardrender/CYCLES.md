@@ -246,3 +246,50 @@ One part switched at a time in the small card crop (`cycles/diag.py`): the black
 surface reflection, white's albedo, the fitted lights' brightness pattern, the phone. Each patch is compared with the
 photo, and with the paper of the same picture, which takes the exposure out. Nothing is adopted from it. T1: the top
 lines' grooves as now (0.1 mm, half-round), as two overlapping half-round ends leave them (0.038 mm), and flat.
+
+### Roughness in a reading, result: **remains an obstacle**
+
+Run 52442942288, patch means of the linear render (64 samples), read as above:
+
+| cell                 | change from alpha 0.1 to 0.4 | spread to beat | render against photo |
+| -------------------- | ---------------------------- | -------------- | -------------------- |
+| lower (u 106 to 116) | 2.53 dE00                    | 1.40           | 4.8 to 4.9 dE00      |
+| upper                | 1.11 dE00                    | 1.40           | 7.5 to 8.3 dE00      |
+
+One of the two cells is above the spread, so the criterion fails. The white strip, which the crops before did not
+hold, renders at 1.30 (alpha 0.1) to 1.41 (0.4) of the photo, black strip 0.81 to 0.69, cells 1.04 to 1.23 (green).
+
+### Levels, results
+
+Patch over photo, green, divided by the same ratio of the paper (the paper itself renders at 0.96 to 1.05 of the
+photo in every row but the equal lamps, so the exposure is right):
+
+| switched                            | black strip | base top | colour cell |
+| ----------------------------------- | ----------- | -------- | ----------- |
+| nothing                             | 0.66        | 1.74     | 0.96        |
+| black: nothing from inside          | 0.39        | 1.33     | 0.96        |
+| no surface reflection or refraction | 0.61        | 1.21     | 1.38        |
+| white's albedo x 0.9                | 0.66        | 1.74     | 0.96        |
+| lamps equally bright                | 0.42        | 1.17     | 0.67        |
+| no phone                            | 0.66        | 1.74     | 0.96        |
+
+No single part explains either fault. The black base top is too bright by surface reflection, by the black plastic's
+light from inside (its albedo 0.27) and by where the fitted lamps stand, each a quarter to a third; more glare only
+adds. The black strip is too dark by an amount inside the glare's undetermined range (chain: 0.64 of the photo with glare
+off, 1.30 at the 1536 px limit). White's optics and the phone play no part.
+
+T1's top lines (chain as of camchain-spread, glare off; photo 4.2 %): grooves as now 11.5 %, as two overlapping
+half-round ends leave them 8.6 %, flat 1.2 % (floor 1.3 %). The grooves are the cause: `geometry.py` cuts 0.1 mm
+between top lines, but lines 0.377 mm apart and 0.42 mm wide overlap, and the flow model's equal volume fills the gap
+altogether. The real tops lie between flat and 0.038 mm. Not changed (the depth is not measured).
+
+## Ridge table again, with the corrected camera chain (camchain-spread f6bf1fe0; seen photos: a description, not a pass)
+
+The first result stays recorded as failed. Same renders, same photos.
+
+| patch                         | photo  | first chain, glare off | new chain, glare off | new chain, glare limits |
+| ----------------------------- | ------ | ---------------------- | -------------------- | ----------------------- |
+| card, black strip (0.2 mm)    | 12.6 % | 2.2 / 3.0 %            | 10.4 / 11.0 %        | 5.0 to 9.6 %            |
+| card, colour cell (0.2 mm)    | 3.5 %  | 0.24 % (floor)         | 1.16 / 1.24 %        | 0.83 to 1.18 %          |
+| card, black base top          | 1.0 %  | under the floor        | under the floor      | under the floor         |
+| T1, magenta cap top (0.38 mm) | 4.2 %  | 8.6 %                  | 11.8 / 11.3 %        | 9.4 to 11.3 %           |
