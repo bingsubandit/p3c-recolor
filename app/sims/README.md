@@ -56,3 +56,9 @@ These ten files are kept as reproducible diagnostics. A grep of the repo docs, `
 ## The fit for untested sets (stage 2.5)
 
 - `sims/lmmap_sets.sim.ts`: `lmmap` against the coordinate search on synthetic readings over noise seeds and truths, one job per `CASE` (`clear`, `main3a`, `partial`, `builtin`); env in its header.
+
+## `lmmap_recalc.sim.ts`
+
+The two checks before released calibrations are recalculated with `lmmap`
+(`project/research/lmmap-recalc-prereg-2026-12-29.md`). `CASE=refit-builtin|refit-main3a|reader-all|reader-colours`,
+`SEEDS` (default 8).
