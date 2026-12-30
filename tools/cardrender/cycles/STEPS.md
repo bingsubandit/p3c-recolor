@@ -515,3 +515,51 @@ the plastic make it dearer, and the one crop timed on the dev box suggests the c
 runner. Untested and outside what was asked: the noise is from light scattering inside the plastic, so a card drawn as an
 opaque surface (as the guide pass is, about 200 s for 64 samples) would not have it; that changes the scene model and is
 the lead's to decide.
+
+## The PC folder against the present Linux code (plan's step P1, Dec 30)
+
+**First line, failed, kept on record** (run 52805963952): the line scene through the package on Windows against the D0
+code on Linux (a807b536), 2 seeds a side, 128 samples, quarter size, `cycles/pc/parity.py`.
+
+| light group | ratio (0.75 to 1.33) | level (Linux over package) |            |
+| ----------- | -------------------- | -------------------------- | ---------- |
+| world       | 0.909                | +0.09 % (se 0.02)          | ok         |
+| window      | 0.939                | +0.52 % (0.14)             | ok         |
+| lamp0       | **1.392**            | +0.23 % (0.03)             | **not ok** |
+| lamp1       | 1.085                | +0.21 % (0.14)             | ok         |
+
+**Cause: path guiding**, on in the D0 code (`views.py`) and off in the package (Cycles guides on the processor only, so
+the graphics card renders without it either way). Diagnosis, after those numbers, run 52810640177:
+
+- The difference is on the card: guided brighter there by 4.1 / 2.2 / 3.3 / 1.8 % (world, window, lamp0, lamp1), at most
+  0.11 % elsewhere. The card crop alone, 6 guided and unguided seeds of 64 samples: +2.7 / 3.7 / 3.4 / 3.3 % (se 0.3 to
+  0.7).
+- Not the platform: the package's batch path on Linux against Windows with the same seeds, levels within 0.05 % on the
+  card. Not the code: the package against the D0 code with guiding off, card -0.2 to -0.4 % (lamp1 -1.6 %, inside its
+  seeds' 2 %).
+- The check's card patch rendered guided: **+2.40 +- 0.10 %** against its expected value (unguided, 16 x 4096 samples).
+  The two slabs under a uniform sky, guided, agree with their exact values (-0.03 +- 0.05, 0.00 +- 0.03 %).
+- **Guided is taken to be the biased side on the card.** There is no exact value for the card's shape, so this is a
+  judgement: the unguided render has clamping, glossy blur and light threshold off, each contribution is bounded by the
+  lamp it came from (so rare paths cannot hide 2 % at these counts), and unguided Cycles met the exact slabs and Mitsuba
+  on the seams.
+
+**Recorded results rendered with guiding on, which could change** (none rerun):
+
+- Step 2 with the noise taken out (run 52642498347): its readings are of guided renders. A common factor cancels in a
+  reading, an uneven one (dark parts are raised most) does not; by how much was not measured. "Undecided" rested on 1.61
+  against a stop line of 1.6. Part A's "means agree" (guided 1.02) was too noisy to see a few per cent; its noise
+  ranking stands.
+- D0: the raw-render blotch figures (192 samples, 0.79 grey levels) and the sample counts the plan derived from them
+  (1700 to 4200) came from guided renders, which here were noisier from seed to seed (squared differences 1.2 to 1.6
+  times). The unguided counts may differ. Its corners (geometry) and its 24 against 96 line (guided both sides) stand as
+  comparisons; card levels in those pictures are high by a few per cent.
+- Detection pilot: card levels high by the same amount, small against its drawn lighting ranges; finder counts unlikely
+  to change.
+- Not affected (guiding off): the engine checks, the card check's expected values, `diag.py`'s roughness, level and ridge
+  tables.
+
+**New line, like with like, written before its numbers:** the D0 code with path guiding off (seeds 2 and 3) against the
+package on Windows (seed offsets 3000 and 4000), same scene, size, samples, statistic and limits as the first line, once.
+If it fails: stop and report. Seen before writing it: levels of the other seeds, unguided, within 0.15 % over the whole
+picture.

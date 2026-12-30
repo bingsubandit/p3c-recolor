@@ -113,7 +113,7 @@ jobs:
         run: |
           set "d=%RUNNER_TEMP%\try folder"
           rmdir /s /q "%d%\results"
-          echo {"keep":[],"scenes":[{"scene":"line","samples":128,"scale":0.25,"folder":"b1","seed_offset":1000},{"scene":"line","samples":128,"scale":0.25,"folder":"b2","seed_offset":2000}]} > "%d%\parity.json"
+          echo {"keep":[],"scenes":[{"scene":"line","samples":128,"scale":0.25,"folder":"b1","seed_offset":3000},{"scene":"line","samples":128,"scale":0.25,"folder":"b2","seed_offset":4000}]} > "%d%\parity.json"
           call "%d%\batch.bat" --device CPU --skip-check --list "%d%\parity.json"
           if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
           type "%d%\results\result.txt"
@@ -157,7 +157,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      # the line scene as it is rendered today (the D0 code, before this folder)
+      # the line scene by the D0 code (before this folder), with path guiding off as the package renders it
+      # (cycles/STEPS.md, "The PC folder against the present Linux code")
       - uses: actions/checkout@v4
         with:
           ref: a807b536f30cff88a2e9c3db0c33583cd369253d
@@ -174,8 +175,10 @@ jobs:
       - name: Two seeds
         shell: bash
         run: |
-          for k in 0 1; do
-            python tools/cardrender/detect/views.py line parity/a$((k + 1)) --samples 128 --seed $k --scale 0.25 --keep \
+          sed -i 's/use_guiding = True/use_guiding = False/' tools/cardrender/detect/views.py
+          grep -c "use_guiding = False" tools/cardrender/detect/views.py
+          for k in 2 3; do
+            python tools/cardrender/detect/views.py line "parity/a$((k - 1))" --samples 128 --seed "$k" --scale 0.25 --keep \
               | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
           done
           rm parity/*/guides.npz
