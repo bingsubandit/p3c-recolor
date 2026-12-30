@@ -23,7 +23,6 @@ import {
   PaletteTools,
   type LayerOrder,
   type Row,
-  wantedDark,
   wantedPercent,
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
@@ -44,7 +43,6 @@ import {
   rotated,
   type Rot,
 } from './lib/orientation';
-import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
 import { useSwatchPlan } from './components/SwatchPrint';
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
@@ -132,8 +130,6 @@ import {
   readModel,
   type ReadModel,
 } from './lib/scene/read';
-import { droppedByJoin, type Dropped } from './lib/threemf/assemble';
-import type { RawModel } from './lib/threemf/load';
 import { ObjectPicture, ObjectsList } from './components/ObjectsList';
 import { useThumbnails } from './hooks/useThumbnails';
 import {
@@ -165,17 +161,16 @@ import { processOf } from './lib/printEstimate';
 import { bedOf } from './lib/printers/bed';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { useOrientation } from './hooks/useOrientation';
+import { useExportFile, useExportFlow } from './hooks/useExportFlow';
 import { loadPrepared } from './lib/orient/run';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import {
   ensureSlopes,
   ensureTopRecipes,
-  hurryBackground,
   slopedRecipesNeeded,
-  topRecipesReady,
 } from './lib/topRecipe';
-import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
+import { sceneTopRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
@@ -188,7 +183,6 @@ import {
   startUserStateMirror,
 } from './lib/userState/runtime';
 import {
-  P3C_ID,
   printerComparable,
   printerKey,
   processSettings,
@@ -234,7 +228,6 @@ import { setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode, type WantedPart } from './components/Viewer';
 import { PEEL_ON, peelPrint } from './lib/peelSetup';
 import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
-import { exportInWorker } from './lib/threemf/exportRun';
 import {
   addFilesLabel,
   appWarnings,
@@ -2629,72 +2622,6 @@ export default function App({
       s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
     );
 
-  // the P3C keeps its file name; other printers are named after the profile
-  const exportSuffix =
-    printer.builtin || (!printer.template && printer.modelId === P3C_ID)
-      ? '_P3C'
-      : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const checklist = useMemo(
-    () =>
-      showChecklist
-        ? buildChecklist({
-            filaments: fset.filaments,
-            physicalSlots: printer.physicalSlots,
-            printerName: printer.name,
-            settings: printProcess.settings,
-            layers: rowList.map((r) => ({
-              id: r.id,
-              recipe: r.recipe,
-              de: r.de,
-              transparency: r.transparency,
-              target: r.target,
-              preview: r.previewHex,
-              previewDark: r.previewDark,
-              targetDark: wantedDark(r.target, wantedPercent(r)),
-              seeThroughSlot: r.seeThrough?.slot,
-            })),
-            trust,
-          })
-        : null,
-    [showChecklist, fset, printer, printProcess.settings, rowList, trust],
-  );
-  /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
-  const buildExport = async (signal: AbortSignal) => {
-    // the same top recipes as the preview, also when asked for before they were computed
-    const release = hurryBackground();
-    try {
-      await ensureTopRecipes(
-        assignments.map((a) => a.recipe),
-        slopedNeededRef.current(pal.recipes),
-      );
-    } finally {
-      release();
-    }
-    signal.throwIfAborted();
-    return exportScene(
-      objects.map((o, i) => ({
-        model: oriented[i].model!,
-        colours: o.colours,
-        name: o.name,
-      })),
-      assignments,
-      {
-        seeThroughExtruders: seeExtruders,
-        topRecipe: true,
-        onTopReport: (r) => console.info('top recipe export', r),
-      },
-      (job) => exportInWorker(job, signal),
-    );
-  };
-  const saveExport = async (bytes: Uint8Array) => {
-    const r = await saveFile(
-      `${exportBase}${exportSuffix}.3mf`,
-      bytes,
-      'model/3mf',
-    );
-    return { note: r.note };
-  };
-
   const { layerHeight, wallLoops: walls } = printProcess;
   const activeRow = useMemo(
     () => rowList.find((r) => r.id === active) ?? null,
@@ -2876,83 +2803,53 @@ export default function App({
     }
   };
   const canExport = !!model && setupProblems.length === 0 && !stale;
-  // Export needs the finished colour estimate: wait for it, solve the unlocked colours again with it, then open the
-  // checklist. When the estimate failed, the export goes on with the simplified preview and says so.
-  const [exportWaiting, setExportWaiting] = useState<
-    'estimate' | 'slopes' | null
-  >(null);
-  const exportAbort = useRef<AbortController | null>(null);
-  const cancelExportWait = () => exportAbort.current?.abort();
-  // what of the files' own settings a project of several drops
-  const [dropped, setDropped] = useState<Dropped | null>(null);
-  const droppedNote = async (): Promise<Dropped | null> => {
-    const all = history.state.objects;
-    if (all.length < 2 && !(all[0] && isShare(all[0].source.loaded)))
-      return null;
-    const zips = new Set(
-      all.flatMap(
-        (o) =>
-          (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip ?? [],
-      ),
-    );
-    return droppedByJoin([...zips], String(printProcess.layerHeight));
+  /** an export found the finished estimate: solve with it, and record what that gives before it is applied */
+  const takeFinishedEstimate = () => {
+    lastRebake.current = Sets.getRebakeDone();
+    // what this export is made with: what the next solve gives, recorded before it is applied
+    const assigned = solveAgainRef.current(false);
+    reoptRef.current('Update colours for the finished estimate');
+    return assigned;
   };
-  const requestExport = async () => {
-    setDropped(await droppedNote());
-    let assigned: Record<number, Recipe> | undefined;
-    // the export is made of the orientation on screen: its job may still be running
-    await settled();
-    if (Sets.getEstimateState() === 'provisional') {
-      const ac = new AbortController();
-      exportAbort.current = ac;
-      setExportWaiting('estimate');
-      let st: Awaited<ReturnType<typeof Sets.finishEstimate>>;
-      try {
-        st = await Sets.finishEstimate(ac.signal);
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') throw e;
-        return; // cancelled: the estimate carries on in the background
-      } finally {
-        if (exportAbort.current === ac) exportAbort.current = null;
-        setExportWaiting(null);
-      }
-      lastRebake.current = Sets.getRebakeDone();
-      // what this export is made with: what the next solve gives, recorded before it is applied
-      assigned = solveAgainRef.current(false);
-      reoptRef.current('Update colours for the finished estimate');
-      setInfo(st === 'simplified' ? 'Rough estimate: no transparency' : null, {
-        sticky: true,
+  const {
+    exportWaiting,
+    cancelExportWait,
+    dropped,
+    setDropped,
+    requestExport,
+  } = useExportFlow({
+    history,
+    layerHeight: printProcess.layerHeight,
+    settled,
+    recipes: pal.recipes,
+    slopedNeededRef,
+    takeFinishedEstimate,
+    setInfo,
+    onReady: (recipes) => {
+      setExported({
+        hash: recipesHash(recipes),
+        epoch: getTableEpoch(),
+        corr: Corr.getVersion(),
       });
-    }
-    // the sloped faces' colours of a new table: wait for them here, with their progress
-    const used = Object.values(assigned ?? pal.recipes).filter((r) =>
-      hasRecipe(r),
-    );
-    const sloped = slopedNeededRef.current(assigned ?? pal.recipes);
-    if (!topRecipesReady(sloped)) {
-      const ac = new AbortController();
-      exportAbort.current = ac;
-      setExportWaiting('slopes');
-      const release = hurryBackground();
-      await Promise.race([
-        ensureTopRecipes(used, sloped),
-        new Promise<void>((done) =>
-          ac.signal.addEventListener('abort', () => done()),
-        ),
-      ]);
-      release();
-      if (exportAbort.current === ac) exportAbort.current = null;
-      setExportWaiting(null);
-      if (ac.signal.aborted) return; // cancelled: the bake carries on in the background
-    }
-    setExported({
-      hash: recipesHash(assigned ?? pal.recipes),
-      epoch: getTableEpoch(),
-      corr: Corr.getVersion(),
-    });
-    setLateEstimate(false);
-    setShowChecklist(true);
-  };
+      setLateEstimate(false);
+      setShowChecklist(true);
+    },
+  });
+  const { exportSuffix, checklist, buildExport, saveExport } = useExportFile({
+    showChecklist,
+    fset,
+    printer,
+    settings: printProcess.settings,
+    rows: rowList,
+    trust,
+    objects,
+    oriented,
+    assignments,
+    recipes: pal.recipes,
+    seeExtruders,
+    slopedNeededRef,
+    baseName: exportBase,
+  });
   const pickFor = (take: (files: File[]) => void) => {
     choosing.current = take;
     fileInput.current?.click();
