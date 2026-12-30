@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { hexToLin } from '../lib/color';
-import { visiblyOff } from '../lib/onestep/seeMatch';
+import { visiblyOff } from '../lib/seeOff';
 import type { Transparency } from '../lib/palette';
 import { LinkButton, Slider, StatusSymbol, TextField } from '../ui';
 import { Icon } from './Icon';

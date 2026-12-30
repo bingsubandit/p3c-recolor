@@ -6,11 +6,8 @@ import { uncalibratedIn, type FilamentCal } from '../lib/filamentStatus';
 import { matchLevel } from '../lib/matchLevel';
 import { checkerDark } from '../lib/checker';
 import { hexToLin, linToHex } from '../lib/color';
-import {
-  percentDistance,
-  visiblyOff,
-  wantedPair,
-} from '../lib/onestep/seeMatch';
+import { percentDistance, wantedPair } from '../lib/onestep/seeMatch';
+import { visiblyOff } from '../lib/seeOff';
 import { recipeKey } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';

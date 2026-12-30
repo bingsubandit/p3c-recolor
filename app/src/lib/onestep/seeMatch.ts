@@ -2,7 +2,6 @@
 // mix at a part's thickness come from the sheet table (design step 2) through `SheetOf`.
 import { deltaE00, linToLab, linToXyz, type Lab, type RGB } from '../color';
 import { seeCandidates } from '../optimizer';
-import { PRINT_TOLERANCE_DE } from '../matchLevel';
 import type { Recipe } from '../types';
 
 /** A part of one mix: its colour over white and over black, linear sRGB on the scale of the mix colours. */
@@ -47,10 +46,6 @@ const overBlack = (target: RGB, percent: number) =>
 /** dE00 over black between two panes of the colour `target` that differ only in their percentage. */
 export const percentDistance = (target: RGB, a: number, b: number): number =>
   deltaE00(overBlack(target, a), overBlack(target, b));
-
-/** Whether the two percentages of a part of the colour `target` look different (design section 3). */
-export const visiblyOff = (target: RGB, wish: number, reached: number) =>
-  percentDistance(target, wish, reached) > PRINT_TOLERANCE_DE;
 
 export interface SeeRow {
   /** distance of each mix to the wish */
