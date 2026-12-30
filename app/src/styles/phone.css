@@ -27,11 +27,14 @@
     display: none;
   }
 }
-/* with a warning chip, or six spools, the set's name and state have no room beside the spools; narrower still,
-   none beside the word Export either (the button keeps its icon and its name) */
+/* four spools beside a warning chip, or six, leave the set's name and state no room; narrower still, none beside
+   the word Export either (the button keeps its icon and its name) */
 @media (max-width: 430px) {
   .shell[data-layout="sheet"]
-    .topbar:has(.warnchip, .spools > :nth-child(6))
+    .topbar:is(
+      :has(.warnchip):has(.spools > :nth-child(4)),
+      :has(.spools > :nth-child(6))
+    )
     .setupchip
     .spools {
     display: none;
