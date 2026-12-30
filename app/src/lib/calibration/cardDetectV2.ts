@@ -503,6 +503,82 @@ interface Seed {
   score: number;
 }
 
+/** One yaw's edge offsets and the best placement found so far in each horizontal bin. */
+interface Table {
+  rise: Int32Array;
+  fall: Int32Array;
+  nx: number;
+  bs: Float64Array;
+  bt: Int32Array;
+  by: Int32Array;
+}
+
+/**
+ * The inner loop of `coarseSearch`, where most of the finder's time goes: for one row window, score every start `tx`
+ * and keep each bin's best (the first of equal ones). Nine strips, the card's own count, are written out: it runs
+ * about 2.5 times as fast as the loop over the strips, with the same sum in the same order.
+ */
+function bestInRow(
+  d: Float64Array,
+  { rise, fall, nx, bs, bt, by }: Table,
+  step: number,
+  binW: number,
+  den: number,
+  yc: number,
+): void {
+  const n = rise.length;
+  const nine = n === 9 && fall.length === 9;
+  const r0 = rise[0],
+    r1 = rise[1],
+    r2 = rise[2],
+    r3 = rise[3],
+    r4 = rise[4],
+    r5 = rise[5],
+    r6 = rise[6],
+    r7 = rise[7],
+    r8 = rise[8];
+  const f0 = fall[0],
+    f1 = fall[1],
+    f2 = fall[2],
+    f3 = fall[3],
+    f4 = fall[4],
+    f5 = fall[5],
+    f6 = fall[6],
+    f7 = fall[7],
+    f8 = fall[8];
+  for (let key = 0, tx = 0; key < by.length; key++) {
+    const end = Math.min(nx, (key + 1) * binW);
+    let top = -Infinity,
+      at = 0;
+    for (; tx < end; tx += step) {
+      let sc = 0;
+      if (nine)
+        sc =
+          d[tx + r0] -
+          d[tx + f0] +
+          (d[tx + r1] - d[tx + f1]) +
+          (d[tx + r2] - d[tx + f2]) +
+          (d[tx + r3] - d[tx + f3]) +
+          (d[tx + r4] - d[tx + f4]) +
+          (d[tx + r5] - d[tx + f5]) +
+          (d[tx + r6] - d[tx + f6]) +
+          (d[tx + r7] - d[tx + f7]) +
+          (d[tx + r8] - d[tx + f8]);
+      else for (let k = 0; k < n; k++) sc += d[tx + rise[k]] - d[tx + fall[k]];
+      if (sc > top) {
+        top = sc;
+        at = tx;
+      }
+    }
+    top /= den;
+    if (by[key] < 0 || top > bs[key]) {
+      bs[key] = top;
+      bt[key] = at;
+      by[key] = yc;
+    }
+  }
+}
+
 /**
  * Best placements of the strip pattern in a frame (strips vertical): a similarity search (scale, x, y) on a
  * coarse grid, the highest scores per scale and horizontal bin, non-maximum suppression (a period-shifted copy
@@ -555,19 +631,7 @@ function coarseSearch(
         any += Math.abs((diff[x] = cs[r1 + x] - cs[r0 + x]));
       if (!any) continue;
       // the sum is exact in any order (differences of float32 sums, in double), so pairing changes no score
-      for (const { rise, fall, nx, bs, bt, by } of tables)
-        for (let tx = 0; tx < nx; tx += step) {
-          let sc = 0;
-          for (let k = 0; k < rise.length; k++)
-            sc += diff[tx + rise[k]] - diff[tx + fall[k]];
-          sc /= den;
-          const key = Math.floor(tx / binW);
-          if (by[key] < 0 || sc > bs[key]) {
-            bs[key] = sc;
-            bt[key] = tx;
-            by[key] = yc;
-          }
-        }
+      for (const t of tables) bestInRow(diff, t, step, binW, den, yc);
     }
     for (const { q, bs, bt, by } of tables)
       for (let k = 0; k < by.length; k++)
@@ -2130,7 +2194,12 @@ export function* detectCardSteps(
     !inQuad(b, centre(a)) &&
     !band(a, b) &&
     !band(b, a);
-  if (!opts.from) {
+  // A best fit without a homography or a residual is refused as it is below, whatever a second look adds: it can only
+  // contest the best placement, never replace it.
+  const failed =
+    !quadHomography(layout.width, layout.height, vecToCorners(hyps[0].vec)) ||
+    !Number.isFinite(hyps[0].res);
+  if (!opts.from && !failed) {
     const q0 = pose(hyps[0]);
     const pad = whole(q0).map((p) => ({
       x: p.x * levels[0].k,
@@ -2172,7 +2241,7 @@ export function* detectCardSteps(
   const lv = levels[2];
   const luma = lv.luma;
   const H = quadHomography(layout.width, layout.height, vecToCorners(best.vec));
-  if (!H || !Number.isFinite(best.res))
+  if (!H || failed)
     return done({
       confidence: 0,
       reasons: ['alignment failed'],
