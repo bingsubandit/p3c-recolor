@@ -1,20 +1,28 @@
 name: Card render test folder
-# Builds the folder for the owner's Windows PC (a portable Blender with its bounce limit raised) and runs it on a
-# Windows runner as far as that goes without an AMD card. Start by hand, or by a push to the cardrender-render branch.
+# Builds the folder for the owner's Windows PC (a portable Blender with its bounce limit raised) and runs it from an
+# unpacked copy in a path with a space, on the processor of a Windows runner: no AMD card is tested anywhere. Start by
+# hand, or by a push to the cardrender-pc-time branch.
 on:
   workflow_dispatch:
   push:
-    branches: [cardrender-render]
+    branches: [cardrender-pc-time]
     paths:
-      ["tools/cardrender/cycles/pc/**", ".github/workflows/cardrender-pc.yml"]
+      [
+        "tools/cardrender/cycles/pc/**",
+        "tools/cardrender/detect/**",
+        ".github/workflows/cardrender-pc.yml"
+      ]
 permissions:
   contents: read
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Build the folder
         shell: pwsh
         run: |
@@ -22,7 +30,7 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
           $d = "cardrender-gpu"
           $v = "5.3.1"
-          New-Item -ItemType Directory -Force "$d/app/scenes" | Out-Null
+          New-Item -ItemType Directory -Force "$d/tools", "$d/app/tests/fixtures/historical", "$d/assets" | Out-Null
           Invoke-WebRequest "https://download.blender.org/release/Blender5.3/blender-$v-windows-x64.zip" -OutFile blender.zip
           Expand-Archive blender.zip unpacked
           Move-Item "unpacked/blender-$v-windows-x64" "$d/blender"
@@ -33,47 +41,150 @@ jobs:
           $tail = $text.Substring($at).Replace("min=0, max=1024,", "min=0, max=65536,")
           if ($tail -notlike "*max=65536*") { throw "the bounce limit was not found" }
           Set-Content $p.FullName ($text.Substring(0, $at) + $tail) -NoNewline
-          $src = "tools/cardrender"
-          Copy-Item "$src/cycles/check.py", "$src/cycles/exact.py", "$src/cycles/furnace.py", "$src/cycles/scene.py", "$src/cycles/rough_counts.json" "$d/app/"
-          Copy-Item "$src/cycles/pc/run.py", "$src/cycles/pc/cards.py", "$src/cycles/pc/expected.json" "$d/app/"
-          Copy-Item "$src/render/render.py", "$src/render/geometry.py" "$d/app/"
-          Copy-Item "$src/render/scenes/*.json" "$d/app/scenes/"
-          Copy-Item "$src/cycles/pc/run.bat", "$src/cycles/pc/README.txt" "$d/"
-      - name: Cards are read and an AMD card without HIP is put down to its driver
+          Copy-Item -Recurse tools/cardrender "$d/tools/cardrender"
+          Copy-Item app/tests/fixtures/historical/model_cone.json "$d/app/tests/fixtures/historical/"
+          $pc = "tools/cardrender/cycles/pc"
+          Copy-Item "$pc/run.bat", "$pc/batch.bat", "$pc/batch.json", "$pc/README.txt" "$d/"
+          python -m pip install --quiet --target "$d/site" --platform win_amd64 --python-version 3.13 --only-binary=:all: --no-deps scipy==1.18.1
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import sys; sys.path.insert(0, 'tools/cardrender/detect'); import assets; [assets.fetch(a, sys.argv[1]) for a in assets.HDRIS + assets.WOODS + assets.FABRICS]" "$d/assets"
+          if ($LASTEXITCODE) { exit 1 }
+          "The .hdr and .jpg files here are from Poly Haven (https://polyhaven.com), licence CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/ . File names are Poly Haven's asset ids." | Set-Content "$d/assets/LICENCE.txt"
+          Get-ChildItem $d -Recurse | Measure-Object -Sum Length | ForEach-Object { "folder MB: {0:N0}" -f ($_.Sum / 1MB) }
+      - name: Sums resume exactly; cards are read and an AMD card without HIP is put down to its driver
         shell: pwsh
         run: |
+          pip install --quiet numpy
+          python tools/cardrender/cycles/pc/test_sums.py
+          if ($LASTEXITCODE) { exit 1 }
           $code = "import sys; sys.path.insert(0, 'tools/cardrender/cycles/pc'); import cards as c; a = c.adapters(); print([c.name(x) for x in a]); assert a; assert 'driver' in c.why_unusable([dict(name='AMD Radeon RX 9070', amd='26.5.1')]); assert 'AMD' in c.why_unusable([dict(name='Other')])"
           python -c $code
           if ($LASTEXITCODE) { exit 1 }
-      - name: Without an AMD card it stops and says so
-        shell: cmd
-        env:
-          NOPAUSE: "1"
-        run: |
-          xcopy /e /i /q cardrender-gpu "%RUNNER_TEMP%\no card" >nul
-          call "%RUNNER_TEMP%\no card\run.bat"
-          if not exist "%RUNNER_TEMP%\no card\results\error.txt" exit /b 1
-          type "%RUNNER_TEMP%\no card\results\error.txt"
-          type "%RUNNER_TEMP%\no card\results\result.txt"
-          if exist "%RUNNER_TEMP%\no card\results\card_0056" exit /b 1
-      - name: The check and short renders on the processor
-        shell: cmd
-        env:
-          NOPAUSE: "1"
-        run: |
-          xcopy /e /i /q cardrender-gpu "%RUNNER_TEMP%\try folder" >nul
-          call "%RUNNER_TEMP%\try folder\run.bat" --device CPU --samples 16
-          type "%RUNNER_TEMP%\try folder\results\result.txt"
-          type "%RUNNER_TEMP%\try folder\results\machine.json"
-          type "%RUNNER_TEMP%\try folder\results\check.json"
-          if exist "%RUNNER_TEMP%\try folder\results\error.txt" (type "%RUNNER_TEMP%\try folder\results\error.txt" & exit /b 1)
-          dir /s /b "%RUNNER_TEMP%\try folder\results"
-      - name: Size
-        shell: pwsh
-        run: |
-          Get-ChildItem cardrender-gpu -Recurse | Measure-Object -Sum Length | ForEach-Object { "folder MB: {0:N0}" -f ($_.Sum / 1MB) }
       - uses: actions/upload-artifact@v4
         with:
           name: cardrender-gpu
           path: cardrender-gpu
           retention-days: 30
+  batch:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy
+      - uses: actions/download-artifact@v4
+        with:
+          name: cardrender-gpu
+          path: ${{ runner.temp }}/try folder
+      - name: Without an AMD card it stops and says so; the check cannot be skipped on a card
+        shell: cmd
+        env:
+          NOPAUSE: "1"
+        run: |
+          set "d=%RUNNER_TEMP%\try folder"
+          call "%d%\run.bat"
+          if not exist "%d%\results\error.txt" exit /b 1
+          type "%d%\results\error.txt"
+          type "%d%\results\result.txt"
+          if exist "%d%\results\time" exit /b 1
+          call "%d%\run.bat" --skip-check
+          findstr /c:"cannot be skipped" "%d%\results\error.txt" || exit /b 1
+          rmdir /s /q "%d%\results"
+      - name: A batch killed and gone on with gives the unbroken sum
+        shell: pwsh
+        run: ./tools/cardrender/cycles/pc/test_package.ps1 "$env:RUNNER_TEMP\try folder"
+      - name: The line scene, two seeds, for the comparison with Linux
+        shell: cmd
+        env:
+          NOPAUSE: "1"
+        run: |
+          set "d=%RUNNER_TEMP%\try folder"
+          rmdir /s /q "%d%\results"
+          echo {"keep":[],"scenes":[{"scene":"line","samples":128,"scale":0.25,"folder":"b1","seed_offset":1000},{"scene":"line","samples":128,"scale":0.25,"folder":"b2","seed_offset":2000}]} > "%d%\parity.json"
+          call "%d%\batch.bat" --device CPU --skip-check --list "%d%\parity.json"
+          if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
+          type "%d%\results\result.txt"
+          xcopy /i /q "%d%\results\b1" parity\b1
+          xcopy /i /q "%d%\results\b2" parity\b2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parity-windows
+          path: parity
+          retention-days: 7
+  time:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cardrender-gpu
+          path: ${{ runner.temp }}/try folder
+      - name: The check and the timing test on the processor
+        shell: cmd
+        env:
+          NOPAUSE: "1"
+        run: |
+          set "d=%RUNNER_TEMP%\try folder"
+          call "%d%\run.bat" --device CPU
+          type "%d%\results\result.txt"
+          if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
+          type "%d%\results\machine.json"
+          type "%d%\results\check.json"
+          type "%d%\results\time\time.json"
+          dir /s "%d%\results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: time-results
+          path: ${{ runner.temp }}/try folder/results
+          retention-days: 14
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # the line scene as it is rendered today (the D0 code, before this folder)
+      - uses: actions/checkout@v4
+        with:
+          ref: a807b536f30cff88a2e9c3db0c33583cd369253d
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
+        run: |
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - name: Two seeds
+        shell: bash
+        run: |
+          for k in 0 1; do
+            python tools/cardrender/detect/views.py line parity/a$((k + 1)) --samples 128 --seed $k --scale 0.25 --keep \
+              | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+          done
+          rm parity/*/guides.npz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parity-linux
+          path: parity
+          retention-days: 7
+  parity:
+    needs: [batch, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: parity-*
+          path: parity
+          merge-multiple: true
+      - run: python tools/cardrender/cycles/pc/parity.py parity/a1 parity/a2 parity/b1 parity/b2

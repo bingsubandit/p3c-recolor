@@ -1,0 +1,6 @@
+{
+  "scenes": [
+    { "scene": "line", "samples": 4096 },
+    { "scene": "confirm", "samples": 4096 }
+  ]
+}

@@ -2,7 +2,7 @@
 """One render of one scene: one picture per light group of the whole photo as the app decodes it (2016 x 1512), for
 card DETECTION only.
 
-python views.py SCENE OUT [--samples N] [--seed K] [--keep] [--scale S]
+python views.py SCENE OUT [--samples N] [--seed K] [--keep] [--scale S] [--device CPU|HIP]
 
 SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light group,
 denoised, or raw with --keep, then also guides.npz: the render's own guides and those of an opaque-shell pass) and
@@ -105,11 +105,43 @@ def add_surroundings(blender, draw, folder):
             bpy.data.objects[name].visible_camera = False
 
 
-def prepare(draw, spec, tmp):
-    """The Blender scene of a draw: card, things around it, room picture, lamps, one light group each."""
+def read_exr(path):
+    """{channel name: (rows, columns)} of every part. With the OpenEXR package, or with the OpenImageIO that a Blender
+    copy carries."""
+    try:
+        import OpenEXR
+    except ImportError:
+        return read_exr_oiio(path)
+    with OpenEXR.File(path, separate_channels=True) as f:
+        return {
+            k: v.pixels for i in range(len(f.parts)) for k, v in f.channels(i).items()
+        }
+
+
+def read_exr_oiio(path):
+    import OpenImageIO as oiio
+
+    source = oiio.ImageInput.open(path)
+    if source is None:
+        raise RuntimeError(oiio.geterror())
+    out, part = {}, 0
+    while source.seek_subimage(part, 0):
+        names = source.spec().channelnames
+        pixels = source.read_image(part, 0, 0, len(names), oiio.FLOAT)
+        if pixels is None:
+            raise RuntimeError(source.geterror())
+        out.update({name: pixels[..., i] for i, name in enumerate(names)})
+        part += 1
+    source.close()
+    return out
+
+
+def prepare(draw, spec, tmp, folder=None, guiding=True, kind="CPU"):
+    """The Blender scene of a draw: card, things around it, room picture, lamps, one light group each. `folder` holds
+    the backgrounds (fetched if missing); `kind` is the device (scene.device)."""
     import bpy
 
-    folder = os.path.join(tmp, "assets")
+    folder = folder or os.path.join(tmp, "assets")
     for q in spec["lights"]:
         q["radiance"] = [1.0] * 3
     blender = sc.build(spec, stage.ALPHA, tmp)
@@ -125,7 +157,7 @@ def prepare(draw, spec, tmp):
         bpy.data.objects[f"light{i}"].visible_camera = False
     add_surroundings(blender, draw, folder)
     blender.cycles.use_light_tree = True
-    blender.cycles.use_guiding = True
+    blender.cycles.use_guiding = guiding
     blender.cycles.pixel_filter_type = "BOX"
     blender.cycles.filter_width = 1.0
     blender.cycles.use_adaptive_sampling = False
@@ -137,13 +169,13 @@ def prepare(draw, spec, tmp):
     if hasattr(image, "media_type"):
         image.media_type = "MULTI_LAYER_IMAGE"
     image.file_format, image.color_depth = "OPEN_EXR_MULTILAYER", "32"
+    sc.device(blender, kind)
     return blender
 
 
 def shoot(blender, spec, tmp, samples, seed, scale=1, region=None):
     """One render; returns get(pass name, channel letters) -> (rows, columns, 3)."""
     import bpy
-    import OpenEXR
 
     cam = spec["camera"]
     width, height = int(cam["width"] * scale), int(cam["height"] * scale)
@@ -151,10 +183,7 @@ def shoot(blender, spec, tmp, samples, seed, scale=1, region=None):
     blender.cycles.seed, blender.cycles.samples = seed, samples
     blender.render.filepath = os.path.join(tmp, "shot.exr")
     bpy.ops.render.render(write_still=True)
-    with OpenEXR.File(blender.render.filepath, separate_channels=True) as f:
-        channels = {
-            k: v.pixels for i in range(len(f.parts)) for k, v in f.channels(i).items()
-        }
+    channels = read_exr(blender.render.filepath)
 
     def get(part, names="RGB"):
         return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in names], -1)
@@ -218,7 +247,7 @@ def guides(get):
     return get("Denoising Albedo"), get("Denoising Normal", "XYZ")
 
 
-def run(name, out, samples, seed=0, keep=False, scale=1):
+def run(name, out, samples, seed=0, keep=False, scale=1, kind="CPU"):
     draw = scene_of(name)
     spec = stage.spec(draw)
     os.makedirs(out, exist_ok=True)
@@ -226,7 +255,7 @@ def run(name, out, samples, seed=0, keep=False, scale=1):
     seconds = {}
     with tempfile.TemporaryDirectory() as tmp:
         start = time.time()
-        blender = prepare(draw, spec, tmp)
+        blender = prepare(draw, spec, tmp, kind=kind)
         seconds["build"] = time.time() - start
         start = time.time()
         get = shoot(blender, spec, tmp, samples, draw["seed"] + seed, scale)
@@ -288,8 +317,9 @@ def main():
         "--keep", action="store_true", help="not denoised: raw groups and both guides"
     )
     ap.add_argument("--scale", type=float, default=1)
+    ap.add_argument("--device", default="CPU")
     a = ap.parse_args()
-    run(a.scene, a.out, a.samples, a.seed, a.keep, a.scale)
+    run(a.scene, a.out, a.samples, a.seed, a.keep, a.scale, a.device)
 
 
 if __name__ == "__main__":
