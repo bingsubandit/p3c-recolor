@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { loadCube, pickMenu } from './helpers';
+import { loadCube, pickMenu, searchCard } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHOTO = join(
@@ -71,7 +71,9 @@ for (const [device, viewport] of [
     await expect(dlg.getByTestId('swatch-source')).toContainText('3 mixes');
     await expect(dlg.getByTestId('swatch-unsaved')).toHaveCount(0);
     await shot(page, `saved-${device}`);
-    await dlg.getByLabel('Choose photo').setInputFiles(PHOTO);
+    await searchCard(dlg, () =>
+      dlg.getByLabel('Choose photo').setInputFiles(PHOTO),
+    );
     await expect(dlg.getByTestId('card-found')).toBeVisible();
     await dlg.getByRole('button', { name: 'Next', exact: true }).click();
     const rows = dlg

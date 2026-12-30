@@ -29,7 +29,7 @@ const SETUP = JSON.stringify({
   setId: 'e2e-nowhite',
 });
 
-test('a set without white: the calibration setup and the export both say so', async ({ page }) => {
+test('a set without white: the calibration setup asks for paper, the export does not warn', async ({ page }) => {
   await page.addInitScript((setup) => {
     if (!localStorage.getItem('seeded')) {
       localStorage.setItem('seeded', '1');
@@ -55,7 +55,7 @@ test('a set without white: the calibration setup and the export both say so', as
 
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
-  await expect(dlg.getByTestId('warning-no-white')).toContainText(
-    'No white to mix with',
-  );
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByTestId('warning-no-white')).toHaveCount(0);
+  await expect(page.getByTestId('warning-news')).toHaveText('');
 });

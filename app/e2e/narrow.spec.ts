@@ -12,7 +12,7 @@ const CUBE = join(
   'files',
   'painted_cube.3mf',
 );
-// a long name, and a set without white so that the warning chip is there
+// a long name, and one PETG spool among PLA ones so that the warning chip is there
 const SETUP = JSON.stringify({
   printers: [],
   sets: [
@@ -24,7 +24,13 @@ const SETUP = JSON.stringify({
         ['Leaf', '#2FA04A', 3],
         ['Violet', '#6A2FA0', 2],
         ['Jet Black', '#101010', 0.6],
-      ].map(([name, hex, td], i) => ({ slot: i + 1, name, hex, td })),
+      ].map(([name, hex, td], i) => ({
+        slot: i + 1,
+        name,
+        hex,
+        td,
+        material: name === 'Violet' ? 'PETG' : 'PLA',
+      })),
     },
   ],
   printerId: 'bambu-p3c',

@@ -2,7 +2,7 @@
 // chip in the top bar and the export page; the spool concerned carries the same mark). A new warning is added here
 // and nowhere else. Errors that stop an action are not warnings: they stay where they happen.
 import { joinNames } from './joinNames';
-import { mixFilaments, setRoles, type FilamentSet } from './filaments';
+import { mixFilaments, type FilamentSet } from './filaments';
 import { materialOf, materialTypes } from './materials';
 import type { PrinterProfile } from './printers';
 import { findPrinterModel } from './printers/catalogue';
@@ -10,11 +10,7 @@ import { MAX_PHYSICAL_FILAMENTS, maxFilaments } from './printers/slots';
 import type { MissingKind } from './textured/types';
 
 export type WarningId =
-  | 'missing-files'
-  | 'mixed-types'
-  | 'one-to-mix'
-  | 'no-white'
-  | 'see-through-opaque';
+  'missing-files' | 'mixed-types' | 'one-to-mix' | 'see-through-opaque';
 
 /**
  * The one thing that solves a warning: opens the spool's picker (`slot`), adds a spool and opens it, or asks for
@@ -129,14 +125,5 @@ export function appWarnings({
       action: change(odd[0].slot),
     });
   }
-  const white = setRoles(set).white;
-  if (fs.length > 1 && !usable.some((f) => f.slot === white))
-    out.push({
-      id: 'no-white',
-      severity: 'warn',
-      text: 'No white to mix with',
-      slots: [],
-      action: add,
-    });
   return out;
 }
