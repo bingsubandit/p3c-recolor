@@ -419,3 +419,20 @@ opaque pass), tested with one 24-sample render that keeps the raw pictures, abou
 the card's pixels only (adaptive sampling or a card crop), which treats the random part, not the bias; (3) judge only
 the next finder on renders, which passes the denoising line at 24 samples; a scope decision, and the blotch limits
 still fail.
+
+### D0, the denoiser's guides: the cause tested before the fix (dev box, no runner-hours)
+
+A crop of the line scene at 16 samples, with the render's own guides and those of a second pass with the card's blocks
+opaque and matt (`views.py`, `opaque_shell`: cell colour as two-stream diffuse reflectance; 32 samples).
+
+- **Albedo guide of the light's render: 1.000 over the whole card and foot.** No edge at the foot junction, at a strip
+  edge or at a cell edge. The opaque pass has all of them.
+- **Normal guide of the light's render: it does hold the foot junction** (the foot's top turns away from the face) and
+  a line at each strip edge, and nothing where one cell's colour ends and the next begins. The opaque pass's normals are
+  the same. So the explanation "the guides carry no edge through the shell" is **wrong as written for the foot junction**:
+  only the albedo edge is missing there.
+- A rough look at what the albedo guide alone changes (the same 16-sample crop, both guide sets, 4 white strips, no
+  camera chain): the band by the foot goes from -3.0 to -2.5 grey levels. Too noisy to judge on, and not a sign that the
+  albedo edge is the whole cause.
+
+Stopped here, as the rule was: no 24-sample render with kept guides was made (`views.py --keep` is ready for it).
