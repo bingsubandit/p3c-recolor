@@ -38,9 +38,10 @@ export interface FindOptions {
 }
 
 /**
- * One helper per hardware thread: the finder's own worker sleeps while they search and the page only draws the progress
- * bar, so none is held back. A helper holds its own copy of one coarse picture (at most 480 px on the long side) and of
- * the frame rotated from it; more than four are not worth their memory on a phone.
+ * Helpers: one fewer than the hardware threads, but two on two threads, where the finder's own worker sleeps while they
+ * search (measured faster; one thread more on four gained nothing measurable and costs memory). One thread: none. A
+ * helper holds its own copy of one coarse picture (at most 480 px on the long side) and of the frame rotated from it;
+ * more than four are not worth their memory on a phone.
  */
 const MAX_HELPERS = 4;
 
@@ -76,7 +77,8 @@ export function detectCardInPhoto(
       }, 0),
     );
   return new Promise((resolve, reject) => {
-    const count = defaultWorkerCount(0, MAX_HELPERS);
+    const spare = defaultWorkerCount(1, MAX_HELPERS);
+    const count = spare > 1 ? spare : defaultWorkerCount(0, 2);
     const main = new FinderWorker();
     const helpers: Worker[] = [];
     const end = () => {

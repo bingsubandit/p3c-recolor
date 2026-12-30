@@ -43,7 +43,8 @@ describe('card search workers', () => {
   it.each([
     [1, 0],
     [2, 2],
-    [4, 4],
+    [3, 2],
+    [4, 3],
     [16, 4],
   ])('%i hardware threads: %i helpers', async (threads, helpers) => {
     vi.stubGlobal('Worker', class {});
