@@ -12,13 +12,14 @@ import { fitAll, type Observation } from '../lightmodel/calibrate';
 import { planRecipes, predict } from '../lightmodel/model';
 import type { CardPlan } from './card';
 import { planCoverage } from './cardCoverage';
-import { detectInPhoto, layoutOf } from './cardDetectJob';
+import { detectInPhoto, layoutOf, type PhotoDetection } from './cardDetectJob';
+import { findSteps, runFind } from './cardFinder';
 import { measureCard, type CardMeasurement, type Corners } from './cardMeasure';
 import { combineMeasurements } from './combine';
 import { liveSearch } from './fitSearch';
 import type { ImageLike, MeasuredNub } from './measure';
 import ledger from './stageLedger.json';
-import { STAGES, type Stage } from './stages';
+import { stamps, STAGES, versionOf, type Stage } from './stages';
 
 const plan = inputs.plan as unknown as CardPlan;
 const set = inputs.set as unknown as FilamentSet;
@@ -67,20 +68,36 @@ function coverage() {
 /** The estimate of the frozen set: where its fits start. */
 const start = () => modelFromSet(set, photons);
 
+/** The reading of the frozen card with the corners a finder found. */
+function readWith(find: (image: ImageLike) => PhotoDetection) {
+  const { eight, linear } = photo();
+  const found = find(eight);
+  const hand = inputs.corners as Corners;
+  const at = { corners: found.corners!, cornerCov: found.cov };
+  return {
+    corners: found.corners!.map((p) => [p.x, p.y]),
+    found: readingOf(measureCard({ image: eight, ...at }, plan)),
+    hand: readingOf(measureCard({ image: eight, corners: hand }, plan)),
+    linear: readingOf(measureCard({ image: linear, ...at }, plan)),
+  };
+}
+
+/** The app's finder, run here without its workers. */
+function appFinder(image: ImageLike): PhotoDetection {
+  let found: PhotoDetection | undefined;
+  runFind(findSteps(image, layoutOf(plan)), {
+    progress: () => undefined,
+    done: (d) => (found = d),
+  }).resume();
+  return found!;
+}
+
+/** The version a result stored now is stamped with. */
+const today = (s: Stage) => versionOf(stamps(s)[s]);
+
 const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
   // found and hand-set corners; 8-bit and linear (RAW) pixels
-  read() {
-    const { eight, linear } = photo();
-    const found = detectInPhoto(eight, layoutOf(plan));
-    const hand = inputs.corners as Corners;
-    const at = { corners: found.corners!, cornerCov: found.cov };
-    return {
-      corners: found.corners!.map((p) => [p.x, p.y]),
-      found: readingOf(measureCard({ image: eight, ...at }, plan)),
-      hand: readingOf(measureCard({ image: eight, corners: hand }, plan)),
-      linear: readingOf(measureCard({ image: linear, ...at }, plan)),
-    };
-  },
+  read: () => readWith(appFinder),
   // one, two and three photos, with light from behind and glare
   combine() {
     const photos = inputs.photos as unknown as MeasuredNub[][];
@@ -193,7 +210,7 @@ describe.each(Object.keys(STAGES) as Stage[])('stage %s', (stage) => {
 
   it('has one ledger entry per version', () => {
     expect(entries.map((e) => e.version)).toEqual(
-      Array.from({ length: STAGES[stage] }, (_, i) => i + 1),
+      Array.from({ length: today(stage) }, (_, i) => i + 1),
     );
   });
 
@@ -206,7 +223,16 @@ describe.each(Object.keys(STAGES) as Stage[])('stage %s', (stage) => {
     }
     expect(
       difference(output, entries.at(-1)!.output),
-      `stage ${stage} changed: add version ${STAGES[stage] + 1}`,
+      `stage ${stage} changed: add version ${today(stage) + 1}`,
     ).toBeUndefined();
   }, 60_000);
 });
+
+// The registered evaluation reads with cardDetect.ts; its reading stays the one of `STAGES.read`.
+it('the pinned finder still gives the output recorded for its reading version', () => {
+  const entry = (ledger as Record<Stage, Entry[]>).read[STAGES.read - 1];
+  const output = readWith((image) => detectInPhoto(image, layoutOf(plan)));
+  expect(
+    difference(JSON.parse(JSON.stringify(output)), entry.output),
+  ).toBeUndefined();
+}, 60_000);

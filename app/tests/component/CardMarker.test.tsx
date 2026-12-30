@@ -21,7 +21,7 @@ import { renderCardPhoto } from '../helpers/cardPhoto';
 import './setup';
 
 const detect = vi.fn();
-vi.mock('../../src/lib/calibration/cardDetectClient', () => ({
+vi.mock('../../src/lib/calibration/cardFinderClient', () => ({
   detectCardInPhoto: (...a: unknown[]) => detect(...a),
 }));
 
@@ -225,7 +225,7 @@ describe('CardMarker automatic detection', () => {
     const { canvas, onMeasured } = await upload();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      "Couldn't find the card: part of it is outside the photo.",
+      'Card not completely visible. Retake it with all of it in the picture, or click its corners below.',
     );
     expect(screen.getByText(/Click the top left outer corner/)).toBeVisible();
     expect(
@@ -303,13 +303,13 @@ describe('CardMarker automatic detection', () => {
     detect.mockResolvedValueOnce(found());
     const { user } = await upload();
     await shown();
-    detect.mockResolvedValueOnce(refused('no straight edges in the photo'));
+    detect.mockResolvedValueOnce(refused('photo too small'));
     await user.upload(
       screen.getByLabelText('Choose photo'),
       new File(['y'], 'q.jpg', { type: 'image/jpeg' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /no clear straight edges/,
+      /Photo too small/,
     );
     expect(detect).toHaveBeenCalledTimes(2);
     expect(detect.mock.calls[1][2].from).toBeUndefined();

@@ -1,5 +1,5 @@
-// The next card finder (tracker U.20/T.1), behind the switch `cardFinderV2` (stages.ts). cardDetect.ts, which this
-// file is a copy of, stays as it is: it is pinned by the registered evaluation. What differs:
+// The app's card finder (tracker U.20/T.1). cardDetect.ts, which this file is a copy of, stays as it is: it is pinned
+// by the registered evaluation. What differs:
 //  a. coarse search over the strips' vanishing point and yaw (`bundles`, YAWS), ranked by normalised correlation;
 //  b. every whole-period move of a fit is a hypothesis of its own, and one likelihood over strips, foot and row
 //     boundaries compares them all (`cardEvidence`): refused unless the best holds 95 % of the posterior against the

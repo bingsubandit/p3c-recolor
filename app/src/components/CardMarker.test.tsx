@@ -22,7 +22,7 @@ vi.mock('../lib/calibration/photoLoad', async (orig) => ({
 }));
 
 const detect = vi.fn();
-vi.mock('../lib/calibration/cardDetectClient', () => ({
+vi.mock('../lib/calibration/cardFinderClient', () => ({
   detectCardInPhoto: (...a: unknown[]) => detect(...a),
 }));
 
