@@ -1,5 +1,5 @@
-// The next card finder, switched on for one page (`?finder2`): it runs in its workers, finds the card, and a photo
-// without one is refused in one sentence.
+// The card finder in the built app: it runs in its workers, finds the card, and a photo without one is refused in one
+// sentence.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -23,12 +23,12 @@ function flatPhoto() {
 
 test.beforeEach(({ context }) => oldSpools(context));
 
-test('the next card finder finds the card, and says why when it does not', async ({ page }) => {
+test('the card finder finds the card, and says why when it does not', async ({ page }) => {
   test.setTimeout(400_000);
   page.setDefaultTimeout(30_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?finder2');
+  await page.goto('/');
   await page
     .locator('.stage input[type=file]')
     .setInputFiles(join(FIX, 'painted_cube.3mf'));

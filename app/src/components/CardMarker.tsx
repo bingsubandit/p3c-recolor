@@ -1,5 +1,5 @@
 // The photo of the calibration card: choose a file and the card is found automatically (a Web Worker, so the page
-// stays responsive; lib/calibration/cardDetectClient.ts). The outline is drawn with four corner handles; drag a
+// stays responsive; lib/calibration/cardFinderClient.ts). The outline is drawn with four corner handles; drag a
 // handle and the fine alignment is re-run from the dragged corners (unless "Snap corners to the card edges" is
 // off, which keeps the corners exactly where they were put). When the card is not found, the reasons are shown
 // and the four outer corners (top left, top right, bottom right, bottom left) are clicked by hand, as before
@@ -41,14 +41,13 @@ import {
 } from '../lib/ui/canvasPick';
 import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
-import { detectCardInPhoto } from '../lib/calibration/cardDetectClient';
+import { detectCardInPhoto } from '../lib/calibration/cardFinderClient';
 import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import {
   finderRefusal,
   needsRetake,
   shortIssue,
 } from '../lib/calibration/cardFinder';
-import { cardFinderV2 } from '../lib/calibration/stages';
 import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
@@ -379,7 +378,7 @@ export function CardMarker({
           : "The outline is not on the card's ends.",
         retake: 'Retake with the whole card in frame, or re-mark the corners.',
       });
-    if (!cardFinderV2() || !result || typeof result === 'string') return out;
+    if (!result || typeof result === 'string') return out;
     return out.map((i) => shortIssue(i, result.reasons));
   }, [result, plan, back, fault]);
   const onQualityRef = useRef(onQuality);
@@ -640,9 +639,7 @@ export function CardMarker({
       } else {
         searchRefused.current = true;
         setPhase('manual');
-        setDetectNote(
-          (cardFinderV2() ? finderRefusal : refusalMessage)(d.reasons),
-        );
+        setDetectNote(finderRefusal(d.reasons));
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;

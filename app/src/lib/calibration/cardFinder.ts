@@ -1,5 +1,5 @@
-// The job of the next card finder (cardDetectV2.ts), behind the switch `cardFinderV2` (stages.ts): the same message
-// shapes and pixel convention as cardDetectJob.ts, which the registered evaluation pins with its detector.
+// The job of the app's card finder (cardDetectV2.ts): the same message shapes and pixel convention as
+// cardDetectJob.ts, which the registered evaluation pins with its detector (cardDetect.ts).
 import { cardHomography, type Corners } from './cardMeasure';
 import type { QualityIssue } from './photoQuality';
 import type { CardDetection, CardLayout, Quad } from './cardDetect';
