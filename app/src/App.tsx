@@ -370,6 +370,13 @@ const objectWanted = cachedView((c, r: Record<number, WantedPart>) =>
   localRecord(c, r),
 );
 
+const objectTargets = cachedView((c, r: Record<number, string>) =>
+  localRecord(c, r),
+);
+const objectShown = cachedView((c, r: Record<number, string>) =>
+  localRecord(c, r),
+);
+
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const ACCEPT =
   '.zip,.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
@@ -2507,6 +2514,19 @@ export default function App({
     }
     return out;
   }, [rowList, preview]);
+  // the colour each row is to be, by source extruder: the Model view draws this, as its swatch does
+  const targetHex = useMemo(() => {
+    const out: Record<number, string> = {};
+    for (const r of rowList) for (const e of r.members) out[e] = r.target;
+    return out;
+  }, [rowList]);
+  const shownTargets = useMemo(() => {
+    const tried = preview && rowList.find((r) => r.id === preview.id);
+    if (!tried) return targetHex;
+    const out = { ...targetHex };
+    for (const e of tried.members) out[e] = preview.hex;
+    return out;
+  }, [rowList, preview, targetHex]);
   const assignments: ColorAssignment[] = useMemo(
     () =>
       stale
@@ -3245,7 +3265,12 @@ export default function App({
         ),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
-      outline: highlight?.every((e) => seeExtruders.includes(e))
+      targets: objectTargets(colours, targetHex),
+      shownTargets: objectShown(colours, shownTargets),
+      // a selection of parts that show through, printed or only wanted: outlined, the same in both views
+      outline: highlight?.every(
+        (e) => seeExtruders.includes(e) || wantedParts[e],
+      )
         ? objectExtruders(colours, highlight)
         : undefined,
       slices: objectTops[at]?.slices,

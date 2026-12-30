@@ -99,6 +99,9 @@ export interface ViewObject {
   offset?: readonly [number, number];
   /** what the see-through parts are wanted to be, by source extruder: the Model view draws this */
   wanted?: Record<number, WantedPart>;
+  /** the colour to match, by source extruder; `shownTargets` with a colour being tried. The Model view draws these */
+  targets?: Record<number, string>;
+  shownTargets?: Record<number, string>;
   /** source extruders of see-through parts: peeled, they are solid bodies */
   solid?: number[];
 }

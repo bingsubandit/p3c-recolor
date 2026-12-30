@@ -141,6 +141,8 @@ export function ViewerObject({
     slices,
     solid: printedSolid = EMPTY,
     wanted,
+    targets,
+    shownTargets,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -360,7 +362,9 @@ export function ViewerObject({
       const a = of.get(e);
       return mode === 'predicted' && a
         ? predictedLinRegular(a.recipe, 0)
-        : fromDisplayLin(hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
+        : fromDisplayLin(
+            hexToLin(targets?.[e] ?? model.sourcePalette[e - 1] ?? '#cccccc'),
+          );
     });
     if (found) sc.peel = { ...found, rows: peelRows.current, stand };
     world.render();
@@ -387,11 +391,13 @@ export function ViewerObject({
     peelKey,
     solid.join(),
     wants,
+    // the committed colours only: a colour being dragged does not list the triangles anew
+    peeling && ideal ? targets : undefined,
   ]);
 
-  // A selected see-through part has no colour of its own to stand out by, and fading the others turns the picture
-  // pale: its edges are drawn instead and nothing fades. Without peeling the view is as before.
-  const marked = peeling && !!outline;
+  // A selected part that shows through (printed or wanted) has no colour of its own to stand out by, and fading the
+  // others turns the picture pale: its edges are drawn instead and nothing fades, peeled or not.
+  const marked = transparency && !!outline;
   const highlight = marked ? null : chosen;
   const markKey = marked ? outline.join() : '';
   useEffect(() => {
@@ -494,7 +500,11 @@ export function ViewerObject({
     const table = new Float32Array(regions.length * LUT_ROWS * LUT_STEPS * 4);
     const dim = highlight ? new Set(highlight) : null;
     regions.forEach((e, region) => {
-      const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
+      const col = hexToLin(
+        (mode === 'predicted' ? undefined : shownTargets?.[e]) ??
+          base.sourcePalette[e - 1] ??
+          '#cccccc',
+      );
       const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
       const regular = mixLuts.lutRegular.get(e);
       // a downward face, a thin roof or a colour without a mix of its slice shows the wall recipe
@@ -522,7 +532,16 @@ export function ViewerObject({
     });
     surface.paint.setTable(table);
     world.render();
-  }, [world, surface, base, mode, mixLuts, highlight, seeThrough]);
+  }, [
+    world,
+    surface,
+    base,
+    mode,
+    mixLuts,
+    highlight,
+    seeThrough,
+    shownTargets,
+  ]);
 
   return null;
 }
