@@ -1,5 +1,5 @@
-// Run the card finder off the main thread. Its coarse searches are independent, so with more than one spare
-// hardware thread they run in workers of their own; the result is the same either way. Without Worker support (jsdom)
+// Run the card finder off the main thread. Its coarse searches are independent, so with more than one hardware
+// thread they run in workers of their own; the result is the same either way. Without Worker support (jsdom)
 // everything runs here after a macrotask.
 import { defaultWorkerCount } from '../workers';
 import FinderWorker from './cardFinder.worker?worker&inline';
@@ -37,7 +37,11 @@ export interface FindOptions {
   onProgress?: (fraction: number) => void;
 }
 
-/** Each helper holds a copy of the coarse picture; more than four are not worth that on a phone. */
+/**
+ * One helper per hardware thread: the finder's own worker sleeps while they search and the page only draws the progress
+ * bar, so none is held back. A helper holds its own copy of one coarse picture (at most 480 px on the long side) and of
+ * the frame rotated from it; more than four are not worth their memory on a phone.
+ */
 const MAX_HELPERS = 4;
 
 const aborted = () => new DOMException('aborted', 'AbortError');
@@ -72,7 +76,7 @@ export function detectCardInPhoto(
       }, 0),
     );
   return new Promise((resolve, reject) => {
-    const count = defaultWorkerCount(1, MAX_HELPERS);
+    const count = defaultWorkerCount(0, MAX_HELPERS);
     const main = new FinderWorker();
     const helpers: Worker[] = [];
     const end = () => {
