@@ -13,42 +13,18 @@ jobs:
   render:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
         include:
-          - name: view0-0.1
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 0 --alpha 0.1 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view1-0.1
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 1 --alpha 0.1 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view2-0.1
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 2 --alpha 0.1 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view3-0.1
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 3 --alpha 0.1 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view4-0.1
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 4 --alpha 0.1 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view0-0.2
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 0 --alpha 0.2 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view1-0.2
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 1 --alpha 0.2 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view2-0.2
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 2 --alpha 0.2 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view3-0.2
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 3 --alpha 0.2 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view4-0.2
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 4 --alpha 0.2 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view0-0.4
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 0 --alpha 0.4 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view1-0.4
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 1 --alpha 0.4 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view2-0.4
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 2 --alpha 0.4 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view3-0.4
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 3 --alpha 0.4 --frame-samples 512 --light-tree --guiding --seed 11
-          - name: view4-0.4
-            run: photos.py render ../render/scenes/card_0056_full.json ../../../out --view 4 --alpha 0.4 --frame-samples 512 --light-tree --guiding --seed 11
+          - name: detect-front
+            run: ../detect/views.py front ../../../out --samples 24 --reference-samples 192
+          - name: detect-tilted
+            run: ../detect/views.py tilted ../../../out --samples 24
+          - name: detect-small
+            run: ../detect/views.py small ../../../out --samples 24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
