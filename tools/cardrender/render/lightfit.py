@@ -119,8 +119,9 @@ def solve(a, b, smooth, weight, extra=None, target=()):
 
 
 def fit(points, values, centre, floor, boxes, walls=None):
-    """values: (points, 3) linear paper readings; walls: (points, readings, albedo (3,)) of matt upright surfaces,
-    weighted together as much as all the paper. Returns (lights with radiance, facts)."""
+    """values: (points, 3) linear paper readings; walls: (unit, readings) of surfaces other than the paper, unit
+    (rows, lights, 3) being what each light of radiance 1 makes of each row (`upright` for a matt wall, or renders),
+    readings (rows, 3); the rows are weighted together as much as all the paper. Returns (lights with radiance, facts)."""
     lights, pairs = room(centre, floor)
     a = transfer(points, lights, boxes)
     smooth = np.zeros((len(pairs), len(lights)))
@@ -133,12 +134,11 @@ def fit(points, values, centre, floor, boxes, walls=None):
     scale = (np.linalg.norm(a / green[:, None]) / np.linalg.norm(smooth)) ** 2
     extra, rows = [], []
     if walls:
-        w_points, w_values, w_albedo = walls
-        unit = upright(w_points, lights, boxes, floor, centre, 1.0)
-        share = np.sqrt(len(points) / len(w_points))
+        unit, w_values = walls
+        share = np.sqrt(len(points) / len(w_values))
         for c in range(3):
-            extra.append(unit * w_albedo[c] / w_values[:, c : c + 1] * share)
-        rows = np.full(len(w_points), share)
+            extra.append(unit[..., c] / w_values[:, c : c + 1] * share)
+        rows = np.full(len(w_values), share)
     errors = {}
     for w in 10.0 ** np.arange(-7, 1):
         e = []

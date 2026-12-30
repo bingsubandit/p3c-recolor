@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scene files for the proof crops of two fit prints: the Dec 13 card's right end and the T1 magenta cap's top.
+"""Scene files for two fit prints: the whole Dec 13 card (seen at its right end) and the T1 magenta cap's top.
 
 python make_scene.py card PHOTO OUT.json CAP_F      PHOTO = prefix of the local decode (.f32 linear sRGB, .json)
 python make_scene.py t1 PHOTO CLICKS.json OUT.json
@@ -18,7 +18,9 @@ import lightfit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(HERE, "..", "cycles"))
 import card  # noqa: E402
+import exact  # noqa: E402
 
 APERTURE = (
     1.86
@@ -156,17 +158,27 @@ def optics():
 
 
 def white_reflectance():
-    """What a white wall of the plastic's optics gives back of uniform light, per channel (the light fit only)."""
-    import mitsuba as mi
-
-    import render
-
-    render.variant(mi)
+    """What a flat white wall of the plastic's optics gives back of uniform light, per channel: the exact solution,
+    which the renderer's energy-conserving rough surface matches (the light fit only)."""
     o = optics()(card.WHITE_SLOT)
-    return [
-        render.slab_reflectance(mi, o["sigma_t"][c], o["albedo"][c], 0.2)
-        for c in range(3)
-    ]
+    return [exact.radiance(o["sigma_t"][c], o["albedo"][c], 6.0) for c in range(3)]
+
+
+def card_paper(rgb, j, focal):
+    """The camera's pose from the card's marked corners, and the bare paper it sees."""
+    lay = card.layout()
+    W, H, D = lay["width"], lay["height"], lay["depth"]
+    size = (rgb.shape[1], rgb.shape[0])
+    world = np.array([[0, 0, H], [W, 0, H], [W, 0, 0], [0, 0, 0]], float)
+    pixels = np.array([[c["x"], c["y"]] for c in j["corners"]])
+    pose, f, rms = pose_fit(
+        world, pixels, size, np.array([W / 2, -200.0, 50]), [W / 2, 0, H / 2], focal
+    )
+    solids = [[0, W, 0, D, 0, H], [-2, W + 2, -4, D + 4, -1.5, 0]]
+    points, values, _ = paper_points(
+        rgb, pose, f, (-80, 230, -120, 150), -1.5, solids, "APC_0056"
+    )
+    return pose, f, rms, solids, points, values
 
 
 def card_scene(prefix, out, focal):
@@ -180,27 +192,14 @@ def card_scene(prefix, out, focal):
         front = sliced[f"cell{i + 1}"]["front"]
         assert front["comps"] == sorted(c["slots"]), (i, front["comps"], c["slots"])
         heights.append(front["meanSublayerMm"])
-    ua = 100.0
-    cells = [
-        [max(a, ua), b, c, d, m, heights[i]]
-        for i, (a, b, c, d, m) in enumerate(boxes)
-        if b > ua
-    ]
+    cells = [[a, b, c, d, m, heights[i]] for i, (a, b, c, d, m) in enumerate(boxes)]
     materials = [dict(sigma_t=list(t), albedo=list(a)) for t, a in mats] + [
         optics()(card.BLACK_SLOT)
     ]
     black = len(materials) - 1
     rgb, j = load(prefix)
     size = (rgb.shape[1], rgb.shape[0])
-    world = np.array([[0, 0, H], [W, 0, H], [W, 0, 0], [0, 0, 0]], float)
-    pixels = np.array([[c["x"], c["y"]] for c in j["corners"]])
-    pose, f, rms = pose_fit(
-        world, pixels, size, np.array([W / 2, -200.0, 50]), [W / 2, 0, H / 2], focal
-    )
-    solids = [[0, W, 0, D, 0, H], [-2, W + 2, -4, D + 4, -1.5, 0]]
-    points, values, _ = paper_points(
-        rgb, pose, f, (-80, 230, -120, 150), -1.5, solids, "APC_0056"
-    )
+    pose, f, rms, solids, points, values = card_paper(rgb, j, focal)
     centre = (W / 2, 0)
     # the card's four white strips, not compared in the proof: they say what light reaches an upright face
     mids = [(t["u0"] + t["u1"]) / 2 for t in lay["strips"] if t["kind"] == "white"]
@@ -214,7 +213,18 @@ def card_scene(prefix, out, focal):
         centre,
         -1.5,
         solids,
-        (wp + [0, -0.01, 0], wv, white_reflectance()),
+        (
+            lightfit.upright(
+                wp + [0, -0.01, 0],
+                lightfit.room(centre, -1.5)[0],
+                solids,
+                -1.5,
+                centre,
+                1.0,
+            )[:, :, None]
+            * white_reflectance(),
+            wv,
+        ),
     )
     crop = [[u, y, z] for u in (111, W + 2) for y, z in ((0, -1.5), (0, 9), (-4, -1.5))]
     cam = camera(pose, f, size, crop)
@@ -223,15 +233,16 @@ def card_scene(prefix, out, focal):
         materials=materials,
         blocks=[
             dict(
-                box=[ua, W, 0, D, 0, H],
+                box=[0, W, 0, D, 0, H],
                 cells=cells,
                 fine=0.01,
-                window=[[108, W], [0, D], [0, 10.5]],
-                absorbing=["bottom", "left"],
+                # the relief is resolved at the right end only, where the fine pictures look
+                window=[[100, W], [0, D], [0, H]],
+                absorbing=["bottom"],
                 top_angle=135,
             ),
             dict(
-                box=[ua - 8, W + 2, -4, D + 4, -1.5, -0.001],
+                box=[-2, W + 2, -4, D + 4, -1.5, -0.001],
                 material=black,
                 fine=0.02,
                 window=[[108, W + 2], [-4, D + 4], [-1.5, 0]],
