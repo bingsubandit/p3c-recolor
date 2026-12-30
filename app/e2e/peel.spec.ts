@@ -860,9 +860,15 @@ test('peel app: a selected see-through part is outlined and nothing else fades',
   await app(page, '&peel', file, SETUP, SMALL);
   const glass = page.locator('.palette .row .rowhead').nth(1);
   await glass.click();
+  // a colourless pane: blue glass beside the red frame would give pixels of the accent's violet
   await page
-    .getByRole('checkbox', { name: 'Transparent', exact: true })
-    .check();
+    .getByLabel('Colour to match', { exact: true })
+    .first()
+    .fill('#f4f4f4');
+  const field = page.getByLabel('Transparency in percent');
+  await field.fill('100');
+  await field.blur();
+  await expect(page.getByTestId('see-estimate')).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   // the plate's front bar is in the accent colour too
   await page.getByRole('button', { name: 'Build plate' }).click();
