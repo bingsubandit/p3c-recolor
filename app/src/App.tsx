@@ -3213,6 +3213,9 @@ export default function App({
         ),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
+      outline: highlight?.every((e) => seeExtruders.includes(e))
+        ? objectExtruders(colours, highlight)
+        : undefined,
       slices: objectTops[at]?.slices,
       offset: place && ([place.dx, place.dy] as const),
     };

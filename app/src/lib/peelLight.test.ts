@@ -10,6 +10,7 @@ import {
 } from './lightmodel/v2/slabTable';
 import {
   composeLit,
+  orderContacts,
   type LightCrossing,
   type LightPart,
   type LightRow,
@@ -128,5 +129,24 @@ describe('composeLit', () => {
     const p = { ...part(dark, false), closed: false };
     const s = slabAt(dark, WALL);
     expect(seen([cross(0, 0, true)], [p], 1)).toBeCloseTo(s.r[0] + s.t[0], 2);
+  });
+});
+
+describe('orderContacts', () => {
+  const solid = { solid: true, closed: true };
+  const at = (part: number, front: boolean) => ({ dist: 5, part, front });
+  const order = (a: ReturnType<typeof at>, b: ReturnType<typeof at>) =>
+    orderContacts([a, b], [solid, solid]).map((l) => [l.part, l.front]);
+
+  it('gives one order however two touching faces were peeled', () => {
+    for (const [x, y] of [
+      [at(0, true), at(1, true)],
+      [at(0, false), at(1, false)],
+      [at(0, false), at(1, true)],
+      [at(1, false), at(0, true)],
+    ])
+      expect(order(x, y)).toEqual(order(y, x));
+    expect(order(at(0, false), at(1, true))[0]).toEqual([1, true]);
+    expect(order(at(1, false), at(0, true))[0]).toEqual([1, false]);
   });
 });

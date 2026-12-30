@@ -760,3 +760,70 @@ test('peel app: software rendering draws without peeling from the start', async 
   await page.waitForTimeout(1500);
   await expect(view(page)).not.toHaveAttribute('data-peel');
 });
+
+// Faces that lie on each other, as in a multi-part model. Every pixel is compared: a contact decided by the last bits
+// of depth shows as speckles over a whole face, far more than the pixels on edges.
+const shell = (more: Partial<Box> = {}): Box => ({
+  at: [0, 0, 0],
+  size: [8, 8, 8],
+  hole: [4.8, 4.8, 4.8],
+  row: 0,
+  solid: true,
+  ...more,
+});
+const core = (more: Partial<Box> = {}): Box => ({
+  at: [0, 0, 0],
+  size: [4.8, 4.8, 4.8],
+  row: 1,
+  paint: [0.3, 0.05, 0.05],
+  ...more,
+});
+/** Pixels of 0.05 mm, as on a screen, so that a face's depth changes by more than a contact across one. */
+const fine = (boxes: Box[], more: Partial<Scenario> = {}): Scenario => ({
+  boxes,
+  from: [-0.45, -0.8, 0.4],
+  zoom: 3.2,
+  size: 201,
+  real: true,
+  ...more,
+});
+const TOUCHING: Record<string, Scenario> = {
+  'a core in its cavity': fine([shell(), core()]),
+  'a core in its cavity, other triangles': fine([shell(), core({ cut: 5 })]),
+  'a round core in its cavity': fine([
+    shell({ round: true }),
+    core({ round: true }),
+  ]),
+  'a core that touches one side': fine([
+    shell(),
+    core({ at: [0, -0.8, 0], size: [3.2, 3.2, 3.2], cut: 3 }),
+  ]),
+  'clear against clear of another colour': fine([
+    { at: [0, -2, 0], size: [4.8, 4, 4.8], row: 0, solid: true, cut: 3 },
+    { at: [0, 2, 0], size: [4.8, 4, 4.8], row: 1, solid: true, cut: 5 },
+  ]),
+  'clear against clear, the later one in front': fine([
+    { at: [0, 2, 0], size: [4.8, 4, 4.8], row: 0, solid: true, cut: 3 },
+    { at: [0, -2, 0], size: [4.8, 4, 4.8], row: 1, solid: true, cut: 5 },
+  ]),
+  'two clear parts that touch in part': fine([
+    { at: [0, -2, 0], size: [4.8, 4, 4.8], row: 0, solid: true },
+    { at: [0.4, 2, 0.28], size: [3.2, 4, 3.2], row: 1, solid: true, cut: 4 },
+  ]),
+};
+
+for (const [name, scene] of Object.entries(TOUCHING))
+  test(`peel touching: ${name}`, async ({ page }) => {
+    const errors = await open(page);
+    const r = await run(page, { ...scene, every: true });
+    expect(r.error).toBe(0);
+    const covered = r.pixels.filter((q) => q.crossings);
+    const off = covered.filter((q) =>
+      q.got.some((v, c) => Math.abs(v - q.want[c]) > LEVELS),
+    );
+    console.log(
+      `TOUCHING ${name}: ${covered.length} covered, ${off.length} off`,
+    );
+    expect(off.length).toBeLessThanOrEqual(covered.length / 80);
+    expect(errors).toEqual([]);
+  });
