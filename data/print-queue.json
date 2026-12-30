@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-24",
+  "generated": "2026-12-30",
   "note": "Every number is read from the source named per job; null means not estimated. No colour values.",
   "ceiling": {
     "remaining": 10,
@@ -21,14 +21,9 @@
       "ceiling_line": "Original set",
       "ceiling_count": 1,
       "decision": "Which calibrated arm (coord, lmeb, lmmap) ships (lowest point E); benefit of calibration B; optimizer-chosen recipes end to end",
-      "status": "sliced (provisional 3MF) + owner-approved Dec 17 at 3 h 47 m",
-      "blocked_on": [
-        "S8 config-v1",
-        "30 calibrations",
-        "S10 freeze with final 4 optimizer recipes (recipes-v2.json)",
-        "final 3MF rebuilt and re-checked; time within approved +10 %",
-        "pre-registration of predictions before photos"
-      ],
+      "state": "printed",
+      "status": "printed; scored once Dec 27, provisional, backing assumed dark (project/research/job1-results-2026-12-27.md)",
+      "blocked_on": [],
       "time_s": 13608,
       "time_text": "3 h 46 m 48 s (owner approved '3 h 47 m')",
       "grams_total": 41.37,
@@ -79,6 +74,7 @@
       "ceiling_line": "none (nothing printed)",
       "ceiling_count": 0,
       "decision": "Capture set cloth1 did not count (11 of 16 cells); job 1 uses pairs A and B",
+      "state": "closed",
       "status": "done: 5 photos taken Dec 23, read Dec 24; closed (Amendment 3)",
       "blocked_on": [],
       "time_s": 0,
@@ -106,6 +102,7 @@
       "ceiling_count": 1,
       "conditional": true,
       "decision": "Same as J1; only exists if S7 outcome includes back skin and/or top cap",
+      "state": "closed",
       "status": "not needed: S7 closed without a skin or cap (Dec 24)",
       "blocked_on": [],
       "time_s": 8400,
@@ -131,11 +128,9 @@
       "ceiling_line": "Tops",
       "ceiling_count": 1,
       "decision": "F1 accuracy of the top recipe; F2 flat preview (AD or 10 degree entry); F3 does a user need a top print",
-      "status": "sliced; check_3mf OK; slice check done; predictions frozen Dec 23. Replaces the ramp print, withdrawn Dec 23 before any photo",
-      "blocked_on": [
-        "owner print and photos",
-        "readout code (pre-registration section 7) before scoring"
-      ],
+      "state": "printed",
+      "status": "printed; photographed and scored once Dec 24 (project/test-prints/s3b-flat-tops/scores.json)",
+      "blocked_on": [],
       "time_s": 4927,
       "time_text": "1 h 22 m 7 s (model 1 h 14 m 53 s)",
       "grams_total": 22.63,
@@ -176,6 +171,7 @@
       "ceiling_line": "Transparency",
       "ceiling_count": 1,
       "decision": "Which form (with or without a smooth surface) and which strengths predict see-through parts; whether pure parts and mixtures meet the tolerances",
+      "state": "sliced",
       "status": "sliced; check_3mf OK; slice check done; registration frozen Dec 24 with the unfitted predictions",
       "blocked_on": [
         "owner print and 9 photos",
@@ -219,29 +215,33 @@
     },
     {
       "id": "J3A-1",
-      "name": "3A alternative set 1 (card plus held-out coupon)",
+      "name": "3A.3: eSUN Brown, Overture Matte Skin, Snapmaker Cyan; calibration card and two evaluation cards in one print",
       "stage_gate": "Stage 3 gate (3A exit)",
       "ceiling_line": "Alternative sets",
       "ceiling_count": 1,
       "decision": "Generalisation to a non-CMYKW set",
-      "status": "not designed",
+      "state": "sliced",
+      "status": "designed and sliced as one print; check_3mf OK; design frozen Dec 29",
       "blocked_on": [
-        "set choice by coverage of assumptions",
-        "stage 3A software audit follow-ups"
+        "owner print and 6 calibration photos",
+        "prediction freeze",
+        "6 evaluation photos"
       ],
-      "time_s": null,
-      "time_text": "not estimated",
-      "grams_total": null,
-      "grams_model": null,
-      "purge_g": null,
+      "time_s": 17738,
+      "time_text": "4 h 55 m 38 s",
+      "grams_total": 58.5,
+      "grams_model": 46.6,
+      "purge_g": 11.9,
       "grams_per_spool": {},
-      "cost_basis": "not estimated",
+      "cost_basis": "sliced (not split by spool)",
       "owner_minutes": null,
       "owner_minutes_text": "not estimated",
       "mde": "not estimated",
-      "stop_rule": "Cancel if every outcome leads to the same decision",
-      "threemf": "not built",
-      "sources": ["project/release-plan-v2.md section 3A, section 4"]
+      "stop_rule": "As registered (project/research/s3a-prereg-2026-12-29.md)",
+      "threemf": "project/test-prints/s3a/brown-skin-cyan-one-print.3mf (sha256 3b3ab539...)",
+      "sources": [
+        "project/research/s3a-prereg-2026-12-29.md (amendment of Dec 30)"
+      ]
     },
     {
       "id": "J3A-2",
@@ -250,6 +250,7 @@
       "ceiling_line": "Alternative sets",
       "ceiling_count": 1,
       "decision": "Missing-role case end to end",
+      "state": "undesigned",
       "status": "not designed",
       "blocked_on": ["set choice", "set 1"],
       "time_s": null,
@@ -273,6 +274,7 @@
       "ceiling_line": "Bambu",
       "ceiling_count": 1,
       "decision": "Frozen user workflow on a fresh CMYKW family",
+      "state": "undesigned",
       "status": "not designed; blocked on the three capability gates and the frozen manifest",
       "blocked_on": ["stage 3 gates pass", "frozen and hashed manifest"],
       "time_s": null,
@@ -296,6 +298,7 @@
       "ceiling_line": "Bambu",
       "ceiling_count": 1,
       "decision": "Frozen predictors scored on unseen recipes with matched surface regions",
+      "state": "undesigned",
       "status": "not designed",
       "blocked_on": [
         "job A fit saved and hashed",
@@ -322,6 +325,7 @@
       "ceiling_line": "Contingency",
       "ceiling_count": 1,
       "decision": "Whether a top beside a wall prints as predicted (3B exit); integration gate; release check",
+      "state": "undesigned",
       "status": "not designed; best a model the owner wants anyway",
       "blocked_on": ["frozen methods"],
       "time_s": null,
@@ -348,6 +352,7 @@
       "ceiling_line": "Contingency",
       "ceiling_count": 1,
       "decision": "As contingency 1",
+      "state": "undesigned",
       "status": "not designed (kept in reserve)",
       "blocked_on": [],
       "time_s": null,
@@ -366,9 +371,9 @@
     }
   ],
   "cumulative_designed": {
-    "basis": "J1, J3B, J3C (sliced); the S7 photos are done and not counted",
-    "machine_hours": 6.75,
-    "grams": 101.96,
+    "basis": "J1, J3B, J3C, J3A-1 (sliced, printed or not; J1 with its first slice); the S7 photos are done and not counted",
+    "machine_hours": 11.67,
+    "grams": 160.46,
     "human_minutes_estimated": 55
   }
 }

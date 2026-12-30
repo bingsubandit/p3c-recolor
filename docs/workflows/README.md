@@ -14,7 +14,7 @@ Plain-language procedures, one per job. Each has inputs, commands you can copy (
 | [`release-verification.md`](release-verification.md)       | Check CI and tell what is deployed on the site                                         | Publishing happens on push to `main`                         |
 | [`roles.md`](roles.md)                                     | Task scopes, expected evidence, escalation and stop conditions for any agent or person | None                                                         |
 
-Stage 1 (one production scorecard, not built yet): plan, module boundaries, fixed decisions and the step table are in [`../../project/research/stage1-plan-2026-12-15.md`](../../project/research/stage1-plan-2026-12-15.md). The piece registry is `data/benchmark/production/pieces.json` (regenerate with `python3 data/benchmark/production/build_pieces.py`; `--check` compares). Never list, open or hash sealed files or the Palette raw set.
+Stage 1 (one production scorecard, built; replay it with [`benchmark-replay.md`](benchmark-replay.md)): plan, module boundaries, fixed decisions and the step table are in [`../../project/research/stage1-plan-2026-12-15.md`](../../project/research/stage1-plan-2026-12-15.md). The piece registry is `data/benchmark/production/pieces.json` (regenerate with `python3 data/benchmark/production/build_pieces.py`; `--check` compares). Never list, open or hash sealed files or the Palette raw set.
 
 ## Conventions
 

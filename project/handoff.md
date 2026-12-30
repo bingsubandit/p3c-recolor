@@ -10,7 +10,7 @@ The sections below are the required handoff fields; each names where the current
 
 ## Commit
 
-`main` commit and what is live: "Commit" in the current state file; the last smoke-checked build is in `release/registry.json` and `RELEASE_STATUS.md`.
+`main` commit and what is live: "Commit" in the current state file; the last recorded build is in `release/registry.json` and `RELEASE_STATUS.md` (the site may be newer).
 
 ## Last verified result
 
@@ -18,23 +18,17 @@ The sections below are the required handoff fields; each names where the current
 
 ## Open work and artifacts
 
-Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
-
-State and open items: "State" and "Open work and artifacts" in the current state file.
+"State" and "Open work and artifacts" in the current state file; step by step in [`tracker.md`](tracker.md).
 
 ## Next executable action
 
-Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
-
-"Next executable action" in the current state file.
+"Next executable action" in the current state file; each step's "done when" in [`tracker.md`](tracker.md).
 
 ## Expected output
 
 "Expected output" in the current state file: a release-readiness report with the file that proves each fact, and the fixture result.
 
 ## Blocker
-
-Steps, next action and what waits on whom: [`tracker.md`](tracker.md).
 
 "Blocker" in the current state file, including what waits on Maia.
 

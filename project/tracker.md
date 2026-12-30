@@ -10,7 +10,8 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
   - Waits: the timing run on the owner's PC (the owner has zip 18259771025). At most 1.8 s per sample: an overnight run; otherwise rethink.
-  - Then: layer lines, edge width, ten scenes without a readable card, 40 scenes.
+  - Without the owner: find why rendered layer lines are too weak and edges too sharp (research running, Dec 30), then fix it on small crops. Real photos against renders: layer lines 2.2 to 3.7 against 0.6 on the cells, 4.6 to 8.5 against 2.1 on the black strips; edge width 0.56 to 0.61 against 0.45 mm ([record](../tools/cardrender/cycles/STEPS.md), "D0, result"). Done when: both meet a limit written before the numbers (none is written yet).
+  - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
   - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md), [one print of all three cards](test-prints/s3a/brown-skin-cyan-one-print.3mf).
   - Waits: the combined print and six photos of the calibration card. Then the predictions are frozen, and only after that are the other two cards photographed.
@@ -27,7 +28,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: other
 
-- **0** trace and stabilize: a fresh session resumes from the repo alone. One rehearsal left, and the incoming-provider one waits for access ([handoff](handoff.md)).
+- **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint. The incoming-provider rehearsal waits for access.
 - **2.5 Exit stage 2:** one calibration method, known failures listed, target median 5 or better, and it looks right.
   - Provisional: `lmmap`, live for every set since Dec 29 ([decision](decisions.md)); median 3.77 (met), p90 9.29 and spread 1.77 miss; "looks right" not judged.
   - Shown better on one CMYKW print only; the form with black and white strips is unscored (3A.3 tests it).
@@ -38,15 +39,10 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **5.2** sealed Bambu set (later): card, then evaluation, scored once and published as it comes out. Needs 5.1, then the owner.
 - **6** release: one candidate signed off by the owner, live build verified. Needs 5.2, U.7.
 - **U.3** design system, accent colour, named menus, colour list: open.
-- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. Job 1 is scored, so the pinned-window follow-up (`cardDesigns.test.ts`, `it.fails`) can be taken up.
-- **U.22** models of several files (ZIP, folder): built; done when the CI is green and a ZIP opens on the site (no live check recorded).
+- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. Needs nobody: job 1 is scored, so the pinned-window follow-up can be taken up; first `cd app && npx vitest run src/lib/calibration/cardDesigns.test.ts`; done when its `it.fails` case passes as `it` and today's card reads the same.
+- **U.22** models of several files (ZIP, folder): built; done when the CI is green and a ZIP opens on the site (no live check recorded). Needs nobody: first `curl -s https://bingsubandit.github.io/p3c-recolor/manifest.json` (which build is live), then open a ZIP of two models there in a browser.
 - **U.23** transparent colours and the transparency control: peeled view and control are live. Open: speed on a laptop not timed; the chroma cut-off stays (`clearOnlyByHand`); not checked on a print ([note](research/transparent-preview-2026-12.md), [design](research/transparency-control-2026-12.md)).
 - **See-through calibration print** (no step id; follow-up of 3C, holds nothing up): [design](research/transparent-calibration-design-2026-12.md); waits for 3C.2. Nothing to print.
-
-## Landing now (not plan steps)
-
-- From branches `app-split2` and `sets-split`: the Model view shows the wanted transparency (U.23), dead code removed, App.tsx split (4359 to 2679 lines), sets.ts split (3236 to 2416 lines).
-- On main (44105488): the "No white to mix with" warning and two set notes are gone; the filament search no longer loses typed text.
 
 ## Finished
 
@@ -89,13 +85,12 @@ Working method, not plan steps (details in [history](tracker-done.md)): [CI for 
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
 
-- Yellow fix: its last test is running. Pass: Maia decides whether it goes into 2.2. Fail: dropped, no third test.
 - Smaller calibration card; longer fit search; set N photos; list of past steps for undo.
 - Shares below 15 % (light greys, sand, amber are limited by the smallest share, not by the scale); look at existing low-dose prints first; earliest after 2.5.
 - White level computed by the model from a fixed reference white (option M) instead of the typed-in 0.85: config v2, after 2.5. Criteria registered before: white shows as white, nothing clips at the reference TD, error on a fresh print no worse within noise; the level is not chosen on the evaluation print. The wall level needs one separate RAW photo with the grey card beside an already opened card, only when option M is taken up.
-- Clipped solid channel in lmmap as an upper limit instead of an exact target (`releaseOutOfRange`, branch sim-card-clip, passed Dec 25 with coord only). Settings from card mixes only; scored once on the next print that contains yellow, never on job 1; adoption is the owner's. Queued for step 2.5.
+- Clipped solid channel as an upper limit instead of an exact target (the "yellow fix"; `releaseOutOfRange`, branch `sim-card-clip`). Its second test passed with `coord` and `lm` ([result](research/card-clip-second-test-2026-12.md), section 8); it is not in config-v1 ([decision](decisions.md), Dec 24) and not tested in `lmmap`. Settings from card mixes only; scored once on the next print that contains yellow (the 3A set has none), never on job 1; adoption is the owner's. Queued for step 2.5.
 - Refraction at the surface (Fresnel, Snell) instead of a constant internal reflection: with fixed optics 1.7 to 1.9 dE00 median on pure walls and tops (max 9 to 13), partly absorbed by calibration, not measured. Config v2 candidate, methods-audit gap 3; first simulate with refitting, before any print.
-- Light trap (Maia's idea, Dec 28; earlier drafts: plate T2 never printed, legacy nub plate, skipped on the card; never measured): Shape (Dec 28, first 2D calculation, /home/user/p3c-keep/lighttrap/): a V groove over the strip's whole height next to the flat black, 1.2 mm open, about 5 mm deep, tapering to nothing; constant cross-section, no supports; closed by a 1.2 mm bridge at the top, black foot below. In uniform light flat black returns 6.4 to 8.1 %, the groove 0.1 to 0.2 % straight on and 0.7 to 1.1 % at 26 degrees; straight slot, hidden chamber and curved horn were no better overall. Strip 3 mm flat + 1.2 groove + about 0.4 rib. Width: card 119 mm; on all 5 strips the foot would be 131 mm (limit 130), on 3 (ends and middle) about 128. Open: the slicer keeping the taper (line 0.42 mm), strings across the opening at tool changes, layer ridges, reading window at small card sizes. Slice check and T.1 render before the owner decides. The slot reads the camera's stray light alone; the flat strip reads stray light plus surface shine, which the squares also have, so the flat strips stay the reference. White stays flat (a hollow in white is shaded). It would also settle the glare range of [camera-model](research/camera-model-2026-12.md) without a separate photo. First simulate (T.1): slot width and depth, residual reflectance, gain for the reader;
+- Light trap (Maia's idea, Dec 28; earlier drafts: plate T2 never printed, legacy nub plate, skipped on the card; never measured): Shape (Dec 28, first 2D calculation, scripts are not in the repository): a V groove over the strip's whole height next to the flat black, 1.2 mm open, about 5 mm deep, tapering to nothing; constant cross-section, no supports; closed by a 1.2 mm bridge at the top, black foot below. In uniform light flat black returns 6.4 to 8.1 %, the groove 0.1 to 0.2 % straight on and 0.7 to 1.1 % at 26 degrees; straight slot, hidden chamber and curved horn were no better overall. Strip 3 mm flat + 1.2 groove + about 0.4 rib. Width: card 119 mm; on all 5 strips the foot would be 131 mm (limit 130), on 3 (ends and middle) about 128. Open: the slicer keeping the taper (line 0.42 mm), strings across the opening at tool changes, layer ridges, reading window at small card sizes. Slice check and T.1 render before the owner decides. The slot reads the camera's stray light alone; the flat strip reads stray light plus surface shine, which the squares also have, so the flat strips stay the reference. White stays flat (a hollow in white is shaded). It would also settle the glare range of [camera-model](research/camera-model-2026-12.md) without a separate photo. First simulate (T.1): slot width and depth, residual reflectance, gain for the reader;
   Backlog (owner, Dec 28): no work, no simulation, no slice check until the owner takes it up. The next card keeps flat black strips.
 
 ## Dropped
@@ -105,7 +100,7 @@ Not worked on. One comes back only when a step fails its "done when" and needs i
 ## How this is used
 
 - **Every task names its step** and the "done when" it moves. Work that fits no step goes to Parked, unless Maia asked for it; then it gets a step here first.
-- **Main path first.** While a step waits for Maia, take the next one marked "needs nobody", never a new side question.
+- **Main path first.** While a step waits for Maia, take what can go on without her: a "Without the owner" or "Needs nobody" line in an open step. Never a new side question.
 - **Before asking Maia for a print or photos**, write three lines: what the existing data already says, which decision it settles, which step it belongs to.
 - **A failed test gets one bounded fix.** If that fails too, keep what we have, note it, go on.
 - **Each report to Maia** says which step moved, what is still missing for it, and what comes next.

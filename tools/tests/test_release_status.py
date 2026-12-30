@@ -239,5 +239,19 @@ class StepRows(unittest.TestCase):
         self.assertTrue(s3["3C prereg"].startswith("FROZEN"))
 
 
+class QueueAndHeadingTest(unittest.TestCase):
+    def test_queue_state_counts_jobs_by_state(self):
+        jobs = [{"state": s} for s in ("printed", "sliced", "sliced", "closed")]
+        self.assertIn(
+            "1 prints done, 2 sliced and not printed, 0 not designed",
+            rs.queue_state({"jobs": jobs}),
+        )
+        with self.assertRaises(SystemExit):
+            rs.queue_state({"jobs": [{"id": "x"}]})
+
+    def test_heading_says_the_record_may_be_old(self):
+        self.assertIn("\n## Last recorded build (the site may be newer)\n", rs.build())
+
+
 if __name__ == "__main__":
     unittest.main()

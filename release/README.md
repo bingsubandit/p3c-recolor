@@ -1,6 +1,6 @@
 # Release registry
 
-`registry.json` is the one machine-readable record of what is live and verified. `tools/release_status.py` reads it for the "Live now" section of `RELEASE_STATUS.md`. It holds facts only; decisions live in `project/decisions.md`.
+`registry.json` is the one machine-readable record of the last build that was verified live. It is updated by hand, so the site may be newer. `tools/release_status.py` reads it for the "Last recorded build (the site may be newer)" section of `RELEASE_STATUS.md`. It holds facts only; decisions live in `project/decisions.md`.
 
 Fields: `url`, `last_verified_sha` (full source sha), `build_id` (as the app shows it), `artifact_digest` (sha256 of the Pages artifact, from the GitHub API), `smoke_date` (UTC date of the run whose smoke check and live comparison passed), `run_id` (that Pages run), `latest_deploy_sha` (the newest deployed sha when the registry was updated).
 

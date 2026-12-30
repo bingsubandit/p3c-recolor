@@ -46,7 +46,7 @@ curl -s https://bingsubandit.github.io/p3c-recolor/ | sha256sum    # equal hashe
 ## Checks
 
 - State three things separately: HEAD of `main`, the last commit CI passed, and the commit last deployed. They are often different commits.
-- A clean-profile browser smoke check of the deployed site is not automated yet; the stage 0C acceptance e2e is in progress (`project/handoff.md`). Until it exists, the live site is "unverified" in release reports.
+- `pages.yml` checks itself: a smoke check of the built artifact blocks the deploy (`npm run test:smoke`), and the job `verify-live` compares the served site with the built candidate (artifact `live-verification`). Report the live site "unverified" when `verify-live` is not green for the deployed commit; [`../../release/README.md`](../../release/README.md) records the last verified build.
 
 ## Verified runs
 

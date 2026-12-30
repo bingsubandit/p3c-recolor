@@ -23,7 +23,7 @@ Every research brief names the section "Closed questions" of `project/evidence-i
 
 - **Scope:** designs, high-level decisions, review of results, keeping `project/handoff.md` and `project/decisions.md` current. No implementation and no manual work.
 - **Evidence expected:** a decision with its reason and the evidence it rests on, written to `project/decisions.md`; a review that names the lines it checked.
-- **Escalate to the owner** (Maia) for anything in `project/handoff.md` under "Waiting on the owner", any physical print, any spending, and any change of an owner rule.
+- **Escalate to the owner** (Maia) for anything in `project/tracker.md` under "Open: waiting for the owner", any physical print, any spending, and any change of an owner rule.
 - **Stop:** when a decision needs data that is off-protocol (see `docs/standing-rules.md`): report the failed measurement and ask for a re-shoot.
 
 ## Implement

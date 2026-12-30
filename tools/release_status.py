@@ -6,7 +6,7 @@
 
 Every figure is read from a file; a missing file or field stops the script with an error (no silent
 defaults). The output depends only on committed file contents, never on the clock or on git HEAD, so a
-regenerate-and-diff check is stable. The live state comes from release/registry.json (updated by tools/update_release_registry.py), not from
+regenerate-and-diff check is stable. The last recorded build comes from release/registry.json (updated by tools/update_release_registry.py), not from
 the handoff; no network is used here.
 """
 
@@ -108,6 +108,19 @@ def stages(plan):
     return rows
 
 
+def queue_state(q):
+    """Stage 4 state from the `state` of each job of data/print-queue.json (closed jobs print nothing)."""
+    got = [j.get("state") for j in q["jobs"]]
+    known = ("printed", "sliced", "undesigned", "closed")
+    if any(s not in known for s in got):
+        fail(f"data/print-queue.json: every job needs a state, one of {known}")
+    return (
+        "queue committed: `project/print-queue.md` (`data/print-queue.json`); "
+        f"{got.count('printed')} prints done, {got.count('sliced')} sliced and not printed, "
+        f"{got.count('undesigned')} not designed"
+    )
+
+
 def f2(x):
     return f"{x:.2f}"
 
@@ -123,8 +136,11 @@ REGISTRY_FIELDS = (
 )
 
 
+LIVE_HEADING = "Last recorded build (the site may be newer)"
+
+
 def live_now():
-    """Lines of the 'Live now' section, from release/registry.json (see release/README.md).
+    """Lines of the last-recorded-build section, from release/registry.json (see release/README.md).
 
     Verified holds only while the verified sha is the sha of the latest successful Pages deploy as the
     registry update command recorded it; a newer deploy makes the older verification say nothing about the
@@ -532,7 +548,7 @@ def build():
         f"Handoff last updated: {updated_m.group(1)} (`{H}`, main at `{commit_m.group(1)}`)."
     )
     o.append("")
-    o.append("## Live now")
+    o.append(f"## {LIVE_HEADING}")
     o.append("")
     o += live
     o.append("")
@@ -554,7 +570,7 @@ def build():
         elif n == 3:
             st = f"3B and 3C: {summary(s3)} (table below)"
         elif n == 4:
-            st = "queue committed: `project/print-queue.md` (`data/print-queue.json`); 3 of 9 queued prints sliced, 6 undesigned or conditional"
+            st = queue_state(load_json("data/print-queue.json"))
         else:
             st = "no status recorded"
         trows.append([f"{n} · {name}", fin, st])

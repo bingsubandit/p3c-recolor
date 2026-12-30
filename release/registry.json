@@ -1,9 +1,9 @@
 {
   "url": "https://bingsubandit.github.io/p3c-recolor/",
-  "last_verified_sha": "f1a1c03594dc5efa4170342604dd7bacb3e7343c",
-  "latest_deploy_sha": "f1a1c03594dc5efa4170342604dd7bacb3e7343c",
-  "build_id": "f1a1c03 · 2026-12-18",
-  "artifact_digest": "sha256:4669437221759e7289cbb4501b64522009860dcdd7a3d1f239c3810bc53938a0",
-  "smoke_date": "2026-12-18",
-  "run_id": 50311022100
+  "last_verified_sha": "d446a2d732d2ea08a07b4f1f4a1c66978a6c4fd2",
+  "latest_deploy_sha": "d446a2d732d2ea08a07b4f1f4a1c66978a6c4fd2",
+  "build_id": "d446a2d · 2026-12-30",
+  "artifact_digest": "sha256:809a3597f0a1caa7df4f49666333cab4ed6140ddbcdc974177e92f447814160c",
+  "smoke_date": "2026-12-30",
+  "run_id": 52864003269
 }

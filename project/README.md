@@ -4,7 +4,7 @@ Files imported on Dec 3 2026 from the old shared project-files folder, so the re
 
 ## Map
 
-- Research docs cite `app/sims/*`, `app/scripts/*` and fit-engine paths (`calibration/fitv2`, `lightmodel/v2/gpu`, ...) that were removed in the consolidation; they live at the git tag `archive/pre-consolidation-2026-12`.
+- Research docs cite `app/sims/*`, `app/scripts/*` and fit-engine paths (`calibration/fitv2`, `lightmodel/v2/gpu`, ...) that were removed in the consolidation; they are in `main`'s history at commit 91152c9 (`git show 91152c9:PATH`).
 
 - `handoff.md`: current state (the entrance). `tracker.md`: open steps and what each waits for (`tracker-done.md`: finished steps). `decisions.md`: decision ledger. `release-plan-v2.md`: plan of record. Dated `handoff-*.md` and `release-plan-v1.md` are historical.
 - `community-research.md`, `spoolmix-deep-dive.md`: prior art.
