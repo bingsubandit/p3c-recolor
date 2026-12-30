@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { build } from 'vite';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -51,4 +52,39 @@ test('build plate: on by default, off is remembered and is no undo step, a click
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(viewer).not.toHaveAttribute('data-plate', /.*/);
+});
+
+test('build plate pixels: every grid line in view is drawn and nothing else, with the plate running on behind the camera', async ({ page }) => {
+  const app = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const out = await build({
+    root: app,
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: join(app, 'e2e', 'plateHarness.ts'),
+        formats: ['iife'],
+        name: 'plateHarness',
+      },
+    },
+  });
+  const first = (Array.isArray(out) ? out[0] : out) as {
+    output: { code?: string }[];
+  };
+  await page.setContent('<!doctype html><body></body>');
+  await page.addScriptTag({ content: first.output[0].code! });
+  const found = await page.evaluate(() =>
+    (
+      window as unknown as {
+        plateHarness: { run(): Record<string, number> };
+      }
+    ).plateHarness.run(),
+  );
+  console.log('PLATE', JSON.stringify(found));
+  expect(found.lines).toBeGreaterThan(40);
+  expect(found.between).toBeGreaterThan(5);
+  expect(found.missing).toBe(0);
+  expect(found.stray).toBe(0);
 });
