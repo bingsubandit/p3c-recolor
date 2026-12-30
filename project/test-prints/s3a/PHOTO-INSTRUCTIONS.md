@@ -13,6 +13,8 @@
 3. Before taking the evaluation cards off the plate, write **A** under the front card's foot and **B** under the back card's foot.
 4. **The side with the small tab is the front.** Only fronts are photographed.
 
+**Or all in one print:** `brown-skin-cyan-one-print.3mf` instead of 1 and 2, about 4 h 56 m, 59 g. Before taking the cards off, write under the feet: front card **A**, middle **B**, back **calibration**. Then photograph in the same order as below.
+
 ## Set up
 
 5. One card per photo, standing, front to the camera.

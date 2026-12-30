@@ -2675,7 +2675,9 @@ export default function App({
       history.state.objects,
       unshareSeeThrough(history.state.objects, { ...r.state, recipes }),
     );
+    // one drag of the slider is one undo step, however many values it passes
     edit('Change transparency', own.pal, {
+      key: `see:${id}`,
       solve: 'missing',
       extra: { objects: [...own.objects] },
     });
