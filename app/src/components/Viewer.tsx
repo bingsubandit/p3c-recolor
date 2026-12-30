@@ -50,6 +50,7 @@ import {
   type World,
 } from './ViewerObject';
 import { useShallow } from '../hooks/useShallow';
+import type { RGB } from '../lib/color';
 import type { ColorAssignment, Recipe } from '../lib/types';
 
 THREE.ColorManagement.enabled = true;
@@ -66,6 +67,13 @@ export interface RotateTool {
   onLay: (normal: [number, number, number]) => void;
   /** a click beside the model */
   onLeave: () => void;
+}
+
+/** A part that should be see-through: its colour over white (linear, as shown), transparency and build. */
+export interface WantedPart {
+  lin: RGB;
+  percent: number;
+  mm: number;
 }
 
 /** One object of the plate; everything here is in the object's own extruder numbers (lib/scene/scene.ts). */
@@ -89,6 +97,8 @@ export interface ViewObject {
   slices?: Record<number, Recipe>[];
   /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
   offset?: readonly [number, number];
+  /** what the see-through parts are wanted to be, by source extruder: the Model view draws this */
+  wanted?: Record<number, WantedPart>;
   /** source extruders of see-through parts: peeled, they are solid bodies */
   solid?: number[];
 }

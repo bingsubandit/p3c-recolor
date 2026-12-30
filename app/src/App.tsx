@@ -231,7 +231,7 @@ import { partOfGroup, seeMatchOf } from './lib/sheetOf';
 import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
 import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
-import { Viewer, type ViewMode } from './components/Viewer';
+import { Viewer, type ViewMode, type WantedPart } from './components/Viewer';
 import { PEEL_ON, peelPrint } from './lib/peelSetup';
 import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
 import { exportInWorker } from './lib/threemf/exportRun';
@@ -364,6 +364,10 @@ const objectRecipes = cachedView((c, r: Record<number, Recipe>) =>
 );
 const objectColours = cachedView(
   (c, r: Record<number, [number, number, number]>) => localRecord(c, r),
+);
+
+const objectWanted = cachedView((c, r: Record<number, WantedPart>) =>
+  localRecord(c, r),
 );
 
 const toFile = (f: StoredFile) => new File([f.data], f.name);
@@ -756,7 +760,11 @@ export default function App({
   const [transparencyPick, setTransparencyPick] = useState<boolean | null>(
     null,
   );
-  const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
+  // a part wanted see-through is shown so without a transparent filament too
+  const transparency =
+    transparencyPick ??
+    (setHasTranslucent(fset, optics) ||
+      Object.keys(pal.transparency ?? {}).length > 0);
   const peel = useMemo(
     () =>
       PEEL_ON
@@ -2481,6 +2489,24 @@ export default function App({
       darkVersion,
     ],
   );
+  // what the see-through parts are wanted to be, for the Model view
+  const wantedParts = useMemo(() => {
+    const out: Record<number, WantedPart> = {};
+    for (const r of rowList) {
+      const percent = wantedPercent(r);
+      if (!percent) continue;
+      const part = {
+        lin: hexToLin(preview?.id === r.id ? preview.hex : r.target),
+        percent,
+        mm:
+          typeof r.transparency?.thicknessMm === 'number'
+            ? r.transparency.thicknessMm
+            : partOfGroup(objects, r).mm,
+      };
+      for (const e of r.members) out[e] = part;
+    }
+    return out;
+  }, [rowList, preview]);
   const assignments: ColorAssignment[] = useMemo(
     () =>
       stale
@@ -3204,6 +3230,7 @@ export default function App({
       frame,
       assignments: objectAssignments(colours, assignments),
       seeThrough: viewColors && objectColours(colours, viewColors),
+      wanted: objectWanted(colours, wantedParts),
       solid:
         peel &&
         objectExtruders(

@@ -7,6 +7,7 @@ import {
   predictedLinRegular,
   predictedLinUnder,
   toDisplayLin,
+  fromDisplayLin,
   recipeKey,
 } from '../lib/optimizer';
 import {
@@ -15,6 +16,7 @@ import {
   type OpticsSource,
 } from '../lib/previewOptics';
 import { ROT_IDENT, T_IDENT } from '../lib/orientation';
+import { idealRow } from '../lib/idealPane';
 import { regionExtruders } from '../lib/orient/job';
 import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
@@ -137,7 +139,8 @@ export function ViewerObject({
     highlight: chosen = null,
     outline,
     slices,
-    solid = EMPTY,
+    solid: printedSolid = EMPTY,
+    wanted,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -229,18 +232,34 @@ export function ViewerObject({
     world.render();
   }, [world, sc, result]);
 
+  // the Model view peels the parts wanted see-through, drawn as ideal panes; the printed view what prints so
+  const ideal = mode !== 'predicted';
+  const wants = transparency && Object.keys(wanted ?? {}).length > 0;
+  const solid = ideal ? Object.keys(wanted ?? {}).map(Number) : printedSolid;
   const peeling =
     !!peel &&
     transparency &&
-    mode === 'predicted' &&
-    peelWanted(peel.filaments, assignments, solid);
-  const rows = usePeelRows(
-    peeling ? peel : undefined,
+    (ideal ? wants : peelWanted(peel.filaments, assignments, solid));
+  const printed = usePeelRows(
+    peeling && !ideal ? peel : undefined,
     assignments,
     optics,
     seeThrough,
     solid,
   );
+  const wantedRows = useMemo(
+    () =>
+      peeling && ideal
+        ? new Map(
+            Object.entries(wanted!).map(([e, w]) => [
+              +e,
+              idealRow(fromDisplayLin(w.lin), w.percent, w.mm, peel.print.wall),
+            ]),
+          )
+        : undefined,
+    [peeling, ideal, peel, wanted && JSON.stringify(wanted)],
+  );
+  const rows = ideal ? wantedRows : printed;
   // the see-through extruders in the order of their rows, and the tables: the triangles are listed anew only when
   // these change
   const peelKey = rows ? [...rows.keys()].join() : '';
@@ -303,7 +322,7 @@ export function ViewerObject({
         matOf.set(e, mats.length - 1);
       }
     }
-    if (matOf.size || hide.size) {
+    if (matOf.size || hide.size || wants) {
       const states = model.states;
       const n = states.length;
       const mi = new Uint8Array(n);
@@ -333,7 +352,7 @@ export function ViewerObject({
         if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
       });
       if (matOf.size) mesh.material = mats;
-      onSeeThrough(id, matOf.size > 0);
+      onSeeThrough(id, matOf.size > 0 || wants);
     }
     // what an opaque colour gives back, for the light inside a part it is printed onto
     const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
@@ -341,7 +360,7 @@ export function ViewerObject({
       const a = of.get(e);
       return mode === 'predicted' && a
         ? predictedLinRegular(a.recipe, 0)
-        : hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
+        : fromDisplayLin(hexToLin(model.sourcePalette[e - 1] ?? '#cccccc'));
     });
     if (found) sc.peel = { ...found, rows: peelRows.current, stand };
     world.render();
@@ -367,6 +386,7 @@ export function ViewerObject({
     peeling,
     peelKey,
     solid.join(),
+    wants,
   ]);
 
   // A selected see-through part has no colour of its own to stand out by, and fading the others turns the picture

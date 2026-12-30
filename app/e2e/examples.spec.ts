@@ -170,3 +170,47 @@ test('Window: the picture follows the transparency slider while its thumb is dra
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(slider).toHaveValue('80');
 });
+
+test('Window, no transparent filament: the slider changes the Model view and the model swatch, not the print', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?peel&calphotons=100');
+  await page.getByRole('button', { name: 'Window' }).click();
+  await setupReaches(page, 'estimate');
+  await rows(page)
+    .filter({ has: page.getByText('Colour 2', { exact: true }) })
+    .locator('.rowhead')
+    .click();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  const view = page.locator('[data-peel]');
+  await expect(view).toHaveAttribute('data-peel', 'rest', { timeout: 40_000 });
+  const head = page.locator('.inspector .insswatch');
+  const model = head.getByRole('img', { name: /^Colour to match/ });
+  const print = head.getByRole('img', { name: /^Will print/ });
+  await expect(model).toHaveAccessibleName(/80 percent transparent$/);
+  await expect(print).toHaveAccessibleName(/0 percent transparent$/);
+  const printed = await print.getAttribute('style');
+  const wanted = await model.getAttribute('style');
+  const canvas = (await page.locator('.viewer canvas').boundingBox())!;
+  const pane = () =>
+    page.screenshot({
+      clip: {
+        x: canvas.x + canvas.width / 2 - 30,
+        y: canvas.y + canvas.height / 2 - 30,
+        width: 60,
+        height: 60,
+      },
+    });
+  const before = await pane();
+  const slider = page.getByRole('slider', { name: 'Transparency' });
+  const track = (await slider.boundingBox())!;
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + 10 + (track.width - 20) * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + 10 + (track.width - 20) * 0.2, y);
+  await page.mouse.up();
+  await expect(slider).toHaveValue('20');
+  await expect(model).toHaveAccessibleName(/20 percent transparent$/);
+  expect(await model.getAttribute('style')).not.toBe(wanted);
+  expect(await print.getAttribute('style')).toBe(printed);
+  await expect.poll(async () => (await pane()).equals(before)).toBe(false);
+});
