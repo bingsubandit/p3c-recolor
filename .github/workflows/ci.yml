@@ -10,11 +10,12 @@ permissions:
 jobs:
   repeat:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2]
+        copy: [1, 2, 3]
     defaults:
       run:
         working-directory: app
@@ -31,6 +32,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps webkit
-      - run: >-
-          npx playwright test --trace off --project=webkit --retries=0 --repeat-each=20
-          filamentFull printer.spec exportConsistency -g "table change after the export|picking a filament from the database|full filament list"
+      # the whole webkit suite as ci.yml runs it (the failures were never seen with these specs alone), three times
+      - env:
+          PWTEST_SHARD_WEIGHTS: "23:77"
+        run: |
+          fail=0
+          for i in 1 2 3; do
+            echo "== pass $i"
+            npx playwright test --trace off --project=webkit --retries=0 --shard=${{ matrix.shard }}/2 || fail=1
+          done
+          exit $fail
