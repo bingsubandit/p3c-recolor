@@ -168,3 +168,29 @@ distance of a photo to the others is the inner product of that difference taken 
 metric of dE00. On made-up photos of known spread it is 0.93 to 1.05 of the true figure when the noise is up to half the
 spread, 0.87 to 1.06 up to equal noise, 0.83 to 1.13 at twice; the plain figure is above the true one in every case
 (1.04 to 3.4 times). **A line is decided only if the corrected figure, over its band, falls on one side.** New seeds only.
+
+## Part A, result of the sampling test (run 52640978405, 0.25 runner-hours), and the decision to run
+
+Noise of a photo's reading at 2 x 24 samples (dE00, half the difference of the two renders; no spread was read):
+
+| setting            | with black | without | 90 % of readings under | lamp pictures, zero pixels of a cell | seconds per render |
+| ------------------ | ---------- | ------- | ---------------------- | ------------------------------------ | ------------------ |
+| as before          | 4.19       | 4.26    | 17.2                   | 98 %                                 | 112                |
+| light tree         | 2.91       | 3.42    | 8.2                    | 1 %                                  | 148                |
+| light tree, guided | 2.58       | 2.97    | 9.5                    | 1 %                                  | 119                |
+
+- A1 did **not** hold: the variance at equal samples fell by 1.3 times at the median, not 5. The paths now reach the
+  small lamps (the cause was real), but what a path brings still depends on leaving the plastic towards a small patch
+  of sky. A2 held only weakly. A3 held: the means agree with the old setting's (ratio 1.01, guided 1.02).
+- Allocation: light tree and guiding, each small lamp rendered as bright on the face as the room, more samples for all;
+  no lamp has its own render (the room's lamps hold under 0.15 of the noise). 0.4 dE00 per reading would take about
+  100 runner-hours (from 2.3 at 4.8 hours, 1.5 times less at equal samples, noise as one over the root of the samples;
+  an estimate that is likely low, the old settings converged slower than that). Her card: at the 10 to 40 times a CPU
+  runner that was guessed, never measured, 2.5 to 10 hours, without guiding (CPU only), so 2 to 3 times more.
+- **The corrected figure does not need 0.4**: it was tested with noise up to twice the spread. So step 2 is run once:
+  the same views, lamps, ranges, statistic and lines, 2 x 512 samples, new seeds (11, 12), about 21 runner-hours.
+
+Predictions, before the run: noise 0.6 to 1.3; corrected figure with black 1.5 to 3.5, without 1.5 to 3.5; the pass
+line is not met (without black stays above 1.8); the stop line is not reached. A line is decided only if the corrected
+figure, widened by the estimator's band for the measured noise over spread (up to 0.5: 7 %, up to 1: 15 %, up to 2:
+17 %), falls on one side.
