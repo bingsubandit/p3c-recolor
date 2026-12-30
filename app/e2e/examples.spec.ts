@@ -70,10 +70,16 @@ async function windowWithClear(page: Page, query: string) {
   await openSetup(page);
   await page.getByRole('button', { name: 'Add filament' }).click();
   const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
-  await picker.getByRole('searchbox').fill('SUNLU PLA Transparent');
-  await picker
-    .getByRole('button', { name: 'SUNLU PLA Transparent', exact: true })
-    .click();
+  const entry = picker.getByRole('button', {
+    name: 'SUNLU PLA Transparent',
+    exact: true,
+  });
+  // the picker of a slot just added can drop what was typed while it is still settling (seen on webkit)
+  await expect(async () => {
+    await picker.getByRole('searchbox').fill('SUNLU PLA Transparent');
+    await expect(entry).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await entry.click();
   await page.getByRole('button', { name: 'Close setup' }).click();
   // the glass takes a mix with the transparent filament
   await expect(glass.locator('.rowhead .mixbar')).toHaveAttribute(
