@@ -371,22 +371,26 @@ describe('PalettePanel', () => {
     ]);
   });
 
-  it('a solid part has a see-through control; a paint colour has none', async () => {
-    const user = userEvent.setup();
+  const slider = () => screen.getByRole('slider', { name: 'Transparency' });
+
+  it('a solid part has a transparency control; a paint colour has none', async () => {
     const onTransparency = vi.fn();
     const { container } = setup2(
       [row({ kind: 'part' }), row({ id: 2, members: [2], kind: 'paint' })],
       { onTransparency, active: 1 },
     );
-    expect(container.querySelectorAll('.seethrough')).toHaveLength(1);
-    expect(
-      screen.getByRole('checkbox', { name: 'Transparent' }),
-    ).not.toBeChecked();
+    expect(container.querySelectorAll('.transparency')).toHaveLength(1);
     expect(screen.getByText('solid part')).toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
+    expect(slider()).toHaveValue('0');
+    // only the part's row says its percentage
+    expect(screen.getAllByRole('img', { name: /^Transparency/ })).toHaveLength(
+      1,
+    );
+    fireEvent.change(slider(), { target: { value: '80' } });
+    fireEvent.pointerUp(slider());
     expect(onTransparency).toHaveBeenCalledWith(
       1,
-      expect.objectContaining({ kind: 'clear' }),
+      expect.objectContaining({ kind: 'clear', percent: 80 }),
     );
   });
 
@@ -396,104 +400,78 @@ describe('PalettePanel', () => {
     thicknessMm: 12.3,
     auto: true,
     hex: '#C8CCD0',
+    wish: 80,
+    reached: 80,
     ...over,
   });
+  const part = (over: Partial<Row> = {}) =>
+    row({
+      kind: 'part',
+      transparency: { kind: 'clear', percent: 80 },
+      seeThrough: info(),
+      ...over,
+    });
 
-  it('shows the see-through badge and unticking clears the setting', async () => {
-    const user = userEvent.setup();
+  it('shows the percentage, and 0 clears the setting', () => {
     const onTransparency = vi.fn();
-    setup2(
-      [
-        row({
-          kind: 'part',
-          transparency: { kind: 'tinted' },
-          seeThrough: info(),
-        }),
-      ],
-      { onTransparency, active: 1 },
-    );
-    expect(screen.getByText('transparent')).toBeInTheDocument();
-    const box = screen.getByRole('checkbox', { name: 'Transparent' });
-    expect(box).toBeChecked();
-    await user.click(box);
+    setup2([part()], { onTransparency, active: 1 });
+    expect(
+      screen.getByRole('img', { name: 'Transparency 80 percent' }),
+    ).toHaveTextContent('80%');
+    const field = screen.getByLabelText('Transparency in percent');
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.blur(field);
     expect(onTransparency).toHaveBeenCalledWith(1, undefined);
   });
 
-  it('labels the see-through colour as an estimate and shows the measured thickness', () => {
-    setup2(
-      [
-        row({
-          kind: 'part',
-          transparency: { kind: 'clear', thicknessMm: 'auto' },
-          seeThrough: info(),
-        }),
-      ],
-      { onTransparency: vi.fn(), active: 1 },
-    );
+  it('labels the colour as an estimate, with its match, and says nothing about a wish that is reached', () => {
+    setup2([part()], { onTransparency: vi.fn(), active: 1 });
     expect(screen.getByTestId('see-estimate')).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Transparency thickness in mm'),
-    ).toHaveAttribute('placeholder', '12.3');
-    expect(screen.getByText('mm, auto')).toBeInTheDocument();
-    // no match badge for a part that is not matched to its painted colour
-    expect(screen.queryByText(/^Match:/)).toBeNull();
+    expect(slider()).toHaveAttribute(
+      'aria-valuetext',
+      'Transparency 80 percent, print reaches 80 percent',
+    );
+    expect(screen.queryByText(/^Closest/)).toBeNull();
+    expect(screen.queryByText(/^Thickness/)).toBeNull();
   });
 
-  it('thickness, background and filament edits go to the setting', async () => {
+  it('keeps the wish on the slider and says what is reached when that is visibly less', () => {
+    setup2([part({ seeThrough: info({ reached: 40 }) })], {
+      onTransparency: vi.fn(),
+      active: 1,
+    });
+    expect(slider()).toHaveValue('80');
+    expect(screen.getByText('Closest: 40 %')).toBeInTheDocument();
+  });
+
+  it('shows a saved thickness, which Reset removes', async () => {
     const user = userEvent.setup();
     const onTransparency = vi.fn();
     setup2(
-      [
-        row({
-          kind: 'part',
-          transparency: { kind: 'clear' },
-          seeThrough: info({
-            candidates: [
-              { slot: 5, name: 'Clear PETG' },
-              { slot: 6, name: 'Clear PLA' },
-            ],
-          }),
-        }),
-      ],
+      [part({ transparency: { kind: 'clear', percent: 80, thicknessMm: 3 } })],
       { onTransparency, active: 1 },
     );
-    await user.type(screen.getByLabelText('Transparency thickness in mm'), '3');
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(onTransparency).toHaveBeenLastCalledWith(
       1,
-      expect.objectContaining({ thicknessMm: 3 }),
-    );
-    await user.selectOptions(
-      screen.getByLabelText('Transparency background'),
-      'black',
-    );
-    expect(onTransparency).toHaveBeenLastCalledWith(
-      1,
-      expect.objectContaining({ background: 'black' }),
-    );
-    await user.selectOptions(
-      screen.getByLabelText('Transparency filament'),
-      '6',
-    );
-    expect(onTransparency).toHaveBeenLastCalledWith(
-      1,
-      expect.objectContaining({ slot: 6 }),
+      expect.objectContaining({ thicknessMm: undefined }),
     );
   });
 
-  it('without a clear or tinted filament it says so, plainly, and stays opaque', () => {
-    setup2(
-      [
-        row({
-          kind: 'part',
-          transparency: { kind: 'clear' },
-          seeThrough: { candidates: [] },
-        }),
-      ],
-      { onTransparency: vi.fn(), active: 1 },
-    );
-    expect(screen.getByText('Needs a transparent spool')).toBeInTheDocument();
-    expect(screen.getByText('transparent')).toBeInTheDocument();
+  it('without a transparent filament it says so, plainly, and stays opaque', () => {
+    const onAddFilament = vi.fn();
+    setup2([part({ seeThrough: { candidates: [], wish: 80, reached: 0 } })], {
+      onTransparency: vi.fn(),
+      onAddFilament,
+      active: 1,
+    });
+    expect(
+      screen.getByText(/Prints opaque: no transparent filament/),
+    ).toBeInTheDocument();
+    expect(slider()).toHaveValue('80');
     expect(screen.queryByTestId('see-estimate')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add filament' }));
+    expect(onAddFilament).toHaveBeenCalled();
   });
 
   it('a region picked in the viewer (active) shows its colour in the inspector', () => {

@@ -147,10 +147,12 @@ test('see-through part: preview renders and the export carries the clear part se
   const rows = page.locator('.palette .row');
   await expect(rows).toHaveCount(1);
   await rows.first().locator('.rowhead').click();
-  await page
-    .getByRole('checkbox', { name: 'Transparent', exact: true })
-    .check();
-  await expect(page.getByText('transparent', { exact: true })).toBeVisible();
+  const field = page.getByLabel('Transparency in percent');
+  await field.fill('100');
+  await field.blur();
+  await expect(page.getByTestId('see-estimate')).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.locator('.stage canvas')).toBeVisible();
   const { path } = await exportOk(page);
   const zip = await JSZip.loadAsync(readFileSync(path));
@@ -159,6 +161,9 @@ test('see-through part: preview renders and the export carries the clear part se
   expect(ms).toContain('key="sparse_infill_pattern" value="zig-zag"');
   expect(ms).toContain('key="top_shell_layers" value="999"');
   expect(ms).toContain('key="bottom_shell_layers" value="999"');
-  expect(ms).toContain('key="extruder" value="5"');
+  // the part takes the clear filament or a mix with it (ids after the four other spools)
+  expect(
+    Number(/key="extruder" value="(\d+)"/.exec(ms)![1]),
+  ).toBeGreaterThanOrEqual(5);
   expect(errors).toEqual([]);
 });

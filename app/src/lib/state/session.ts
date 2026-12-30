@@ -178,7 +178,11 @@ const BACKGROUNDS = ['white', 'black', 'backlit', 'scene'] as const;
 
 function cleanTransparency(x: unknown): Transparency | null {
   if (!isObj(x) || (x.kind !== 'clear' && x.kind !== 'tinted')) return null;
+  // 0 percent is opaque: no setting
+  if (x.percent === 0) return null;
   const t: Transparency = { kind: x.kind };
+  if (isNum(x.percent) && x.percent > 0 && x.percent <= 100)
+    t.percent = x.percent;
   if (typeof x.tintHex === 'string' && HEX.test(x.tintHex))
     t.tintHex = x.tintHex;
   if (isNum(x.attenuationMm) && x.attenuationMm > 0)

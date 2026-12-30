@@ -1,3 +1,9 @@
+import { linToHex, linToLab } from '../lib/color';
+import { seeOptions } from '../lib/onestep/seeMatch';
+import type { Transparency } from '../lib/palette';
+import { FALLBACK_THICKNESS_MM } from '../lib/seeThrough';
+import { currentSheet, reachedPercent } from '../lib/sheetOf';
+import { TransparencyControl } from './Transparency';
 import {
   useEffect,
   useMemo,
@@ -47,6 +53,8 @@ interface Props {
   updating?: boolean;
   onResetTarget?: (id: number) => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
+  onTransparency?: (id: number, t: Transparency | undefined) => void;
+  onAddFilament?: () => void;
   /** more tooltip text for the meters (the prediction is less certain) */
   uncertain?: (recipe: Recipe) => string;
 }
@@ -63,6 +71,8 @@ export function RowEditor({
   updating,
   onResetTarget,
   onCustomMix,
+  onTransparency,
+  onAddFilament,
   uncertain,
 }: Props) {
   const key = recipeKey(row.recipe);
@@ -83,6 +93,13 @@ export function RowEditor({
           onPreview={onPreview}
           onResetTarget={onResetTarget}
         />
+        {row.kind === 'part' && onTransparency && (
+          <TransparencyControl
+            row={row}
+            onChange={onTransparency}
+            onAddFilament={onAddFilament}
+          />
+        )}
       </Disclosure>
       <Disclosure
         title="How it's printed"
@@ -99,13 +116,17 @@ export function RowEditor({
             onChange={onCustomMix}
           />
         )}
-        <MixOptions
-          row={row}
-          params={params}
-          filaments={mixFilaments}
-          onPick={pickMix}
-          uncertain={uncertain}
-        />
+        {row.seeThrough?.slot === undefined ? (
+          <MixOptions
+            row={row}
+            params={params}
+            filaments={mixFilaments}
+            onPick={pickMix}
+            uncertain={uncertain}
+          />
+        ) : (
+          <SeeMixOptions row={row} filaments={mixFilaments} onPick={pickMix} />
+        )}
       </Disclosure>
       <Disclosure
         title="After printing"
@@ -469,5 +490,63 @@ function ObservedPicker({
       />
       <span className="rhint">Colour on my print</span>
     </div>
+  );
+}
+
+/** The other mixes of a transparent part: the closest, the most transparent and the best coloured. */
+function SeeMixOptions({
+  row,
+  filaments,
+  onPick,
+}: {
+  row: Row;
+  filaments?: MixFilament[];
+  onPick: (recipe: Recipe) => void;
+}) {
+  const { wish, thicknessMm } = row.seeThrough!;
+  const options = useMemo(() => {
+    const lin = hexToLin(row.target);
+    const chord = row.chordMm ?? 0;
+    const sheet = currentSheet();
+    const mm = thicknessMm ?? FALLBACK_THICKNESS_MM;
+    return seeOptions(
+      linToLab(lin),
+      lin,
+      { percent: wish ?? 0, mm, chord },
+      sheet,
+      5,
+    ).map((o) => ({ ...o, pair: sheet(o.recipe, mm, chord) }));
+  }, [row.target, row.chordMm, row.previewHex, wish, thicknessMm]);
+  const cur = recipeKey(row.recipe);
+  return (
+    <>
+      <h5 className="caps">Other options</h5>
+      <ul className="alts" aria-label="Mix options">
+        {options.map((o) => {
+          const k = recipeKey(o.recipe);
+          return (
+            <li
+              key={k}
+              className={k === cur ? 'sel' : ''}
+              aria-current={k === cur ? 'true' : undefined}
+            >
+              <Button
+                row
+                variant="quiet"
+                className="altbtn"
+                selected={k === cur}
+                aria-label={`Use ${mixLabel(o.recipe, filaments)}, ${reachedPercent(o.pair)} percent transparent`}
+                onClick={() => onPick(o.recipe)}
+              >
+                <Swatch color={linToHex(o.pair.white)} />
+                <MixBar recipe={o.recipe} filaments={filaments} />
+                <span>{reachedPercent(o.pair)} %</span>
+                <Meter de={o.colour} />
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

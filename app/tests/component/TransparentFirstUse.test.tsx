@@ -92,7 +92,10 @@ async function addClear(user: User) {
 describe('the Window example', () => {
   it('has transparent glass: opaque with a warning until there is a transparent filament, then see-through', async () => {
     const { user } = await openWindow();
-    expect(screen.getAllByRole('img', { name: 'transparent' })).toHaveLength(1);
+    // frame and glass are solid parts; neither shows anything through yet
+    expect(
+      screen.getAllByRole('img', { name: 'Transparency 0 percent' }),
+    ).toHaveLength(2);
     expect(seen()).toBe('');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
@@ -104,6 +107,11 @@ describe('the Window example', () => {
     await waitFor(() => expect(seen()).toBe('2'), { timeout: 10_000 });
     // the glass is set already: nothing to point at
     expect(note()).toBeNull();
+    // the swatch and the percentage come from the same mix
+    const shown = screen
+      .getAllByRole('img', { name: /^Transparency [1-9]\d* percent$/ })
+      .map((x) => x.textContent);
+    expect(shown).toHaveLength(1);
   });
 });
 
@@ -116,7 +124,9 @@ describe('after a transparent filament is added', () => {
       "Clear added. Set a part's transparency to use it.",
     );
     expect(seen()).toBe('');
-    expect(screen.queryByRole('img', { name: 'transparent' })).toBeNull();
+    expect(
+      screen.queryByRole('img', { name: /^Transparency [1-9]\d* percent$/ }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show parts' }));
     expect(note()).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Setup' })).toBeNull();
@@ -125,9 +135,9 @@ describe('after a transparent filament is added', () => {
     );
     await user.click(container.querySelector('.rowhead')!);
     expect(container.querySelector('.row.marked')).toBeNull();
-    expect(
-      screen.getByRole('checkbox', { name: 'Transparent' }),
-    ).not.toBeChecked();
+    expect(screen.getByRole('slider', { name: 'Transparency' })).toHaveValue(
+      '0',
+    );
   });
 
   it('says so when the model has no part that can be transparent', async () => {

@@ -121,16 +121,18 @@ Pictures 1 to 6 in the sketch folder. Components: `Field` with `Slider` and `Tex
 
 ## 8. Compatibility
 
-`Transparency` gains `percent`. New files write `kind` too, so an older app still reads them (it would pick the nearest transparent spool). Session version 6, one pure step:
+Corrected Dec 29: a migration step cannot work (the session holds neither the filaments nor the mesh), and a newer session version is dropped whole by an older app (`lib/state/migrate.ts`).
 
-- **Old part with a transparent mix:** its stored recipe becomes a kept mix; `percent` = that mix's predicted percentage from the quick optics, rounded. Same mix, same print. "Behind", `slot`, `mix`, `tintHex` and `attenuationMm` are dropped. A thickness typed by hand stays.
-- **Old part without a transparent filament in the set:** `percent` 100, not kept: still opaque now, turns see-through when a spool is added, as today.
-- One difference: a kept mix whose filament is removed is released and solved anew, where today the nearest spool was taken.
-- `percent` 0 is the same as no entry, so opaque projects stay byte-identical.
+`Transparency` gains an optional `percent` beside the old fields. **No session version bump**: an older app keeps the project and ignores the field. New settings write `kind` too.
 
-Undo: one step "Change transparency" per release. The self-healing re-solve (`seeMismatch` in `App.tsx`) goes; set changes use the ordinary one.
+- **`percent` absent** (saved before): `slot`, `mix`, `tintHex`, `attenuationMm` and the background hold, the part prints as before and the export condition is today's (the set has a filament the setting resolves to). Nothing is converted on load.
+- A percentage for such a part is derived only when the control needs to show one (set and mesh are then known) and written only when the user changes it.
+- **`percent` present:** the mix is matched (section 3); `slot` and `mix` are not read. Export solid (100 % zig-zag infill, 999 shell layers) when `percent` is above 0 and the mix holds a filament marked transparent (`printsSolid`). Without the table to match with, the stored mix is kept.
+- `percent` 0 is stored as no entry, so opaque projects stay byte-identical.
 
-Export: solid (100 % zig-zag infill, 999 shell layers) on parts with `percent` above 0 whose mix holds a filament marked transparent. That is today's condition, now stated on the mix. Colours that are transparent are not shared between objects (`ownSeeThrough`, unchanged). Flat tops keep the wall mix, unchanged.
+Undo: one step "Change transparency" per release. The self-healing re-solve (`seeMismatch` in `App.tsx`) stays for settings without a percentage. Colours that are transparent are not shared between objects (`ownSeeThrough`, unchanged). Flat tops keep the wall mix, unchanged.
+
+An opaque colour never keeps a colourless clear: after the spool in a slot changed, a kept-by-default mix could hold it until the next full re-solve (seen during the estimate, Dec 29). `solve` now takes such a mix anew, and a user's kept clear mix is not offered to other colours.
 
 ## 9. Not certain
 
@@ -148,8 +150,8 @@ Each step ships alone. Steps 1 to 6 can come before the print; every colour stay
 
 1. **First use (small, about 150 lines).** Glass of the Window example set transparent through `lib/examples.ts` with today's setting; example rebuilt with a 1.2 mm pane in mid blue (`make_examples.py`, picture, `check_3mf.py`); message after adding a transparent filament. Tests: with and without a clear spool; painted model; a user's own model is never changed; e2e: Window, add clear, glass is see-through.
 2. **Universal sheet table (medium, about 250 lines).** The model it must hold (lead, Dec 29; `lib/seeThroughSolid.ts` is the swatch of today and the 3D view composes with the same `composeLit`): **surface** refracting, n = 1.459, air on both sides (`slabInput` with `n > 1`, `SlabOptics.n`); **backing** none in the table: it stores R (over black) and T of the free sheet, and a background of reflectance b that does not touch the part only lights its back, so colour = R + T b (+ sides), with b = 0.85 white, 0.226 checker dark, 0 black (p above), not the contact stack R + T^2 b / (1 - R b); **sides** not in the table either: add `(1 - f) (alb (1 - q) + q f) (escape(mua, chord) - escape(mua, 2 mm))` in light 1 (`composeLit`; q = exp(-mut mm), f the Fresnel reflectance, chord = 4 V / S of the part), zero for a part that only scatters. This replaces "three backings" below, and the reach table of section 4 was computed without it. `lightmodel/v2/sheetTable.ts`: build, lookup, percentage, pair of colours. Tests: scale invariance; every node; error at most one 8-bit step at random points against `adValue`; p of nothing 100 %, of black 0. The swatch of transparent parts reads it (its colours change: list them). `SEE_THROUGH_FORM` picks the surface. **Built Dec 29** (`sheetTable.ts`): 48 x 56 nodes (48 x 40 missed one step by half at thick, nearly pure scatterers), shipped as `assets/sheet_table.json` (14 KB, 8 KB gzip; computing it takes 6.6 s on the 4-core box); only the refracting surface is tabulated (a form without one keeps the old path). Optics of a clear or tinted filament are `spoolOptics` since the same day, not the ones section 4 assumed.
-3. **Data model and migration (medium, about 200 lines).** `percent`, session version 6, export condition. Tests: old projects of every kind (clear, tinted, with added colour, no spool, typed thickness, several objects, share) export the same bytes before and after; round trip; undo.
-4. **Match (medium, about 250 lines).** Own distance rows in `buildProblem`, `see` rows in `solve`, `summarize` and the error curve; other options by `d`. Tests: no transparent part gives identical results; the five bad cases of section 3 as regression; two parts of different thickness; palette limit; kept mixes; clear never enters an opaque colour.
+3. **Data model (small).** `percent`, export condition; no version step (section 8). Tests: settings saved before are read and exported as before; round trip; 0 is no entry.
+4. **Match (medium, about 250 lines).** Own distance rows in `buildProblem`, `see` rows in `solve`, `summarize` and the error curve; other options by `d`. Tests: no transparent part gives identical results; the five bad cases of section 3 as regression; two parts of different thickness; palette limit; kept mixes; clear never enters an opaque colour. The table enters through `SheetOf` (`lib/onestep/seeMatch.ts`): `(recipe, mm, chordMm) => { white, black }`, linear RGB on the scale of the mix colours, over the 0.85 white and over black, sides included.
 5. **Control (medium, about 250 lines).** Section 7 and the three texts; remove `SeeThrough.tsx` and its fields; update the guide and `docs/transparency-model.md`. Tests: component, e2e in both browsers, phone; screenshots. Steps 3 to 5 go live together if 3 alone would leave an odd control.
 6. **Alpha of Bambu project files (small), if the owner wants it.** First save a file with a transparent filament colour from Studio and look at it.
 7. **After 3C.2:** set `SEE_THROUGH_FORM`, rebuild the table, compare predicted and measured percentages, change the texts from estimate if the gate passes. Then the layered rerun of the best 20 for standing parts.

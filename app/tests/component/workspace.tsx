@@ -22,6 +22,7 @@ export function Workspace({
   onTarget,
   onUnmerge,
   onTransparency,
+  onAddFilament,
   onCustomMix,
   onResetTarget,
   onEditing,
@@ -35,6 +36,7 @@ export function Workspace({
   onTarget: (id: number, hex: string) => void;
   onUnmerge: (id: number) => void;
   onTransparency?: (id: number, t: Transparency | undefined) => void;
+  onAddFilament?: () => void;
   onCustomMix?: (id: number, recipe: Recipe) => void;
   onResetTarget?: (id: number) => void;
   onEditing?: (open: boolean) => void;
@@ -92,6 +94,7 @@ export function Workspace({
           onResetTarget={onResetTarget}
           onCustomMix={onCustomMix}
           onTransparency={onTransparency}
+          onAddFilament={onAddFilament}
           onUnmerge={onUnmerge}
         />
       )}

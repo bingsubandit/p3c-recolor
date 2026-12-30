@@ -9,9 +9,16 @@ import {
   labToXyz,
   xyzToLab,
   type Lab,
+  type RGB,
 } from '../color';
 import { buildBoundary, makeGamutMap } from '../gamut';
-import { candidateRecipes, recipeKey, recipeLab } from '../optimizer';
+import {
+  candidateRecipes,
+  recipeKey,
+  recipeLab,
+  seeCandidates,
+  usesHandOnly,
+} from '../optimizer';
 import type { Recipe } from '../types';
 import { rowMedoids } from './medoid';
 import {
@@ -21,6 +28,7 @@ import {
   solvePMedian,
   type PMedianInput,
 } from './pmedian';
+import { seeRow, type SeeWish, type SheetOf } from './seeMatch';
 
 /** Cost of one component of a mixed recipe, in mean-ΔE00 units, at the "Simpler mixes" end of the slider.
  * The step 2 sweep (seed A) at N = 16: lambda 2 leaves about one distinct mix. */
@@ -33,7 +41,12 @@ export const MATRIX_BUDGET = 10_000_000;
 export interface Client {
   lab: Lab;
   w: number;
+  /** a transparent part: matched by colour and transparency (seeMatch.ts), its colour not moved into range */
+  see?: SeeWish & { lin: RGB };
 }
+
+/** Distance of an opaque colour to a mix with colourless clear: never taken while another mix is open. */
+export const BARRED = 1e6;
 
 /**
  * How a target is moved into the printable range before the nearest recipe is chosen.
@@ -179,6 +192,8 @@ export interface OneStepOptions {
   pureFree?: boolean;
   /** the move into the printable range (default: the mode set by `setMappingMode`) */
   mode?: MappingMode;
+  /** the colours of transparent parts; required when a client has `see` */
+  sheet?: SheetOf;
 }
 
 export interface OneStepResult {
@@ -215,6 +230,13 @@ export function buildProblem(
   const g = activeGamut();
   const facilities = g.cands.slice();
   const index = new Map(facilities.map((c, j) => [recipeKey(c.recipe), j]));
+  if (clients.some((c) => c.see))
+    for (const c of seeCandidates()) {
+      const k = recipeKey(c.recipe);
+      if (index.has(k)) continue;
+      index.set(k, facilities.length);
+      facilities.push(c);
+    }
   const open = new Set<number>();
   if (opts.pureFree !== false)
     facilities.forEach((c, j) => {
@@ -232,14 +254,27 @@ export function buildProblem(
   }
   const n = clients.length,
     m = facilities.length;
-  const mapped = clients.map((c) => mapLab(c.lab, opts.mode));
+  const mapped = clients.map((c) => (c.see ? c.lab : mapLab(c.lab, opts.mode)));
   const mapDe = clients.map((c, i) => deltaE00(c.lab, mapped[i]));
   const total = clients.reduce((s, c) => s + c.w, 0) || 1;
   const w = Float64Array.from(clients, (c) => c.w / total);
   const d = new Float32Array(n * m);
-  for (let j = 0; j < m; j++)
+  for (let j = 0; j < m; j++) {
+    const barred = usesHandOnly(facilities[j].recipe);
     for (let i = 0; i < n; i++)
-      d[j * n + i] = deltaE00(mapped[i], facilities[j].lab);
+      d[j * n + i] = barred ? BARRED : deltaE00(mapped[i], facilities[j].lab);
+  }
+  clients.forEach((c, i) => {
+    if (!c.see) return;
+    const { percent, mm, chord, lin } = c.see;
+    const row = seeRow(
+      c.lab,
+      lin,
+      percent,
+      facilities.map((f) => opts.sheet!(f.recipe, mm, chord)),
+    );
+    for (let j = 0; j < m; j++) d[j * n + i] = row.d[j];
+  });
   const lambda = opts.lambda;
   const inp: PMedianInput = {
     n,

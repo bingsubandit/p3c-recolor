@@ -14,6 +14,9 @@ export const EXAMPLES: readonly ExampleModel[] = [
   { id: 'beach-ball', name: 'Beach ball', file: 'beach-ball.glb' },
 ];
 
+/** How transparent an example's glass is asked to be. */
+export const GLASS_PERCENT = 80;
+
 export interface ExampleModel {
   id: string;
   name: string;
@@ -45,7 +48,12 @@ export function withGlass(
     links: pal.links.filter(([a, b]) => !ids.includes(a) && !ids.includes(b)),
     transparency: {
       ...pal.transparency,
-      ...Object.fromEntries(ids.map((id) => [id, { kind: 'clear' as const }])),
+      ...Object.fromEntries(
+        ids.map((id) => [
+          id,
+          { kind: 'clear' as const, percent: GLASS_PERCENT },
+        ]),
+      ),
     },
   };
 }

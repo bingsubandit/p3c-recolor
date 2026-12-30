@@ -1523,53 +1523,54 @@ describe('see-through parts', () => {
   const colour = () =>
     screen.getByTestId('viewer').getAttribute('data-seethrough')!;
 
-  it('marking a part see-through changes the preview colour; background and thickness change it again', async () => {
+  const slider = () => screen.getByRole('slider', { name: 'Transparency' });
+  const setTransparency = (percent: number) => {
+    fireEvent.change(slider(), { target: { value: String(percent) } });
+    fireEvent.pointerUp(slider());
+  };
+
+  it('a transparent part changes the preview colour and says what it reaches; 0 is opaque again', async () => {
     await Sets.saveSet(CLEAR_SET);
     const { user } = await openCube();
     expect(colour()).toBe('');
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
+    setTransparency(80);
     // the estimate is calculated after the paint: first a status, then the colour
     await waitFor(() => expect(colour()).toMatch(/^\{"1":\[/));
-    const white = colour();
+    const closest = colour();
     expect(await screen.findByTestId('see-estimate')).toBeInTheDocument();
-    expect(screen.getByText('transparent')).toBeInTheDocument();
-    // the cube is 20 mm: its thickness is measured from the mesh
-    expect(
-      screen.getByLabelText('Transparency thickness in mm'),
-    ).toHaveAttribute('placeholder', '20.0');
-    await user.selectOptions(
-      screen.getByLabelText('Transparency background'),
-      'black',
-    );
-    await waitFor(() => expect(colour()).not.toBe(white));
-    const black = colour();
-    expect(black).not.toBe(white);
-    await user.selectOptions(
-      screen.getByLabelText('Transparency background'),
-      'white',
-    );
-    await waitFor(() => expect(colour()).toBe(white));
-    await user.type(screen.getByLabelText('Transparency thickness in mm'), '2');
-    await waitFor(() => expect(colour()).not.toBe(white));
+    // 20 mm of a coloured mix hides what is behind: the slider keeps the wish and says so
+    expect(screen.getByText(/^Closest: \d+ %$/)).toBeInTheDocument();
+    expect(slider()).toHaveValue('80');
+    // the most transparent mix is one of the other options
+    const options = screen.getAllByRole('button', {
+      name: /percent transparent$/,
+    });
+    const percent = (b: HTMLElement) =>
+      Number(/(\d+) percent transparent$/.exec(b.ariaLabel!)![1]);
+    await user.click(options.sort((a, b) => percent(b) - percent(a))[0]);
+    await waitFor(() => expect(colour()).not.toBe(closest));
     // opaque again: back to the recipe colours
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
-    expect(colour()).toBe('');
+    setTransparency(0);
+    await waitFor(() => expect(colour()).toBe(''));
   });
 
-  it('the group takes the clear slot as one single slot, not an optimised mix', async () => {
+  it('a wish of full transparency takes a mix that is nearly all clear', async () => {
     await Sets.saveSet(CLEAR_SET);
-    const { user, container } = await openCube();
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
-    expect(container.querySelector('.rowhead .mixbar')).toHaveAttribute(
-      'aria-label',
-      'Clear 100 percent',
+    const { container } = await openCube();
+    setTransparency(100);
+    await waitFor(() =>
+      expect(
+        container.querySelector('.rowhead .mixbar')!.getAttribute('aria-label'),
+      ).toMatch(/Clear (8|9|10)\d percent/),
     );
   });
 
-  it('without a clear or tinted filament it says what to add and the export checklist warns it is exported opaque', async () => {
+  it('without a clear or tinted filament it says so and the export checklist warns it is exported opaque', async () => {
     const { user } = await openCube();
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
-    expect(screen.getByText('Needs a transparent spool')).toBeInTheDocument();
+    setTransparency(80);
+    expect(
+      await screen.findByText(/Prints opaque: no transparent filament/),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
@@ -1594,8 +1595,16 @@ describe('see-through parts', () => {
         .filter((f) => [1, 4, 5].includes(f.slot))
         .map((f, i) => ({ ...f, slot: i + 1 })),
     });
-    const { user } = await openCube();
-    await user.click(screen.getByRole('checkbox', { name: 'Transparent' }));
+    const { user, container } = await openCube();
+    fireEvent.change(screen.getByRole('slider', { name: 'Transparency' }), {
+      target: { value: '100' },
+    });
+    fireEvent.pointerUp(screen.getByRole('slider', { name: 'Transparency' }));
+    await waitFor(() =>
+      expect(
+        container.querySelector('.rowhead .mixbar')!.getAttribute('aria-label'),
+      ).toMatch(/Clear/),
+    );
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     expect(
       await screen.findByTestId('cl-see-through', {}, { timeout: 60_000 }),
@@ -1611,6 +1620,9 @@ describe('see-through parts', () => {
     );
     const ms = await z.file('Metadata/model_settings.config')!.async('string');
     expect(ms).toContain('key="sparse_infill_density" value="100%"');
-    expect(ms).toContain('key="extruder" value="3"');
+    // the part takes a mixed filament, after the set's three
+    expect(Number(/key="extruder" value="(\d+)"/.exec(ms)![1])).toBeGreaterThan(
+      3,
+    );
   });
 });

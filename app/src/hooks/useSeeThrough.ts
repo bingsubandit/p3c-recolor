@@ -5,7 +5,8 @@ import { genericShared } from '../lib/genericOptics';
 import { recipeSlabOptics } from '../lib/lightmodel/v2/slabTable';
 import { FORM_INDEX } from '../lib/seeThrough';
 import { partChord, solidSwatch } from '../lib/seeThroughSolid';
-import type { RGB } from '../lib/color';
+import { reachedPercent, sheetOfOptics, tintGetsCloser } from '../lib/sheetOf';
+import { deltaE00, hexToLab, type RGB } from '../lib/color';
 import type { FilamentSet } from '../lib/filaments';
 import { toDisplayHex, toDisplayLin } from '../lib/optimizer';
 import { linToHex } from '../lib/color';
@@ -17,14 +18,14 @@ import {
   autoThickness,
   cachedSeeThroughColor,
   partLightModel,
+  printsSolid,
   resolveSeeThroughSlot,
   seeThroughColor,
   seeThroughFilaments,
-  seeThroughMixOptions,
 } from '../lib/seeThrough';
 import { BACK_K, BACK_W } from '../lib/lightmodel/v2/opacity';
 import { DEFAULT_SCENE_R } from '../lib/lightmodel/v2/transparent';
-import type { LoadedModel } from '../lib/types';
+import type { LoadedModel, Recipe } from '../lib/types';
 import { localIds, type ColourMap } from '../lib/scene/scene';
 
 /** Over a lit board or scene the colour is shown white-relative like every print colour; backlit it is not. */
@@ -43,6 +44,7 @@ export interface SeeThroughInput {
   stale: boolean;
   groups: Group[];
   transparency: Record<number, Transparency> | undefined;
+  recipes?: Record<number, Recipe>;
   fset: FilamentSet;
   /** the light-model optics a calibrated or estimated set previews with */
   optics: unknown;
@@ -106,6 +108,7 @@ export function useSeeThrough(i: SeeThroughInput): {
     stale,
     groups,
     transparency,
+    recipes,
     fset,
     optics,
     calActive,
@@ -128,9 +131,71 @@ export function useSeeThrough(i: SeeThroughInput): {
     for (const g of groups) {
       const t = transparency?.[g.id];
       if (!t) continue;
+      const sheet = optics
+        ? sheetOfOptics(optics as OpticsSource, fset.filaments)
+        : undefined;
+      if (t.percent !== undefined) {
+        // matched by percentage: the mix in the palette is the one that prints
+        const recipe = recipes?.[g.id];
+        const printed = printsSolid(t, g.target, recipe, fset.filaments);
+        const slot =
+          printed && sheet
+            ? recipe!.slots.find((s) => candidates.some((c) => c.slot === s))
+            : undefined;
+        const found = thicknesses(objects, g.members, t.thicknessMm);
+        found.forEach(({ ids, mm, chord }, k) => {
+          let shown: { hex: string; dark: string; lin: RGB } | undefined;
+          // a part that takes an opaque mix still says what that reaches
+          const reached =
+            sheet && recipe && candidates.length
+              ? reachedPercent(sheet(recipe, mm, chord ?? 0))
+              : 0;
+          if (slot !== undefined) {
+            const pair = sheet!(recipe!, mm, chord ?? 0);
+            const dark = sheetOfOptics(
+              optics as OpticsSource,
+              fset.filaments,
+              CHECKER_DARK_R,
+            )(recipe!, mm, chord ?? 0).white;
+            shown = {
+              lin: pair.white,
+              hex: linToHex(pair.white),
+              dark: linToHex(dark),
+            };
+            for (const id of ids) lins[id] = pair.white;
+          }
+          if (k === 0)
+            out.set(g.id, {
+              candidates,
+              slot,
+              thicknessMm: mm,
+              auto: typeof t.thicknessMm !== 'number',
+              wish: t.percent!,
+              reached,
+              tintHelps:
+                slot !== undefined &&
+                tintGetsCloser(
+                  g.target,
+                  t.percent!,
+                  mm,
+                  chord ?? 0,
+                  sheet!(recipe!, mm, chord ?? 0),
+                ),
+              ...(shown
+                ? {
+                    hex: shown.hex,
+                    dark: shown.dark,
+                    de: deltaE00(hexToLab(g.target), hexToLab(shown.hex)),
+                  }
+                : {}),
+            });
+        });
+        continue;
+      }
       const slot = resolveSeeThroughSlot(t, g.target, fset.filaments);
       if (slot === undefined) {
-        out.set(g.id, { candidates });
+        // the percentage a setting saved before it stands for, when nothing can print it
+        out.set(g.id, { candidates, wish: 100, reached: 0 });
         continue;
       }
       const auto = typeof t.thicknessMm !== 'number';
@@ -204,17 +269,25 @@ export function useSeeThrough(i: SeeThroughInput): {
           }
           if (shown) for (const id of ids) lins[id] = shown.lin;
           // the row shows the first object's
-          if (k === 0)
+          if (k === 0) {
+            const reached =
+              sheet && typeof recipe === 'object'
+                ? reachedPercent(sheet(recipe, mm, chord ?? 0))
+                : 0;
             out.set(g.id, {
               candidates,
               slot,
-              mixes: seeThroughMixOptions(slot, fset.filaments),
-              mix: mixed && t.mix,
               thicknessMm: mm,
               auto,
+              wish: reached,
+              reached,
+              ...(c
+                ? { de: deltaE00(hexToLab(g.target), hexToLab(c.hex)) }
+                : {}),
               ...shown,
               ...(dark ? { dark } : {}),
             });
+          }
         },
       );
     }
@@ -224,6 +297,7 @@ export function useSeeThrough(i: SeeThroughInput): {
     objects,
     groups,
     transparency,
+    recipes,
     fset,
     stale,
     tick,
@@ -247,9 +321,17 @@ export function useSeeThrough(i: SeeThroughInput): {
   const seeExtruders = useMemo(
     () =>
       groups
-        .filter((g) => seeInfo.get(g.id)?.slot !== undefined)
+        .filter((g) => {
+          const t = transparency?.[g.id];
+          return (
+            !stale &&
+            !!objects.length &&
+            !!t &&
+            printsSolid(t, g.target, recipes?.[g.id], fset.filaments)
+          );
+        })
         .flatMap((g) => g.members),
-    [groups, seeInfo],
+    [objects, stale, groups, transparency, recipes, fset],
   );
   return { seeInfo, seeColors, seeExtruders };
 }

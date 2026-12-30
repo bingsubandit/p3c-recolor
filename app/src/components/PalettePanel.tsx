@@ -45,29 +45,32 @@ export interface Row {
   mapped?: number;
   /** what the see-through setting resolves to (present whenever `transparency` is) */
   seeThrough?: SeeInfo;
+  /** mean chord of a solid part, mm (its sides let light out) */
+  chordMm?: number;
   /** the objects that use the colour, with their pictures (several objects only) */
   users?: { id: number; name: string; picture?: string }[];
 }
 
-/** Resolved see-through setting of a layer: the filament it prints in, the thickness used and the estimated colour. */
+/** A transparent part as it shows: the spool it prints in, its percentage and estimated colour. */
 export interface SeeInfo {
-  /** clear or tinted filaments of the active set the part could print in */
+  /** clear or tinted filaments of the active set */
   candidates: { slot: number; name: string }[];
-  /** slot the part prints in; undefined = the set has no clear or tinted filament, so the part stays opaque */
+  /** a transparent spool the part prints in; undefined = it prints opaque */
   slot?: number;
-  /** filaments that can be added as colour to that one, each with the shares the printer can lay */
-  mixes?: { slot: number; name: string; shares: number[] }[];
-  /** the colour added now (absent = the filament alone) */
-  mix?: { slot: number; share: number };
   /** thickness used for the estimate, mm, and whether it was measured from the mesh ('auto') */
   thicknessMm?: number;
   auto?: boolean;
+  /** wanted transparency and what the print reaches, percent */
+  wish?: number;
+  reached?: number;
+  /** ΔE00 of the colour over white to the wanted one */
+  de?: number;
   /** estimated colour of the part (undefined without a filament, or while it is still being calculated) */
   hex?: string;
-  /** the same in linear light, for the viewer */
-  lin?: [number, number, number];
-  /** the part over the checker's dark tone, as shown */
+  /** it over the checker's dark tone */
   dark?: string;
+  /** a transparent filament in the wanted colour would get visibly closer */
+  tintHelps?: boolean;
 }
 
 export type LayerOrder = 'model' | 'area' | 'match';
@@ -153,6 +156,10 @@ function RowUsers({ users }: { users: NonNullable<Row['users']> }) {
     </span>
   );
 }
+
+/** What a solid part's row says: the percentage the print reaches, 0 while it prints opaque. */
+export const seePercent = (r: Row): number =>
+  r.seeThrough?.slot === undefined ? 0 : (r.seeThrough.reached ?? 0);
 
 /**
  * The palette: one fixed-height row per colour (name, target to will-print swatches, mix bar, match meter,
@@ -278,15 +285,16 @@ export function PalettePanel({
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
                 <span className="calslot">
-                  {r.seeThrough && (
+                  {r.kind === 'part' && (
                     <span
                       className="seemark"
                       role="img"
-                      aria-label="transparent"
-                      data-tip="Transparent"
+                      aria-label={`Transparency ${seePercent(r)} percent`}
+                      data-tip="Transparency"
                       data-tip-pos="end"
                     >
                       <Icon name="droplets" size={16} />
+                      <span aria-hidden="true">{seePercent(r)}%</span>
                     </span>
                   )}
                   {partly && unc.length > 0 && (
@@ -302,7 +310,7 @@ export function PalettePanel({
                   )}
                 </span>
                 <span className="meterslot">
-                  {!r.seeThrough && <Meter de={r.de} extra={uncText} />}
+                  <Meter de={r.de} extra={uncText} />
                 </span>
                 <div className="rowbtns" onClick={(e) => e.stopPropagation()}>
                   <IconButton
