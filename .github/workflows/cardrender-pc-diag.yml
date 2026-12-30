@@ -1,0 +1,60 @@
+name: Card render guiding diagnosis
+on:
+  push:
+    branches: [cardrender-pc-diag]
+permissions:
+  contents: read
+jobs:
+  render:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [crop-on, crop-off, exact-on, package-linux, old-unguided]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - name: Raise the bounce limit of this copy of Blender from 1024
+        run: |
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - name: Render
+        shell: bash
+        run: |
+          mkdir out
+          quiet() { grep -v "^Fra\|Saved:\|^ Time\|^$\| | " || true; }
+          d=tools/cardrender/cycles/pc
+          case "${{ matrix.name }}" in
+            crop-*) n="${{ matrix.name }}"; python $d/diag_guiding.py crop "${n#crop-}" out 11 | quiet ;;
+            exact-on) timeout 14m python $d/diag_guiding.py exact on out | quiet ;;
+            package-linux)
+              mkdir assets
+              python -c "import sys; sys.path.insert(0, 'tools/cardrender/detect'); import assets; [assets.fetch(a, 'assets') for a in assets.HDRIS + assets.WOODS + assets.FABRICS]"
+              echo '{"keep":[],"scenes":[{"scene":"line","samples":128,"scale":0.25,"folder":"b1","seed_offset":1000}]}' > one.json
+              # Blender's own OpenImageIO is not on a wheel's path: read with OpenEXR, as the old code does
+              python $d/run.py -- --batch --device CPU --skip-check --list "$PWD/one.json" | quiet
+              cp -r results/b1 out/ ;;
+            old-unguided)
+              git checkout -q a807b536f30cff88a2e9c3db0c33583cd369253d -- tools/cardrender
+              sed -i 's/use_guiding = True/use_guiding = False/' tools/cardrender/detect/views.py
+              grep -c "use_guiding = False" tools/cardrender/detect/views.py
+              for k in 0 1; do
+                python tools/cardrender/detect/views.py line "out/a$((k + 1))" --samples 128 --seed "$k" --scale 0.25 --keep | quiet
+              done
+              rm out/*/guides.npz ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-${{ matrix.name }}
+          path: out
+          retention-days: 7
