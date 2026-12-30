@@ -125,6 +125,9 @@ correlation [4]: one simulator went from 0.18 to 0.84 after its settings were ch
 **Order:** pilot result, D0 with R0, D1, D2, D3; R2 beside D2; R1 only if the dark cells are wanted. At most about
 175 runner-hours, free on GitHub. **From the owner: nothing now**; photos of a print she makes anyway at D4 and R3.
 
+**Lead, Dec 30:** adopted. R1 is skipped, so dark cells and black subtraction are not tuned on renders. D3's size follows
+the pilot's cost per scene, as in the table above.
+
 ## Rejected
 
 - More samples for step 2: the comparison was between different cards; less noise does not mend that.
