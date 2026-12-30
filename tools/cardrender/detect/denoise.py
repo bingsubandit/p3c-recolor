@@ -45,8 +45,9 @@ class Denoiser:
         self.device = self.lib.oidnNewDevice(1)  # the processor
         self.lib.oidnCommitDevice(self.device)
 
-    def __call__(self, colour, albedo, normal):
-        """float32 (rows, columns, 3) each; -> denoised colour."""
+    def __call__(self, colour, albedo, normal, clean_aux=False):
+        """float32 (rows, columns, 3) each; -> denoised colour. `clean_aux`: the guides hold no noise (OIDN's
+        cleanAux)."""
         lib = self.lib
         colour, albedo, normal = (
             np.ascontiguousarray(a, "f4") for a in (colour, albedo, normal)
@@ -64,6 +65,7 @@ class Denoiser:
                 filt, name, a.ctypes.data, FLOAT3, w, h, 0, 0, 0
             )
         lib.oidnSetFilterBool(filt, b"hdr", True)
+        lib.oidnSetFilterBool(filt, b"cleanAux", clean_aux)
         lib.oidnCommitFilter(filt)
         lib.oidnExecuteFilter(filt)
         message = ct.c_char_p()
