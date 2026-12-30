@@ -285,6 +285,10 @@ one), and it reads the 2016 x 1512 decode. The same 30 photos made from the rend
 height (`photos.py --shrink 2`, what a 2016 x 1512 render holds, with four times the samples per pixel): the same accept
 or refuse in 29 of 30 (next finder; 28 of 30 present), corners moved by 0.03 mm (median; 90 %: 0.06).
 
+Averaged to a quarter (1008 x 756, below the finder's 1600) the finder's result still holds: 30 of 30 (28 present),
+0.03 mm. It is not recommended: the edges D1 compares would be interpolated, and such an average carries 16 times the
+samples per pixel, so it says even less about the noise.
+
 **For D1:** render at 2016 x 1512, 24 samples, denoised: a quarter of the pixels, so about 0.2 to 0.5 runner-hours a
 scene (scaled, not timed), 0.4 on average, 16 for 40 scenes. Not tested: the denoiser on a render that small (the noise
 of 24 samples at that size is in none of the pictures above), so D0 should time one scene and check it.
