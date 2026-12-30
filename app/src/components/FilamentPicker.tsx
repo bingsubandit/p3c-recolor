@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useId,
@@ -106,7 +107,7 @@ export function FilamentPicker({
           () => undefined,
         );
       },
-      () => alive.current && setFailed(true),
+      () => alive.current && startTransition(() => setFailed(true)),
     );
   }, []);
   useEffect(() => {
@@ -161,11 +162,16 @@ export function FilamentPicker({
     // The subset rows are the same objects only within one list; match them by value in the new list.
     const id = (e: OpenPrintTagEntry) => `${e.brand}|${e.name}|${e.hex}`;
     const byId = new Map(entries.map((e) => [id(e), e]));
-    setPin({
-      key: k,
-      first: list.map((e) => byId.get(id(e))).filter((e) => !!e),
+    // A transition, so that React never commits this while an event is being handled. WebKit can run the list's
+    // promise between two listeners of the search field's input event; an update made then would be committed at
+    // once, with the old query, before onChange has read the field, and the typed text would be lost.
+    startTransition(() => {
+      setPin({
+        key: k,
+        first: list.map((e) => byId.get(id(e))).filter((e) => !!e),
+      });
+      setFull(entries);
     });
-    setFull(entries);
   }
 
   const pick = (e: OpenPrintTagEntry) => onApply(fromEntry(slot, e));
