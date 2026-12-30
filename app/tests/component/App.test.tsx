@@ -86,6 +86,14 @@ import { REOPT_DEBOUNCE_MS } from '../../src/lib/reoptDebounce';
 import * as Corr from '../../src/lib/corrections';
 import * as Sets from '../../src/lib/sets';
 import { getMappingMode } from '../../src/lib/onestep/solve';
+import {
+  WORK_TEST_TIMEOUT,
+  downloadButton,
+  exportDialog,
+  modelShown,
+} from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 beforeAll(() => installNodeImageDecoder());
 let dl: ReturnType<typeof captureDownloads>;
@@ -105,7 +113,7 @@ const fileInput = (c: HTMLElement) =>
 async function loadPainted(user = userEvent.setup()) {
   const r = render(<App />);
   await user.upload(fileInput(r.container), fixtureFile('painted_cube.3mf'));
-  await screen.findByRole('heading', { name: 'Palette' });
+  await modelShown();
   return { user, ...r };
 }
 
@@ -121,13 +129,6 @@ async function closeModel(user: User) {
 }
 /** The print summary sits behind the facts line on the stage. */
 const facts = () => screen.getByRole('button', { name: /^Print summary:/ });
-
-/** The export page's download button, once the file is built (slow on CI). */
-async function downloadButton() {
-  const btn = await screen.findByRole('button', { name: /^Download 3MF: / });
-  await waitFor(() => expect(btn).toBeEnabled(), { timeout: 20000 });
-  return btn;
-}
 
 /** Some status line says `text` (the uncalibrated-colours note is a status too, so there can be several). */
 async function expectStatus(text: string) {
@@ -174,9 +175,7 @@ describe('App shell', () => {
   it('?stub loads the built-in stub model', async () => {
     window.history.pushState({}, '', '/?stub');
     render(<App />);
-    expect(
-      await screen.findByRole('heading', { name: 'Palette' }),
-    ).toBeInTheDocument();
+    expect(await modelShown()).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toBeInTheDocument();
   });
 
@@ -312,9 +311,7 @@ describe('painted 3mf', () => {
     const credits = screen.getByRole('dialog', { name: 'Credits and version' });
     await user.click(within(credits).getByRole('button', { name: 'Close' }));
     await user.keyboard('{Control>}e{/Control}');
-    expect(
-      await screen.findByRole('dialog', { name: 'Export 3MF' }),
-    ).toBeInTheDocument();
+    expect(await exportDialog()).toBeInTheDocument();
   });
 
   it('the Setup panel says the calibration state once, and there is no assumption note', async () => {
@@ -699,9 +696,7 @@ describe('painted 3mf', () => {
   it('Export opens the checklist with the slots and settings; Cancel exports nothing', async () => {
     const { user } = await loadPainted();
     await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
-    const dlg = await screen.findByRole('dialog', {
-      name: 'Export 3MF',
-    });
+    const dlg = await exportDialog();
     expect(
       within(dlg).getByRole('list', { name: 'Filaments to load' }).children,
     ).toHaveLength(5);
@@ -1303,7 +1298,7 @@ describe('calibration state per filament in the app', () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await user.upload(fileInput(container), fixtureFile('painted_cube.3mf'));
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     await user.click(screen.getByTestId('setup-chip'));
     // the new set's colours may still be being worked out; either way no filament has a calibrated ring
     expect(screen.getByTestId('setup-state')).toHaveTextContent(
@@ -1328,11 +1323,7 @@ describe('textured import', () => {
       const user = userEvent.setup();
       const { container } = render(<App />);
       await user.upload(fileInput(container), TEXTURED_FILES[kind]());
-      await screen.findByRole(
-        'heading',
-        { name: 'Textured model' },
-        { timeout: 15000 },
-      );
+      await modelShown('Textured model');
       await waitFor(() =>
         expect(
           container.querySelectorAll('.palette .row').length,
@@ -1350,14 +1341,14 @@ describe('textured import', () => {
       const zip = await JSZip.loadAsync(await blobBytes(dl.saved[0].blob));
       expect(zip.file('3D/3dmodel.model')).toBeTruthy();
       expect(zip.file('Metadata/project_settings.config')).toBeTruthy();
-    }, 30000);
+    });
   }
 
   async function openGlb() {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await user.upload(fileInput(container), TEXTURED_FILES.glb());
-    await screen.findByRole('heading', { name: 'Textured model' });
+    await modelShown('Textured model');
     await waitFor(() =>
       expect(container.querySelectorAll('.palette .row')).toHaveLength(4),
     );
@@ -1378,7 +1369,7 @@ describe('textured import', () => {
     await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
       timeout: 5000,
     });
-  }, 30000);
+  });
 
   it('the palette slider goes up to physical slots + 64 (P3C: 69)', async () => {
     await openGlb();
@@ -1386,7 +1377,7 @@ describe('textured import', () => {
     expect(slider.max).toBe('69');
     setPaletteSize(69);
     expect(screen.getByText('69', { selector: 'b' })).toBeInTheDocument();
-  }, 30000);
+  });
 
   it('a slider drag with pauses is one undo step: Undo brings the first colours back', async () => {
     const container = await openGlb();
@@ -1420,7 +1411,7 @@ describe('textured import', () => {
     expect(
       (screen.getByLabelText(/Palette colours/) as HTMLInputElement).value,
     ).toBe(first);
-  }, 30000);
+  });
 
   // Regression: the first palette-size change after a load used to be swallowed.
   it('the first palette-size change after loading is applied', async () => {
@@ -1429,7 +1420,7 @@ describe('textured import', () => {
     await waitFor(() => expect(rows(container)).toBeLessThanOrEqual(2), {
       timeout: 3000,
     });
-  }, 30000);
+  });
 });
 
 describe('Show transparency toggle', () => {
@@ -1516,7 +1507,7 @@ describe('see-through parts', () => {
       fileInput(r.container),
       fixtureFile('unpainted_cube.3mf'),
     );
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     await user.click(r.container.querySelector('.rowhead')!);
     return { user, ...r };
   }
@@ -1573,7 +1564,7 @@ describe('see-through parts', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('viewer')).toHaveAttribute('data-seethrough', '');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
+    const dlg = await exportDialog();
     expect(
       within(dlg).getByTestId('warning-see-through-opaque'),
     ).toHaveTextContent('prints opaque');
@@ -1606,9 +1597,10 @@ describe('see-through parts', () => {
       ).toMatch(/Clear/),
     );
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    expect(
-      await screen.findByTestId('cl-see-through', {}, { timeout: 60_000 }),
-    ).toHaveTextContent('100% infill');
+    await exportDialog();
+    expect(screen.getByTestId('cl-see-through')).toHaveTextContent(
+      '100% infill',
+    );
     const download = await downloadButton();
     expect(download).toHaveAccessibleName(
       'Download 3MF: unpainted_cube_P3C.3mf',
