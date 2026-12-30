@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { expect, test, type Page } from '@playwright/test';
-import { openRotate, stagePoints, turnByKeys } from './helpers';
+import { modelDrawn, openRotate, stagePoints, turnByKeys } from './helpers';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CUBE = join(HERE, '..', 'tests', 'fixtures', 'files', 'painted_cube.3mf');
@@ -76,6 +76,7 @@ test('lay the painted cube on a face by clicking it', async ({ page }) => {
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await modelDrawn(page);
   await openRotate(page);
   const box = (await page.locator('.stage canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -96,6 +97,7 @@ test('clicking beside the model deselects the colour, a drag does not; with the 
   await page.goto('/');
   await page.locator('.stage input[type=file]').setInputFiles(CUBE);
   await expect(page.locator('.palette .row')).toHaveCount(3);
+  await modelDrawn(page);
   const box = (await page.locator('.stage canvas').boundingBox())!;
   const mid = [box.x + box.width / 2, box.y + box.height / 2] as const;
   const corner = [box.x + 12, box.y + box.height - 12] as const;
