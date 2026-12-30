@@ -24,6 +24,9 @@ vi.mock('../../src/lib/textured', async (orig) => {
 });
 
 import App from '../../src/App';
+import { WORK_TEST_TIMEOUT, modelShown } from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 beforeAll(() => installNodeImageDecoder());
 beforeEach(() => {
@@ -83,7 +86,7 @@ describe('Match colours on a textured model', () => {
     await user.click(screen.getByRole('button', { name: 'Redo' }));
     expect(targets(container)).toEqual(after);
     expect(converted.modes).toEqual(['baseline', 'none']);
-  }, 60_000);
+  });
 
   it('with a locked colour only the recipes are solved again, and one line says so', async () => {
     const { user, container } = await openPly();
@@ -102,7 +105,7 @@ describe('Match colours on a textured model', () => {
     // undo takes the mode back and the line goes with it
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.queryByText(NOTE)).toBeNull();
-  }, 60_000);
+  });
 
   it('a model opened after Closest colour is converted and solved with Keep hue, so the switch still changes it', async () => {
     const { user, container } = await openPly();
@@ -125,7 +128,7 @@ describe('Match colours on a textured model', () => {
     expect(converted.modes[2]).toBe('baseline');
     await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
     await waitFor(() => expect(targets(container)).toEqual(closest));
-  }, 60_000);
+  });
 
   it('a reload converts the texture with the saved mode, so the colours can still be redone', async () => {
     installFakeIdb();
@@ -159,7 +162,7 @@ describe('Match colours on a textured model', () => {
     } finally {
       removeFakeIdb();
     }
-  }, 60_000);
+  });
 
   it('a switch that leaves every mix as it was says so', async () => {
     const { user, container } = await openPly();
@@ -168,7 +171,7 @@ describe('Match colours on a textured model', () => {
     expect(screen.queryByText('No mix changed.')).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
     expect(await screen.findByText('No mix changed.')).toBeInTheDocument();
-  }, 60_000);
+  });
 
   it('a model that is not a texture has no line and no conversion', async () => {
     const user = userEvent.setup();
@@ -180,9 +183,9 @@ describe('Match colours on a textured model', () => {
       ) as HTMLInputElement,
       fixtureFile('painted_cube.3mf'),
     );
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
     expect(screen.queryByText(NOTE)).toBeNull();
     expect(converted.modes).toEqual([]);
-  }, 60_000);
+  });
 });

@@ -34,6 +34,13 @@ vi.mock('../../src/components/Viewer', () => ({
 
 import App from '../../src/App';
 import * as Sets from '../../src/lib/sets';
+import {
+  WORK_TEST_TIMEOUT,
+  exportDialog,
+  modelShown,
+} from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 const windowFile = readFileSync('public/examples/window.3mf');
 
@@ -59,7 +66,7 @@ async function openWindow() {
   const user = userEvent.setup();
   const r = render(<App />);
   await user.click(screen.getByRole('button', { name: 'Window' }));
-  await screen.findByRole('heading', { name: 'Palette' });
+  await modelShown();
   return { user, ...r };
 }
 
@@ -72,7 +79,7 @@ async function openOwn(file: string) {
     ) as HTMLInputElement,
     fixtureFile(file),
   );
-  await screen.findByRole('heading', { name: 'Palette' });
+  await modelShown();
   return { user, ...r };
 }
 
@@ -111,7 +118,7 @@ describe('the Window example', () => {
     ).toBeInTheDocument();
     expect(seen()).toBe('');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
-    const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
+    const dlg = await exportDialog();
     expect(
       within(dlg).getByTestId('warning-see-through-opaque'),
     ).toHaveTextContent('prints opaque');

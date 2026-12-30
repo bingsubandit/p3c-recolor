@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../../src/App';
 import './setup';
 import { fixtureFile } from './helpers';
+import { WORK_TEST_TIMEOUT, modelShown } from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 vi.mock('../../src/components/Viewer', () => ({ Viewer: () => null }));
 
@@ -17,7 +20,7 @@ async function loaded() {
     )!,
     fixtureFile('painted_cube.3mf'),
   );
-  await screen.findByRole('heading', { name: 'Palette' });
+  await modelShown();
   return { user, container };
 }
 

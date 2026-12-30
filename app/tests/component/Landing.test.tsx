@@ -22,6 +22,9 @@ vi.mock('../../src/components/Viewer', () => ({
 
 import App from '../../src/App';
 import * as Sets from '../../src/lib/sets';
+import { WORK_TEST_TIMEOUT, modelShown } from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 beforeAll(() => installNodeImageDecoder());
 beforeEach(async () => {
@@ -52,7 +55,7 @@ describe('landing: nothing of the user stored', () => {
         ),
       { timeout: 30_000 },
     );
-  }, 60_000);
+  });
 
   it('Change… opens Setup, Calibrate the calibration, Load setup file… the file chooser', async () => {
     const user = userEvent.setup();
@@ -66,7 +69,7 @@ describe('landing: nothing of the user stored', () => {
     await user.keyboard('{Escape}');
     await user.click(button(/^Calibrate/)!);
     expect(screen.getByRole('dialog', { name: /alibrat/ })).toBeInTheDocument();
-  }, 60_000);
+  });
 
   it('a file opens straight from the start page', async () => {
     const user = userEvent.setup();
@@ -77,9 +80,9 @@ describe('landing: nothing of the user stored', () => {
       ) as HTMLInputElement,
       fixtureFile('painted_cube.3mf'),
     );
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     expect(screen.queryByRole('region', { name: 'Your setup' })).toBeNull();
-  }, 60_000);
+  });
 
   it('stops offering to load a file once a set of your own exists, and names that set', async () => {
     render(<App />);

@@ -41,6 +41,13 @@ vi.mock('../../src/lib/filaments', async (orig) => {
 
 import App from '../../src/App';
 import * as Sets from '../../src/lib/sets';
+import {
+  WORK_TEST_TIMEOUT,
+  downloadButton,
+  modelShown,
+} from '../helpers/awaitWork';
+
+vi.setConfig({ testTimeout: WORK_TEST_TIMEOUT });
 
 beforeAll(() => installNodeImageDecoder());
 beforeEach(() => {
@@ -90,7 +97,7 @@ async function start() {
     ) as HTMLInputElement,
     fixtureFile('painted_cube.3mf'),
   );
-  await screen.findByRole('heading', { name: 'Palette' });
+  await modelShown();
   await act(() => Sets.saveSet(cmy));
   await settled();
   await idle();
@@ -189,10 +196,7 @@ describe('filament sets: each action is one undo step, and undo does not solve a
 /** Every mix of the exported project: what it is made of and in which shares. */
 async function exportedMixes(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Export 3MF' }));
-  const download = await screen.findByRole('button', {
-    name: /^Download 3MF: /,
-  });
-  await waitFor(() => expect(download).toBeEnabled(), { timeout: 20_000 });
+  const download = await downloadButton();
   const dl = captureDownloads();
   await user.click(download);
   await waitFor(() => expect(dl.saved).toHaveLength(1));
@@ -236,14 +240,14 @@ describe('undo across a filament set change made outside this history', () => {
     await settled();
     await idle();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     await settled();
     await idle();
     const undone = await exportedMixes(user);
     // the same model opened afresh is solved for the set in force
     await closeModel(user);
     await upload(user, container);
-    await screen.findByRole('heading', { name: 'Palette' });
+    await modelShown();
     await settled();
     await idle();
     expect(undone).toEqual(await exportedMixes(user));
