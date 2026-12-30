@@ -20,7 +20,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **U.20** every unread patch is shown (built) and the newer card finder.
   - The newer finder is live since Dec 30 (212f6293, owner's decision) and is the app's only card finder.
   - Waits: its real test, the owner's first new card photos (as many found as the old one, no wrong outline, same readings).
-  - A speed step is running on branch `finder-fast`.
+  - Speed (Dec 30): a quarter less time on two cores, same detections ([history](tracker-done.md)). Not built (estimates): fine fits in the helpers (about 1 s of 6 on 4 cores, about 70 MB more per helper), WASM SIMD coarse search (about 15 % on 2 to 4 cores).
   - Open, lead decision: glare on a black strip below the limit; job 1 intake judges row windows only.
 - **U.11** several models in one print, step 5: open a joined two-plate file in Bambu Studio; blind test of the estimate ([design](research/multi-object.md)).
 - **U.19** split a file into its objects (built): the owner opens a split file in Studio. Known preview differences are in [history](tracker-done.md).
