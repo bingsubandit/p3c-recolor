@@ -120,6 +120,8 @@ U.23 transparent colours look grey (owner, 2026-12-28): cause and plan in the [n
 
 CI for notes-only pushes (working method, not a plan step; approved by Maia, Dec 29): a commit that differs only in notes from one that passed every test skips the app tests ([how](../docs/testing.md), [`tools/ci_scope.py`](../tools/ci_scope.py)).
 
+Warnings (owner, Dec 30): a set without white is a choice, so the top bar and the export page no longer warn "No white to mix with". The calibration dialog keeps its note about white paper in the photo.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
