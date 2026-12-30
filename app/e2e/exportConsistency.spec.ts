@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { openSetup, newSet } from './helpers';
+import { dump, probe } from './zz_probe';
 
 test.setTimeout(180_000);
 
@@ -21,6 +22,7 @@ const waitDialog = (page: Page) =>
   page.getByRole('dialog', { name: 'Finishing colours' });
 
 async function openCmy(page: Page, force: boolean, hold: boolean) {
+  await probe(page);
   await page.addInitScript(
     ({ forceChange, holdIt }) => {
       const w = window as unknown as {
@@ -83,7 +85,9 @@ const swapYellow = async (page: Page) => {
   await openSetup(page);
   await page.getByRole('button', { name: /^Slot 3:/ }).click();
   await page.getByLabel('Search filaments').fill('Jade White');
-  await expect(page.getByLabel('Search filaments')).toHaveValue('Jade White');
+  await dump(page, () =>
+    expect(page.getByLabel('Search filaments')).toHaveValue('Jade White', { timeout: 3000 }),
+  );
   await page
     .getByRole('button', { name: /Jade White/ })
     .first()
