@@ -75,11 +75,11 @@ Two strata, reported apart: ordinary and hard.
 
 **What the pilot (other agent) decides:**
 
-| pilot result                                                                                                 | then                                                       |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| denoised and high-sample renders: same accept or refuse in at least 19 of 20, corners within 0.1 mm (median) | denoised renders for all of track 1                        |
-| not the same                                                                                                 | more samples, no denoiser; if over 1.5 hours a scene: stop |
-| cost up to 0.7 hours a scene / 0.7 to 1.5                                                                    | locked set 100 + 50 scenes / 60 + 30                       |
+| pilot result                                                                                                 | then                                                 |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| denoised and high-sample renders: same accept or refuse in at least 19 of 20, corners within 0.1 mm (median) | denoised renders for all of track 1                  |
+| not the same                                                                                                 | more samples, no denoiser; on her PC (section below) |
+| cost up to 0.7 hours a scene / 0.7 to 1.5                                                                    | locked set 100 + 50 scenes / 60 + 30                 |
 
 No study of denoised renders for detection was found, so this check is needed. Denoised pictures are never used in track 2.
 
@@ -93,6 +93,51 @@ No study of denoised renders for detection was found, so this check is needed. D
 
 Set size: 100 scenes give a rate to within 10 points; 0 false accepts in 50 mean at most 6 %, so renders alone cannot
 show a rare false accept.
+
+### Revised Dec 30: how D0's pictures are rendered
+
+D0 failed its blotch limits (0.3 grey levels, chi-square 4) at 24 to 96 denoised samples
+([STEPS](../../tools/cardrender/cycles/STEPS.md)). **The full model stays, not denoised, on her PC's graphics card.** She asked
+that time be judged with that card. No limit changes. The runner-hours in the tables of track 1 no longer hold.
+
+**Test** (dev box, 3 threads; crop of the line scene, one white strip, its edges, foot; rules written first; two seeds each):
+
+| method                                        | time | noise of a 0.6 mm band, white / black, grey levels | white to neighbour, 10 to 90 % |
+| --------------------------------------------- | ---- | -------------------------------------------------- | ------------------------------ |
+| full model as now, 13 samples                 | 79 s | 6.8 / 3.1                                          | too noisy                      |
+| the same without path guiding                 | 54 s | 3.3 / 2.9                                          | too noisy                      |
+| the same, indirect light clamped at 3         | 71 s | 2.0 / 2.7, white 35 % too dark: ruled out          |                                |
+| random-walk subsurface, 460                   | 73 s | 0.16 / 0.11                                        | 0.2 to 0.3 mm                  |
+| opaque, flat colour, 840                      | 67 s | 0.08 / 0.06                                        | 0.1 to 0.2 mm                  |
+| opaque, colour map baked from the full volume | 67 s | 0.10 / 0.03, plus the map's own noise, 0.6 / 1.0   | 0.7 to 0.8 mm                  |
+| full volume, smooth face, even light (bake)   |      |                                                    | 1.0 to 1.2 mm                  |
+
+- White beside another plastic darkens over 1 to 2 mm in the full model. Random walk and flat colour do not have this, by
+  far more than the 0.1 mm allowed, so both are **not equal** and out. Cause for random walk, from Blender's source: the
+  colour at the entry point is used for the whole path, and only one object is searched.
+- The baked map keeps most of it, but its light does not follow the lamps, and its noise prints a fixed pattern. Fallback only.
+- The long full-model reference was not rendered (disk limit), so the brightness along the strip is undecided for
+  random walk and baked map (within the full model's error of about 2 grey levels); flat colour is up to 5 off at the foot, not significant.
+
+**Samples needed, not measured:** 192 raw samples misfit 0.79 grey levels. Chi-square 4 needs about 0.27, so 1700
+samples if noise falls as 1/sqrt(N), 4200 at the measured N^-0.4 with the scene's own 0.13 taken off. With the denoiser no
+count is shown to pass: the band by the foot stays 1 grey level dark at 24, 48 and 96.
+
+**Time.** Runner: 27 s a sample (39 measured, 0.69 of it without guiding, from the crop). PC: Blender Open Data gives the
+RX 9070 a median of 2690 to 3090 and a whole 64-core EPYC 7763 about 1180 to 1360, so about 40 for a runner's 4 threads: 75
+times. Low figure 15 times, a judgement, not a source: long random paths in glass-covered volume suit a card worse than those scenes.
+
+| raw full model, 1700 to 4200 samples | a scene         | 40 scenes                  | 150 scenes                   |
+| ------------------------------------ | --------------- | -------------------------- | ---------------------------- |
+| runners, work (elapsed, 20 at once)  | 13 to 32 h      | 510 to 1260 h (25 to 63 h) | 1900 to 4700 h (96 to 236 h) |
+| her PC                               | 10 min to 2.1 h | 7 to 84 h                  | 26 to 315 h                  |
+
+| step | what                                                                                                                                                                                                                                                                                                                                                                                                            | pass / stop                                                                                                                                                                                      |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1   | PC folder: add `detect/` and its room and texture files; read EXR without the OpenEXR package if Blender's Python lacks it; pass the device on, guiding off; batches with own seeds, running sum on disk, sums kept at 512, 1024, 2048, 4096; a list of scenes; `--time` (check, then batches of the line scene until 10 min after the start, prints seconds a sample) and `--batch` (goes on where it stopped) | on a Windows runner's processor: killed and restarted gives the same sum as unbroken; line scene without guiding within its noise of the D0 raw pictures                                         |
+| P2   | She runs `--time`, about 15 min at the PC                                                                                                                                                                                                                                                                                                                                                                       | the check of the card against the processor passes, else stop. Over 1.8 s a sample: report before any batch                                                                                      |
+| P3   | One night: `line` and `confirm`, 4096 samples each                                                                                                                                                                                                                                                                                                                                                              | 20 draws, raw: top and bottom each at most 0.3 grey levels and chi-square 4, on `line`; the lowest kept count that passes is taken and must pass on `confirm`. None passes at 4096: stop, report |
+| P4   | D1's 40 scenes, then D3's locked ones after the freeze                                                                                                                                                                                                                                                                                                                                                          | as in track 1; D3's size follows the measured time                                                                                                                                               |
 
 ### Track 2: the reader
 
