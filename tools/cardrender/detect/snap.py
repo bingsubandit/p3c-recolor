@@ -22,6 +22,7 @@ for folder in ("..", "../camera", "../render", "../cycles"):
     sys.path.insert(0, os.path.join(HERE, folder))
 
 import chain  # noqa: E402
+import denoise  # noqa: E402
 import dng  # noqa: E402
 import draw  # noqa: E402
 import params as p  # noqa: E402
@@ -65,10 +66,38 @@ def inside(quad, n=24):
     return p[:, 0].astype(int), p[:, 1].astype(int)
 
 
-def make(groups, facts, tags, rng, seed, noise=True):
+# a kept (raw) render is denoised here, with: the render's own guides or the opaque pass's (new), OIDN told the guides
+# are noise-free (clean), and the lit sum denoised instead of each light group (sum)
+VARIANTS = {
+    "raw": None,
+    "old": dict(new=False, clean=False, total=False),
+    "old-sum": dict(new=False, clean=False, total=True),
+    "new": dict(new=True, clean=False, total=False),
+    "new-clean": dict(new=True, clean=True, total=False),
+    "new-clean-sum": dict(new=True, clean=True, total=True),
+}
+
+
+def denoiser_of(folder, name):
+    """(one picture -> denoised, whether it is the lit sum that gets denoised) of a variant; None for raw."""
+    v = VARIANTS[name]
+    if v is None:
+        return None
+    stored = np.load(os.path.join(folder, "guides.npz"))
+    keys = ("albedo", "normal") if v["new"] else ("albedo_shell", "normal_shell")
+    albedo, normal = (stored[k].astype("f4") for k in keys)
+    engine = denoise.Denoiser()
+    return (lambda a: engine(a, albedo, normal, v["clean"])), v["total"]
+
+
+def make(groups, facts, tags, rng, seed, noise=True, denoised=None):
     stratum = facts["draw"]["stratum"]
     weights = lighting(rng, stratum)
     light = sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
+    if denoised:
+        light = denoised(light)
+    if facts["scale"] == 1:
+        light = doubled(light)
     plan = stage.card()
     white = []
     for s, quad in zip(plan["strips"], facts["truth"]["strips"]):
@@ -139,8 +168,6 @@ def load(folders):
         stored = np.load(os.path.join(folder, "groups.npz"))
         part = {g: stored[g].astype("f4") / len(folders) for g in stage.GROUPS}
         total = part if total is None else {g: total[g] + part[g] for g in part}
-    if facts["scale"] == 1:
-        total = {g: doubled(v) for g, v in total.items()}
     return total, facts
 
 
@@ -151,6 +178,11 @@ def main():
     ap.add_argument("view", nargs="+", help="a render's folder, or several joined by +")
     ap.add_argument("--each", type=int, default=1)
     ap.add_argument("--seed", type=int, default=30)
+    ap.add_argument(
+        "--denoise",
+        choices=list(VARIANTS),
+        help="for a render kept raw (views.py --keep); default none",
+    )
     ap.add_argument("--no-noise", action="store_true", help="no sensor noise")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -163,6 +195,15 @@ def main():
     for view in a.view:
         groups, facts = load(view.split("+"))
         scene = facts["draw"]["name"]
+        summed = None
+        if a.denoise and VARIANTS[a.denoise]:
+            if facts["denoised"]:
+                raise ValueError(f"{view}: already denoised")
+            clean, total = denoiser_of(view, a.denoise)
+            if total:
+                summed = clean
+            else:
+                groups = {g: clean(v) for g, v in groups.items()}
         for i in range(a.each):
             start = time.time()
             name = f"{scene}-{i:02d}"
@@ -170,7 +211,7 @@ def main():
             # the sensor's orientation is the render's
             tags = dict(every[rng.integers(len(every))], Orientation=1)
             seed = int(rng.integers(2**31))
-            raw, drawn = make(groups, facts, tags, rng, seed, not a.no_noise)
+            raw, drawn = make(groups, facts, tags, rng, seed, not a.no_noise, summed)
             dng.write(os.path.join(a.out, f"{name}.detect-only.dng"), raw, tags)
             truth = dict(
                 facts["truth"], drawn=drawn, use=facts["use"], source="rendered"

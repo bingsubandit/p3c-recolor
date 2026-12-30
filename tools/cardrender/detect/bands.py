@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The present finder's evenness check (cardDetect.ts, stripsUniform) redone at given corners, to see what it sees:
 eight bands of 0.6 mm inward from each strip end on the finder's finest lightness picture, a weighted quadratic through
-them; per photo the median residual (grey levels, top and bottom ends apart) and the median chi-square (5 degrees of
-freedom).
+them; per photo the median residual (grey levels) and the median chi-square (5 degrees of freedom), top and bottom ends
+apart.
 
 python bands.py NAME=PREFIX:CORNERS.json ...   PREFIX.rgba and PREFIX.json are the app's decoded photo"""
 
@@ -104,7 +104,8 @@ def summary(rows):
     return [
         pick("top", 2),
         pick("bottom", 2),
-        float(np.median([r[3] for r in rows])),
+        pick("top", 3),
+        pick("bottom", 3),
         *(
             float(np.median([r[2] for r in rows if r[1] == k]))
             for k in ("white", "black")
@@ -131,7 +132,8 @@ def main():
         [
             "residual top",
             "residual bottom",
-            "chi-square",
+            "chi-square top",
+            "chi-square bottom",
             "residual white",
             "residual black",
         ]

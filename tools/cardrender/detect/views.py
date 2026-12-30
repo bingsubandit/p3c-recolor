@@ -4,7 +4,7 @@ card DETECTION only.
 
 python views.py SCENE OUT [--samples N] [--seed K] [--keep] [--scale S]
 
-SCENE: line (the easy scene), or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light group,
+SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light group,
 denoised, or raw with --keep, then also guides.npz: the render's own guides and those of an opaque-shell pass) and
 facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py)."""
 
@@ -35,6 +35,8 @@ LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
 def scene_of(name):
     if name == "line":
         return draws.line_scene()
+    if name == "confirm":  # straight on as `line`, another draw of light and colours
+        return draws.line_scene("d0-confirm", "confirm")
     stratum, index = name.split(":")
     return draws.scene(stratum, int(index))
 
@@ -234,8 +236,10 @@ def run(name, out, samples, seed=0, keep=False, scale=1):
         if keep:
             start = time.time()
             opaque_shell(blender, spec)
-            solid = guides(
-                shoot(blender, spec, tmp, GUIDE_SAMPLES, draw["seed"], scale)
+            # twice, with other seeds: what differs between them is the guides' noise
+            solid, again = (
+                guides(shoot(blender, spec, tmp, GUIDE_SAMPLES, k, scale))
+                for k in (draw["seed"], draw["seed"] + 1)
             )
             seconds["guides"] = time.time() - start
     if keep:  # the raw render and both guides, for denoise.py variants offline
@@ -245,6 +249,8 @@ def run(name, out, samples, seed=0, keep=False, scale=1):
             normal_shell=shell[1].astype("f2"),
             albedo=solid[0].astype("f2"),
             normal=solid[1].astype("f2"),
+            albedo_again=again[0].astype("f2"),
+            normal_again=again[1].astype("f2"),
         )
     else:
         denoiser = denoise.Denoiser()

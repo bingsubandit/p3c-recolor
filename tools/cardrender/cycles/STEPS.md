@@ -436,3 +436,26 @@ opaque and matt (`views.py`, `opaque_shell`: cell colour as two-stream diffuse r
   albedo edge is the whole cause.
 
 Stopped here, as the rule was: no 24-sample render with kept guides was made (`views.py --keep` is ready for it).
+
+### D0, denoiser variants (written before the kept render and before any number from it)
+
+One render of the line scene at 24 samples, kept raw with its own guides and the opaque pass's (`views.py --keep`).
+Offline on that one render (`snap.py --denoise`), 20 draws each, the same draws for all:
+
+1. `old`: the render's own guides, each light group denoised (what D0 did);
+2. `old-sum`: the same guides, the lit sum of the groups denoised (shows summing alone);
+3. `new`: the opaque pass's albedo and normals (the same geometry; only the albedo is new), each group;
+4. `new-clean`: as 3, OIDN told the guides are noise-free (cleanAux);
+5. `new-clean-sum`: as 4, the lit sum denoised;
+
+beside `raw`, not denoised, for the band shape. **Limits unchanged**: median band residual at most 0.3 grey levels and
+median chi-square at most 4, **top and bottom each**. **Choice:** the first in the order 1 to 5 that passes all four
+figures. No variant is added after the numbers are seen; if none passes, this was the last denoiser attempt.
+**cleanAux** is used only if the guides hold no noise: two opaque passes with other seeds must differ on the card by at
+most 0.01 rms in albedo and in normals; otherwise 4 and 5 are reported as not valid.
+
+**Confirmation** (only if a variant passes, once, at that variant and 24 samples): scene `confirm`, straight on as the
+line scene (azimuth 0, elevation 15, share 0.75, no near lamp, nothing casting a shadow), with its own draw of room,
+lamps, cell colours and print edges (salt `d0-confirm`). It must pass the same four figures with 20 draws, and the
+denoising line is judged again on it for both finders against its 96-sample render denoised the same way. Only then
+does the setting count. All of this, the first render included, within 2 runner-hours.
