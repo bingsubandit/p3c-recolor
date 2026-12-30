@@ -264,7 +264,7 @@ describe('set notes (plain language)', () => {
       fil(2, 'Black', '#101010', { td: 0.7 }),
     ]);
     const t = setNotes(withBlack).find((n) => n.id === 'no-white')!;
-    expect(t.text).toContain('white paper');
+    expect(t.text).toBe('No white filament: put white paper in the photo.');
     expect(ids(withBlack)).not.toContain('no-black');
   });
   it('a translucent black is not a dark reference', () => {
@@ -285,10 +285,9 @@ describe('set notes (plain language)', () => {
       } as never),
     ]);
     const n = setNotes(s, { calibratedOn: P3C_ID });
-    expect(n.map((x) => x.id)).toEqual(['see-through', 'printer']);
-    expect(n[0].text).toContain('Mark a solid part transparent');
+    expect(n.map((x) => x.id)).toEqual(['printer']);
     // the mixed filament types are a warning of lib/warnings.ts, not a note here
-    expect(n[1].text).toBe('Calibrated on a P3C.');
+    expect(n[0].text).toBe('Calibrated on a P3C.');
     for (const x of n) expect(x.text).not.toMatch(/\brole\b/i);
   });
 });
