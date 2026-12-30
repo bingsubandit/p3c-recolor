@@ -235,7 +235,7 @@ detection only, never for a colour reading (file names end `.detect-only`). Code
 |                                    |                          | to 10 times the room on the card                                                                |
 | white strips' R/G ; B/G            | 0.79 to 1.12 ; 0.84 to   | white balance: both drawn uniform over these; each group of lamps                               |
 |                                    | 1.34                     | also tinted by a normal 5 % in R and B                                                          |
-| ISO, exposure time, colour tags    | 40 to 640, 1/117 to 1/30 | the whole tag set of one of the photos at ISO 64 to 640 (the measured range)                                                       |
+| ISO, exposure time, colour tags    | 40 to 640, 1/117 to 1/30 | the whole tag set of one of the photos at ISO 64 to 640 (the measured range)                    |
 | edge width, 10 to 90 % (px)        | 3.0, 4.6, 9.1            | hand movement half the time, straight, 0.5 to 2.3 sensor px (the chain's measured limit); glare |
 |                                    |                          | off, or one of the chain's settings 96, 384, veil                                               |
 | noise in a white strip (linear)    | 0.002, 0.004, 0.005      | from the sensor model at the drawn ISO (not fitted to these)                                    |

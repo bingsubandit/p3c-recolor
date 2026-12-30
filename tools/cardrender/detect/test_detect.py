@@ -26,10 +26,12 @@ class Scene(unittest.TestCase):
         for view in stage.VIEWS.values():
             cam = stage.camera(view, plan)
             corners = np.array(stage.truth(cam, plan)["corners"])
-            # top left first, clockwise in the picture, all inside it
-            self.assertTrue((corners[0] < corners[2]).all())
-            self.assertLess(corners[0][0], corners[1][0])
-            self.assertLess(corners[0][1], corners[3][1])
+            # top left, top right, bottom right, bottom left in the picture, all inside it
+            tl, tr, br, bl = corners
+            self.assertLess(tl[0], tr[0])
+            self.assertLess(bl[0], br[0])
+            self.assertLess(tl[1], bl[1])
+            self.assertLess(tr[1], br[1])
             self.assertTrue(
                 (corners > 0).all() and (corners < [cam["width"], cam["height"]]).all()
             )
