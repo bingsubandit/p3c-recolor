@@ -3,6 +3,7 @@
 // truth in decoded px) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba) for tools/cardrender/detect/metrics.py. No colour reading is kept.
 // Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of snap.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
 //      sims/render_pilot.sim.ts
+// DECODE_ONLY=1: the decoded pictures (NAME.{rgba,json}), no finder.
 import { it } from 'vitest';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,6 +43,15 @@ it('render pilot', () => {
       { maxDim: MAX_PX },
     );
     const image = applyOrientation(r.image, r.orientation);
+    // only the decoded pictures wanted (tools/cardrender/detect/bands.py)
+    if (process.env.DECODE_ONLY) {
+      writeFileSync(join(out, `${name}.rgba`), Uint8Array.from(image.data));
+      writeFileSync(
+        join(out, `${name}.json`),
+        JSON.stringify({ w: image.width, h: image.height }),
+      );
+      continue;
+    }
     // metrics.py reads lightness only; the display pixels of each view's first photo, to look at
     const linear = image.dataF32!;
     const luma = new Float32Array(image.width * image.height);

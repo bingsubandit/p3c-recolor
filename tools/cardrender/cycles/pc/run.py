@@ -1,12 +1,20 @@
-"""Her PC, inside the portable Blender: check that the graphics card gives the processor's known values, then render
-the first real scenes (CYCLES.md, "Owner's decision"). Everything is written to ../results; nothing is sent anywhere.
+"""The folder for the owner's PC, run by the portable Blender's own Python (CYCLES.md, "Owner's decision"). Each way of
+starting it first checks that the graphics card gives the processor's known values; then
 
-blender -b --factory-startup -P app/run.py [-- --device CPU] [--check-only] [--samples N]
---device CPU and the other two are for testing this folder; she runs it without any."""
+--time   (the default, run.bat) times the straight-on detection scene: seconds a sample for the whole picture,
+--batch  (batch.bat) renders the scenes of batch.json as sums on disk, and goes on where it was after a stop.
+
+Everything is written to results/; nothing is sent anywhere.
+
+blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py [-- --time|--batch|--check-only] [--device CPU]
+For testing the folder only: --device CPU, --minutes M, --list FILE, --skip-check (processor only)."""
 
 import json
 import os
 import platform
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -14,22 +22,37 @@ import traceback
 
 import numpy as np
 
-APP = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP)
-sys.path.insert(0, APP)
+HERE = os.path.dirname(os.path.abspath(__file__))
+CARDRENDER = os.path.abspath(os.path.join(HERE, "..", ".."))
+ROOT = os.path.abspath(os.path.join(CARDRENDER, "..", ".."))
+# site/ holds scipy, which the scene modules use and Blender's Python lacks
+for folder in (
+    "site",
+    *(os.path.join(CARDRENDER, d) for d in ("cycles", "render", "detect")),
+):
+    sys.path.append(os.path.join(ROOT, folder))
+sys.path.insert(0, HERE)
 
 import cards as cd  # noqa: E402
 import check  # noqa: E402
 import furnace  # noqa: E402
 import scene as sc  # noqa: E402
+import sums  # noqa: E402
 
-RESULTS, WORK = os.path.join(ROOT, "results"), os.path.join(ROOT, "work")
+import assets  # noqa: E402
+import stage  # noqa: E402
+import views  # noqa: E402
+
+RESULTS, ASSETS = os.path.join(ROOT, "results"), os.path.join(ROOT, "assets")
 SEEDS, FIRST, T15 = 16, 101, 2.131
 LIMIT, SE_LIMIT = 0.003, 0.001
-# the first real scenes: fine samples per pixel (CYCLES.md) and samples per part
-SCENES, SAMPLES, BATCH = ("card_0056", "t1_0048", "t1_0052"), 1024, 16
 # a part of the card crop with two plastics in one block and ridges, decoded pixels within the crop
 CARD_PATCH = (20, 30, 40, 40)
+# the timing test: minutes of sampling, the longest part (samples), seconds a part aims at, decoded pixels kept
+# around the card in its sums
+MINUTES, TIME_PART, PART_SECONDS, MARGIN = 5.0, 16, 20.0, 100
+# a batch: samples a part, and the sample counts whose pictures are kept (the plan's step P3)
+PART, KEEP = 16, (512, 1024, 2048, 4096)
 
 
 def say(text):
@@ -97,7 +120,7 @@ def measure(kind, name, tmp, hiprt):
         furnace.look(scene, "out", 0)
         regions = dict(all=(0, 16))
     else:
-        with open(os.path.join(APP, "scenes", "card_0056.json")) as f:
+        with open(os.path.join(CARDRENDER, "render", "scenes", "card_0056.json")) as f:
             spec = json.load(f)
         scene = sc.build(spec, 0.2, tmp)
         cam = spec["camera"]
@@ -189,7 +212,7 @@ def verdicts(name, regions, values, expected):
 
 
 def card_check(kind, hiprt, tmp):
-    with open(os.path.join(APP, "expected.json")) as f:
+    with open(os.path.join(HERE, "expected.json")) as f:
         expected = json.load(f)
     rows = []
     for k, name in enumerate(expected):
@@ -204,9 +227,314 @@ def card_check(kind, hiprt, tmp):
     return rows
 
 
+def announce_sleep(minutes):
+    """A warning where Windows would sleep before the work is done. Nothing is changed."""
+    if platform.system() != "Windows":
+        return
+    try:
+        text = subprocess.run(
+            ["powercfg", "/query", "SCHEME_CURRENT", "SUB_SLEEP", "STANDBYIDLE"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=60,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    # the labels are in Windows' language: the last two numbers are the times when plugged in and on battery, seconds
+    values = [int(v, 16) for v in re.findall(r"0x[0-9a-fA-F]+", text)]
+    if len(values) < 2:
+        return
+    after = values[-2]
+    if after and after < minutes * 60:
+        say("")
+        say(
+            f"NOTE: this PC goes to sleep after {after // 60} minutes without use, and then this stops."
+        )
+        say(
+            "Before you leave it: Settings > System > Power > Sleep: set 'Never' (and back again later)."
+        )
+        say("")
+
+
+class Memory:
+    """The most graphics memory this process holds, as Windows counts it, read once a second beside the render by a
+    PowerShell of its own (the render keeps this Python busy)."""
+
+    SCRIPT = (
+        "$peak=0; while (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ "
+        "$now = (Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction "
+        "SilentlyContinue | Where-Object Name -like 'pid_{pid}_*' | Measure-Object DedicatedUsage -Sum).Sum; "
+        "if ($now -gt $peak) {{ $peak=$now; Set-Content -Path '{out}' -Value $peak }}; Start-Sleep 1 }}"
+    )
+
+    def __init__(self, tmp):
+        self.out, self.process = os.path.join(tmp, "memory.txt"), None
+        if platform.system() == "Windows":
+            script = self.SCRIPT.format(
+                pid=os.getpid(), out=self.out.replace("'", "''")
+            )
+            self.process = subprocess.Popen(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+    def stop(self):
+        """Megabytes, None where Windows gave no figure."""
+        if self.process is None:
+            return None
+        self.process.terminate()
+        self.process.wait()
+        if not os.path.exists(self.out):
+            return None
+        with open(self.out, encoding="utf-8-sig") as f:
+            return round(int(f.read().strip() or 0) / 2**20) or None
+
+
+class Picture:
+    """One detection scene (detect/views.py) ready to render: the full plastic, raw, path guiding off."""
+
+    def __init__(self, name, kind, hiprt, scale, tmp):
+        self.name, self.scale, self.tmp = name, scale, tmp
+        self.draw = views.scene_of(name)
+        self.spec = stage.spec(self.draw)
+        for asset in {self.draw["hdri"], self.draw["ground"]}:
+            suffix = ".hdr" if asset in assets.HDRIS else ".jpg"
+            if not os.path.exists(os.path.join(ASSETS, asset + suffix)):
+                raise RuntimeError(
+                    f"The folder is not complete: assets/{asset}{suffix} is missing. Unpack it again."
+                )
+        self.blender = views.prepare(
+            self.draw, self.spec, tmp, folder=ASSETS, guiding=False, kind=kind
+        )
+        self.cards = use(self.blender, kind, hiprt)
+        self.blender.view_layers[0].cycles.denoising_store_passes = False
+        self.blender.render.use_persistent_data = True
+        self.blender.render.image_settings.exr_codec = "NONE"
+
+    def render(self, seed, samples):
+        """{light group: mean picture}."""
+        get = views.shoot(self.blender, self.spec, self.tmp, samples, seed, self.scale)
+        return {g: get(f"Combined_{g}") for g in stage.GROUPS}
+
+    def facts(self, samples, seeds, seconds):
+        """As views.run writes them, so that its readers take these pictures."""
+        return dict(
+            draw=self.draw,
+            samples=samples,
+            seed=seeds[0] - self.draw["seed"],
+            seeds=seeds,
+            denoised=False,
+            scale=self.scale,
+            camera=self.spec["camera"],
+            truth=self.spec["truth"],
+            seconds=seconds,
+            source="rendered",
+            use="card detection only; never read for colour",
+        )
+
+
+def save_groups(folder, groups, facts):
+    """groups.npz and facts.json; facts.json last, its presence says both are whole."""
+    os.makedirs(folder, exist_ok=True)
+    temporary = os.path.join(folder, "groups.part.npz")
+    np.savez_compressed(temporary, **{g: v.astype("f2") for g, v in groups.items()})
+    os.replace(temporary, os.path.join(folder, "groups.npz"))
+    with open(os.path.join(folder, "facts.json.part"), "w") as f:
+        json.dump(facts, f, indent=1)
+    os.replace(
+        os.path.join(folder, "facts.json.part"), os.path.join(folder, "facts.json")
+    )
+
+
+def around_card(spec, scale):
+    """[x0, y0, x1, y1] in the picture's pixels: the card and MARGIN decoded pixels around it."""
+    corners = np.array(spec["truth"]["corners"])
+    lo = np.maximum((corners.min(0) - MARGIN) * scale, 0).astype(int)
+    size = np.array([spec["camera"]["width"], spec["camera"]["height"]]) * scale
+    hi = np.minimum((corners.max(0) + MARGIN) * scale, size).astype(int)
+    return [int(lo[0]), int(lo[1]), int(hi[0]), int(hi[1])]
+
+
+def time_test(kind, hiprt, minutes, scale, tmp):
+    """Sample the line scene for `minutes`; sums after 16, 32, 64, ... samples are kept, so that noise against the
+    sample count can be measured from them."""
+    out = os.path.join(RESULTS, "time")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    memory = Memory(tmp)
+    say("")
+    say("Timing test. 1. Building the scene, about a minute ...")
+    start = time.time()
+    picture = Picture("line", kind, hiprt, scale, tmp)
+    build = time.time() - start
+    say(f"   built in {build:.0f} s")
+    say(
+        "2. The first sample. The program for the card is loaded or compiled now: this can take several"
+    )
+    say("   minutes with NOTHING new on the screen. Leave the window open.")
+    box = around_card(picture.spec, scale)
+    seeds, total, done, rows, keep = [], None, 0, [], 16
+
+    def add(samples):
+        nonlocal total, done
+        seed = sums.seed_of(picture.draw["seed"], len(seeds))
+        begun = time.time()
+        part = picture.render(seed, samples)
+        spent = time.time() - begun
+        total = {
+            g: v.astype("f4") * samples + (total[g] if total else 0)
+            for g, v in part.items()
+        }
+        seeds.append(seed)
+        done += samples
+        return spent
+
+    first = add(1)
+    say(f"   first sample after {first:.0f} s")
+    say(f"3. Sampling for {minutes:g} minutes ...")
+    begun, each = time.time(), first
+    while True:
+        samples = max(1, min(TIME_PART, round(PART_SECONDS / each), keep - done))
+        spent = add(samples)
+        each = spent / samples
+        rows.append(dict(samples=samples, seconds=spent))
+        if done == keep:
+            x0, y0, x1, y1 = box
+            np.savez_compressed(
+                os.path.join(out, f"sum_{done:05d}.npz"),
+                **{g: (v[y0:y1, x0:x1] / done).astype("f2") for g, v in total.items()},
+            )
+            keep *= 2
+        left = minutes - (time.time() - begun) / 60
+        say(
+            f"   {done} samples, {each:.2f} s each, about {max(left, 0):.0f} minutes left"
+        )
+        if left <= 0:
+            break
+    sampled = sum(r["samples"] for r in rows)
+    seconds_each = sum(r["seconds"] for r in rows) / sampled
+    say("4. Saving ...")
+    save_groups(
+        out,
+        {g: v / done for g, v in total.items()},
+        picture.facts(
+            done,
+            seeds,
+            dict(build=build, render=first + sum(r["seconds"] for r in rows)),
+        ),
+    )
+    report = dict(
+        scene="line",
+        width=int(picture.spec["camera"]["width"] * scale),
+        height=int(picture.spec["camera"]["height"] * scale),
+        seconds_per_sample=seconds_each,
+        samples_timed=sampled,
+        first_sample_seconds=first,
+        build_seconds=build,
+        peak_graphics_memory_mb=memory.stop(),
+        device=picture.cards,
+        hardware_ray_tracing=hiprt,
+        path_guiding=False,
+        denoised=False,
+        sums_crop=box,
+        parts=rows,
+    )
+    write(os.path.join("time", "time.json"), report)
+    peak = report["peak_graphics_memory_mb"]
+    note(f"Seconds per sample, whole picture: {seconds_each:.3f} ({sampled} samples)")
+    note(f"First sample after: {first:.0f} s")
+    note(f"Peak graphics memory: {f'{peak} MB' if peak else 'Windows gave no figure'}")
+    say("")
+    say(
+        f"Done: {seconds_each:.2f} seconds a sample. Please send back the folder named results."
+    )
+
+
+def batch(kind, hiprt, path, tmp):
+    """Every scene of the list up to its sample count."""
+    with open(path) as f:
+        todo = json.load(f)
+    keep = todo.get("keep", KEEP)
+    free = shutil.disk_usage(ROOT).free / 2**30
+    if free < 3:
+        say(f"NOTE: only {free:.1f} GB free on this disk; a scene needs up to 1 GB.")
+    for k, job in enumerate(todo["scenes"]):
+        name, target = job["scene"], job["samples"]
+        part, scale = job.get("batch", PART), job.get("scale", 1)
+        out = os.path.join(RESULTS, job.get("folder", name.replace(":", "-")))
+        say(f"Scene {k + 1} of {len(todo['scenes'])}: {name}, up to {target} samples.")
+        state = os.path.join(out, "state.npz")
+        final = os.path.join(out, "facts.json")
+        if os.path.exists(final):
+            with open(final) as f:
+                if json.load(f)["samples"] >= target:
+                    say("   already done")
+                    continue
+        os.makedirs(out, exist_ok=True)
+        for old in os.listdir(out):  # what a death in the middle of a write left
+            if old.endswith(".part"):
+                os.remove(os.path.join(out, old))
+        say(
+            "   building the scene, about a minute; the first part may then show nothing for several minutes"
+        )
+        picture = Picture(name, kind, hiprt, scale, tmp)
+        base = picture.draw["seed"] + job.get("seed_offset", 0)
+        facts = dict(draw=picture.draw, scale=scale, batch=part)
+        begun = [time.time(), len(sums.load(state, facts)[1])]
+        if begun[1]:
+            say(f"   going on after {begun[1] * part} samples")
+
+        def on_part(total, done, picture=picture, out=out, base=base):
+            seeds = [sums.seed_of(base, i) for i in range(done // part)]
+            means = {g: v / done for g, v in total.items()}
+            if done in keep and not os.path.exists(
+                os.path.join(out, str(done), "facts.json")
+            ):
+                save_groups(
+                    os.path.join(out, str(done)), means, picture.facts(done, seeds, {})
+                )
+            if done >= target:
+                save_groups(out, means, picture.facts(done, seeds, {}))
+            new = done // part - begun[1]
+            if new:
+                left = (
+                    (time.time() - begun[0]) / new * max(target - done, 0) / part / 60
+                )
+                say(
+                    f"   {done} of {target} samples, about {left:.0f} minutes left for this scene"
+                )
+
+        sums.run(state, facts, picture.render, target, base, on_part)
+    note("Batch done.")
+    say("Done. Please send back the folder named results.")
+
+
+def option(args, name, default=None):
+    return args[args.index(name) + 1] if name in args else default
+
+
+def checked(kind, tmp):
+    """The check of the card: a passed one of this same card is taken over, else it runs now."""
+    path = os.path.join(RESULTS, "check.json")
+    if os.path.exists(path):
+        with open(path) as f:
+            old = json.load(f)
+        if old["passed"] and old["device"] == kind and old.get("adapters") == ADAPTERS:
+            return old
+    how_long = "about an hour" if kind == "CPU" else "a few minutes"
+    say(f"First the check of the card against known values ({how_long}).")
+    result = dict(check_until_passed(kind, tmp), adapters=ADAPTERS)
+    write("check.json", result)
+    return result
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    kind = args[args.index("--device") + 1] if "--device" in args else "HIP"
+    kind = option(args, "--device", "HIP")
+    if "--skip-check" in args and kind != "CPU":
+        raise RuntimeError("The check of the card cannot be skipped.")
     for line in head(ADAPTERS):
         say(line)
     import bpy
@@ -228,49 +556,47 @@ def main():
         "machine.json",
         dict(machine(cards, ADAPTERS), blender=bpy.app.version_string),
     )
+    batching = "--batch" in args
+    announce_sleep(24 * 60 if batching else 30)
+
+    def no_download(url):
+        raise RuntimeError(
+            "The folder is not complete: a background picture is missing. Unpack it again."
+        )
+
+    assets._get = no_download
     with tempfile.TemporaryDirectory() as tmp:
-        passed = os.path.join(RESULTS, "check.json")
-        old = None
-        if os.path.exists(passed):
-            with open(passed) as f:
-                old = json.load(f)
-        if not (old and old["passed"]):
-            old = check_until_passed(kind, tmp)
-            write("check.json", old)
-        if not old["passed"]:
-            raise RuntimeError(
-                "The graphics card did not give the expected values. Nothing was rendered."
+        if "--skip-check" in args:
+            hiprt = False
+        else:
+            result = checked(kind, tmp)
+            if not result["passed"]:
+                raise RuntimeError(
+                    "The graphics card did not give the expected values. Nothing was rendered."
+                )
+            hiprt = result["hardware_ray_tracing"]
+            if kind != "CPU":
+                note(
+                    f"Check passed with hardware ray tracing {'on' if hiprt else 'off'}."
+                )
+            say("The check passed. Closing the window is safe.")
+        if "--check-only" in args:
+            return
+        if batching:
+            batch(
+                kind,
+                hiprt,
+                option(args, "--list", os.path.join(ROOT, "batch.json")),
+                tmp,
             )
-    if kind != "CPU":
-        preferences().use_hiprt = old["hardware_ray_tracing"]
-        note(
-            f"Check passed with hardware ray tracing {'on' if old['hardware_ray_tracing'] else 'off'}."
-        )
-    say(
-        "The graphics card gives the expected values. Rendering the pictures; closing the window is safe."
-    )
-    if "--check-only" in args:
-        return
-    for name in SCENES:
-        with open(os.path.join(APP, "scenes", f"{name}.json")) as f:
-            spec = json.load(f)
-        out = os.path.join(RESULTS, name)
-        if os.path.exists(os.path.join(out, "facts.json")):
-            continue
-        samples = (
-            int(args[args.index("--samples") + 1]) if "--samples" in args else SAMPLES
-        )
-        sc.run(
-            spec,
-            out,
-            samples=samples,
-            batch=BATCH,
-            kind=kind,
-            log=lambda s, n=name: say(f"{n}: {s}"),
-            work=os.path.join(WORK, name),
-        )
-    note("Done.")
-    say("Done. Please send back the folder named results.")
+        else:
+            time_test(
+                kind,
+                hiprt,
+                float(option(args, "--minutes", MINUTES)),
+                float(option(args, "--scale", 1)),
+                tmp,
+            )
 
 
 ADAPTERS = cd.adapters()

@@ -341,3 +341,234 @@ denoised and three times at 64 samples raw (their mean is the 192-sample referen
 both timed. Lines as in the plan: with 20 draws of lighting and camera, the same on both renders, the same accept or
 refuse in 19 of 20 and corners within 0.1 mm median, per finder; corners within 0.1 mm on the easy scene
 (`detect/corners.py`, no finder; the finders' errors are reported beside it).
+
+### D0, result (run 52722597765, about 3 runner-hours)
+
+Line scene, 20 draws of lighting and camera on both renders. Render time on a free runner: line scene 884 s at 24
+samples (0.25 h), hard-006 488 s (0.14 h); 64 samples raw 2733 to 3077 s; denoising 8 s.
+
+- **Corners, easy scene: pass.** `detect/corners.py` (no finder), worst corner of each of the 20 draws: median
+  0.085 mm, 17 of 20 within 0.1 mm, largest 0.117. The finders' own corner error there: median 0.13 mm.
+- **Denoising line: fail, both finders**, and the reference was unfit: 192 samples raw holds more noise than 24
+  denoised, so this did not test what was meant. Present: same outcome 17 of 20 (1 found/found, 16 refused/refused, 3
+  mixed). Next: 9 of 20 (7 found/found, 2 refused/refused, 11 mixed). Accepted, 24 against reference: present 3 and 2,
+  next 18 and 7. Corners moved where both accept: median 0.055 and 0.058 mm (inside 0.1).
+
+**Blotches on the white strips** (`detect/bands.py`, the present finder's evenness check at the true corners;
+acceptance set before the numbers: median band residual at most 0.3 grey levels, median chi-square at most 4).
+
+| pictures                                 | residual top / bottom, grey levels    | chi-square     |
+| ---------------------------------------- | ------------------------------------- | -------------- |
+| 18 opened job 1 photos                   | 0.22 / 0.24                           | 1.6            |
+| 24 samples denoised (20 draws)           | 0.44 / 0.38                           | 9.5            |
+| 192 samples raw (20 draws)               | 0.71 / 0.66                           | 8.5            |
+| no sensor noise: 24 denoised (10)        | 0.39 / 0.39                           | 9.5            |
+| no sensor noise: raw 64 / 128 / 192 (10) | 1.14 / 1.00, 0.95 / 0.80, 0.79 / 0.64 | 10.8, 8.1, 8.3 |
+
+**Cause: the render's own noise, not the scene and not the sensor.** The three independent 64-sample renders (no sensor
+noise) share nothing of their misfit: on white ends each holds 1.8 grey levels rms, their cross products 0.0; black
+ends 0.95 and 0.13. So the scene's own part is at most 0.13 grey levels. At 24 samples denoised, what is left is the
+denoiser's smoothed render noise. Raw samples cannot reach 0.3 at any affordable count (0.79 at 192, falling as about
+N^-0.4). Fails at 24 samples; the samples needed with the denoiser follow from the 48 and 96 sample renders
+(`cardrender-cycles.yml`, about 1.5 runner-hours), measured, not extrapolated.
+
+Other figures against the real photos (one scene, so only what does not depend on the view): strip edge place rms
+0.25 mm (real 0.27 to 0.29), edge width 0.45 mm (0.56 to 0.61), layer lines still weak (cells 0.6 against 2.2 to 3.7,
+black strips 2.1 against 4.6 to 8.5).
+
+Not built: D1's 10 scenes without a readable card.
+
+### D0, the new denoising line (written Dec 30, before any number of the 48 and 96 sample renders)
+
+**Reference: the line scene at 96 samples, denoised.** Same limits: the same accept or refuse in at least 19 of 20
+draws, per finder, and corners within 0.1 mm median where both accept. It replaces the raw 192-sample reference
+**after that result was seen**, because that reference was noisier than the pictures it was to judge (192 raw samples
+misfit 0.79 grey levels on the white ends, 24 denoised 0.44). The first line stays recorded as **failed** (present
+17 of 20, next 9 of 20). Weakness of the new line: both sides are denoised, so a fault the denoiser makes in both, a
+bias at an edge or a smoothed-away texture, cannot show in it.
+
+The blotch limits are unchanged: median band residual at most 0.3 grey levels, median chi-square at most 4, judged per
+sample count (24, 48, 96); the count taken is the lowest that passes.
+
+### D0, result against the new line (run 52743907201; 20 draws at 24 and 96 samples, the first 10 of them at 48)
+
+| samples, denoised | render, line scene | residual top / bottom | chi-square | blotch limits |
+| ----------------- | ------------------ | --------------------- | ---------- | ------------- |
+| 24                | 884 s, 0.25 h      | 0.44 / 0.38           | 9.5        | fail          |
+| 48 (10 draws)     | 2819 s, 0.78 h     | 0.31 / 0.44           | 7.8        | fail          |
+| 96                | 5580 s, 1.55 h     | 0.28 / 0.36           | 5.9        | fail          |
+
+**No sample count passes, so D0 stops here**: layer lines and edge width were not corrected and the 10 scenes without a
+readable card not built. The limits are unchanged.
+
+- **New denoising line, 24 against 96.** Next finder: **pass**, same outcome 19 of 20 (18 found/found, 1
+  refused/refused, 1 mixed), corners moved 0.036 mm median. Present finder: **fail**, 14 of 20 (2 found/found, 12
+  refused/refused, 6 mixed), corners 0.042 mm. At 96 samples the present finder still refuses 13 of 20, 9 of them for
+  "the strips change along their length". (48 against 96, 10 draws: present 8 of 10, next 10 of 10.)
+- **Corners without a finder**, worst per draw: median 0.086 mm, 17 of 20 within 0.1 at 24 samples; 0.083 mm, 20 of 20
+  at 96.
+- **What remains.** Only the white ends misfit more than the real photos'. The top ones are random and fall with
+  samples (0.58, 0.41, 0.34 grey levels median). The bottom ones hold one fixed shape in every draw and at every count:
+  the band nearest the foot reads 1 grey level dark and the next two 0.5 bright (-0.94, -1.00, -1.01 at 24, 48, 96).
+  The renders without the denoiser do not show it (raw 64 to 192: no common shape). So it is the denoiser's bias at the
+  foot junction, likely because the guides of a glass shell over a scattering volume carry no edge there (not tested).
+  The new line cannot see it, as written: both sides have it.
+
+Options, for the lead: (1) give the denoiser noise-free guides that hold the card's colours and edges (a second,
+opaque pass), tested with one 24-sample render that keeps the raw pictures, about 0.3 runner-hours; (2) more samples on
+the card's pixels only (adaptive sampling or a card crop), which treats the random part, not the bias; (3) judge only
+the next finder on renders, which passes the denoising line at 24 samples; a scope decision, and the blotch limits
+still fail.
+
+### D0, the denoiser's guides: the cause tested before the fix (dev box, no runner-hours)
+
+A crop of the line scene at 16 samples, with the render's own guides and those of a second pass with the card's blocks
+opaque and matt (`views.py`, `opaque_shell`: cell colour as two-stream diffuse reflectance; 32 samples).
+
+- **Albedo guide of the light's render: 1.000 over the whole card and foot.** No edge at the foot junction, at a strip
+  edge or at a cell edge. The opaque pass has all of them.
+- **Normal guide of the light's render: it does hold the foot junction** (the foot's top turns away from the face) and
+  a line at each strip edge, and nothing where one cell's colour ends and the next begins. The opaque pass's normals are
+  the same. So the explanation "the guides carry no edge through the shell" is **wrong as written for the foot junction**:
+  only the albedo edge is missing there.
+- A rough look at what the albedo guide alone changes (the same 16-sample crop, both guide sets, 4 white strips, no
+  camera chain): the band by the foot goes from -3.0 to -2.5 grey levels. Too noisy to judge on, and not a sign that the
+  albedo edge is the whole cause.
+
+Stopped here, as the rule was: no 24-sample render with kept guides was made (`views.py --keep` is ready for it).
+
+### D0, denoiser variants (written before the kept render and before any number from it)
+
+One render of the line scene at 24 samples, kept raw with its own guides and the opaque pass's (`views.py --keep`).
+Offline on that one render (`snap.py --denoise`), 20 draws each, the same draws for all:
+
+1. `old`: the render's own guides, each light group denoised (what D0 did);
+2. `old-sum`: the same guides, the lit sum of the groups denoised (shows summing alone);
+3. `new`: the opaque pass's albedo and normals (the same geometry; only the albedo is new), each group;
+4. `new-clean`: as 3, OIDN told the guides are noise-free (cleanAux);
+5. `new-clean-sum`: as 4, the lit sum denoised;
+
+beside `raw`, not denoised, for the band shape. **Limits unchanged**: median band residual at most 0.3 grey levels and
+median chi-square at most 4, **top and bottom each**. **Choice:** the first in the order 1 to 5 that passes all four
+figures. No variant is added after the numbers are seen; if none passes, this was the last denoiser attempt.
+**cleanAux** is used only if the guides hold no noise: two opaque passes with other seeds must differ on the card by at
+most 0.01 rms in albedo and in normals; otherwise 4 and 5 are reported as not valid.
+
+**Confirmation** (only if a variant passes, once, at that variant and 24 samples): scene `confirm`, straight on as the
+line scene (azimuth 0, elevation 15, share 0.75, no near lamp, nothing casting a shadow), with its own draw of room,
+lamps, cell colours and print edges (salt `d0-confirm`). It must pass the same four figures with 20 draws, and the
+denoising line is judged again on it for both finders against its 96-sample render denoised the same way. Only then
+does the setting count. All of this, the first render included, within 2 runner-hours.
+
+### D0, denoiser variants: result (run 52771486525; render 929 s, both opaque guide passes 389 s)
+
+**No variant passes. This was the last denoiser attempt.** The confirmation scene was not rendered.
+
+Guide noise between two opaque passes, on the card: albedo 0.0027 rms, normals 0.034 rms (limit 0.01). So cleanAux is
+not valid for these guides and variants 4 and 5 could not have been chosen; they fail besides.
+
+| variant (24 samples, 20 draws) | residual top / bottom | chi-square top / bottom |
+| ------------------------------ | --------------------- | ----------------------- |
+| limit                          | 0.3                   | 4                       |
+| 18 real photos                 | 0.22 / 0.24           | 1.25 / 1.70             |
+| raw                            | 1.62 / 1.55           | 11.0 / 13.6             |
+| 1 `old`                        | 0.41 / 0.40           | 9.2 / 10.2              |
+| 2 `old-sum`                    | 0.39 / 0.39           | 8.3 / 9.5               |
+| 3 `new`                        | 0.36 / 0.38           | 7.5 / 9.2               |
+| 4 `new-clean` (not valid)      | 0.35 / 0.33           | 6.2 / 6.9               |
+| 5 `new-clean-sum` (not valid)  | 0.47 / 0.38           | 9.6 / 7.7               |
+
+Mean shape of the white ends' misfit, grey levels, band 1 nearest the end; standard error over the 4 white strips (the
+20 draws share one render, so they are not independent):
+
+| bottom ends   | 1     | 2     | 3    | 4    | 5     | 6     | 7     | 8    | standard errors |
+| ------------- | ----- | ----- | ---- | ---- | ----- | ----- | ----- | ---- | --------------- |
+| raw           | -0.10 | -1.48 | 1.47 | 1.96 | -0.84 | -1.65 | -0.55 | 1.42 | 0.4 to 1.4      |
+| old           | -0.95 | 0.20  | 0.72 | 0.59 | -0.41 | -0.75 | -0.22 | 0.58 | 0.02 to 0.25    |
+| old-sum       | -1.06 | 0.25  | 0.59 | 0.44 | -0.40 | -0.66 | -0.29 | 0.53 | 0.07 to 0.44    |
+| new           | -1.01 | 0.28  | 0.86 | 0.62 | -0.48 | -0.73 | -0.21 | 0.58 | 0.08 to 0.34    |
+| new-clean     | -0.55 | 0.09  | 0.60 | 0.73 | -0.80 | -0.74 | -0.09 | 0.74 | 0.13 to 0.38    |
+| new-clean-sum | -0.47 | -0.10 | 0.63 | 0.86 | -0.71 | -0.80 | -0.07 | 0.79 | 0.07 to 0.46    |
+
+Top ends: raw 0.90, -0.81, -0.17, -1.41, 0.04, 1.50, 0.71, -1.03 (standard errors 0.4 to 1.4); every denoised variant
+within 0.65 of zero.
+
+**24 raw samples cannot show a 1 grey level bias**: its standard error per band is about 1. Denoised minus raw has the
+same error, so this render neither confirms nor refutes the bias at the foot; the case for it remains the shape repeating
+across 24, 48 and 96 denoised and its absence in the pooled raw renders of D0.
+
+**Summing before denoising** does not break relighting from one render: the raw light groups are kept, weighted, then
+denoised. It costs one denoise per lighting (4.6 s at 2016 x 1512 on the dev box) instead of four once per render, and
+the raw groups and guides must be kept (79 MB per scene). It did not help here.
+
+**Costed, not built** (runner-hours per scene; 39 s per sample for the whole frame, this render). Raw noise on the white
+ends falls no faster than 1/sqrt(samples), so reaching 0.3 from 1.6 needs at least 700 samples (1100 to 3000 at the rates
+measured up to 192), and chi-square (8 to 10 for raw at 64 to 192) may still fail.
+
+| option                                                      | per scene            | 40 scenes   |
+| ----------------------------------------------------------- | -------------------- | ----------- |
+| card pixels alone at 700 samples, not denoised, rest as now | 1.3 to 7.6 h or more | 50 to 300 h |
+| whole frame at 700 samples, denoise all but the card        | 7.6 h                | 300 h       |
+
+The lower figure assumes a card pixel costs what an average pixel does (the card is about 14 % of the frame); paths in
+the plastic make it dearer, and the one crop timed on the dev box suggests the card is most of the cost. Not measured on a
+runner. Untested and outside what was asked: the noise is from light scattering inside the plastic, so a card drawn as an
+opaque surface (as the guide pass is, about 200 s for 64 samples) would not have it; that changes the scene model and is
+the lead's to decide.
+
+## The PC folder against the present Linux code (plan's step P1, Dec 30)
+
+**First line, failed, kept on record** (run 52805963952): the line scene through the package on Windows against the D0
+code on Linux (a807b536), 2 seeds a side, 128 samples, quarter size, `cycles/pc/parity.py`.
+
+| light group | ratio (0.75 to 1.33) | level (Linux over package) |            |
+| ----------- | -------------------- | -------------------------- | ---------- |
+| world       | 0.909                | +0.09 % (se 0.02)          | ok         |
+| window      | 0.939                | +0.52 % (0.14)             | ok         |
+| lamp0       | **1.392**            | +0.23 % (0.03)             | **not ok** |
+| lamp1       | 1.085                | +0.21 % (0.14)             | ok         |
+
+**Cause: path guiding**, on in the D0 code (`views.py`) and off in the package (Cycles guides on the processor only, so
+the graphics card renders without it either way). Diagnosis, after those numbers, run 52810640177:
+
+- The difference is on the card: guided brighter there by 4.1 / 2.2 / 3.3 / 1.8 % (world, window, lamp0, lamp1), at most
+  0.11 % elsewhere. The card crop alone, 6 guided and unguided seeds of 64 samples: +2.7 / 3.7 / 3.4 / 3.3 % (se 0.3 to
+  0.7).
+- Not the platform: the package's batch path on Linux against Windows with the same seeds, levels within 0.05 % on the
+  card. Not the code: the package against the D0 code with guiding off, card -0.2 to -0.4 % (lamp1 -1.6 %, inside its
+  seeds' 2 %).
+- The check's card patch rendered guided: **+2.40 +- 0.10 %** against its expected value (unguided, 16 x 4096 samples).
+  The two slabs under a uniform sky, guided, agree with their exact values (-0.03 +- 0.05, 0.00 +- 0.03 %).
+- **Guided is taken to be the biased side on the card.** There is no exact value for the card's shape, so this is a
+  judgement: the unguided render has clamping, glossy blur and light threshold off, each contribution is bounded by the
+  lamp it came from (so rare paths cannot hide 2 % at these counts), and unguided Cycles met the exact slabs and Mitsuba
+  on the seams.
+
+**Recorded results rendered with guiding on, which could change** (none rerun):
+
+- Step 2 with the noise taken out (run 52642498347): its readings are of guided renders. A common factor cancels in a
+  reading, an uneven one (dark parts are raised most) does not; by how much was not measured. "Undecided" rested on 1.61
+  against a stop line of 1.6. Part A's "means agree" (guided 1.02) was too noisy to see a few per cent; its noise
+  ranking stands.
+- D0: the raw-render blotch figures (192 samples, 0.79 grey levels) and the sample counts the plan derived from them
+  (1700 to 4200) came from guided renders, which here were noisier from seed to seed (squared differences 1.2 to 1.6
+  times). The unguided counts may differ. Its corners (geometry) and its 24 against 96 line (guided both sides) stand as
+  comparisons; card levels in those pictures are high by a few per cent.
+- Detection pilot: card levels high by the same amount, small against its drawn lighting ranges; finder counts unlikely
+  to change.
+- Not affected (guiding off): the engine checks, the card check's expected values, `diag.py`'s roughness, level and ridge
+  tables.
+
+**New line, like with like, written before its numbers:** the D0 code with path guiding off (seeds 2 and 3) against the
+package on Windows (seed offsets 3000 and 4000), same scene, size, samples, statistic and limits as the first line, once.
+If it fails: stop and report. Seen before writing it: levels of the other seeds, unguided, within 0.15 % over the whole
+picture.
+
+**New line, result: passed** (run 52813602350; the package is artifact 18259771025, unchanged).
+
+| light group | ratio (0.75 to 1.33) | level             |     |
+| ----------- | -------------------- | ----------------- | --- |
+| world       | 0.851                | +0.01 % (se 0.02) | ok  |
+| window      | 0.952                | +0.06 % (0.12)    | ok  |
+| lamp0       | 1.121                | -0.01 % (0.02)    | ok  |
+| lamp1       | 0.884                | +0.01 % (0.16)    | ok  |

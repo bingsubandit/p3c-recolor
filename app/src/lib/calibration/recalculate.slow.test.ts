@@ -54,7 +54,7 @@ import {
   undoRecalculation,
 } from './recalculate';
 import { runCalibration } from './runCalibration';
-import { STAGES, versionOf, type Stage } from './stages';
+import { stamps, STAGES, versionOf, type Stage } from './stages';
 import { currentCalibration, currentModel, currentTable } from './store';
 
 const mem = installMemStorage({ enumerable: true });
@@ -197,7 +197,9 @@ const inUse = () => Sets.recordsInUse();
 const blocks = async () => readingsOfText((await readingsText()) ?? undefined);
 const recalculate = (signal = new AbortController().signal) =>
   recalculateDue({ signal, photons: PHOTONS, workers: 1 });
-const raise = (stage: Stage) => (STAGES[stage] = today[stage] + 1);
+// one above what a result stored today is stamped with (for `read` that is FINDER_READ, not STAGES.read)
+const raise = (stage: Stage) =>
+  (STAGES[stage] = Math.max(today[stage], versionOf(stamps(stage)[stage])) + 1);
 const optics = () =>
   inUse()[0]
     .filaments.map((f) => [f.key, f.mut, f.alb])

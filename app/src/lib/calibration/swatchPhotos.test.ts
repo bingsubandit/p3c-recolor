@@ -41,6 +41,7 @@ import {
   type StoredPicture,
 } from './photos';
 import { pictureOrder } from './pictureOrder';
+import { FINDER_READ } from './stages';
 import { shrinkPicture } from './smallPicture';
 import {
   planSwatch,
@@ -169,7 +170,7 @@ describe('the photos behind corrections read from a swatch', () => {
   it('8-bit: read again, exactly the colours recorded', async () => {
     const rows = await apply([shot(false, 1, 1), shot(false, 1, 2)]);
     const r = await only();
-    expect([r.read, r.combine]).toEqual([3, 2]);
+    expect([r.read, r.combine]).toEqual([FINDER_READ, 2]);
     expect(
       knownDesign(JSON.parse(JSON.parse(r.plan).cards[0].plan).design),
     ).toBe(true);

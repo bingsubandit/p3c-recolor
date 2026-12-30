@@ -19,16 +19,8 @@ jobs:
       max-parallel: 6
       matrix:
         include:
-          - name: detect-line-24
-            run: ../detect/views.py line ../../../out --samples 24
-          - name: detect-hard-006-24
-            run: ../detect/views.py hard:6 ../../../out --samples 24
-          - name: detect-line-ref-1
-            run: ../detect/views.py line ../../../out --samples 64 --seed 1 --raw
-          - name: detect-line-ref-2
-            run: ../detect/views.py line ../../../out --samples 64 --seed 2 --raw
-          - name: detect-line-ref-3
-            run: ../detect/views.py line ../../../out --samples 64 --seed 3 --raw
+          - name: detect-line-24-keep
+            run: ../detect/views.py line ../../../out --samples 24 --keep
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
