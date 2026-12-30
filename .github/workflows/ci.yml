@@ -168,10 +168,14 @@ jobs:
         browser: [chromium, webkit]
         shard: [1, 2]
         include:
+          # weights: Playwright shards by test count in file order and the slow specs sort first, so shard 1 gets
+          # the smaller part, per browser from measured test times
           - browser: chromium
             projects: --project=chromium --project=chromium-dev
+            weights: "3:7"
           - browser: webkit
             projects: --project=webkit
+            weights: "23:77"
     defaults:
       run:
         working-directory: app
@@ -190,13 +194,15 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: End-to-end tests (${{ matrix.browser }}, shard ${{ matrix.shard }}/2)
         timeout-minutes: 20
-        # Playwright shards by test count in file order, and the slow specs sort first: shard 1 gets 30% of the
-        # tests so that both take about the same time
         env:
-          PWTEST_SHARD_WEIGHTS: "3:7"
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
         run: npx playwright test --trace off ${{ matrix.projects }} --shard=${{ matrix.shard }}/2
+      - name: Whether any test passed only on retry
+        id: flaky
+        run: |
+          node -e 'if (require("./playwright-results.json").stats.flaky) console.log("flaky=true")' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || steps.flaky.outputs.flaky == 'true'
         with:
           name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
