@@ -1,6 +1,6 @@
 // Export of the bundled painted cube under each arm's table (stage 1 plan, section 2 and step 10).
 // For every arm: reset the optimizer, build the table, give the cube the recipes the app would (`assignModel`,
-// App.tsx initPalette), export with the production exporter (`exportP3C`), run `tools/check_3mf.py` on the bytes,
+// hooks/useOpenModels.ts initPalette), export with the production exporter (`exportP3C`), run `tools/check_3mf.py` on the bytes,
 // and apply the export guard: the fingerprint of the exported assignment (`recipesHash`) is recorded, and a second
 // solve on the same table must change no colour (`changedColours` = 0), as the app's "late estimate" check does.
 // An export that throws, a check_3mf that does not print OK, or a guard that sees a change is a FAILED export and

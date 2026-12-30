@@ -208,7 +208,7 @@ export interface ModelAssignment {
 }
 
 /**
- * The recipes the app gives a freshly loaded model: App.tsx `initPalette` (targets are the model's source palette,
+ * The recipes the app gives a freshly loaded model: hooks/useOpenModels.ts `initPalette` (targets are the model's source palette,
  * `solve` with force) on the table in effect (set it first).
  */
 export function assignModel(

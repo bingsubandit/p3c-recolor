@@ -1,5 +1,7 @@
 # Plate v3 unit and recipe design study
 
+> Superseded by the calibration card for new calibrations ([tracker](../tracker.md), [decisions](../decisions.md)). Kept as the record of the plate v3 geometry, whose code and registered predictions remain.
+
 **Status: geometry A' chosen by Maia Dec 4; recipes/accept-rule reading fixed; confirmatory re-score run Dec 5 and passed (A' non-inferior to a, not better). Design chosen; predictions pre-registered in `project/test-prints/plate-v3-A/`.** The lateral-bleed result is in and is inconclusive (pre-registered; exploratory analysis only, see `project/handoff-2026-12-04.md` section 8); the box-geometry kernel is backlog. The results tables below are the study as run and are unchanged. The decision is recorded in the section "Decision of Dec 4" at the end.
 
 ## Question

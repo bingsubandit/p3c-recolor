@@ -213,7 +213,7 @@ export const time = async <T>(
   return r;
 };
 
-/** The app's recolour step: palette state, solve recipes (App.tsx initPalette), one assignment per colour. */
+/** The app's recolour step: palette state, solve recipes (hooks/useOpenModels.ts initPalette), one assignment per colour. */
 export function recolour(m: LoadedModel): ColorAssignment[] {
   const targets: Record<number, string> = {};
   for (const e of m.usedExtruders)
