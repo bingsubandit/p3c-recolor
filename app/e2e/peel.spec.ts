@@ -747,6 +747,39 @@ test('peel app: a device whose pictures stay too slow draws without peeling', as
   expect(errors).toEqual([]);
 });
 
+test('peel app: the samples given up stay given up while the page renders again', async ({ page }) => {
+  await page.addInitScript(graphicsCard);
+  // every timed picture reads one pixel back: count them, and take 150 ms more over each
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const real = gl.readPixels as (...a: unknown[]) => void;
+    Reflect.set(gl, 'readPixels', function (this: unknown, ...a: unknown[]) {
+      if (a[2] === 1 && a[3] === 1) {
+        document.body.dataset.timed = String(
+          Number(document.body.dataset.timed ?? 0) + 1,
+        );
+        const end = Date.now() + 150;
+        while (Date.now() < end);
+      }
+      real.apply(this, a);
+    });
+  });
+  await seeThroughCube(page, '');
+  // choosing the row and letting it go renders the view anew, between the slow pictures
+  const row = page.locator('.palette .row .rowhead').first();
+  await expect(async () => {
+    await row.click();
+    await expect(view(page)).toHaveAttribute('data-peel-off', 'slow', {
+      timeout: 200,
+    });
+  }).toPass({ timeout: 40_000 });
+  // of one kind (at rest, or moving as the panel comes and goes): one not counted, three to give up samples,
+  // three to give up peeling; of the other at most its first and two more, short of deciding
+  expect(
+    Number(await page.locator('body').getAttribute('data-timed')),
+  ).toBeLessThanOrEqual(10);
+});
+
 test('peel app: software rendering draws without peeling from the start', async ({ page }) => {
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;

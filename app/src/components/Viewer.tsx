@@ -878,6 +878,8 @@ export function Viewer({
       // at rest the search's samples are the cost that can be given up first
       if (still && samplesRef.current > TRACE_PER_CHORD) {
         samplesRef.current = TRACE_PER_CHORD;
+        // the state too: the next render writes it over the ref
+        setSamples(TRACE_PER_CHORD);
         list.length = 0;
       } else giveUp('slow');
     };
