@@ -32,3 +32,4 @@ slow-report.json
 .vitest
 test-results-smoke
 playwright-report-smoke
+playwright-results.json
