@@ -1,5 +1,7 @@
 # Pin layout comparison: 'alternate' vs 'pairs' (calibration plate v3, separate pieces)
 
+> Superseded by the calibration card for new calibrations ([tracker](../tracker.md)). A layout study for plate v3, kept for history.
+
 Harness: `app/scripts/pin_layout_comparison.ts` (quick version in `app/tests/helpers/pinLayoutComparison.test.ts`). WS6 renderer, piece A (11 units, 22-unit plate), 4 seeds, 1600 px wide, 4000 photons, SEAM_INSET 1 mm. Metric: dE00 between the normalised readings (box mean divided by the interpolated same-colour pin reference, then compared with the truth) and the noise-free truth. "ends" = the two outermost units of the piece. Conditions: horizontal gradient 0 (noise + JPEG), 1 and 2 %/10 mm; vertical gradient; glare on roofs and tops; click noise 1.5 px; all combined.
 
 Layouts: **alternate** (K W K W ... along the piece, pin 1.1 mm, piece 129.9 mm); **pairs** (K+W in every gap) at the same 1.1 mm pin (piece 143.1 mm, does not fit the 130 mm limit) and shrunk to 0.55 mm pins (piece 129.9 mm).

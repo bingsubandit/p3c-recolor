@@ -275,7 +275,7 @@ export function useOpenModels({
       let doc: ProjectDoc;
       if (saved && stored && storedFits(saved, stored, ref)) {
         const objects = [restoredObject(stored, ref, tex)];
-        // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
+        // a recipe the stored table can't draw is re-solved by the stale check in useResolve.ts; missing ones solved here
         const complete = Object.values(stored.colours).every(
           (id) => saved.palette.recipes[id],
         );

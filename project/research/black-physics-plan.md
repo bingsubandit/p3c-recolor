@@ -1,5 +1,7 @@
 # Black without band-aids: general physics plan (Dec 6 2026)
 
+> Superseded: the black patch this plan set out to replace was removed on Dec 10 ([goals](../../docs/goals.md)); open work is only in [the tracker](../tracker.md). Kept for history.
+
 Research and plan only. No code changed. Brief: replace every black-specific term of the light model (the ×3 patch with its 5 % floor in `model.ts::effectiveRatios`, the `dK`/`dC`/`hW`/`hC` terms of the `'physical'` black model in `lightmodel/v2/materials.ts`, the dark and white role lists they key on) with general, measurable physics. Owner decisions folded in (Maia, Dec 6): no material dispersal (`hW`, `hC` dropped: the previous sub-layer is solid when the next head arrives); no black-specific over-deposition (one general per-visit term for every component); no patchy-coverage term (one residual check only).
 
 ## 1. Conclusion

@@ -1,5 +1,7 @@
 # Per-nub black/white reference bands: design study
 
+> Superseded by the calibration card ([tracker](../tracker.md), [decisions](../decisions.md)). A design study for the nub plate, kept for history; the scratch scripts it names are gone.
+
 Status: research and recommendation only. No `src` changes. Scripts and raw results are in
 `/tmp/claude-0/-home-claude/c0772a2f-22fb-53b3-9406-0acb0a9f016c/scratchpad/refbands/`
 (`bandmc.py` engine, `e1/e2/e3*.py` light transport, `synth.py` + `s*.py` synthetic photos, `cost.py`).

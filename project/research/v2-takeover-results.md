@@ -1,5 +1,7 @@
 # v2 takeover: results (scored once, 2026-12-11)
 
+> Superseded by `lmmap`, the calibration method in use since Dec 28 to 29 ([decisions](../decisions.md)). The results below stand as scored.
+
 Registration `v2-takeover-registration.md`. Predictions committed first (a989726, `v2-takeover-predictions/`, `SHA256SUMS`), then scored with `app/scripts/v2_takeover_score.ts` and `STAGE=score bench_v2_holdout.ts`. Per-swatch dE00 for v1 and v2: `v2-takeover-predictions/scores.json`. Nothing was tuned or rescored.
 
 ## Verdict, as it comes out: v2 does NOT replace v1 (rule fails)

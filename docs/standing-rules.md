@@ -61,7 +61,7 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 - Decision (Maia, Dec 5): the export block for non-PLA filaments (PETG etc.) is removed; they export normally. The rule of that day that a recipe only mixes one material is replaced (next line).
 - Decision (Maia, Dec 24, replaces the Dec 5 one-material rule): "Wrong. We should mix with whatever the user provides, and give a generic warning about mixed filament types." Every filament of a set may be mixed with every other (palette, hand mixes, calibration and swatch cards, export). "For calibration only" and the user's own choices stay; a colourless clear filament is still not put into opaque colours by itself (unverified clear optics, not material).
 - Warnings (Maia, Dec 24: "Hiding warnings in the filaments dropdown causes them to be missed"): one list, `app/src/lib/warnings.ts`, shown by the chip in the top bar and on the export page; the spool concerned carries the mark only. A new warning is added there and nowhere else; errors that stop an action stay where they happen. Few and true: a warning everyone always sees is none.
-- Set notes (calibration dialog "check the set" area and trust popover) are plain language, never the word role: no white, no opaque black, clear or see-through filament, non-PLA, single filament, calibration done on another printer (`lib/setNotes.ts`).
+- Set notes (calibration dialog "check the set" area and trust popover) are plain language, never the word role: no white, no opaque black, non-PLA, single filament, calibration done on another printer (`lib/setNotes.ts`).
 - Keep the template's `slice_info.config`, Application version (02.09.02.62) and `filament_settings_*.config` in every export, otherwise Bambu Studio shows a custom "project inside preset" printer.
 
 ## Print design rules
@@ -127,7 +127,7 @@ Test each behaviour at the cheapest level (unit, then component, then e2e); ever
 
 ## Site roadmap facts still true
 
-- Built (see git log for detail): first-time calibration with photo measure and in-browser fit and rebake, generalised printer and filament setup (`PrinterSetup`, `filaments.ts`, `printers.ts`, `sets.ts`), banded calibration plate with per-nub normalisation, unit, component and e2e suites, CI and Pages.
+- Built (see git log for detail): first-time calibration with photo measure and in-browser fit and rebake, generalised printer and filament setup (`components/SetupPanel.tsx`, `filaments.ts`, `printers.ts`, `sets.ts`), calibration card, unit, component and e2e suites, CI and Pages.
 - Run `sudsy check` from the repo root before pushing (CI runs sudsy 0.0.4 over the whole repo; only gitignored output, `**/*.config`, the crash repro and the size-budgeted `openprinttag.json` are excluded, each with its reason in `sudsy.yaml`).
 - Open work is listed only in `project/tracker.md`. The workstreams WS8 and WS10 to WS14 of `project/research/plate-v3-app-plan.md` are superseded by it.
 - The OpenPrintTag database (github.com/OpenPrintTag/openprinttag-database) has about 126 entries with TD and could seed starting TD guesses for presets; SUNLU Mist Black is not in it.

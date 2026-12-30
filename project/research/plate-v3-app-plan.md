@@ -1,5 +1,7 @@
 # Calibration plate v3 in the app: staged implementation plan
 
+> Superseded by [the tracker](../tracker.md): open work is listed only there, and the workstreams below that were not built are dropped from this plan. First calibration uses the calibration card. Kept for history.
+
 _P3C Recolor, 2026-12-03. Planning only: no app code changed. Repo `/home/claude/fs-app` (app in `app/`). This plan is written for independent Sonnet agents: each workstream (WS) lists its files, the interfaces it owns or consumes, its acceptance tests and its risks. Interfaces that cross workstreams are fixed up front in WS0, so the later workstreams can run in parallel._
 
 Sources:
