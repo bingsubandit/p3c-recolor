@@ -32,13 +32,23 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps webkit
-      # the whole webkit suite as ci.yml runs it (the failures were never seen with these specs alone), three times
+      # the whole webkit suite, with copies of the search specs spread through it for more samples
       - env:
-          PWTEST_SHARD_WEIGHTS: "23:77"
+          PWTEST_SHARD_WEIGHTS: "1:1"
         run: |
+          for p in a c g n s v; do cp e2e/filamentFull.spec.ts e2e/${p}zz_full.spec.ts; done
+          for p in b o t; do cp e2e/exportConsistency.spec.ts e2e/${p}zz_export.spec.ts; done
+          trace=retain-on-failure
+          if [ ${{ matrix.copy }} = 1 ]; then trace=off; fi
           fail=0
           for i in 1 2 3; do
             echo "== pass $i"
-            npx playwright test --trace off --project=webkit --retries=0 --shard=${{ matrix.shard }}/2 || fail=1
+            npx playwright test --trace $trace --project=webkit --retries=0 --shard=${{ matrix.shard }}/2 --output=test-results/$i || fail=1
           done
           exit $fail
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: probe-${{ matrix.shard }}-${{ matrix.copy }}
+          path: app/test-results
+          if-no-files-found: ignore
