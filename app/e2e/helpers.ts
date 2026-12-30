@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { SetupKind } from '../src/lib/setupStatus';
 
 /** The historical owner fit as an explicit calibration file (project/calibrations/): the e2e way to a calibrated set. */
@@ -261,4 +267,45 @@ export function sphereObj(W = 40, H = 24) {
       F(vid(i + 1, j), vid(i, j + 1), vid(i + 1, j + 1));
     }
   return Buffer.from(L.join('\n') + '\n');
+}
+
+/** How long a card search may take: it is real work whose length depends on the machine (CI runs two tests on 2 cores). */
+const SEARCH_BOUND_MS = 60_000;
+
+/**
+ * Do what puts a card photo in (or starts the search again) and wait until the search and reading have finished: the
+ * progress text has appeared and is gone. What was read is for the caller to check. The observer starts before `put`,
+ * so the wait cannot pass before the search begins. The time taken is printed, so a slowdown stays visible, and the
+ * test's own timeout grows by the bound.
+ */
+export async function searchCard(dlg: Locator, put: () => Promise<unknown>) {
+  const search = await dlg.evaluateHandle((root) => {
+    const state: { ms: number | null } = { ms: null };
+    let since: number | undefined;
+    const observer = new MutationObserver(() => {
+      if (root.textContent?.includes('Finding the card'))
+        since ??= performance.now();
+      else if (since !== undefined) {
+        state.ms = Math.round(performance.now() - since);
+        observer.disconnect();
+      }
+    });
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    return state;
+  });
+  test.setTimeout(test.info().timeout + SEARCH_BOUND_MS);
+  await put();
+  await expect
+    .poll(() => search.evaluate((s) => s.ms), {
+      message: 'the card search finishes',
+      timeout: SEARCH_BOUND_MS,
+    })
+    .not.toBeNull();
+  console.log(
+    `card search ${await search.evaluate((s) => s.ms)} ms (${test.info().project.name}: ${test.info().title})`,
+  );
 }
