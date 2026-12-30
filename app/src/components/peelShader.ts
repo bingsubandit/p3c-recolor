@@ -22,8 +22,11 @@ export const PEEL_LAYERS_MOVING = 4;
 /** bits of the second channel of a layer: part, facing, recipe row; the third holds the normal */
 export const PEEL_MAX_PARTS = 512;
 export const PEEL_MAX_ROWS = 256;
-/** steps of the depth a peel compares: the integers a float depth buffer holds exactly */
-export const DEPTH_STEPS = 2 ** 24;
+/**
+ * Steps of the depth a peel compares: half of what a 24-bit depth buffer holds, so that two neighbouring keys (two
+ * faces that touch) are never rounded into one and a crossing lost.
+ */
+export const DEPTH_STEPS = 2 ** 23;
 
 /** rows of uTable per recipe: R, T, and r0, a, b of the recipe on an opaque ground */
 export const TABLE_ROWS = 5;
@@ -150,7 +153,7 @@ vec3 composeLit(vec3 behind, bool cut) {
       : vec3(lightOf(normal[i]));
     float n = nodes(r * ${TABLE_ROWS}, 0).a;
     float f1 = fresnelAir(n, cosine[i]);
-    float gloss = i > 0 ? f1 : 0.0;
+    float gloss = i > 0 && !joined[i] ? f1 : 0.0;
     vec3 mut = nodes(r * ${TABLE_ROWS}, 0).rgb;
     vec4 a = nodes(r * ${TABLE_ROWS}, 1);
     vec3 mua = mut * (1.0 - a.rgb);
@@ -183,7 +186,7 @@ vec3 composeLit(vec3 behind, bool cut) {
         // up to the next surface: its own exit, or the part that replaces it
         bool own = next < 0 || part[next] == p;
         float mm = path ? pathMm[i] : dist[next] - dist[i];
-        float f2 = own ? (path ? pathF[i] : fresnelAir(n, cosine[next])) : 0.0;
+        float f2 = own && !(next >= 0 && joined[next]) ? (path ? pathF[i] : fresnelAir(n, cosine[next])) : 0.0;
         vec3 back = own && next >= 0 && hollow(after[next])
           ? lit(after[next], afterRow[next])
           : (path ? pathLight[i] : vec3(lightOf(normal[next])));
@@ -275,6 +278,7 @@ void resolve() {
     pathOpaque[kept] = pathOpaque[i];
     solid[kept] = solid[i];
     closed[kept] = closed[i];
+    joined[kept] = joined[i];
     before[kept] = before[i];
     after[kept] = after[i];
     beforeRow[kept] = beforeRow[i];
@@ -396,6 +400,7 @@ Hit traceExit(int which, vec3 p, vec3 t, float stp, int most) {
   vec3 d = normalize(q - uCam);
   Hit best = none;
   float near = 1e9;
+  float face = 0.0;
   for (int k = 0; k < N; k++) {
     uvec4 v = layerAt(k, px);
     if (v.x == 0u) break;
@@ -406,14 +411,15 @@ Hit traceExit(int which, vec3 p, vec3 t, float stp, int most) {
     float gap = (viewDepth(v.x) * stretch - z) * dot(n, d);
     if (abs(gap) < near) {
       near = abs(gap);
+      face = viewDepth(v.x) * stretch;
       best = Hit(true, max(0.0, lo + gap / leaving), n, false, vec3(0.0), false);
     }
   }
-  // a printed surface on that face is fused to it
+  // a printed surface on that face is fused to it: one interface. Both distances are read in the same pixel, so
+  // that their difference is the gap alone, however steeply the face is seen; taken along the face's normal
   if (best.found) {
-    vec3 end = p + t * best.mm;
-    Ground g = groundAt(end - best.n * ${CONTACT});
-    if (g.printed && abs(g.dist - distance(end, uCam)) < 2.0 * ${CONTACT}) {
+    Ground g = groundAt(q);
+    if (g.printed && abs(g.dist - face) * abs(dot(best.n, d)) < ${CONTACT}) {
       best.stops = true;
       best.rgb = g.rgb;
     }
@@ -613,6 +619,7 @@ float cosine[N];
 vec3 normal[N];
 bool solid[N];
 bool closed[N];
+bool joined[N];
 // after resolve(): the part around the crossing before and after it (-1: none), the rows that fill those and itself
 int before[N];
 int after[N];
@@ -669,6 +676,7 @@ void take(uvec4 v) {
   hasPath[i] = false;
   pathBent[i] = false;
   pathOpaque[i] = false;
+  joined[i] = false;
   count = i + 1;
 }
 ${COMPOSE}
@@ -701,6 +709,22 @@ ${names.map((i) => `  take(layerAt(${i}, px));`).join('\n')}
   for (int i = 0; i < count; i++) {
     dist[i] *= stretch;
     cosine[i] = min(1.0, abs(dot(ray, normal[i])));
+  }
+  // orderContacts of lib/peelLight.ts: touching faces of solids are one interface, ordered by the solids
+  for (int i = 0; i + 1 < count; i++) {
+    int k = i + 1;
+    if (part[i] == part[k] || abs(dist[k] - dist[i]) > ${CONTACT} || !(solid[i] && closed[i] && solid[k] && closed[k])) continue;
+    if (front[i] != front[k]) joined[i] = joined[k] = true;
+    bool later = part[k] > part[i];
+    bool swap = !front[i] && !front[k] ? !later : later;
+    if (!swap) continue;
+    float f = dist[i]; dist[i] = dist[k]; dist[k] = f;
+    f = cosine[i]; cosine[i] = cosine[k]; cosine[k] = f;
+    int q = part[i]; part[i] = part[k]; part[k] = q;
+    q = row[i]; row[i] = row[k]; row[k] = q;
+    bool w = front[i]; front[i] = front[k]; front[k] = w;
+    w = joined[i]; joined[i] = joined[k]; joined[k] = w;
+    vec3 m = normal[i]; normal[i] = normal[k]; normal[k] = m;
   }
   bool cut = count == uMost;
 ${
