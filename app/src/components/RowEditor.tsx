@@ -1,4 +1,5 @@
 import { linToHex, linToLab } from '../lib/color';
+import { checkerDark } from '../lib/checker';
 import { seeOptions } from '../lib/onestep/seeMatch';
 import type { Transparency } from '../lib/palette';
 import { FALLBACK_THICKNESS_MM } from '../lib/seeThrough';
@@ -38,7 +39,12 @@ import {
   type OptimizerParams,
 } from '../lib/optimizer';
 import type { Recipe } from '../lib/types';
-import type { MixFilament, Row } from './PalettePanel';
+import {
+  type MixFilament,
+  type Row,
+  wantedDark,
+  wantedPercent,
+} from './PalettePanel';
 
 interface Props {
   row: Row;
@@ -176,6 +182,7 @@ function WantedColour({
       <TargetPicker
         key={row.id}
         target={row.target}
+        percent={wantedPercent(row)}
         onPreview={(hex) => onPreview?.(row.id, hex)}
         onPick={(hex) => onTarget(row.id, hex)}
         onOpen={onEditing}
@@ -212,11 +219,14 @@ export const PICK_IDLE_MS = 150;
  */
 function TargetPicker({
   target,
+  percent,
   onPick,
   onOpen,
   onPreview,
 }: {
   target: string;
+  /** wanted transparency of the part */
+  percent: number;
   onPick: (hex: string) => void;
   onOpen: (open: boolean) => void;
   onPreview: (hex: string | null) => void;
@@ -262,6 +272,7 @@ function TargetPicker({
       ref={ref}
       size="lg"
       color={draft ?? target}
+      dark={wantedDark(draft ?? target, percent)}
       aria-label="Colour to match"
       value={draft ?? target.toLowerCase()}
       onChange={(e) => {
@@ -538,7 +549,14 @@ function SeeMixOptions({
                 aria-label={`Use ${mixLabel(o.recipe, filaments)}, ${reachedPercent(o.pair)} percent transparent`}
                 onClick={() => onPick(o.recipe)}
               >
-                <Swatch color={linToHex(o.pair.white)} />
+                <Swatch
+                  color={linToHex(o.pair.white)}
+                  dark={
+                    reachedPercent(o.pair) > 0
+                      ? linToHex(checkerDark(o.pair))
+                      : undefined
+                  }
+                />
                 <MixBar recipe={o.recipe} filaments={filaments} />
                 <span>{reachedPercent(o.pair)} %</span>
                 <Meter de={o.colour} />

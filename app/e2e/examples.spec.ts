@@ -105,7 +105,7 @@ test('Window: adding SUNLU PLA Transparent turns the glass see-through', async (
   await expect(frame).not.toHaveAttribute('aria-label', /Transparent/);
   // the row says what the mix reaches
   const mark = glass.getByRole('img', {
-    name: /^Transparency [1-9]\d* percent$/,
+    name: /^Transparency (80 percent wanted, print reaches )?[1-9]\d* percent$/,
   });
   await expect(mark).toBeVisible({ timeout: 60_000 });
   await glass.locator('.rowhead').click();
@@ -113,7 +113,7 @@ test('Window: adding SUNLU PLA Transparent turns the glass see-through', async (
     timeout: 60_000,
   });
   // the slider says the same number as the row
-  const reached = /(\d+) percent/.exec(
+  const reached = /(\d+) percent$/.exec(
     (await mark.getAttribute('aria-label'))!,
   )![1];
   await expect(

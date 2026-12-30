@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { deltaE00, hexToLin, linToLab, type RGB } from '../lib/color';
-import { PRINT_TOLERANCE_DE } from '../lib/matchLevel';
+import { hexToLin } from '../lib/color';
+import { visiblyOff } from '../lib/onestep/seeMatch';
 import type { Transparency } from '../lib/palette';
 import { LinkButton, Slider, StatusSymbol, TextField } from '../ui';
 import { Icon } from './Icon';
@@ -8,14 +8,6 @@ import type { Row } from './PalettePanel';
 
 /** Typing is sent on once it rests this long, as in the colour picker's field. */
 const REST_MS = 150;
-
-/** Whether the two percentages of a part of the colour `hex` look different over black (design section 3). */
-function visiblyOff(hex: string, wish: number, reached: number): boolean {
-  const lin = hexToLin(hex);
-  const over = (p: number) =>
-    linToLab(lin.map((v) => v * (1 - p / 100)) as RGB);
-  return deltaE00(over(wish), over(reached)) > PRINT_TOLERANCE_DE;
-}
 
 /**
  * The transparency of a solid part, one percentage beside its colour (design section 7). The slider stays on the
@@ -136,7 +128,7 @@ export function TransparencyControl({
       )}
       {t && spool && reached !== undefined && (
         <>
-          {visiblyOff(row.target, wish, reached) && (
+          {visiblyOff(hexToLin(row.target), wish, reached) && (
             <p className="note" role="status">
               Closest: {reached} %
             </p>

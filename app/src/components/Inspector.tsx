@@ -10,7 +10,8 @@ import {
   rowName,
   type MixFilament,
   type Row,
-  seePercent,
+  SeeMark,
+  seeSwatch,
 } from './PalettePanel';
 import { RowEditor } from './RowEditor';
 
@@ -126,6 +127,7 @@ export function Inspector({
             model={row.target}
             print={row.previewHex}
             printDark={row.previewDark}
+            {...seeSwatch(row)}
             size="lg"
           />
           <span className="ui-sides" aria-hidden="true">
@@ -140,7 +142,7 @@ export function Inspector({
             {row.kind === 'part' && <Chip>solid part</Chip>}
             {row.transparency && (
               <Chip>
-                <Icon name="droplets" /> {seePercent(row)} %
+                <SeeMark row={row} chip />
               </Chip>
             )}
             {corrected && <Chip>matched to your print</Chip>}

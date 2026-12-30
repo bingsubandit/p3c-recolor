@@ -4,6 +4,13 @@ import * as C from '../lib/corrections';
 import { joinNames } from '../lib/joinNames';
 import { uncalibratedIn, type FilamentCal } from '../lib/filamentStatus';
 import { matchLevel } from '../lib/matchLevel';
+import { checkerDark } from '../lib/checker';
+import { hexToLin, linToHex } from '../lib/color';
+import {
+  percentDistance,
+  visiblyOff,
+  wantedPair,
+} from '../lib/onestep/seeMatch';
 import { recipeKey } from '../lib/optimizer';
 import type { Transparency } from '../lib/palette';
 import type { Recipe } from '../lib/types';
@@ -83,7 +90,8 @@ export const ORDERS: { id: LayerOrder; label: string }[] = [
 export function orderRows(rows: Row[], order: LayerOrder): Row[] {
   const out = [...rows];
   if (order === 'area') out.sort((a, b) => b.area - a.area);
-  else if (order === 'match') out.sort((a, b) => b.de - a.de);
+  else if (order === 'match')
+    out.sort((a, b) => rowDistance(b) - rowDistance(a));
   return out;
 }
 
@@ -161,6 +169,82 @@ function RowUsers({ users }: { users: NonNullable<Row['users']> }) {
 export const seePercent = (r: Row): number =>
   r.seeThrough?.slot === undefined ? 0 : (r.seeThrough.reached ?? 0);
 
+/** Wanted transparency of a row, percent; 0 is opaque. */
+export const wantedPercent = (r: Row): number =>
+  r.transparency ? (r.transparency.percent ?? r.seeThrough?.wish ?? 0) : 0;
+
+/** The model side of a see-through wish over the checker's dark tone; undefined for an opaque one. */
+export const wantedDark = (
+  target: string,
+  percent: number,
+): string | undefined =>
+  percent > 0
+    ? linToHex(checkerDark(wantedPair(hexToLin(target), percent)))
+    : undefined;
+
+/** What `SplitSwatch` takes beside the two colours of a row. */
+export function seeSwatch(r: Row) {
+  const wish = wantedPercent(r);
+  return wish > 0
+    ? {
+        modelDark: wantedDark(r.target, wish),
+        modelPercent: wish,
+        printPercent: seePercent(r),
+      }
+    : {};
+}
+
+const transparencyOff = (r: Row) =>
+  wantedPercent(r) > 0 &&
+  visiblyOff(hexToLin(r.target), wantedPercent(r), seePercent(r));
+
+/** Far from the target in colour, or visibly in transparency. */
+export const rowFar = (r: Row): boolean =>
+  matchLevel(r.de).far || transparencyOff(r);
+
+/** Colour and transparency distance, added as the match adds them. */
+export const rowDistance = (r: Row): number =>
+  wantedPercent(r) > 0
+    ? Math.hypot(
+        r.de,
+        percentDistance(hexToLin(r.target), wantedPercent(r), seePercent(r)),
+      )
+    : r.de;
+
+/** The transparency mark: the print's percentage, and the wanted one before it where the two look different. */
+export function SeeMark({ row, chip }: { row: Row; chip?: boolean }) {
+  const off = transparencyOff(row);
+  // in the inspector's chip the plain percentage needs no name of its own
+  if (chip && !off)
+    return (
+      <>
+        <Icon name="droplets" /> {seePercent(row)} %
+      </>
+    );
+  return (
+    <span
+      className={`seemark${off ? ' off' : ''}`}
+      role="img"
+      aria-label={
+        off
+          ? `Transparency ${wantedPercent(row)} percent wanted, print reaches ${seePercent(row)} percent`
+          : `Transparency ${seePercent(row)} percent`
+      }
+      data-tip="Transparency"
+      data-tip-pos="end"
+    >
+      <Icon name="droplets" size={16} />
+      {off && (
+        <>
+          <span aria-hidden="true">{wantedPercent(row)}%</span>
+          <Icon name="arrow-right" size={14} />
+        </>
+      )}
+      <span aria-hidden="true">{seePercent(row)}%</span>
+    </span>
+  );
+}
+
 /**
  * The palette: one fixed-height row per colour (name, target to will-print swatches, mix bar, match meter,
  * keep-mix lock, hide). Editing happens in the inspector; a click selects the row.
@@ -202,9 +286,7 @@ export function PalettePanel({
   const frozen = useRef<number[]>([]);
   const shown = useMemo(() => {
     const keep = (rs: Row[]) =>
-      farOnly && rs.some((r) => matchLevel(r.de).far)
-        ? rs.filter((r) => matchLevel(r.de).far)
-        : rs;
+      farOnly && rs.some(rowFar) ? rs.filter(rowFar) : rs;
     const sorted = keep(orderRows(rows, order));
     if (!freezeOrder) {
       frozen.current = sorted.map((r) => r.id);
@@ -255,6 +337,7 @@ export function PalettePanel({
                   model={r.target}
                   print={r.previewHex}
                   printDark={r.previewDark}
+                  {...seeSwatch(r)}
                   locked={r.locked}
                   printNote={corrected ? 'Matched to your print' : undefined}
                 />
@@ -285,18 +368,7 @@ export function PalettePanel({
                   <MixBar recipe={r.recipe} filaments={mixFilaments} />
                 </div>
                 <span className="calslot">
-                  {r.kind === 'part' && (
-                    <span
-                      className="seemark"
-                      role="img"
-                      aria-label={`Transparency ${seePercent(r)} percent`}
-                      data-tip="Transparency"
-                      data-tip-pos="end"
-                    >
-                      <Icon name="droplets" size={16} />
-                      <span aria-hidden="true">{seePercent(r)}%</span>
-                    </span>
-                  )}
+                  {r.kind === 'part' && <SeeMark row={r} />}
                   {partly && unc.length > 0 && (
                     <span
                       className="calmark"
@@ -397,7 +469,7 @@ export function PaletteTools({
   onShowAll?: () => void;
   children?: ReactNode;
 }) {
-  const far = rows.filter((r) => matchLevel(r.de).far).length;
+  const far = rows.filter(rowFar).length;
   const label = `${far} ${far === 1 ? 'colour' : 'colours'} poorly matched`;
   return (
     <span className="paltools">

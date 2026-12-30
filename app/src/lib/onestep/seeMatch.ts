@@ -2,6 +2,7 @@
 // mix at a part's thickness come from the sheet table (design step 2) through `SheetOf`.
 import { deltaE00, linToLab, linToXyz, type Lab, type RGB } from '../color';
 import { seeCandidates } from '../optimizer';
+import { PRINT_TOLERANCE_DE } from '../matchLevel';
 import type { Recipe } from '../types';
 
 /** A part of one mix: its colour over white and over black, linear sRGB on the scale of the mix colours. */
@@ -29,6 +30,27 @@ export function sheetPercent({ white, black }: SheetPair): number {
   const w = linToXyz(white)[1];
   return w > 0 ? 100 * Math.min(1, Math.max(0, 1 - linToXyz(black)[1] / w)) : 0;
 }
+
+/**
+ * What is wanted: an ideal pane that shows `target` over white and is `percent` transparent without any haze or
+ * gloss, so over black it shows the share 1 - percent / 100 of it (its contrast ratio). The match measures a mix
+ * against this, and every swatch and the Model view draw it.
+ */
+export const wantedPair = (target: RGB, percent: number): SheetPair => ({
+  white: target,
+  black: target.map((v) => v * (1 - percent / 100)) as RGB,
+});
+
+const overBlack = (target: RGB, percent: number) =>
+  linToLab(wantedPair(target, percent).black);
+
+/** dE00 over black between two panes of the colour `target` that differ only in their percentage. */
+export const percentDistance = (target: RGB, a: number, b: number): number =>
+  deltaE00(overBlack(target, a), overBlack(target, b));
+
+/** Whether the two percentages of a part of the colour `target` look different (design section 3). */
+export const visiblyOff = (target: RGB, wish: number, reached: number) =>
+  percentDistance(target, wish, reached) > PRINT_TOLERANCE_DE;
 
 export interface SeeRow {
   /** distance of each mix to the wish */
@@ -58,12 +80,10 @@ export function seeRow(
   const percent = pairs.map(sheetPercent);
   const lo = range?.lo ?? percent.reduce((a, b) => Math.min(a, b), Infinity);
   const hi = range?.hi ?? percent.reduce((a, b) => Math.max(a, b), -Infinity);
-  const over = (p: number) =>
-    linToLab(targetLin.map((v) => v * (1 - p / 100)) as RGB);
-  const wanted = over(Math.min(hi, Math.max(lo, wish)));
+  const wanted = Math.min(hi, Math.max(lo, wish));
   const colour = pairs.map((s) => deltaE00(target, linToLab(s.white)));
   const d = percent.map((p, i) =>
-    Math.hypot(colour[i], deltaE00(wanted, over(p))),
+    Math.hypot(colour[i], percentDistance(targetLin, wanted, p)),
   );
   return { d, percent, colour, lo, hi };
 }

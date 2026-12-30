@@ -2,7 +2,8 @@
 // filament shows more of what is behind it the larger that filament's share and the thinner the part. The five bad
 // cases of the design need the real table and are tested with it.
 import { afterEach, describe, expect, it } from 'vitest';
-import { hexToLin, linToLab, type RGB } from '../color';
+import { checkerDark } from '../checker';
+import { hexToLab, hexToLin, linToLab, type RGB } from '../color';
 import {
   errorCurve,
   setTransparency,
@@ -19,7 +20,13 @@ import {
   usesHandOnly,
 } from '../optimizer';
 import type { Recipe } from '../types';
-import { seeOptions, seeRow, sheetPercent, type SheetOf } from './seeMatch';
+import {
+  seeOptions,
+  seeRow,
+  sheetPercent,
+  wantedPair,
+  type SheetOf,
+} from './seeMatch';
 
 /** The default table's slot 5 (white) stands for a colourless clear. */
 const CLEAR = 5;
@@ -236,5 +243,32 @@ describe('the setting', () => {
       { kind: 'clear', percent: 0 },
     );
     expect(r.ok && r.state.transparency).toBeFalsy();
+  });
+});
+
+describe('the wanted pane', () => {
+  const lin = hexToLin('#4F8FD0');
+  it('is the colour over white, and reaches the percentage exactly', () => {
+    for (const p of [0, 10, 50, 90, 100]) {
+      const pair = wantedPair(lin, p);
+      expect(pair.white).toEqual(lin);
+      expect(sheetPercent(pair)).toBeCloseTo(p, 9);
+    }
+    expect(wantedPair(lin, 0).black).toEqual(lin);
+  });
+  it('darkens monotonically with the percentage, over black and over the checker', () => {
+    const at = [0, 10, 50, 90, 100].map((p) => wantedPair(lin, p));
+    for (let k = 1; k < at.length; k++)
+      for (let c = 0; c < 3; c++) {
+        expect(at[k].black[c]).toBeLessThan(at[k - 1].black[c]);
+        expect(checkerDark(at[k])[c]).toBeLessThan(checkerDark(at[k - 1])[c]);
+      }
+  });
+  it('is what the match measures a mix against', () => {
+    const row = seeRow(hexToLab('#4F8FD0'), lin, 50, [wantedPair(lin, 50)], {
+      lo: 0,
+      hi: 100,
+    });
+    expect(row.d[0]).toBeCloseTo(0, 9);
   });
 });

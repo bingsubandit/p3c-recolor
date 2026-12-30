@@ -92,10 +92,15 @@ async function addClear(user: User) {
 describe('the Window example', () => {
   it('has transparent glass: opaque with a warning until there is a transparent filament, then see-through', async () => {
     const { user } = await openWindow();
-    // frame and glass are solid parts; neither shows anything through yet
+    // frame and glass are solid parts; neither shows anything through yet: the glass says what it was to
     expect(
       screen.getAllByRole('img', { name: 'Transparency 0 percent' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole('img', {
+        name: 'Transparency 80 percent wanted, print reaches 0 percent',
+      }),
+    ).toBeInTheDocument();
     expect(seen()).toBe('');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });

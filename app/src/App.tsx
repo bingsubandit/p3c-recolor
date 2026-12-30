@@ -23,6 +23,8 @@ import {
   PaletteTools,
   type LayerOrder,
   type Row,
+  wantedDark,
+  wantedPercent,
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
@@ -2602,6 +2604,7 @@ export default function App({
               target: r.target,
               preview: r.previewHex,
               previewDark: r.previewDark,
+              targetDark: wantedDark(r.target, wantedPercent(r)),
               seeThroughSlot: r.seeThrough?.slot,
             })),
             trust,

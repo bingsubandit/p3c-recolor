@@ -609,6 +609,12 @@ button.iconbtn:not(.ui-btn):focus-visible {
   align-items: center;
   font-size: var(--fs-sm);
 }
+/* wanted over reached in the row: side by side they would take the colour's name */
+.calslot .seemark.off {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: center;
+}
 .rsec {
   padding: var(--s-2) var(--s-4) var(--s-4);
   border-bottom: 1px solid var(--border);
