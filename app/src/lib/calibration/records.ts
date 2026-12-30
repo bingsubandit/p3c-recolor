@@ -252,36 +252,6 @@ export function recordNew(
     .reduce((s, f) => use(s, id, f.key), next);
 }
 
-/** Everything of both stores, `a`'s records and order first. */
-export function mergeStores(
-  a: CalibrationStore,
-  b: CalibrationStore,
-): CalibrationStore {
-  const have = new Set(a.records.map((r) => r.id));
-  const retired = new Set(a.retired.map((r) => `${r.record}|${r.key}`));
-  const tables = new Set(a.tables.map((t) => t.id));
-  const aside = [
-    ...new Map(
-      [...(a.aside ?? []), ...(b.aside ?? [])].map((x) => [stable(x), x]),
-    ).values(),
-  ];
-  const taken = { ...a.taken, ...b.taken };
-  return {
-    ...b,
-    ...a,
-    version: 1,
-    ...(Object.keys(taken).length ? { taken } : {}),
-    ...(aside.length ? { aside } : {}),
-    records: [...a.records, ...b.records.filter((r) => !have.has(r.id))],
-    retired: [
-      ...a.retired,
-      ...b.retired.filter((r) => !retired.has(`${r.record}|${r.key}`)),
-    ],
-    aliases: { ...a.aliases, ...b.aliases },
-    tables: [...a.tables, ...b.tables.filter((t) => !tables.has(t.id))],
-  };
-}
-
 const keysOf = (store: CalibrationStore, key: string): string[] => [
   key,
   ...(store.aliases[key] ?? []),

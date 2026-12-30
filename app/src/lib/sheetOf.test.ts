@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHECKER_DARK_R, checkerDark } from './checker';
 import { hexToLin, type RGB } from './color';
 import { BACK_W } from './lightmodel/v2/opacity';
 import { recipeSlabOptics } from './lightmodel/v2/slabTable';
@@ -40,6 +41,13 @@ describe('the sheet of a mix', () => {
     const lin = hexToLin('#88bbee');
     expect(seeRow([0, 0, 0], lin, 50, [pair]).percent[0]).toBe(
       sheetPercent(pair),
+    );
+  });
+
+  it('over the dark tone follows from the pair, so the model side is drawn as the print side', () => {
+    const dark = sheetOfOptics(optics, set, CHECKER_DARK_R)(mix, 1.2, 2.4);
+    checkerDark(sheet(mix, 1.2, 2.4)).forEach((v, c) =>
+      expect(v).toBeCloseTo(dark.white[c], 3),
     );
   });
 

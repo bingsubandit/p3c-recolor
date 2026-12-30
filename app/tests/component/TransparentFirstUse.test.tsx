@@ -16,10 +16,18 @@ import { fixtureFile } from './helpers';
 
 // WebGL is not available in jsdom
 vi.mock('../../src/components/Viewer', () => ({
-  Viewer: (p: { objects: { seeThrough?: Record<number, number[]> }[] }) => (
+  Viewer: (p: {
+    objects: {
+      seeThrough?: Record<number, number[]>;
+      outline?: number[];
+      targets?: Record<number, string>;
+    }[];
+  }) => (
     <div
       data-testid="viewer"
       data-seethrough={Object.keys(p.objects[0]?.seeThrough ?? {}).join()}
+      data-outline={(p.objects[0]?.outline ?? []).join()}
+      data-targets={JSON.stringify(p.objects[0]?.targets)}
     />
   ),
 }));
@@ -92,10 +100,15 @@ async function addClear(user: User) {
 describe('the Window example', () => {
   it('has transparent glass: opaque with a warning until there is a transparent filament, then see-through', async () => {
     const { user } = await openWindow();
-    // frame and glass are solid parts; neither shows anything through yet
+    // frame and glass are solid parts; neither shows anything through yet: the glass says what it was to
     expect(
       screen.getAllByRole('img', { name: 'Transparency 0 percent' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole('img', {
+        name: 'Transparency 80 percent wanted, print reaches 0 percent',
+      }),
+    ).toBeInTheDocument();
     expect(seen()).toBe('');
     await user.click(screen.getByRole('button', { name: /^Export 3MF/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Export 3MF' });
@@ -112,6 +125,27 @@ describe('the Window example', () => {
       .getAllByRole('img', { name: /^Transparency [1-9]\d* percent$/ })
       .map((x) => x.textContent);
     expect(shown).toHaveLength(1);
+  });
+});
+
+describe('the Model view of the Window example', () => {
+  it('outlines the wanted glass without a transparent filament, fades for the frame, and takes edited colours', async () => {
+    const { user, container } = await openWindow();
+    const viewer = () => screen.getByTestId('viewer');
+    const rows = () => container.querySelectorAll('.palette .rowhead');
+    await user.click(rows()[1]);
+    expect(viewer().getAttribute('data-outline')).toBe('2');
+    await user.click(rows()[0]);
+    expect(viewer().getAttribute('data-outline')).toBe('');
+    // the frame is opaque: its edited colour is what the Model view gets
+    const field = screen.getByLabelText('Colour to match, hex');
+    await user.clear(field);
+    await user.type(field, '#20A040{Enter}');
+    await waitFor(() =>
+      expect(
+        JSON.parse(viewer().getAttribute('data-targets')!)[1].toUpperCase(),
+      ).toBe('#20A040'),
+    );
   });
 });
 

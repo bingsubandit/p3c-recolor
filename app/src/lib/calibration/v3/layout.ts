@@ -1,6 +1,6 @@
 // 3D feature boxes of the v3 plate (WS3), from PlateGeometry and the plan (legend "Probe unit", design 4.2).
 // All coordinates are plate coordinates in mm: x along the row, y backwards from the front, z up. The unit front
-// face is UnitSpec.y0 (row-base front + UNIT_FRONT_OFFSET = 6 mm). Each photo shows one piece (V3Photo.piece);
+// face is UnitSpec.y0 (6 mm behind the row-base front). Each photo shows one piece (V3Photo.piece);
 // layoutBoxes(plan, photo, camera, piece) gives that piece's boxes, with global unit, pin and group numbers.
 // Every unit patch has pin patches of the same height and orientation (pins carry the unit's outer profile), built
 // by the same box functions below.
@@ -17,7 +17,6 @@ import type {
 import { coreHalves, pinPlace, piecePins, type PinColour } from './pins';
 import { wedgeBoxes, wedgeY0 } from './wedge';
 
-export const UNIT_FRONT_OFFSET = 6;
 /** Roof slope: a 45 degree roof over the front 4 mm. */
 export const ROOF_RUN = 4;
 /** Pins are flush with the unit fronts (no setback), so no neighbour hides a pin face. */

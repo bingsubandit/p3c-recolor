@@ -22,10 +22,10 @@ const mixed: AppWarning = {
   slots: [2],
   action: { label: 'Change filament', slot: 2 },
 };
-const white: AppWarning = {
-  id: 'no-white',
+const alone: AppWarning = {
+  id: 'one-to-mix',
   severity: 'warn',
-  text: 'No white filament to mix with.',
+  text: 'Only Cyan can be mixed',
   slots: [],
 };
 
@@ -44,11 +44,11 @@ describe('the warning chip', () => {
     const chip = screen.getByRole('button', { name: `Warning: ${mixed.text}` });
     expect(chip.textContent).toContain(mixed.text);
     view.rerender(
-      <WarningChip warnings={[mixed, white]} onAction={onAction} />,
+      <WarningChip warnings={[mixed, alone]} onAction={onAction} />,
     );
     await user.click(screen.getByRole('button', { name: '2 warnings' }));
-    expect(screen.getByTestId('warning-no-white')).toHaveTextContent(
-      'No white filament',
+    expect(screen.getByTestId('warning-one-to-mix')).toHaveTextContent(
+      'Only Cyan can be mixed',
     );
     await user.click(screen.getByRole('button', { name: 'Change filament' }));
     expect(onAction).toHaveBeenCalledWith(mixed.action);

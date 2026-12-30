@@ -34,12 +34,6 @@ export function mixGrids(
   }));
 }
 
-/** Smallest share (0..1) a non-zero component may have on the finest grid in effect. */
-export const minMixShare = (): number => {
-  const g = mixGrids()[0];
-  return g.lo / g.step;
-};
-
 /** Units of each filament (`slots`, 1-based) on a grid; undefined when the recipe is not on the grid. */
 export function recipeToUnits(
   recipe: Recipe,

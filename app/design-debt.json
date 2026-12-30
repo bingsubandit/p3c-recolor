@@ -24,10 +24,6 @@
   "src/components/PlatePhotos.tsx": {
     "control": 5
   },
-  "src/components/TopsEightPanel.tsx": {
-    "control": 3,
-    "look": 1
-  },
   "src/components/V3PhotoMarker.tsx": {
     "control": 16,
     "look": 2

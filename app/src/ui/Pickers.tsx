@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, Ref } from 'react';
+import { checkerStyle } from './checker';
 
 type Native = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   ref?: Ref<HTMLInputElement>;
@@ -28,12 +29,19 @@ export function ColorPicker({
   color,
   title,
   size = 'md',
+  dark,
   ...input
-}: Native & { color: string; title?: string; size?: 'md' | 'lg' }) {
+}: Native & {
+  color: string;
+  /** a see-through colour: `color` is it over white, this over the checker's dark tone */
+  dark?: string;
+  title?: string;
+  size?: 'md' | 'lg';
+}) {
   return (
     <label
-      className={`ui-swatch pick ${size}`}
-      style={{ background: color }}
+      className={`ui-swatch pick ${size}${dark ? ' ui-checker' : ''}`}
+      style={dark ? checkerStyle(color, dark) : { background: color }}
       title={title}
     >
       <input type="color" className="ui-hidden-input" {...input} />

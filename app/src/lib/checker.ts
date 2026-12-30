@@ -1,6 +1,7 @@
 // The checker a see-through print colour is drawn on. Its light squares are the print over white, its dark squares the
 // print over the dark tone of the checker floor of the 3D view: both predicted, not a darkened copy.
-import { hexToLin } from './color';
+import { hexToLin, type RGB } from './color';
+import { BACK_W } from './lightmodel/v2/opacity';
 import { displayWhiteLevel } from './whiteLevel';
 
 /** The dark tone of the 3D view's checker floor (components/Viewer.tsx). */
@@ -12,3 +13,10 @@ const [r, g, b] = hexToLin(CHECKER_DARK);
  */
 export const CHECKER_DARK_R =
   (0.2126 * r + 0.7152 * g + 0.0722 * b) * displayWhiteLevel();
+
+/**
+ * A see-through colour over the dark tone, from it over white and over black (display scale): what is behind a part
+ * comes through in proportion to its reflectance, and white is BACK_W.
+ */
+export const checkerDark = ({ white, black }: { white: RGB; black: RGB }) =>
+  black.map((k, c) => k + ((white[c] - k) * CHECKER_DARK_R) / BACK_W) as RGB;

@@ -83,6 +83,7 @@ function Note({ w }: { w: ChecklistWarning }) {
               model={p.model}
               print={p.print}
               printDark={p.printDark}
+              modelDark={p.modelDark}
             />
           ))}
         </div>

@@ -33,6 +33,9 @@ export function Swatch({
   );
 }
 
+const transparent = (percent?: number) =>
+  percent === undefined ? '' : `, ${percent} percent transparent`;
+
 /** Model colour left, predicted print right: always in this order. */
 export function SplitSwatch({
   model,
@@ -41,11 +44,19 @@ export function SplitSwatch({
   locked,
   printNote,
   printDark,
+  modelDark,
+  modelPercent,
+  printPercent,
 }: {
   model: string;
   print: string;
   /** a see-through print: `print` is it over white, this over the checker's dark tone */
   printDark?: string;
+  /** a see-through wish: `model` is it over white, this over the checker's dark tone */
+  modelDark?: string;
+  /** wanted and reached transparency, both given for a see-through wish (said, not shown) */
+  modelPercent?: number;
+  printPercent?: number;
   size?: 'md' | 'lg';
   /** the mix is kept: a lock on the corner */
   locked?: boolean;
@@ -59,9 +70,12 @@ export function SplitSwatch({
       aria-label="Colour to match and what will print"
     >
       <span
-        style={{ background: model }}
+        className={modelDark ? 'ui-checker' : undefined}
+        style={
+          modelDark ? checkerStyle(model, modelDark) : { background: model }
+        }
         role="img"
-        aria-label={`Colour to match ${model.toUpperCase()}`}
+        aria-label={`Colour to match ${model.toUpperCase()}${transparent(modelPercent)}`}
       />
       <span
         className={printDark ? 'ui-checker' : undefined}
@@ -69,7 +83,7 @@ export function SplitSwatch({
           printDark ? checkerStyle(print, printDark) : { background: print }
         }
         role="img"
-        aria-label={`Will print ${print.toUpperCase()}${printDark ? ', transparent' : ''}`}
+        aria-label={`Will print ${print.toUpperCase()}${transparent(printPercent) || (printDark ? ', transparent' : '')}`}
         title={printNote}
       />
       <Icon name="arrow-right" size={14} className="ui-split-arrow" />

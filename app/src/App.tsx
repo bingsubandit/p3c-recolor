@@ -1,5 +1,3 @@
-import { LoadError } from './lib/load/job';
-import { convertInWorker, readTextured, readThreemf } from './lib/load/run';
 import {
   type CSSProperties,
   useCallback,
@@ -10,6 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import {
+  initPalette,
+  tick,
+  useOpenModels,
+  withSource,
+  type Problem,
+} from './hooks/useOpenModels';
 import './App.css';
 import './styles/workspace.css';
 import './styles/frame.css';
@@ -23,6 +28,7 @@ import {
   PaletteTools,
   type LayerOrder,
   type Row,
+  wantedPercent,
 } from './components/PalettePanel';
 import { Inspector } from './components/Inspector';
 import { PrintSummary } from './components/PrintSummary';
@@ -42,35 +48,30 @@ import {
   rotated,
   type Rot,
 } from './lib/orientation';
-import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
-import {
-  saveSwatch,
-  swatchHint,
-  useSwatchPlan,
-} from './components/SwatchPrint';
+import { useSwatchPlan } from './components/SwatchPrint';
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './ui/Popover';
-import { Slider } from './ui/Slider';
 import { Button, IconButton, LinkButton } from './ui/Button';
 import { FilePicker } from './ui/Pickers';
 import { TextField } from './ui/Field';
-import { Segmented } from './ui/Choice';
-import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
-import {
-  EXAMPLES,
-  fetchExample,
-  withGlass,
-  type ExampleModel,
-} from './lib/examples';
+import { EXAMPLES } from './lib/examples';
 import { HistoryButtons, TopBar } from './components/TopBar';
 import { SetupChip } from './components/SetupChip';
 import { LightPanel, StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
 import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
-import type { MenuDef, MenuEntry } from './ui/Menu';
+import type { MenuDef } from './ui/Menu';
+import {
+  calibrateMenu,
+  editMenu,
+  fileMenu,
+  helpMenu,
+  viewMenu,
+} from './components/appMenus';
+import { MixControls, SizeControls } from './components/PaletteControls';
 import { Nested, useExclusive } from './hooks/useExclusive';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
@@ -83,7 +84,7 @@ import { Credits } from './components/Credits';
 import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
-import { LIGHT_PRESETS, type LightDir } from './lib/viewerLighting';
+import { type LightDir } from './lib/viewerLighting';
 import { EmptyState } from './components/EmptyState';
 import { SetupCard } from './components/SetupCard';
 import { filamentKey, identityOfLegacy } from './lib/userState/identity';
@@ -94,43 +95,20 @@ import { createRecordSync } from './lib/state/persist';
 import type { ModelRef, TexParams } from './lib/undo/modelRef';
 import {
   cachedView,
-  identityColours,
   localAssignments,
   localIds,
   localRecord,
   ownSeeThrough,
-  placedObject,
   sceneAreas,
   sceneColours,
   type PlacedObject,
 } from './lib/scene/scene';
 import { apartNote } from './lib/scene/outline';
-import { canSplit, splitObject } from './lib/scene/split';
-import { isShare, shareOf } from './lib/scene/share';
-import {
-  coversModel,
-  restoredObject,
-  storedFits,
-  storedProject,
-  splitFile,
-  stem,
-} from './lib/scene/project';
-import {
-  joinObject,
-  objectHasEdits,
-  plateHasEdits,
-  removeObject,
-  unshareSeeThrough,
-} from './lib/scene/join';
+import { canSplit } from './lib/scene/split';
+import { isShare } from './lib/scene/share';
+import { storedProject, splitFile } from './lib/scene/project';
+import { plateHasEdits, unshareSeeThrough } from './lib/scene/join';
 import { layoutOf } from './lib/scene/layout';
-import {
-  modelsIn,
-  platesIn,
-  readModel,
-  type ReadModel,
-} from './lib/scene/read';
-import { droppedByJoin, type Dropped } from './lib/threemf/assemble';
-import type { RawModel } from './lib/threemf/load';
 import { ObjectPicture, ObjectsList } from './components/ObjectsList';
 import { useThumbnails } from './hooks/useThumbnails';
 import {
@@ -149,8 +127,6 @@ import {
   emptyDoc,
   type ProjectDoc,
 } from './lib/undo/store';
-import type { Token } from './lib/undo/history';
-import { REOPT_DEBOUNCE_MS } from './lib/reoptDebounce';
 import { toggleKeepMix } from './lib/keepMix';
 import { joinNames } from './lib/joinNames';
 import {
@@ -162,30 +138,25 @@ import { processOf } from './lib/printEstimate';
 import { bedOf } from './lib/printers/bed';
 import { usePrintEstimate } from './hooks/usePrintEstimate';
 import { useOrientation } from './hooks/useOrientation';
-import { loadPrepared } from './lib/orient/run';
+import { useExportFile, useExportFlow } from './hooks/useExportFlow';
 import { calibratedElsewhere, printerShortName } from './lib/setNotes';
 import { isDebug } from './lib/debug';
 import {
   ensureSlopes,
   ensureTopRecipes,
-  hurryBackground,
   slopedRecipesNeeded,
-  topRecipesReady,
 } from './lib/topRecipe';
-import { exportScene, sceneTopRecipesOf } from './lib/threemf/export';
+import { sceneTopRecipesOf } from './lib/threemf/export';
 import { installFlatTop } from './lib/flatTopPreview';
 import { hexToLin } from './lib/color';
 import * as Sets from './lib/sets';
-import type { SetupState } from './lib/sets';
 import { isUntouchedDefault } from './lib/defaultSets';
 import { useMySetup } from './components/MySetup';
 import {
-  followOtherTabs,
   hydrateFromStoredUserState,
   startUserStateMirror,
 } from './lib/userState/runtime';
 import {
-  P3C_ID,
   printerComparable,
   printerKey,
   processSettings,
@@ -193,16 +164,8 @@ import {
 } from './lib/printers';
 import { maxPaletteColors } from './lib/printers/slots';
 import * as Cal from './lib/calibration/store';
-import {
-  cancelRefine,
-  requestRefine,
-  getRefineBusy,
-  subscribeRefineBusy,
-} from './lib/calibration/refine';
 import * as Corr from './lib/corrections';
-import { changedColours, forceChange, recipesHash } from './lib/exportGuard';
 import { saveFile } from './lib/download';
-import { freshPalette } from './lib/paletteFresh';
 import { deepEqual } from './lib/undo/equal';
 import {
   buildGroups,
@@ -215,7 +178,6 @@ import {
   editTarget,
   meanTarget,
   restoreTargets,
-  remapLocks,
   solve,
   summarize,
   setCustomMix,
@@ -224,42 +186,17 @@ import {
   type PaletteState,
   type Transparency,
 } from './lib/palette';
-import { isStale, refreshStale } from './lib/staleRefresh';
 import { partOfGroup, seeMatchOf } from './lib/sheetOf';
-import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
-import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
-import { Viewer, type ViewMode } from './components/Viewer';
+import { setMappingMode } from './lib/onestep/solve';
+import { Viewer, type ViewMode, type WantedPart } from './components/Viewer';
 import { PEEL_ON, peelPrint } from './lib/peelSetup';
 import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
-import { exportInWorker } from './lib/threemf/exportRun';
-import {
-  addFilesLabel,
-  appWarnings,
-  canAddSpool,
-  type WarningAction,
-} from './lib/warnings';
-import {
-  intake,
-  isModelName,
-  isReady,
-  withCompanions,
-  type Given,
-  type IntakeError,
-} from './lib/files/intake';
-import { takerOf } from './lib/files/taker';
-import { leaf } from './lib/files/names';
-import type { MissingKind } from './lib/textured/types';
+import { appWarnings, canAddSpool, type WarningAction } from './lib/warnings';
+import { type Given } from './lib/files/intake';
 import { WarningChip } from './components/Warnings';
 import { useSeeThrough } from './hooks/useSeeThrough';
-import {
-  DEFAULT_CONVERT,
-  extOf,
-  isSupportedName,
-  isTexturedName,
-  type InputFile,
-  type SourceMesh,
-} from './lib/io';
+import { useResolve } from './hooks/useResolve';
 import {
   coveringOptics,
   quickOptics,
@@ -280,9 +217,9 @@ import {
   subscribeTop,
   subscribeTable,
   type MatchMode,
-  type OptimizerParams,
 } from './lib/optimizer';
 import type { ColorAssignment, LoadedModel, Recipe } from './lib/types';
+import { isStale } from './lib/staleRefresh';
 import { useSessionAutosave } from './hooks/useSessionAutosave';
 import {
   PANEL_DEFAULT,
@@ -299,57 +236,9 @@ import {
   loadSession,
   saveProjectFiles,
   SESSION_VERSION,
-  type ProjectState,
   type SessionState,
-  type StoredFile,
 } from './lib/state/session';
 import { expectedModel, waitOver } from './lib/state/opening';
-
-/** Fresh palette state for a plate, with its recipes solved; see `freshPalette` for what is kept from `keep`. */
-function initPalette(
-  objects: readonly PlacedObject[],
-  params: OptimizerParams,
-  keep?: PaletteState,
-  seeThroughSlot?: SeeThroughSlotFn,
-  glass?: string,
-): PaletteState {
-  const base = withGlass(
-    freshPalette(sceneColours(objects), keep),
-    objects[0],
-    glass,
-  );
-  return {
-    ...base,
-    recipes: solve(base, sceneAreas(objects), params, {
-      force: true,
-      seeThroughSlot,
-      see: seeMatchOf(objects),
-    }).recipes,
-  };
-}
-
-/**
- * The object `id` with its source replaced by a new conversion of it. Alone it takes the file's own numbers again; of
- * several its colours leave the palette and join it anew (their mixes are left for `solve`).
- */
-function withSource(
-  d: Pick<ProjectDoc, 'objects' | 'pal'>,
-  id: number,
-  source: ModelRef,
-  tex: TexParams | undefined,
-): Pick<ProjectDoc, 'objects' | 'pal'> {
-  const at = d.objects.findIndex((o) => o.id === id);
-  if (at < 0) return d;
-  const next = {
-    ...d.objects[at],
-    source,
-    tex,
-    colours: identityColours(source.loaded),
-  };
-  if (d.objects.length === 1) return { objects: [next], pal: d.pal };
-  const r = removeObject(d.objects, d.pal, id);
-  return joinObject(r.objects, r.pal, next, at);
-}
 
 /** A file dragged over the page: the zones stay while its events keep coming. */
 const DRAG_QUIET_MS = 300;
@@ -364,29 +253,23 @@ const objectColours = cachedView(
   (c, r: Record<number, [number, number, number]>) => localRecord(c, r),
 );
 
-const toFile = (f: StoredFile) => new File([f.data], f.name);
+const objectWanted = cachedView((c, r: Record<number, WantedPart>) =>
+  localRecord(c, r),
+);
+
+const objectTargets = cachedView((c, r: Record<number, string>) =>
+  localRecord(c, r),
+);
+const objectShown = cachedView((c, r: Record<number, string>) =>
+  localRecord(c, r),
+);
+
 const ACCEPT =
   '.zip,.3mf,.glb,.gltf,.bin,.obj,.mtl,.ply,.fbx,.png,.jpg,.jpeg,.webp,.bmp';
-const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
-const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 /** how long a message that asks for nothing stays */
 /** how long "Setup cleared, Undo" stays; Ctrl+Z undoes it until something else is done */
 const UNDO_CLEAR_MS = 20_000;
 const MESSAGE_MS = 6000;
-
-interface Problem {
-  text: string;
-  /** the raw reason, folded away */
-  detail?: string;
-  /** offer the file picker */
-  openAnother: boolean;
-  /** or a picker for the files the model lacks, which tries again with them */
-  addFiles?: {
-    label: string;
-    kinds: readonly MissingKind[];
-    take: (files: File[]) => void;
-  };
-}
 
 /** announces a recalculated calibration */
 const UPDATED = 'Colours updated';
@@ -439,10 +322,6 @@ export default function App({
   const title = more ? `${name} + ${more}` : name;
   const exportBase = more ? `${name}+${more}` : name;
   const [sheetTab, setSheetTab] = useState<'palette' | 'objects'>('palette');
-  // objects being read for the plate
-  const [adding, setAdding] = useState(0);
-  const addQueue = useRef(Promise.resolve());
-  const addAbort = useRef(new AbortController());
   // print orientation (lib/orientation.ts): the one rotation everything angle-dependent, the preview and the export use
   const rot = object?.rot ?? ROT_IDENT;
   // changes only when an object comes, goes or gets another source or colour map: not when one is turned
@@ -484,8 +363,6 @@ export default function App({
   const [setupRead, setSetupRead] = useState(false);
   // the build plate under the model: a device preference, no undo step
   const [showPlate, setShowPlate] = useState(true);
-  /** stored project state applied by the next setLoaded (restore on load) */
-  const restoreRef = useRef<ProjectState | null>(null);
   const [info, setInfoState] = useState<{
     text: string;
     sticky?: boolean;
@@ -754,7 +631,11 @@ export default function App({
   const [transparencyPick, setTransparencyPick] = useState<boolean | null>(
     null,
   );
-  const transparency = transparencyPick ?? setHasTranslucent(fset, optics);
+  // a part wanted see-through is shown so without a transparent filament too
+  const transparency =
+    transparencyPick ??
+    (setHasTranslucent(fset, optics) ||
+      Object.keys(pal.transparency ?? {}).length > 0);
   const peel = useMemo(
     () =>
       PEEL_ON
@@ -765,804 +646,55 @@ export default function App({
         : undefined,
     [fset, printer],
   );
-  const [busy, setBusy] = useState(false);
-  const [tex, setTex] = useState<TexParams>({
-    sizeMm: DEFAULT_CONVERT.sizeMm,
-    paletteSize: DEFAULT_CONVERT.paletteSize,
+  // the document a load, an undo or a redo installed: a normaliser change to it is not a step (the step it
+  // belongs to is already on the timeline, or it is the first state)
+  const installed = useRef<ProjectDoc | null>(null);
+  const {
+    busy,
+    processing,
+    setProcessing,
+    adding,
+    tex,
+    setTex,
+    holdTex,
+    texSeq,
+    convert,
+    setupRestored,
+    setLoaded,
+    openFiles,
+    restoreFiles,
+    restoreMany,
+    addModels,
+    addFilesTo,
+    loadExample,
+    addExample,
+    splitModel,
+    removeModel,
+    focusRow,
+    setFocusRow,
+    cancelPending,
+    cancelLoading,
+    dropLoads,
+  } = useOpenModels({
+    history,
+    fileSync,
+    installed,
+    seeFn,
+    fail,
+    setProblem,
+    setInfo,
+    pendingAddFiles: problem?.addFiles,
+    setRotating,
+    setPick,
+    object,
+    source,
+    onUndo: () => undo(),
   });
-  const [processing, setProcessing] = useState(false);
-  const texSeq = useRef(0);
-  // the conversion running in the worker; a new one, another model or undo ends it
-  const converting = useRef<AbortController | null>(null);
-  const cancelConversion = useCallback(() => converting.current?.abort(), []);
-  const convert = useCallback(
-    (src: SourceMesh, p: TexParams, mode: MatchMode | undefined) => {
-      cancelConversion();
-      converting.current = new AbortController();
-      return convertInWorker(src, p, mode, converting.current.signal);
-    },
-    [cancelConversion],
-  );
-  /** counts opens: an undo, a redo or a Clear while a file is still loading drops that load */
-  const loadSeq = useRef(0);
-  /**
-   * The texture sliders' undo step. A drag (or a key held down) is one step however many re-reductions it
-   * triggers: while the input is held, or a re-reduction is waiting or running, the next result amends the
-   * step the first one made. `token` is valid until anything else changes the document.
-   */
-  const texStep = useRef<{
-    token: Token | null;
-    held: boolean;
-    queued: boolean;
-    running: boolean;
-  }>({ token: null, held: false, queued: false, running: false });
-  const settleTexStep = () => {
-    const t = texStep.current;
-    if (!t.held && !t.queued && !t.running) t.token = null;
-  };
-  useEffect(() => {
-    const release = () => {
-      texStep.current.held = false;
-      settleTexStep();
-    };
-    const ev = ['pointerup', 'pointercancel', 'keyup', 'focusout'];
-    for (const e of ev) document.addEventListener(e, release);
-    return () => {
-      for (const e of ev) document.removeEventListener(e, release);
-    };
-  }, []);
-  const holdTex = {
-    onPointerDown: () => void (texStep.current.held = true),
-    onKeyDown: () => void (texStep.current.held = true),
-  };
   const fileInput = useRef<HTMLInputElement>(null);
   // one chooser for all: what takes the files, set when it is opened (unset: they are opened)
   const choosing = useRef<'open' | 'add' | ((files: File[]) => void)>('open');
 
-  /**
-   * Install a loaded model with a fresh project document (the stored one on a restore). A normal open is one
-   * undo step ("Open model"); a restore at startup and the stub model are the first state, not a step.
-   */
-  const setLoaded = useCallback(
-    (
-      ref: ModelRef,
-      n: string,
-      {
-        initial = false,
-        tex,
-        glass,
-      }: { initial?: boolean; tex?: TexParams; glass?: string } = {},
-    ) => {
-      const saved = restoreRef.current;
-      restoreRef.current = null;
-      setRotating(false);
-      setPick(null);
-      const stored = saved?.objects[0];
-      let doc: ProjectDoc;
-      if (saved && stored && storedFits(saved, stored, ref)) {
-        const objects = [restoredObject(stored, ref, tex)];
-        // a recipe the stored table can't draw is re-solved by the stale check below; missing ones solved here
-        const complete = Object.values(stored.colours).every(
-          (id) => saved.palette.recipes[id],
-        );
-        doc = {
-          objects,
-          setup: history.state.setup,
-          pal: complete
-            ? saved.palette
-            : {
-                ...saved.palette,
-                recipes: solve(
-                  saved.palette,
-                  sceneAreas(objects),
-                  saved.params,
-                  { seeThroughSlot: seeFn, see: seeMatchOf(objects) },
-                ).recipes,
-              },
-          hidden: saved.hidden,
-          params: saved.params,
-          selected: [],
-          active: saved.active,
-        };
-      } else {
-        const objects = [placedObject(ref, stem(n), { tex })];
-        doc = {
-          ...emptyDoc(DEFAULT_PARAMS, history.state.setup),
-          objects,
-          pal: initPalette(objects, DEFAULT_PARAMS, undefined, seeFn, glass),
-        };
-      }
-      if (saved || initial) {
-        // these files came from the store: do not write them back
-        if (ref.files) fileSync.prime(ref.files, stored?.record ?? FILES_KEY);
-        history.reset(doc);
-        installed.current = history.state;
-      } else history.commit(doc, 'Open model');
-    },
-    [seeFn, history, fileSync],
-  );
-
-  // A palette is solved on the table in effect, so a model is installed only once the stored setup's table is:
-  // the old spools' table is fetched, and mixes solved before it arrives can be drawn by it too, so nothing
-  // would mark them stale.
-  const [startup] = useState(() => {
-    let done = () => {};
-    const restored = new Promise<void>((resolve) => (done = resolve));
-    return { restored, done };
-  });
-  const setupInEffect = useCallback(async () => {
-    await startup.restored;
-    await Sets.setupSettled();
-  }, [startup]);
-
-  const openBytes = useCallback(
-    async (
-      bytes: ArrayBuffer,
-      n: string,
-      seq = ++loadSeq.current,
-      glass?: string,
-    ) => {
-      setBusy(true);
-      try {
-        const loaded = await readThreemf(bytes, addAbort.current.signal);
-        if (seq !== loadSeq.current) return false;
-        await loadPrepared(loaded);
-        await setupInEffect();
-        if (seq !== loadSeq.current) return false;
-        setLoaded(
-          {
-            loaded,
-            source: null,
-            texInfo: null,
-            files: [{ name: n, data: bytes }],
-          },
-          n,
-          { glass },
-        );
-        return true;
-      } catch (e) {
-        if (seq !== loadSeq.current) return false;
-        restoreRef.current = null;
-        fail(`${n} could not be read`, (e as Error).message, true);
-        return false;
-      } finally {
-        if (seq === loadSeq.current) setBusy(false);
-      }
-    },
-    [setLoaded, fail, setupInEffect],
-  );
-
-  /** Run palette reduction + painting for a textured source and (re)optimize colors. */
-  const runTextured = useCallback(
-    async (
-      /** the source of a model that is open, or the files of one being opened */
-      from: SourceMesh | InputFile[],
-      p: TexParams,
-      /** a file being opened; else the object of the plate converted again */
-      n?: string,
-      files?: StoredFile[],
-      id?: number,
-      /** what was given, to try again with more if the model lacks files */
-      retry?: (more: File[]) => void,
-    ) => {
-      const seq = ++texSeq.current;
-      texStep.current.queued = false;
-      texStep.current.running = true;
-      setProcessing(true);
-      // a file being opened: openFiles cleared the message when it was asked for, and a later one is to stay
-      if (n === undefined) setProblem(null);
-      await tick(); // let "Processing…" paint before the synchronous work
-      try {
-        await setupInEffect();
-        // a newer open meanwhile: its conversion is not to be ended by this one
-        if (seq !== texSeq.current) return;
-        // another model starts from the default, a restored one from what it was saved with
-        const saved = restoreRef.current;
-        const mode =
-          (n === undefined
-            ? history.state.params.matchMode
-            : (saved?.objects[0]?.texMode ?? saved?.params.matchMode)) ??
-          'baseline';
-        let src: SourceMesh;
-        let r: Awaited<ReturnType<typeof convert>>;
-        if (Array.isArray(from)) {
-          cancelConversion();
-          converting.current = new AbortController();
-          ({ src, converted: r } = await readTextured(
-            from,
-            p,
-            mode,
-            converting.current.signal,
-          ));
-        } else {
-          src = from;
-          r = await convert(src, p, mode);
-        }
-        if (seq !== texSeq.current) return;
-        await loadPrepared(r.model);
-        if (seq !== texSeq.current) return;
-        const ref: ModelRef = {
-          loaded: r.model,
-          source: src,
-          texMode: mode,
-          texInfo: {
-            leaves: r.stats.leaves,
-            tris: r.stats.sourceTris,
-            warnings: src.warnings,
-          },
-          files:
-            files ??
-            history.state.objects.find((o) => o.id === id)?.source.files ??
-            null,
-        };
-        if (n !== undefined) setLoaded(ref, n, { tex: p });
-        else {
-          madeTex.current = p;
-          const next = (d: ProjectDoc): ProjectDoc => {
-            const r = withSource(d, id!, ref, p);
-            return {
-              ...d,
-              objects: [...r.objects],
-              pal:
-                r.objects.length === 1
-                  ? initPalette(r.objects, d.params, d.pal, seeFn)
-                  : {
-                      ...r.pal,
-                      recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
-                        seeThroughSlot: seeFn,
-                        see: seeMatchOf(r.objects),
-                      }).recipes,
-                    },
-              selected: [],
-            };
-          };
-          const t = texStep.current;
-          if (!t.token || !history.amend(t.token, next)) {
-            history.commit(next(history.state), 'Change texture colours');
-            t.token = history.token();
-          }
-        }
-      } catch (e) {
-        const { stage, missing } = e as Partial<LoadError>;
-        if (seq === texSeq.current) {
-          if (missing && retry)
-            fail(`${n} could not be read`, undefined, false, {
-              label: addFilesLabel(missing),
-              kinds: missing,
-              take: retry,
-            });
-          else
-            fail(
-              stage === 'read'
-                ? `${n} could not be read`
-                : 'The model could not be processed',
-              (e as Error).message,
-              stage === 'read',
-            );
-        }
-      } finally {
-        if (seq === texSeq.current) {
-          setProcessing(false);
-          texStep.current.running = false;
-          settleTexStep();
-        }
-      }
-    },
-    [setLoaded, history, seeFn, fail, convert, cancelConversion, setupInEffect],
-  );
-
-  const openFiles = useCallback(
-    async (given: Given, restoring = false, glass?: string) => {
-      // before anything here clears the message
-      const pending = problemRef.current;
-      let files: File[];
-      let container: string | undefined;
-      // only a ZIP or a folder is read first: plain files are taken on at once
-      if (isReady(given)) files = given;
-      else {
-        const mine = ++loadSeq.current;
-        setProblem(null);
-        setBusy(true);
-        try {
-          ({ files, container } = await intake(given));
-        } catch (e) {
-          if (mine !== loadSeq.current) return;
-          setBusy(false);
-          const what = (e as Partial<IntakeError>).what ?? 'The folder';
-          fail(`${what} could not be read`, (e as Error).message, true);
-          return;
-        }
-        if (mine !== loadSeq.current) return;
-        setBusy(false);
-      }
-      const ok = files.filter((f) => isSupportedName(f.name));
-      const complete = companionsRef.current(ok, pending);
-      if (complete) return complete.apart();
-      if (!ok.length || (container && !ok.some((f) => isModelName(f.name)))) {
-        fail(
-          `${container ?? files[0]?.name ?? 'This file'} is not a model`,
-          NOT_A_MODEL,
-          true,
-        );
-        return;
-      }
-      const seq = ++loadSeq.current;
-      // before the first await: a message about a file given meanwhile is to stay
-      setProblem(null);
-      // another model: what is still being converted or restored is not wanted any more
-      cancelConversion();
-      texSeq.current++;
-      texStep.current.running = false;
-      setProcessing(false);
-      if (!restoring) restoreRef.current = null;
-      addAbort.current.abort();
-      addAbort.current = new AbortController();
-      const threemf = ok.find((f) => extOf(f.name) === '3mf');
-      if (threemf) {
-        const bytes = await threemf.arrayBuffer();
-        await openBytes(bytes, leaf(threemf.name), seq, glass);
-        return;
-      }
-      const main = ok.find((f) => isTexturedName(f.name));
-      if (!main) {
-        // the read this one replaced does not end it any more
-        setBusy(false);
-        fail(
-          'Add the model file too',
-          'Drop the model together with its textures.',
-          true,
-        );
-        return;
-      }
-      setBusy(true);
-      setProcessing(true);
-      const name = leaf(main.name);
-      // the model first, with what can belong to it: it is what a restore reads again
-      const own = [main, ...ok.filter((f) => !isModelName(f.name))];
-      try {
-        await tick();
-        const inputs: InputFile[] = await Promise.all(
-          own.map(async (f) => ({
-            name: f.name,
-            data: new Uint8Array(await f.arrayBuffer()),
-          })),
-        );
-        if (seq !== loadSeq.current) return;
-        const p = restoreRef.current?.objects[0]?.tex ?? {
-          sizeMm: DEFAULT_CONVERT.sizeMm,
-          paletteSize: DEFAULT_CONVERT.paletteSize,
-        };
-        // the copies to store are made first: reading takes the inputs' buffers
-        const stored = inputs.map((f) => ({
-          name: f.name,
-          data: f.data.slice().buffer,
-        }));
-        await runTextured(inputs, p, name, stored, undefined, (more) =>
-          openRef.current(withCompanions(own, more)),
-        );
-      } catch (e) {
-        if (seq !== loadSeq.current) return;
-        fail(`${name} could not be read`, (e as Error).message, true);
-        setProcessing(false);
-      } finally {
-        if (seq === loadSeq.current) setBusy(false);
-      }
-    },
-    [openBytes, runTextured, fail, cancelConversion],
-  );
-  const problemRef = useRef<Problem['addFiles']>(undefined);
-  problemRef.current = problem?.addFiles;
-  const companionsRef = useRef<
-    (
-      files: File[],
-      pending: Problem['addFiles'],
-    ) =>
-      { apart: () => void; inTurn: (seq: number) => Promise<void> } | undefined
-  >(() => undefined);
-  const openRef = useRef((_: File[]) => {});
-  openRef.current = (files) => void openFiles(files);
-
   const [showExamples, setShowExamples] = useState(false);
-  const loadExample = useCallback(
-    async ({ file, glass }: ExampleModel) => {
-      setProblem(null);
-      try {
-        await openFiles([await fetchExample(file)], false, glass);
-      } catch {
-        fail('The example is missing', 'Open your own model instead.', true);
-      }
-    },
-    [openFiles, fail],
-  );
-
-  const addExample = async ({ file, glass }: ExampleModel) => {
-    setProblem(null);
-    try {
-      addModels([await fetchExample(file)], glass);
-    } catch {
-      fail('The example is missing', 'Open your own model instead.', true);
-    }
-  };
-
-  // Re-run reduction when size / palette size change (debounced). `lastTex` holds the settings the
-  // current reduction was made with, so a load doesn't trigger a re-run but the first user change does.
-  const lastTex = useRef<{ s: number; p: number } | null>(null);
-  const madeTex = useRef<TexParams | null>(null);
-  // a model the document brings (a load, an undo) sets the sliders to the settings it was made with
-  useEffect(() => {
-    const t = (modelRef?.source && object?.tex) || null;
-    // the model this run just made: the sliders already hold these (or newer) settings
-    if (t && t === madeTex.current) {
-      madeTex.current = null;
-      return;
-    }
-    lastTex.current = t ? { s: t.sizeMm, p: t.paletteSize } : null;
-    if (t) setTex(t);
-  }, [modelRef]);
-  useEffect(() => {
-    const last = lastTex.current;
-    if (!source || !last) return;
-    if (last.s === tex.sizeMm && last.p === tex.paletteSize) return;
-    lastTex.current = { s: tex.sizeMm, p: tex.paletteSize };
-    texStep.current.queued = true;
-    const h = setTimeout(
-      () => void runTextured(source, tex, undefined, undefined, object?.id),
-      350,
-    );
-    return () => {
-      clearTimeout(h);
-      texStep.current.queued = false;
-    };
-  }, [tex.sizeMm, tex.paletteSize]);
-
-  /** A project of several back from the store: every object whose files can still be read. */
-  const restoreMany = useCallback(
-    async (saved: ProjectState) => {
-      const seq = ++loadSeq.current;
-      setBusy(true);
-      const found: { o: ProjectState['objects'][number]; ref: ModelRef }[] = [];
-      const texOf = new Map<number, TexParams>();
-      // the shares of a file have one record: it is read once
-      const files3mf = new Map<string, Promise<ReadModel | undefined>>();
-      const readRecord = async (o: ProjectState['objects'][number]) => {
-        const files = await loadProjectFiles(o.record);
-        const [m] = files ? modelsIn(files.map(toFile)) : [];
-        return (
-          m &&
-          readModel(m, {
-            tex: o.tex ?? undefined,
-            mode: o.texMode ?? saved.params.matchMode ?? 'baseline',
-            signal: addAbort.current.signal,
-          })
-        );
-      };
-      for (const o of saved.objects) {
-        try {
-          let reading = o.items ? files3mf.get(o.record) : undefined;
-          if (!reading) {
-            reading = readRecord(o);
-            if (o.items) files3mf.set(o.record, reading);
-          }
-          const read = await reading;
-          if (!read) continue;
-          const r = o.items
-            ? { ...read, ref: shareOf(read.ref, o.items) }
-            : read;
-          if (!coversModel(saved, o, r.ref)) continue;
-          found.push({ o, ref: r.ref });
-          if (r.tex) texOf.set(o.id, r.tex);
-        } catch (e) {
-          if (seq !== loadSeq.current) return;
-          fail(`${o.name} could not be read`, (e as Error).message, true);
-        }
-        if (seq !== loadSeq.current) return;
-      }
-      setBusy(false);
-      if (!found.length) return;
-      // the colours of an object that is gone leave with it
-      let kept = {
-        objects: saved.objects as Pick<PlacedObject, 'id' | 'colours'>[],
-        pal: saved.palette,
-      };
-      for (const { id } of saved.objects)
-        if (!found.some((f) => f.o.id === id))
-          kept = removeObject(kept.objects, kept.pal, id);
-      const restored = found.map(({ o, ref }) =>
-        restoredObject(o, ref, texOf.get(o.id)),
-      );
-      const complete = Object.keys(kept.pal.targets).every(
-        (id) => kept.pal.recipes[+id],
-      );
-      for (const { o, ref } of found)
-        if (ref.files) fileSync.prime(ref.files, o.record);
-      history.reset({
-        objects: restored,
-        setup: history.state.setup,
-        pal: complete
-          ? kept.pal
-          : {
-              ...kept.pal,
-              recipes: solve(kept.pal, sceneAreas(restored), saved.params, {
-                seeThroughSlot: seeFn,
-                see: seeMatchOf(restored),
-              }).recipes,
-            },
-        hidden: saved.hidden,
-        params: saved.params,
-        selected: [],
-        active: saved.active,
-      });
-      installed.current = history.state;
-    },
-    [history, fileSync, fail, seeFn],
-  );
-
-  /**
-   * Objects onto the plate, one undo step. A file with several plates, open or added, is split: its arrangement on
-   * them is lost. One that cannot be split cannot be joined: nothing changes then.
-   */
-  const addNow = async (
-    given: Given,
-    seq: number,
-    pending: Problem['addFiles'],
-    glass?: string,
-  ) => {
-    // cancelled or replaced while it waited its turn
-    if (seq !== loadSeq.current) return;
-    let files: File[];
-    let container: string | undefined;
-    try {
-      ({ files, container } = await intake(given));
-    } catch (e) {
-      const what = (e as Partial<IntakeError>).what ?? 'The folder';
-      fail(`${what} could not be read`, (e as Error).message);
-      return;
-    }
-    const complete = companionsRef.current(files, pending);
-    if (complete) return complete.inTurn(seq);
-    const list = modelsIn(files);
-    if (!list.length) {
-      fail(
-        `${container ?? files[0]?.name ?? 'This file'} is not a model`,
-        NOT_A_MODEL,
-      );
-      return;
-    }
-    const refuse = (file: string, n: number) => fail(`${file} has ${n} plates`);
-    let file = list[0].name;
-    try {
-      const manyPlates = new Set<ModelRef>();
-      /** whether it can go on the plate, noting whether it is split for that */
-      const joinable = async (ref: ModelRef, name: string) => {
-        const n = isShare(ref.loaded) ? 1 : await platesIn(ref);
-        if (n < 2) return true;
-        if ((ref.loaded.items?.length ?? 0) < 2) {
-          refuse(name, n);
-          return false;
-        }
-        manyPlates.add(ref);
-        return true;
-      };
-      for (const o of history.state.objects)
-        if (!(await joinable(o.source, `${o.name}.3mf`))) return;
-      const read = [];
-      for (const m of list) {
-        file = m.name;
-        const r = await readModel(m, {
-          mode: history.state.params.matchMode ?? 'baseline',
-          signal: addAbort.current.signal,
-        });
-        if (!(await joinable(r.ref, m.name))) return;
-        read.push({ ...r, name: stem(m.name) });
-      }
-      const d = history.state;
-      // the model was closed or replaced meanwhile
-      if (seq !== loadSeq.current || !d.objects.length) return;
-      let next = { objects: d.objects, pal: d.pal, hidden: d.hidden };
-      const split = (o: PlacedObject) => {
-        if (manyPlates.has(o.source)) next = splitObject(next, o.id);
-      };
-      d.objects.forEach(split);
-      for (const r of read) {
-        const object = placedObject(r.ref, r.name, { tex: r.tex });
-        next = { ...next, ...joinObject(next.objects, next.pal, object) };
-        const joined = next.objects[next.objects.length - 1];
-        next = { ...next, pal: withGlass(next.pal, joined, glass) };
-        split(next.objects[next.objects.length - 1]);
-      }
-      history.commit(
-        {
-          ...d,
-          objects: next.objects,
-          hidden: next.hidden,
-          pal: {
-            ...next.pal,
-            recipes: solve(next.pal, sceneAreas(next.objects), d.params, {
-              seeThroughSlot: seeFn,
-              see: seeMatchOf(next.objects),
-            }).recipes,
-          },
-          selected: [],
-        },
-        'Add model',
-      );
-      setPick({
-        id: next.objects[next.objects.length - 1].id,
-        filter: false,
-      });
-      const apart = manyPlates.size ? apartNote(next.objects) : null;
-      if (apart) setInfo(apart, { warn: true });
-    } catch (e) {
-      const { missing } = e as Partial<LoadError>;
-      if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
-        missing
-          ? fail(`${file} could not be read`, undefined, false, {
-              label: addFilesLabel(missing),
-              kinds: missing,
-              take: (more) => addModels([...files, ...more]),
-            })
-          : fail(`${file} could not be read`, (e as Error).message);
-    }
-  };
-  const addNowRef = useRef(addNow);
-  addNowRef.current = addNow;
-  /** one after the other: each works on what is there when its turn comes */
-  const inTurn = (job: (seq: number) => Promise<void>) => {
-    const seq = loadSeq.current;
-    setProblem(null);
-    setAdding((n) => n + 1);
-    addQueue.current = addQueue.current
-      .then(() => job(seq))
-      .finally(() => setAdding((n) => n - 1));
-  };
-  const addModels = (given: Given, glass?: string) => {
-    // before inTurn clears the message
-    const pending = problemRef.current;
-    inTurn((seq) => addNowRef.current(given, seq, pending, glass));
-  };
-
-  /**
-   * The object read again with more files among its own, one undo step, keeping its place and size. Files that
-   * change nothing are kept without a step, for what is added next.
-   */
-  const completeNow = async (id: number, more: File[], seq: number) => {
-    if (seq !== loadSeq.current) return;
-    const was = history.state.objects.find((o) => o.id === id);
-    if (!was?.source.files || !was.tex) return;
-    try {
-      const { files } = await intake(more);
-      const [m] = modelsIn(withCompanions(was.source.files.map(toFile), files));
-      const { ref } = await readModel(m, {
-        tex: was.tex,
-        mode: history.state.params.matchMode ?? 'baseline',
-        signal: addAbort.current.signal,
-      });
-      const d = history.state;
-      const now = d.objects.find((o) => o.id === id);
-      if (seq !== loadSeq.current || !now) return;
-      // converted again meanwhile: once more, on top of that
-      if (now.source !== was.source) return completeNow(id, more, seq);
-      const withRef = (source: ModelRef) => ({
-        ...d,
-        objects: d.objects.map((o) => (o.id === id ? { ...o, source } : o)),
-      });
-      const sameColours =
-        deepEqual(now.source.loaded.sourcePalette, ref.loaded.sourcePalette) &&
-        now.source.loaded.states.length === ref.loaded.states.length &&
-        now.source.loaded.states.every((v, i) => v === ref.loaded.states[i]);
-      if (
-        sameColours &&
-        deepEqual(now.source.source?.missing, ref.source?.missing)
-      ) {
-        const restored = installed.current === d;
-        history.replace(withRef({ ...now.source, files: ref.files }));
-        if (restored) installed.current = history.state;
-        return;
-      }
-      // a size or palette change still being made is of the old files
-      cancelConversion();
-      texSeq.current++;
-      texStep.current = { ...texStep.current, queued: false, running: false };
-      setProcessing(false);
-      if (sameColours) history.commit(withRef(ref), 'Add files');
-      else {
-        const edited = objectHasEdits(now, d.pal);
-        const r = withSource(d, id, ref, was.tex);
-        history.commit(
-          {
-            ...d,
-            objects: [...r.objects],
-            pal:
-              r.objects.length === 1
-                ? initPalette(r.objects, d.params, d.pal, seeFn)
-                : {
-                    ...r.pal,
-                    recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
-                      seeThroughSlot: seeFn,
-                      see: seeMatchOf(r.objects),
-                    }).recipes,
-                  },
-            selected: [],
-          },
-          'Add files',
-        );
-        if (edited)
-          setInfo('Colour edits reset', {
-            sticky: true,
-            warn: true,
-            undo: () => undo(),
-          });
-      }
-    } catch (e) {
-      if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
-        fail(
-          `${(e as Partial<IntakeError>).what ?? was.name} could not be read`,
-          (e as Error).message,
-        );
-    }
-  };
-  const completeRef = useRef(completeNow);
-  completeRef.current = completeNow;
-  // files of a model dropped or chosen without it do what the "Add ..." button does
-  companionsRef.current = (files, pending) => {
-    const to = takerOf(
-      history.state.objects.map((o) => ({
-        id: o.id,
-        missing: (o.source.files && o.source.source?.missing) || [],
-        wants: o.source.source?.wants ?? [],
-        model: o.source.files?.[0]?.name ?? '',
-      })),
-      files,
-      pending?.kinds ?? [],
-      object?.id,
-    );
-    if (to === undefined) return undefined;
-    if (to === 'pending') {
-      const take = async () => pending!.take(files);
-      return { apart: () => void take(), inTurn: take };
-    }
-    const run = (seq: number) => completeRef.current(to, files, seq);
-    return { apart: () => inTurn(run), inTurn: run };
-  };
-  // the row that takes the keyboard focus: the first object of a split
-  const [focusRow, setFocusRow] = useState<number | null>(null);
-  const splitModel = (id: number) => {
-    const d = history.state;
-    const { ids, ...next } = splitObject(d, id);
-    if (!ids.length) return;
-    history.commit(
-      { ...d, ...next, objects: [...next.objects], selected: [] },
-      'Split model',
-    );
-    setPick(null);
-    setFocusRow(ids[0]);
-    const apart = apartNote(next.objects);
-    if (apart) setInfo(apart, { warn: true });
-  };
-  const removeModel = (id: number) => {
-    const d = history.state;
-    const r = removeObject(d.objects, d.pal, id);
-    const row = (x: number) => r.rows(x);
-    history.commit(
-      {
-        ...d,
-        objects: r.objects,
-        pal: {
-          ...r.pal,
-          recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
-            seeThroughSlot: seeFn,
-            see: seeMatchOf(r.objects),
-          }).recipes,
-        },
-        hidden: d.hidden.flatMap((x) => row(x) ?? []),
-        active: d.active === null ? null : (row(d.active) ?? null),
-        selected: [],
-      },
-      'Remove model',
-    );
-    setPick(null);
-  };
-
   // files dragged over an open model: Add to plate or Open
   const [dragging, setDragging] = useState(false);
   const hasModel = !!model;
@@ -1627,7 +759,7 @@ export default function App({
       try {
         await Sets.restoreSetup();
       } finally {
-        startup.done();
+        setupRestored();
       }
       // the stored setup is the first state of the timeline, not a step
       history.replace({ ...history.state, setup: Sets.getSetupState() });
@@ -1659,9 +791,7 @@ export default function App({
       else if (sess.project) {
         const files = await loadProjectFiles(sess.project.objects[0].record);
         if (files) {
-          restoreRef.current = sess.project;
-          await openFiles(files.map(toFile), true);
-          restoreRef.current = null;
+          await restoreFiles(sess.project, files);
         }
       }
       setHydrated(true);
@@ -1722,74 +852,42 @@ export default function App({
 
   // recipes of a previous filament set / table are unknown to the new table: re-solve before rendering them
   const stale = isStale(pal);
-  // the document a load, an undo or a redo installed: a normaliser change to it is not a step (the step it
-  // belongs to is already on the timeline, or it is the first state)
-  const installed = useRef<ProjectDoc | null>(null);
   // picking a colour closes Setup, which would cover its inspector; a colour that comes selected with a
   // restored project is nobody's pick and leaves what the user has opened meanwhile
   useEffect(() => {
     if (active !== null && history.state !== installed.current)
       setShowPrinter(false);
   }, [active, history]);
-  /** A change the app makes on its own: one labelled step, or none while the present is a restored state. */
-  const systemChange = useCallback(
-    (label: string, next: ProjectDoc) => {
-      if (history.state === installed.current) {
-        history.replace(next);
-      } else if (
-        // what a setup change makes stale is part of that change
-        !(setupToken.current && history.amend(setupToken.current, () => next))
-      )
-        history.commit(next, label);
-    },
-    [history],
-  );
-  // the table of a setup that undo or redo just put back is still being made active: its palette is not stale
-  const settling = Sets.isApplyingSetup();
-  useEffect(() => {
-    if (!stale || !shapes.length || settling) return;
-    const d = history.state;
-    systemChange('Update colours for the new filaments', {
-      ...d,
-      pal: refreshStale(d.pal, areas, d.params, seeFn, seeMatchOf(d.objects)),
-    });
-    // `pal` and `setupVersion` are triggers: the colours are refreshed again after any change of them while stale
-  }, [
-    stale,
-    shapes,
-    pal,
-    settling,
-    setupVersion,
-    history,
-    seeFn,
+  const {
     systemChange,
-  ]);
-
-  // after a calibration the recipes the palette uses are re-baked at the finer noise target in the background
-  // (lib/calibration/refine.ts); the table swap that follows re-solves and previews as any table change does
-  useEffect(() => {
-    if (!stale)
-      requestRefine(
-        Object.values(pal.recipes).filter((r) => hasRecipe(r)),
-        {
-          // a locked or hand-set group is not chosen by the optimizer, so its target has no near candidates
-          hexes: Object.entries(pal.targets)
-            .filter(([e]) => !pal.locked.includes(+e))
-            .map(([, hex]) => hex),
-          lambda: pal.lambda,
-        },
-      );
-  }, [
-    pal.recipes,
-    pal.targets,
-    pal.locked,
-    pal.lambda,
+    solved,
+    edit,
+    takeReloaded,
+    afterStep,
+    reoptimizeAll,
+    reoptLater,
+    lateColours,
+    takeFinishedEstimate,
+    recordExport,
+    keepExport,
+    updateForEstimate,
+  } = useResolve({
+    history,
+    installed,
+    gesture,
+    doc: { objects, pal, params },
+    model,
     stale,
+    areas,
+    shapes,
+    seeFn,
+    setInfo,
+    setupVersion,
     tableEpoch,
     calActive,
-  ]);
-  useEffect(() => cancelRefine, []);
-
+    corrVersion,
+    estimateState,
+  });
   const groups = useMemo(() => buildGroups(pal, areas), [pal, areas]);
   /** the colour of every colour id in its file, before any edit */
   const modelTargets = useMemo(() => {
@@ -1799,56 +897,6 @@ export default function App({
     return t;
   }, [plateColours]);
 
-  /** The forced solve of the current palette against the table in effect (what a re-solve would apply). */
-  const solveAgain = (hook = true) => {
-    const rec = solve(pal, areas, params, {
-      force: true,
-      seeThroughSlot: seeFn,
-      see: seeMatchOf(objects),
-    }).recipes;
-    return hook && window.__p3cForceResolveChange
-      ? forceChange(pal, areas, rec)
-      : rec;
-  };
-  const solveAgainRef = useRef(solveAgain);
-  solveAgainRef.current = solveAgain;
-  const solved = (
-    next: PaletteState,
-    force: boolean,
-    p: OptimizerParams = params,
-    of: readonly PlacedObject[] = history.state.objects,
-  ): PaletteState => ({
-    ...next,
-    recipes: solve(next, areas, p, {
-      force,
-      seeThroughSlot: seeFn,
-      see: seeMatchOf(of),
-    }).recipes,
-  });
-  /**
-   * A user edit as one undo step. `solve` fills the colours that lack a recipe ('missing') or solves every
-   * unlocked colour again ('all'); `extra` changes other parts of the document in the same step. With a `key`
-   * the edit is part of a gesture: the steps of one gesture are one.
-   */
-  const edit = (
-    label: string,
-    next: PaletteState,
-    o: {
-      solve?: 'missing' | 'all';
-      key?: string;
-      extra?: Partial<ProjectDoc>;
-    } = {},
-  ) => {
-    const d: ProjectDoc = {
-      ...history.state,
-      ...o.extra,
-      pal: o.solve
-        ? solved(next, o.solve === 'all', o.extra?.params ?? params)
-        : next,
-    };
-    if (o.key) gesture.change(o.key, label, d);
-    else history.commit(d, label);
-  };
   /** The mode a switch was made to while colour edits stopped the texture's colours from being redone. */
   const [keptEdits, setKeptEdits] = useState<MatchMode | null>(null);
   useEffect(() => setKeptEdits(null), [modelRef]);
@@ -1941,177 +989,9 @@ export default function App({
   };
   const chooseRef = useRef(chooseMatchMode);
   chooseRef.current = chooseMatchMode;
-  // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
-  const cancelPending = () => {
-    cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
-    texSeq.current++;
-    loadSeq.current++;
-    texStep.current = {
-      ...texStep.current,
-      token: null,
-      queued: false,
-      running: false,
-    };
-    setProcessing(false);
-    setBusy(false);
-  };
-  /** Stop reading a file: the models on the plate stay as they are. */
-  const cancelLoading = () => {
-    cancelPending();
-    restoreRef.current = null;
-  };
   // not while the stored session is read back: what is not restored would be saved as gone
   const onCancelLoading =
     hydrated && (busy || adding > 0) ? cancelLoading : undefined;
-  /** The step that holds the last setup change, while it is the newest: the colours the change made stale join it. */
-  const setupToken = useRef<Token | null>(null);
-  const solvedRef = useRef(solved);
-  solvedRef.current = solved;
-  /** A kept mix whose filament the new set does not have is solved again: say so. */
-  const sayReleased = useCallback(
-    (before: PaletteState, after: PaletteState) => {
-      const n = before.locked.filter((e) => !after.locked.includes(e)).length;
-      if (n)
-        setInfo(
-          n === 1
-            ? '1 kept mix released: filament not in this set'
-            : `${n} kept mixes released: filaments not in this set`,
-        );
-    },
-    [],
-  );
-  /**
-   * The corrections change as soon as the setup is written, but the setup joins the history only once its table is
-   * in effect. A re-solve requested in between was tied to the step before; it belongs to the step that arrives.
-   */
-  const rederivePending = () => {
-    const c = rebakeCause.current;
-    if (c && reoptPending.current.derived)
-      reoptPending.current = {
-        ...reoptPending.current,
-        token: c.token,
-        derived: { join: c.join },
-      };
-  };
-  useEffect(() => {
-    Sets.setSetupObserver(({ state, label, first }) => {
-      const d = history.state;
-      if (d.setup === state) return;
-      // kept mixes follow their filaments to the new slot numbers, in the same step; a released one is solved
-      // at once (the new set's table is in effect)
-      const withSetup = (x: ProjectDoc): ProjectDoc => {
-        if (!x.setup) return { ...x, setup: state };
-        const pal = remapLocks(
-          x.pal,
-          Sets.slotKeys(x.setup),
-          Sets.slotKeys(state),
-        );
-        return {
-          ...x,
-          setup: state,
-          pal:
-            pal === x.pal
-              ? pal
-              : solvedRef.current(pal, false, x.params, x.objects),
-        };
-      };
-      const next = withSetup(d);
-      sayReleased(d.pal, next.pal);
-      if (label === null) {
-        history.replace(next);
-        return;
-      }
-      const t = setupToken.current;
-      if (!first && t && history.amend(t, withSetup)) {
-        rebakeCause.current = { token: history.token(), join: true };
-        rederivePending();
-        return;
-      }
-      const before = history.token();
-      history.commit(next, label);
-      const after = history.token();
-      setupToken.current = after.step !== before.step ? after : null;
-      rebakeCause.current = { token: after, join: setupToken.current !== null };
-      rederivePending();
-    });
-    return () => Sets.setSetupObserver(null);
-  }, [history]);
-  // palettes whose unlocked mixes were solved for other filaments than their state now names: solved again when
-  // undo or redo puts one back
-  const outdated = useRef(new WeakSet<PaletteState>());
-  const [redrawAt, setRedrawAt] = useState<Token | null>(null);
-  // another tab's printers and filament sets go into every state of the timeline, so undo here leaves them alone
-  useEffect(() => {
-    Sets.setSetupRebaseListener((rebase) => {
-      const open = installed.current === history.state;
-      const before = history.state.pal;
-      history.rebase((d) => {
-        const setup = d.setup && rebase(d.setup);
-        if (!d.setup || !setup || setup === d.setup) return d;
-        // each state's kept mixes are relative to its own setup
-        const pal = remapLocks(
-          d.pal,
-          Sets.slotKeys(d.setup),
-          Sets.slotKeys(setup),
-        );
-        const next =
-          pal === d.pal
-            ? pal
-            : solvedRef.current(pal, false, d.params, d.objects);
-        if (
-          outdated.current.has(d.pal) ||
-          Sets.setFilaments(d.setup) !== Sets.setFilaments(setup)
-        )
-          outdated.current.add(next);
-        return { ...d, setup, pal: next };
-      });
-      sayReleased(before, history.state.pal);
-      if (open) installed.current = history.state;
-    });
-    return () => Sets.setSetupRebaseListener(null);
-  }, [history]);
-  useEffect(followOtherTabs, []);
-  // Undo and redo put the setup of the step back with its palette (no solve: the recipes were drawn with it)
-  const restoreSetup = (from: SetupState | null) => {
-    const s = history.state.setup;
-    const applied =
-      s && from && s !== from
-        ? Sets.restoreSetupState(s, from)
-        : Promise.resolve();
-    const token = history.token();
-    if (outdated.current.has(history.state.pal))
-      void applied.then(() => setRedrawAt(token));
-  };
-  // once the setup of that state is in effect: unlocked mixes are derived, locked ones stay
-  useEffect(() => {
-    if (!redrawAt || redrawAt.travel !== history.token().travel) return;
-    const d = history.state;
-    const next = { ...d, pal: solvedRef.current(d.pal, true, d.params) };
-    history.replace(next);
-    installed.current = next;
-  }, [redrawAt, history]);
-  // the records were replaced as a whole (setup cleared or put back): the document takes the setup now in effect,
-  // with the palette it had before a clear that is taken back, else with kept mixes carried over and the rest
-  // solved again
-  const takeReloaded = (before?: PaletteState) => {
-    const d = history.state;
-    const setup = Sets.getSetupState();
-    const carried =
-      before ??
-      (d.setup
-        ? remapLocks(d.pal, Sets.slotKeys(d.setup), Sets.slotKeys(setup))
-        : d.pal);
-    history.replace({
-      ...d,
-      setup,
-      ...(model
-        ? { pal: before ?? solvedRef.current(carried, true, d.params) }
-        : {}),
-    });
-    installed.current = history.state;
-  };
   /** the palette as it was when the last clear or restore began */
   const palBefore = useRef(history.state.pal);
   // a clear can be undone like a step while nothing has been done since
@@ -2164,8 +1044,7 @@ export default function App({
       const from = history.state.setup;
       const ok = history.undo();
       installed.current = history.state;
-      rebakeCause.current = { token: history.token(), join: false };
-      restoreSetup(from);
+      afterStep(from);
       return ok;
     },
     redo: () => {
@@ -2173,8 +1052,7 @@ export default function App({
       const from = history.state.setup;
       const ok = history.redo();
       installed.current = history.state;
-      rebakeCause.current = { token: history.token(), join: false };
-      restoreSetup(from);
+      afterStep(from);
       return ok;
     },
   };
@@ -2188,42 +1066,6 @@ export default function App({
     setHover(null);
     if (!modelRef) setSummaryOpen(false);
   }, [modelRef]);
-  /** Whether the step at `token` (default: the present one) is the setup change that is still the newest step. */
-  const causedBySetup = () =>
-    setupToken.current !== null &&
-    setupToken.current.step === history.token().step;
-  /** Where the background re-bake of the table was asked for: the newest step then, or the state restored. */
-  const rebakeCause = useRef<{ token: Token; join: boolean } | null>(null);
-  /**
-   * Re-solve the unlocked colours as the consequence of a change the user made earlier (a filament change, the
-   * corrections): it joins that change's step while that is the newest, is a step of its own after other
-   * edits, and is dropped when the user has stepped back or forward since the request (`token`), because the
-   * state it was asked for is gone. A restored state takes it without a step, like any normaliser.
-   */
-  const followUp = (token: Token, label: string, join: boolean) => {
-    const derive = (d: ProjectDoc): ProjectDoc => ({
-      ...d,
-      pal: solved(d.pal, true, d.params),
-    });
-    if (history.state === installed.current) {
-      if (token.travel !== history.token().travel) return;
-      const next = derive(history.state);
-      history.replace(next);
-      installed.current = next;
-    } else history.followUp(token, label, derive, join);
-  };
-  /** Solve every unlocked colour again. A `token` makes it a late result of an earlier step, dropped if that step is no longer current. */
-  const reoptimizeAll = (
-    label = 'Re-mix all colours',
-    token: Token | null = null,
-  ) => {
-    if (token)
-      history.amend(token, (d) => ({
-        ...d,
-        pal: solved(d.pal, true, d.params),
-      }));
-    else edit(label, pal, { solve: 'all' });
-  };
   /** Close the inspector; a focus that was inside it goes back to the colour's row. */
   const closeInspector = useCallback(() => {
     const at = document.activeElement;
@@ -2255,105 +1097,6 @@ export default function App({
     document.addEventListener('keydown', onEsc);
     return () => document.removeEventListener('keydown', onEsc);
   }, [closeInspector]);
-  // Slider and by-eye corrections re-solve the unlocked colors on their own, once after the user stops
-  // changing them. 300 ms: longer than the gap between slider-drag events and key repeats, short enough to feel
-  // immediate. The ref makes the timer call the newest closure (latest pal/params).
-  const reoptRef = useRef(reoptimizeAll);
-  reoptRef.current = reoptimizeAll;
-  const reoptPending = useRef<{
-    label: string;
-    token: Token | null;
-    /** an update the app derives from a change (not a user's own step): see `followUp` */
-    derived?: { join: boolean };
-  }>({
-    label: '',
-    token: null,
-  });
-  const [reoptTick, setReoptTick] = useState(0);
-  const lastCorrVersion = useRef(corrVersion);
-  useEffect(() => {
-    if (corrVersion === lastCorrVersion.current) return;
-    lastCorrVersion.current = corrVersion;
-    reoptPending.current = {
-      label: 'Update colours for the print corrections',
-      token: history.token(),
-      derived: { join: causedBySetup() },
-    };
-    setReoptTick((t) => t + 1);
-  }, [corrVersion]);
-  useEffect(() => {
-    if (reoptTick === 0 || !shapes.length) return;
-    const id = setTimeout(() => {
-      const { label, token, derived } = reoptPending.current;
-      guardedRef.current(label, token, derived);
-    }, REOPT_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [reoptTick, shapes]);
-  // a background re-bake of the table after a filament change finished: solve the unlocked colours again
-  const rebakeDone = useSyncExternalStore(
-    Sets.subscribeRebake,
-    Sets.getRebakeDone,
-  );
-  const lastRebake = useRef(rebakeDone);
-  // What an export was made with (a hash of the assignment and the table epoch). A table that arrives afterwards
-  // (a calibration, an edit of the filaments) must not change those colours silently: a change waits for the
-  // user's choice.
-  const [exported, setExported] = useState<{
-    hash: string;
-    epoch: number;
-    corr: number;
-  } | null>(null);
-  const [lateEstimate, setLateEstimate] = useState(false);
-  const refining = useSyncExternalStore(subscribeRefineBusy, getRefineBusy);
-  // no table is on its way: only then does a count of better mixes stand
-  const tableFinal = estimateState === 'finished' && !settling && !refining;
-  /** the colours the notice offers to change: the same solve that accepting it applies */
-  const lateColours = useMemo(
-    () =>
-      lateEstimate && tableFinal ? changedColours(pal, areas, solveAgain()) : 0,
-    [lateEstimate, tableFinal, pal, areas, params, tableEpoch, corrVersion],
-  );
-  /** The usual re-solve of the unlocked colours, unless it would change what was exported: then ask first. */
-  const guardedReopt = (
-    label = 'Update colours for the new estimate',
-    token: Token | null = null,
-    derived?: { join: boolean },
-  ) => {
-    if (exported !== null && exported.hash === recipesHash(pal.recipes)) {
-      if (exported.epoch === tableEpoch) {
-        // the export (or Keep) already decided on this table and these corrections: a late call changes nothing
-        if (exported.corr === Corr.getVersion()) return;
-      } else {
-        // the quick preview's mixes are not what an export would use: the finished estimate comes through here again
-        if (Sets.getEstimateState() !== 'finished') return;
-        if (changedColours(pal, areas, solveAgain()) > 0) {
-          setLateEstimate(true);
-          return;
-        }
-      }
-    }
-    if (derived && token) followUp(token, label, derived.join);
-    else reoptimizeAll(label, token);
-  };
-  const guardedRef = useRef(guardedReopt);
-  guardedRef.current = guardedReopt;
-  useEffect(() => {
-    if (rebakeDone === lastRebake.current) return;
-    lastRebake.current = rebakeDone;
-    if (model) {
-      // the re-bake belongs to the change that started it, or to the state undo or redo put back
-      const c = rebakeCause.current ?? { token: history.token(), join: false };
-      guardedRef.current(undefined, c.token, { join: c.join });
-    }
-  }, [rebakeDone, model, history]);
-  // an edit after the export makes the recorded export obsolete: re-solves go back to the usual behaviour
-  useEffect(() => {
-    if (exported !== null && exported.hash !== recipesHash(pal.recipes)) {
-      setExported(null);
-      setLateEstimate(false);
-    }
-  }, [pal.recipes, exported]);
-
   // thickness does not change with the orientation
   const asLoaded = useMemo(
     () => objects.map((o) => ({ model: o.source.loaded, colours: o.colours })),
@@ -2479,6 +1222,37 @@ export default function App({
       darkVersion,
     ],
   );
+  // what the see-through parts are wanted to be, for the Model view
+  const wantedParts = useMemo(() => {
+    const out: Record<number, WantedPart> = {};
+    for (const r of rowList) {
+      const percent = wantedPercent(r);
+      if (!percent) continue;
+      const part = {
+        lin: hexToLin(preview?.id === r.id ? preview.hex : r.target),
+        percent,
+        mm:
+          typeof r.transparency?.thicknessMm === 'number'
+            ? r.transparency.thicknessMm
+            : partOfGroup(objects, r).mm,
+      };
+      for (const e of r.members) out[e] = part;
+    }
+    return out;
+  }, [rowList, preview]);
+  // the colour each row is to be, by source extruder: the Model view draws this, as its swatch does
+  const targetHex = useMemo(() => {
+    const out: Record<number, string> = {};
+    for (const r of rowList) for (const e of r.members) out[e] = r.target;
+    return out;
+  }, [rowList]);
+  const shownTargets = useMemo(() => {
+    const tried = preview && rowList.find((r) => r.id === preview.id);
+    if (!tried) return targetHex;
+    const out = { ...targetHex };
+    for (const e of tried.members) out[e] = preview.hex;
+    return out;
+  }, [rowList, preview, targetHex]);
   const assignments: ColorAssignment[] = useMemo(
     () =>
       stale
@@ -2545,20 +1319,13 @@ export default function App({
   };
   /** Clear is one undo step: Undo brings back the model with its colours, orientation and selection. */
   const clearModel = () => {
-    cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
+    dropLoads();
     setPick(null);
     setSheetTab('palette');
     setDropped(null);
-    texSeq.current++;
-    loadSeq.current++;
-    setBusy(false);
-    restoreRef.current = null;
     setRotating(false);
     setSummaryOpen(false);
     setHover(null);
-    setProcessing(false);
     setProblem(null);
     setInfo(null);
     history.commit(emptyDoc(params, history.state.setup), 'Clear model');
@@ -2580,71 +1347,6 @@ export default function App({
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
     );
-
-  // the P3C keeps its file name; other printers are named after the profile
-  const exportSuffix =
-    printer.builtin || (!printer.template && printer.modelId === P3C_ID)
-      ? '_P3C'
-      : '_' + printer.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const checklist = useMemo(
-    () =>
-      showChecklist
-        ? buildChecklist({
-            filaments: fset.filaments,
-            physicalSlots: printer.physicalSlots,
-            printerName: printer.name,
-            settings: printProcess.settings,
-            layers: rowList.map((r) => ({
-              id: r.id,
-              recipe: r.recipe,
-              de: r.de,
-              transparency: r.transparency,
-              target: r.target,
-              preview: r.previewHex,
-              previewDark: r.previewDark,
-              seeThroughSlot: r.seeThrough?.slot,
-            })),
-            trust,
-          })
-        : null,
-    [showChecklist, fset, printer, printProcess.settings, rowList, trust],
-  );
-  /** the exporter for the dialog: resolves with the file, or rejects with the reason it refuses */
-  const buildExport = async (signal: AbortSignal) => {
-    // the same top recipes as the preview, also when asked for before they were computed
-    const release = hurryBackground();
-    try {
-      await ensureTopRecipes(
-        assignments.map((a) => a.recipe),
-        slopedNeededRef.current(pal.recipes),
-      );
-    } finally {
-      release();
-    }
-    signal.throwIfAborted();
-    return exportScene(
-      objects.map((o, i) => ({
-        model: oriented[i].model!,
-        colours: o.colours,
-        name: o.name,
-      })),
-      assignments,
-      {
-        seeThroughExtruders: seeExtruders,
-        topRecipe: true,
-        onTopReport: (r) => console.info('top recipe export', r),
-      },
-      (job) => exportInWorker(job, signal),
-    );
-  };
-  const saveExport = async (bytes: Uint8Array) => {
-    const r = await saveFile(
-      `${exportBase}${exportSuffix}.3mf`,
-      bytes,
-      'model/3mf',
-    );
-    return { note: r.note };
-  };
 
   const { layerHeight, wallLoops: walls } = printProcess;
   const activeRow = useMemo(
@@ -2827,83 +1529,40 @@ export default function App({
     }
   };
   const canExport = !!model && setupProblems.length === 0 && !stale;
-  // Export needs the finished colour estimate: wait for it, solve the unlocked colours again with it, then open the
-  // checklist. When the estimate failed, the export goes on with the simplified preview and says so.
-  const [exportWaiting, setExportWaiting] = useState<
-    'estimate' | 'slopes' | null
-  >(null);
-  const exportAbort = useRef<AbortController | null>(null);
-  const cancelExportWait = () => exportAbort.current?.abort();
-  // what of the files' own settings a project of several drops
-  const [dropped, setDropped] = useState<Dropped | null>(null);
-  const droppedNote = async (): Promise<Dropped | null> => {
-    const all = history.state.objects;
-    if (all.length < 2 && !(all[0] && isShare(all[0].source.loaded)))
-      return null;
-    const zips = new Set(
-      all.flatMap(
-        (o) =>
-          (o.source.loaded.raw as Partial<RawModel> | undefined)?.zip ?? [],
-      ),
-    );
-    return droppedByJoin([...zips], String(printProcess.layerHeight));
-  };
-  const requestExport = async () => {
-    setDropped(await droppedNote());
-    let assigned: Record<number, Recipe> | undefined;
-    // the export is made of the orientation on screen: its job may still be running
-    await settled();
-    if (Sets.getEstimateState() === 'provisional') {
-      const ac = new AbortController();
-      exportAbort.current = ac;
-      setExportWaiting('estimate');
-      let st: Awaited<ReturnType<typeof Sets.finishEstimate>>;
-      try {
-        st = await Sets.finishEstimate(ac.signal);
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') throw e;
-        return; // cancelled: the estimate carries on in the background
-      } finally {
-        if (exportAbort.current === ac) exportAbort.current = null;
-        setExportWaiting(null);
-      }
-      lastRebake.current = Sets.getRebakeDone();
-      // what this export is made with: what the next solve gives, recorded before it is applied
-      assigned = solveAgainRef.current(false);
-      reoptRef.current('Update colours for the finished estimate');
-      setInfo(st === 'simplified' ? 'Rough estimate: no transparency' : null, {
-        sticky: true,
-      });
-    }
-    // the sloped faces' colours of a new table: wait for them here, with their progress
-    const used = Object.values(assigned ?? pal.recipes).filter((r) =>
-      hasRecipe(r),
-    );
-    const sloped = slopedNeededRef.current(assigned ?? pal.recipes);
-    if (!topRecipesReady(sloped)) {
-      const ac = new AbortController();
-      exportAbort.current = ac;
-      setExportWaiting('slopes');
-      const release = hurryBackground();
-      await Promise.race([
-        ensureTopRecipes(used, sloped),
-        new Promise<void>((done) =>
-          ac.signal.addEventListener('abort', () => done()),
-        ),
-      ]);
-      release();
-      if (exportAbort.current === ac) exportAbort.current = null;
-      setExportWaiting(null);
-      if (ac.signal.aborted) return; // cancelled: the bake carries on in the background
-    }
-    setExported({
-      hash: recipesHash(assigned ?? pal.recipes),
-      epoch: getTableEpoch(),
-      corr: Corr.getVersion(),
-    });
-    setLateEstimate(false);
-    setShowChecklist(true);
-  };
+  const {
+    exportWaiting,
+    cancelExportWait,
+    dropped,
+    setDropped,
+    requestExport,
+  } = useExportFlow({
+    history,
+    layerHeight: printProcess.layerHeight,
+    settled,
+    recipes: pal.recipes,
+    slopedNeededRef,
+    takeFinishedEstimate,
+    setInfo,
+    onReady: (recipes) => {
+      recordExport(recipes);
+      setShowChecklist(true);
+    },
+  });
+  const { exportSuffix, checklist, buildExport, saveExport } = useExportFile({
+    showChecklist,
+    fset,
+    printer,
+    settings: printProcess.settings,
+    rows: rowList,
+    trust,
+    objects,
+    oriented,
+    assignments,
+    recipes: pal.recipes,
+    seeExtruders,
+    slopedNeededRef,
+    baseName: exportBase,
+  });
   const pickFor = (take: (files: File[]) => void) => {
     choosing.current = take;
     fileInput.current?.click();
@@ -2935,230 +1594,56 @@ export default function App({
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
-  const sep = (id: string): MenuEntry => ({ kind: 'sep', id });
   const menus: MenuDef[] = [
-    {
-      id: 'file',
-      label: 'File',
-      items: [
-        {
-          id: 'open',
-          label: 'Open model…',
-          icon: 'folder-open',
-          shortcut: 'Ctrl+O',
-          onSelect: openPicker,
-        },
-        {
-          id: 'add',
-          label: 'Add model…',
-          icon: 'plus',
-          disabled: !model,
-          onSelect: addPicker,
-        },
-        {
-          id: 'example',
-          label: 'Examples…',
-          icon: 'box',
-          onSelect: () => setShowExamples(true),
-        },
-        {
-          id: 'close',
-          label: 'Close model',
-          icon: 'x',
-          disabled: !model,
-          onSelect: clearModel,
-        },
-        {
-          id: 'export',
-          label: 'Export 3MF…',
-          icon: 'download',
-          shortcut: 'Ctrl+E',
-          disabled: !canExport,
-          onSelect: () => void requestExport(),
-        },
-        sep('f1'),
-        {
-          id: 'setup-save',
-          label: 'Save setup…',
-          icon: 'file-down',
-          onSelect: () => void mySetup.save(),
-        },
-        {
-          id: 'setup-load',
-          label: 'Load setup…',
-          icon: 'upload',
-          onSelect: mySetup.choose,
-        },
-        sep('f2'),
-        {
-          id: 'corr-export',
-          label: 'Export print corrections…',
-          icon: 'file-text',
-          disabled: !corrCount,
-          onSelect: () => void exportCorrections(),
-        },
-        {
-          id: 'corr-import',
-          label: 'Import print corrections…',
-          icon: 'arrow-down-to-line',
-          onSelect: () => corrFile.current?.click(),
-        },
-      ],
-    },
-    {
-      id: 'edit',
-      label: 'Edit',
-      items: [
-        {
-          id: 'undo',
-          label: 'Undo',
-          icon: 'undo-2',
-          shortcut: 'Ctrl+Z',
-          disabled: !canUndo,
-          onSelect: undo,
-        },
-        {
-          id: 'redo',
-          label: 'Redo',
-          icon: 'redo-2',
-          shortcut: 'Shift+Ctrl+Z',
-          disabled: !canRedo,
-          onSelect: redo,
-        },
-        sep('e1'),
-        {
-          id: 'reopt',
-          label: 'Re-mix all colours',
-          icon: 'sparkles',
-          disabled: !model,
-          onSelect: () => reoptimizeAll(),
-        },
-        {
-          id: 'orient-reset',
-          label: 'Reset orientation',
-          icon: 'rotate-3d',
-          disabled: !model || isIdentityRot(rot),
-          onSelect: () => orient('Reset orientation', ROT_IDENT),
-        },
-        {
-          id: 'corr-reset',
-          label: corrCount
-            ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
-            : 'Reset print corrections',
-          icon: 'rotate-ccw',
-          disabled: !corrCount,
-          onSelect: () => {
-            Corr.clearAll();
-            setInfo('Print corrections reset');
-          },
-        },
-      ],
-    },
-    {
-      id: 'view',
-      label: 'View',
-      items: [
-        {
-          id: 'painted',
-          label: 'Model colours',
-          checked: mode === 'painted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('painted'),
-        },
-        {
-          id: 'predicted',
-          label: 'Predicted print',
-          checked: mode === 'predicted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('predicted'),
-        },
-        {
-          id: 'see',
-          label: 'Show transparency',
-          checked: transparency,
-          disabled: !model,
-          onSelect: () => setTransparencyPick(!transparency),
-        },
-        sep('v1'),
-        { kind: 'heading', id: 'v-light', label: 'Lighting' },
-        ...LIGHT_PRESETS.map((p) => ({
-          id: `light-${p.id}`,
-          label: p.label,
-          checked: effLight.id === p.id,
-          radio: true,
-          disabled: !model,
-          onSelect: () => pickLight(p.id),
-        })),
-        sep('v2'),
-        {
-          id: 'fit',
-          label: 'Fit view',
-          icon: 'maximize',
-          disabled: !model,
-          onSelect: () => setResetTick((t) => t + 1),
-        },
-      ],
-    },
-    {
-      id: 'calibrate',
-      label: 'Calibrate',
-      items: [
-        {
-          id: 'setup',
-          label: 'Printer and filaments…',
-          icon: 'printer',
-          onSelect: () => setShowPrinter(true),
-        },
-        {
-          id: 'cal',
-          label: 'Calibrate filaments…',
-          icon: 'target',
-          onSelect: () => setShowCal(true),
-        },
-        sep('c1'),
-        {
-          id: 'swatch-print',
-          label: 'Print a swatch',
-          icon: 'file-down',
-          hint: swatchHint(swatch),
-          disabled: !swatch || stale,
-          onSelect: () => {
-            if (swatch)
-              void saveSwatch(swatch, name).then((t) =>
-                setInfo(t, { sticky: true }),
-              );
-          },
-        },
-        {
-          id: 'swatch-photo',
-          label: 'Photograph a printed swatch…',
-          icon: 'camera',
-          hint: 'Or compare by eye: "After printing" on a colour.',
-          disabled: !printedSwatch && (!swatch || stale),
-          onSelect: () => setShowSwatchCal(true),
-        },
-      ],
-    },
-    {
-      id: 'help',
-      label: 'Help',
-      items: [
-        {
-          id: 'guide',
-          label: 'Getting started',
-          icon: 'circle-help',
-          onSelect: () => setGuideOpen(true),
-        },
-        {
-          id: 'credits',
-          label: 'Credits and version',
-          icon: 'info',
-          onSelect: () => setCreditsOpen(true),
-        },
-      ],
-    },
+    fileMenu({
+      hasModel: !!model,
+      canExport,
+      corrCount,
+      mySetup,
+      onOpen: openPicker,
+      onAdd: addPicker,
+      onExamples: () => setShowExamples(true),
+      onClose: clearModel,
+      onExport: () => void requestExport(),
+      onExportCorrections: () => void exportCorrections(),
+      onImportCorrections: () => corrFile.current?.click(),
+    }),
+    editMenu({
+      hasModel: !!model,
+      canUndo,
+      canRedo,
+      corrCount,
+      rot,
+      undo,
+      redo,
+      onRemix: () => reoptimizeAll(),
+      onResetOrientation: () => orient('Reset orientation', ROT_IDENT),
+      setInfo,
+    }),
+    viewMenu({
+      hasModel: !!model,
+      mode,
+      setMode,
+      transparency,
+      setTransparency: setTransparencyPick,
+      lightId: effLight.id,
+      pickLight,
+      onFit: () => setResetTick((t) => t + 1),
+    }),
+    calibrateMenu({
+      swatch,
+      printedSwatch,
+      stale,
+      name,
+      setInfo,
+      onSetup: () => setShowPrinter(true),
+      onCalibrate: () => setShowCal(true),
+      onSwatchPhoto: () => setShowSwatchCal(true),
+    }),
+    helpMenu({
+      onGuide: () => setGuideOpen(true),
+      onCredits: () => setCreditsOpen(true),
+    }),
   ];
   // ---- several objects: the list, the palette's filter and pictures, what the viewer draws ----
   const usedBy = (o: PlacedObject) => new Set(Object.values(o.colours));
@@ -3201,6 +1686,7 @@ export default function App({
       frame,
       assignments: objectAssignments(colours, assignments),
       seeThrough: viewColors && objectColours(colours, viewColors),
+      wanted: objectWanted(colours, wantedParts),
       solid:
         peel &&
         objectExtruders(
@@ -3215,7 +1701,12 @@ export default function App({
         ),
       hidden: objectExtruders(colours, hiddenExtruders),
       highlight: highlight && objectExtruders(colours, highlight),
-      outline: highlight?.every((e) => seeExtruders.includes(e))
+      targets: objectTargets(colours, targetHex),
+      shownTargets: objectShown(colours, shownTargets),
+      // a selection of parts that show through, printed or only wanted: outlined, the same in both views
+      outline: highlight?.every(
+        (e) => seeExtruders.includes(e) || wantedParts[e],
+      )
         ? objectExtruders(colours, highlight)
         : undefined,
       slices: objectTops[at]?.slices,
@@ -3290,9 +1781,7 @@ export default function App({
     setShowChecklist(false);
     const { addTo } = action;
     if (addTo !== undefined)
-      return pickFor((files) =>
-        inTurn((seq) => completeRef.current(addTo, files, seq)),
-      );
+      return pickFor((files) => addFilesTo(addTo, files));
     setSpoolRequest({ ...action });
     setShowPrinter(true);
   };
@@ -3339,129 +1828,32 @@ export default function App({
         }
       : null;
   const sizeControls = (
-    <div className="setpop">
-      <label>
-        Palette size:{' '}
-        <b>
-          {pal.size == null
-            ? 'no limit'
-            : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
-        </b>
-        <Slider
-          min={0}
-          max={sizeMax}
-          step={1}
-          value={pal.size ?? sizeMax}
-          aria-label="Palette size"
-          onChange={(e) => {
-            const v = +e.target.value;
-            edit(
-              'Palette size',
-              { ...pal, size: v >= sizeMax ? null : v },
-              { solve: 'all', key: 'size' },
-            );
-          }}
-        />
-      </label>
-      <ErrorCurve
-        now={summary?.cost}
-        compute={curve}
-        size={pal.size ?? null}
-        max={sizeMax}
-      />
-      <Button
-        icon="rotate-ccw"
-        title="Kept mixes stay as they are"
-        onClick={() => reoptimizeAll()}
-      >
-        Re-mix all
-      </Button>
-    </div>
+    <SizeControls
+      pal={pal}
+      sizeMax={sizeMax}
+      cost={summary?.cost}
+      curve={curve}
+      edit={edit}
+      onRemix={() => reoptimizeAll()}
+    />
   );
   const mixControls = (
-    <div className="palctl">
-      <label className="sliderrow">
-        <span className="two">
-          <span>Simpler mixes</span>
-          <span>Closer colour</span>
-        </span>
-        <Slider
-          aria-label="Simpler mixes or closer colour"
-          min={0}
-          max={LAMBDA_MAX}
-          step={0.05}
-          value={LAMBDA_MAX - (pal.lambda ?? 0)}
-          onChange={(e) => {
-            edit(
-              'Simpler mixes',
-              {
-                ...pal,
-                lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
-              },
-              { key: 'switches' },
-            );
-            reoptPending.current = {
-              label: 'Simpler mixes',
-              token: history.token(),
-            };
-            setReoptTick((t) => t + 1);
-          }}
-        />
-      </label>
-      <div className="matchmode">
-        <span aria-hidden="true">Match colours</span>
-        <Segmented
-          name="Match colours"
-          value={params.matchMode ?? 'baseline'}
-          onChange={(v) =>
-            void chooseMatchMode(
-              v,
-              v === 'baseline' ? 'Keep hue' : 'Closest colour',
-            )
-          }
-          options={[
-            {
-              value: 'baseline',
-              label: 'Keep hue',
-              picture: <Example kind="hue" />,
-            },
-            {
-              value: 'none',
-              label: 'Closest colour',
-              picture: <Example kind="near" />,
-            },
-          ]}
-        />
-        {keptEdits === (params.matchMode ?? 'baseline') && (
-          <p className="hint" role="status">
-            Colour edits kept; texture colours not redone.
-          </p>
-        )}
-        {sameMixes === pal && (
-          <p className="hint" role="status">
-            No mix changed.
-          </p>
-        )}
-      </div>
-      {source && (
-        <label className="sliderrow">
-          <span className="two">
-            <span>
-              Palette colours: <b>{tex.paletteSize}</b>
-            </span>
-          </span>
-          <Slider
-            aria-label="Palette colours"
-            min={2}
-            max={maxPaletteColors(printer.physicalSlots)}
-            step={1}
-            value={tex.paletteSize}
-            {...holdTex}
-            onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })}
-          />
-        </label>
-      )}
-    </div>
+    <MixControls
+      pal={pal}
+      matchMode={params.matchMode}
+      onSimpler={(lambda) => {
+        edit('Simpler mixes', { ...pal, lambda }, { key: 'switches' });
+        reoptLater('Simpler mixes');
+      }}
+      onMatchMode={(v, text) => void chooseMatchMode(v, text)}
+      keptEdits={keptEdits}
+      noMixChanged={sameMixes === pal}
+      textured={!!source}
+      paletteColors={tex.paletteSize}
+      maxColors={maxPaletteColors(printer.physicalSlots)}
+      holdTex={holdTex}
+      onPaletteColors={(paletteSize) => setTex({ ...tex, paletteSize })}
+    />
   );
   const certNote = lessCertain > 0 &&
     calStates.some((c) => c.state !== 'uncalibrated') && (
@@ -4105,28 +2497,11 @@ export default function App({
             kind="warn"
             testId="late-estimate"
             closeLabel="Keep export"
-            onClose={() => {
-              // kept: the guard stays on for every later table, so no route changes these colours silently
-              setLateEstimate(false);
-              setExported({
-                hash: recipesHash(pal.recipes),
-                epoch: tableEpoch,
-                corr: Corr.getVersion(),
-              });
-            }}
+            onClose={keepExport}
             actions={
               <LinkButton
                 onClick={() => {
-                  // the colours the notice counted: the same solve, applied
-                  history.commit(
-                    {
-                      ...history.state,
-                      pal: { ...pal, recipes: solveAgain() },
-                    },
-                    'Update colours for the new estimate',
-                  );
-                  setLateEstimate(false);
-                  setExported(null);
+                  updateForEstimate();
                   setShowChecklist(false);
                 }}
               >

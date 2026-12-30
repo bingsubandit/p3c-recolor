@@ -7,6 +7,7 @@ import {
   predictedLinRegular,
   predictedLinUnder,
   toDisplayLin,
+  fromDisplayLin,
   recipeKey,
 } from '../lib/optimizer';
 import {
@@ -15,6 +16,7 @@ import {
   type OpticsSource,
 } from '../lib/previewOptics';
 import { ROT_IDENT, T_IDENT } from '../lib/orientation';
+import { idealRow } from '../lib/idealPane';
 import { regionExtruders } from '../lib/orient/job';
 import { PAINT_SLICES } from '../lib/topFaceRule';
 import type { LoadedModel } from '../lib/types';
@@ -137,7 +139,10 @@ export function ViewerObject({
     highlight: chosen = null,
     outline,
     slices,
-    solid = EMPTY,
+    solid: printedSolid = EMPTY,
+    wanted,
+    targets,
+    shownTargets,
   } = object;
   const { id, base, prepared, pose, result } = frame;
 
@@ -229,18 +234,34 @@ export function ViewerObject({
     world.render();
   }, [world, sc, result]);
 
+  // the Model view peels the parts wanted see-through, drawn as ideal panes; the printed view what prints so
+  const ideal = mode !== 'predicted';
+  const wants = transparency && Object.keys(wanted ?? {}).length > 0;
+  const solid = ideal ? Object.keys(wanted ?? {}).map(Number) : printedSolid;
   const peeling =
     !!peel &&
     transparency &&
-    mode === 'predicted' &&
-    peelWanted(peel.filaments, assignments, solid);
-  const rows = usePeelRows(
-    peeling ? peel : undefined,
+    (ideal ? wants : peelWanted(peel.filaments, assignments, solid));
+  const printed = usePeelRows(
+    peeling && !ideal ? peel : undefined,
     assignments,
     optics,
     seeThrough,
     solid,
   );
+  const wantedRows = useMemo(
+    () =>
+      peeling && ideal
+        ? new Map(
+            Object.entries(wanted!).map(([e, w]) => [
+              +e,
+              idealRow(fromDisplayLin(w.lin), w.percent, w.mm, peel.print.wall),
+            ]),
+          )
+        : undefined,
+    [peeling, ideal, peel, wanted && JSON.stringify(wanted)],
+  );
+  const rows = ideal ? wantedRows : printed;
   // the see-through extruders in the order of their rows, and the tables: the triangles are listed anew only when
   // these change
   const peelKey = rows ? [...rows.keys()].join() : '';
@@ -249,129 +270,137 @@ export function ViewerObject({
   // Materials per region: translucent recipes get a transmissive material (own geometry group, the
   // triangles are listed through an index buffer so the colour attribute keeps its order); all other
   // regions stay on the single cheap Lambert material with no groups.
-  useEffect(() => {
-    const { mesh, model } = sc;
-    const { opaque } = surface;
-    const geo = mesh.geometry;
-    const fallback = model.usedExtruders[0] ?? 1;
-    const mats: THREE.Material[] = [opaque];
-    const matOf = new Map<number, number>();
-    const hide = new Set(hidden);
-    const wantTrans =
-      !peeling && !!optics && transparency && mode === 'predicted';
-    for (const a of wantTrans ? assignments : []) {
-      if (seeThrough?.[a.sourceExtruder]) continue;
-      let o;
-      try {
-        o = previewOptics(a.recipe, optics!);
-      } catch {
-        continue; // recipe not covered by the optics: stay opaque
+  useEffect(
+    () => {
+      const { mesh, model } = sc;
+      const { opaque } = surface;
+      const geo = mesh.geometry;
+      const fallback = model.usedExtruders[0] ?? 1;
+      const mats: THREE.Material[] = [opaque];
+      const matOf = new Map<number, number>();
+      const hide = new Set(hidden);
+      const wantTrans =
+        !peeling && !!optics && transparency && mode === 'predicted';
+      for (const a of wantTrans ? assignments : []) {
+        if (seeThrough?.[a.sourceExtruder]) continue;
+        let o;
+        try {
+          o = previewOptics(a.recipe, optics!);
+        } catch {
+          continue; // recipe not covered by the optics: stay opaque
+        }
+        if (!o.translucent) continue;
+        const p = transmissiveParams(o);
+        mats.push(
+          new THREE.MeshPhysicalMaterial({
+            vertexColors: true,
+            transmission: p.transmission,
+            thickness: p.thickness,
+            attenuationColor: new THREE.Color().setRGB(
+              ...p.attenuationColor,
+              THREE.LinearSRGBColorSpace,
+            ),
+            attenuationDistance: p.attenuationDistance,
+            roughness: p.roughness,
+            // matte like the opaque material: no headlight highlight, so see-through parts keep the same lighting
+            specularIntensity: 0,
+            ior: p.ior,
+            side: THREE.DoubleSide,
+          }),
+        );
+        noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
+        surface.paint.apply(mats[mats.length - 1]);
+        matOf.set(a.sourceExtruder, mats.length - 1);
       }
-      if (!o.translucent) continue;
-      const p = transmissiveParams(o);
-      mats.push(
-        new THREE.MeshPhysicalMaterial({
-          vertexColors: true,
-          transmission: p.transmission,
-          thickness: p.thickness,
-          attenuationColor: new THREE.Color().setRGB(
-            ...p.attenuationColor,
-            THREE.LinearSRGBColorSpace,
-          ),
-          attenuationDistance: p.attenuationDistance,
-          roughness: p.roughness,
-          // matte like the opaque material: no headlight highlight, so see-through parts keep the same lighting
-          specularIntensity: 0,
-          ior: p.ior,
-          side: THREE.DoubleSide,
-        }),
-      );
-      noBodyTint(mats[mats.length - 1] as THREE.MeshPhysicalMaterial);
-      surface.paint.apply(mats[mats.length - 1]);
-      matOf.set(a.sourceExtruder, mats.length - 1);
-    }
-    // peeled rows: drawn by the peel, still picked. Until it can draw them, and only then, a stand-in like the
-    // opaque material does
-    const rowOf = new Map<number, number>();
-    let stand: THREE.Material | undefined;
-    if (rows?.size) {
-      stand = opaque.clone();
-      surface.paint.apply(stand);
-      mats.push(stand);
-      for (const e of rows.keys()) {
-        rowOf.set(e, rowOf.size);
-        matOf.set(e, mats.length - 1);
+      // peeled rows: drawn by the peel, still picked. Until it can draw them, and only then, a stand-in like the
+      // opaque material does
+      const rowOf = new Map<number, number>();
+      let stand: THREE.Material | undefined;
+      if (rows?.size) {
+        stand = opaque.clone();
+        surface.paint.apply(stand);
+        mats.push(stand);
+        for (const e of rows.keys()) {
+          rowOf.set(e, rowOf.size);
+          matOf.set(e, mats.length - 1);
+        }
       }
-    }
-    if (matOf.size || hide.size) {
-      const states = model.states;
-      const n = states.length;
-      const mi = new Uint8Array(n);
-      const counts = new Array<number>(mats.length).fill(0);
-      for (let i = 0; i < n; i++) {
-        const e = states[i] || fallback;
-        mi[i] = matOf.get(e) ?? 0;
-        if (!hide.has(e)) counts[mi[i]]++;
+      if (matOf.size || hide.size || wants) {
+        const states = model.states;
+        const n = states.length;
+        const mi = new Uint8Array(n);
+        const counts = new Array<number>(mats.length).fill(0);
+        for (let i = 0; i < n; i++) {
+          const e = states[i] || fallback;
+          mi[i] = matOf.get(e) ?? 0;
+          if (!hide.has(e)) counts[mi[i]]++;
+        }
+        const start = new Array<number>(mats.length).fill(0);
+        for (let k = 1; k < mats.length; k++)
+          start[k] = start[k - 1] + counts[k - 1];
+        const next = [...start];
+        const index = new Uint32Array(
+          (start[mats.length - 1] + counts[mats.length - 1]) * 3,
+        );
+        for (let i = 0; i < n; i++) {
+          if (hide.has(states[i] || fallback)) continue;
+          const o = next[mi[i]]++ * 3;
+          index[o] = i * 3;
+          index[o + 1] = i * 3 + 1;
+          index[o + 2] = i * 3 + 2;
+        }
+        geo.setIndex(new THREE.BufferAttribute(index, 1));
+        geo.clearGroups();
+        mats.forEach((_, k) => {
+          if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
+        });
+        if (matOf.size) mesh.material = mats;
+        onSeeThrough(id, matOf.size > 0 || wants);
       }
-      const start = new Array<number>(mats.length).fill(0);
-      for (let k = 1; k < mats.length; k++)
-        start[k] = start[k - 1] + counts[k - 1];
-      const next = [...start];
-      const index = new Uint32Array(
-        (start[mats.length - 1] + counts[mats.length - 1]) * 3,
-      );
-      for (let i = 0; i < n; i++) {
-        if (hide.has(states[i] || fallback)) continue;
-        const o = next[mi[i]]++ * 3;
-        index[o] = i * 3;
-        index[o + 1] = i * 3 + 1;
-        index[o + 2] = i * 3 + 2;
-      }
-      geo.setIndex(new THREE.BufferAttribute(index, 1));
-      geo.clearGroups();
-      mats.forEach((_, k) => {
-        if (counts[k]) geo.addGroup(start[k] * 3, counts[k] * 3, k);
+      // what an opaque colour gives back, for the light inside a part it is printed onto
+      const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
+      const found = peelGeometry(mesh, model, rowOf, hide, solid, (e) => {
+        const a = of.get(e);
+        return mode === 'predicted' && a
+          ? predictedLinRegular(a.recipe, 0)
+          : fromDisplayLin(
+              hexToLin(targets?.[e] ?? model.sourcePalette[e - 1] ?? '#cccccc'),
+            );
       });
-      if (matOf.size) mesh.material = mats;
-      onSeeThrough(id, matOf.size > 0);
-    }
-    // what an opaque colour gives back, for the light inside a part it is printed onto
-    const of = new Map(assignments.map((a) => [a.sourceExtruder, a]));
-    const found = peelGeometry(mesh, model, rowOf, hide, solid, (e) => {
-      const a = of.get(e);
-      return mode === 'predicted' && a
-        ? predictedLinRegular(a.recipe, 0)
-        : hexToLin(model.sourcePalette[e - 1] ?? '#cccccc');
-    });
-    if (found) sc.peel = { ...found, rows: peelRows.current, stand };
-    world.render();
-    return () => {
-      if (sc.peel) disposePeelGeometry(sc.peel.geometry);
-      sc.peel = undefined;
-      geo.setIndex(null);
-      geo.clearGroups();
-      mesh.material = opaque;
-      for (const m of mats) if (m !== opaque) m.dispose();
-      onSeeThrough(id, false);
+      if (found) sc.peel = { ...found, rows: peelRows.current, stand };
       world.render();
-    };
-  }, [
-    world,
-    sc,
-    mode,
-    assignments,
-    optics,
-    transparency,
-    hidden,
-    seeThrough,
-    peeling,
-    peelKey,
-    solid.join(),
-  ]);
+      return () => {
+        if (sc.peel) disposePeelGeometry(sc.peel.geometry);
+        sc.peel = undefined;
+        geo.setIndex(null);
+        geo.clearGroups();
+        mesh.material = opaque;
+        for (const m of mats) if (m !== opaque) m.dispose();
+        onSeeThrough(id, false);
+        world.render();
+      };
+    },
+    [
+      world,
+      sc,
+      mode,
+      assignments,
+      optics,
+      transparency,
+      hidden,
+      seeThrough,
+      peeling,
+      peelKey,
+      solid.join(),
+      wants,
+      // the committed colours only: a colour being dragged does not list the triangles anew
+      peeling && ideal ? targets : undefined,
+    ],
+  );
 
-  // A selected see-through part has no colour of its own to stand out by, and fading the others turns the picture
-  // pale: its edges are drawn instead and nothing fades. Without peeling the view is as before.
-  const marked = peeling && !!outline;
+  // A selected part that shows through (printed or wanted) has no colour of its own to stand out by, and fading the
+  // others turns the picture pale: its edges are drawn instead and nothing fades, peeled or not.
+  const marked = transparency && !!outline;
   const highlight = marked ? null : chosen;
   const markKey = marked ? outline.join() : '';
   useEffect(() => {
@@ -474,7 +503,11 @@ export function ViewerObject({
     const table = new Float32Array(regions.length * LUT_ROWS * LUT_STEPS * 4);
     const dim = highlight ? new Set(highlight) : null;
     regions.forEach((e, region) => {
-      const col = hexToLin(base.sourcePalette[e - 1] ?? '#cccccc');
+      const col = hexToLin(
+        (mode === 'predicted' ? undefined : shownTargets?.[e]) ??
+          base.sourcePalette[e - 1] ??
+          '#cccccc',
+      );
       const flat = mode === 'predicted' ? seeThrough?.[e] : undefined;
       const regular = mixLuts.lutRegular.get(e);
       // a downward face, a thin roof or a colour without a mix of its slice shows the wall recipe
@@ -502,7 +535,16 @@ export function ViewerObject({
     });
     surface.paint.setTable(table);
     world.render();
-  }, [world, surface, base, mode, mixLuts, highlight, seeThrough]);
+  }, [
+    world,
+    surface,
+    base,
+    mode,
+    mixLuts,
+    highlight,
+    seeThrough,
+    shownTargets,
+  ]);
 
   return null;
 }

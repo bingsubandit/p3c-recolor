@@ -238,7 +238,9 @@ describe('palette rows and calibration state', () => {
     ]);
     expect(container.querySelector('.meter')).not.toBeNull();
     expect(
-      screen.getByRole('img', { name: 'Transparency 66 percent' }),
+      screen.getByRole('img', {
+        name: 'Transparency 80 percent wanted, print reaches 66 percent',
+      }),
     ).toBeInTheDocument();
   });
 });

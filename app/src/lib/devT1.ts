@@ -367,22 +367,6 @@ export function t1Descriptor(): PlateDescriptor {
   };
 }
 
-/** What the CornerDiagram draws of the print (the base and the units from above, in bed mm). */
-export function t1Plan() {
-  return {
-    base: { x0: B.x0, y0: B.y0, x1: B.x1, y1: B.y1 },
-    units: T1_UNITS.map((u) => ({
-      id: u.id,
-      x0: u.x0,
-      x1: u.x1,
-      y0: u.y0,
-      y1: u.y1,
-      xsplit: u.xsplit,
-      fill: u.fill,
-    })),
-  };
-}
-
 /**
  * Tilt of a fitted camera, degrees: the angle between the line from the camera centre to the centre of the base and the
  * normal of the print plane (0 = looking straight down). From the camera fit alone (preregistration, Amendment 1:

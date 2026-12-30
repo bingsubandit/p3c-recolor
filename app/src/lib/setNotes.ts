@@ -1,6 +1,5 @@
 // Plain-language notes about the active filament set and printer, shown in the calibration dialog ("check
 // the set") and in the trust popover. Pure: no jargon, nothing about how the optimiser works inside.
-import { joinNames } from './joinNames';
 import type { FilamentStatus } from './sets';
 import { filamentRoles, hasOpaqueDark, type FilamentSet } from './filaments';
 import { P3C_ID } from './printers';
@@ -12,7 +11,7 @@ import {
 } from './calibration/referenceContrast';
 
 export interface SetNote {
-  id: 'single' | 'paper' | 'no-white' | 'no-black' | 'see-through' | 'printer';
+  id: 'single' | 'paper' | 'no-white' | 'no-black' | 'printer';
   text: string;
   /** a problem the user should act on (shown in the warning colour) */
   bad?: boolean;
@@ -52,7 +51,7 @@ export function setNotes(
     if (!roles.some((r) => r.white))
       out.push({
         id: 'no-white',
-        text: 'No white filament: put white paper in the photo, or add white.',
+        text: 'No white filament: put white paper in the photo.',
       });
     if (!hasOpaqueDark(fs))
       out.push({
@@ -60,12 +59,6 @@ export function setNotes(
         text: 'No opaque black: calibration less certain.',
       });
   }
-  const see = fs.filter((f) => f.transparency);
-  if (see.length)
-    out.push({
-      id: 'see-through',
-      text: `Mark a solid part transparent to print it in ${joinNames(see.map((f) => f.name))}.`,
-    });
   if (opts.calibratedOn)
     out.push({
       id: 'printer',

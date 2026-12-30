@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_SET,
+  PRESETS,
   recipePlanFor,
   type FilamentSet,
   type SetFilament,
@@ -42,17 +43,29 @@ describe('warnings', () => {
     );
   });
 
-  it('says when only one filament is left to mix, or none is white', () => {
+  it('says when only one filament is left to mix', () => {
     const one = set(
       CYAN,
       { ...MAGENTA, calibrationOnly: true },
       { ...WHITE, calibrationOnly: true },
     );
-    expect(ids(one)).toEqual(['one-to-mix', 'no-white']);
-    expect(appWarnings({ set: one, canAdd: false })[1].action).toBeUndefined();
+    expect(ids(one)).toEqual(['one-to-mix']);
+  });
+
+  it('a set without white in the mixes is a choice, not a warning', () => {
+    expect(ids(PRESETS.find((p) => p.id === 'cmy')!)).toEqual([]);
+    expect(ids(set(CYAN, MAGENTA, YELLOW, BLACK))).toEqual([]);
+    const held = set(CYAN, MAGENTA, { ...WHITE, calibrationOnly: true });
+    expect(ids(held)).toEqual([]);
   });
 
   it('see-through parts that print opaque: add a spool, or free the one kept for calibration', () => {
+    const [full] = appWarnings({
+      set: BUILTIN_SET,
+      canAdd: false,
+      opaqueSeeThrough: 1,
+    });
+    expect(full.action).toBeUndefined();
     const [add] = appWarnings({
       set: BUILTIN_SET,
       canAdd: true,

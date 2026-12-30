@@ -45,6 +45,8 @@ export interface CardPhotosProps extends CardMarkerProps {
   addRef?: React.RefObject<(() => void) | null>;
   /** a photo's card was not found (its corners are placed by hand) */
   onNotFound?: (notFound: boolean) => void;
+  /** a photo's search or reading has not finished */
+  onRunning?: (running: boolean) => void;
 }
 
 const STATE_TEXT: Record<MarkerInfo['state'], string> = {
@@ -70,6 +72,7 @@ export function CardPhotos({
   intro,
   onHasPhoto,
   onNotFound,
+  onRunning,
   onMisses,
   used,
   addRef,
@@ -148,6 +151,12 @@ export function CardPhotos({
   useEffect(() => {
     toldFound.current?.(notFound);
   }, [notFound]);
+  const running = infoBy.some((i) => i?.running);
+  const toldRunning = useRef(onRunning);
+  toldRunning.current = onRunning;
+  useEffect(() => {
+    toldRunning.current?.(running);
+  }, [running]);
   const waiting = !!intro && !hasPhoto;
   const setAt =
     <T,>(set: (f: (a: T[]) => T[]) => void, k: number) =>

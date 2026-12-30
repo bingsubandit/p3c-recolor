@@ -917,4 +917,12 @@ test('peel app: a selected see-through part is outlined and nothing else fades',
   // a faded frame is pale grey: no brown is left of it
   expect(plain.brown).toBeGreaterThan(500);
   expect(selected.brown).toBeGreaterThan(plain.brown / 2);
+  // and the same in the Model view
+  await glass.click();
+  await page.getByRole('button', { name: 'Model', exact: true }).click();
+  await page.mouse.move(1, 1);
+  await atRest(page);
+  const ideal = await colours(page, await picture(page));
+  expect(ideal.accent).toBeGreaterThan(100);
+  expect(ideal.brown).toBeGreaterThan(plain.brown / 2);
 });

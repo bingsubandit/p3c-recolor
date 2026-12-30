@@ -89,6 +89,8 @@ export interface MarkerInfo {
   state: 'empty' | Phase;
   /** cells measured from this photo */
   cells: number;
+  /** the card is being searched for, or its corners snapped: the reading is not finished */
+  running?: boolean;
 }
 
 /** A 120 px wide JPEG of the photo for the photo list; null where canvases cannot encode. */
@@ -414,8 +416,9 @@ export function CardMarker({
         thumb,
         state: photo ? phase : 'empty',
         cells: nubs.length,
+        running: !!photo && (phase === 'finding' || refining),
       }),
-    [thumb, photo, phase, nubs.length],
+    [thumb, photo, phase, nubs.length, refining],
   );
 
   useEffect(() => {

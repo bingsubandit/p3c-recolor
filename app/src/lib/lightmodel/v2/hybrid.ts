@@ -40,8 +40,8 @@ const DEFAULT_WHITE = [4];
 /**
  * Cell settings of a fit pass (plan: progressive fidelity). Measured against the default settings on the plate rows of
  * prior draw 91 (`app/sims/cell_fast_probe.sim.ts`): FAST 168 ms against 486 ms per row-channel, worst difference 0.135 %;
- * COARSE 79 ms, worst 0.57 %. Early stages (fewer than COARSE_BELOW photons per row, where the Monte Carlo rows carry
- * 3-5 % noise) use COARSE, the last stage and the re-score FAST.
+ * COARSE 79 ms, worst 0.57 %. Early stages (where the Monte Carlo rows carry 3-5 % noise)
+ * use COARSE, the last stage and the re-score FAST.
  */
 export const CELL_FAST: CellOptions = {
   n: 6,
@@ -62,10 +62,6 @@ export const CELL_COARSE: CellOptions = {
   hx: 0.2,
   tol: 1e-4,
 };
-export const COARSE_BELOW = 40000;
-export const cellFidelity = (photons: number): CellOptions =>
-  photons < COARSE_BELOW ? CELL_COARSE : CELL_FAST;
-
 /** Options of the 'cell' route. */
 export interface RouteOpts {
   /** Route what the cell solver can do to 'cell' (default false: the routes of the first multi-fidelity fit). */
@@ -77,8 +73,6 @@ export interface RouteOpts {
   forceAd?: boolean;
   /** With `cell`: roofs too (default false until the roof cell passes its Monte Carlo gate G3b; roofs then take the AD_lo + MC gap route). */
   cellRoofs?: boolean;
-  /** Cell settings for every pass (default: `cellFidelity` of the request's photon count). */
-  cellOptions?: CellOptions;
 }
 
 /** Whether a chain of backings is one the cell solver meshes: solids then escape, or a cavity with a far wall then escape. */

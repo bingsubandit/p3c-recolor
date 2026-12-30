@@ -276,6 +276,7 @@ function CardCalibration({
   const [downloaded, setDownloaded] = useState(false);
   const [hasPhoto, setHasPhoto] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [searching, setSearching] = useState(false);
   const printer = Sets.activePrinter();
   // the card print is built once per filament set (the download saves these bytes); its estimate fills the tiles
   const printP = useRef<ReturnType<typeof buildCardPrint> | null>(null);
@@ -495,6 +496,7 @@ function CardCalibration({
             intro={<PhotoGuide plan={cardPlan} />}
             onHasPhoto={setHasPhoto}
             onNotFound={setNotFound}
+            onRunning={setSearching}
             onMeasured={setMeasured}
             onPhotos={(photos, dropped) => {
               cardPhotos.current = { photos, dropped };
@@ -524,9 +526,9 @@ function CardCalibration({
                   <p className="note" role="status">
                     {readCells.length
                       ? `${readCells.length} patches read (the card has ${cardPlan.cells})${enough ? '' : `; ${minCells} accepted needed`}.`
-                      : hasPhoto
-                        ? `No patches read; ${minCells} needed.`
-                        : 'Choose a photo.'}
+                      : !hasPhoto
+                        ? 'Choose a photo.'
+                        : !searching && `No patches read; ${minCells} needed.`}
                   </p>
                   {estimates.checking && (
                     <p className="note" role="status">
