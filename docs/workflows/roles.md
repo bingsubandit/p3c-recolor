@@ -34,7 +34,7 @@ Every research brief names the section "Closed questions" of `project/evidence-i
   - a regression test that failed on the old code, at the cheapest level, for every bug fix;
   - for a 3MF, `python3 tools/check_3mf.py FILE` printed `OK` ([`verify-3mf.md`](verify-3mf.md));
   - after the push, the CI result on `main` ([`release-verification.md`](release-verification.md)).
-- **Mechanical work** (long test runs, dispatching and monitoring Actions runs, reading long logs, collecting results, moving files) is a Run task. Check the lines a run report names before relying on them.
+- **Mechanical work** (long test runs, dispatching Actions runs, reading long logs, collecting results, moving files) is a Run task. Check the lines a run report names before relying on them.
 - **Escalate:** a design question, a change that would weaken a test or a threshold, or a result that would need off-protocol data.
 - **Stop:** the push is rejected twice, CI on `main` stays red and you cannot fix forward, a gate fails and the fix is a model change.
 - **Report:** at most 40 lines: what changed, measured numbers as printed, commits, open items.
@@ -48,7 +48,7 @@ Every research brief names the section "Closed questions" of `project/evidence-i
 
 ## Run (mechanical work)
 
-- **Scope:** run the commands you are given, monitor GitHub runs (`gh`; [`simulations.md`](simulations.md)), read logs, collect artifacts, move files, and report exact numbers and `path:line`.
+- **Scope:** run the commands you are given, dispatch GitHub runs (`gh`; [`simulations.md`](simulations.md)), read logs, collect artifacts, move files, and report exact numbers and `path:line`.
 - **Evidence expected:** the command as run, its exit status, and the numbers as printed. A result you did not see is "not run". Never guess.
 - **Never:** change product code, tests, budgets or thresholds to make a run pass; run a long simulation locally; spend money or reveal a holdout without the instruction to do so.
 - **Escalate:** anything that needs judgement.

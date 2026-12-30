@@ -1,6 +1,6 @@
 ---
 name: runner
-description: Haiku agent for mechanical and manual work - running test suites, dispatching and monitoring GitHub Actions runs, reading logs, collecting results and data, moving files - and reporting exact output
+description: Haiku agent for mechanical and manual work - running test suites, dispatching GitHub Actions runs, reading logs, collecting results and data, moving files - and reporting exact output
 model: haiku
 tools: Bash, Read, Write
 ---
