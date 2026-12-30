@@ -75,8 +75,7 @@ export function usePeelRows(
     const rows = new Map<number, LightRow>();
     for (const w of wanted) {
       // while a changed mix's table is made, the part keeps the one it was drawn with
-      const row =
-        cachedLightRow(w.o, peel.print.wall) ?? last.current.get(w.e);
+      const row = cachedLightRow(w.o, peel.print.wall) ?? last.current.get(w.e);
       if (
         row &&
         (w.whole ||
