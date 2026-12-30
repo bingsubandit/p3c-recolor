@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { OpticsSource } from '../lib/previewOptics';
 import {
@@ -252,12 +252,12 @@ export function Viewer({
   /** whether this device can peel, false once it gave up (null before the renderer exists) */
   const [canPeel, setCanPeel] = useState<boolean | null>(null);
   const readout = useRef<PeelReadoutHandle>(null);
-  const [traceMoving, setTraceMoving] = useState(TRACE_WHILE_MOVING);
-  const traceRef = useRef(traceMoving);
-  traceRef.current = traceMoving;
-  const [samples, setSamples] = useState(TRACE_PER_CHORD_REST);
-  const samplesRef = useRef(samples);
-  samplesRef.current = samples;
+  // read by the draw loop as soon as written; repaintReadout shows a change in the ?peel readout
+  const peelTune = useRef({
+    trace: TRACE_WHILE_MOVING,
+    samples: TRACE_PER_CHORD_REST,
+  });
+  const [, repaintReadout] = useReducer((n: number) => n + 1, 0);
   const chip = useRef<HTMLSpanElement>(null);
   const gizmoRef = useRef<ReturnType<typeof createRotateGizmo> | null>(null);
   const overlay = useRef<{ faces: FaceOverlay; surface: Surface } | null>(null);
@@ -889,10 +889,9 @@ export function Viewer({
       list.push(ms);
       if (!peelSlow(list)) return;
       // at rest the search's samples are the cost that can be given up first
-      if (still && samplesRef.current > TRACE_PER_CHORD) {
-        samplesRef.current = TRACE_PER_CHORD;
-        // the state too: the next render writes it over the ref
-        setSamples(TRACE_PER_CHORD);
+      if (still && peelTune.current.samples > TRACE_PER_CHORD) {
+        peelTune.current.samples = TRACE_PER_CHORD;
+        repaintReadout();
         list.length = 0;
       } else giveUp('slow');
     };
@@ -943,7 +942,7 @@ export function Viewer({
       const objects = peeled();
       const frameOf = (
         seeThrough = objects,
-        perChord = samplesRef.current,
+        perChord = peelTune.current.samples,
       ) => ({
         scene: threeScene,
         camera,
@@ -982,7 +981,7 @@ export function Viewer({
         // no light to follow here: the picture counts for the setting in use
         const kind = !moving
           ? 'rest'
-          : traceRef.current
+          : peelTune.current.trace
             ? 'traced'
             : 'straight';
         start(kind);
@@ -1011,7 +1010,7 @@ export function Viewer({
       moving = false;
       el.dataset.peel = 'moving';
       let stats: PeelStats | null = null;
-      const trace = traceRef.current;
+      const trace = peelTune.current.trace;
       const kind = trace ? 'traced' : 'straight';
       start(kind);
       const peel = peeler;
@@ -1282,16 +1281,16 @@ export function Viewer({
       {peel && PEEL_DEBUG && (
         <PeelReadout
           ref={readout}
-          trace={traceMoving}
-          samples={samples}
+          trace={peelTune.current.trace}
+          samples={peelTune.current.samples}
           onSamples={(v) => {
-            setSamples(v);
-            samplesRef.current = v;
+            peelTune.current.samples = v;
+            repaintReadout();
             render.current();
           }}
           onTrace={(v) => {
-            setTraceMoving(v);
-            traceRef.current = v;
+            peelTune.current.trace = v;
+            repaintReadout();
             render.current();
           }}
         />

@@ -92,9 +92,7 @@ slot `P<piece>_<view>`: `overhead` (flat top and 20 degree roof of every unit an
 `perp45` (the 45 degree faces). The faces, their corner order and the world corners are the frozen `topsGeometry.json`
 (`READOUT-FREEZE.md`, "Registration"). Round 1 clicks every face of the slot (face kind, then element left to right, corners
 1 to 4 in the face's own order), round 2 clicks them all again. Each step says the round, the face, the element and which corner
-(for example "Flat top ... of unit C40M25K35 (number 2 from the left of 9): corner 3 of 4, the back-right ..."), and shows an
-example drawing made by `topsSynth` from the same geometry and camera: the whole piece with the face outlined and, in a second
-close-up drawing, the four corners numbered with the one to click in red (`TopsStepExample.tsx`, `devTopsExample.ts`).
+(for example "Flat top ... of unit C40M25K35 (number 2 from the left of 9): corner 3 of 4, the back-right ...").
 The task `tops-example-P1_overhead` runs on a synthetic picture (`tops_example_photo.sim.ts` renders it; not a photo).
 
 For a real photo, no file goes into the repository (no further photos are committed): open `?dev`, "Use a photo from this
