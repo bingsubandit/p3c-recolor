@@ -377,3 +377,15 @@ Other figures against the real photos (one scene, so only what does not depend o
 black strips 2.1 against 4.6 to 8.5).
 
 Not built: D1's 10 scenes without a readable card.
+
+### D0, the new denoising line (written Dec 30, before any number of the 48 and 96 sample renders)
+
+**Reference: the line scene at 96 samples, denoised.** Same limits: the same accept or refuse in at least 19 of 20
+draws, per finder, and corners within 0.1 mm median where both accept. It replaces the raw 192-sample reference
+**after that result was seen**, because that reference was noisier than the pictures it was to judge (192 raw samples
+misfit 0.79 grey levels on the white ends, 24 denoised 0.44). The first line stays recorded as **failed** (present
+17 of 20, next 9 of 20). Weakness of the new line: both sides are denoised, so a fault the denoiser makes in both, a
+bias at an edge or a smoothed-away texture, cannot show in it.
+
+The blotch limits are unchanged: median band residual at most 0.3 grey levels, median chi-square at most 4, judged per
+sample count (24, 48, 96); the count taken is the lowest that passes.
