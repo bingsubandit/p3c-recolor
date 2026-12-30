@@ -403,6 +403,17 @@ test('peel app: an opaque model is drawn pixel for pixel as without peeling', as
   expect((await shot('&peel')).equals(before)).toBe(true);
 });
 
+test('peel app: a saved project is reopened with its part still see-through', async ({ page }) => {
+  // made without peeling, so that the shaders are compiled once, by the reopened page
+  await seeThroughCube(page, '&peel=0');
+  await page.waitForTimeout(1500); // the session is written after a pause
+  await page.goto('/?calphotons=100&peel');
+  // peeled pictures are drawn only of parts that show what is behind them
+  await atRest(page);
+  await expect(page.getByLabel('Transparency in percent')).toHaveValue('100');
+  await expect(page.getByTestId('see-estimate')).toBeVisible();
+});
+
 /** The see-through cube, peeled and at rest; the page's errors are collected. */
 async function peeledCube(page: Page) {
   const errors: string[] = [];

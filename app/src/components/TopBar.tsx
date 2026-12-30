@@ -113,7 +113,7 @@ export function TopBar({
           disabled={exportButton.disabled}
           onClick={exportButton.onExport}
         >
-          Export
+          <span className="exportword">Export</span>
         </Button>
       )}
     </header>

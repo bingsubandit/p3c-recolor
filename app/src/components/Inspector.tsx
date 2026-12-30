@@ -69,6 +69,42 @@ export function Inspector({
     const u = uncalibratedIn(r, calStates);
     return u.length ? `${joinNames(u)} not calibrated: less certain.` : '';
   };
+  // without a transparent spool the warning says it all: how far off the opaque mix is would say it again
+  const opaque = !!row.transparency && row.seeThrough?.candidates.length === 0;
+  const buttons = (
+    <div className="insbtns">
+      {!back && (
+        <IconButton
+          size="sm"
+          icon="x"
+          label="Close inspector"
+          tip="Close"
+          tipPos="end"
+          onClick={onClose}
+        />
+      )}
+      <IconButton
+        size="sm"
+        icon={hidden ? 'eye-off' : 'eye'}
+        label={
+          hidden ? 'Show colour in the viewer' : 'Hide colour in the viewer'
+        }
+        tipPos="end"
+        pressed={hidden}
+        onClick={() => onToggleHidden?.(row.id)}
+      />
+      <IconButton
+        size="sm"
+        className={`lockbtn ${row.locked ? 'on' : ''}`}
+        icon={row.locked ? 'lock' : 'lock-open'}
+        label="Keep this mix"
+        tip={row.locked ? 'Choose automatically' : 'Keep this mix'}
+        tipPos="end"
+        pressed={row.locked}
+        onClick={() => onLock(row.id)}
+      />
+    </div>
+  );
   return (
     <div className="inspector" data-layer={row.id}>
       {back && (
@@ -81,6 +117,7 @@ export function Inspector({
           >
             Palette
           </Button>
+          {buttons}
         </div>
       )}
       <header className="inshead">
@@ -109,58 +146,29 @@ export function Inspector({
             {corrected && <Chip>matched to your print</Chip>}
             {row.locked && <Chip>mix kept</Chip>}
           </p>
-          {row.mapped !== undefined && (
+          {!opaque && row.mapped !== undefined && (
             <p className="reach" data-testid="out-of-reach">
               Out of reach
             </p>
           )}
-          <div className="insmatch">
-            <Meter de={row.de} extra={uncertain(row.recipe)} withLabel />
-            {unc.length > 0 &&
-              calStates.some((c) => c.state !== 'uncalibrated') && (
-                <span
-                  className="calmark"
-                  role="img"
-                  aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
-                  data-tip={uncertain(row.recipe)}
-                >
-                  <Icon name="circle-alert" size={16} />
-                </span>
-              )}
-          </div>
-        </div>
-        <div className="insbtns">
-          {!back && (
-            <IconButton
-              size="sm"
-              icon="x"
-              label="Close inspector"
-              tip="Close"
-              tipPos="end"
-              onClick={onClose}
-            />
+          {!opaque && (
+            <div className="insmatch">
+              <Meter de={row.de} extra={uncertain(row.recipe)} withLabel />
+              {unc.length > 0 &&
+                calStates.some((c) => c.state !== 'uncalibrated') && (
+                  <span
+                    className="calmark"
+                    role="img"
+                    aria-label={`Less certain: ${joinNames(unc)} not calibrated`}
+                    data-tip={uncertain(row.recipe)}
+                  >
+                    <Icon name="circle-alert" size={16} />
+                  </span>
+                )}
+            </div>
           )}
-          <IconButton
-            size="sm"
-            icon={hidden ? 'eye-off' : 'eye'}
-            label={
-              hidden ? 'Show colour in the viewer' : 'Hide colour in the viewer'
-            }
-            tipPos="end"
-            pressed={hidden}
-            onClick={() => onToggleHidden?.(row.id)}
-          />
-          <IconButton
-            size="sm"
-            className={`lockbtn ${row.locked ? 'on' : ''}`}
-            icon={row.locked ? 'lock' : 'lock-open'}
-            label="Keep this mix"
-            tip={row.locked ? 'Choose automatically' : 'Keep this mix'}
-            tipPos="end"
-            pressed={row.locked}
-            onClick={() => onLock(row.id)}
-          />
         </div>
+        {!back && buttons}
       </header>
       {row.members.length > 1 && (
         <div className="rowtools">

@@ -741,7 +741,7 @@ button.iconbtn:not(.ui-btn):focus-visible {
   .inshead {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .insbtns {
+  .inshead .insbtns {
     grid-column: 1 / -1;
     order: -1;
     flex-direction: row;

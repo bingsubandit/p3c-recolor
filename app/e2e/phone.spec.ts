@@ -2,6 +2,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { openSetup, setupReaches } from './helpers';
 
 const CUBE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -147,6 +148,73 @@ test('a colour opens, the sheet is dragged and the model is turned beside it', a
   await dragHandle(page, 140);
   await expect(page.locator('.palette .row').first()).toBeAttached();
   await expect(page.getByRole('heading', { name: 'Colour 1' })).toHaveCount(0);
+});
+
+/** The Window example without a transparent spool: the bar carries a warning chip. */
+async function openWindow(page: Page) {
+  await page.goto('/?calphotons=100');
+  await page.getByRole('button', { name: 'Window' }).click();
+  await expect(page.locator('.topbar .warnchip')).toBeVisible();
+}
+
+/** The set chip's state is whole, inside the chip, and the chip ends before Export. */
+async function chipIsClear(page: Page, width: number) {
+  const boxes = await page.evaluate(() => {
+    const box = (s: string) =>
+      document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect;
+    const state = document.querySelector('.setupchip .state')!;
+    return {
+      state: box('.setupchip .state'),
+      chip: box('.setupchip'),
+      export: box('.topbar .export'),
+      cut: state.scrollWidth - state.clientWidth,
+    };
+  });
+  expect(boxes.state.right).toBeLessThanOrEqual(boxes.chip.right);
+  expect(boxes.chip.right).toBeLessThanOrEqual(boxes.export.left);
+  expect(boxes.cut).toBe(0);
+  expect(boxes.export.right).toBeLessThanOrEqual(width);
+}
+
+for (const width of [320, 360, 390, 430]) {
+  test(`at ${width} px with a warning the set chip keeps its words clear of Export`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await openWindow(page);
+    await chipIsClear(page, width);
+  });
+
+  test(`at ${width} px six spools leave the set chip its words`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await openWindow(page);
+    await openSetup(page);
+    await page.getByRole('button', { name: 'Add filament' }).click();
+    const picker = page.getByRole('dialog', { name: /^Filament for slot/ });
+    await picker.getByRole('searchbox').fill('SUNLU PLA Transparent');
+    await picker
+      .getByRole('button', { name: 'SUNLU PLA Transparent', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Close setup' }).click();
+    await setupReaches(page, 'estimate');
+    await expect(page.locator('.topbar .warnchip')).toHaveCount(0);
+    await chipIsClear(page, width);
+  });
+}
+
+test("a scrolled colour page keeps its eye and lock beside 'Back'", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWindow(page);
+  await page.locator('.palette .row .rowhead').first().click();
+  const back = page.getByRole('button', { name: 'Back to palette' });
+  const lock = page.getByRole('button', { name: 'Keep this mix' });
+  await page
+    .getByRole('slider', { name: 'Transparency' })
+    .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.locator('.inspector .alts').evaluate((el) => el.scrollIntoView());
+  const b = (await back.boundingBox())!;
+  const l = (await lock.boundingBox())!;
+  expect(Math.abs(l.y + l.height / 2 - (b.y + b.height / 2))).toBeLessThan(4);
+  await lock.click();
+  await expect(lock).toHaveAttribute('aria-pressed', 'true');
 });
 
 for (const [name, size] of [
