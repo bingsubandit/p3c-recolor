@@ -100,9 +100,22 @@ export function createBuildPlate(
   };
   const [minorX, majorX] = gridLines(w);
   const [minorY, majorY] = gridLines(d);
+  // every line is drawn in pieces of one cell: a line that runs on behind the camera is clipped wrongly by software
+  // renderers (Mesa drops it or leaves dark wedges over the view, SwiftShader drops it), a piece that does lies off
+  // screen
+  const cut = (len: number) => {
+    const at = [0];
+    while (at[at.length - 1] < len)
+      at.push(Math.min(len, at[at.length - 1] + MINOR_MM));
+    return at.slice(1).map((b, i) => [at[i], b]);
+  };
   const along = (xs: number[], ys: number[]) => [
-    ...xs.flatMap((x) => [x0 + x, y0, 0, x0 + x, y0 + d, 0]),
-    ...ys.flatMap((y) => [x0, y0 + y, 0, x0 + w, y0 + y, 0]),
+    ...xs.flatMap((x) =>
+      cut(d).flatMap(([a, b]) => [x0 + x, y0 + a, 0, x0 + x, y0 + b, 0]),
+    ),
+    ...ys.flatMap((y) =>
+      cut(w).flatMap(([a, b]) => [x0 + a, y0 + y, 0, x0 + b, y0 + y, 0]),
+    ),
   ];
   lines('minor', along(minorX, minorY), 0.3);
   lines('major', along([0, ...majorX, w], [0, ...majorY, d]), 1);
