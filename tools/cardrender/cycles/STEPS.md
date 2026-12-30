@@ -459,3 +459,59 @@ line scene (azimuth 0, elevation 15, share 0.75, no near lamp, nothing casting a
 lamps, cell colours and print edges (salt `d0-confirm`). It must pass the same four figures with 20 draws, and the
 denoising line is judged again on it for both finders against its 96-sample render denoised the same way. Only then
 does the setting count. All of this, the first render included, within 2 runner-hours.
+
+### D0, denoiser variants: result (run 52771486525; render 929 s, both opaque guide passes 389 s)
+
+**No variant passes. This was the last denoiser attempt.** The confirmation scene was not rendered.
+
+Guide noise between two opaque passes, on the card: albedo 0.0027 rms, normals 0.034 rms (limit 0.01). So cleanAux is
+not valid for these guides and variants 4 and 5 could not have been chosen; they fail besides.
+
+| variant (24 samples, 20 draws) | residual top / bottom | chi-square top / bottom |
+| ------------------------------ | --------------------- | ----------------------- |
+| limit                          | 0.3                   | 4                       |
+| 18 real photos                 | 0.22 / 0.24           | 1.25 / 1.70             |
+| raw                            | 1.62 / 1.55           | 11.0 / 13.6             |
+| 1 `old`                        | 0.41 / 0.40           | 9.2 / 10.2              |
+| 2 `old-sum`                    | 0.39 / 0.39           | 8.3 / 9.5               |
+| 3 `new`                        | 0.36 / 0.38           | 7.5 / 9.2               |
+| 4 `new-clean` (not valid)      | 0.35 / 0.33           | 6.2 / 6.9               |
+| 5 `new-clean-sum` (not valid)  | 0.47 / 0.38           | 9.6 / 7.7               |
+
+Mean shape of the white ends' misfit, grey levels, band 1 nearest the end; standard error over the 4 white strips (the
+20 draws share one render, so they are not independent):
+
+| bottom ends   | 1     | 2     | 3    | 4    | 5     | 6     | 7     | 8    | standard errors |
+| ------------- | ----- | ----- | ---- | ---- | ----- | ----- | ----- | ---- | --------------- |
+| raw           | -0.10 | -1.48 | 1.47 | 1.96 | -0.84 | -1.65 | -0.55 | 1.42 | 0.4 to 1.4      |
+| old           | -0.95 | 0.20  | 0.72 | 0.59 | -0.41 | -0.75 | -0.22 | 0.58 | 0.02 to 0.25    |
+| old-sum       | -1.06 | 0.25  | 0.59 | 0.44 | -0.40 | -0.66 | -0.29 | 0.53 | 0.07 to 0.44    |
+| new           | -1.01 | 0.28  | 0.86 | 0.62 | -0.48 | -0.73 | -0.21 | 0.58 | 0.08 to 0.34    |
+| new-clean     | -0.55 | 0.09  | 0.60 | 0.73 | -0.80 | -0.74 | -0.09 | 0.74 | 0.13 to 0.38    |
+| new-clean-sum | -0.47 | -0.10 | 0.63 | 0.86 | -0.71 | -0.80 | -0.07 | 0.79 | 0.07 to 0.46    |
+
+Top ends: raw 0.90, -0.81, -0.17, -1.41, 0.04, 1.50, 0.71, -1.03 (standard errors 0.4 to 1.4); every denoised variant
+within 0.65 of zero.
+
+**24 raw samples cannot show a 1 grey level bias**: its standard error per band is about 1. Denoised minus raw has the
+same error, so this render neither confirms nor refutes the bias at the foot; the case for it remains the shape repeating
+across 24, 48 and 96 denoised and its absence in the pooled raw renders of D0.
+
+**Summing before denoising** does not break relighting from one render: the raw light groups are kept, weighted, then
+denoised. It costs one denoise per lighting (4.6 s at 2016 x 1512 on the dev box) instead of four once per render, and
+the raw groups and guides must be kept (79 MB per scene). It did not help here.
+
+**Costed, not built** (runner-hours per scene; 39 s per sample for the whole frame, this render). Raw noise on the white
+ends falls no faster than 1/sqrt(samples), so reaching 0.3 from 1.6 needs at least 700 samples (1100 to 3000 at the rates
+measured up to 192), and chi-square (8 to 10 for raw at 64 to 192) may still fail.
+
+| option                                                      | per scene            | 40 scenes   |
+| ----------------------------------------------------------- | -------------------- | ----------- |
+| card pixels alone at 700 samples, not denoised, rest as now | 1.3 to 7.6 h or more | 50 to 300 h |
+| whole frame at 700 samples, denoise all but the card        | 7.6 h                | 300 h       |
+
+The lower figure assumes a card pixel costs what an average pixel does (the card is about 14 % of the frame); paths in
+the plastic make it dearer, and the one crop timed on the dev box suggests the card is most of the cost. Not measured on a
+runner. Untested and outside what was asked: the noise is from light scattering inside the plastic, so a card drawn as an
+opaque surface (as the guide pass is, about 200 s for 64 samples) would not have it; that changes the scene model and is
+the lead's to decide.
