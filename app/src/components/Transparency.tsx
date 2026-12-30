@@ -6,7 +6,7 @@ import { LinkButton, Slider, StatusSymbol, TextField } from '../ui';
 import { Icon } from './Icon';
 import type { Row } from './PalettePanel';
 
-/** A drag or typing is sent on once it rests this long (and on release), as in the colour picker. */
+/** Typing is sent on once it rests this long, as in the colour picker's field. */
 const REST_MS = 150;
 
 /** Whether the two percentages of a part of the colour `hex` look different over black (design section 3). */
@@ -34,34 +34,65 @@ export function TransparencyControl({
   const info = row.seeThrough;
   const wish = t ? (t.percent ?? info?.wish ?? 0) : 0;
   const [draft, setDraft] = useState<number | null>(null);
-  const send = useRef<() => void>(() => {});
+  /** the value waiting to be sent, and the one last sent */
+  const next = useRef<number | null>(null);
+  const sent = useRef(wish);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frame = useRef(0);
+  // what 0 takes away, for the way back up in the same drag
+  const held = useRef(t);
+  if (t) held.current = t;
   const flush = () => {
     clearTimeout(timer.current);
-    send.current();
-    send.current = () => {};
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    const percent = next.current;
+    next.current = null;
+    if (percent === null || percent === sent.current) return;
+    sent.current = percent;
+    onChange(
+      row.id,
+      percent === 0
+        ? undefined
+        : {
+            kind: held.current?.kind ?? 'clear',
+            percent,
+            thicknessMm: held.current?.thicknessMm,
+          },
+    );
   };
-  // another row, or a value from elsewhere (undo), replaces the draft
-  useEffect(() => setDraft(null), [row.id, wish]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const move = (value: number) => {
+  // a frame or a timer runs after later renders: it must see their `row` and `onChange`
+  const latest = useRef(flush);
+  latest.current = flush;
+  // another row, or a value from elsewhere (undo), replaces the draft; our own coming back does not
+  useEffect(() => {
+    if (wish === sent.current) return;
+    sent.current = wish;
+    next.current = null;
+    setDraft(null);
+  }, [wish]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+  const take = (value: number) => {
     const percent = Math.round(Math.min(100, Math.max(0, value)));
     setDraft(percent);
-    send.current = () => {
-      if (percent === wish) return;
-      onChange(
-        row.id,
-        percent === 0
-          ? undefined
-          : {
-              kind: t?.kind ?? 'clear',
-              percent,
-              thicknessMm: t?.thicknessMm,
-            },
-      );
-    };
+    next.current = percent;
     clearTimeout(timer.current);
-    timer.current = setTimeout(flush, REST_MS);
+  };
+  /** the slider: the picture follows while it is dragged, at most once per frame */
+  const drag = (value: number) => {
+    take(value);
+    frame.current ||= requestAnimationFrame(() => latest.current());
+  };
+  /** the field: half-typed numbers are not sent */
+  const type = (value: number) => {
+    take(value);
+    timer.current = setTimeout(() => latest.current(), REST_MS);
   };
   const shown = draft ?? wish;
   const spool = !info || info.candidates.length > 0;
@@ -81,7 +112,7 @@ export function TransparencyControl({
           step={1}
           aria-label="Transparency in percent"
           value={shown}
-          onChange={(e) => move(+e.target.value)}
+          onChange={(e) => type(+e.target.value)}
           onBlur={flush}
         />
       </div>
@@ -91,7 +122,7 @@ export function TransparencyControl({
         step={5}
         value={shown}
         mark={reached}
-        onChange={(e) => move(+e.target.value)}
+        onChange={(e) => drag(+e.target.value)}
         onPointerUp={flush}
         onKeyUp={flush}
       />
