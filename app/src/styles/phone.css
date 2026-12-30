@@ -42,14 +42,6 @@
     display: none;
   }
 }
-/* a long state ("Updating 100%") is cut rather than drawn over the next button */
-.shell[data-layout] .topbar .setupchip .who,
-.shell[data-layout] .topbar .setupchip .who > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* every control is a full target */
 .shell[data-layout] :is(.ui-btn:not(.setupchip), .ui-ibtn, .ui-toggle button) {

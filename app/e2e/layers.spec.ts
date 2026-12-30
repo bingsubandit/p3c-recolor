@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { openSetup, openSummary, oldSpools } from './helpers';
+import { openSetup, openSummary, oldSpools, setupReaches } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -140,8 +140,20 @@ test('layers: a transparent part is exported solid in a mix with the clear filam
   await rows.first().locator('.rowhead').click();
   await transparency(page, 100);
   await expect(page.getByTestId('see-estimate')).toBeVisible();
+  // the mix by hand: which one the match takes moves with the set's estimate, and this test is about the export
+  await setupReaches(page, 'estimate');
+  await expect(page.getByTestId('setup-chip')).not.toContainText('Updating');
+  await page
+    .getByLabel('Colour to match', { exact: true })
+    .first()
+    .fill('#f4f4f4');
   const bar = rows.first().locator('.rowhead .mixbar');
-  await expect(bar).toHaveAttribute('aria-label', /Clear \d+ percent/);
+  await expect(bar).toHaveAttribute('aria-label', 'Clear 100 percent');
+  await page.getByRole('slider', { name: 'Mix Cyan' }).fill('40');
+  await expect(bar).toHaveAttribute(
+    'aria-label',
+    'Cyan 40 percent, Clear 60 percent',
+  );
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
@@ -167,15 +179,9 @@ test('layers: a transparent part is exported solid in a mix with the clear filam
   const ps = JSON.parse(
     await zip.file('Metadata/project_settings.config')!.async('string'),
   );
-  // "Cyan 45 percent, Clear 55 percent"
-  const clear = Number(
-    /Clear (\d+) percent/.exec((await bar.getAttribute('aria-label'))!)![1],
-  );
-  // the mix in the file is the one the palette shows, clear on top
-  expect(ps.filament_mixed_components[5]).toMatch(/,5$/);
-  expect(
-    Number(ps.filament_mixed_sublayer_ratios[5].split(',').at(-1)),
-  ).toBeCloseTo(clear / 100, 2);
+  // the mix in the file is the one set, clear on top
+  expect(ps.filament_mixed_components[5]).toBe('1,5');
+  expect(ps.filament_mixed_sublayer_ratios[5]).toBe('0.4000,0.6000');
 });
 
 test('export checklist opens before export, lists slots and settings, and the download is a valid 3MF', async ({ page }) => {
