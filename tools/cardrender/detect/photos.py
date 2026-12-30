@@ -15,6 +15,7 @@ import sys
 import time
 
 import numpy as np
+from scipy.ndimage import zoom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in ("..", "../camera", "../render", "../cycles"):
@@ -105,6 +106,14 @@ def make(groups, facts, tags, rng, seed):
     return raw, drawn
 
 
+def shrunk(picture, k):
+    """A picture averaged over k x k pixels (what a render of that size holds, with k x k times the samples) and brought
+    back to the sensor's pixels by linear interpolation, which the camera chain needs."""
+    h, w = picture.shape[0] // k, picture.shape[1] // k
+    small = picture[: h * k, : w * k].reshape(h, k, w, k, 3).mean((1, 3))
+    return zoom(small, (k, k, 1), order=1, mode="nearest", grid_mode=True).astype("f4")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -112,6 +121,12 @@ def main():
     ap.add_argument("view", nargs="+")
     ap.add_argument("--each", type=int, default=10)
     ap.add_argument("--seed", type=int, default=30)
+    ap.add_argument(
+        "--shrink",
+        type=int,
+        default=1,
+        help="as if rendered at 1/K of the sensor's width and height",
+    )
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     every = []
@@ -127,6 +142,8 @@ def main():
         groups = {g: stored[g].astype("f4") for g in stage.GROUPS}
         if facts["scale"] != 2:
             raise ValueError("the chain needs the sensor's pixels: views.py --scale 2")
+        if a.shrink > 1:
+            groups = {g: shrunk(v, a.shrink) for g, v in groups.items()}
         for i in range(a.each):
             start = time.time()
             name = f"{facts['view']}-{i:02d}"

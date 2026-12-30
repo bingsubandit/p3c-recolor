@@ -1,6 +1,6 @@
 // The renderer's detection pilot (tools/cardrender/detect): made-up photos read through the app's own decoder and both
 // card finders. Writes OUT/pilot.json (found or refused with its reasons, the reader's guards, corner error against the
-// truth in decoded px) and OUT/NAME.{rgba,f32,json} for tools/cardrender/detect/metrics.py. No colour reading is kept.
+// truth in decoded px) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba) for tools/cardrender/detect/metrics.py. No colour reading is kept.
 // Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
 //      sims/render_pilot.sim.ts
 import { it } from 'vitest';
@@ -42,14 +42,21 @@ it('render pilot', () => {
       { maxDim: MAX_PX },
     );
     const image = applyOrientation(r.image, r.orientation);
-    writeFileSync(
-      join(out, `${name}.rgba`),
-      new Uint8Array(image.data.buffer, 0, image.data.length),
-    );
-    writeFileSync(
-      join(out, `${name}.f32`),
-      new Uint8Array(image.dataF32!.buffer, 0, image.dataF32!.byteLength),
-    );
+    // metrics.py reads lightness only; the display pixels of each view's first photo, to look at
+    const linear = image.dataF32!;
+    const luma = new Float32Array(image.width * image.height);
+    for (let i = 0; i < luma.length; i++)
+      luma[i] =
+        0.2126 * linear[4 * i] +
+        0.7152 * linear[4 * i + 1] +
+        0.0722 * linear[4 * i + 2];
+    writeFileSync(join(out, `${name}.luma`), new Uint8Array(luma.buffer));
+    // green for tools/cardrender/stats.py, the statistics real_stats.json holds
+    const green = new Float32Array(luma.length);
+    for (let i = 0; i < green.length; i++) green[i] = linear[4 * i + 1];
+    writeFileSync(join(out, `${name}.green`), new Uint8Array(green.buffer));
+    if (process.env.PIXELS || name.endsWith('-00'))
+      writeFileSync(join(out, `${name}.rgba`), Uint8Array.from(image.data));
     writeFileSync(
       join(out, `${name}.json`),
       JSON.stringify({ w: image.width, h: image.height }),

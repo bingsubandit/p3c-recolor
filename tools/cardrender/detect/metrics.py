@@ -7,6 +7,7 @@ PREFIX.rgba (display) and PREFIX.f32 (linear) with PREFIX.json {w, h}; CORNERS.j
 first, of the card's face. Every figure is in decoded pixels or in the decoder's linear units."""
 
 import json
+import os
 import sys
 
 import numpy as np
@@ -106,6 +107,8 @@ def measure(luma, card, corners):
 def load(prefix):
     with open(prefix + ".json") as f:
         m = json.load(f)
+    if os.path.exists(prefix + ".luma"):
+        return np.fromfile(prefix + ".luma", "<f4").reshape(m["h"], m["w"])
     linear = np.fromfile(prefix + ".f32", "<f4")
     linear = linear.reshape(m["h"], m["w"], -1)[..., :3]
     return linear @ LUMA

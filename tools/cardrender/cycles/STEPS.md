@@ -239,3 +239,52 @@ detection only, never for a colour reading (file names end `.detect-only`). Code
 | edge width, 10 to 90 % (px)        | 3.0, 4.6, 9.1            | hand movement half the time, straight, 0.5 to 2.3 sensor px (the chain's measured limit); glare |
 |                                    |                          | off, or one of the chain's settings 96, 384, veil                                               |
 | noise in a white strip (linear)    | 0.002, 0.004, 0.005      | from the sensor model at the drawn ISO (not fitted to these)                                    |
+
+### Pilot, result (run 52683009396, 4.9 runner-hours; 30 photos, 10 per view)
+
+One picture per light group at 4032 x 3024 and 24 samples, each denoised: 0.79 runner-hours (small), 1.84 (tilted),
+about 2.0 (front, without its 0.29 h reference). Lines: [plan](../../../project/research/rendered-photos-plan-2026-12-30.md), Track 1.
+
+| finder  | front    | tilted  | small    | all      | worst corner, mm: median, max | real job 1 photos |
+| ------- | -------- | ------- | -------- | -------- | ----------------------------- | ----------------- |
+| present | 1 of 10  | 0 of 10 | 4 of 10  | 5 of 30  | 0.26, 0.27                    | 12 of 25          |
+| next    | 10 of 10 | 8 of 10 | 10 of 10 | 28 of 30 | 0.24, 0.44                    | 18 of 25          |
+
+- Refusals. Present: 15 "the strips change along their length (the card ends are not where the fit put them)", 10 "only
+  35 to 67 % of the strip edges were found". Next: 2 "the pattern fits in more than one place". The guards refused none
+  of the photos that were found. No outline was off by more than 0.9 mm.
+- The accept rates are not the real photos' (the photos differ: job 1 has hand, stool and low light; nothing was tuned).
+- **Line "denoised against high-sample renders, 19 of 20 and corners within 0.1 mm": not decided.** The front job's
+  reference is a crop of 384 x 192 px for the error measurement, too small to find a card in; the pairs need a render
+  of the whole card. On that crop (8 lightings, 192 samples against 24) the median error is 25 % of the level without
+  denoising, 16 % denoised per light group and 17 % denoised after summing: per group is as sound as after the sum.
+- **Cost line:** as run, two of three views are above 1.5 runner-hours; the stop applies only without a denoiser.
+
+Against the opened real photos (10 %, median, 90 %; `detect/metrics.py`, the same code on both):
+
+| measure                      | real                   | made                   |
+| ---------------------------- | ---------------------- | ---------------------- |
+| white strips' level          | 0.08, 0.35, 0.62       | 0.10, 0.31, 0.52       |
+| black strips' level          | 0.005, 0.015, 0.055    | 0.006, 0.017, 0.034    |
+| noise, white strip           | 0.0025, 0.0039, 0.0048 | 0.0020, 0.0039, 0.0057 |
+| noise, black strip           | 0.0009, 0.0012, 0.0022 | 0.0006, 0.0010, 0.0016 |
+| edge width 10 to 90 %, px    | 3.3, 4.6, 6.3          | 2.5, 3.2, 5.1          |
+| brightest over darkest strip | 1.08, 1.25, 2.7        | 1.07, 1.14, 2.9        |
+| surround over white          | 0.47, 0.68, 1.8        | 0.54, 0.89, 1.2        |
+
+`stats.py` against `real_stats.json` (the four Dec 13 photos): edge width and the fall of light near edges agree; the
+layer lines are far weaker (cells 0.2 to 0.6 against 2.2 to 3.7, black strips 0.9 to 4.2 against 4.6 to 8.5), the edges
+lie far closer to the plan (rms 0.09 against 0.27 to 0.29), and the light's slope along the card reaches 100 (real: at
+most 43): the range of the room's lamp groups is too wide at its top. It was left as written.
+
+Unlike a photo, by eye: flat matt boxes behind, clean uncreased paper, no hand or shadow of a phone, perfectly straight
+edges, a too even print surface, and coloured mottling on white strips in dim views (denoiser).
+
+**Size.** The app's finder works on a picture at most 1600 px on its longer side (`cardDetect.ts`, the same in the next
+one), and it reads the 2016 x 1512 decode. The same 30 photos made from the renders averaged to half their width and
+height (`photos.py --shrink 2`, what a 2016 x 1512 render holds, with four times the samples per pixel): the same accept
+or refuse in 29 of 30 (next finder; 28 of 30 present), corners moved by 0.03 mm (median; 90 %: 0.06).
+
+**For D1:** render at 2016 x 1512, 24 samples, denoised: a quarter of the pixels, so about 0.2 to 0.5 runner-hours a
+scene (scaled, not timed), 0.4 on average, 16 for 40 scenes. Not tested: the denoiser on a render that small (the noise
+of 24 samples at that size is in none of the pictures above), so D0 should time one scene and check it.
