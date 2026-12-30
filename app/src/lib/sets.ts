@@ -72,13 +72,11 @@ import {
   SETUP_VERSION,
   upgradeSetup,
   usedOldSet,
-  withDefault,
 } from './defaultSets';
 import { createEstimateScheduler } from './estimateScheduler';
 import { defaultWorkerCount } from './workers';
 import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';
 import { loadLegacyShipped, shippedOf } from './shippedTables';
-import { seeThroughKind } from './filaments/seeKind';
 import { materialOf, materialTypes } from './materials';
 import {
   setPrintProcess,
@@ -99,7 +97,6 @@ import {
   mixFilaments,
   modelFromSet,
   normalizeSet,
-  parseTdSource,
   photonsForTime,
   quickTable,
   measuredBases,
@@ -114,7 +111,6 @@ import {
 } from './filaments';
 import {
   MAX_MIX_COMPONENTS,
-  isRetiredPrinterId,
   P3C_ID,
   P3C_PROFILE,
   printerKey,
@@ -127,7 +123,6 @@ import { findPrinterModel } from './printers/catalogue';
 import {
   MAX_PHYSICAL_FILAMENTS,
   maxFilaments,
-  physicalSlotsFor,
   profileForModel,
 } from './printers/slots';
 import {
@@ -143,19 +138,32 @@ import {
   lsRemove,
   lsWriteJSON,
 } from './state/storage';
+import {
+  cleanPrinter,
+  cleanSet,
+  conflictsWith,
+  fitPrinter,
+  newId,
+  readSetupFile,
+  SETUP_KEY,
+  isObj,
+  readSetup,
+  setOf,
+  setupText,
+  storedTexts,
+  storedSetup,
+  writeSetup,
+  type SetupFile,
+  type SetupState,
+} from './setupFile';
 import { applySetup } from './setupMerge';
 import { deepEqual } from './undo/equal';
 import { atPageLoadIfOnlyTab } from './state/tabs';
 
-export const SETUP_KEY = KEYS.setup;
+export { SETUP_KEY, newId };
+export type { SetupState, SetupFile };
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
 
-export interface SetupState {
-  printers: PrinterProfile[];
-  sets: FilamentSet[];
-  printerId: string;
-  setId: string;
-}
 const emptySetup = (): SetupState => ({
   printers: [],
   sets: [genericSet()],
@@ -240,8 +248,6 @@ export const allPrinters = (): PrinterProfile[] => [
 export const allSets = (): FilamentSet[] => state.sets;
 export const activePrinter = (): PrinterProfile =>
   allPrinters().find((p) => p.id === state.printerId) ?? P3C_PROFILE;
-const setOf = (s: SetupState): FilamentSet =>
-  s.sets.find((x) => x.id === s.setId) ?? s.sets[0];
 export const activeSet = (): FilamentSet => setOf(state);
 /** Identity of the filament in each slot of the set that is active in `s`. */
 export const slotKeys = (s: SetupState): string[] => setKeys(setOf(s));
@@ -310,89 +316,10 @@ export function setupProblems(): string[] {
   return out;
 }
 
-let counter = 0;
-export const newId = (prefix: string): string =>
-  `${prefix}-${Date.now().toString(36)}${(counter++).toString(36)}`;
-
 // ---- persistence ----------------------------------------------------------------------------------
 
 /** The setup as this tab last read or wrote it: what has changed since is this tab's own change. */
 let known = state;
-
-/**
- * The setup with the active printer's slot count matched to the active set. The count is derived, never chosen:
- * a catalogue model has the heads it ships with or one per filament if that is more, an uploaded project its own
- * filaments or one per filament of the set. A stored count is ignored.
- */
-function fitPrinter(s: SetupState): SetupState {
-  const set = setOf(s);
-  const p = s.printers.find((x) => x.id === s.printerId) ?? P3C_PROFILE;
-  const n = set.filaments.length;
-  const m = p.template
-    ? undefined
-    : findPrinterModel(p.modelId ?? P3C_PROFILE.id);
-  let next = p;
-  if (m && (p.id === P3C_PROFILE.id || p.id === `model-${m.id}`))
-    next = profileForModel(m, n, P3C_PROFILE);
-  else if (m) next = { ...p, physicalSlots: physicalSlotsFor(m, n) };
-  else if (p.template) {
-    const own = p.template.settings.filament_colour;
-    next = {
-      ...p,
-      physicalSlots: Math.max(n, Array.isArray(own) ? own.length : 1),
-    };
-  }
-  if (next.id === p.id && next.physicalSlots === p.physicalSlots) return s;
-  return {
-    ...s,
-    printers:
-      next === P3C_PROFILE
-        ? s.printers
-        : [...s.printers.filter((x) => x.id !== next.id), next],
-    printerId: next.id,
-  };
-}
-
-/** A setup as stored, its items cleaned. Throws when an item does not read. */
-function readSetup(j: Partial<SetupState>): SetupState {
-  const printerId = j.printerId ?? P3C_PROFILE.id;
-  return fitPrinter({
-    printers: cleanPrinters(j.printers ?? []),
-    sets: withDefault((j.sets ?? []).map(cleanSet)),
-    printerId: isRetiredPrinterId(printerId) ? P3C_PROFILE.id : printerId,
-    setId: j.setId ?? DEFAULT_SET_ID,
-  });
-}
-
-const cleanPrinters = (xs: unknown[]): PrinterProfile[] =>
-  xs.filter((x) => !(isObj(x) && isRetiredPrinterId(x.id))).map(cleanPrinter);
-
-/** The stored setup; null when there is none or it does not read. */
-function storedSetup(): SetupState | null {
-  const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
-  if (!j) return null;
-  try {
-    return readSetup(
-      upgradeSetup(j, usedOldSet(storedTexts())) as Partial<SetupState>,
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** The records `usedOldSet` reads, as far as localStorage (or memory) holds them. */
-const storedTexts = (): Record<string, string | undefined> =>
-  Object.fromEntries(
-    Object.values(KEYS).flatMap((k) => {
-      const t = lsMem()?.getItem(k);
-      return t ? [[k, t]] : [];
-    }),
-  );
-
-/** The setup as it is stored: marked as listing its sets itself. */
-const writeSetup = (s: SetupState): void => {
-  lsWriteJSON(SETUP_KEY, { ...s, v: SETUP_VERSION });
-};
 
 type Rebase = (s: SetupState) => SetupState;
 let rebaseListener: ((rebase: Rebase) => void) | null = null;
@@ -622,166 +549,11 @@ export async function restoreSetupState(
   await applyActive();
 }
 
-export interface SetupFile {
-  app: 'p3c-recolor';
-  kind: 'setup';
-  version: 1;
-  printers: PrinterProfile[];
-  sets: FilamentSet[];
-}
-
-export const exportSetup = (): string =>
-  JSON.stringify(
-    {
-      app: 'p3c-recolor',
-      kind: 'setup',
-      version: 1,
-      printers: state.printers,
-      // the default set as it came is every browser's own
-      sets: state.sets.filter((s) => !isUntouchedDefault(s)),
-    } satisfies SetupFile,
-    null,
-    1,
-  );
-
-const isObj = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null;
-
-function cleanSet(x: unknown): FilamentSet {
-  if (!isObj(x) || !Array.isArray(x.filaments) || typeof x.name !== 'string')
-    throw new Error('Not a filament set');
-  const s: FilamentSet = {
-    id: typeof x.id === 'string' && x.id ? x.id : newId('set'),
-    name: x.name,
-    filaments: x.filaments.map((f) => {
-      if (!isObj(f) || typeof f.hex !== 'string' || typeof f.name !== 'string')
-        throw new Error('Bad filament entry');
-      return {
-        slot: 0,
-        name: f.name,
-        hex: f.hex,
-        ...(typeof f.id === 'string' ? { id: f.id } : {}),
-        ...(typeof f.brand === 'string' ? { brand: f.brand } : {}),
-        ...(typeof f.abbr === 'string' ? { abbr: f.abbr } : {}),
-        ...(typeof f.td === 'number' ? { td: f.td } : {}),
-        ...(typeof f.td === 'number' && parseTdSource(f.tdSource)
-          ? { tdSource: parseTdSource(f.tdSource) }
-          : {}),
-        ...(typeof f.td === 'number' && f.tdAtLeast === true
-          ? { tdAtLeast: true }
-          : {}),
-        ...(typeof f.material === 'string' && f.material
-          ? { material: f.material }
-          : {}),
-        ...(isObj(f.transparency) &&
-        (f.transparency.kind === 'clear' || f.transparency.kind === 'tinted')
-          ? {
-              transparency: {
-                // earlier releases stored 'tinted' for colourless filaments the database tags 'translucent'
-                kind:
-                  f.transparency.kind === 'tinted' &&
-                  !f.transparency.attenuationMm
-                    ? seeThroughKind(f.hex)
-                    : f.transparency.kind,
-                ...(typeof f.transparency.attenuationMm === 'number' &&
-                f.transparency.attenuationMm > 0
-                  ? { attenuationMm: f.transparency.attenuationMm }
-                  : {}),
-              },
-            }
-          : {}),
-        ...(f.calibrationOnly === true ? { calibrationOnly: true } : {}),
-        ...(isObj(f.optics)
-          ? {
-              optics: f.optics as unknown as {
-                mut: [number, number, number];
-                alb: [number, number, number];
-              },
-            }
-          : {}),
-      };
-    }),
-  };
-  return normalizeSet(s);
-}
-function cleanPrinter(x: unknown): PrinterProfile {
-  if (
-    !isObj(x) ||
-    typeof x.name !== 'string' ||
-    typeof x.physicalSlots !== 'number'
-  )
-    throw new Error('Not a printer profile');
-  const t = x.template as PrinterProfile['template'];
-  if (x.template !== undefined && !(isObj(t) && isObj(t.settings)))
-    throw new Error('Bad printer template');
-  return {
-    id: typeof x.id === 'string' && x.id ? x.id : newId('printer'),
-    name: x.name,
-    physicalSlots: Math.max(1, Math.floor(x.physicalSlots)),
-    maxMixComponents:
-      typeof x.maxMixComponents === 'number'
-        ? Math.max(
-            1,
-            Math.min(MAX_MIX_COMPONENTS, Math.floor(x.maxMixComponents)),
-          )
-        : MAX_MIX_COMPONENTS,
-    ...(typeof x.modelId === 'string' ? { modelId: x.modelId } : {}),
-    ...(t ? { template: t } : {}),
-    ...(isObj(x.info)
-      ? { info: x.info as unknown as PrinterProfile['info'] }
-      : {}),
-  };
-}
-
-function readSetupFile(text: string): {
-  printers: PrinterProfile[];
-  sets: FilamentSet[];
-} {
-  let j: unknown;
-  try {
-    j = JSON.parse(text);
-  } catch {
-    throw new Error('Not valid JSON');
-  }
-  if (!isObj(j) || j.kind !== 'setup') throw new Error('Not a setup file');
-  return {
-    printers: cleanPrinters(Array.isArray(j.printers) ? j.printers : []),
-    sets: (Array.isArray(j.sets) ? j.sets : []).map(cleanSet),
-  };
-}
+export const exportSetup = (): string => setupText(state);
 
 /** Names of the printers and sets in a setup file that exist here with other content (importing would replace them). */
 export function setupImportConflicts(text: string): string[] {
-  const { printers, sets } = readSetupFile(text);
-  // as the file would hold them: no key order, no undefined values
-  const same = (a: unknown, b: unknown) =>
-    deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
-  // the TD labels are display only: a set that differs in nothing else is not a conflict
-  const unlabelled = (s: FilamentSet): FilamentSet => ({
-    ...s,
-    filaments: s.filaments.map(
-      ({ tdSource: _label, tdAtLeast: _atLeast, ...f }) => f,
-    ),
-  });
-  return [
-    ...printers
-      .filter((p) => {
-        const mine = state.printers.find((q) => q.id === p.id);
-        return mine && !same(mine, p);
-      })
-      .map((p) => p.name),
-    ...sets
-      .filter((s) => {
-        const mine = state.sets.find((q) => q.id === s.id);
-        return (
-          mine &&
-          !isUntouchedDefault(mine) &&
-          !isUntouchedDefault(s) &&
-          !same(unlabelled(mine), unlabelled(s))
-        );
-      })
-      .map((s) => s.name),
-  ];
+  return conflictsWith(text, state);
 }
 
 /**
