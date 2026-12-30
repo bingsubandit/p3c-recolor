@@ -19,12 +19,16 @@ jobs:
       max-parallel: 6
       matrix:
         include:
-          - name: detect-front
-            run: ../detect/views.py front ../../../out --samples 24 --reference-samples 192
-          - name: detect-tilted
-            run: ../detect/views.py tilted ../../../out --samples 24
-          - name: detect-small
-            run: ../detect/views.py small ../../../out --samples 24
+          - name: detect-line-24
+            run: ../detect/views.py line ../../../out --samples 24
+          - name: detect-hard-006-24
+            run: ../detect/views.py hard:6 ../../../out --samples 24
+          - name: detect-line-ref-1
+            run: ../detect/views.py line ../../../out --samples 64 --seed 1 --raw
+          - name: detect-line-ref-2
+            run: ../detect/views.py line ../../../out --samples 64 --seed 2 --raw
+          - name: detect-line-ref-3
+            run: ../detect/views.py line ../../../out --samples 64 --seed 3 --raw
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

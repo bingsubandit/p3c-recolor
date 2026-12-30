@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Made-up photos for card DETECTION from the light-group renders of views.py: a drawn lighting, exposure and white
-balance by arithmetic, then the camera chain (../camera) with its sensor noise, hand movement and glare. The ranges are
-those of ../cycles/STEPS.md, "Detection pilot". Never read these for colour.
+balance by arithmetic, then the camera chain (../camera) with its spread, sensor noise, hand movement and glare. The
+ranges are those of ../cycles/STEPS.md, "Detection scenes". Never read these for colour.
 
-python photos.py OUT TAGS_DIR VIEW_DIR... [--each N] [--seed N]
+python snap.py OUT TAGS_DIR VIEW... [--each N] [--seed N]
 
 TAGS_DIR: camera/tags.py output of real photos (numbers only). OUT gets NAME.detect-only.dng and NAME.truth.json."""
 
@@ -23,26 +23,32 @@ for folder in ("..", "../camera", "../render", "../cycles"):
 
 import chain  # noqa: E402
 import dng  # noqa: E402
+import draw  # noqa: E402
+import params as p  # noqa: E402
 import stage  # noqa: E402
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
-WHITE_LEVEL, RG, BG = (0.08, 0.6), (0.79, 1.12), (0.84, 1.34)
-ROOM, TINT, ON, WINDOW_TIMES, SHARE = (0.3, 3.0), 0.05, 0.5, (5.0, 40.0), (0.3, 10.0)
-MOVEMENT, GLARE = (0.5, 2.3), (None, 96, 384, "veil")
+# white of the card as a share of the sensor's white, and its raw balance
+WHITE_LEVEL, RG, BG = (0.04, 1.2), (0.79, 1.12), (0.84, 1.34)
+ROOM, TINT, WINDOW_ON = (0.3, 3.0), 0.05, 0.5
+MOVEMENT = dict(ordinary=(0.3, 1.5), hard=(0.5, 4.0))  # sensor px
+GLARE = (None, 96, 384, "veil")
 COARSE, BORDER = 8, 8
 
 
-def lighting(rng):
+def log_uniform(rng, lo, hi):
+    return float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
+
+
+def lighting(rng, stratum):
     """{group: RGB weight} of the light-group pictures."""
-    log = lambda lo, hi: float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
-    out = {}
-    for g in stage.GROUPS:
-        if g.startswith("small"):
-            w = log(*SHARE) if rng.random() < ON else 0.0
-        elif g == "window":
-            w = float(rng.uniform(*WINDOW_TIMES)) if rng.random() < ON else 1.0
-        else:
-            w = log(*ROOM)
+    r = draw.STRATA[stratum]
+    out = {"world": log_uniform(rng, *ROOM)}
+    out["window"] = log_uniform(rng, *ROOM) if rng.random() < WINDOW_ON else 0.0
+    for g in ("lamp0", "lamp1"):
+        w = log_uniform(rng, *r["lamp_share"])
+        out[g] = w if rng.random() < r["lamp_on"] else 0.0
+    for g, w in out.items():
         tint = np.exp(rng.normal(0, TINT, 3))
         tint[1] = 1
         out[g] = w * tint
@@ -60,7 +66,8 @@ def inside(quad, n=24):
 
 
 def make(groups, facts, tags, rng, seed):
-    weights = lighting(rng)
+    stratum = facts["draw"]["stratum"]
+    weights = lighting(rng, stratum)
     light = sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
     plan = stage.card()
     white = []
@@ -90,9 +97,13 @@ def make(groups, facts, tags, rng, seed):
         coarse=coarse,
     )
     movement = None
-    if rng.random() < ON:
-        movement = (float(rng.uniform(*MOVEMENT)), float(rng.uniform(0, 180)))
+    if rng.random() < 0.5:
+        movement = (float(rng.uniform(*MOVEMENT[stratum])), float(rng.uniform(0, 180)))
     glare = GLARE[rng.integers(len(GLARE))]
+    # the chain's spread is an upper limit fitted to print edges (camera/params.py); the real one lies down to its least
+    scene["spread_scale"] = log_uniform(
+        rng, p.SPREAD_SIGMA_MIN / min(p.SPREAD_SIGMA), 1.0
+    )
     raw, _ = chain.run(scene, tags, glare=glare, movement=movement, seed=seed)
     drawn = dict(
         weights={g: np.round(v, 3).tolist() for g, v in weights.items()},
@@ -102,31 +113,42 @@ def make(groups, facts, tags, rng, seed):
         iso=tags["ISO"],
         movement=movement,
         glare=glare,
+        spread_scale=scene["spread_scale"],
     )
     return raw, drawn
 
 
-def shrunk(picture, k):
-    """A picture averaged over k x k pixels (what a render of that size holds, with k x k times the samples) and brought
-    back to the sensor's pixels by linear interpolation, which the camera chain needs."""
-    h, w = picture.shape[0] // k, picture.shape[1] // k
-    small = picture[: h * k, : w * k].reshape(h, k, w, k, 3).mean((1, 3))
-    return zoom(small, (k, k, 1), order=1, mode="nearest", grid_mode=True).astype("f4")
+def doubled(picture):
+    """A render at half the sensor's width and height brought to its pixels by linear interpolation."""
+    return zoom(picture, (2, 2, 1), order=1, mode="nearest", grid_mode=True).astype(
+        "f4"
+    )
+
+
+def load(folders):
+    """(groups, facts) of one scene's render; several renders of it (other seeds) are averaged."""
+    total, facts = None, None
+    for folder in folders:
+        with open(os.path.join(folder, "facts.json")) as f:
+            here = json.load(f)
+        facts = facts or here
+        if here["draw"] != facts["draw"]:
+            raise ValueError(f"{folder}: a render of another scene")
+        stored = np.load(os.path.join(folder, "groups.npz"))
+        part = {g: stored[g].astype("f4") / len(folders) for g in stage.GROUPS}
+        total = part if total is None else {g: total[g] + part[g] for g in part}
+    if facts["scale"] == 1:
+        total = {g: doubled(v) for g, v in total.items()}
+    return total, facts
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("tags")
-    ap.add_argument("view", nargs="+")
-    ap.add_argument("--each", type=int, default=10)
+    ap.add_argument("view", nargs="+", help="a render's folder, or several joined by +")
+    ap.add_argument("--each", type=int, default=1)
     ap.add_argument("--seed", type=int, default=30)
-    ap.add_argument(
-        "--shrink",
-        type=int,
-        default=1,
-        help="as if rendered at 1/K of the sensor's width and height",
-    )
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     every = []
@@ -135,24 +157,20 @@ def main():
             every.append(json.load(f))
     # the sensor's noise and gain are measured from ISO 64 to 640 only
     every = [t for t in every if 64 <= t["ISO"] <= 640]
-    for folder in a.view:
-        with open(os.path.join(folder, "facts.json")) as f:
-            facts = json.load(f)
-        stored = np.load(os.path.join(folder, "groups.npz"))
-        groups = {g: stored[g].astype("f4") for g in stage.GROUPS}
-        if facts["scale"] != 2:
-            raise ValueError("the chain needs the sensor's pixels: views.py --scale 2")
-        if a.shrink > 1:
-            groups = {g: shrunk(v, a.shrink) for g, v in groups.items()}
+    for view in a.view:
+        groups, facts = load(view.split("+"))
+        scene = facts["draw"]["name"]
         for i in range(a.each):
             start = time.time()
-            name = f"{facts['view']}-{i:02d}"
-            rng = np.random.default_rng([a.seed, i, *facts["view"].encode()])
+            name = f"{scene}-{i:02d}"
+            rng = np.random.default_rng([a.seed, i, facts["draw"]["seed"]])
             # the sensor's orientation is the render's
             tags = dict(every[rng.integers(len(every))], Orientation=1)
             raw, drawn = make(groups, facts, tags, rng, int(rng.integers(2**31)))
             dng.write(os.path.join(a.out, f"{name}.detect-only.dng"), raw, tags)
-            truth = dict(facts["truth"], drawn=drawn, use=facts["use"])
+            truth = dict(
+                facts["truth"], drawn=drawn, use=facts["use"], source="rendered"
+            )
             with open(os.path.join(a.out, f"{name}.truth.json"), "w") as f:
                 json.dump(truth, f)
             print(f"{name}: {time.time() - start:.1f} s", flush=True)

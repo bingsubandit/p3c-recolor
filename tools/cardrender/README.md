@@ -39,6 +39,11 @@ The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render
 | `furnace.py`, `relief.py`                           | the rough surface: energy, and directions against real relief                    |
 | `pc/`, `.github/workflows/cardrender-pc.yml`        | the folder for the owner's Windows PC: portable Blender, AMD card (HIP), checked |
 
+`detect/`: made-up photos for card DETECTION only (never colour), [STEPS.md](cycles/STEPS.md), "Detection scenes": a
+scene drawn from its seed (`draw.py`, `stage.py`), rendered per light group (`views.py`), relit and put through the
+camera chain (`snap.py`), read by both finders (`app/sims/render_pilot.sim.ts`, `report.py`); `corners.py` checks the
+truth without a finder.
+
 Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: fine roughness (an input, GGX alpha 0.1 to 0.4, drawn per scene),
 line cross-section, printing irregularities, lens blur beyond the thin lens, the room's size (3 x 3 x 1.5 m), paper
 albedo 0.8, aperture 1.86 mm. Paper shading says little about lights low behind the camera. GGX is not used: in Mitsuba

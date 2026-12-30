@@ -61,9 +61,11 @@ def spread_sigma(c, filter_signal=True):
     return p.SPREAD_SIGMA[c]
 
 
-def spread(plane, c, s, filter_signal=True):
-    """A supersampled plane (s samples per px) blurred by the spread of channel c (3)."""
-    return gaussian_filter(plane, spread_sigma(c, filter_signal) * s)
+def spread(plane, c, s, filter_signal=True, scale=1.0):
+    """A supersampled plane (s samples per px) blurred by the spread of channel c (3), `scale` times its upper limit
+    and never under the least the lens can do."""
+    sigma = max(spread_sigma(c, filter_signal) * scale, p.SPREAD_SIGMA_MIN)
+    return gaussian_filter(plane, sigma * s)
 
 
 def glare_spread(coarse, setting):

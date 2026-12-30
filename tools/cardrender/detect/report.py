@@ -4,7 +4,7 @@ real ones' (metrics.py).
 
 python report.py READ_DIR PHOTOS_DIR REAL_METRICS.json [OTHER_READ_DIR...]
 
-Each OTHER_READ_DIR holds the same photos made another way (photos.py --shrink): the same accept or refuse, and how far
+Each OTHER_READ_DIR holds the same photos made another way (for instance from a render with more samples): the same accept or refuse, and how far
 the corners moved from READ_DIR's, in mm on the card."""
 
 import collections

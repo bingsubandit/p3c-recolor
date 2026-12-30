@@ -73,7 +73,12 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signa
         & (uy >= y0 + trim)
         & (uy < y0 + rh - trim)
     )
-    planes = {c: optics.spread(fine[..., c], c, s, filter_signal) for c in range(3)}
+    planes = {
+        c: optics.spread(
+            fine[..., c], c, s, filter_signal, scene.get("spread_scale", 1.0)
+        )
+        for c in range(3)
+    }
     planes = {c: optics.spline(v) for c, v in planes.items()}
     sub = (np.arange(s, dtype="f4") + 0.5) / s - 0.5
 

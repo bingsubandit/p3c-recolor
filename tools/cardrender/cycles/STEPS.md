@@ -292,3 +292,52 @@ samples per pixel, so it says even less about the noise.
 **For D1:** render at 2016 x 1512, 24 samples, denoised: a quarter of the pixels, so about 0.2 to 0.5 runner-hours a
 scene (scaled, not timed), 0.4 on average, 16 for 40 scenes. Not tested: the denoiser on a render that small (the noise
 of 24 samples at that size is in none of the pictures above), so D0 should time one scene and check it.
+
+## Detection scenes (D0, Dec 30; written before any render of them)
+
+One scene is one draw of `detect/draw.py` from its seed: a render (2016 x 1512, one picture per light group, denoised),
+then `detect/snap.py` draws lighting weights and camera and writes the DNG. All made files say `source: rendered`
+(`tools/tests/test_rendered_firewall.py`). "Real" below: the 22 opened photos (APC_0056 to 0098; comparison photos and
+set N stay closed). They are development data: the ranges were chosen on them, so agreement with them is no test.
+
+**Strata, reported apart.** Ordinary: what the app asks for. Hard: what it must survive or refuse.
+
+**Seeds.** Every draw follows from SHA-256 of `salt/stratum/index` (draw, render and camera seeds with it). Development
+salt: `d1-dev`; the D0 line scene: `d0-line`. Locked set: the salt is the hash of the commit that freezes generator and
+finder, and nothing of it is rendered before. Splits are by whole scene.
+
+| range                       | ordinary                                                 | hard        | real photos, or the source of the figure                                                                                   |
+| --------------------------- | -------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| azimuth, degrees            | -40 to 40                                                | -55 to 55   | -39 to 19                                                                                                                  |
+| elevation, degrees          | 4 to 45                                                  | 2 to 55     | 4 to 40, median 24                                                                                                         |
+| card share of picture width | 0.5 to 0.93                                              | 0.3 to 0.95 | 0.48 to 0.93 (distance follows: 99 to 202 mm real)                                                                         |
+| roll, degrees               | -10 to 10                                                | -20 to 20   | -9 to 9                                                                                                                    |
+| focus distance error        | 2 %                                                      | 8 %         | assumption; the lens's blur follows from it                                                                                |
+| near lamp distance, mm      | 120 to 1200                                              | 60 to 200   | chosen for the light slope, below                                                                                          |
+| lamp weight over the room   | 0.5 to 30                                                | 5 to 100    | each lamp on with 0.8 / 1; the other small lamp of a hard scene 500 to 2000 mm                                             |
+| window-sized lamp           | 0.5 to 1.2 m, 0.8 to 2 m away, on half the time          |             | assumption                                                                                                                 |
+| hand or phone before a lamp | none                                                     | 7 of 10     | no measured share; 40 to 150 mm above the card, its shadow only                                                            |
+| white paper under the card  | always                                                   | 7 of 10     | the app asks for it; creases: 0 to 4 folds of 1 to 6 degrees (assumption)                                                  |
+| white level of the card     | 0.04 to 1.2                                              | same        | 0.05 to 1.1                                                                                                                |
+| ISO and white balance       | tags of real photos, ISO 64 to 640; R and B as the pilot |             | 40 to 640 (below 64 there is no noise measurement)                                                                         |
+| hand movement, sensor px    | 0.3 to 1.5                                               | 0.5 to 4    | half the time; assumption                                                                                                  |
+| spread of the lens          | 0.2 px to the upper limit, log-uniform                   | same        | `camera/params.py`: the limit is fitted to print edges, anything down to 0.2 px is allowed                                 |
+| strip edge off the plan, mm | rms 0.25 per edge, 0.07 more per row                     | same        | measured on the 3 opened cards: the same in every photo of a card (0.22 to 0.28 mm), top and bottom row 0.07 to 0.10 apart |
+
+**Light slope along the card** (`stats.profile`, % per 100 mm on the white strips). Real 22: 2.7 to 140, median 26 (the
+4 photos of `real_stats.json`, 13 to 43, were the narrow end). Predicted from the lamps alone (no shadows), 300 scenes
+of 10 lightings each, 2.5 / 50 / 97.5 % / max: ordinary 0.2 / 17 / 98 / 215, hard 1.3 / 26 / 137 / 285. So the central
+95 % of the hard draws reaches the steepest real photo's level and the largest draw goes twice beyond it; beyond,
+because 22 photos put their own maximum only near the 96th percentile of what users will send.
+
+**Looks.** Room: 20 indoor environment pictures; table: 8 wood and 8 fabric textures (all Poly Haven, CC0, fetched by
+the job, nothing committed); 0 to 15 boxes behind, plain or textured. Cell colours at random, not our filaments:
+extinction log-uniform from half to twice our filaments' range, albedo 0.05 to 0.98. Card design: today's only.
+Layer lines: geometry unchanged (the beads' round ends, 0.1 mm grooves, is the deepest a 0.2 mm layer gives); the
+pilot's weak lines came from the spread held at its upper limit, so the spread is drawn.
+
+**The D0 runs** (`cardrender-cycles.yml`, about 5 runner-hours): the line scene (straight on, easy) at 24 samples
+denoised and three times at 64 samples raw (their mean is the 192-sample reference), and one hard scene at 24 samples,
+both timed. Lines as in the plan: with 20 draws of lighting and camera, the same on both renders, the same accept or
+refuse in 19 of 20 and corners within 0.1 mm median, per finder; corners within 0.1 mm on the easy scene
+(`detect/corners.py`, no finder; the finders' errors are reported beside it).

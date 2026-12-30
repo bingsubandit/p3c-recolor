@@ -1,7 +1,7 @@
 // The renderer's detection pilot (tools/cardrender/detect): made-up photos read through the app's own decoder and both
 // card finders. Writes OUT/pilot.json (found or refused with its reasons, the reader's guards, corner error against the
 // truth in decoded px) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba) for tools/cardrender/detect/metrics.py. No colour reading is kept.
-// Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
+// Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of snap.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
 //      sims/render_pilot.sim.ts
 import { it } from 'vitest';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -97,7 +97,7 @@ it('render pilot', () => {
       },
     }).resume();
     const v2 = judge(next!, Date.now() - start);
-    rows.push({ name, present, v2 });
+    rows.push({ name, source: 'rendered', present, v2 });
     console.log(name, present.found, v2.found);
     writeFileSync(join(out, 'pilot.json'), JSON.stringify(rows, null, 1));
   }

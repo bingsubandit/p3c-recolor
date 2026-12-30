@@ -1,6 +1,7 @@
-"""The detection pilot's scenes: the card the app gives users today (card_today.json) on white paper, on a table or a
-creased cloth, with things behind it, seen from three places. A scene file as render/ uses them (the plastics), plus
-matt objects around. Units mm, z up, the card's face at y = 0, the camera at y < 0."""
+"""The detection scenes: the card the app gives users today (card_today.json), with the print's irregularity and cell
+colours of one draw (draw.py), on creased paper on a textured table, in a photographed room (assets.py), with lamps of a
+size and place and sometimes a hand or phone between them and the card. A scene file as render/ uses them (the
+plastics), plus matt objects around. Units mm, z up, the card's face at y = 0, the camera at y < 0."""
 
 import json
 import os
@@ -12,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in ("..", "../render", "../cycles"):
     sys.path.insert(0, os.path.join(HERE, folder))
 
+import assets  # noqa: E402
 import card as card_optics  # noqa: E402
 import lightfit  # noqa: E402
 import make_scene  # noqa: E402
@@ -21,15 +23,10 @@ import photos  # noqa: E402
 WIDTH, HEIGHT, F = 2016, 1512, 1626.0
 FLOOR = -1.5
 ALPHA = 0.2  # the middle of the unmeasured fine roughness
-VIEWS = dict(
-    front=dict(azimuth=0, elevation=20, distance=125, roll=0, ground="wood"),
-    tilted=dict(azimuth=-35, elevation=38, distance=140, roll=8, ground="cloth"),
-    small=dict(azimuth=10, elevation=22, distance=240, roll=-3, ground="wood"),
-)
-GROUPS = [f"ceiling{i}" for i in range(4)] + [f"wall{i}" for i in range(4)]
-GROUPS += ["window", "small0", "small1"]
-# two neighbouring wall lamps of the wall the camera's right side faces
-WINDOW_LAMPS = (33, 34)
+# the light groups of a render: the room picture, the window and two lamps
+GROUPS = ["world", "window", "lamp0", "lamp1"]
+# the middle of the card's face
+TARGET = photos.TARGET
 
 
 def card():
@@ -37,9 +34,14 @@ def card():
         return json.load(f)
 
 
-def materials_and_cells(plan):
-    """Plastics of the strips and cells, homogenised per recipe, and the face's rectangles [x0, x1, z0, z1, material,
-    sublayer heights]."""
+def filament_extinctions():
+    with open(card_optics.OPTICS) as f:
+        return np.array(json.load(f)["mut"])
+
+
+def materials_and_cells(plan, draw=None):
+    """Plastics of the strips and cells and the face's rectangles [x0, x1, z0, z1, material, sublayer heights]. With a
+    draw: its cell colours and its print's edge places, each of the two rows by itself."""
     with open(card_optics.OPTICS) as f:
         opt = json.load(f)
     mut = np.array(opt["mut"])
@@ -55,14 +57,28 @@ def materials_and_cells(plan):
     black = material([card_optics.BLACK_SLOT], [1])
     white = material([card_optics.WHITE_SLOT], [1])
     height = plan["height"]
+
+    def rectangle(u0, u1, row, m, heights):
+        if draw:
+            u0, u1 = (
+                u + draw["offsets"].get(str(round(u, 3)), [0, 0])[row] for u in (u0, u1)
+            )
+        z0 = height / 2 * (1 - row)
+        cells.append([u0, u1, z0, z0 + height / 2, m, heights])
+
     for s in plan["strips"]:
         m = black if s["kind"] == "black" else white
-        cells.append([s["u0"], s["u1"], 0, height, m, [0.2]])
-    for c in plan["cells"]:
+        for row in (0, 1):
+            rectangle(s["u0"], s["u1"], row, m, [0.2])
+    for i, c in enumerate(plan["cells"]):
+        row = int((c["v0"] + c["v1"]) / 2 > height / 2)
         # the higher slot on top, each with its share of the 0.2 mm layer
         heights = [0.2 * r for _, r in sorted(zip(c["slots"], c["ratios"]))]
-        m = material(c["slots"], c["ratios"])
-        cells.append([c["u0"], c["u1"], height - c["v1"], height - c["v0"], m, heights])
+        if draw:
+            materials.append(draw["cells"][i])
+            rectangle(c["u0"], c["u1"], row, len(materials) - 1, heights)
+        else:
+            rectangle(c["u0"], c["u1"], row, material(c["slots"], c["ratios"]), heights)
     return materials, cells, black
 
 
@@ -86,7 +102,7 @@ def camera(view, plan):
         width=WIDTH,
         height=HEIGHT,
         aperture_radius=make_scene.APERTURE,
-        focus=float(view["distance"]),
+        focus=float(view["distance"] * (1 + view.get("focus_error", 0))),
     )
 
 
@@ -113,12 +129,36 @@ def truth(cam, plan):
     )
 
 
-def spec(name):
-    view, plan = VIEWS[name], card()
+def distance_of(view, plan):
+    """The camera's distance at which the corner furthest to a side is view["share"] / 2 of the picture's width from
+    its middle: the card fills about that share and stays in the frame."""
+    d = F * plan["width"] / (view["share"] * WIDTH)
+    for _ in range(20):
+        cam = camera(dict(view, distance=d, focus_error=0), plan)
+        x = np.array(truth(cam, plan)["corners"])[:, 0]
+        d *= 2 * np.abs(x - WIDTH / 2).max() / (view["share"] * WIDTH)
+    return float(d)
+
+
+def lamp_quad(q):
+    """{centre, a, b} of a lamp of draw.lamp, facing the middle of the card's face."""
+    out = photos.direction(q["azimuth"], q["elevation"])
+    a = np.cross(out, [0.0, 0.0, 1.0])
+    a *= q["side"] / 2 / np.linalg.norm(a)
+    b = np.cross(a, out)
+    b *= q["side"] / 2 / np.linalg.norm(b)
+    centre = TARGET + q["distance"] * out
+    if np.cross(a, b) @ out > 0:
+        b = -b
+    return dict(centre=centre.tolist(), a=a.tolist(), b=b.tolist())
+
+
+def spec(draw):
+    plan = card()
     w, h, size = plan["width"], plan["height"], plan["size"]
     depth, thick = size["depth"], size["footThickness"]
-    materials, cells, black = materials_and_cells(plan)
-    cam = camera(view, plan)
+    materials, cells, black = materials_and_cells(plan, draw)
+    cam = camera(draw["view"], plan)
     foot = [-size["footSide"], w + size["footSide"], -size["footFront"]]
     foot += [depth + size["footBack"], -thick, -0.001]
     tab = [w / 2 - size["tabWide"] / 2, w / 2 + size["tabWide"] / 2]
@@ -141,51 +181,58 @@ def spec(name):
         ),
         dict(box=tab, material=black, relief=False),
     ]
-    lights, _ = lightfit.room((w / 2, 0), FLOOR)
-    lamps = [dict(q) for q in lights] + photos.small_lamps()
-    lamps = [
-        {k: np.asarray(q[k], float).tolist() for k in ("centre", "a", "b")}
-        for q in lamps
-    ]
     return dict(
-        name=f"detect-{name}",
+        name=f"detect-{draw['name']}",
         materials=materials,
         blocks=blocks,
         sheets=[make_scene.phone(cam)],
-        lights=[dict(q, radiance=[1, 1, 1]) for q in lamps],
+        lights=[
+            dict(lamp_quad(draw["lamps"][g]), group=g, radiance=[1, 1, 1])
+            for g in GROUPS[1:]
+        ],
         camera=cam,
-        view=view,
+        draw=draw,
         truth=truth(cam, plan),
     )
 
 
-def group_of(i):
-    """The light group of lamp i (48 of the room, then the two small ones)."""
-    if i >= 48:
-        return f"small{i - 48}"
-    if i in WINDOW_LAMPS:
-        return "window"
-    if i < 16:  # ceiling, 4 x 4, by quarter
-        return f"ceiling{(i // 4 // 2) * 2 + (i % 4) // 2}"
-    return f"wall{(i - 16) // 8}"
-
-
-def heightfield(rng, x0, x1, y0, y1, step, z, waves, amplitude):
-    """A crumpled sheet: a grid at height z plus `waves` random ripples (length 30 to 150 mm) of total height
-    `amplitude` mm, nowhere above z + amplitude."""
+def heightfield(x0, x1, y0, y1, step, height):
+    """A grid sheet: vertices at height(x, y)."""
     x, y = np.arange(x0, x1 + step, step), np.arange(y0, y1 + step, step)
     gx, gy = np.meshgrid(x, y)
-    out = np.zeros(gx.shape)
-    for _ in range(waves):
-        length, angle = rng.uniform(30, 150), rng.uniform(0, np.pi)
-        along = gx * np.cos(angle) + gy * np.sin(angle)
-        out += np.sin(2 * np.pi * along / length + rng.uniform(0, 2 * np.pi))
-    out *= amplitude / max(np.abs(out).max(), 1e-9)
-    verts = np.stack([gx, gy, z + out], -1).reshape(-1, 3)
+    verts = np.stack([gx, gy, height(gx, gy)], -1).reshape(-1, 3)
     ny, nx = gx.shape
     i = np.arange((ny - 1) * nx).reshape(ny - 1, nx)[:, :-1].ravel()
     faces = np.stack([i, i + 1, i + nx + 1, i + nx], 1)
     return verts, faces
+
+
+def ripples(rng, waves, amplitude):
+    """A function of (x, y) in [-amplitude, amplitude]: `waves` random ripples of length 30 to 150 mm."""
+    k = [
+        (rng.uniform(30, 150), rng.uniform(0, np.pi), rng.uniform(0, 7))
+        for _ in range(waves)
+    ]
+
+    def at(x, y):
+        out = sum(
+            np.sin(2 * np.pi * (x * np.cos(a) + y * np.sin(a)) / length + p)
+            for length, a, p in k
+        )
+        return out * amplitude / max(waves, 1)
+
+    return at
+
+
+def creases(folds, x, y):
+    """Depth of straight folds below a flat sheet: a V of the fold's width and slope."""
+    out = np.zeros(x.shape)
+    for f in folds:
+        a = np.radians(f["angle"])
+        d = np.abs((x - f["x"]) * np.sin(a) - (y - f["y"]) * np.cos(a))
+        deep = f["width"] * np.tan(np.radians(f["slope"]))
+        out = np.maximum(out, deep * np.maximum(1 - d / f["width"], 0))
+    return out
 
 
 def box_mesh(centre, half, turn):
@@ -205,33 +252,96 @@ def box_mesh(centre, half, turn):
     return verts, np.array(faces)
 
 
-def surroundings(name):
-    """[(verts, faces, linear colour)] of the matt things around the card."""
-    view, plan = VIEWS[name], card()
-    rng = np.random.default_rng(list(name.encode()))
+def hand(at, along, across, up, turn):
+    """A palm and four fingers as boxes, about 85 x 180 mm, in the plane of `along` and `across`, turned by `turn`."""
+    c, s = np.cos(turn), np.sin(turn)
+    u, v = c * along + s * across, -s * along + c * across
+    parts = [(0.0, -35.0, 42.0, 50.0)]
+    parts += [(x, 52.0, 9.0, 37.0) for x in (-33.0, -11.0, 11.0, 33.0)]
+    out = []
+    for x, y, wide, long in parts:
+        verts, faces = box_mesh((0, 0, 0), (wide, long, 12.0), 0.0)
+        verts = at + verts @ np.stack([u, v, up]) + x * u + y * v
+        out.append((verts, faces))
+    return out
+
+
+def occluder(draw, plan):
+    """The meshes of what is held between lamp1 and the card."""
+    q = draw["occluder"]
+    if q is None:
+        return []
+    out = photos.direction(
+        draw["lamps"]["lamp1"]["azimuth"], draw["lamps"]["lamp1"]["elevation"]
+    )
+    along = np.cross(out, [0.0, 0.0, 1.0])
+    along /= np.linalg.norm(along)
+    across = np.cross(out, along)
+    at = np.array([q["at"] * plan["width"], 0.0, plan["height"] / 2])
+    at = at + q["height"] * out + q["off"][0] * along + q["off"][1] * across
+    if q["kind"] == "hand":
+        return hand(at, along, across, out, np.radians(q["turn"]))
+    turn = np.radians(q["turn"])
+    u = np.cos(turn) * along + np.sin(turn) * across
+    v = -np.sin(turn) * along + np.cos(turn) * across
+    verts, faces = box_mesh((0, 0, 0), (36.0, 73.0, 4.0), 0.0)
+    return [(at + verts @ np.stack([u, v, out]), faces)]
+
+
+def surroundings(draw):
+    """The matt things around the card: dicts of verts, faces and either a linear `colour` or a `texture` (asset id)
+    with its `tile` in mm; `hidden` ones cast shadows but the camera does not see them."""
+    plan = card()
+    rng = np.random.default_rng(draw["seed"])
     cx = plan["width"] / 2
     out = []
-    # the white paper, A4 lying across, a little crumpled, its highest point under the foot
-    paper = heightfield(rng, cx - 150, cx + 150, -105, 105, 2.0, FLOOR - 0.65, 4, 0.6)
-    out.append((*paper, (lightfit.PAPER_ALBEDO,) * 3))
-    if view["ground"] == "cloth":
-        ground = heightfield(
-            rng, cx - 600, cx + 600, -450, 700, 4.0, FLOOR - 8, 14, 6.0
+
+    def add(mesh, **kw):
+        out.append(dict(verts=mesh[0], faces=mesh[1], **kw))
+
+    drop = max(
+        (f["width"] * np.tan(np.radians(f["slope"])) for f in draw["folds"]), default=0
+    )
+    if draw["paper"]:
+        # the white paper, A4 lying across, crumpled and folded, nowhere above the foot's underside
+        wave = ripples(rng, 4, 0.3)
+        paper = heightfield(
+            cx - 150,
+            cx + 150,
+            -105,
+            105,
+            2.0,
+            lambda x, y: FLOOR - 0.35 + wave(x, y) - creases(draw["folds"], x - cx, y),
         )
-        out.append((*ground, (0.55, 0.53, 0.5)))
+        add(paper, colour=(lightfit.PAPER_ALBEDO,) * 3)
     else:
-        ground = heightfield(
-            rng, cx - 600, cx + 600, -450, 700, 300.0, FLOOR - 1.5, 1, 0.0
-        )
-        out.append((*ground, (0.36, 0.22, 0.11)))
+        drop = -0.5  # the card stands on the table itself
+    wave = ripples(rng, 14, 6.0 if draw["ground"] in assets.FABRICS else 0.0)
+    top = (
+        FLOOR
+        - 0.7
+        - drop
+        - np.abs(wave(*np.meshgrid(*2 * [np.arange(-200, 201, 4.0)]))).max()
+    )
+    ground = heightfield(
+        cx - 600, cx + 600, -450, 700, 4.0, lambda x, y: top + wave(x, y)
+    )
+    add(ground, texture=draw["ground"], tile=draw["ground_tile"])
     # things behind, further back than the paper
-    for _ in range(28):
+    for _ in range(int(rng.integers(0, 16))):
         half = rng.uniform([8, 8, 8], [70, 40, 90])
-        centre = [
-            cx + rng.uniform(-420, 420),
-            rng.uniform(170, 600),
-            FLOOR + half[2] - 2,
-        ]
-        colour = np.clip(rng.uniform(0.02, 0.6) * rng.uniform(0.5, 1.5, 3), 0.01, 0.85)
-        out.append((*box_mesh(centre, half, rng.uniform(0, np.pi)), tuple(colour)))
+        centre = [cx + rng.uniform(-420, 420), rng.uniform(170, 600), top + half[2]]
+        mesh = box_mesh(centre, half, rng.uniform(0, np.pi))
+        if rng.random() < 0.5:
+            textures = assets.WOODS + assets.FABRICS
+            add(mesh, texture=textures[rng.integers(len(textures))], tile=300.0)
+        else:
+            add(mesh, colour=tuple(np.clip(rng.uniform(0.02, 0.8, 3), 0.01, 0.85)))
+    skin, black = (0.45, 0.3, 0.22), (0.05, 0.05, 0.05)
+    for mesh in occluder(draw, plan):
+        add(
+            mesh,
+            colour=skin if draw["occluder"]["kind"] == "hand" else black,
+            hidden=True,
+        )
     return out
