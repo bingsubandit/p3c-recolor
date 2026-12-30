@@ -389,3 +389,33 @@ bias at an edge or a smoothed-away texture, cannot show in it.
 
 The blotch limits are unchanged: median band residual at most 0.3 grey levels, median chi-square at most 4, judged per
 sample count (24, 48, 96); the count taken is the lowest that passes.
+
+### D0, result against the new line (run 52743907201; 20 draws at 24 and 96 samples, the first 10 of them at 48)
+
+| samples, denoised | render, line scene | residual top / bottom | chi-square | blotch limits |
+| ----------------- | ------------------ | --------------------- | ---------- | ------------- |
+| 24                | 884 s, 0.25 h      | 0.44 / 0.38           | 9.5        | fail          |
+| 48 (10 draws)     | 2819 s, 0.78 h     | 0.31 / 0.44           | 7.8        | fail          |
+| 96                | 5580 s, 1.55 h     | 0.28 / 0.36           | 5.9        | fail          |
+
+**No sample count passes, so D0 stops here**: layer lines and edge width were not corrected and the 10 scenes without a
+readable card not built. The limits are unchanged.
+
+- **New denoising line, 24 against 96.** Next finder: **pass**, same outcome 19 of 20 (18 found/found, 1
+  refused/refused, 1 mixed), corners moved 0.036 mm median. Present finder: **fail**, 14 of 20 (2 found/found, 12
+  refused/refused, 6 mixed), corners 0.042 mm. At 96 samples the present finder still refuses 13 of 20, 9 of them for
+  "the strips change along their length". (48 against 96, 10 draws: present 8 of 10, next 10 of 10.)
+- **Corners without a finder**, worst per draw: median 0.086 mm, 17 of 20 within 0.1 at 24 samples; 0.083 mm, 20 of 20
+  at 96.
+- **What remains.** Only the white ends misfit more than the real photos'. The top ones are random and fall with
+  samples (0.58, 0.41, 0.34 grey levels median). The bottom ones hold one fixed shape in every draw and at every count:
+  the band nearest the foot reads 1 grey level dark and the next two 0.5 bright (-0.94, -1.00, -1.01 at 24, 48, 96).
+  The renders without the denoiser do not show it (raw 64 to 192: no common shape). So it is the denoiser's bias at the
+  foot junction, likely because the guides of a glass shell over a scattering volume carry no edge there (not tested).
+  The new line cannot see it, as written: both sides have it.
+
+Options, for the lead: (1) give the denoiser noise-free guides that hold the card's colours and edges (a second,
+opaque pass), tested with one 24-sample render that keeps the raw pictures, about 0.3 runner-hours; (2) more samples on
+the card's pixels only (adaptive sampling or a card crop), which treats the random part, not the bias; (3) judge only
+the next finder on renders, which passes the denoising line at 24 samples; a scope decision, and the blotch limits
+still fail.
