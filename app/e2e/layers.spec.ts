@@ -156,6 +156,13 @@ test('layers: a transparent part is exported solid in a mix with the clear filam
   );
   await page.getByRole('button', { name: /^Export 3MF/ }).click();
   const dlg = page.getByRole('dialog', { name: 'Export 3MF' });
+  // The export first solves the set's colours ("Finishing colours"), real work that takes over 15 s on a loaded
+  // machine: this wait has the test's 60 s, and the checks after it keep their 15 s.
+  const asked = Date.now();
+  await dlg.waitFor();
+  console.log(
+    `layers: the export dialog waited ${Date.now() - asked} ms for the colours`,
+  );
   await expect(page.getByTestId('cl-see-through')).toContainText('100% infill');
   const [download] = await Promise.all([
     page.waitForEvent('download'),

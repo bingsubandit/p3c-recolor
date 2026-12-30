@@ -64,7 +64,7 @@ describe('CalibrationDialog', () => {
       id: 'petg',
       name: 'PETG set',
       filaments: [
-        { slot: 1, name: 'White', hex: '#f4f4f4', td: 5 },
+        { slot: 1, name: 'Grey', hex: '#a8a8a8', td: 3 },
         {
           slot: 2,
           name: 'Black PETG',
@@ -84,7 +84,9 @@ describe('CalibrationDialog', () => {
     try {
       render(<CalibrationDialog onClose={() => {}} />);
       const area = screen.getByTestId('set-notes').textContent!;
-      expect(area).toContain('print it in Clear PETG');
+      expect(area).toContain(
+        'No white filament: put white paper in the photo.',
+      );
       expect(area).not.toContain('blocked');
       expect(area).not.toMatch(/\brole\b/i);
     } finally {

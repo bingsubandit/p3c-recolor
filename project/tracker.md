@@ -120,6 +120,8 @@ U.23 transparent colours look grey (owner, 2026-12-28): cause and plan in the [n
 
 CI for notes-only pushes (working method, not a plan step; approved by Maia, Dec 29): a commit that differs only in notes from one that passed every test skips the app tests ([how](../docs/testing.md), [`tools/ci_scope.py`](../tools/ci_scope.py)).
 
+Warnings (owner, Dec 30): a set without white is a choice, so the top bar and the export page no longer warn "No white to mix with". The calibration dialog keeps its note about white paper in the photo.
+
 ## Parked
 
 Not worked on. One comes back only when a step fails its "done when" and needs it, or when Maia asks.
@@ -136,6 +138,8 @@ Not worked on. One comes back only when a step fails its "done when" and needs i
 ## Dropped
 
 - Black-in-white ladder print (Dec 24): a five-dose version was already printed on Dec 1.
+
+Test cleanup (working method, not a plan step; owner, Dec 30): the job-1 scorer test is four files; the filament picker no longer loses typed text when the full list arrives (seen in WebKit); the layers export and printer state tests have a longer wait (up to 60 s instead of 15 s) for the colour solve.
 
 ## How this is used
 

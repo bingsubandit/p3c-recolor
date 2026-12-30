@@ -17,6 +17,7 @@ import {
   oldSpools,
   setOption,
   setupReaches,
+  searchCard,
 } from './helpers';
 
 test.beforeEach(({ context }) => oldSpools(context));
@@ -45,7 +46,9 @@ async function calibrate(page: Page) {
     newer.or(dlg.getByRole('button', { name: /Choose photo/ })).first(),
   ).toBeVisible();
   if (await newer.isVisible()) await dlg.getByText('Newer card').click();
-  await card(dlg).setInputFiles(join(FIX, 'synth_card.png'));
+  await searchCard(dlg, () =>
+    card(dlg).setInputFiles(join(FIX, 'synth_card.png')),
+  );
   await expect(dlg.getByText(/16 patches read/)).toBeVisible();
   await dlg.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dlg.getByText(/Calibration applied/)).toBeVisible({
@@ -410,11 +413,13 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
     noise.data.fill(120 + ((i * 7919) % 17), i, i + 3);
     noise.data[i + 3] = 255;
   }
-  await input.setInputFiles({
-    name: 'blank.png',
-    mimeType: 'image/png',
-    buffer: PNG.sync.write(noise),
-  });
+  await searchCard(dlg, () =>
+    input.setInputFiles({
+      name: 'blank.png',
+      mimeType: 'image/png',
+      buffer: PNG.sync.write(noise),
+    }),
+  );
   await expect(dlg.getByText(/^Card not found\./)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
 
@@ -423,11 +428,13 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
   const w = Math.floor(src.width * 0.6);
   const cut = new PNG({ width: w, height: src.height });
   PNG.bitblt(src, cut, 0, 0, w, src.height, 0, 0);
-  await input.setInputFiles({
-    name: 'cut.png',
-    mimeType: 'image/png',
-    buffer: PNG.sync.write(cut),
-  });
+  await searchCard(dlg, () =>
+    input.setInputFiles({
+      name: 'cut.png',
+      mimeType: 'image/png',
+      buffer: PNG.sync.write(cut),
+    }),
+  );
   await expect(dlg.getByText(/^Card not completely visible\./)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
   await expect(dlg.getByText(/No patches read; \d+ needed/)).toBeVisible();

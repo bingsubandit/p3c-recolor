@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
-import { openCalibrate, openSetup, setupState, oldSpools } from './helpers';
+import {
+  openCalibrate,
+  openSetup,
+  setupState,
+  oldSpools,
+  searchCard,
+} from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -107,11 +113,13 @@ test('calibration: card photo -> automatic outline -> fit -> table applied -> pr
   ).toBeVisible();
 
   // the photo of the card: the card is found automatically (16 cells + 2 strips >= the 10 a fit needs)
-  await dlg.getByLabel('Choose photo').setInputFiles({
-    name: 'holiday-at-home.jpg',
-    mimeType: 'image/jpeg',
-    buffer: jpegWithExif(join(FIX, 'synth_card.png')),
-  });
+  await searchCard(dlg, () =>
+    dlg.getByLabel('Choose photo').setInputFiles({
+      name: 'holiday-at-home.jpg',
+      mimeType: 'image/jpeg',
+      buffer: jpegWithExif(join(FIX, 'synth_card.png')),
+    }),
+  );
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await dlg.getByRole('button', { name: 'Adjust' }).click();
   await expect(
@@ -286,9 +294,9 @@ test('calibration: an older fit is recalculated in the background and Undo bring
   await page.goto('/?calphotons=100');
   const dlg = await openCalibrate(page);
   await toUpload(dlg);
-  await dlg
-    .getByLabel('Choose photo')
-    .setInputFiles(join(FIX, 'synth_card.png'));
+  await searchCard(dlg, () =>
+    dlg.getByLabel('Choose photo').setInputFiles(join(FIX, 'synth_card.png')),
+  );
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await fitAndOpenNumbers(dlg);
   await dlg.getByRole('button', { name: 'Done' }).click();
@@ -374,7 +382,9 @@ test('calibration: a second photo of the card (by hand) is combined with the fir
   await toUpload(dlg);
   const mark = async (testid: string, file: string, label: string) => {
     const photo = dlg.getByTestId(testid);
-    await photo.getByLabel('Choose photo').setInputFiles(join(FIX, file));
+    await searchCard(dlg, () =>
+      photo.getByLabel('Choose photo').setInputFiles(join(FIX, file)),
+    );
     // the card is found automatically; the second photo is marked by hand instead (the four-click flow)
     if (testid === 'card-photo-1') {
       await expect(photo.getByTestId('card-found')).toBeVisible();
@@ -418,9 +428,9 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   await expect(page.locator('.palette .row')).toHaveCount(3);
   const dlg = await openCalibrate(page);
   await toUpload(dlg);
-  await dlg
-    .getByLabel('Choose photo')
-    .setInputFiles(join(FIX, 'synth_card.png'));
+  await searchCard(dlg, () =>
+    dlg.getByLabel('Choose photo').setInputFiles(join(FIX, 'synth_card.png')),
+  );
   // found without any click: outline handles, the measured table, no "re-pick" buttons
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await dlg.getByRole('button', { name: 'Adjust' }).click();
@@ -458,9 +468,9 @@ test('calibration: the card is found automatically and a dragged corner is re-al
   // by hand and back
   await dlg.getByRole('button', { name: 'Place corners by hand' }).click();
   await expect(dlg.getByText(/Click the top left outer corner/)).toBeVisible();
-  await dlg
-    .getByRole('button', { name: 'Find the card automatically' })
-    .click();
+  await searchCard(dlg, () =>
+    dlg.getByRole('button', { name: 'Find the card automatically' }).click(),
+  );
   await expect(
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
@@ -486,9 +496,9 @@ test.describe('phone', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const dlg = page.getByRole('dialog', { name: 'Calibrate' });
     await toUpload(dlg);
-    await dlg
-      .getByLabel('Choose photo')
-      .setInputFiles(join(FIX, 'synth_card.png'));
+    await searchCard(dlg, () =>
+      dlg.getByLabel('Choose photo').setInputFiles(join(FIX, 'synth_card.png')),
+    );
     await expect(dlg.getByText(/16 patches read/)).toBeVisible();
     const canvas = dlg.getByLabel('Photo of the card');
     await canvas.scrollIntoViewIfNeeded();
@@ -537,11 +547,13 @@ for (const [screen, width, height] of [
     const dlg = await openCalibrate(page);
     await page.setViewportSize({ width, height });
     await toUpload(dlg);
-    await dlg.getByLabel('Choose photo').setInputFiles({
-      name: 'no-card.png',
-      mimeType: 'image/png',
-      buffer: flatPhoto(),
-    });
+    await searchCard(dlg, () =>
+      dlg.getByLabel('Choose photo').setInputFiles({
+        name: 'no-card.png',
+        mimeType: 'image/png',
+        buffer: flatPhoto(),
+      }),
+    );
     const message = dlg
       .getByRole('alert')
       .filter({ hasText: /click its corners below/ });

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { openSetup, pickMenu, setupState, newSet } from './helpers';
+import { openSetup, pickMenu, setupState, newSet, searchCard } from './helpers';
 import JSZip from 'jszip';
 
 const FIX = join(
@@ -233,7 +233,9 @@ test('swatch photo: card photo -> automatic outline -> table -> apply measured c
   await expect(page.locator('.palette .row')).toHaveCount(3);
   await pickMenu(page, 'Calibrate', /Photograph a printed swatch/);
   const dlg = page.getByRole('dialog', { name: 'Calibrate' });
-  await dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png'));
+  await searchCard(dlg, () =>
+    dlg.getByLabel('Choose photo').setInputFiles(fx('synth_swatch.png')),
+  );
   // the card is found automatically (the four-click flow is covered by the calibration specs)
   await expect(dlg.getByTestId('card-found')).toBeVisible();
   await dlg.getByRole('button', { name: 'Next', exact: true }).click();
