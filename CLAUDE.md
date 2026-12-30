@@ -1,11 +1,12 @@
 @AGENTS.md
 @docs/standing-rules.md
 @docs/design-principles.md
-@project/tracker.md
 
 # Claude adapter
 
 `AGENTS.md` is the shared start sequence and holds every rule; the roles and procedures are in `docs/workflows/roles.md`. This file only adds what is specific to Claude Code. Current state: `project/handoff.md`.
+
+The plan and the state of every step: `project/tracker.md`. It is long and not loaded here: search it for your step's id (`grep -n 'U.20' project/tracker.md`) before you start, and update that row when the step moves.
 
 ## Model tiers and delegation (owner: Maia, Dec 3)
 
