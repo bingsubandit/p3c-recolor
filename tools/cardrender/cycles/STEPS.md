@@ -224,18 +224,18 @@ detection only, never for a colour reading (file names end `.detect-only`). Code
 **Ranges, written before any rendered photo.** From 23 opened real photos of cards (Dec 13: 4; job 1: 19;
 `detect/metrics.py`, decoded pixels and linear decoder units; the kept-closed photos were not read):
 
-| measured                           | min, median, max         | drawn                                                              |
-| ---------------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| camera azimuth, elevation (deg)    | -39, -2, 19 ; 4, 24, 40  | 3 views: (0, 20), (-35, 38, roll 8), (10, 22)                      |
-| camera distance (mm)               | 99, 125, 202             | 125, 140, and 240 ("small in the frame", beyond the real range)    |
-| card width, share of the picture   | 0.48, 0.78, 0.93         | follows from the distance                                          |
-| white strips' level                | 0.05, 0.35, 1.1          | exposure: white strips at 0.08 to 0.6, uniform in the logarithm    |
-| brightest over darkest white strip | 1.05, 1.25, 3.3          | room lamps in 8 groups, each 0.3 to 3 times (uniform in logarithm) |
-| window; small lamps                |                          | window half the time, 5 to 40 times; each lamp half the time, 0.3  |
-|                                    |                          | to 10 times the room on the card                                   |
-| white strips' R/G ; B/G            | 0.79 to 1.12 ; 0.84 to   | white balance: both drawn uniform over these; each group of lamps  |
-|                                    | 1.34                     | also tinted by a normal 5 % in R and B                             |
-| ISO, exposure time, colour tags    | 40 to 640, 1/117 to 1/30 | the whole tag set of one of the 23 photos                          |
-| edge width, 10 to 90 % (px)        | 3.0, 4.6, 9.1            | hand movement half the time, straight, 0.5 to 4 sensor px; glare   |
-|                                    |                          | off, or one of the chain's settings 96, 384, veil                  |
-| noise in a white strip (linear)    | 0.002, 0.004, 0.005      | from the sensor model at the drawn ISO (not fitted to these)       |
+| measured                           | min, median, max         | drawn                                                                                           |
+| ---------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| camera azimuth, elevation (deg)    | -39, -2, 19 ; 4, 24, 40  | 3 views: (0, 20), (-35, 38, roll 8), (10, 22)                                                   |
+| camera distance (mm)               | 99, 125, 202             | 125, 140, and 240 ("small in the frame", beyond the real range)                                 |
+| card width, share of the picture   | 0.48, 0.78, 0.93         | follows from the distance                                                                       |
+| white strips' level                | 0.05, 0.35, 1.1          | exposure: white strips at 0.08 to 0.6, uniform in the logarithm                                 |
+| brightest over darkest white strip | 1.05, 1.25, 3.3          | room lamps in 8 groups, each 0.3 to 3 times (uniform in logarithm)                              |
+| window; small lamps                |                          | window half the time, 5 to 40 times; each lamp half the time, 0.3                               |
+|                                    |                          | to 10 times the room on the card                                                                |
+| white strips' R/G ; B/G            | 0.79 to 1.12 ; 0.84 to   | white balance: both drawn uniform over these; each group of lamps                               |
+|                                    | 1.34                     | also tinted by a normal 5 % in R and B                                                          |
+| ISO, exposure time, colour tags    | 40 to 640, 1/117 to 1/30 | the whole tag set of one of the photos at ISO 64 to 640 (the measured range)                                                       |
+| edge width, 10 to 90 % (px)        | 3.0, 4.6, 9.1            | hand movement half the time, straight, 0.5 to 2.3 sensor px (the chain's measured limit); glare |
+|                                    |                          | off, or one of the chain's settings 96, 384, veil                                               |
+| noise in a white strip (linear)    | 0.002, 0.004, 0.005      | from the sensor model at the drawn ISO (not fitted to these)                                    |

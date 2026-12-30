@@ -40,6 +40,7 @@ as 1 from the RAW file of this photo), unclipped, without noise or denoising.
 - Coordinates: the **pinhole** picture, sensor orientation (unrotated), thin lens (aperture radius 1.86 mm, the fitted
   focus) inside the render. No distortion, falloff, glare or colour conversion.
 - `lights` are summed after their `scale`.
+- `detection_only` (optional, true): one sample per px is allowed (`../detect`); the picture is never read for colour.
 - `render_noise` (optional): an `.npy` over the region in sensor px, `(h, w, 3)`: the render's variance per pixel over
   the sensor's photon and read variance, at most 1 (`../render/to_chain.py` measures it from half the samples). The
   chain then adds only the rest: Gaussian noise with the sensor's white spectrum minus the render's noise as the lens

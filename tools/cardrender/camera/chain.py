@@ -41,7 +41,8 @@ def mosaic(scene, tags, glare=None, movement=None, distortion=None, filter_signa
         tags, scene.get("width", p.WIDTH), scene.get("height", p.HEIGHT)
     )
     s = int(scene["samples_per_px"])
-    if s < 3:
+    # one sample per px only for pictures that card detection alone reads (../detect): no colour is taken from them
+    if s < 3 and not scene.get("detection_only"):
         raise ValueError("at least 3 samples per sensor px")
     region, border = scene["region"], int(scene["border"])
     fine, coarse = scene["fine"], scene["coarse"]

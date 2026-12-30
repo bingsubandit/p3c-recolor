@@ -302,7 +302,7 @@ jobs:
         if: matrix.shard == 'rest'
         run: |
           pip install -q numpy scipy
-          (cd ../tools/cardrender/camera && python3 test_camera.py && python3 closure.py "$RUNNER_TEMP/camera" && python3 ../render/test_to_chain.py && python3 ../render/test_lamps.py && python3 ../cycles/test_spread.py)
+          (cd ../tools/cardrender/camera && python3 test_camera.py && python3 closure.py "$RUNNER_TEMP/camera" && python3 ../render/test_to_chain.py && python3 ../render/test_lamps.py && python3 ../cycles/test_spread.py && python3 ../detect/test_detect.py)
           CAMERA_CLOSURE="$RUNNER_TEMP/camera" npx vitest run -c sims/vitest.sims.config.ts sims/camera_closure.sim.ts --disableConsoleIntercept
       - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
         env:
