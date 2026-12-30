@@ -563,3 +563,12 @@ the graphics card renders without it either way). Diagnosis, after those numbers
 package on Windows (seed offsets 3000 and 4000), same scene, size, samples, statistic and limits as the first line, once.
 If it fails: stop and report. Seen before writing it: levels of the other seeds, unguided, within 0.15 % over the whole
 picture.
+
+**New line, result: passed** (run 52813602350; the package is artifact 18259771025, unchanged).
+
+| light group | ratio (0.75 to 1.33) | level             |     |
+| ----------- | -------------------- | ----------------- | --- |
+| world       | 0.851                | +0.01 % (se 0.02) | ok  |
+| window      | 0.952                | +0.06 % (0.12)    | ok  |
+| lamp0       | 1.121                | -0.01 % (0.02)    | ok  |
+| lamp1       | 0.884                | +0.01 % (0.16)    | ok  |
