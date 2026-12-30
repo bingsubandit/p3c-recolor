@@ -1,181 +1,21 @@
 name: CI
 on:
   push:
-  pull_request:
-# On main every run finishes (a newer push only replaces a still-pending run), so the Pages deploy, which
-# waits for a successful CI run on main, is not starved when several pushes land close together.
-# Other refs cancel their older runs.
+    branches: [cleanup-tests-repeat]
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  # Whether this run needs the app tests (tools/ci_scope.py, tests in tools/tests/test_ci_scope.py): not when the
-  # commit differs only in notes from one that passed them all. Every job below except `quick` waits for it; if it
-  # fails they are skipped and the run is red.
-  scope:
+  repeat:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      full: ${{ steps.s.outputs.full }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-          fetch-depth: 0
-          filter: blob:none
-          sparse-checkout: tools
-      - id: s
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
-        run: python3 tools/ci_scope.py
-
-  # CI's quick gates, the local `npm run check` (tools/check.sh, also run by the pre-push hook) without its vitest
-  # step: the `unit` shards below run exactly those test files (tools/tests/test_ci_gate.py holds this).
-  quick:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-          # tools/check_frozen.py compares with the history; blobs are fetched when read
-          fetch-depth: 0
-          filter: blob:none
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - run: npm run check -- --without-vitest
-
-  # Unit and component tests with coverage, split by vitest shard: every test file runs in exactly one shard.
-  # Each shard writes a blob report; the `test` job merges them.
-  unit:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    name: unit (${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    # the unsharded coverage step took 14 to 20 minutes on Dec 24: the limits leave room for a slow runner
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - name: The base the design system list is compared with (the commit before this push)
-        run: |
-          base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          case "$base" in ''|0000000000000000000000000000000000000000) base=main ;; esac
-          git fetch --no-tags --depth=1 origin "$base"
-          echo "DESIGN_BASE=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
-      - run: npm ci
-      - name: Unit and component tests with coverage, shard ${{ matrix.shard }}/4
-        timeout-minutes: 30
-        # no thresholds here: they hold for the whole suite, so the `test` job checks them on the merged coverage
-        run: >-
-          npm run test:coverage -- --shard=${{ matrix.shard }}/4 --reporter=default --reporter=blob
-          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
-          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vitest-blob-${{ matrix.shard }}
-          path: app/.vitest/blob
-          include-hidden-files: true
-          if-no-files-found: error
-
-  # Name kept: coverage and its thresholds over the merged shards, skipped-test count, scorecard, build.
-  # Skipped when a shard failed (the run fails then anyway).
-  test:
-    needs: unit
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: vitest-blob-*
-          path: app/.vitest/blob
-          merge-multiple: true
-      - name: Merged test results and coverage thresholds
-        run: |
-          [ "$(ls .vitest/blob/*.json | wc -l)" = 4 ] || { echo "expected 4 blob reports"; ls .vitest/blob; exit 1; }
-          npx vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=vitest-report.json
-      - name: Skipped vitest tests (visible count)
-        if: always()
-        run: |
-          node -e '
-            const r = JSON.parse(require("fs").readFileSync("vitest-report.json", "utf8"));
-            const s = r.numPendingTests + r.numTodoTests;
-            console.log(`vitest skipped: ${r.numPendingTests} skipped, ${r.numTodoTests} todo, of ${r.numTotalTests} tests (skips come from missing LFS data, VERIFY_SLOW, Studio; see app/README.md)`);
-            if (s > 0) { const names = []; for (const f of r.testResults) for (const t of f.assertionResults) if (t.status === "pending" || t.status === "skipped" || t.status === "todo") names.push(f.name.split("/app/")[1] + ": " + t.fullName); console.log(names.join("\n")); }
-          '
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: vitest-report
-          path: app/vitest-report.json
-      - name: Production scorecard, quick mode (committed readings, no photos; about 10 s)
-        run: npm run benchmark:production
-      - run: npm run build
-
-  # End-to-end tests: one job per browser (sharing one 25 min budget with the unit run, a slow runner cancelled
-  # the job in the WebKit step: no hang, no log), each split into two shards. Every test runs in exactly one.
-  e2e:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/2)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, webkit]
         shard: [1, 2]
-        include:
-          # weights: Playwright shards by test count in file order and the slow specs sort first, so shard 1 gets
-          # the smaller part, per browser from measured test times
-          - browser: chromium
-            projects: --project=chromium --project=chromium-dev
-            weights: "3:7"
-          - browser: webkit
-            projects: --project=webkit
-            weights: "23:77"
+        copy: [1, 2, 3]
     defaults:
       run:
         working-directory: app
@@ -191,183 +31,25 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: End-to-end tests (${{ matrix.browser }}, shard ${{ matrix.shard }}/2)
-        timeout-minutes: 20
-        env:
-          PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
-        run: npx playwright test --trace off ${{ matrix.projects }} --shard=${{ matrix.shard }}/2
-      - name: Whether any test passed only on retry
-        id: flaky
+      - run: npx playwright install --with-deps webkit
+      # the whole webkit suite, with copies of the search specs spread through it for more samples
+      - env:
+          PWTEST_SHARD_WEIGHTS: "1:1"
         run: |
-          node -e 'if (require("./playwright-results.json").stats.flaky) console.log("flaky=true")' >> "$GITHUB_OUTPUT"
+          for p in a c g n s v; do cp e2e/filamentFull.spec.ts e2e/${p}zz_full.spec.ts; done
+          for p in b o t; do cp e2e/exportConsistency.spec.ts e2e/${p}zz_export.spec.ts; done
+          for p in d h m r; do cp e2e/printer.spec.ts e2e/${p}zz_printer.spec.ts; cp e2e/layers.spec.ts e2e/${p}zz_layers.spec.ts; done
+          trace=retain-on-failure
+          if [ ${{ matrix.copy }} = 1 ]; then trace=off; fi
+          fail=0
+          for i in 1 2 3; do
+            echo "== pass $i"
+            npx playwright test --trace $trace --project=webkit --retries=0 --shard=${{ matrix.shard }}/2 --output=test-results/$i || fail=1
+          done
+          exit $fail
       - uses: actions/upload-artifact@v4
-        if: failure() || steps.flaky.outputs.flaky == 'true'
+        if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
-          path: |
-            app/playwright-report
-            app/test-results
+          name: probe-${{ matrix.shard }}-${{ matrix.copy }}
+          path: app/test-results
           if-no-files-found: ignore
-
-  # The committed kernel.wasm.ts must match wasm/kernel.rs (the other jobs use the committed file).
-  wasm:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/.rustup
-          key: rustup-${{ runner.os }}-${{ hashFiles('app/wasm/rust-toolchain.toml') }}
-      - name: The committed kernel WebAssembly matches wasm/kernel.rs
-        run: |
-          (cd wasm && rustup toolchain install)
-          node wasm/build.mjs
-          git diff --exit-code src/lib/lightmodel/v2/kernel.wasm.ts
-
-  # Light model and calibration tests (Monte Carlo, no coverage), split by vitest shard.
-  # Every test file runs in exactly one shard.
-  mc:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    name: mc (${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - name: Light model and calibration tests, shard ${{ matrix.shard }}/4
-        run: npx vitest run src/lib/lightmodel src/lib/calibration --shard=${{ matrix.shard }}/4
-
-  # Slow tier: *.slow.test.ts (vitest.slow.config.ts), see docs/testing.md.
-  # Split by test name, because single files take up to 15 minutes: shards `a` and `b` run the tests matching
-  # A and B, `rest` runs every test matching neither, so a new or renamed test can never fall out. The two longest
-  # lmmapSets cases (C) run in shard `a`, which has time left, one at a time: beside other heavy files they came
-  # within 30 s of the test time limit.
-  slow:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    name: slow (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [a, b, rest]
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - uses: actions/setup-python@v5
-        if: matrix.shard == 'rest'
-        with:
-          python-version: "3.12"
-      # The card renderer's light tracer (tools/cardrender) against stored Mitsuba values, about 20 s.
-      - name: Card tracer on six slabs
-        if: matrix.shard == 'rest'
-        run: pip install -q numpy && python3 ../tools/cardrender/check_slabs.py
-      # The camera chain for rendered photos: known answers, then flat colours read back by the app's decoder.
-      # The lamp fit and reading of rendered card pictures: known answers.
-      - name: Camera chain and its closure
-        if: matrix.shard == 'rest'
-        run: |
-          pip install -q numpy scipy
-          (cd ../tools/cardrender/camera && python3 test_camera.py && python3 closure.py "$RUNNER_TEMP/camera" && python3 ../render/test_to_chain.py && python3 ../render/test_lamps.py && python3 ../cycles/test_spread.py && python3 ../detect/test_detect.py)
-          CAMERA_CLOSURE="$RUNNER_TEMP/camera" npx vitest run -c sims/vitest.sims.config.ts sims/camera_closure.sim.ts --disableConsoleIntercept
-      - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}
-        env:
-          SHARD: ${{ matrix.shard }}
-          A: independent estimator|fogra cells|a newer reading method|newer combining
-          B: coverage decision over seed sets|nominal cells|what is left alone|shared filaments
-          C: clear (> )?loses no filament|Brown/Skin/Cyan (> )?loses no filament
-        run: |
-          case "$SHARD" in
-            a) pattern="$A" ;;
-            b) pattern="$B" ;;
-            rest) pattern="^(?!.*($A|$B|$C))" ;;
-            *) exit 1 ;;
-          esac
-          npm run test:slow -- -t "$pattern" --reporter=default --reporter=json --outputFile.json=slow-report.json
-      - name: The two longest lmmapSets cases, one at a time
-        if: matrix.shard == 'a' && !cancelled()
-        run: >-
-          npm run test:slow -- lmmapSetsClear lmmapSetsSkinCyan --no-file-parallelism
-          --reporter=default --reporter=json --outputFile.json=slow-report-solo.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: slow-report-${{ matrix.shard }}
-          path: app/slow-report*.json
-
-  bench:
-    needs: scope
-    if: needs.scope.outputs.full != 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: ./.github/actions/lfs-pull
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci
-      - name: Card detector runtime on a 12 MP photo (measured, reported, not asserted)
-        run: npm run bench:card
-      - name: Accuracy benchmark (fails if ours-calibrated gets worse on the held-out check print)
-        run: python3 ../tools/bench.py --check --out ${{ runner.temp }}/bench
-      - uses: actions/upload-artifact@v4
-        with:
-          name: benchmark-results
-          path: ${{ runner.temp }}/bench
-
-  # The mark of a run that ran every test (tools/ci_scope.py looks for it): skipped, like the tests, when they were.
-  full:
-    name: full tests passed
-    needs: [quick, unit, test, e2e, wasm, mc, slow, bench]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "every test job succeeded"
