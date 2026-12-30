@@ -808,3 +808,55 @@ for (const [name, scene] of Object.entries(TOUCHING))
     expect(off.length).toBeLessThanOrEqual(covered.length / 80);
     expect(errors).toEqual([]);
   });
+
+/** Pixels of the accent the outline is drawn in, and of the window frame's brown. */
+function colours(page: Page, png: Buffer) {
+  return page.evaluate(
+    async (source) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(source)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      const found = { accent: 0, brown: 0 };
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (r > 140 && g < 110 && b > 110 && r - g > 80) found.accent++;
+        else if (r - g > 25 && b - g < 15) found.brown++;
+      }
+      return found;
+    },
+    `data:image/png;base64,${png.toString('base64')}`,
+  );
+}
+
+test('peel app: a selected see-through part is outlined and nothing else fades', async ({ page }) => {
+  // half the pixels each way, as the other app tests
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 });
+  });
+  const file = join('..', '..', '..', 'public', 'examples', 'window.3mf');
+  await app(page, '&peel', file, SETUP, SMALL);
+  const glass = page.locator('.palette .row .rowhead').nth(1);
+  await glass.click();
+  await page
+    .getByRole('checkbox', { name: 'Transparent', exact: true })
+    .check();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  // the plate's front bar is in the accent colour too
+  await page.getByRole('button', { name: 'Build plate' }).click();
+  await atRest(page);
+  const selected = await colours(page, await picture(page));
+  await page.getByRole('button', { name: 'Close inspector' }).click();
+  await page.mouse.move(1, 1);
+  await expect(page.locator('.palette .row.active')).toHaveCount(0);
+  await atRest(page);
+  const plain = await colours(page, await picture(page));
+  expect(plain.accent).toBe(0);
+  expect(selected.accent).toBeGreaterThan(100);
+  // a faded frame is pale grey: no brown is left of it
+  expect(plain.brown).toBeGreaterThan(500);
+  expect(selected.brown).toBeGreaterThan(plain.brown / 2);
+});
