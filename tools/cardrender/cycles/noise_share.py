@@ -24,16 +24,24 @@ import reader  # noqa: E402
 def windows():
     """{kind: [(u0, u1, z0, z1)]} of the reader's windows, green."""
     cells, white, black = reader.layout_windows()
-    strips = lambda at, half: [(u - half, u + half, z, z + 6) for z in reader.ROWS for u in at]
-    return dict(cell=[c[:4] for c in cells], white=strips(white, 1.8), black=strips(black, 0.7))
+    strips = lambda at, half: [
+        (u - half, u + half, z, z + 6) for z in reader.ROWS for u in at
+    ]
+    return dict(
+        cell=[c[:4] for c in cells], white=strips(white, 1.8), black=strips(black, 0.7)
+    )
 
 
 def pixels(cam, step, u0, u1, z0, z1):
     """Indices (rows, columns) of the whole pixels inside a window of the face."""
-    corners = reader.project(cam, [[u0, 0, z0], [u1, 0, z0], [u1, 0, z1], [u0, 0, z1]]) / step
+    corners = (
+        reader.project(cam, [[u0, 0, z0], [u1, 0, z0], [u1, 0, z1], [u0, 0, z1]]) / step
+    )
     lo, hi = np.floor(corners.min(0)).astype(int), np.ceil(corners.max(0)).astype(int)
     s, t = np.meshgrid(np.linspace(u0, u1, 200), np.linspace(z0, z1, 200))
-    at = (reader.project(cam, np.stack([s, 0 * s, t], -1)) / step).astype(int).reshape(-1, 2)
+    at = (reader.project(cam, np.stack([s, 0 * s, t], -1)) / step).astype(int).reshape(
+        -1, 2
+    )
     at = np.unique(at[np.all((at >= lo) & (at < hi), 1)], axis=0)
     return at[:, 1], at[:, 0]
 
@@ -93,16 +101,24 @@ def shares(facts, mean, var, rng, draws):
             k_part = dk**2 * (per_lamp["black"].reshape(50, 2, 5)[:, row] @ fit_k**2)
             all_parts = c_part + w_part + k_part
             total_lamp += all_parts / all_parts.sum()
-            total_surface += np.array([c_part.sum(), w_part.sum(), k_part.sum()]) / all_parts.sum()
+            total_surface += (
+                np.array([c_part.sum(), w_part.sum(), k_part.sum()]) / all_parts.sum()
+            )
             rel.append(np.sqrt(all_parts.sum()) / abs(n))
-        lamp[s], surface[s], spread[s] = total_lamp / len(cells), total_surface / len(cells), rel
+        lamp[s], surface[s], spread[s] = (
+            total_lamp / len(cells),
+            total_surface / len(cells),
+            rel,
+        )
     return lamp, surface, spread
 
 
 def main():
     for folder in sys.argv[1:]:
         facts, mean, var, top, zero = analyse(folder)
-        lamp, surface, rel = shares(facts, mean, var, np.random.default_rng(photos.SEED_PHOTOS), 400)
+        lamp, surface, rel = shares(
+            facts, mean, var, np.random.default_rng(photos.SEED_PHOTOS), 400
+        )
         kinds = lambda d, l: {k: round(float(np.median(d[k][l])), 2) for k in d}
         small = lamp[:, 48:].sum(1)
         print(f"view {facts['view']} alpha {facts['alpha']}")
@@ -110,10 +126,18 @@ def main():
             f"  noise share of the two small lamps: median {np.median(small):.2f}, mean {small.mean():.2f}; "
             f"room lamps, largest single mean {lamp[:, :48].mean(0).max():.3f}"
         )
-        print(f"  by surface (mean share): cell {surface[:, 0].mean():.2f}, white {surface[:, 1].mean():.2f}, black {surface[:, 2].mean():.2f}")
-        print(f"  relative noise of a reading (standard deviation), median {np.median(rel):.3f}, 90 % {np.quantile(rel, 0.9):.3f}")
-        print(f"  worst 1 % of pixels hold: room lamp {kinds(top, slice(0, 48))}, small lamp {kinds(top, slice(48, 50))}")
-        print(f"  pixels zero in both renders: room lamp {kinds(zero, slice(0, 48))}, small lamp {kinds(zero, slice(48, 50))}")
+        print(
+            f"  by surface (mean share): cell {surface[:, 0].mean():.2f}, white {surface[:, 1].mean():.2f}, black {surface[:, 2].mean():.2f}"
+        )
+        print(
+            f"  relative noise of a reading (standard deviation), median {np.median(rel):.3f}, 90 % {np.quantile(rel, 0.9):.3f}"
+        )
+        print(
+            f"  worst 1 % of pixels hold: room lamp {kinds(top, slice(0, 48))}, small lamp {kinds(top, slice(48, 50))}"
+        )
+        print(
+            f"  pixels zero in both renders: room lamp {kinds(zero, slice(0, 48))}, small lamp {kinds(zero, slice(48, 50))}"
+        )
 
 
 if __name__ == "__main__":

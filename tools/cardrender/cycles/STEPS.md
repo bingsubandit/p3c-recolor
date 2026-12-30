@@ -157,8 +157,8 @@ Run 52623093141 (4.8 runner-hours), dE00:
 
 Test render, predictions first (view 0, roughness 0.1, 2 x 24 samples; new run, no line read from it):
 
-| #   | prediction                                                                                       |
-| --- | ------------------------------------------------------------------------------------------------ |
+| #   | prediction                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------- |
 | A1  | light tree on: the noise variance of a reading at equal samples falls by 5 times or more          |
 | A2  | path guiding on top: by a further factor, but it costs time; per hour within 0.5 to 2 times of A1 |
 | A3  | the two settings agree in the mean with the old one within the old one's noise (both unbiased)    |

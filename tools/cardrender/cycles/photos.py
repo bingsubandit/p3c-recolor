@@ -150,7 +150,10 @@ def moved_in_a_set(one, two=None):
         d2 = two[i] - np.delete(two, i, 0).mean(0)
         at = (one.mean(0) + two.mean(0)) / 2
         out.append(
-            (compare.de00(at, at + (d1 + d2)) ** 2 - compare.de00(at, at + (d1 - d2)) ** 2)
+            (
+                compare.de00(at, at + (d1 + d2)) ** 2
+                - compare.de00(at, at + (d1 - d2)) ** 2
+            )
             / 4
         )
     return np.array(out)
