@@ -124,3 +124,49 @@ test('Window: adding SUNLU PLA Transparent turns the glass see-through', async (
   );
   await expect(page.getByTestId('transparent-added')).toHaveCount(0);
 });
+
+test('Window: the picture follows the transparency slider while its thumb is dragged', async ({ page }) => {
+  const { glass } = await windowWithClear(page, '/?calphotons=100');
+  await setupReaches(page, 'estimate');
+  await expect(page.getByTestId('setup-chip')).not.toContainText('Updating');
+  await glass.locator('.rowhead').click();
+  const slider = page.getByRole('slider', { name: 'Transparency' });
+  await expect(page.getByTestId('see-estimate')).toBeVisible({
+    timeout: 60_000,
+  });
+  const track = (await slider.boundingBox())!;
+  const at = (percent: number) =>
+    [
+      track.x + 10 + ((track.width - 20) * percent) / 100,
+      track.y + track.height / 2,
+    ] as const;
+  // the middle of the pane; a screenshot of the canvas with the rest hidden would take the slider's focus
+  const canvas = (await page.locator('.viewer canvas').boundingBox())!;
+  const pane = () =>
+    page.screenshot({
+      clip: {
+        x: canvas.x + canvas.width / 2 - 30,
+        y: canvas.y + canvas.height / 2 - 30,
+        width: 60,
+        height: 60,
+      },
+    });
+  const mix = glass.locator('.rowhead .mixbar');
+  await page.mouse.move(...at(80));
+  await page.mouse.down();
+  let picture = await pane();
+  let label = await mix.getAttribute('aria-label');
+  // the button stays down throughout
+  for (const percent of [50, 10, 90]) {
+    await page.mouse.move(...at(percent), { steps: 5 });
+    await expect(slider).toHaveValue(String(percent));
+    await expect(mix).not.toHaveAttribute('aria-label', label!);
+    await expect.poll(async () => (await pane()).equals(picture)).toBe(false);
+    picture = await pane();
+    label = await mix.getAttribute('aria-label');
+  }
+  await page.mouse.up();
+  // the whole drag is one step
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(slider).toHaveValue('80');
+});

@@ -1,5 +1,5 @@
 // What one object hands the peeled view: which of its rows are see-through, their wall tables, and the triangles.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { RGB } from '../lib/color';
 import { genericShared } from '../lib/genericOptics';
@@ -69,11 +69,13 @@ export function usePeelRows(
       gone = true;
     };
   }, [wanted]);
+  const last = useRef<ReadonlyMap<number, LightRow>>(new Map());
   return useMemo(() => {
     if (!peel) return undefined;
     const rows = new Map<number, LightRow>();
     for (const w of wanted) {
-      const row = cachedLightRow(w.o, peel.print.wall);
+      // while a changed mix's table is made, the part keeps the one it was drawn with
+      const row = cachedLightRow(w.o, peel.print.wall) ?? last.current.get(w.e);
       if (
         row &&
         (w.whole ||
@@ -81,6 +83,7 @@ export function usePeelRows(
       )
         rows.set(w.e, row);
     }
+    last.current = rows;
     return rows;
     // `loaded` is read by nothing: it asks for the tables that came since to be read
   }, [peel, wanted, loaded]);
