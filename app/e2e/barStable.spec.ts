@@ -45,6 +45,17 @@ for (const [device, size, model] of [
     await page.goto('/');
     await openSetup(page);
     await newSet(page, 'CMY');
+    // one PETG spool among PLA ones, so that there is a warning
+    await page.getByRole('button', { name: /^Slot 3:/ }).click();
+    await page.getByRole('button', { name: 'Custom filament…' }).click();
+    await page.getByLabel('Filament name').fill('Yellow PETG');
+    await page.getByLabel('Filament material').selectOption('PETG');
+    await page.getByLabel('Filament colour', { exact: true }).fill('#f4ee2a');
+    await page
+      .getByRole('dialog', { name: /^Filament for slot/ })
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
+    await expect(page.locator('.topbar .warnchip')).toBeVisible();
     if (model) {
       await page
         .locator('input[type="file"]:not([accept*="json"])')
