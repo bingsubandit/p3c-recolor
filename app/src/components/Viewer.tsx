@@ -83,6 +83,8 @@ export interface ViewObject {
   hidden?: number[];
   /** source extruders of the hovered / selected row: everything else is dimmed */
   highlight?: number[] | null;
+  /** the highlighted rows are see-through parts: peeled, their edges are drawn and nothing fades */
+  outline?: number[];
   /** `topRecipesOf(...).slices`: the mix painted on the faces of each slice (the colours follow them) */
   slices?: Record<number, Recipe>[];
   /** where a project of several puts it, added to its own coordinates (lib/scene/layout.ts) */
@@ -934,6 +936,9 @@ export function Viewer({
         overlays: [
           gizmo.group,
           ...(overlay.current ? [overlay.current.faces.group] : []),
+          ...[...meshes.current.values()].flatMap((m) =>
+            m.mark ? [m.mark] : [],
+          ),
         ],
         lights: lights(),
         print: peelRef.current!.print,

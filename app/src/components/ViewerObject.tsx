@@ -38,6 +38,8 @@ export interface SceneMesh {
   model: LoadedModel;
   /** where the mesh lies: the 3MF transform */
   t: number[];
+  /** the outline of the selected see-through part, drawn over the picture */
+  mark?: THREE.LineSegments;
   /** the see-through triangles, while the view peels them (?peel) */
   peel?: PeelObject;
 }
@@ -132,7 +134,8 @@ export function ViewerObject({
     assignments,
     seeThrough,
     hidden = EMPTY,
-    highlight = null,
+    highlight: chosen = null,
+    outline,
     slices,
     solid = EMPTY,
   } = object;
@@ -365,6 +368,52 @@ export function ViewerObject({
     peelKey,
     solid.join(),
   ]);
+
+  // A selected see-through part has no colour of its own to stand out by, and fading the others turns the picture
+  // pale: its edges are drawn instead and nothing fades. Without peeling the view is as before.
+  const marked = peeling && !!outline;
+  const highlight = marked ? null : chosen;
+  const markKey = marked ? outline.join() : '';
+  useEffect(() => {
+    if (!markKey) return;
+    const { mesh, model } = sc;
+    const own = new Set(markKey.split(',').map(Number));
+    const unseen = new Set(hidden);
+    const fallback = model.usedExtruders[0] ?? 1;
+    const all = mesh.geometry.getAttribute('position').array;
+    const picked: number[] = [];
+    for (let i = 0; i < model.states.length; i++) {
+      const e = model.states[i] || fallback;
+      if (own.has(e) && !unseen.has(e))
+        picked.push(...all.slice(i * 9, i * 9 + 9));
+    }
+    if (!picked.length) return;
+    const faces = new THREE.BufferGeometry();
+    faces.setAttribute('position', new THREE.Float32BufferAttribute(picked, 3));
+    const lines = new THREE.LineSegments(
+      new THREE.EdgesGeometry(faces, 30),
+      new THREE.LineBasicMaterial({
+        color:
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--accent-base')
+            .trim() || '#bf3199',
+        depthTest: false,
+      }),
+    );
+    faces.dispose();
+    lines.raycast = () => {};
+    lines.renderOrder = 1;
+    mesh.add(lines);
+    sc.mark = lines;
+    world.render();
+    return () => {
+      mesh.remove(lines);
+      lines.geometry.dispose();
+      lines.material.dispose();
+      sc.mark = undefined;
+      world.render();
+    };
+  }, [world, sc, markKey, hidden, result]);
 
   // the peeled rows' tables, and which of them a highlighted row fades
   useEffect(() => {

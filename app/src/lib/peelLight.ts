@@ -12,6 +12,7 @@
  */
 import type { RGB } from './color';
 import { fresnelAir } from './internalReflectance';
+import { CONTACT } from './peelTrace';
 import { contactLookup, type ContactTable } from './lightmodel/v2/contactTable';
 import { slabLookup, type SlabTable } from './lightmodel/v2/slabTable';
 
@@ -135,6 +136,39 @@ function partnerOf(seen: readonly LightCrossing[], i: number) {
   return undefined;
 }
 
+/**
+ * Faces of two solid parts that lie on each other are peeled in whatever order the last bits of their depth give, pixel
+ * by pixel. Within CONTACT they are one interface and the order is that of the solids: a later part replaces an earlier
+ * one, so of two entries the later part comes first, of two exits the earlier, and of an exit and an entry the entry
+ * comes first where its part is the later one. A crossing with such a partner that faces the other way is `joined`: the
+ * plastic goes on and nothing is reflected there, as in the Monte Carlo reference (equal indices).
+ */
+export function orderContacts<
+  T extends { dist: number; part: number; front: boolean },
+>(
+  all: readonly T[],
+  parts: readonly { solid: boolean; closed: boolean }[],
+): (T & { joined: boolean })[] {
+  const list = all.map((l) => ({ ...l, joined: false }));
+  const solid = (l: T) => parts[l.part].solid && parts[l.part].closed;
+  for (let i = 0; i + 1 < list.length; i++) {
+    const a = list[i];
+    const b = list[i + 1];
+    if (
+      a.part === b.part ||
+      Math.abs(b.dist - a.dist) > CONTACT ||
+      !solid(a) ||
+      !solid(b)
+    )
+      continue;
+    if (a.front !== b.front) a.joined = b.joined = true;
+    const later = b.part > a.part;
+    const swap = !a.front && !b.front ? !later : later;
+    if (swap) [list[i], list[i + 1]] = [b, a];
+  }
+  return list;
+}
+
 export function composeLit(
   all: readonly LightCrossing[],
   parts: readonly LightPart[],
@@ -150,8 +184,12 @@ export function composeLit(
   // the part whose material fills a point: the last of the open ones (a later part replaces an earlier one)
   const owner = () => open.lastIndexOf(true);
   // crossings that exist: those inside a later part are not printed
-  const seen: (LightCrossing & { before: number; after: number })[] = [];
-  for (const l of all) {
+  const seen: (LightCrossing & {
+    joined: boolean;
+    before: number;
+    after: number;
+  })[] = [];
+  for (const l of orderContacts(all, parts)) {
     const before = owner();
     open[l.part] = parts[l.part].closed && l.front;
     const after = owner();
@@ -186,7 +224,7 @@ export function composeLit(
     const within = hollow(outer);
     const outerLight = within ? lit(outer) : l.light;
     const f1 = fresnelAir(row.n, l.cos);
-    const gloss = i > 0 ? f1 : 0;
+    const gloss = i > 0 && !l.joined ? f1 : 0;
     if (l.path?.bent && !part.solid) {
       // guided: what leaves at the end of the way, and what is set free on it, which gets out as from a wide
       // wall, half of it to each side
@@ -230,7 +268,8 @@ export function composeLit(
         // up to the next surface: its own exit, or the part that replaces it
         const own = !next || next.part === l.part;
         const mm = l.path?.mm ?? next.dist - l.dist;
-        const f2 = own ? (l.path?.f ?? fresnelAir(row.n, next.cos)) : 0;
+        const f2 =
+          own && !next?.joined ? (l.path?.f ?? fresnelAir(row.n, next.cos)) : 0;
         const back =
           own && next && hollow(next.after)
             ? lit(next.after)

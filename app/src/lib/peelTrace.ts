@@ -138,6 +138,7 @@ export function traceExit(
   const d = view.dir(q);
   let best: Hit | null = null;
   let near = Infinity;
+  let face = 0;
   for (const l of view.layers(q)) {
     if (l.part !== part) continue;
     const out = dot(l.n, t);
@@ -145,14 +146,15 @@ export function traceExit(
     const gap = (l.dist - z) * dot(l.n, d);
     if (Math.abs(gap) < near) {
       near = Math.abs(gap);
+      face = l.dist;
       best = { mm: Math.max(0, lo + gap / out), n: l.n };
     }
   }
-  // a printed surface on that face is fused to it
+  // a printed surface on that face is fused to it: one interface. Both distances are read in the same pixel, so
+  // that their difference is the gap alone, however steeply the face is seen; taken along the face's normal
   if (best) {
-    const end = along(p, t, best.mm);
-    const g = view.opaque(along(end, best.n, -CONTACT));
-    if (g.printed && Math.abs(g.dist - view.depth(end)) < 2 * CONTACT)
+    const g = view.opaque(q);
+    if (g.printed && Math.abs((g.dist - face) * dot(best.n, d)) < CONTACT)
       best.opaque = g.rgb;
   }
   return best;

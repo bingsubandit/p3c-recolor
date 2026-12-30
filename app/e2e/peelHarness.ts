@@ -14,6 +14,7 @@ import { lightRow } from '../src/lib/lightmodel/v2/lightRow';
 import { transparentOptics } from '../src/lib/lightmodel/v2/transparent';
 import {
   composeLit,
+  orderContacts,
   type LightCrossing,
   type LightRow,
 } from '../src/lib/peelLight';
@@ -47,6 +48,10 @@ export interface Box {
   inward?: boolean;
   /** an opaque body of this colour, printed with the model */
   paint?: Vec;
+  /** a cavity of this size in the middle of the box, of the same part */
+  hole?: Vec;
+  /** triangles along each side of the cavity, where it is not the box's own */
+  holeCut?: number;
   /** turned about x then z, radians */
   turn?: [number, number];
   /** triangles along each side */
@@ -68,6 +73,13 @@ export interface Scenario {
   near?: boolean;
   /** compare a grid of pixels, not the middle one */
   grid?: boolean;
+  /** compare every pixel */
+  every?: boolean;
+  /** the view from this direction, not along y, and this much closer in */
+  from?: Vec;
+  zoom?: number;
+  /** pixels of the picture's side */
+  size?: number;
   /** rows with the tables of real optics instead of made-up ones */
   real?: boolean;
   dim?: number[];
@@ -75,7 +87,7 @@ export interface Scenario {
   lit?: boolean;
 }
 
-const SIZE = 101;
+let SIZE = 101;
 const PIXEL = 50;
 /** pixels of a `grid` scene */
 const GRID = Array.from({ length: 17 }, (_, i) => 10 + 5 * i);
@@ -139,26 +151,31 @@ function realRows(): LightRow[] {
 /** extruder of the opaque body `i` */
 const PAINT = 100;
 
+/** A box of `size` where the part stands, or with `round` a cylinder, `k` segments per side (24 around). */
+function shape(b: Box, size: Vec, k: number): THREE.BufferGeometry {
+  const g = (
+    b.round
+      ? new THREE.CylinderGeometry(
+          size[0] / 2,
+          size[0] / 2,
+          size[2],
+          24 * k,
+        ).rotateX(Math.PI / 2)
+      : new THREE.BoxGeometry(...size, k, k, k)
+  ).toNonIndexed();
+  if (b.turn) g.rotateX(b.turn[0]).rotateZ(b.turn[1]);
+  g.translate(...b.at);
+  return g;
+}
+
 /** The boxes as one loaded model: a part per box, the extruder is the row + 1. */
 function modelOf(boxes: Box[]): LoadedModel {
   const positions: number[] = [];
   const states: number[] = [];
   const partIds: number[] = [];
   boxes.forEach((b, i) => {
-    const k = b.cut ?? 1;
-    const g = (
-      b.round
-        ? new THREE.CylinderGeometry(
-            b.size[0] / 2,
-            b.size[0] / 2,
-            b.size[2],
-            24,
-          ).rotateX(Math.PI / 2)
-        : new THREE.BoxGeometry(...b.size, k, k, k)
-    ).toNonIndexed();
-    if (b.turn) g.rotateX(b.turn[0]).rotateZ(b.turn[1]);
-    g.translate(...b.at);
-    const p = g.getAttribute('position').array;
+    const whole = shape(b, b.size, b.cut ?? 1);
+    const p = whole.getAttribute('position').array;
     for (let t = 0; t < p.length; t += 9) {
       const tri = Array.from(p.slice(t, t + 9));
       if (b.open && tri[1] === tri[4] && tri[4] === tri[7])
@@ -172,7 +189,22 @@ function modelOf(boxes: Box[]): LoadedModel {
       states.push(b.paint ? PAINT + i : (away ? (b.far ?? b.row) : b.row) + 1);
       partIds.push(i);
     }
-    g.dispose();
+    whole.dispose();
+    if (b.hole) {
+      const inner = shape(b, b.hole, b.holeCut ?? b.cut ?? 1);
+      const q = inner.getAttribute('position').array;
+      for (let t = 0; t < q.length; t += 9) {
+        // wound the other way round: its normals point into the cavity
+        positions.push(
+          ...q.slice(t, t + 3),
+          ...q.slice(t + 6, t + 9),
+          ...q.slice(t + 3, t + 6),
+        );
+        states.push(b.row + 1);
+        partIds.push(i);
+      }
+      inner.dispose();
+    }
   });
   return {
     positions: Float32Array.from(positions),
@@ -197,10 +229,11 @@ background();
 const camera = new THREE.PerspectiveCamera(2.4, 1, 500, 2000);
 camera.up.set(0, 0, 1);
 /** the telephoto view of the boxes, or a wide one from close by */
-function aim(near: boolean) {
-  camera.fov = near ? 45 : 2.4;
+function aim(near: boolean, from?: Vec, zoom = 1) {
+  camera.fov = near ? 45 : 2.4 / zoom;
   camera.near = near ? 1 : 500;
   camera.position.set(0, near ? -55 : -1000, 0);
+  if (from) camera.position.fromArray(from).normalize().multiplyScalar(1000);
   camera.lookAt(0, 0, 0);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
@@ -266,8 +299,7 @@ function build(s: Scenario) {
     ).position.set(...s.opaque.at);
   }
   s.boxes.forEach((b) => {
-    if (b.paint)
-      put(new THREE.BoxGeometry(...b.size).translate(...b.at), b.paint, true);
+    if (b.paint) put(shape(b, b.size, b.cut ?? 1), b.paint, true);
   });
   scene.updateMatrixWorld();
   const frame: PeelFrame = {
@@ -435,7 +467,7 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
     const box = s.boxes[k];
     const [w, h, d] = box.size;
     // mean chord 4 V / S of a box, unless a core or a face changes it (peelGround.test.ts)
-    const plain = !box.round && !s.boxes.some((q) => q.paint);
+    const plain = !box.round && !box.hole && !s.boxes.some((q) => q.paint);
     return {
       ...x,
       row: b.rows[box.row],
@@ -447,7 +479,10 @@ function expected(s: Scenario, b: ReturnType<typeof build>) {
   const of = (x: number, y: number) => {
     const here = pixel(x, y);
     const d = here.ray.direction.toArray() as V3;
-    const shown = here.layers.filter((l) => !l.behind);
+    const shown = orderContacts(
+      here.layers.filter((l) => !l.behind),
+      parts,
+    );
     const list: LightCrossing[] = shown.map((l) => ({ ...l }));
     let bent = 0;
     if (!moving || s.trace)
@@ -527,13 +562,18 @@ function paint(s: Scenario, b: ReturnType<typeof build>) {
 }
 
 function run(s: Scenario) {
-  aim(!!s.near);
+  aim(!!s.near, s.from, s.zoom);
+  SIZE = s.size ?? 101;
+  renderer.setSize(SIZE, SIZE, false);
   const b = build(s);
   const got = paint(s, b);
   const want = expected(s, b);
-  const pixels = s.grid
-    ? GRID.flatMap((y) => GRID.map((x) => [x, y]))
-    : [[PIXEL, PIXEL]];
+  const all = Array.from({ length: SIZE }, (_, i) => i);
+  const pixels = s.every
+    ? all.flatMap((y) => all.map((x) => [x, y]))
+    : s.grid
+      ? GRID.flatMap((y) => GRID.map((x) => [x, y]))
+      : [[PIXEL, PIXEL]];
   // a moving picture is half the size: the middle of the four canvas pixels of one of its own
   // a moving picture is half the size, stretched over the canvas with linear filtering
   const half = Math.floor(SIZE / 2);
