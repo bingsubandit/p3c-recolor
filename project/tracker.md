@@ -139,6 +139,8 @@ Not worked on. One comes back only when a step fails its "done when" and needs i
 
 - Black-in-white ladder print (Dec 24): a five-dose version was already printed on Dec 1.
 
+Test cleanup (working method, not a plan step; owner, Dec 30): the job-1 scorer test is four files; the filament picker no longer loses typed text when the full list arrives (seen in WebKit); the layers export and printer state tests have a longer wait (up to 60 s instead of 15 s) for the colour solve.
+
 ## How this is used
 
 - **Every task names its step** and the "done when" it moves. Work that fits no step goes to Parked, unless Maia asked for it; then it gets a step here first.

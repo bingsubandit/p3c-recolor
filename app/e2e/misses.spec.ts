@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { openCalibrate, oldSpools } from './helpers';
+import { openCalibrate, oldSpools, searchCard } from './helpers';
 
 const FIX = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -45,11 +45,13 @@ test('a missed patch is shown, another photo is recommended and settles it', asy
   await expect(page.locator('.palette .row')).toHaveCount(3);
   const dlg = await openCalibrate(page);
   await dlg.getByRole('button', { name: 'Next', exact: true }).click();
-  await dlg.getByLabel('Choose photo').setInputFiles({
-    name: 'shadow.png',
-    mimeType: 'image/png',
-    buffer: shadowed(),
-  });
+  await searchCard(dlg, () =>
+    dlg.getByLabel('Choose photo').setInputFiles({
+      name: 'shadow.png',
+      mimeType: 'image/png',
+      buffer: shadowed(),
+    }),
+  );
   const misses = dlg.getByTestId('misses');
   await expect(misses.getByText(/patch 5/).first()).toBeVisible();
   await expect(misses.getByRole('img', { name: /Photo 1/ })).toBeVisible();
@@ -60,7 +62,7 @@ test('a missed patch is shown, another photo is recommended and settles it', asy
     page.waitForEvent('filechooser'),
     dlg.getByRole('button', { name: 'Take another photo' }).click(),
   ]);
-  await chooser.setFiles(join(FIX, 'synth_card.png'));
+  await searchCard(dlg, () => chooser.setFiles(join(FIX, 'synth_card.png')));
   await expect(dlg.getByTestId('misses-all')).toContainText(
     'Read in another photo',
   );

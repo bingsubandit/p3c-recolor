@@ -70,6 +70,7 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await page.getByRole('button', { name: /^Slot 2:/ }).click();
   await page.getByLabel('Search filaments').fill('prusament');
   await page.getByLabel('Has TD').check();
+  const picked = Date.now();
   await page
     .getByRole('button', { name: /^Prusament/ })
     .first()
@@ -79,6 +80,12 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await expect(slot2).toHaveAccessibleName(/, estimate\./);
   await expect(page.getByTestId('set-name')).toHaveText('CMYKW');
   await expect(setupState(page)).not.toHaveText(/^Calibrated/);
+  // The new filament's colours are solved first ("Updating"), real work that takes over 15 s on a loaded
+  // machine: this wait has the test's 60 s, and the checks after it keep their 15 s.
+  await setupState(page).filter({ hasText: '4 of 5 calibrated' }).waitFor();
+  console.log(
+    `printer: the new filament's colours took ${Date.now() - picked} ms from the pick`,
+  );
   await expect(setupState(page)).toHaveText('4 of 5 calibrated');
   await page.getByTestId('setup-status').click();
   await expect(page.getByTestId('trust-detail')).toContainText(
