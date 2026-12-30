@@ -46,19 +46,12 @@ import {
 } from './lib/orientation';
 import { buildChecklist } from './lib/exportChecklist';
 import { CalibrationDialog } from './components/CalibrationDialog';
-import {
-  saveSwatch,
-  swatchHint,
-  useSwatchPlan,
-} from './components/SwatchPrint';
+import { useSwatchPlan } from './components/SwatchPrint';
 import { hasFittingSwatch } from './lib/calibration/cardPlanStore';
 import { Popover } from './ui/Popover';
-import { Slider } from './ui/Slider';
 import { Button, IconButton, LinkButton } from './ui/Button';
 import { FilePicker } from './ui/Pickers';
 import { TextField } from './ui/Field';
-import { Segmented } from './ui/Choice';
-import { Example } from './ui/Example';
 import { ExamplesDialog } from './components/ExamplePicker';
 import {
   EXAMPLES,
@@ -72,7 +65,15 @@ import { LightPanel, StageRail, ViewSwitch } from './components/StageTools';
 import { FactsLine } from './components/FactsLine';
 import { Message } from './ui/Message';
 import { RefineStatus } from './components/RefineStatus';
-import type { MenuDef, MenuEntry } from './ui/Menu';
+import type { MenuDef } from './ui/Menu';
+import {
+  calibrateMenu,
+  editMenu,
+  fileMenu,
+  helpMenu,
+  viewMenu,
+} from './components/appMenus';
+import { MixControls, SizeControls } from './components/PaletteControls';
 import { Nested, useExclusive } from './hooks/useExclusive';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
@@ -85,7 +86,7 @@ import { Credits } from './components/Credits';
 import { GettingStarted } from './components/GettingStarted';
 import { useViewerLight } from './hooks/useViewerLight';
 import { dirOf } from './lib/viewerLightPrefs';
-import { LIGHT_PRESETS, type LightDir } from './lib/viewerLighting';
+import { type LightDir } from './lib/viewerLighting';
 import { EmptyState } from './components/EmptyState';
 import { SetupCard } from './components/SetupCard';
 import { filamentKey, identityOfLegacy } from './lib/userState/identity';
@@ -228,9 +229,8 @@ import {
 } from './lib/palette';
 import { isStale, refreshStale } from './lib/staleRefresh';
 import { partOfGroup, seeMatchOf } from './lib/sheetOf';
-import { ErrorCurve } from './components/ErrorCurve';
 import { PRINT_TOLERANCE_DE } from './lib/matchLevel';
-import { LAMBDA_MAX, setMappingMode } from './lib/onestep/solve';
+import { setMappingMode } from './lib/onestep/solve';
 import { Viewer, type ViewMode, type WantedPart } from './components/Viewer';
 import { PEEL_ON, peelPrint } from './lib/peelSetup';
 import { resolveSeeThrough, resolveSeeThroughSlot } from './lib/seeThrough';
@@ -2984,230 +2984,56 @@ export default function App({
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
-  const sep = (id: string): MenuEntry => ({ kind: 'sep', id });
   const menus: MenuDef[] = [
-    {
-      id: 'file',
-      label: 'File',
-      items: [
-        {
-          id: 'open',
-          label: 'Open model…',
-          icon: 'folder-open',
-          shortcut: 'Ctrl+O',
-          onSelect: openPicker,
-        },
-        {
-          id: 'add',
-          label: 'Add model…',
-          icon: 'plus',
-          disabled: !model,
-          onSelect: addPicker,
-        },
-        {
-          id: 'example',
-          label: 'Examples…',
-          icon: 'box',
-          onSelect: () => setShowExamples(true),
-        },
-        {
-          id: 'close',
-          label: 'Close model',
-          icon: 'x',
-          disabled: !model,
-          onSelect: clearModel,
-        },
-        {
-          id: 'export',
-          label: 'Export 3MF…',
-          icon: 'download',
-          shortcut: 'Ctrl+E',
-          disabled: !canExport,
-          onSelect: () => void requestExport(),
-        },
-        sep('f1'),
-        {
-          id: 'setup-save',
-          label: 'Save setup…',
-          icon: 'file-down',
-          onSelect: () => void mySetup.save(),
-        },
-        {
-          id: 'setup-load',
-          label: 'Load setup…',
-          icon: 'upload',
-          onSelect: mySetup.choose,
-        },
-        sep('f2'),
-        {
-          id: 'corr-export',
-          label: 'Export print corrections…',
-          icon: 'file-text',
-          disabled: !corrCount,
-          onSelect: () => void exportCorrections(),
-        },
-        {
-          id: 'corr-import',
-          label: 'Import print corrections…',
-          icon: 'arrow-down-to-line',
-          onSelect: () => corrFile.current?.click(),
-        },
-      ],
-    },
-    {
-      id: 'edit',
-      label: 'Edit',
-      items: [
-        {
-          id: 'undo',
-          label: 'Undo',
-          icon: 'undo-2',
-          shortcut: 'Ctrl+Z',
-          disabled: !canUndo,
-          onSelect: undo,
-        },
-        {
-          id: 'redo',
-          label: 'Redo',
-          icon: 'redo-2',
-          shortcut: 'Shift+Ctrl+Z',
-          disabled: !canRedo,
-          onSelect: redo,
-        },
-        sep('e1'),
-        {
-          id: 'reopt',
-          label: 'Re-mix all colours',
-          icon: 'sparkles',
-          disabled: !model,
-          onSelect: () => reoptimizeAll(),
-        },
-        {
-          id: 'orient-reset',
-          label: 'Reset orientation',
-          icon: 'rotate-3d',
-          disabled: !model || isIdentityRot(rot),
-          onSelect: () => orient('Reset orientation', ROT_IDENT),
-        },
-        {
-          id: 'corr-reset',
-          label: corrCount
-            ? `Reset ${corrCount} print correction${corrCount === 1 ? '' : 's'}`
-            : 'Reset print corrections',
-          icon: 'rotate-ccw',
-          disabled: !corrCount,
-          onSelect: () => {
-            Corr.clearAll();
-            setInfo('Print corrections reset');
-          },
-        },
-      ],
-    },
-    {
-      id: 'view',
-      label: 'View',
-      items: [
-        {
-          id: 'painted',
-          label: 'Model colours',
-          checked: mode === 'painted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('painted'),
-        },
-        {
-          id: 'predicted',
-          label: 'Predicted print',
-          checked: mode === 'predicted',
-          radio: true,
-          disabled: !model,
-          onSelect: () => setMode('predicted'),
-        },
-        {
-          id: 'see',
-          label: 'Show transparency',
-          checked: transparency,
-          disabled: !model,
-          onSelect: () => setTransparencyPick(!transparency),
-        },
-        sep('v1'),
-        { kind: 'heading', id: 'v-light', label: 'Lighting' },
-        ...LIGHT_PRESETS.map((p) => ({
-          id: `light-${p.id}`,
-          label: p.label,
-          checked: effLight.id === p.id,
-          radio: true,
-          disabled: !model,
-          onSelect: () => pickLight(p.id),
-        })),
-        sep('v2'),
-        {
-          id: 'fit',
-          label: 'Fit view',
-          icon: 'maximize',
-          disabled: !model,
-          onSelect: () => setResetTick((t) => t + 1),
-        },
-      ],
-    },
-    {
-      id: 'calibrate',
-      label: 'Calibrate',
-      items: [
-        {
-          id: 'setup',
-          label: 'Printer and filaments…',
-          icon: 'printer',
-          onSelect: () => setShowPrinter(true),
-        },
-        {
-          id: 'cal',
-          label: 'Calibrate filaments…',
-          icon: 'target',
-          onSelect: () => setShowCal(true),
-        },
-        sep('c1'),
-        {
-          id: 'swatch-print',
-          label: 'Print a swatch',
-          icon: 'file-down',
-          hint: swatchHint(swatch),
-          disabled: !swatch || stale,
-          onSelect: () => {
-            if (swatch)
-              void saveSwatch(swatch, name).then((t) =>
-                setInfo(t, { sticky: true }),
-              );
-          },
-        },
-        {
-          id: 'swatch-photo',
-          label: 'Photograph a printed swatch…',
-          icon: 'camera',
-          hint: 'Or compare by eye: "After printing" on a colour.',
-          disabled: !printedSwatch && (!swatch || stale),
-          onSelect: () => setShowSwatchCal(true),
-        },
-      ],
-    },
-    {
-      id: 'help',
-      label: 'Help',
-      items: [
-        {
-          id: 'guide',
-          label: 'Getting started',
-          icon: 'circle-help',
-          onSelect: () => setGuideOpen(true),
-        },
-        {
-          id: 'credits',
-          label: 'Credits and version',
-          icon: 'info',
-          onSelect: () => setCreditsOpen(true),
-        },
-      ],
-    },
+    fileMenu({
+      hasModel: !!model,
+      canExport,
+      corrCount,
+      mySetup,
+      onOpen: openPicker,
+      onAdd: addPicker,
+      onExamples: () => setShowExamples(true),
+      onClose: clearModel,
+      onExport: () => void requestExport(),
+      onExportCorrections: () => void exportCorrections(),
+      onImportCorrections: () => corrFile.current?.click(),
+    }),
+    editMenu({
+      hasModel: !!model,
+      canUndo,
+      canRedo,
+      corrCount,
+      rot,
+      undo,
+      redo,
+      onRemix: () => reoptimizeAll(),
+      onResetOrientation: () => orient('Reset orientation', ROT_IDENT),
+      setInfo,
+    }),
+    viewMenu({
+      hasModel: !!model,
+      mode,
+      setMode,
+      transparency,
+      setTransparency: setTransparencyPick,
+      lightId: effLight.id,
+      pickLight,
+      onFit: () => setResetTick((t) => t + 1),
+    }),
+    calibrateMenu({
+      swatch,
+      printedSwatch,
+      stale,
+      name,
+      setInfo,
+      onSetup: () => setShowPrinter(true),
+      onCalibrate: () => setShowCal(true),
+      onSwatchPhoto: () => setShowSwatchCal(true),
+    }),
+    helpMenu({
+      onGuide: () => setGuideOpen(true),
+      onCredits: () => setCreditsOpen(true),
+    }),
   ];
   // ---- several objects: the list, the palette's filter and pictures, what the viewer draws ----
   const usedBy = (o: PlacedObject) => new Set(Object.values(o.colours));
@@ -3394,129 +3220,36 @@ export default function App({
         }
       : null;
   const sizeControls = (
-    <div className="setpop">
-      <label>
-        Palette size:{' '}
-        <b>
-          {pal.size == null
-            ? 'no limit'
-            : `${pal.size} mixed colour${pal.size === 1 ? '' : 's'}`}
-        </b>
-        <Slider
-          min={0}
-          max={sizeMax}
-          step={1}
-          value={pal.size ?? sizeMax}
-          aria-label="Palette size"
-          onChange={(e) => {
-            const v = +e.target.value;
-            edit(
-              'Palette size',
-              { ...pal, size: v >= sizeMax ? null : v },
-              { solve: 'all', key: 'size' },
-            );
-          }}
-        />
-      </label>
-      <ErrorCurve
-        now={summary?.cost}
-        compute={curve}
-        size={pal.size ?? null}
-        max={sizeMax}
-      />
-      <Button
-        icon="rotate-ccw"
-        title="Kept mixes stay as they are"
-        onClick={() => reoptimizeAll()}
-      >
-        Re-mix all
-      </Button>
-    </div>
+    <SizeControls
+      pal={pal}
+      sizeMax={sizeMax}
+      cost={summary?.cost}
+      curve={curve}
+      edit={edit}
+      onRemix={() => reoptimizeAll()}
+    />
   );
   const mixControls = (
-    <div className="palctl">
-      <label className="sliderrow">
-        <span className="two">
-          <span>Simpler mixes</span>
-          <span>Closer colour</span>
-        </span>
-        <Slider
-          aria-label="Simpler mixes or closer colour"
-          min={0}
-          max={LAMBDA_MAX}
-          step={0.05}
-          value={LAMBDA_MAX - (pal.lambda ?? 0)}
-          onChange={(e) => {
-            edit(
-              'Simpler mixes',
-              {
-                ...pal,
-                lambda: Math.max(0, LAMBDA_MAX - +e.target.value),
-              },
-              { key: 'switches' },
-            );
-            reoptPending.current = {
-              label: 'Simpler mixes',
-              token: history.token(),
-            };
-            setReoptTick((t) => t + 1);
-          }}
-        />
-      </label>
-      <div className="matchmode">
-        <span aria-hidden="true">Match colours</span>
-        <Segmented
-          name="Match colours"
-          value={params.matchMode ?? 'baseline'}
-          onChange={(v) =>
-            void chooseMatchMode(
-              v,
-              v === 'baseline' ? 'Keep hue' : 'Closest colour',
-            )
-          }
-          options={[
-            {
-              value: 'baseline',
-              label: 'Keep hue',
-              picture: <Example kind="hue" />,
-            },
-            {
-              value: 'none',
-              label: 'Closest colour',
-              picture: <Example kind="near" />,
-            },
-          ]}
-        />
-        {keptEdits === (params.matchMode ?? 'baseline') && (
-          <p className="hint" role="status">
-            Colour edits kept; texture colours not redone.
-          </p>
-        )}
-        {sameMixes === pal && (
-          <p className="hint" role="status">
-            No mix changed.
-          </p>
-        )}
-      </div>
-      {source && (
-        <label className="sliderrow">
-          <span className="two">
-            <span>
-              Palette colours: <b>{tex.paletteSize}</b>
-            </span>
-          </span>
-          <Slider
-            aria-label="Palette colours"
-            min={2}
-            max={maxPaletteColors(printer.physicalSlots)}
-            step={1}
-            value={tex.paletteSize}
-            {...holdTex}
-            onChange={(e) => setTex({ ...tex, paletteSize: +e.target.value })}
-          />
-        </label>
-      )}
-    </div>
+    <MixControls
+      pal={pal}
+      matchMode={params.matchMode}
+      onSimpler={(lambda) => {
+        edit('Simpler mixes', { ...pal, lambda }, { key: 'switches' });
+        reoptPending.current = {
+          label: 'Simpler mixes',
+          token: history.token(),
+        };
+        setReoptTick((t) => t + 1);
+      }}
+      onMatchMode={(v, text) => void chooseMatchMode(v, text)}
+      keptEdits={keptEdits}
+      noMixChanged={sameMixes === pal}
+      textured={!!source}
+      paletteColors={tex.paletteSize}
+      maxColors={maxPaletteColors(printer.physicalSlots)}
+      holdTex={holdTex}
+      onPaletteColors={(paletteSize) => setTex({ ...tex, paletteSize })}
+    />
   );
   const certNote = lessCertain > 0 &&
     calStates.some((c) => c.state !== 'uncalibrated') && (
