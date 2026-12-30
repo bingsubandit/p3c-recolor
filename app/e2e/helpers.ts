@@ -148,6 +148,13 @@ export async function turnByKeys(
   for (let i = 0; i < times; i++) await button.press(key);
 }
 
+/**
+ * Wait until the models are in the view, so that a click can hit one. The palette rows come first: the view's scene
+ * is made after them. The build plate is added after the meshes, and `data-plate` comes with its first picture.
+ */
+export const modelDrawn = (page: Page) =>
+  expect(page.locator('.viewer')).toHaveAttribute('data-plate', 'shown');
+
 /** Screen positions the viewer reports while the rotate tool is on, in page coordinates. */
 export async function stagePoints(page: Page, what: 'rings' | 'faces') {
   const viewer = page.locator('.viewer');
