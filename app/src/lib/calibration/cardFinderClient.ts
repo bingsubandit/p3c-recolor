@@ -1,4 +1,4 @@
-// Run the next card finder off the main thread. Its coarse searches are independent, so with more than one spare
+// Run the card finder off the main thread. Its coarse searches are independent, so with more than one spare
 // hardware thread they run in workers of their own; the result is the same either way. Without Worker support (jsdom)
 // everything runs here after a macrotask.
 import { defaultWorkerCount } from '../workers';
@@ -42,7 +42,11 @@ const MAX_HELPERS = 4;
 
 const aborted = () => new DOMException('aborted', 'AbortError');
 
-export function findCardInPhoto(
+/**
+ * Find the card in `photo`, or (with `from`) re-run the fine alignment from those corners. Corners in and out are in
+ * the app's pixel convention (see cardDetectJob.ts). Rejects with an AbortError when `signal` aborts.
+ */
+export function detectCardInPhoto(
   photo: DetectPhoto,
   plan: CardLayout,
   { from, signal, onProgress }: FindOptions = {},

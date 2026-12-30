@@ -428,7 +428,9 @@ test('calibration: the card is found automatically and a dragged corner is re-al
     dlg.getByText(/Drag a corner if the outline is off/),
   ).toBeVisible();
   await expect(dlg.getByText(/16 patches read/)).toBeVisible();
-  await expect(dlg.getByText(/Couldn't find the card/)).toHaveCount(0);
+  await expect(
+    dlg.getByText(/Card not found|Card not completely visible|Second card/),
+  ).toHaveCount(0);
   await expect(dlg.getByRole('button', { name: /Re-pick the/ })).toHaveCount(0);
   await expect(
     dlg.getByRole('list', { name: 'What the app read' }).locator('li'),
@@ -540,7 +542,9 @@ for (const [screen, width, height] of [
       mimeType: 'image/png',
       buffer: flatPhoto(),
     });
-    const message = dlg.getByRole('alert').filter({ hasText: /by hand/ });
+    const message = dlg
+      .getByRole('alert')
+      .filter({ hasText: /click its corners below/ });
     await expect(message).toBeInViewport({ ratio: 1 });
     const m = (await message.boundingBox())!;
     const b = (await dlg.getByLabel('Photo of the card').boundingBox())!;

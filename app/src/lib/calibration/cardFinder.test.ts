@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { planCard } from './card';
 import { bernoulliLlr, readWindows } from './cardDetectV2';
 import { finderRefusal, needsRetake, shortIssue } from './cardFinder';
 import type { Quad } from './cardDetect';
 import type { QualityIssue } from './photoQuality';
-import { cardFinderV2, FINDER_READ, stamps, STAGES } from './stages';
+import { recalculationOn, staleFrom } from './recalculate';
+import { FINDER_READ, stamps, STAGES } from './stages';
 
 const plan = planCard();
 /** the card face at 10 px per mm, moved by (du, dv) mm and `tall` times as high */
@@ -118,16 +119,19 @@ describe('refusals say why and what to do', () => {
   });
 });
 
-describe('the switch', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it('is off', () => {
-    expect(cardFinderV2()).toBe(false);
-    expect(stamps('read')).toEqual({ read: STAGES.read });
-  });
-  it('turns on for one page and stamps its own reading version, leaving what is due unchanged', () => {
-    vi.stubGlobal('location', { search: '?finder2' });
-    expect(cardFinderV2()).toBe(true);
+describe('reading versions', () => {
+  it('stamps new readings with the finder version', () => {
     expect(stamps('read', 'combine')).toMatchObject({ read: FINDER_READ });
     expect(FINDER_READ).toBeGreaterThan(STAGES.read);
+  });
+  it('leaves a calibration saved with reading version 3 as it is: nothing is due', () => {
+    expect(STAGES.read).toBe(3);
+    expect(
+      staleFrom(
+        { fit: STAGES.fit, model: STAGES.model },
+        { read: 3, combine: STAGES.combine },
+      ),
+    ).toBeUndefined();
+    expect(recalculationOn()).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-// Web Worker of the next card finder. It either runs one whole search (`find`) or one of its coarse searches for
+// Web Worker of the card finder. It either runs one whole search (`find`) or one of its coarse searches for
 // another worker's search (`seeds`).
 import { runSeedJob } from './cardDetectV2';
 import { findSteps, runFind } from './cardFinder';

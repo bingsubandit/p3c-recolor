@@ -96,4 +96,16 @@ describe('next card finder', () => {
     expect(d.reasons).toEqual([]);
     expect(worst(d.corners!, sc.corners)).toBeLessThanOrEqual(1);
   }, 120_000);
+
+  it('refuses a photo without the card, a card cut off and a card too small', () => {
+    const scenes = [
+      ...(['paper', 'table', 'busy', 'dark'] as const).map((background) =>
+        renderScene(plan, { noCard: true, background, seed: 1 }),
+      ),
+      renderScene(plan, { size: 0.9, cx: 0.85, seed: 6 }),
+      renderScene(plan, { size: 0.08, seed: 7 }),
+    ];
+    for (const sc of scenes)
+      expect(detectCard(sc.image, plan).corners).toBeUndefined();
+  }, 280_000);
 });

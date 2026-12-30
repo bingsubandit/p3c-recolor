@@ -415,7 +415,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
     mimeType: 'image/png',
     buffer: PNG.sync.write(noise),
   });
-  await expect(dlg.getByText(/Couldn't find the card/)).toBeVisible();
+  await expect(dlg.getByText(/^Card not found\./)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
 
   // a real card photo cut off at 60 %: found but refused
@@ -428,7 +428,7 @@ test('invalid photos: a non-image, an image without a card and a refused card ph
     mimeType: 'image/png',
     buffer: PNG.sync.write(cut),
   });
-  await expect(dlg.getByText(/Couldn't find the card: /)).toBeVisible();
+  await expect(dlg.getByText(/^Card not completely visible\./)).toBeVisible();
   await expect(confirmBtn).toBeDisabled();
   await expect(dlg.getByText(/No patches read; \d+ needed/)).toBeVisible();
 
