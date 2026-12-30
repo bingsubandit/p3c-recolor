@@ -75,8 +75,12 @@ test('picking a filament from the database fills the slot and the trust chip tur
   await page.getByLabel('Search filaments').fill('prusament');
   await page.getByLabel('Has TD').check();
   await dump(page, async () => {
-    await expect(page.getByLabel('Search filaments')).toHaveValue('prusament', { timeout: 3000 });
-    await expect(page.getByRole('button', { name: /^Prusament/ }).first()).toBeVisible();
+    await expect(page.getByLabel('Search filaments')).toHaveValue('prusament', {
+      timeout: 3000,
+    });
+    await expect(
+      page.getByRole('button', { name: /^Prusament/ }).first(),
+    ).toBeVisible();
   });
   await page
     .getByRole('button', { name: /^Prusament/ })

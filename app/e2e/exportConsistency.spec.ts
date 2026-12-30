@@ -86,7 +86,9 @@ const swapYellow = async (page: Page) => {
   await page.getByRole('button', { name: /^Slot 3:/ }).click();
   await page.getByLabel('Search filaments').fill('Jade White');
   await dump(page, () =>
-    expect(page.getByLabel('Search filaments')).toHaveValue('Jade White', { timeout: 3000 }),
+    expect(page.getByLabel('Search filaments')).toHaveValue('Jade White', {
+      timeout: 3000,
+    }),
   );
   await page
     .getByRole('button', { name: /Jade White/ })
