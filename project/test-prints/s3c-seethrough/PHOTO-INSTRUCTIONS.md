@@ -8,7 +8,7 @@
 
 ## Photos 1 to 4: daylight or room light
 
-White paper on the table, black board on the left, white board on the right, numbers readable, the grey card just below them. Soft light from the side: no sun patch, no lamp right above, no shadow of you or the phone. Lock focus and exposure (press and hold) and keep it for all four.
+White paper on the table, black board on the left, white board on the right, numbers readable. The whole grey card in the picture, flat on the table just below the boards, its six small patches towards the boards, no glare or shadow on it. Soft light from the side: no sun patch, no lamp right above, no shadow of you or the phone. Lock focus and exposure (press and hold) and keep it for all four.
 
 **Added Dec 24 (exposure only, before any photo):** press and hold on the white board, then slide the brightness (sun) down until the white no longer glares, and only then take photo 1. Do the same on photo 9. A clipped white board cannot be read.
 
@@ -30,6 +30,6 @@ A tablet or laptop flat on the table, showing plain white full screen at full br
 
 ## Photo 9: screen off, lamp on
 
-Take the pieces off. Put the black board touching the left of the mask and the white board touching the right, the grey card in view, and light it with one lamp from the side. Tap to focus (new exposure) and shoot.
+Take the pieces off. Put the black board touching the left of the mask and the white board touching the right, the whole grey card in the picture, flat on the table beside the boards, its six small patches towards the boards, no glare or shadow on it, and light it with one lamp from the side. Tap to focus (new exposure) and shoot.
 
 Send the nine DNG files in order.

@@ -10,7 +10,8 @@ import {
   type Params,
 } from '../../src/lib/benchmark/s3cModel';
 import { PIECES } from '../../src/lib/benchmark/s3cPlate';
-import { judge } from '../../src/lib/benchmark/s3cScore';
+import { judge, whiteUncertainty } from '../../src/lib/benchmark/s3cScore';
+import { BACK_W } from '../../src/lib/lightmodel/v2/opacity';
 import {
   plateSession,
   type PlateTruth,
@@ -89,7 +90,21 @@ describe('see-through test rehearsal', () => {
       expect(f.verdict).toBe('pass');
     }
     expect(s.whiteBoard).toHaveLength(2);
+    // the planted card is patch 1E under a board of the assumed level. 0.02 covers the noise of the light plane carried
+    // to the card; a channel read against the wrong value of 1E would be off by more than 0.04.
+    for (const v of open.greyWhite)
+      for (let c = 0; c < 3; c++)
+        expect(Math.abs(v[c] - BACK_W)).toBeLessThan(0.02);
   }, 120_000);
+
+  it('goes on without a grey card and reports no white uncertainty', () => {
+    const manifest = structuredClone(session.manifest);
+    for (const photo of manifest.photos) delete photo.clicks.grey;
+    const m = readSession(manifest, image, unlock);
+    expect(m.greyWhite).toEqual([]);
+    expect(m.pieces).toEqual(open.pieces);
+    expect(whiteUncertainty(m, BACK_W)).toBeUndefined();
+  });
 
   it('fails the mixtures when they do not behave like their filaments', () => {
     const bad = plateSession(truth(4), { seed: 2 });

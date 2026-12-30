@@ -32,7 +32,8 @@ import { readFaceWindows, type Rect, type WinRead } from './s3cIntake';
 
 export const MANIFEST = 's3c-plate-manifest-v1';
 export const MEASUREMENTS = 's3c-plate-measurements-v1';
-export const R_GREY = 0.18;
+/** The grey card's patch 1E relative to white (maker's Lab 93.1, 0.3, 1.9). */
+export const R_GREY: RGB = [0.85, 0.829, 0.803];
 
 export type PhotoKind = 'front' | 'empty' | 'on' | 'off' | 'rd';
 export interface Photo {
@@ -43,7 +44,7 @@ export interface Photo {
   layout?: 'A' | 'B';
   /** front and on photos: 1, or 2 after lifting and replacing the pieces */
   repeat?: number;
-  /** `board:K`, `board:W`, `mask`, `grey`: the four corners (top left first, clockwise, numbers upright), twice */
+  /** `board:K`, `board:W`, `mask`, `grey` (patch 1E of the card): the four corners (top left first, clockwise, numbers upright), twice */
   clicks: Record<string, FaceClicks>;
 }
 export interface PlateManifest {
@@ -206,7 +207,7 @@ function planes(got: Map<string, Got>): Plane[] | undefined {
 /** White board reflectance as the grey card sees it (only sizes the uncertainty of the white board). */
 function greyWhite(grey: Got | undefined, p: Plane[]): RGB | undefined {
   if (!grey?.ok) return undefined;
-  return rgb((c) => (R_GREY * p[c].white(grey.at)) / grey.raw![c]);
+  return rgb((c) => (R_GREY[c] * p[c].white(grey.at)) / grey.raw![c]);
 }
 
 // ---- session ------------------------------------------------------------------------------------------------------------

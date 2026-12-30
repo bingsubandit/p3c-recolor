@@ -347,7 +347,7 @@ Start design and fixture work concurrently once the stage 0 interfaces are stabl
 
 ## 4. Development photography and physical spending
 
-Use the Datacolor SCK3-GC1 grey balance card for development diagnostics. Customers need no grey card. Its neutral reference helps monitor white balance and exposure. Its grayscale strip can reveal session drift and clipping. Without characterized patch values it cannot establish absolute colour accuracy or a complete camera response.
+Use the Datacolor SCK3-GC1 grey balance card for development diagnostics. Customers need no grey card. Its neutral reference helps monitor white balance and exposure. Its grayscale strip can reveal session drift and clipping. Datacolor publishes values for the six small patches (1E to 6E of the Spyder Checkr Photo chart) and the large 50 % field (4D), none for the 18 % field, and no illuminant, geometry or tolerance, so the card cannot establish absolute colour accuracy or a complete camera response.
 
 1. Use diffuse stable light, avoid glare, and place the grey card next to the measured face in the same light and plane. For tops reposition it to match the top. Capture a controlled RAW/DNG frame with recorded settings, then an ordinary user-style frame without the card. Avoid changing the print or lighting. Record any automatic exposure changes.
 2. Repeat the ordinary capture after repositioning the camera. Compare fixed-recipe predictions across valid independent fits. On a subset, repeat the controlled exposure to separate capture variability from processing differences.

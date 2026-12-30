@@ -90,3 +90,18 @@ The finite runner was never run on a real DNG photo; the rehearsal uses syntheti
 **Found in the frozen runner, not changed here.** `app/sims/s3c_plate_run.sim.ts` (lines 71, 85, 147) uses the result of `decodeDngPhoto` as the image, but that function returns `{ image, warnings }`. On real photos `preview`, `overlay`, `read`, `h2` and `score` therefore stop with an error; checked with a stub, no photo. No wrong number can come out, but the frozen file needs a one-word fix (`.image`) by its own amendment before the photos are read. No rule, reading or prediction depends on it.
 
 **Fixed on Dec 29, before any photo,** by [Amendment 2](s3c-prereg-2026-12-24.md) of the frozen registration. Nothing in this registration or its hashed files changed.
+
+## Amendment, 2026-12-30 (before any print or photo): two hashed files, the grey card's reference
+
+**Why.** [Amendment 3](s3c-prereg-2026-12-24.md) of the frozen registration replaces the assumed 18 % of the grey card by the maker's patch 1E and adds a surface-gloss term to the uncertainty of the white board.
+
+**What changed.** Two files listed in `s3c-finite-tile/SHA256SUMS`, which now holds the new values. In `s3cPlateReadout.ts`: the grey reference (`R_GREY`) and the comment on what the grey corners mark. In `s3cScore.ts`: the uncertainty of the white board and its comment.
+
+| File                                             | sha256 before                                                      | sha256 after                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `app/src/lib/calibration/s3c/s3cPlateReadout.ts` | `1f23a8c8301a9ebe0d92c98acca6f3560055b2a7f42534ba4b4231411400ea41` | `9f3005854f75ad05a11860022acde7a7c2a4c53afafedd6e704829a732d5b0db` |
+| `app/src/lib/benchmark/s3cScore.ts`              | `daec0cc4809b173dc6a14e7413cc552b4952359b47d131f70c565598efd7b4a0` | `b8ccbcf998843e3778c7d57f81882b3d8bccf4f6bd556c8a188636f325e9343d` |
+
+Not in that list: the frozen runner `app/sims/s3c_plate_run.sim.ts` now prints "grey card not read" when the score has no white-board sensitivity (before: `ef248c971e0ad2ff44f231734245e46a52b674a9161fe2a334536c2bf5c936f2`, after: `1251f3de7239ecc4d5c60c6e5e95fa04fa15d45ce23c49fb7e7a270a5532d22e`). The synthetic photos (`s3cPlateSynth.ts`) now draw the card as patch 1E.
+
+**What did not change.** The finite-tile analysis: its model, table, fit, predictions, verdicts and outcome. On the same synthetic session, before and after, the readings of the pieces, F2, F3, the finite score, H1, H2 and the registered score without the white-board sensitivity are byte-identical, and so is the output of the finite-tile rehearsal. `predictions-H1.json` is byte-identical.

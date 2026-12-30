@@ -178,13 +178,13 @@ it('see-through test step', async () => {
       pure: frozen(process.env.UNLOCK_PURE, process.env.H2),
       mixtures: frozen(process.env.UNLOCK_MIXTURES, process.env.H3),
     };
-    write(
-      score(
-        json<Predictions>(env('H1')),
-        json<Predictions>(env('H2')),
-        process.env.H3 ? json<Predictions>(env('H3')) : undefined,
-        await read(unlock),
-      ),
+    const result = score(
+      json<Predictions>(env('H1')),
+      json<Predictions>(env('H2')),
+      process.env.H3 ? json<Predictions>(env('H3')) : undefined,
+      await read(unlock),
     );
+    if (!result.whiteBoard) console.log('grey card not read');
+    write(result);
   } else throw new Error(`unknown STEP ${step}`);
 }, 3_600_000);

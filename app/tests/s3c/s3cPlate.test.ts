@@ -23,6 +23,8 @@ import {
 import { adValue } from '../../src/lib/lightmodel/v2/ad';
 import { runKernel } from '../../src/lib/lightmodel/v2/kernel';
 import type { RGB } from '../../src/lib/color';
+import { whiteUncertainty } from '../../src/lib/benchmark/s3cScore';
+import type { PlateMeasurements } from '../../src/lib/calibration/s3c/s3cPlateReadout';
 import { estimate } from '../../sims/lib/s3cPlateSteps';
 
 const e = estimate();
@@ -134,5 +136,21 @@ describe('see-through plate meshes', () => {
       6,
     );
     expect(closedVolume(boxMesh(20, 20, 0.2, 2.2))).toBeCloseTo(800, 6);
+  });
+});
+
+describe('white uncertainty from the grey card', () => {
+  const of = (v: [number, number, number]) =>
+    whiteUncertainty({ greyWhite: [v] } as PlateMeasurements, 0.85)!;
+
+  it('keeps the gloss term when the card agrees exactly', () => {
+    for (const u of of([0.85, 0.85, 0.85])) expect(u).toBeCloseTo(0.024, 12);
+  });
+
+  it('adds a wrong level in quadrature, per channel', () => {
+    const v: [number, number, number] = [0.88, 0.85, 0.79];
+    of(v).forEach((u, c) =>
+      expect(u).toBeCloseTo(Math.sqrt((v[c] - 0.85) ** 2 / 3 + 0.024 ** 2), 12),
+    );
   });
 });

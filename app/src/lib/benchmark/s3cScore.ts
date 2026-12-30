@@ -163,11 +163,17 @@ export function judge(
   return { verdict, summary, errors: e, retake };
 }
 
-/** Standard uncertainty of the white board from the grey card (Type B, rectangular), per channel. */
+/**
+ * Standard uncertainty of the white board from the grey card (Type B), per channel: the difference from the level used
+ * (rectangular) and the card's unknown surface gloss, in quadrature. Gloss: +-0.04 on patch 1E (all surface reflection
+ * at index 1.5, assumed), rectangular, scaled from 1E to 0.85: 0.85 * 0.04 / 0.832 / sqrt 3 = 0.024.
+ */
 export function whiteUncertainty(
   m: PlateMeasurements,
   rW: number,
 ): RGB | undefined {
   if (!m.greyWhite.length) return undefined;
-  return mean(m.greyWhite).map((v) => Math.abs(v - rW) / Math.sqrt(3)) as RGB;
+  return mean(m.greyWhite).map((v) =>
+    Math.sqrt((v - rW) ** 2 / 3 + 0.024 ** 2),
+  ) as RGB;
 }

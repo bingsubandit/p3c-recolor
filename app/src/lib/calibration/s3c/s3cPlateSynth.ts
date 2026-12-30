@@ -183,7 +183,7 @@ export function plateSession(
             return grey((marked(inkK, boardK, x, y) ? BACK_W : BACK_K) * light);
           if (inside(boardW, x, y))
             return grey((marked(inkW, boardW, x, y) ? BACK_K : BACK_W) * light);
-          if (inside(greyR, x, y)) return grey(R_GREY * light);
+          if (inside(greyR, x, y)) return times(R_GREY, light);
           if (s.kind === 'rd' && winRects.some((r) => inside(r, x, y)))
             return times(truth.rd, light);
           if (s.kind === 'rd' && inside(mask, x, y))
