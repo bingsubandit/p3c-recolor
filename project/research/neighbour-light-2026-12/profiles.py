@@ -1,6 +1,7 @@
 """Edge-to-middle profile of every colour cell of the three cards: a model's prediction and the photos.
 
 python profiles.py model OUT.json                 the transport tracer of tools/cardrender on each card
+python profiles.py layouts OUT.json               the same on layout changes around solid yellow
 python profiles.py photos DECODES CORNERS OUT.json
     DECODES: folder of APC_NNNN.f32 (linear sRGB, 2016 x 1512); CORNERS: folder of opt-NNNN.json (card corners). Both
     are private inputs on the owner's side; only ratios leave this script.
@@ -188,6 +189,110 @@ def homography(corners):
     return np.append(np.linalg.solve(rows, rhs), 1).reshape(3, 3)
 
 
+def layouts(out, paths=6000, texel=0.25):
+    """The solid yellow cell of the Dec 13 card (10 mm, white strip on its left, black on its right) on a cut of the
+    card, its middle's transport against that of an all-yellow card: {depth: {variant: ratio per channel}}."""
+    with open(card.OPTICS) as f:
+        opt = json.load(f)
+    mut = np.array(opt["mut"])
+    mus = mut * np.array(opt["albedo"])
+    strips, cells = cards()["D13"]
+    u0, u1, top, _, _ = cells[1]
+    left, width = u0 - 16, u1 - u0 + 32
+    black_side = (u1, u1 + 3)
+    result = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = card.build_tracer(os.path.join(tmp, "cardtrace"))
+        mats = [(mut[s], mus[s] / mut[s]) for s in range(5)]
+
+        def box(a, b, high, s):
+            return [a - left, b - left, H / 2 if high else 0, H if high else H / 2, s]
+
+        base = [
+            box(a, b, high, NAMES["Black" if k == "black" else "White"])
+            for k, a, b in strips
+            for high in (0, 1)
+        ]
+        for c0, c1, high, slots, ratios in cells:
+            mats.append(
+                (
+                    sum(r * mut[s] for s, r in zip(slots, ratios)),
+                    sum(r * mus[s] for s, r in zip(slots, ratios)),
+                )
+            )
+            mats[-1] = (mats[-1][0], mats[-1][1] / mats[-1][0])
+            base.append(box(c0, c1, high, len(mats) - 1))
+        base = [
+            [max(a, 0), min(b, width), *rest]
+            for a, b, *rest in base
+            if b > 0 and a < width
+        ]
+        yellow = NAMES["Yellow"]
+        variants = {
+            "as printed": base,
+            "white for the black beside it": [
+                box(*black_side, top, NAMES["White"]),
+                *base,
+            ],
+            "cell 3 mm wider on both sides": [
+                box(u0 - 3, u0, top, yellow),
+                box(u1, u1 + 3, top, yellow),
+                *base,
+            ],
+            "all yellow": [[0, width, 0, H, yellow]],
+            "all white": [[0, width, 0, H, NAMES["White"]]],
+            "all black": [[0, width, 0, H, NAMES["Black"]]],
+        }
+        for depth_name, depth in (("solid", 6.0), ("wall", 1.26)):
+            seen = {}
+            for name, boxes in variants.items():
+                scene, raw = os.path.join(tmp, "scene"), os.path.join(tmp, "raw")
+                card.write_scene(scene, boxes, mats, width, H, depth)
+                card.trace(exe, scene, raw, texel, 1.0, paths, 20, 1)
+                o, _ = card.read_transport(raw)
+                image = o[
+                    ...,
+                    [j for j in range(o.shape[-1]) if j % 12 in (0, 1, 2, 9, 10, 11)],
+                ].sum(-1)
+                rows = (
+                    slice(int(H - 18), int(H - 12))
+                    if top
+                    else slice(int(H - 8), int(H - 2))
+                )
+                columns = slice(
+                    int(round((u0 + MIDDLE[0] - left) / texel)),
+                    int(round((u0 + MIDDLE[1] - left) / texel)),
+                )
+                seen[name] = image[rows, columns].mean((0, 1))
+                print(depth_name, name, "done", flush=True)
+            white, black = seen.pop("all white"), seen.pop("all black")
+            result[depth_name] = {
+                name: (v / seen["all yellow"]).tolist() for name, v in seen.items()
+            }
+            # the card's reading of a yellow that had no neighbours, against references that had none
+            result[depth_name]["n without neighbours"] = (
+                (seen["all yellow"] - black) / (white - black)
+            ).tolist()
+            with open(out, "w") as f:
+                json.dump(result, f, indent=1)
+
+
+def marked(decodes, corners, photo):
+    """The card's four corners in the decode: the Dec 13 intake's, else the job 1 reader's files."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(
+        os.path.join(here, "../../test-prints/card-2026-12-13/intake/intake-dll.json")
+    ) as f:
+        for entry in json.load(f)["intake"]:
+            if entry["photo"] == f"APC_{photo}.dng" and "corners" in entry:
+                return entry["corners"]
+    path = os.path.join(corners, f"opt-{photo}.json")
+    if not os.path.exists(path):
+        path = os.path.join(decodes, f"APC_{photo}.json")
+    with open(path) as f:
+        return json.load(f)["corners"]
+
+
 def photos(decodes, corners, out):
     result = {}
     for name, (strips, cells) in cards().items():
@@ -195,11 +300,7 @@ def photos(decodes, corners, out):
             image = np.fromfile(
                 os.path.join(decodes, f"APC_{photo}.f32"), "f4"
             ).reshape(1512, 2016, -1)[..., :3]
-            path = os.path.join(corners, f"opt-{photo}.json")
-            if not os.path.exists(path):
-                path = os.path.join(decodes, f"APC_{photo}.json")
-            with open(path) as f:
-                h = homography(json.load(f)["corners"])
+            h = homography(marked(decodes, corners, photo))
 
             def column(a, b, top, image=image, h=h):
                 z0, z1 = (12, 18) if top else (2, 8)
@@ -215,7 +316,11 @@ def photos(decodes, corners, out):
                     ]
                 )
 
-            result.setdefault(name, {})[photo] = statistic(strips, cells, column)
+            # only the ratio A leaves: the readings themselves are the owner's photos
+            result.setdefault(name, {})[photo] = [
+                dict(A=((np.array(c["white"]) - c["black"]) / c["middle"]).tolist())
+                for c in statistic(strips, cells, column)
+            ]
     with open(out, "w") as f:
         json.dump(result, f)
 
@@ -223,5 +328,7 @@ def photos(decodes, corners, out):
 if __name__ == "__main__":
     if sys.argv[1] == "model":
         model(sys.argv[2])
+    elif sys.argv[1] == "layouts":
+        layouts(sys.argv[2])
     else:
         photos(*sys.argv[2:5])

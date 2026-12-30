@@ -16,6 +16,8 @@ FLOOR = 0.15
 
 
 def a_of(v):
+    if "A" in v:
+        return np.array(v["A"])
     return (np.array(v["white"]) - np.array(v["black"])) / np.array(v["middle"])
 
 
