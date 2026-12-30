@@ -4,6 +4,11 @@ name: Card render test folder
 # hand, or by a push to the cardrender-pc-time branch.
 on:
   workflow_dispatch:
+    inputs:
+      package_run:
+        description: A run whose folder is tested again (empty, build one and time it too)
+        required: false
+        default: ""
   push:
     branches: [cardrender-pc-time]
     paths:
@@ -13,9 +18,11 @@ on:
         ".github/workflows/cardrender-pc.yml"
       ]
 permissions:
+  actions: read
   contents: read
 jobs:
   build:
+    if: ${{ !inputs.package_run }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -67,6 +74,7 @@ jobs:
           retention-days: 30
   batch:
     needs: build
+    if: ${{ !failure() && !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -79,6 +87,8 @@ jobs:
         with:
           name: cardrender-gpu
           path: ${{ runner.temp }}/try folder
+          run-id: ${{ inputs.package_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Without an AMD card it stops and says so; the check cannot be skipped on a card
         shell: cmd
         env:
@@ -107,12 +117,13 @@ jobs:
           call "%d%\batch.bat" --device CPU --skip-check --list "%d%\parity.json"
           if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
           type "%d%\results\result.txt"
-          xcopy /i /q "%d%\results\b1" parity\b1
-          xcopy /i /q "%d%\results\b2" parity\b2
+          xcopy /i /q "%d%\results\b1" "%GITHUB_WORKSPACE%\parity\b1" || exit /b 1
+          xcopy /i /q "%d%\results\b2" "%GITHUB_WORKSPACE%\parity\b2" || exit /b 1
       - uses: actions/upload-artifact@v4
         with:
           name: parity-windows
           path: parity
+          if-no-files-found: error
           retention-days: 7
   time:
     needs: build
@@ -172,9 +183,11 @@ jobs:
         with:
           name: parity-linux
           path: parity
+          if-no-files-found: error
           retention-days: 7
   parity:
     needs: [batch, linux]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
