@@ -65,7 +65,7 @@ def inside(quad, n=24):
     return p[:, 0].astype(int), p[:, 1].astype(int)
 
 
-def make(groups, facts, tags, rng, seed):
+def make(groups, facts, tags, rng, seed, noise=True):
     stratum = facts["draw"]["stratum"]
     weights = lighting(rng, stratum)
     light = sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
@@ -104,7 +104,9 @@ def make(groups, facts, tags, rng, seed):
     scene["spread_scale"] = log_uniform(
         rng, p.SPREAD_SIGMA_MIN / min(p.SPREAD_SIGMA), 1.0
     )
-    raw, _ = chain.run(scene, tags, glare=glare, movement=movement, seed=seed)
+    raw, _ = chain.run(
+        scene, tags, glare=glare, movement=movement, noise=noise, seed=seed
+    )
     drawn = dict(
         weights={g: np.round(v, 3).tolist() for g, v in weights.items()},
         white_level=level,
@@ -149,6 +151,7 @@ def main():
     ap.add_argument("view", nargs="+", help="a render's folder, or several joined by +")
     ap.add_argument("--each", type=int, default=1)
     ap.add_argument("--seed", type=int, default=30)
+    ap.add_argument("--no-noise", action="store_true", help="no sensor noise")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     every = []
@@ -166,7 +169,8 @@ def main():
             rng = np.random.default_rng([a.seed, i, facts["draw"]["seed"]])
             # the sensor's orientation is the render's
             tags = dict(every[rng.integers(len(every))], Orientation=1)
-            raw, drawn = make(groups, facts, tags, rng, int(rng.integers(2**31)))
+            seed = int(rng.integers(2**31))
+            raw, drawn = make(groups, facts, tags, rng, seed, not a.no_noise)
             dng.write(os.path.join(a.out, f"{name}.detect-only.dng"), raw, tags)
             truth = dict(
                 facts["truth"], drawn=drawn, use=facts["use"], source="rendered"

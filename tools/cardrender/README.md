@@ -41,7 +41,7 @@ The renderer is Blender Cycles (`cycles/`, why: [CYCLES.md](CYCLES.md)); `render
 
 `detect/`: made-up photos for card DETECTION only (never colour), [STEPS.md](cycles/STEPS.md), "Detection scenes": a
 scene drawn from its seed (`draw.py`, `stage.py`), rendered per light group (`views.py`), relit and put through the
-camera chain (`snap.py`), read by both finders (`app/sims/render_pilot.sim.ts`, `report.py`); `corners.py` checks the
+camera chain (`snap.py`), read by both finders (`app/sims/render_pilot.sim.ts`, `report.py`); `bands.py` redoes the present finder's evenness check; `corners.py` checks the
 truth without a finder.
 
 Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: fine roughness (an input, GGX alpha 0.1 to 0.4, drawn per scene),

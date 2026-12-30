@@ -341,3 +341,39 @@ denoised and three times at 64 samples raw (their mean is the 192-sample referen
 both timed. Lines as in the plan: with 20 draws of lighting and camera, the same on both renders, the same accept or
 refuse in 19 of 20 and corners within 0.1 mm median, per finder; corners within 0.1 mm on the easy scene
 (`detect/corners.py`, no finder; the finders' errors are reported beside it).
+
+### D0, result (run 52722597765, about 3 runner-hours)
+
+Line scene, 20 draws of lighting and camera on both renders. Render time on a free runner: line scene 884 s at 24
+samples (0.25 h), hard-006 488 s (0.14 h); 64 samples raw 2733 to 3077 s; denoising 8 s.
+
+- **Corners, easy scene: pass.** `detect/corners.py` (no finder), worst corner of each of the 20 draws: median
+  0.085 mm, 17 of 20 within 0.1 mm, largest 0.117. The finders' own corner error there: median 0.13 mm.
+- **Denoising line: fail, both finders**, and the reference was unfit: 192 samples raw holds more noise than 24
+  denoised, so this did not test what was meant. Present: same outcome 17 of 20 (1 found/found, 16 refused/refused, 3
+  mixed). Next: 9 of 20 (7 found/found, 2 refused/refused, 11 mixed). Accepted, 24 against reference: present 3 and 2,
+  next 18 and 7. Corners moved where both accept: median 0.055 and 0.058 mm (inside 0.1).
+
+**Blotches on the white strips** (`detect/bands.py`, the present finder's evenness check at the true corners;
+acceptance set before the numbers: median band residual at most 0.3 grey levels, median chi-square at most 4).
+
+| pictures                                 | residual top / bottom, grey levels    | chi-square     |
+| ---------------------------------------- | ------------------------------------- | -------------- |
+| 18 opened job 1 photos                   | 0.22 / 0.24                           | 1.6            |
+| 24 samples denoised (20 draws)           | 0.44 / 0.38                           | 9.5            |
+| 192 samples raw (20 draws)               | 0.71 / 0.66                           | 8.5            |
+| no sensor noise: 24 denoised (10)        | 0.39 / 0.39                           | 9.5            |
+| no sensor noise: raw 64 / 128 / 192 (10) | 1.14 / 1.00, 0.95 / 0.80, 0.79 / 0.64 | 10.8, 8.1, 8.3 |
+
+**Cause: the render's own noise, not the scene and not the sensor.** The three independent 64-sample renders (no sensor
+noise) share nothing of their misfit: on white ends each holds 1.8 grey levels rms, their cross products 0.0; black
+ends 0.95 and 0.13. So the scene's own part is at most 0.13 grey levels. At 24 samples denoised, what is left is the
+denoiser's smoothed render noise. Raw samples cannot reach 0.3 at any affordable count (0.79 at 192, falling as about
+N^-0.4). Fails at 24 samples; the samples needed with the denoiser follow from the 48 and 96 sample renders
+(`cardrender-cycles.yml`, about 1.5 runner-hours), measured, not extrapolated.
+
+Other figures against the real photos (one scene, so only what does not depend on the view): strip edge place rms
+0.25 mm (real 0.27 to 0.29), edge width 0.45 mm (0.56 to 0.61), layer lines still weak (cells 0.6 against 2.2 to 3.7,
+black strips 2.1 against 4.6 to 8.5).
+
+Not built: D1's 10 scenes without a readable card.
