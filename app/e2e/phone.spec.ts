@@ -44,9 +44,18 @@ const wholeRows = (page: Page) =>
     }).length;
   });
 
+/** Wait for the sheet to rest: while it slides it passes the controls that are already at their new place. */
+const sheetRests = (page: Page) =>
+  expect
+    .poll(() =>
+      page.locator('.ui-sheet').evaluate((el) => el.getAnimations().length),
+    )
+    .toBe(0);
+
 /** Controls in view that pass the window's edge or lie on one another; under a full sheet the stage does not count. */
-const faults = (page: Page) =>
-  page.evaluate(() => {
+const faults = async (page: Page) => {
+  await sheetRests(page);
+  return page.evaluate(() => {
     const full = document.querySelector('.ui-sheet[data-snap="full"]');
     const within = full
       ? '.topbar, .ui-sheet'
@@ -90,6 +99,7 @@ const faults = (page: Page) =>
           out.push(`${name(a.el)} on ${name(b.el)}`);
     return out;
   });
+};
 
 for (const [size, rows] of [
   [{ width: 360, height: 640 }, 2],
@@ -231,12 +241,10 @@ for (const [name, size] of [
       ['Home', 'full'],
     ]) {
       await handle(page).press(key);
-      await page.waitForTimeout(400);
       expect(await faults(page), state).toEqual([]);
     }
     await handle(page).press('ArrowDown');
     await page.locator('.palette .row .rowhead').first().click();
-    await page.waitForTimeout(400);
     expect(await faults(page), 'colour').toEqual([]);
     await page.getByRole('button', { name: 'Back to palette' }).click();
     for (const [button, title] of [
