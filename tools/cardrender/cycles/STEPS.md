@@ -139,3 +139,79 @@ Run 52623093141 (4.8 runner-hours), dE00:
   the free runners. Her graphics card was not tried.
 - Predictions 2a and 2b did not hold (noise); 2c (fails to pass) held.
 - Runner-hours, steps 0 to 2: 9.4 of 12 (step 1 2.8, step 2 void run 1.8, rerun 4.8).
+
+## Step 2, where the noise comes from (lead, Dec 29: part A), and predictions for the test render
+
+`cycles/noise_share.py` on run 52623093141 (old numbers, seen; used for sampling only, never for a line):
+
+- **The two small lamps cause nearly all of it**: median 0.97 to 0.99 of a reading's noise variance in a lighting (mean
+  0.69 to 0.71, as a quarter of the lightings have neither on). No room lamp holds more than 0.022.
+- By surface: cells 0.56 to 0.61, white strips 0.15 to 0.22, black strips 0.19 to 0.27.
+- A reading's noise is 10 to 15 % of its value (median), 39 to 92 % in the worst tenth.
+- Sparse grain more than a heavy tail: in the small lamps' pictures 78 to 84 % of a cell's pixels are zero in both
+  renders; the worst 1 % of pixels hold 20 to 29 % of a cell's noise (room lamps 9 to 12 %). No angle stands out: all
+  views and roughness values look alike.
+- **Cause found in the settings**: the engine checks run with Cycles' light tree off, and then a lamp is asked in
+  proportion to its **area**. A small lamp is about 1/100 of a room lamp's area, so it was asked about 3 times in 10 000
+  whatever its brightness. Brightening it (the first rerun) could not help.
+
+Test render, predictions first (view 0, roughness 0.1, 2 x 24 samples; new run, no line read from it):
+
+| #   | prediction                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------- |
+| A1  | light tree on: the noise variance of a reading at equal samples falls by 5 times or more          |
+| A2  | path guiding on top: by a further factor, but it costs time; per hour within 0.5 to 2 times of A1 |
+| A3  | the two settings agree in the mean with the old one within the old one's noise (both unbiased)    |
+
+**Noise-corrected spread** (`photos.moved_in_a_set`, tested in `cycles/test_spread.py` before any use): the squared
+distance of a photo to the others is the inner product of that difference taken from two independent renders, in the
+metric of dE00. On made-up photos of known spread it is 0.93 to 1.05 of the true figure when the noise is up to half the
+spread, 0.87 to 1.06 up to equal noise, 0.83 to 1.13 at twice; the plain figure is above the true one in every case
+(1.04 to 3.4 times). **A line is decided only if the corrected figure, over its band, falls on one side.** New seeds only.
+
+## Part A, result of the sampling test (run 52640978405, 0.25 runner-hours), and the decision to run
+
+Noise of a photo's reading at 2 x 24 samples (dE00, half the difference of the two renders; no spread was read):
+
+| setting            | with black | without | 90 % of readings under | lamp pictures, zero pixels of a cell | seconds per render |
+| ------------------ | ---------- | ------- | ---------------------- | ------------------------------------ | ------------------ |
+| as before          | 4.19       | 4.26    | 17.2                   | 98 %                                 | 112                |
+| light tree         | 2.91       | 3.42    | 8.2                    | 1 %                                  | 148                |
+| light tree, guided | 2.58       | 2.97    | 9.5                    | 1 %                                  | 119                |
+
+- A1 did **not** hold: the variance at equal samples fell by 1.3 times at the median, not 5. The paths now reach the
+  small lamps (the cause was real), but what a path brings still depends on leaving the plastic towards a small patch
+  of sky. A2 held only weakly. A3 held: the means agree with the old setting's (ratio 1.01, guided 1.02).
+- Allocation: light tree and guiding, each small lamp rendered as bright on the face as the room, more samples for all;
+  no lamp has its own render (the room's lamps hold under 0.15 of the noise). 0.4 dE00 per reading would take about
+  100 runner-hours (from 2.3 at 4.8 hours, 1.5 times less at equal samples, noise as one over the root of the samples;
+  an estimate that is likely low, the old settings converged slower than that). Her card: at the 10 to 40 times a CPU
+  runner that was guessed, never measured, 2.5 to 10 hours, without guiding (CPU only), so 2 to 3 times more.
+- **The corrected figure does not need 0.4**: it was tested with noise up to twice the spread. So step 2 is run once:
+  the same views, lamps, ranges, statistic and lines, 2 x 512 samples, new seeds (11, 12), about 21 runner-hours.
+
+Predictions, before the run: noise 0.6 to 1.3; corrected figure with black 1.5 to 3.5, without 1.5 to 3.5; the pass
+line is not met (without black stays above 1.8); the stop line is not reached. A line is decided only if the corrected
+figure, widened by the estimator's band for the measured noise over spread (up to 0.5: 7 %, up to 1: 15 %, up to 2:
+17 %), falls on one side.
+
+## Step 2, the run with the noise taken out: **undecided** (run 52642498347, 20.6 runner-hours, Dec 30)
+
+15 of 15 jobs, 2 x 512 samples, seeds 11 and 12, dE00 as printed by `photos.py read`. The band is the one committed
+before the run (noise over corrected spread up to 0.5: 7 %, up to 1: 15 %).
+
+| roughness | noise, with / without | plain, with / without | noise taken out, with / without | with black, over its band | without, over its band |
+| --------- | --------------------- | --------------------- | ------------------------------- | ------------------------- | ---------------------- |
+| 0.1       | 0.98 / 1.00           | 2.07 / 2.53           | 1.40 / 1.84                     | 1.19 to 1.61              | 1.56 to 2.12           |
+| 0.2       | 0.85 / 0.86           | 1.63 / 2.24           | 0.96 / 1.66                     | 0.82 to 1.10              | 1.41 to 1.91           |
+| 0.4       | 0.65 / 0.74           | 1.23 / 2.39           | 0.69 / 1.78                     | 0.59 to 0.79              | 1.66 to 1.90           |
+
+Real photos: with black 3.27, without 1.17.
+
+- **Pass line (with black 2.2 to 4.9 and without 0.8 to 1.8 at some roughness): not met.** With black tops out at 1.61.
+- **Stop line (with black under 1.6 at every roughness): not reached.** At roughness 0.1 the band's upper end is 1.61,
+  0.01 over. The rule is left as written, so the step is undecided.
+- What limits it: at roughness 0.1 the render's noise is 0.7 of the spread, which puts the band at 15 %. A band of 7 %
+  (noise up to half the spread) would need about twice the samples, some 42 runner-hours. **No further run.**
+- Against the predictions: noise 0.6 to 1.3 held (0.65 to 1.00); with black 1.5 to 3.5 did not (0.69 to 1.40); without
+  1.5 to 3.5 held, though "stays above 1.8" did not at 0.2 and 0.4; pass not met and stop not reached both held.

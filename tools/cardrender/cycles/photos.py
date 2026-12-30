@@ -137,6 +137,34 @@ def weights(spec, rng):
     return out
 
 
+def moved_in_a_set(one, two=None):
+    """dE00 of each photo of a set (photos, cells, 3) against the mean of the others. With `two`, the same photos from
+    independent samples: the squared distance with the render's noise taken out, as the inner product of the two
+    differences in the metric of dE00 at the set's mean (it can come out below zero)."""
+    out = []
+    for i in range(len(one)):
+        d1 = one[i] - np.delete(one, i, 0).mean(0)
+        if two is None:
+            out.append(compare.de00(one[i], np.delete(one, i, 0).mean(0)))
+            continue
+        d2 = two[i] - np.delete(two, i, 0).mean(0)
+        at = (one.mean(0) + two.mean(0)) / 2
+        out.append(
+            (
+                compare.de00(at, at + (d1 + d2)) ** 2
+                - compare.de00(at, at + (d1 - d2)) ** 2
+            )
+            / 4
+        )
+    return np.array(out)
+
+
+def spread_of(squares):
+    """The distance of the median squared distance, signed."""
+    m = float(np.median(squares))
+    return float(np.sign(m) * np.sqrt(abs(m)))
+
+
 def black_cells():
     import card
 
@@ -164,9 +192,9 @@ def read(folders):
         assert sorted(seen) == list(range(5)), (alpha, sorted(seen))
         spec = seen[0][1]["scene"]
         rng = np.random.default_rng(SEED_PHOTOS)
-        moved, noise = [], []
+        moved, noise, squares = [], [], []
         for _ in range(SETS):
-            photos = []
+            photos, first, second = [], [], []
             for _ in range(IN_A_SET):
                 halves = seen[int(rng.integers(5))][0]
                 w = weights(spec, rng)
@@ -177,10 +205,10 @@ def read(folders):
                 # half the difference of two renders of one photo is the noise left in their mean
                 noise.append(compare.de00(one, two) / 2)
                 photos.append(reader.readings(*[(x + y) / 2 for x, y in zip(*lit)]))
-            photos = np.array(photos)
-            for i in range(IN_A_SET):
-                others = np.delete(photos, i, 0).mean(0)
-                moved.append(compare.de00(photos[i], others))
+                first.append(one)
+                second.append(two)
+            moved.extend(moved_in_a_set(np.array(photos)))
+            squares.extend(moved_in_a_set(np.array(first), np.array(second)))
         moved, noise = np.array(moved), np.array(noise)
         print(
             f"alpha {alpha}: render noise, cells with black {np.median(noise[:, black]):.2f},"
@@ -191,6 +219,11 @@ def read(folders):
             f" all {np.median(moved):.2f}"
         )
         print("   per cell", np.median(moved, 0).round(2).tolist())
+        squares = np.array(squares)
+        print(
+            f"   noise taken out: with black {spread_of(squares[:, black]):.2f}, without {spread_of(squares[:, ~black]):.2f},"
+            f" all {spread_of(squares):.2f}"
+        )
 
 
 def main():
@@ -202,6 +235,9 @@ def main():
     r.add_argument("--view", type=int, required=True)
     r.add_argument("--alpha", type=float, required=True)
     r.add_argument("--frame-samples", type=int, default=192)
+    r.add_argument("--light-tree", action="store_true")
+    r.add_argument("--guiding", action="store_true")
+    r.add_argument("--seed", type=int, default=2, help="the first of the two renders")
     sub.add_parser("read").add_argument("dirs", nargs="+")
     a = ap.parse_args()
     if a.what == "read":
@@ -220,6 +256,9 @@ def main():
         frame_samples=a.frame_samples,
         unit=render_radiance(spec["lights"]),
         halves=True,
+        tree=a.light_tree,
+        guiding=a.guiding,
+        seed=a.seed,
     )
     path = os.path.join(a.out, "facts.json")
     with open(path) as f:

@@ -31,6 +31,9 @@ def run(
     threads=4,
     unit=None,
     halves=False,
+    tree=False,
+    guiding=False,
+    seed=2,
 ):
     import bpy
     import OpenEXR
@@ -45,6 +48,9 @@ def run(
     cam = spec["camera"]
     with tempfile.TemporaryDirectory() as tmp:
         scene = sc.build(spec, alpha, tmp, threads)
+        # both unbiased: which lamp a path asks, and where it goes next. The engine checks ran without them.
+        scene.cycles.use_light_tree = tree
+        scene.cycles.use_guiding = guiding
         layer = scene.view_layers[0]
         for i in range(len(real)):
             layer.lightgroups.add(name=f"L{i}")
@@ -90,9 +96,9 @@ def run(
         sc.film(
             scene, spec, cam["width"] // step, cam["height"] // step, cam["f"] / step
         )
-        shoot("frame", frame_samples, 2)
+        shoot("frame", frame_samples, seed)
         if halves:  # the same again with other samples, to tell the render's own noise
-            shoot("frame2", frame_samples, 3)
+            shoot("frame2", frame_samples, seed + 1)
     facts = dict(alpha=alpha, camera=cam, step=step, radiance=real)
     with open(os.path.join(out, "facts.json"), "w") as f:
         json.dump(facts, f)
