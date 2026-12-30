@@ -194,3 +194,24 @@ Predictions, before the run: noise 0.6 to 1.3; corrected figure with black 1.5 t
 line is not met (without black stays above 1.8); the stop line is not reached. A line is decided only if the corrected
 figure, widened by the estimator's band for the measured noise over spread (up to 0.5: 7 %, up to 1: 15 %, up to 2:
 17 %), falls on one side.
+
+## Step 2, the run with the noise taken out: **undecided** (run 52642498347, 20.6 runner-hours, Dec 30)
+
+15 of 15 jobs, 2 x 512 samples, seeds 11 and 12, dE00 as printed by `photos.py read`. The band is the one committed
+before the run (noise over corrected spread up to 0.5: 7 %, up to 1: 15 %).
+
+| roughness | noise, with / without | plain, with / without | noise taken out, with / without | with black, over its band | without, over its band |
+| --------- | --------------------- | --------------------- | ------------------------------- | ------------------------- | ---------------------- |
+| 0.1       | 0.98 / 1.00           | 2.07 / 2.53           | 1.40 / 1.84                     | 1.19 to 1.61              | 1.56 to 2.12           |
+| 0.2       | 0.85 / 0.86           | 1.63 / 2.24           | 0.96 / 1.66                     | 0.82 to 1.10              | 1.41 to 1.91           |
+| 0.4       | 0.65 / 0.74           | 1.23 / 2.39           | 0.69 / 1.78                     | 0.59 to 0.79              | 1.66 to 1.90           |
+
+Real photos: with black 3.27, without 1.17.
+
+- **Pass line (with black 2.2 to 4.9 and without 0.8 to 1.8 at some roughness): not met.** With black tops out at 1.61.
+- **Stop line (with black under 1.6 at every roughness): not reached.** At roughness 0.1 the band's upper end is 1.61,
+  0.01 over. The rule is left as written, so the step is undecided.
+- What limits it: at roughness 0.1 the render's noise is 0.7 of the spread, which puts the band at 15 %. A band of 7 %
+  (noise up to half the spread) would need about twice the samples, some 42 runner-hours. **No further run.**
+- Against the predictions: noise 0.6 to 1.3 held (0.65 to 1.00); with black 1.5 to 3.5 did not (0.69 to 1.40); without
+  1.5 to 3.5 held, though "stays above 1.8" did not at 0.2 and 0.4; pass not met and stop not reached both held.
