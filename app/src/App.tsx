@@ -753,7 +753,7 @@ export default function App({
     started.current = true;
     void (async () => {
       if (setAsideOlderStorage())
-        setInfo(OLD_VERSION_MESSAGE, { sticky: true });
+        setInfo(OLD_VERSION_MESSAGE, { sticky: true, warn: true });
       Corr.loadPersisted();
       if (repaired === 'kept')
         setInfo('Clear interrupted. Restore the earlier setup from Setup.');
