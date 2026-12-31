@@ -5,7 +5,8 @@ import { defaultModel } from '../../../tests/fixtures/historical/ownerFit';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import type { RGB } from '../color';
-import { PRESETS, type FilamentSet } from '../filaments';
+import { modelFromSet, PRESETS, type FilamentSet } from '../filaments';
+import { ESTIMATE_SEED } from '../genericOptics';
 import { fitAll } from '../lightmodel/calibrate';
 import { modelFromSnapshot } from '../lightmodel/material';
 import { bakeSnapshot } from '../lightmodel/bakeCore';
@@ -23,7 +24,7 @@ import { parseUserState, type UserState } from '../userState/schema';
 import { buildUserStateFromLegacy, readLegacyTexts } from '../userState/store';
 import { planCard, type CardPlan } from './card';
 import { combineMeasurements } from './combine';
-import { cleanStartModel, fitOptions } from './inputs';
+import { fitOptions } from './inputs';
 import { fitKey } from './library';
 import { lookupFit } from './records';
 import { calibrations } from './recordStore';
@@ -117,9 +118,7 @@ async function calibrate(photons = PHOTONS): Promise<Run> {
   });
   const photos = photosOf(plan, truth);
   const combined = combineMeasurements(photos);
-  const start = await cleanStartModel(Cal.currentModel(), set, free, {
-    photons,
-  });
+  const start = modelFromSet(set, { seed: ESTIMATE_SEED, photons });
   const options = fitOptions(free, photons);
   const draft = draftReadings({
     plan,
@@ -208,7 +207,7 @@ describe('readings of a calibration', () => {
     expect(JSON.stringify(block)).not.toMatch(/thumb|fileName|exif|data:/i);
   }, 120_000);
 
-  it('planned photons (no override) and freed pairs are reproduced too', async () => {
+  it('planned photons (no override) are reproduced too', async () => {
     const start = cloneModel(defaultModel);
     const plan = {
       planId: 'p',
@@ -223,10 +222,7 @@ describe('readings of a calibration', () => {
       [0.6, 0.5, 0.1],
       [0.1, 0.25, 0.08],
     ].map((lin, index) => ({ index, raw: lin, lin }) as MeasuredNub);
-    const options = fitOptions([0, 2], null, [
-      [0, 0],
-      [2, 2],
-    ]);
+    const options = fitOptions([0, 2]);
     const a = fitAll(start, buildObservations(plan, measured), options);
     const block = JSON.parse(
       JSON.stringify(

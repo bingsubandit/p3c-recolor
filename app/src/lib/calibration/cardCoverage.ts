@@ -41,14 +41,13 @@
 // fit's inversion noise, no model discrepancy: the pure cell is reproduced exactly). With S = 0 it is (A + P)^-1.
 //
 // Rule. Parameter (f, c) is "constrained" when the information the data carry about it, 1 / Cov_ff - 1 / sigma_p^2,
-// is at least the prior's own, 1 / sigma_p^2. The fit has no prior: the app CHOOSES between the unpenalised fit
-// (error variance 1 / dataInfo) and the estimate (error variance sigma_p^2), and under squared loss the fit is the
+// is at least the prior's own, 1 / sigma_p^2. The rule is derived as a choice between an unpenalised fit
+// (error variance 1 / dataInfo) and the estimate (error variance sigma_p^2): under squared loss the fit is the
 // better of the two exactly when 1 / dataInfo <= sigma_p^2, i.e. ratio >= 1. sigma_p = ln 2, a factor 2, is an
-// ASSUMPTION, not yet estimated (an empirical-Bayes estimate of the estimate's error on Prusa's fitting set would give it); it is
-// not the START_SCALES of calibrate.ts (those are multistart points). A parameter that is not constrained keeps the
+// ASSUMPTION, not yet estimated (an empirical-Bayes estimate of the estimate's error on Prusa's fitting set would give it). A parameter that is not constrained keeps the
 // estimate. Albedo is "measured" when an accepted pure observation (solo cell or reference strip) fixes it, else it
 // is the published colour. A material is calibrated only when its albedo is measured and its mu_t is constrained
-// in all three channels (the 's5' rule fits per (filament, channel)).
+// in all three channels.
 import { deltaE00, linToLab, type RGB } from '../color';
 import { cloneModel, type Model } from '../lightmodel/model';
 import { engineModel } from '../lightmodel/engine';
@@ -60,17 +59,35 @@ import { buildKernelInput } from '../lightmodel/v2/predict';
 import type { ModelV2, RecipeRef } from '../lightmodel/v2/types';
 import { recipeKey } from '../optimizer';
 import { studentUpper } from './guards';
-import {
-  decideParams,
-  inverse,
-  MAX_GROWTH,
-  zeros,
-  type Blocks,
-  type Decision,
-  type Mat,
-} from './coverageDecision';
 import type { Recipe } from '../types';
 import type { CardPlan } from './card';
+
+type Mat = number[][];
+const zeros = (n: number, m = n): Mat =>
+  Array.from({ length: n }, () => new Array<number>(m).fill(0));
+
+/** Inverse of a small symmetric positive definite matrix (Gauss-Jordan with partial pivoting). */
+function inverse(a: Mat): Mat {
+  const n = a.length;
+  const m = a.map((r, i) => [
+    ...r,
+    ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+  ]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++)
+      if (Math.abs(m[r][i]) > Math.abs(m[p][i])) p = r;
+    [m[i], m[p]] = [m[p], m[i]];
+    const d = m[i][i];
+    for (let c = i; c < 2 * n; c++) m[i][c] /= d;
+    for (let r = 0; r < n; r++)
+      if (r !== i) {
+        const f = m[r][i];
+        if (f !== 0) for (let c = i; c < 2 * n; c++) m[r][c] -= f * m[i][c];
+      }
+  }
+  return m.map((r) => r.slice(n));
+}
 
 /**
  * Median over rms of the norm of an isotropic Gaussian 3-vector (the chi distribution with 3 degrees of freedom): the
@@ -235,31 +252,6 @@ export interface RecipeRow {
   dRdu?: number[];
   /** pure walls only: per channel standard error of the plain ratio -dT/dU (delta method over the batches) */
   duSe?: number[];
-  /** pure walls only: per channel and batch, dR_pure/du of that batch's own run */
-  dUB?: number[][];
-  /**
-   * pure walls only: per channel, the shrinkage bias of the du/dtheta the mixtures use (the mean over the batches of
-   * the single-batch Wiener estimates, `own`) against the unshrunk ratio: (kappa1 - 1) rho, kappa1 = mU^2 / (mU^2 + B se^2),
-   * from the MMSE formula (see `duBiasOf`). Absent: 0
-   */
-  duBias?: number[];
-  /** pure walls only: per channel, the Fieller set of the ratio is a bounded interval (else the albedo's follow-up is undetermined). Absent: true */
-  duBounded?: boolean[];
-  /** pure walls only: per channel, root mean square error of the du/dtheta the mixtures use: sqrt(bias^2 + se^2), Infinity when unbounded */
-  duRmse?: number[];
-  /** mixtures only: per channel, batch and filament, the batch's effective derivative g (the rows' leave-one-out replicates) */
-  gB?: number[][][];
-  /** mixtures only: per channel, batch and filament, the batch's (1 - alb) dR/dalb */
-  sUB?: number[][][];
-}
-
-/**
- * Shrinkage bias of a Wiener estimate of the ratio rho = -dT/dU (the MMSE formula of `mmseDu`): the estimate
- * -mT mU / (mU^2 + v) = rho mU^2 / (mU^2 + v) has expectation (kappa) rho with kappa = mU^2 / (mU^2 + v), so its bias is
- * (kappa - 1) rho = -rho v / (mU^2 + v), v the variance of mU behind the shrinkage. `rho` is the unshrunk ratio (plug-in).
- */
-export function duBiasOf(rho: number, mU: number, v: number): number {
-  return mU * mU + v > 0 ? (-rho * v) / (mU * mU + v) : 0;
 }
 
 export type CoverageStage = 'filtered' | 'limited' | 'accepted';
@@ -407,7 +399,6 @@ export function sensitivityRows(
   seed0 = 11,
   batches = ROW_BATCHES,
   purePhotons = PURE_PHOTONS,
-  level = 0,
 ): Map<string, RecipeRow> {
   const rows = new Map<string, RecipeRow>();
   const eng: ModelV2 = engineModel(cloneModel(model));
@@ -417,12 +408,8 @@ export function sensitivityRows(
   // 1. the pure walls: how the albedo has to follow the extinction (du/dtheta = -(dR/dtheta) / (dR/du)). The same
   // score-function runs as the mixtures. (Adding-doubling would give it exactly, but it must not ship in the bundle:
   // scripts/check_bundle.mjs; cardCoverage.test.ts checks this estimate against it.)
-  // sequential growth (`refineCoverage`): level L runs 2^L times the photons, with seeds of its own (level 0 keeps the
-  // seeds of the first pass, so a row without growth is what it always was)
-  const grow = 2 ** level;
-  const perBatch = Math.max(1, Math.round((photons * grow) / batches));
-  const perBatchPure = Math.max(1, Math.round((purePhotons * grow) / batches));
-  const tag = level > 0 ? `|L${level}` : '';
+  const perBatch = Math.max(1, Math.round(photons / batches));
+  const perBatchPure = Math.max(1, Math.round(purePhotons / batches));
   const duDtheta = new Map<number, number[]>();
   // per filament, channel and batch: du/dtheta from that batch's own pure-wall run alone
   const duBatch = new Map<number, number[][]>();
@@ -435,10 +422,6 @@ export function sensitivityRows(
     const duSe: number[] = [];
     const duRaw: number[] = [];
     const duF: ReturnType<typeof fiellerRatio>[] = [];
-    const dUB: number[][] = [];
-    const duBias: number[] = [];
-    const duBounded: boolean[] = [];
-    const duRmse: number[] = [];
     const value: RGB = [0, 0, 0];
     const own: number[][] = [];
     for (let c = 0; c < 3; c++) {
@@ -452,7 +435,7 @@ export function sensitivityRows(
           geom,
           c,
           perBatchPure,
-          seedOf(`${seed0}|${key}|${b}${tag}`),
+          seedOf(`${seed0}|${key}|${b}`),
         );
         val += r.value;
         dT.push(r.mut[f] * r.dMut[f]);
@@ -492,7 +475,6 @@ export function sensitivityRows(
       duRaw.push(mU !== 0 ? -mT / mU : 0);
       const fi = fiellerRatio(mT, mU, seT2, se2, seTU, batches - 1);
       duF.push(fi);
-      dUB.push(dU);
       // the same estimator from one batch alone (its own run, independent of every other batch and of the mixtures'
       // runs); the shrinkage constant is the single-batch variance of dU
       const v1 = se2 * batches;
@@ -500,21 +482,6 @@ export function sensitivityRows(
         dU[b] ** 2 + v1 > 0 ? -(t * dU[b]) / (dU[b] ** 2 + v1) : 0,
       );
       own.push(ownC);
-      // the bias of what the mixtures use (the mean of the single-batch estimates) and its root mean square error: the
-      // bias from the MMSE formula, the se from the batches themselves (no delta method); an interval that is not
-      // bounded means the albedo's follow-up is not determined
-      const rho = mU !== 0 ? -mT / mU : 0;
-      const bias = duBiasOf(rho, mU, v1);
-      const bounded = fi.kind === 'interval';
-      const ownMean = ownC.reduce((a, x) => a + x, 0) / batches;
-      const ownSe = Math.sqrt(
-        ownC.reduce((a, x) => a + (x - ownMean) ** 2, 0) /
-          (batches - 1) /
-          batches,
-      );
-      duBias.push(bias);
-      duBounded.push(bounded);
-      duRmse.push(bounded ? Math.hypot(bias, ownSe) : Infinity);
     }
     duDtheta.set(f, du);
     duBatch.set(f, own);
@@ -529,10 +496,6 @@ export function sensitivityRows(
       duFieller: duF,
       dRdu,
       duSe,
-      dUB,
-      duBias,
-      duBounded,
-      duRmse,
     });
   }
   // 2. the mixtures: likelihood-ratio gradients in independent batches
@@ -548,11 +511,7 @@ export function sensitivityRows(
     const gg: number[][][] = [];
     const gSe: number[][] = [];
     const sU: number[][] = [];
-    const gB: number[][][] = [];
-    const sUB: number[][][] = [];
     for (let c = 0; c < 3; c++) {
-      const gBc: number[][] = [];
-      const sUBc: number[][] = [];
       const sum = new Array<number>(k).fill(0);
       const sq = zeros(k);
       const su = new Array<number>(k).fill(0);
@@ -564,15 +523,13 @@ export function sensitivityRows(
           geom,
           c,
           perBatch,
-          seedOf(`${seed0}|${key}|${b}${tag}`),
+          seedOf(`${seed0}|${key}|${b}`),
         );
         val += lb.value;
         const gb = slots.map((f) => {
           const s = (1 - lb.alb[f]) * lb.dAlb[f];
           return [lb.mut[f] * lb.dMut[f] + s * duBatch.get(f)![c][b], s];
         });
-        gBc.push(gb.map((x) => x[0]));
-        sUBc.push(gb.map((x) => x[1]));
         for (let a = 0; a < k; a++) {
           sum[a] += gb[a][0];
           su[a] += gb[a][1];
@@ -580,8 +537,6 @@ export function sensitivityRows(
         }
       }
       value[c] = val / batches;
-      gB.push(gBc);
-      sUB.push(sUBc);
       g.push(sum.map((v) => v / batches));
       sU.push(su.map((v) => v / batches));
       // cross-batch products: (sum g)(sum g)' - sum g g', over B (B - 1)
@@ -604,7 +559,7 @@ export function sensitivityRows(
       );
     }
     const { kappa, jac } = metricAt(value);
-    rows.set(key, { slots, g, kappa, jac, gg, gSe, sU, gB, sUB });
+    rows.set(key, { slots, g, kappa, jac, gg, gSe, sU });
   }
   return rows;
 }
@@ -614,33 +569,13 @@ export interface ParamCoverage {
   /**
    * Display figures of the first pass: the information of the data about ln mu_t (marginal, after the
    * albedo constraint, every parameter free, each regularised by the prior), the posterior sd of ln mu_t, and their
-   * ratio to the prior's own information. They do NOT decide; `decision` does.
+   * ratio to the prior's own information.
    */
   dataInfo: number;
   sd: number;
   ratio: number;
-  /** the pair is fitted (action 'fit'; under the legacy rule the decision is the action) */
+  /** the pair is fitted: the data carry at least the prior's information about it (ratio >= 1) */
   constrained: boolean;
-  /** the albedo of the filament is fixed by an accepted pure observation: only then can the parameter be fitted */
-  candidate: boolean;
-  /**
-   * Decision (`coverageDecision.ts`): 'fit' (freed), 'keep' (decisively not better than the estimate, kept) or
-   * 'borderline' (undecided within the band; kept at the estimate, a reshoot or more photons could change it)
-   */
-  decision: Decision;
-  /** D = ln(V / sigma_p^2), V the variance of the fit's estimate with the final free set (NaN for a non-candidate) */
-  D: number;
-  V: number;
-  /** jackknife bias-corrected D_J, g = D_J + s^2 / 2 (the action is fit iff g < 0; V is sigma_p^2 exp(g)), and the jackknife sd s of D */
-  Dj: number;
-  g: number;
-  sMc: number;
-  /** the sd the label's band is made of (Infinity: du unbounded); borderline is |g| < t band */
-  band: number;
-  /** the action of rule s5: the pair is fitted iff 'fit', whatever its label (legacy rule: = the decision) */
-  action: 'fit' | 'keep';
-  /** the Monte Carlo alone leaves it undecided (more photons can decide it) */
-  growth: boolean;
 }
 
 export interface MaterialCoverage {
@@ -664,10 +599,8 @@ export interface MaterialCoverage {
    */
   reference: boolean;
   mut: ParamCoverage[];
-  /** 'calibrated': albedo measured and all three channels 'fit'; any other state keeps the estimate for the channels not fitted */
+  /** 'calibrated': albedo measured and all three channels constrained; any other state keeps the estimate */
   state: 'calibrated' | 'estimated';
-  /** channels with decision 'borderline' */
-  borderline: number;
   /** plain request when a reshoot of named cells would change the state */
   reshoot?: string;
 }
@@ -680,12 +613,6 @@ export interface CardCoverage {
   materials: MaterialCoverage[];
   /** 0-based filaments whose optics the card determines (all three channels fitted, albedo measured) */
   calibrated: number[];
-  /** the (0-based filament, channel) pairs the fit frees (decision 'fit'); `calibrated` filaments have all three */
-  free: [number, number][];
-  /** the rule that decided: under 's5' the fit frees `free` pair by pair (`FitOptions.freePairs`), under legacy whole `calibrated` filaments */
-  rule: 'legacy' | 's5';
-  /** 0-based filaments with a parameter that the Monte Carlo alone leaves undecided (their rows can grow) */
-  growth: number[];
 }
 
 export interface CoverageInput {
@@ -704,12 +631,6 @@ export interface CoverageInput {
 export interface CoverageNoise {
   /** model discrepancy sd, dE00 (default: the prior value, `SIGMA_MODEL_PRIOR`) */
   sigmaModel?: number;
-  /**
-   * Which decision rule: 'legacy' (default, the production rule: ratio >= 1 per parameter, whole
-   * filament calibrated when its three channels pass) or 's5' (`coverageDecision.ts`: research code, off by
-   * default pending independent review).
-   */
-  rule?: 'legacy' | 's5';
 }
 
 /**
@@ -753,74 +674,11 @@ export interface Assembly {
   S: Mat;
 }
 
-/** The mean and the cross-batch product of a row's gradients without batch `omit`, and its shifted version. */
-function rowView(
-  row: RecipeRow,
-  omit: number | undefined,
-  shift?: (c: number, f0: number) => number,
-) {
-  let g = row.g;
-  let gg = row.gg;
-  let sU = row.sU;
-  if (omit !== undefined && row.gB) {
-    const keep = row.gB[0].map((_, b) => b).filter((b) => b !== omit);
-    const nb = keep.length;
-    const k = row.slots.length;
-    g = row.gB.map((ch) =>
-      row.slots.map((_, a) => keep.reduce((q, b) => q + ch[b][a], 0) / nb),
-    );
-    gg = row.gB.map((ch) =>
-      row.slots.map((_, a) =>
-        row.slots.map((__, d) => {
-          let sa = 0;
-          let sd = 0;
-          let sq = 0;
-          for (const b of keep) {
-            sa += ch[b][a];
-            sd += ch[b][d];
-            sq += ch[b][a] * ch[b][d];
-          }
-          return (sa * sd - sq) / (nb * (nb - 1));
-        }),
-      ),
-    );
-    if (row.sUB)
-      sU = row.sUB.map((ch) =>
-        Array.from(
-          { length: k },
-          (_, a) => keep.reduce((q, b) => q + ch[b][a], 0) / nb,
-        ),
-      );
-  }
-  if (shift && sU) {
-    const c0 = sU.map((ch, c) => ch.map((u, a) => u * shift(c, row.slots[a])));
-    const gm = g;
-    const gg0 = gg ?? gm.map((ch) => ch.map((x) => ch.map((y) => x * y)));
-    gg = gg0.map((m, c) =>
-      m.map((r, a) =>
-        r.map(
-          (v, d) =>
-            v + c0[c][a] * gm[c][d] + gm[c][a] * c0[c][d] + c0[c][a] * c0[c][d],
-        ),
-      ),
-    );
-    g = gm.map((ch, c) => ch.map((x, a) => x + c0[c][a]));
-  }
-  return { g, gg, sU };
-}
-
-/**
- * The information, the albedo coupling and the pure covariance of a set of observations (4.1, 4.2), from the rows,
- * optionally without one batch of every row (jackknife) and with the albedo's follow-up shifted (`shift`, the
- * de-biased variant).
- */
+/** The information, the albedo coupling and the pure covariance of a set of observations (4.1, 4.2), from the rows. */
 export function assemble(
   rows: Map<string, RecipeRow>,
   inp: CoverageInput,
   sigmaModel: number,
-  refSlots: ReadonlySet<number>,
-  omit?: number,
-  shift?: (c: number, f0: number) => number,
 ): Assembly {
   const fil = [...new Set(inp.recipes.flatMap((r) => r.slots))].sort(
     (a, b) => a - b,
@@ -880,9 +738,6 @@ export function assemble(
         [0, 1, 2].map((d) => (c === d ? s2 / 3 / Math.max(k * k, 1e-12) : 0)),
       );
     }
-    // the K and W reference's pure reading is the normalisation itself: its albedo is fixed by the convention and no
-    // reading error reaches the mixtures through it (the bases' own common-mode error is not propagated)
-    if (refSlots.has(r.slots[0])) cov = zeros(3);
     const prev = pureCov.get(r.slots[0]);
     pureCov.set(r.slots[0], {
       cov: prev ? prev.cov.map((q, i) => q.map((v, j) => v + cov[i][j])) : cov,
@@ -892,10 +747,6 @@ export function assemble(
   const dRduOf = (f: number, c: number): number | undefined => {
     const pr = rows.get(recipeKey({ slots: [f], ratios: [1] }));
     if (!pr?.dRdu) return undefined;
-    if (omit !== undefined && pr.dUB) {
-      const v = pr.dUB[c].filter((_, b) => b !== omit);
-      return v.reduce((a, x) => a + x, 0) / v.length;
-    }
     return pr.dRdu[c];
   };
   for (const { o, row } of mixes) {
@@ -903,7 +754,7 @@ export function assemble(
     const { jac, s2 } = noiseOf(row, inp.relSe?.[o], sigmaModel);
     const M = metric(jac, s2);
     const k = row.slots.length;
-    const { g, gg, sU } = rowView(row, omit, shift);
+    const { g, gg, sU } = row;
     for (let c1 = 0; c1 < 3; c1++)
       for (let c2 = 0; c2 < 3; c2++)
         for (let a = 0; a < k; a++)
@@ -937,13 +788,8 @@ export function assemble(
 }
 
 /**
- * The coverage of a set of observations from precomputed rows.
- *
- * Two layers. The first pass (all parameters free, each regularised by the prior; its
- * `dataInfo`, `sd`, `ratio` are display figures). The decision (`coverageDecision.ts`): per (filament,
- * channel) the Bayes action g = D_J + s^2 / 2 < 0 with backward elimination, the omitted-variable term and the albedo
- * term, jackknife over the rows' batches, and a borderline label (|g| < t s, t from `bandT`) that changes no action.
- * Rows without batch data (given rows in tests) have no Monte Carlo band: the action is the sign of D.
+ * The coverage of a set of observations from precomputed rows: per parameter the information of the data, every
+ * parameter free and regularised by the prior; it is constrained when that information is at least the prior's own.
  */
 export function coverageOf(
   rows: Map<string, RecipeRow>,
@@ -957,10 +803,7 @@ export function coverageOf(
       (s): s is number => s !== undefined,
     ),
   );
-  const s5 = noise.rule === 's5';
-  // the reference-role convention (S = 0) belongs to the s5 rule only
-  const base = assemble(rows, inp, sigmaModel, s5 ? refSlots : new Set());
-  const { fil, idx, n, dim, A, B, S } = base;
+  const { idx, n, dim, A, B, S } = assemble(rows, inp, sigmaModel);
   const Q = dim
     ? inverse(A.map((r, i) => r.map((v, j) => v + (i === j ? prior : 0))))
     : [];
@@ -973,37 +816,6 @@ export function coverageOf(
       const m = r.slots.length === 1 ? pure : mix;
       m.set(s, (m.get(s) ?? 0) + 1);
     }
-  // candidates: a parameter of a filament whose albedo an accepted pure observation fixes
-  const cand = new Array<boolean>(dim).fill(false);
-  const bounded = new Array<boolean>(dim).fill(true);
-  for (const f of fil)
-    for (let c = 0; c < 3; c++) {
-      const p = c * n + idx.get(f)!;
-      cand[p] = (pure.get(f) ?? 0) > 0;
-      const pr = rows.get(recipeKey({ slots: [f], ratios: [1] }));
-      if (pr?.duBounded && pr.duBounded[c] === false) bounded[p] = false;
-    }
-  const sp2 = new Array<number>(dim).fill(MU_PRIOR_SD ** 2);
-  // jackknife replicates (leave one batch out of every row) and the de-biased variant
-  const nb = Math.min(
-    ...[...rows.values()].flatMap((r) => (r.gB ? [r.gB[0].length] : [])),
-  );
-  const replicates: Blocks[] =
-    s5 && Number.isFinite(nb) && nb >= 2
-      ? Array.from({ length: nb }, (_, b) =>
-          assemble(rows, inp, sigmaModel, refSlots, b),
-        )
-      : [];
-  const dec =
-    dim && s5
-      ? decideParams({
-          blocks: { A, B, S },
-          replicates,
-          cand,
-          sp2,
-          bounded,
-        })
-      : [];
   const hasRef = (slot?: number) =>
     slot !== undefined &&
     inp.recipes.some((r) => r.slots.length === 1 && r.slots[0] === slot);
@@ -1014,42 +826,19 @@ export function coverageOf(
       const cov = j < 0 ? 1 / prior : Q[j][j] + extra[j][j];
       const dataInfo = Math.max(0, 1 / cov - prior);
       const ratio = dataInfo / prior;
-      const d = j < 0 ? undefined : dec[j];
-      const decision: Decision = s5
-        ? (d?.decision ?? 'keep')
-        : j >= 0 && ratio >= 1
-          ? 'fit'
-          : 'keep';
-      const action: 'fit' | 'keep' = s5
-        ? (d?.action ?? 'keep')
-        : decision === 'fit'
-          ? 'fit'
-          : 'keep';
       return {
         channel: c,
         dataInfo,
         sd: Math.sqrt(cov),
         ratio,
-        constrained: action === 'fit',
-        candidate: s5
-          ? (d?.candidate ?? false)
-          : j >= 0 && (pure.get(mat.slot) ?? 0) > 0,
-        decision,
-        D: d?.D ?? NaN,
-        V: d?.V ?? NaN,
-        Dj: d?.Dj ?? NaN,
-        g: d?.g ?? NaN,
-        sMc: d?.sMc ?? 0,
-        band: d?.band ?? 0,
-        action,
-        growth: d?.growth ?? false,
+        constrained: j >= 0 && ratio >= 1,
       };
     });
     const isRef = refSlots.has(mat.slot);
     const pureN = pure.get(mat.slot) ?? 0;
     const albedo: 'measured' | 'prior' = pureN > 0 ? 'measured' : 'prior';
     const state =
-      albedo === 'measured' && mut.every((p) => p.action === 'fit')
+      albedo === 'measured' && mut.every((p) => p.constrained)
         ? 'calibrated'
         : 'estimated';
     return {
@@ -1066,7 +855,6 @@ export function coverageOf(
       reference: isRef,
       mut,
       state,
-      borderline: mut.filter((p) => p.decision === 'borderline').length,
     };
   });
   return {
@@ -1077,58 +865,7 @@ export function coverageOf(
     calibrated: materials
       .filter((m) => m.state === 'calibrated')
       .map((m) => m.slot - 1),
-    free: materials.flatMap((m) =>
-      m.mut.flatMap((p) =>
-        p.action === 'fit' ? [[m.slot - 1, p.channel] as [number, number]] : [],
-      ),
-    ),
-    rule: s5 ? 's5' : 'legacy',
-    growth: materials
-      .filter((m) => m.mut.some((p) => p.growth))
-      .map((m) => m.slot - 1),
   };
-}
-
-/**
- * The coverage with sequential growth (coverage criterion 4.5, after Gandy 2009 and Pasupathy 2010): while a parameter
- * is undecided by its Monte Carlo band alone (`growth`) and fewer than `maxGrowth` doublings were made, the rows of
- * the recipes that carry its filament are redrawn at twice the photons, with their own seeds (`sensitivityRows`
- * `level`); the other rows stay. At the cap a still undecided parameter is left borderline. Deterministic: seeds come
- * from the recipe key, the batch and the level.
- */
-export function refineCoverage(
-  model: Model,
-  rows: Map<string, RecipeRow>,
-  inp: CoverageInput,
-  noise: CoverageNoise = {},
-  opts: {
-    photons?: number;
-    seed?: number;
-    maxGrowth?: number;
-  } = {},
-): { cov: CardCoverage; rows: Map<string, RecipeRow>; levels: number } {
-  const cap = opts.maxGrowth ?? MAX_GROWTH;
-  let cur = rows;
-  let levels = 0;
-  for (;;) {
-    const cov = coverageOf(cur, inp, noise);
-    if (levels >= cap || !cov.growth.length) return { cov, rows: cur, levels };
-    levels++;
-    const redo = inp.recipes.filter((r) =>
-      r.slots.some((s) => cov.growth.includes(s - 1)),
-    );
-    const fresh = sensitivityRows(
-      model,
-      redo,
-      opts.photons,
-      opts.seed,
-      undefined,
-      undefined,
-      levels,
-    );
-    cur = new Map(cur);
-    for (const [k, v] of fresh) cur.set(k, v);
-  }
 }
 
 /** The observations of a plan (cells first, then the K and W references): recipes (1-based slots) and nub indices. */
@@ -1150,10 +887,6 @@ export interface CoverageOptions {
   relSe?: ReadonlyMap<number, RGB>;
   /** model discrepancy sd (default `SIGMA_MODEL_PRIOR`; after a fit, `sigmaModelPosterior`) */
   sigmaModel?: number;
-  /** doublings of the photons of undecided parameters' rows (default `MAX_GROWTH`; 0 = none), s5 rule only */
-  maxGrowth?: number;
-  /** decision rule (default 'legacy', the production rule; 's5' is research code) */
-  rule?: 'legacy' | 's5';
   /** `limitedRows` of this model and plan, computed before (only without the 'filtered' stage) */
   rows?: Map<string, RecipeRow>;
 }
@@ -1199,7 +932,6 @@ export function planCoverage(
   };
   const noise: CoverageNoise = {
     ...(opts.sigmaModel !== undefined ? { sigmaModel: opts.sigmaModel } : {}),
-    ...(opts.rule ? { rule: opts.rule } : {}),
   };
   const make = (
     stage: CoverageStage,
@@ -1215,16 +947,7 @@ export function planCoverage(
       refs,
       ...(relSe && opts.relSe ? { relSe } : {}),
     };
-    // the card's stages grow undecided rows; the 'filtered' stage (the planner's candidates) stays at the base photons
-    return stage === 'filtered' || opts.rule !== 's5'
-      ? coverageOf(rows, input, noise)
-      : refineCoverage(model, rows, input, noise, {
-          ...(opts.photons !== undefined ? { photons: opts.photons } : {}),
-          ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
-          ...(opts.maxGrowth !== undefined
-            ? { maxGrowth: opts.maxGrowth }
-            : {}),
-        }).cov;
+    return coverageOf(rows, input, noise);
   };
   const seOf = (nubs: { index: number }[]) =>
     nubs.map((n) => opts.relSe?.get(n.index));

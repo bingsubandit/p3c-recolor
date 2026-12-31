@@ -596,7 +596,7 @@ export function renderReport(m: Manifest): string {
     `Mode ${m.mode}, commit ${m.commit ?? 'unknown'}. Photons: reference ${m.photons.reference} (the shipped slope photons of the estimate; calibrated arms: defaultPhotons of ${m.photons.workers} workers), lower bound ${m.photons.lowerBound}.`,
     `Targets input: ${m.targetsInput ?? 'not stated'}.`,
     `Primary convention ${m.conventions.primary.note}; sensitivity ${m.conventions.sensitivity.note}.`,
-    `Fit search of the app's calibration (library default in this build): ${m.fitSearch ?? 'not recorded'}.`,
+    `Fit search of the app's calibration: ${m.fitSearch ?? 'not recorded'}.`,
     `Prediction configuration: ${m.predictionConfig ? `${m.predictionConfig.schema}, sha256 ${m.predictionConfig.sha256} (${m.predictionConfig.items} items, ${m.predictionConfig.open.length} open)` : 'not recorded'}.`,
     '',
     `**${m.status.cardRole}.** ${m.pieces.map((p) => `${p.pieceId}: ${p.honesty}`).join('; ')}. ${m.arms.every((a) => a.honesty.startsWith('development')) ? 'Every score below is development data: the card influenced the design of the estimate route and is fit data for the calibrated one, so none of it is a validation or held-out result.' : ''}`,

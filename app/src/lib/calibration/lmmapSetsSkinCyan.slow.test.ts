@@ -1,6 +1,5 @@
-// `lmmap` beside today's fit on synthetic cards, for sets and cards job 1 did not test: no filament that today's fit
-// determines is lost, and the fit is finite and the same when run again. How accurate it is against today's fit is
-// compared over noise seeds and truths in sims/lmmap_sets.sim.ts.
+// The app's card fit on synthetic cards, for sets and cards job 1 did not test: it fits filaments, and is finite and
+// the same when run again.
 import { vi } from 'vitest';
 import { SET_3A } from '../../../tests/helpers/set3a';
 import { lmmapSetCase } from '../../../tests/helpers/lmmapSets';

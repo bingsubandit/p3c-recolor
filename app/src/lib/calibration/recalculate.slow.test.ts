@@ -213,7 +213,6 @@ function error(): number {
   );
   const des = fitAll(currentModel(), obs, {
     free: [],
-    fixedAlbedo: true,
     photons: 4000,
   }).after.sort((a, b) => a - b);
   return des[des.length >> 1];

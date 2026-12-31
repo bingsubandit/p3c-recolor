@@ -37,7 +37,7 @@ Stage 2 steps (`project/research/stage2-plan-2026-12-16.md`, section 5), each re
 | S5   | closed, not adopted: decisions entry "S5 v2 / S6 close-out (Dec 16, lead)"                                    |
 | S6   | result committed: project/research/s6-results-2026-12-16.md                                                   |
 | S7   | intake committed: project/calibration/photo-session-2026-12/cloth1.json                                       |
-| S8   | frozen: config/prediction-config-v1.json                                                                      |
+| S8   | frozen: config/prediction-config-v2.json                                                                      |
 | S9   | recipe list frozen (data/benchmark/production/eval-2b/recipes-v1.json); print file p3c_eval2b_provisional.3mf |
 | S10  | frozen: data/benchmark/production/eval-2b/freeze/manifest.json (job1-freeze-manifest-v2)                      |
 

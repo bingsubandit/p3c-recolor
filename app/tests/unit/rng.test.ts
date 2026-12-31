@@ -13,7 +13,7 @@ const copyUnsigned = (seed: number) => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
-// the inline form of cardCoverage.test.ts and coverageDecision.test.ts (signed state)
+// the inline form of cardCoverage.test.ts (signed state)
 const copySigned = (seed: number) => {
   let st = seed;
   return () => {

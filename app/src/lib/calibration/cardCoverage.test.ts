@@ -256,7 +256,6 @@ describe('coverage noise model', () => {
         rowsG(3, { jac }),
         input([undefined, undefined, relSe, undefined]),
         SIGMA_MODEL_PRIOR.sigma,
-        new Set(),
       ).A[0][0];
     const se = 0.5;
     // the grey vector (se, se, se) moves the lightness by se and the opponent coordinates not at all, so the

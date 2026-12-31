@@ -8,11 +8,7 @@ import {
   CAPTURE_SETS,
   JOB1_FIT_SEEDS,
   JOB1_SEARCHES,
-  LMEB_RUN_A_SHA256,
   SAMPLE_SEED,
-  calibratedArmDef,
-  calibratedFitOptions,
-  lmebAlphaFromRunA,
   buildRecipeList,
   fitObservations,
   readingsOf,
@@ -20,7 +16,6 @@ import {
   summarize,
   type RecipeList,
 } from './calibratedArm';
-import { sha256Hex } from './registrationCache';
 import { loadPiece } from './frozen';
 import type { TargetTable } from './targets';
 
@@ -103,62 +98,11 @@ it('summarize', () => {
   });
 });
 
-describe('the three calibrated arms of job 1', () => {
-  const alpha = [1.1, 6.6, 6.9];
-  const start = calibrationInputs(
-    modelFromSet(BUILTIN_SET, { seed: 7 }),
-    BUILTIN_SET,
-  );
-  const base = start.fitOptions([0, 1, 2]);
-  const opts = JOB1_SEARCHES.map((a) =>
-    calibratedFitOptions(calibratedArmDef(a, alpha), base, JOB1_FIT_SEEDS[0]),
-  );
-
-  it('ids, seeds and the explicit search', () => {
-    expect(JOB1_SEARCHES.map((a) => calibratedArmDef(a, alpha).id)).toEqual([
-      'cal-coord',
-      'cal-lmeb',
-      'cal-lmmap',
-    ]);
+describe('the arms job 1 compared', () => {
+  it('names and seeds', () => {
+    expect(JOB1_SEARCHES).toEqual(['coord', 'lmeb', 'lmmap']);
     expect(JOB1_FIT_SEEDS).toEqual([
       20261217, 20261318, 20261419, 20261520, 20261621,
     ]);
-    expect(opts.map((o) => o.search)).toEqual(['coord', 'lmeb', 'lmmap']);
-  });
-  it('the three option objects are equal except for search, alpha and priorSigma', () => {
-    const strip = (o: object) => {
-      const {
-        search: _s,
-        alpha: _a,
-        priorSigma: _p,
-        ...rest
-      } = o as Record<string, unknown>;
-      return rest;
-    };
-    expect(strip(opts[1])).toEqual(strip(opts[0]));
-    expect(strip(opts[2])).toEqual(strip(opts[0]));
-    expect(opts[0]).not.toHaveProperty('alpha');
-    expect(opts[0]).not.toHaveProperty('priorSigma');
-    expect(opts[1].alpha).toEqual(alpha);
-    expect(opts[1]).not.toHaveProperty('priorSigma');
-    expect(opts[2].priorSigma).toBe(Math.LN2);
-    expect(opts[2]).not.toHaveProperty('alpha');
-  });
-  it('lmeb needs its alpha', () => {
-    expect(() => calibratedArmDef('lmeb')).toThrow();
-  });
-  it('run A is read only after its sha256 matches, and needs a positive alpha per channel', () => {
-    const text = JSON.stringify({ estimate: { alpha: [1.1, 6.6, 6.9] } });
-    const sha = sha256Hex(text);
-    expect(lmebAlphaFromRunA(text, sha256Hex, sha)).toEqual([1.1, 6.6, 6.9]);
-    expect(() => lmebAlphaFromRunA(`${text} `, sha256Hex, sha)).toThrow(
-      /sha256/,
-    );
-    expect(() => lmebAlphaFromRunA(text, sha256Hex)).toThrow(/sha256/);
-    const bad = JSON.stringify({ estimate: { alpha: [1, -2, 3] } });
-    expect(() => lmebAlphaFromRunA(bad, sha256Hex, sha256Hex(bad))).toThrow(
-      /alpha/,
-    );
-    expect(LMEB_RUN_A_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 });

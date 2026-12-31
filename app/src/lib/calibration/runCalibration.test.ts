@@ -1,15 +1,14 @@
 // The calibration run on its own: what it reports, records and applies, and that an abort or a changed set leaves
 // nothing behind. Coverage and fit (Monte Carlo) are stood in for; the sets and the calibration store are real.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTIN_SET } from '../filaments';
+import { BUILTIN_SET, modelFromSet } from '../filaments';
 import * as Sets from '../sets';
-import { genericShared } from '../genericOptics';
+import { ESTIMATE_SEED, genericShared } from '../genericOptics';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { planCard } from './card';
 import { lookupFit } from './records';
 import { calibrations } from './recordStore';
 import type { CardCoverage } from './cardCoverage';
-import { cleanStartModel } from './inputs';
 import type { MeasuredNub } from './measure';
 import { currentCalibration, currentModel, currentTable } from './store';
 
@@ -218,12 +217,16 @@ describe('shared terms of a new calibration', () => {
     expect(now.filaments[2].mut).toEqual(before.filaments[2].mut);
   }, 120_000);
 
-  it('a set on the current terms starts from exactly the model in use with the fitted filaments reset', async () => {
-    await Sets.recordFit(currentModel(), all);
-    await Sets.restoreSetup();
-    const want = await cleanStartModel(currentModel(), Sets.activeSet(), all, {
-      photons: 200,
-    });
+  it('a fit starts from exactly the clean estimate, not from the model in use', async () => {
+    await calibratedOnOldTerms();
+    const set = Sets.activeSet();
+    const want = modelFromSet(
+      {
+        ...set,
+        filaments: set.filaments.map((f) => ({ ...f, optics: undefined })),
+      },
+      { seed: ESTIMATE_SEED, photons: 200 },
+    );
     await runCalibration(input());
     expect(JSON.stringify(started.mock.lastCall![0])).toBe(
       JSON.stringify(want),

@@ -1,4 +1,4 @@
-// The app's card fit with `lmmap` on gives the optics of the scored arm: job 1's per-photo readings of one photo pair
+// The app's card fit gives the optics of the scored arm: job 1's per-photo readings of one photo pair
 // (targets-v4), handed to `fitCard` as the dialog hands them (every photo's readings, the reference strips among them),
 // against the fitted model committed by the calibration run behind the primary freeze. The bake does not change optics
 // and is left out. Exact equality: the fit is deterministic (fixed seed, planned photons). The photo reader is not run
@@ -6,12 +6,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { CAPTURE_SETS, JOB1_FIT_SEEDS } from '../benchmark/calibratedArm';
 import { TARGETS_V4_SHA256 } from '../benchmark/job1CaptureSets';
 import { sha256Hex } from '../benchmark/registrationCache';
 import type { TargetTable } from '../benchmark/targets';
-import type { RGB } from '../color';
 import { BUILTIN_SET } from '../filaments';
 import { planCard } from './card';
 import { combineMeasurements } from './combine';
@@ -25,9 +24,6 @@ vi.mock('../lightmodel/bake', async (actual) => ({
   bakeTable: async (_: unknown, o: { base: unknown }) => o.base,
 }));
 
-beforeAll(() => vi.stubGlobal('location', { search: '?lmmap' }));
-afterAll(() => vi.unstubAllGlobals());
-
 const ROOT = resolve(__dirname, '../../../..');
 const read = (f: string) => readFileSync(resolve(ROOT, f));
 const targetsText = read(
@@ -37,25 +33,9 @@ const seed = JOB1_FIT_SEEDS[0];
 
 const plan = planCard();
 
-/** A saved calibration in the way: none of it may reach the fit. */
-const stale = () => {
-  const m = currentModel();
-  return {
-    ...m,
-    rback: m.rback * 0.9,
-    filaments: m.filaments.map((f) => ({
-      ...f,
-      mut: f.mut.map((v) => v * 1.5) as RGB,
-    })),
-  };
-};
-
-it.each([
-  ['pairA', currentModel],
-  ['pairB', stale],
-] as const)(
+it.each(['pairA', 'pairB'])(
   'live lmmap fit of %s equals the scored arm',
-  async (id, inUse) => {
+  async (id) => {
     expect(sha256Hex(targetsText)).toBe(TARGETS_V4_SHA256);
     const { photos } = CAPTURE_SETS.find((s) => s.id === id)!;
     const targets = JSON.parse(targetsText) as TargetTable;
@@ -92,7 +72,6 @@ it.each([
     );
     const run = await fitCard({
       set: BUILTIN_SET,
-      inUse,
       base: currentTable,
       plan,
       fitted: combined.nubs,
@@ -113,7 +92,7 @@ it.each([
     expect(run!.references).toEqual([3, 4]);
     expect(got.map((f) => [...f.mut])).toEqual(scored.mut);
     expect(got.map((f) => [...f.alb])).toEqual(scored.albedo);
-    expect(run!.readings.options).toMatchObject({ search: 'lmmap' });
+    expect(run!.readings.options).toMatchObject({ priorSigma: Math.LN2 });
   },
   600_000,
 );

@@ -642,7 +642,6 @@ describe('fit from synthetic calibration observations', () => {
     const t0 = Date.now();
     const res = fitAll(defaultModel, obs, {
       photons: 2000,
-      rounds: 2,
       invertIters: 12,
       finalPhotons: 4000,
     });
@@ -740,7 +739,6 @@ describe('new-filaments plate', () => {
     const start = cloneModel(defaultModel);
     const res = fitAll(start, obs, {
       photons: 1200,
-      rounds: 2,
       invertIters: 10,
       finalPhotons: 2400,
       free: [2],

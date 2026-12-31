@@ -9,6 +9,7 @@
 import { type RGB } from '../color';
 import {
   buildSetTable,
+  APP_TRANSPARENT_INIT,
   modelFromSet,
   quickTable,
   setRoles,
@@ -167,7 +168,10 @@ export async function estimateTable(
  * (risk R1: the dialog starts from the last fit, so production is path-dependent).
  */
 export function calibratedStart(set: FilamentSet) {
-  const model = modelFromSet(set, { seed: ESTIMATE_SEED });
+  const model = modelFromSet(set, {
+    seed: ESTIMATE_SEED,
+    transparentInit: APP_TRANSPARENT_INIT,
+  });
   return { model, ...calibrationInputs(model, set) };
 }
 

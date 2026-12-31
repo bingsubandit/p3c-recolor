@@ -313,7 +313,7 @@ describe('a fit keeps the recipes the set allows', () => {
         photons: 20,
         engine90: false,
         workers: 0,
-        fit: { rounds: 1, photons: 20, finalPhotons: 20 },
+        fit: { photons: 20, finalPhotons: 20 },
       },
     );
     expect(res.table.recipes.map((r) => r.c.join()).sort()).toEqual(

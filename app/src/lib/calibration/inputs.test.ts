@@ -2,17 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_SET, modelFromSet, opaqueDarkSlot } from '../filaments';
 import { currentModel } from './store';
 import { getRoles } from '../optimizer';
-import { FIT_ROUNDS, calibrationInputs, fitOptions } from './inputs';
+import { calibrationInputs, fitOptions } from './inputs';
 
 describe('fit options (the values the dialog passed before the extraction)', () => {
-  it('normal run: two rounds, the free filaments, nothing else', () => {
-    expect(fitOptions([1, 4])).toEqual({ rounds: 2, free: [1, 4] });
-    expect(FIT_ROUNDS).toBe(2);
+  it('normal run: the free filaments, nothing else', () => {
+    expect(fitOptions([1, 4])).toEqual({ free: [1, 4] });
   });
   it('?calphotons: fixed photons, final round at twice that', () => {
     expect(fitOptions([2], 900)).toEqual({
       photons: 900,
-      rounds: 2,
       finalPhotons: 1800,
       free: [2],
     });

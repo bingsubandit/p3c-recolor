@@ -17,9 +17,6 @@
 // Kanzow, Yamashita, Fukushima 2004, "Levenberg-Marquardt methods with strong local convergence properties for
 // solving nonlinear equations with convex constraints", J. Comput. Appl. Math. 172). Jacobians come from forward
 // differences in the log parameters (a relative step); under common random numbers they carry no sampling noise.
-//
-// cmaes: the (mu/mu_w, lambda)-CMA-ES with the default strategy parameters of Hansen (2016), "The CMA Evolution
-// Strategy: A Tutorial", arXiv:1604.00772; box bounds by clipping the evaluated point.
 
 export interface LmOptions {
   lo: number[];
@@ -39,11 +36,6 @@ export interface LmOptions {
   ftol?: number;
   /** initial damping, as a share of the largest diagonal element of J'J */
   tau0?: number;
-  /**
-   * stop (converged) when the linear model's predicted decrease of the cost for the step is below this (the cost is
-   * 1/2 |r|^2; the tolerance is the Monte Carlo sd of the cost, S3 v2)
-   */
-  predTol?: number;
   onIter?: (iter: number, cost: number) => void;
 }
 
@@ -86,38 +78,6 @@ export function solveSpd(A: number[][], b: number[]): number[] | undefined {
     x[i] = s / L[i][i];
   }
   return x;
-}
-
-/**
- * Effective number of parameters of a Gaussian-prior least-squares fit per parameter group (MacKay 1992, Neural
- * Comput. 4:415): gamma_g = P_g - alpha_g sum_{k in g} [A^-1]_kk with A = beta J'J + diag(alpha_group(k)). `group[k]`
- * is the group (0..alpha.length-1) of parameter k; J has one row per residual. Throws when A is not positive definite.
- */
-export function evidenceGamma(
-  J: number[][],
-  group: number[],
-  alpha: readonly number[],
-  beta: number,
-): { gamma: number[]; params: number[] } {
-  const P = group.length;
-  const A = Array.from({ length: P }, (_, a) =>
-    Array.from({ length: P }, (_, b) => {
-      let t = 0;
-      for (const row of J) t += row[a] * row[b];
-      return beta * t + (a === b ? alpha[group[a]] : 0);
-    }),
-  );
-  const gamma = alpha.map(() => 0);
-  const params = alpha.map(() => 0);
-  for (let k = 0; k < P; k++) {
-    const e = new Array<number>(P).fill(0);
-    e[k] = 1;
-    const col = solveSpd(A, e);
-    if (!col) throw new Error('evidence: A is not positive definite');
-    gamma[group[k]] += 1 - alpha[group[k]] * col[k];
-    params[group[k]]++;
-  }
-  return { gamma, params };
 }
 
 export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
@@ -209,10 +169,6 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
         for (let a = 0; a < n; a++) jr += J[i][a] * s[a];
         pred += r[i] * jr + 0.5 * jr * jr;
       }
-      if (o.predTol !== undefined && -pred < o.predTol) {
-        converged = true;
-        break;
-      }
       const rn = res(xn);
       const cn = half(rn);
       const rho = (cost - cn) / Math.max(-pred, 1e-300);
@@ -238,169 +194,4 @@ export function levenbergMarquardt(x0: number[], o: LmOptions): LmResult {
     }
   }
   return { x, cost, iterations: it, stop, evals };
-}
-
-export interface CmaOptions {
-  lo: number[];
-  hi: number[];
-  /** initial step size (sd of the search distribution) in parameter units */
-  sigma0: number;
-  maxEvals: number;
-  /** seed of the sampling generator */
-  seed?: number;
-  popsize?: number;
-  /** stop when sigma * sqrt(max eigenvalue of C) falls below this */
-  xtol?: number;
-  onGeneration?: (evals: number, best: number) => void;
-}
-
-export interface CmaResult {
-  x: number[];
-  cost: number;
-  evals: number;
-}
-
-function eigenSym(C: number[][]): { values: number[]; vectors: number[][] } {
-  // cyclic Jacobi, n is small
-  const n = C.length;
-  const A = C.map((r) => r.slice());
-  const V: number[][] = Array.from({ length: n }, (_, i) =>
-    Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
-  );
-  for (let sweep = 0; sweep < 60; sweep++) {
-    let off = 0;
-    for (let p = 0; p < n; p++)
-      for (let q = p + 1; q < n; q++) off += A[p][q] ** 2;
-    if (off < 1e-24) break;
-    for (let p = 0; p < n; p++)
-      for (let q = p + 1; q < n; q++) {
-        if (Math.abs(A[p][q]) < 1e-300) continue;
-        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
-        const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
-        const c = 1 / Math.sqrt(t * t + 1);
-        const s = t * c;
-        for (let k = 0; k < n; k++) {
-          const akp = A[k][p];
-          const akq = A[k][q];
-          A[k][p] = c * akp - s * akq;
-          A[k][q] = s * akp + c * akq;
-        }
-        for (let k = 0; k < n; k++) {
-          const apk = A[p][k];
-          const aqk = A[q][k];
-          A[p][k] = c * apk - s * aqk;
-          A[q][k] = s * apk + c * aqk;
-        }
-        for (let k = 0; k < n; k++) {
-          const vkp = V[k][p];
-          const vkq = V[k][q];
-          V[k][p] = c * vkp - s * vkq;
-          V[k][q] = s * vkp + c * vkq;
-        }
-      }
-  }
-  return { values: A.map((r, i) => Math.max(r[i], 1e-300)), vectors: V };
-}
-
-export function cmaes(
-  f: (x: number[]) => number,
-  x0: number[],
-  o: CmaOptions,
-): CmaResult {
-  const n = x0.length;
-  const lambda = o.popsize ?? 4 + Math.floor(3 * Math.log(n));
-  const mu = Math.floor(lambda / 2);
-  const wRaw = Array.from(
-    { length: mu },
-    (_, i) => Math.log(lambda / 2 + 0.5) - Math.log(i + 1),
-  );
-  const wSum = wRaw.reduce((a, b) => a + b, 0);
-  const w = wRaw.map((v) => v / wSum);
-  const mueff = 1 / w.reduce((s, v) => s + v * v, 0);
-  const cc = (4 + mueff / n) / (n + 4 + (2 * mueff) / n);
-  const cs = (mueff + 2) / (n + mueff + 5);
-  const c1 = 2 / ((n + 1.3) ** 2 + mueff);
-  const cmu = Math.min(
-    1 - c1,
-    (2 * (mueff - 2 + 1 / mueff)) / ((n + 2) ** 2 + mueff),
-  );
-  const damps = 1 + 2 * Math.max(0, Math.sqrt((mueff - 1) / (n + 1)) - 1) + cs;
-  const chiN = Math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n));
-  let s = (o.seed ?? 1) >>> 0;
-  const u = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const gauss = () =>
-    Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
-  let mean = x0.map((v, k) => clip(v, o.lo[k], o.hi[k]));
-  let sigma = o.sigma0;
-  let C: number[][] = Array.from({ length: n }, (_, i) =>
-    Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
-  );
-  let B = C.map((r) => r.slice());
-  let D = new Array<number>(n).fill(1);
-  const pc = new Array<number>(n).fill(0);
-  const ps = new Array<number>(n).fill(0);
-  let evals = 0;
-  let bestX = mean.slice();
-  let bestF = f(bestX);
-  evals++;
-  let gen = 0;
-  while (evals + lambda <= o.maxEvals) {
-    gen++;
-    const ys: number[][] = [];
-    const pts: { x: number[]; y: number[]; f: number }[] = [];
-    for (let k = 0; k < lambda; k++) {
-      const z = Array.from({ length: n }, () => gauss());
-      const y = new Array<number>(n).fill(0);
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) y[i] += B[i][j] * D[j] * z[j];
-      const x = mean.map((m, i) => clip(m + sigma * y[i], o.lo[i], o.hi[i]));
-      const fx = f(x);
-      evals++;
-      if (fx < bestF) {
-        bestF = fx;
-        bestX = x.slice();
-      }
-      // y of the clipped point so that the update follows the evaluated point
-      ys.push(x.map((v, i) => (v - mean[i]) / sigma));
-      pts.push({ x, y: ys[k], f: fx });
-    }
-    pts.sort((a, b) => a.f - b.f);
-    const old = mean;
-    const yw = new Array<number>(n).fill(0);
-    for (let k = 0; k < mu; k++)
-      for (let i = 0; i < n; i++) yw[i] += w[k] * pts[k].y[i];
-    mean = old.map((m, i) => clip(m + sigma * yw[i], o.lo[i], o.hi[i]));
-    // C^(-1/2) yw
-    const t = new Array<number>(n).fill(0);
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) t[j] += B[i][j] * yw[i];
-    const invsqrt = new Array<number>(n).fill(0);
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) invsqrt[i] += B[i][j] * (t[j] / D[j]);
-    for (let i = 0; i < n; i++)
-      ps[i] = (1 - cs) * ps[i] + Math.sqrt(cs * (2 - cs) * mueff) * invsqrt[i];
-    const psn = Math.sqrt(ps.reduce((a, b) => a + b * b, 0));
-    const hsig =
-      psn / Math.sqrt(1 - (1 - cs) ** (2 * gen)) / chiN < 1.4 + 2 / (n + 1)
-        ? 1
-        : 0;
-    for (let i = 0; i < n; i++)
-      pc[i] =
-        (1 - cc) * pc[i] + hsig * Math.sqrt(cc * (2 - cc) * mueff) * yw[i];
-    const dh = (1 - hsig) * cc * (2 - cc);
-    C = C.map((row, i) =>
-      row.map((cij, j) => {
-        let rank = 0;
-        for (let k = 0; k < mu; k++) rank += w[k] * pts[k].y[i] * pts[k].y[j];
-        return (1 - c1 - cmu + c1 * dh) * cij + c1 * pc[i] * pc[j] + cmu * rank;
-      }),
-    );
-    sigma *= Math.exp((cs / damps) * (psn / chiN - 1));
-    const e = eigenSym(C);
-    D = e.values.map((v) => Math.sqrt(v));
-    B = e.vectors;
-    o.onGeneration?.(evals, bestF);
-    if (sigma * Math.max(...D) < (o.xtol ?? 1e-3)) break;
-  }
-  return { x: bestX, cost: bestF, evals };
 }

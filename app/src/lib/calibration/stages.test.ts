@@ -122,7 +122,6 @@ const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
     const obs = inputs.obs as unknown as Observation[];
     const optics = (free?: number[]) =>
       fitAll(start(), obs, {
-        rounds: 1,
         ...photons,
         finalPhotons: 200,
         ...liveSearch(),

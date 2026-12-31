@@ -1,6 +1,6 @@
 // The body of the lmmapSets*.slow.test.ts files: one case each, so that they run in parallel. Each file mocks
 // `bake` itself (vi.mock works per test file).
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import './oldTable';
 import { renderScene } from './cardScene';
 import { installMemStorage } from './memStorage';
@@ -58,11 +58,9 @@ async function run(set: FilamentSet, sparse: number) {
       .map((n) => n.index)
       .filter((i) => !sparse || i >= plan.cells || i % sparse === 0),
   );
-  const fit = async (lmmap: boolean) => {
-    vi.stubGlobal('location', { search: lmmap ? '?lmmap' : '' });
-    const got = await fitCard({
+  const fit = async () =>
+    fitCard({
       set,
-      inUse: () => estimate,
       base: currentTable,
       plan,
       fitted: combineMeasurements([m.nubs]).nubs.filter((n) =>
@@ -73,18 +71,11 @@ async function run(set: FilamentSet, sparse: number) {
       workers: 0,
       signal: new AbortController().signal,
     });
-    vi.unstubAllGlobals();
-    return got;
-  };
-  const today = await fit(false);
-  const lmmap = await fit(true);
-  const covered = (r: typeof today) =>
-    r ? [...new Set([...r.free, ...r.references])].sort((a, b) => a - b) : [];
-  const again = await fit(true);
+  const first = await fit();
+  const again = await fit();
   return {
-    today: covered(today),
-    lmmap: covered(lmmap),
-    optics: lmmap?.res.fit.model.filaments ?? [],
+    covered: first ? [...first.free, ...first.references] : [],
+    optics: first?.res.fit.model.filaments ?? [],
     again: again?.res.fit.model.filaments ?? [],
   };
 }
@@ -96,12 +87,11 @@ export function lmmapSetCase(
   sparse: number,
 ): void {
   describe(name, () => {
-    it('loses no filament, and fits it finite and reproducibly', async () => {
+    it('fits filaments, finite and reproducibly', async () => {
       if (chosen) await Sets.saveSet(chosen);
       else await Sets.resetSetupForTests();
       const r = await run(chosen ?? Sets.activeSet(), sparse);
-      expect(r.lmmap).toEqual(expect.arrayContaining(r.today));
-      expect(r.lmmap.length).toBeGreaterThan(0);
+      expect(r.covered.length).toBeGreaterThan(0);
       for (const f of r.optics)
         expect([...f.mut, ...f.alb].every(Number.isFinite)).toBe(true);
       expect(r.again).toEqual(r.optics);
