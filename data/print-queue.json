@@ -220,12 +220,12 @@
       "ceiling_line": "Alternative sets",
       "ceiling_count": 1,
       "decision": "Generalisation to a non-CMYKW set",
-      "state": "sliced",
-      "status": "designed and sliced as one print; check_3mf OK; design frozen Dec 29",
+      "state": "printed",
+      "status": "printed Dec 30 as one print; design frozen Dec 29; not scored",
       "blocked_on": [
-        "owner print and 6 calibration photos",
+        "12 owner photos (6 of the calibration card, 3 each of cards A and B, those locked)",
         "prediction freeze",
-        "6 evaluation photos"
+        "score"
       ],
       "time_s": 17738,
       "time_text": "4 h 55 m 38 s",

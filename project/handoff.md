@@ -4,7 +4,7 @@ This is the index of the single current handoff. The state lives in the dated fi
 
 - Current state: [`handoff-2026-12-30.md`](handoff-2026-12-30.md)
 - Plan of record: [`release-plan-v2.md`](release-plan-v2.md) (adopted by Maia on Dec 15 2026). Decisions: [`decisions.md`](decisions.md). Owner rules: [`../docs/standing-rules.md`](../docs/standing-rules.md). Procedures: [`../docs/workflows/README.md`](../docs/workflows/README.md).
-- Last updated: Dec 30 2026.
+- Last updated: Dec 31 2026.
 
 The sections below are the required handoff fields; each names where the current text is. `tools/release_status.py` reads the dated file named above.
 
