@@ -177,7 +177,7 @@ def time_one(variant, out, samples):
         spec = blended_detection(spec, rows=variant == "blended")
     with tempfile.TemporaryDirectory() as tmp:
         start = time.time()
-        blender = views.prepare(d, spec, tmp)
+        blender = views.prepare(d, spec, tmp, folder=os.path.dirname(out) + "-assets")
         built = time.time() - start
         meshes = __import__("bpy").data.meshes
         triangles = sum(len(m.polygons) for m in meshes)
@@ -198,7 +198,18 @@ def time_one(variant, out, samples):
 
 
 def timing(out, samples):
+    import assets
+    import draw
+    import stage
+
     os.makedirs(out, exist_ok=True)
+    # fetched before, so that no build time holds a download
+    d = draw.line_scene()
+    wanted = [d["hdri"]] + [
+        p["texture"] for p in stage.surroundings(d) if "texture" in p
+    ]
+    for one in wanted:
+        assets.fetch(one, out + "-assets")
     for i, variant in enumerate(("before", "layered", "blended", "before", "layered")):
         path = os.path.join(out, f"time{i}-{variant}.json")
         args = [sys.executable, __file__, "time-one", variant, path]
