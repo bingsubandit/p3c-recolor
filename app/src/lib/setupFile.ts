@@ -1,9 +1,6 @@
 // Reading, cleaning and writing stored setups. No state of its own but the id counter: the setup
 // is passed in (sets.ts holds it).
-import {
-  SETUP_VERSION,
-  withDefault,
-} from './defaultSets';
+import { SETUP_VERSION, withDefault } from './defaultSets';
 import {
   DEFAULT_SET_ID,
   normalizeSet,
@@ -80,8 +77,7 @@ export function readSetup(j: Partial<SetupState>): SetupState {
   });
 }
 
-const cleanPrinters = (xs: unknown[]): PrinterProfile[] =>
-  xs.map(cleanPrinter);
+const cleanPrinters = (xs: unknown[]): PrinterProfile[] => xs.map(cleanPrinter);
 
 /** The stored setup; null when there is none of this version or it does not read. */
 export function storedSetup(): SetupState | null {

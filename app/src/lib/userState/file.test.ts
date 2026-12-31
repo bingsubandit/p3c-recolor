@@ -181,7 +181,6 @@ describe('import asks before it overwrites', () => {
       cmy().name,
     );
   }, 60_000);
-
 });
 
 describe('the stored user state', () => {
@@ -192,9 +191,7 @@ describe('the stored user state', () => {
     const stored = loadUserState().state!;
     expect(stored.loadouts.some((l) => l.id === 'my-cmy')).toBe(true);
     expect(stored.calibrations.length).toBeGreaterThan(0);
-    expect(stored.calibrations.every((c) => !('legacyTable' in c))).toBe(
-      true,
-    );
+    expect(stored.calibrations.every((c) => !('legacyTable' in c))).toBe(true);
     const userState = mem.get(KEYS.userState)!;
     mem.clear();
     mem.set(KEYS.userState, userState);

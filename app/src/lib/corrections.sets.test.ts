@@ -136,9 +136,9 @@ describe('corrections belong to a filament set', () => {
     const file = JSON.parse(C.exportJSON());
     const older = { ...file, version: 1, materials: undefined };
     expect(() => C.importJSON(JSON.stringify(older))).toThrow('older version');
-    expect(() =>
-      C.importJSON(JSON.stringify({ ...file, version: 3 })),
-    ).toThrow('newer version');
+    expect(() => C.importJSON(JSON.stringify({ ...file, version: 3 }))).toThrow(
+      'newer version',
+    );
     expect(C.count()).toBe(1);
   });
 });

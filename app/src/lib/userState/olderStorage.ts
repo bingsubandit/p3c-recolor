@@ -2,7 +2,13 @@
 // first, so nothing is lost; everything else stays where it is.
 import { emptyStore } from '../calibration/records';
 import { SETUP_VERSION } from '../defaultSets';
-import { keepDamaged, KEYS, lsMem, lsRemove, lsWriteJSON } from '../state/storage';
+import {
+  keepDamaged,
+  KEYS,
+  lsMem,
+  lsRemove,
+  lsWriteJSON,
+} from '../state/storage';
 import { SESSION_VERSION } from '../state/session';
 import { isOlderState, parseUserState } from './schema';
 

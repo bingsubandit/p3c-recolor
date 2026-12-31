@@ -26,11 +26,7 @@ import { loadPictures, savedPictures } from '../calibration/pictureFile';
 import { addReadings } from '../calibration/readings';
 import { addSwatchReadings, swatchReadings } from '../calibration/swatchPhotos';
 import * as Corr from '../corrections';
-import {
-  isUntouchedDefault,
-  SPOOL_KEYS,
-  SETUP_VERSION,
-} from '../defaultSets';
+import { isUntouchedDefault, SPOOL_KEYS, SETUP_VERSION } from '../defaultSets';
 import {
   BUILTIN_SET,
   DEFAULT_SET_ID,

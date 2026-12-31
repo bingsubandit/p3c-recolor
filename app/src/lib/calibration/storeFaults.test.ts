@@ -29,12 +29,7 @@ import {
 } from './records';
 import { mergeFileCalibrations } from './recordFile';
 import { slotFits } from './slotFits';
-import {
-  calibrations,
-  syncStore,
-  readStore,
-  updateStore,
-} from './recordStore';
+import { calibrations, syncStore, readStore, updateStore } from './recordStore';
 
 const mem = installMemStorage({ enumerable: true });
 const { stores, quota } = installFakeIdb();
@@ -165,14 +160,11 @@ describe('reading the stored calibrations', () => {
   it('counts a fit only a table holds where the filament has no other (12)', async () => {
     await install('two-sets');
     updateStore((s) =>
-      recordNew(s, meta(5), [
-        { key: key('Cyan'), mut: alb(1), alb: alb(0.3) },
-      ]),
+      recordNew(s, meta(5), [{ key: key('Cyan'), mut: alb(1), alb: alb(0.3) }]),
     );
     const { store } = await syncStore();
     expect(lookupFit(store, key('Cyan'), P).record!.fittedAt).toBe(day(5));
   });
-
 });
 
 describe('the setup file', () => {

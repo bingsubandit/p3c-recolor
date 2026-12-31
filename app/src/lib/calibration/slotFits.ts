@@ -76,7 +76,6 @@ export function termsFromReadings(
   return { ...fit.meta.shared, rback, ri, layer, depth };
 }
 
-
 type Skip = (where: string, reason: string) => void;
 
 /** A stored calibration slot (the CalibrationFile of store.ts) as one record, or null with a skip reason. */

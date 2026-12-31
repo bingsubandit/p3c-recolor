@@ -4,7 +4,11 @@
 import { filamentId } from '../calibration/library';
 import { validSwatch } from '../calibration/cardPlanStore';
 import { cardPlanId } from '../calibration/card';
-import { slotKeyOf, slotRecord, type StoredTexts } from '../calibration/slotFits';
+import {
+  slotKeyOf,
+  slotRecord,
+  type StoredTexts,
+} from '../calibration/slotFits';
 import type { RGB } from '../color';
 import { isUntouchedDefault, SETUP_VERSION, withDefault } from '../defaultSets';
 import type { FilamentSet, SetFilament } from '../filaments';
@@ -84,8 +88,7 @@ export function userStateOfTexts(
       if (r) customSets.push(r);
       else skip(`${KEYS.setup} sets[${i}]`, 'not a filament set');
     });
-    if (typeof setup.printerId === 'string')
-      activePrinter = setup.printerId;
+    if (typeof setup.printerId === 'string') activePrinter = setup.printerId;
     if (typeof setup.setId === 'string') activeSet = setup.setId;
   } else if (setup !== undefined) skip(KEYS.setup, 'not an object');
   const sets = withDefault(customSets);

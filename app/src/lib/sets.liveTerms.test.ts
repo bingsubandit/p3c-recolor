@@ -58,5 +58,4 @@ describe('forgetting', () => {
     expect(at(10).map((r) => r.shared?.ri)).toEqual([0.6]);
     expect(at(20).map((r) => r.shared?.ri)).toEqual([0.571]);
   });
-
 });

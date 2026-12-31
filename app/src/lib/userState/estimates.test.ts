@@ -1,11 +1,7 @@
 // Where the estimates are calculated: here without Worker, else in estimate.worker.ts, with the same result.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activeSet } from '../sets';
-import {
-  estimateAway,
-  modelsFor,
-  type EstimateJob,
-} from './estimates';
+import { estimateAway, modelsFor, type EstimateJob } from './estimates';
 
 const posted: unknown[] = [];
 let failing = false;

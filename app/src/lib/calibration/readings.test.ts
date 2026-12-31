@@ -148,8 +148,7 @@ async function calibrate(photons = PHOTONS): Promise<Run> {
 
 const stored = async (): Promise<ReadingsBlock[]> =>
   readingsOfText((await readingsText()) ?? undefined);
-const state = async (): Promise<UserState> =>
-  (await buildUserState()).state;
+const state = async (): Promise<UserState> => (await buildUserState()).state;
 const refit = (b: ReadingsBlock) => {
   const { model, obs, options } = refitInputs(b);
   return fitAll(model, obs, options).model;

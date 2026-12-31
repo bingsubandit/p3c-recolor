@@ -13,9 +13,7 @@ import {
   calibrations,
   updateStore,
 } from './calibration/recordStore';
-import {
-  fitKey,
-} from './calibration/library';
+import { fitKey } from './calibration/library';
 import { cloneModel } from './lightmodel/model';
 import {
   DEFAULT_DEPOSIT,

@@ -6,7 +6,10 @@ import {
   type FitMeta,
 } from '../../src/lib/calibration/records';
 import { updateStore } from '../../src/lib/calibration/recordStore';
-import { filamentKey, identityOfLegacy } from '../../src/lib/userState/identity';
+import {
+  filamentKey,
+  identityOfLegacy,
+} from '../../src/lib/userState/identity';
 import type { SetFilament } from '../../src/lib/filaments';
 import type { FilamentOptics } from '../../src/lib/userState/schema';
 

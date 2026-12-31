@@ -229,7 +229,9 @@ describe('a plate of objects', () => {
       parseSession({ ...full(), project: { ...plate(), objects } }).project;
     expect(s([bad, plate().objects[0]])!.objects).toHaveLength(1);
     expect(s([bad])).toBeNull();
-    expect(parseSession(stored({ ...project(), palette: 'x' })).project).toBeNull();
+    expect(
+      parseSession(stored({ ...project(), palette: 'x' })).project,
+    ).toBeNull();
     expect(parseSession({ ...full(), project: null }).project).toBeNull();
   });
 });
@@ -258,15 +260,18 @@ describe('corrupt or odd data starts clean and never throws', () => {
     });
     expect(s.project).toBeNull(); // palette without a valid colour is unusable
     expect(
-      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: 1 } }).prefs.panelWidth,
+      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: 1 } }).prefs
+        .panelWidth,
     ).toBe(PANEL_MIN);
     expect(
-      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: NaN } }).prefs.panelWidth,
+      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: NaN } }).prefs
+        .panelWidth,
     ).toBe(PANEL_DEFAULT);
   });
   it('keeps the palette panel width only when set, within its limits', () => {
     const left = (leftWidth: unknown) =>
-      parseSession({ v: SESSION_VERSION, prefs: { leftWidth } }).prefs.leftWidth;
+      parseSession({ v: SESSION_VERSION, prefs: { leftWidth } }).prefs
+        .leftWidth;
     expect(left(undefined)).toBeUndefined();
     expect(left('wide')).toBeUndefined();
     expect(left(400)).toBe(400);

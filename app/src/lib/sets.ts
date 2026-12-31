@@ -45,11 +45,7 @@ import { LEGACY_MATERIAL } from './userState/identity';
 import type { Model } from './lightmodel/model';
 import type { ModelV2 } from './lightmodel/v2/types';
 import type { RGB } from './color';
-import {
-  genericSet,
-  legacySet,
-  SETUP_VERSION,
-} from './defaultSets';
+import { genericSet, legacySet, SETUP_VERSION } from './defaultSets';
 import { createEstimateScheduler } from './estimateScheduler';
 import { defaultWorkerCount } from './workers';
 import { ESTIMATE_SEED, ESTIMATE_SPEC, genericShared } from './genericOptics';

@@ -111,6 +111,5 @@ describe('the TD "at least" flag', () => {
       ),
     );
     expect((await planImport(incoming)).notes).toEqual([]);
-
   }, 60_000);
 });

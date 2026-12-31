@@ -79,7 +79,10 @@ const stored = () => JSON.parse(fixture.local[STORE]) as CalibrationStore;
  * The fixture with more translucent filaments: its own move by under the tolerance when the terms are swapped, so
  * they cannot show the fault by themselves. No stored tables, which would hold the fixture's optics.
  */
-function translucent(): { local: Record<string, string>; store: CalibrationStore } {
+function translucent(): {
+  local: Record<string, string>;
+  store: CalibrationStore;
+} {
   const store = stored();
   for (const r of store.records)
     for (const f of r.filaments) f.mut = [0.8, 1, 1.5];
@@ -92,9 +95,7 @@ function translucent(): { local: Record<string, string>; store: CalibrationStore
 }
 const keyOf = (name: string) => `||${name.toLowerCase()}|pla`;
 const opticsOf = (store: CalibrationStore, name: string) =>
-  store.records
-    .flatMap((r) => r.filaments)
-    .find((f) => f.key === keyOf(name))!;
+  store.records.flatMap((r) => r.filaments).find((f) => f.key === keyOf(name))!;
 
 async function start(local: Record<string, string>): Promise<void> {
   await Sets.resetSetupForTests();
@@ -126,9 +127,10 @@ const ownSolid = (f: { mut: RGB; alb: RGB }, t: Terms): Promise<RGB> =>
   );
 const de = (a: RGB, b: RGB) => deltaE00(linToLab(a), linToLab(b));
 
-const storedFit = (name: string) => calibrations().records
-  .flatMap((r) => r.filaments)
-  .find((f) => f.key === keyOf(name))!;
+const storedFit = (name: string) =>
+  calibrations()
+    .records.flatMap((r) => r.filaments)
+    .find((f) => f.key === keyOf(name))!;
 
 /** storage of two one-filament sets with fits under the given terms, and the set "both" that holds the two */
 function two(a: Fit & { terms: Terms }, b: Fit & { terms: Terms }) {

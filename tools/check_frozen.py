@@ -72,9 +72,7 @@ def main(argv):
     for p in found:
         print(p)
     if found:
-        print(
-            "A ledger is only added to (docs/standing-rules.md, 'Saved data')."
-        )
+        print("A ledger is only added to (docs/standing-rules.md, 'Saved data').")
     return 1 if found else 0
 
 

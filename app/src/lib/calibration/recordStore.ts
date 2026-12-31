@@ -17,12 +17,7 @@ import { parseUserState, emptyUserState } from '../userState/schema';
 import { readStoredTexts } from '../userState/store';
 import { addFits, emptyStore, stable, type CalibrationStore } from './records';
 import { hash53 } from './card';
-import {
-  slotFits,
-  tableId,
-  type SlotFits,
-  type StoredTexts,
-} from './slotFits';
+import { slotFits, tableId, type SlotFits, type StoredTexts } from './slotFits';
 
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);

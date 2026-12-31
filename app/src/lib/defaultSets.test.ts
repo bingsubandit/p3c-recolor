@@ -5,11 +5,7 @@ import { installMemStorage } from '../../tests/helpers/memStorage';
 import { oldShipped } from '../../tests/legacyFiles';
 import * as Cal from './calibration/store';
 import { genericSet, legacySet } from './defaultSets';
-import {
-  DEFAULT_SET_ID,
-  GENERIC_SET,
-  LEGACY_SET_ID,
-} from './filaments';
+import { DEFAULT_SET_ID, GENERIC_SET, LEGACY_SET_ID } from './filaments';
 import { defaultTable } from './optimizer';
 import * as Sets from './sets';
 import { KEYS } from './state/storage';

@@ -119,7 +119,6 @@ describe('the TD source label', () => {
       ),
     );
     expect((await planImport(incoming)).notes).toEqual([]);
-
   }, 60_000);
 
   it('editing the TD by hand drops it; editing anything else keeps it', () => {

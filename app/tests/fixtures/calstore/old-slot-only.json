@@ -1,10 +1,10 @@
 {
- "about": "only the single calibration slot of the first versions, no setup",
- "local": {
-  "p3c-recolor.calibration.v1": {
-   "file": "project/calibrations/owner-p3c-2026-12-10.json"
+  "about": "only the single calibration slot of the first versions, no setup",
+  "local": {
+    "p3c-recolor.calibration.v1": {
+      "file": "project/calibrations/owner-p3c-2026-12-10.json"
+    },
+    "p3c-recolor.setup.v1": "{\"printers\":[],\"sets\":[{\"id\":\"cmykw\",\"name\":\"CMYKW\",\"filaments\":[{\"slot\":1,\"name\":\"Cyan\",\"hex\":\"#0097DA\",\"brand\":\"Snapmaker\",\"abbr\":\"C\"},{\"slot\":2,\"name\":\"Magenta\",\"hex\":\"#D80B7B\",\"brand\":\"Snapmaker\",\"abbr\":\"M\"},{\"slot\":3,\"name\":\"Yellow\",\"hex\":\"#F7E000\",\"brand\":\"Snapmaker\",\"abbr\":\"Y\"},{\"slot\":4,\"name\":\"Black\",\"hex\":\"#0d110e\",\"brand\":\"Overture\",\"abbr\":\"K\",\"td\":0.7},{\"slot\":5,\"name\":\"White\",\"hex\":\"#ffffff\",\"brand\":\"Bambu\",\"abbr\":\"W\",\"td\":5}]}],\"printerId\":\"bambu-p3c\",\"setId\":\"cmykw\",\"v\":2}"
   },
-  "p3c-recolor.setup.v1": "{\"printers\":[],\"sets\":[{\"id\":\"cmykw\",\"name\":\"CMYKW\",\"filaments\":[{\"slot\":1,\"name\":\"Cyan\",\"hex\":\"#0097DA\",\"brand\":\"Snapmaker\",\"abbr\":\"C\"},{\"slot\":2,\"name\":\"Magenta\",\"hex\":\"#D80B7B\",\"brand\":\"Snapmaker\",\"abbr\":\"M\"},{\"slot\":3,\"name\":\"Yellow\",\"hex\":\"#F7E000\",\"brand\":\"Snapmaker\",\"abbr\":\"Y\"},{\"slot\":4,\"name\":\"Black\",\"hex\":\"#0d110e\",\"brand\":\"Overture\",\"abbr\":\"K\",\"td\":0.7},{\"slot\":5,\"name\":\"White\",\"hex\":\"#ffffff\",\"brand\":\"Bambu\",\"abbr\":\"W\",\"td\":5}]}],\"printerId\":\"bambu-p3c\",\"setId\":\"cmykw\",\"v\":2}"
- },
- "idb": {}
+  "idb": {}
 }

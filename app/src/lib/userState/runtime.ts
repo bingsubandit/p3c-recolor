@@ -28,9 +28,7 @@ const withoutTables = ({
   ...s
 }: UserState): UserState => ({
   ...s,
-  calibrations: s.calibrations.map(
-    ({ readings: _r, ...r }) => r,
-  ),
+  calibrations: s.calibrations.map(({ readings: _r, ...r }) => r),
 });
 
 /** Write the current user state to its own key. */

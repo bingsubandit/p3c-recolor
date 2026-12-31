@@ -1,5 +1,9 @@
 // A filament set as the stored setup holds it.
-import { parseTdSource, type FilamentSet, type SetFilament } from '../filaments';
+import {
+  parseTdSource,
+  type FilamentSet,
+  type SetFilament,
+} from '../filaments';
 
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);

@@ -120,20 +120,17 @@ describe('filament identity', () => {
 });
 
 describe('the owner Dec 10 calibration file', () => {
-  it.skipIf(!existsSync(ownerFile))(
-    'maps to the built-in identities',
-    () => {
-      const text = readFileSync(ownerFile, 'utf8');
-      const m = slotFits({
-        [KEYS.setup]: SPOOLS,
-        [KEYS.calibration]: text,
-      });
-      expect(m.skipped).toEqual([]);
-      expect(m.fits.map((f) => f.optics.key)).toEqual(BUILTIN_KEYS);
-      expect(m.fits.every((f) => f.meta.printerModel === P3C_ID)).toBe(true);
-      expect(m.fits[0].meta.source).toBe('import');
-    },
-  );
+  it.skipIf(!existsSync(ownerFile))('maps to the built-in identities', () => {
+    const text = readFileSync(ownerFile, 'utf8');
+    const m = slotFits({
+      [KEYS.setup]: SPOOLS,
+      [KEYS.calibration]: text,
+    });
+    expect(m.skipped).toEqual([]);
+    expect(m.fits.map((f) => f.optics.key)).toEqual(BUILTIN_KEYS);
+    expect(m.fits.every((f) => f.meta.printerModel === P3C_ID)).toBe(true);
+    expect(m.fits[0].meta.source).toBe('import');
+  });
 });
 
 describe('stored shapes', () => {
