@@ -841,8 +841,8 @@ export function useOpenModels({
         for (const o of history.state.objects)
           if (!(await joinable(o.source, `${o.name}.3mf`))) return report();
       const read: (ReadModel & { name: string })[] = [];
-      /** the model opened cannot take others */
-      let alone = false;
+      /** the first model that cannot take others: it opens alone if none can */
+      let lone: (typeof read)[number] | undefined;
       for (const m of list) {
         file = m.name;
         try {
@@ -850,17 +850,20 @@ export function useOpenModels({
             mode: history.state.params.matchMode ?? 'baseline',
             signal: addAbort.current.signal,
           });
-          const first = opening && !read.length;
-          const fits = await joinable(r.ref, m.name);
-          if (first) alone = !fits;
-          if (first || fits) read.push({ ...r, name: stem(m.name) });
+          const model = { ...r, name: stem(m.name) };
+          if (await joinable(r.ref, m.name)) read.push(model);
+          else if (opening) lone ??= model;
         } catch (error) {
           if ((error as Error).name === 'AbortError') throw error;
           unread.push({ ...m, error: error as Error });
         }
         if (seq !== loadSeq.current) return;
       }
-      if (alone) read.length = 1;
+      if (lone && !read.length) {
+        read.push(lone);
+        // it is on the plate after all: the first one refused
+        refused.shift();
+      }
       if (opening) await setupInEffect();
       let d = history.state;
       // the model was closed or replaced meanwhile
