@@ -10,7 +10,7 @@ const dE = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   deltaE00(linToLab([a[0], a[1], a[2]]), linToLab([b[0], b[1], b[2]]));
 
 describe('recipe enumeration', () => {
-  it('matches bake_cone.py counts and the shipped table', () => {
+  it('matches bake_cone.py (commit 68a8b26e) counts and the shipped table', () => {
     const all = enumerateRecipes();
     expect(all.length).toBe(1905);
     expect(all.length).toBe(recipesJson.recipes.length);

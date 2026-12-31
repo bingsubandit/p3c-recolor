@@ -64,7 +64,7 @@ export function cloneModel(m: Model): Model {
   };
 }
 
-/** photofit_cone.stack(): ascending slot at the bottom, zend = cumulative ratio * layer. */
+/** stack() of reference/mc/photofit_cone.py (commit 68a8b26e): ascending slot at the bottom, zend = cumulative ratio * layer. */
 export function stack(
   comps: readonly number[],
   ratios: readonly number[],
@@ -149,7 +149,7 @@ export function predictChannel(
 }
 
 /**
- * Per-channel bisection on albedo (photofit_cone.invert) so a pure-filament wall at 90 deg
+ * Per-channel bisection on albedo (invert() of the same photofit_cone.py) so a pure-filament wall at 90 deg
  * matches measuredLin. Uses that filament's mut from the model; returns the new albedo.
  */
 export function invertAlbedo(
@@ -244,7 +244,7 @@ export interface Recipe {
   dark?: number[];
 }
 
-/** Recipe enumeration identical to bake_cone.py (0-based component indices). */
+/** Recipe enumeration identical to reference/mc/bake_cone.py (commit 68a8b26e; 0-based component indices). */
 export function enumerateRecipes(
   nFil = 5,
   step = 20,

@@ -1,5 +1,5 @@
 // Card photo intake (plan v2, "Calibration handoff status", step 2), through the app's own path: decodeDng with the
-// app's MAX_PX downscale and orientation (raw/file.ts readDngFile), detectInPhoto (the detect worker's job), then
+// app's MAX_PX downscale and orientation (raw/file.ts readDngFile), the card finder of the app's dialog, then
 // measureCard with the detector's covariance and the dialog's default-set bases. Writes the geometry and guard
 // verdicts to OUT/intake.json and the colour readings to OUT/sealed.json, which stays unopened until every
 // pre-registered prediction arm is saved.
@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { decodeDng } from '../src/lib/calibration/raw/dng';
 import { applyOrientation } from '../src/lib/calibration/raw/orient';
-import { detectInPhoto, layoutOf } from '../src/lib/calibration/cardDetectJob';
+import { LIVE_FINDER } from '../src/lib/benchmark/evalFinder';
 import { measureCard, type Corners } from '../src/lib/calibration/cardMeasure';
 import { planCard } from '../src/lib/calibration/card';
 import { MAX_PX } from '../src/lib/calibration/photoLoad';
@@ -33,7 +33,7 @@ it('card intake', () => {
       { maxDim: MAX_PX },
     );
     const image = applyOrientation(r.image, r.orientation);
-    const det = detectInPhoto(image, layoutOf(plan));
+    const det = LIVE_FINDER.detect(image, plan);
     const row: Record<string, unknown> = {
       photo: basename(p),
       size: [image.width, image.height],
