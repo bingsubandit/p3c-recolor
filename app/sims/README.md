@@ -39,5 +39,5 @@ Sims of the removed v2 fit engine, joint photometric fit, GPU kernel and robust 
 
 ## Evaluation print of any set (plan 3A.3)
 
-- `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, three fit methods, mixes, plate, freeze, photos, score); env in its header. `FIT=full` takes about an hour.
+- `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, the live fit, mixes, plate, freeze, photos, score); env in its header. About 40 minutes on Actions.
 - `sims/eval_score.sim.ts` (library `src/lib/benchmark/evalScore.ts`, freeze `evalFreeze.ts`, recipes and cards `evalSet.ts`): the once-only scorer of a frozen evaluation. Job 1 keeps its own files. Assumptions replaced: `project/research/s3a-tools-2026-12-26.md`.

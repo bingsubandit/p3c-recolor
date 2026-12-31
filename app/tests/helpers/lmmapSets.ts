@@ -9,6 +9,11 @@ import type { FilamentSet } from '../../src/lib/filaments';
 import { predict, type Model } from '../../src/lib/lightmodel/model';
 import * as Sets from '../../src/lib/sets';
 import { planCard } from '../../src/lib/calibration/card';
+import { planCoverage } from '../../src/lib/calibration/cardCoverage';
+import {
+  cleanEstimate,
+  readingSes,
+} from '../../src/lib/calibration/cardCoverageRun';
 import { measureCard } from '../../src/lib/calibration/cardMeasure';
 import { combineMeasurements } from '../../src/lib/calibration/combine';
 import { calibrationInputs } from '../../src/lib/calibration/inputs';
@@ -58,14 +63,20 @@ async function run(set: FilamentSet, sparse: number) {
       .map((n) => n.index)
       .filter((i) => !sparse || i >= plan.cells || i % sparse === 0),
   );
+  const fitted = combineMeasurements([m.nubs]).nubs.filter((n) =>
+    accepted.has(n.index),
+  );
+  // what the coverage rule determines from these readings, whichever form the fit then takes
+  const determined = planCoverage(await cleanEstimate(set), plan, accepted, {
+    stages: ['accepted'],
+    relSe: new Map(readingSes(fitted)),
+  }).accepted!.calibrated;
   const fit = async () =>
     fitCard({
       set,
       base: currentTable,
       plan,
-      fitted: combineMeasurements([m.nubs]).nubs.filter((n) =>
-        accepted.has(n.index),
-      ),
+      fitted,
       accepted,
       cardPhotos: { photos: [m.nubs], dropped: [] },
       workers: 0,
@@ -74,6 +85,7 @@ async function run(set: FilamentSet, sparse: number) {
   const first = await fit();
   const again = await fit();
   return {
+    determined,
     covered: first ? [...first.free, ...first.references] : [],
     optics: first?.res.fit.model.filaments ?? [],
     again: again?.res.fit.model.filaments ?? [],
@@ -87,11 +99,12 @@ export function lmmapSetCase(
   sparse: number,
 ): void {
   describe(name, () => {
-    it('fits filaments, finite and reproducibly', async () => {
+    it('fits every filament the coverage determines, finite and reproducibly', async () => {
       if (chosen) await Sets.saveSet(chosen);
       else await Sets.resetSetupForTests();
       const r = await run(chosen ?? Sets.activeSet(), sparse);
-      expect(r.covered.length).toBeGreaterThan(0);
+      expect(r.determined.length).toBeGreaterThan(0);
+      expect(r.covered).toEqual(expect.arrayContaining(r.determined));
       for (const f of r.optics)
         expect([...f.mut, ...f.alb].every(Number.isFinite)).toBe(true);
       expect(r.again).toEqual(r.optics);

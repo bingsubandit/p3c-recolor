@@ -271,8 +271,7 @@ describe('a newer reading method', () => {
     expect(next).toMatchObject({ replaces: old.id, fittedAt: old.fittedAt });
     expect(optics()).toEqual(fresh);
     expect(table()).toBe(freshTable);
-    // that this is better than the old one is compared over noise seeds (sims/lmmap_recalc.sim.ts, `reader-*`): one
-    // noise-free card does not decide it
+    // the same as a new calibration from these readings; one noise-free card does not say which reading is better
     expect(error()).toBeCloseTo(freshError, 6);
     expect(currentCalibration()?.meta.fittedAt).toBe(old.fittedAt);
     // the old one stays selectable
