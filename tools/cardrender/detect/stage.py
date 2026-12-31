@@ -22,7 +22,6 @@ import photos  # noqa: E402
 # the phone photo: sensor 4032 x 3024, decoded by the app at half that; f fitted on the Dec 13 photos (decoded px)
 WIDTH, HEIGHT, F = 2016, 1512, 1626.0
 FLOOR = -1.5
-ALPHA = 0.2  # the middle of the unmeasured fine roughness
 # the light groups of a render: the room picture, the window and two lamps
 GROUPS = ["world", "window", "lamp0", "lamp1"]
 # the middle of the card's face
@@ -40,23 +39,31 @@ def filament_extinctions():
 
 
 def materials_and_cells(plan, draw=None):
-    """Plastics of the strips and cells and the face's rectangles [x0, x1, z0, z1, material, sublayer heights]. With a
-    draw: its cell colours and its print's edge places, each of the two rows by itself."""
+    """Plastics of the strips and cells and the face's rectangles [x0, x1, z0, z1, material, sublayer heights]. A cell
+    has one plastic per component, the higher slot on top, each with its share of the 0.2 mm layer (material: a list,
+    bottom up; one index for a pure cell). With a draw: its plastics for the cells' components and its print's edge
+    places, each of the two rows by itself; without: the filaments' own optics."""
     with open(card_optics.OPTICS) as f:
         opt = json.load(f)
     mut = np.array(opt["mut"])
-    mus = mut * np.array(opt["albedo"])
-    materials, cells = [], []
+    albedo = np.array(opt["albedo"])
 
-    def material(slots, ratios):
-        t = sum(r * mut[s - 1] for s, r in zip(slots, ratios))
-        q = sum(r * mus[s - 1] for s, r in zip(slots, ratios))
-        materials.append(dict(sigma_t=t.tolist(), albedo=(q / t).tolist()))
-        return len(materials) - 1
+    def filament(slot):
+        return dict(sigma_t=mut[slot - 1].tolist(), albedo=albedo[slot - 1].tolist())
 
-    black = material([card_optics.BLACK_SLOT], [1])
-    white = material([card_optics.WHITE_SLOT], [1])
+    materials = [filament(card_optics.BLACK_SLOT), filament(card_optics.WHITE_SLOT)]
+    black, white = 0, 1
+    cells = []
+    component = (
+        {} if draw else {card_optics.BLACK_SLOT: black, card_optics.WHITE_SLOT: white}
+    )
     height = plan["height"]
+
+    def plastic(slot):
+        if slot not in component:
+            materials.append(draw["plastics"][slot - 1] if draw else filament(slot))
+            component[slot] = len(materials) - 1
+        return component[slot]
 
     def rectangle(u0, u1, row, m, heights):
         if draw:
@@ -70,15 +77,12 @@ def materials_and_cells(plan, draw=None):
         m = black if s["kind"] == "black" else white
         for row in (0, 1):
             rectangle(s["u0"], s["u1"], row, m, [0.2])
-    for i, c in enumerate(plan["cells"]):
+    for c in plan["cells"]:
         row = int((c["v0"] + c["v1"]) / 2 > height / 2)
-        # the higher slot on top, each with its share of the 0.2 mm layer
-        heights = [0.2 * r for _, r in sorted(zip(c["slots"], c["ratios"]))]
-        if draw:
-            materials.append(draw["cells"][i])
-            rectangle(c["u0"], c["u1"], row, len(materials) - 1, heights)
-        else:
-            rectangle(c["u0"], c["u1"], row, material(c["slots"], c["ratios"]), heights)
+        parts = sorted(zip(c["slots"], c["ratios"]))
+        heights = [0.2 * r for _, r in parts]
+        m = [plastic(s) for s, _ in parts]
+        rectangle(c["u0"], c["u1"], row, m if len(m) > 1 else m[0], heights)
     return materials, cells, black
 
 
@@ -191,6 +195,7 @@ def spec(draw):
             for g in GROUPS[1:]
         ],
         camera=cam,
+        alpha=draw["alpha"],
         draw=draw,
         truth=truth(cam, plan),
     )

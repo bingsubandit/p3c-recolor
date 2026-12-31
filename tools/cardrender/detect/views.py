@@ -2,11 +2,11 @@
 """One render of one scene: one picture per light group of the whole photo as the app decodes it (2016 x 1512), for
 card DETECTION only.
 
-python views.py SCENE OUT [--samples N] [--seed K] [--keep] [--scale S] [--device CPU|HIP]
+python views.py SCENE OUT [--samples N] [--seed K] [--keep | --denoised] [--scale S] [--device CPU|HIP]
 
 SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light group,
-denoised, or raw with --keep, then also guides.npz: the render's own guides and those of an opaque-shell pass) and
-facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py)."""
+raw (with --keep also guides.npz: the render's own guides and those of an opaque-shell pass), or denoised with
+--denoised, which erases the layer lines) and facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py)."""
 
 import argparse
 import json
@@ -144,7 +144,7 @@ def prepare(draw, spec, tmp, folder=None, guiding=True, kind="CPU"):
     folder = folder or os.path.join(tmp, "assets")
     for q in spec["lights"]:
         q["radiance"] = [1.0] * 3
-    blender = sc.build(spec, stage.ALPHA, tmp)
+    blender = sc.build(spec, spec["alpha"], tmp)
     light = world(blender, assets.fetch(draw["hdri"], folder), draw["hdri_turn"])
     # each lamp alone is as bright on the card's face as the room picture
     for i, q in enumerate(spec["lights"]):
@@ -238,6 +238,9 @@ def opaque_shell(blender, spec):
             links.new(matt.outputs[0], out.inputs["Surface"])
 
 
+# detection renders: raw, at the sensor's own width and height (--scale 2), a quarter of the 24 samples of a half-size
+# render, so as many paths
+SCALE, SAMPLES = 2, 6
 GUIDE_SAMPLES = (
     64
 )  # of the guide pass: antialiasing and the lens only, no light transport
@@ -247,7 +250,16 @@ def guides(get):
     return get("Denoising Albedo"), get("Denoising Normal", "XYZ")
 
 
-def run(name, out, samples, seed=0, keep=False, scale=1, kind="CPU"):
+def run(
+    name,
+    out,
+    samples=SAMPLES,
+    seed=0,
+    keep=False,
+    scale=SCALE,
+    kind="CPU",
+    denoised=False,
+):
     draw = scene_of(name)
     spec = stage.spec(draw)
     os.makedirs(out, exist_ok=True)
@@ -281,7 +293,7 @@ def run(name, out, samples, seed=0, keep=False, scale=1, kind="CPU"):
             albedo_again=again[0].astype("f2"),
             normal_again=again[1].astype("f2"),
         )
-    else:
+    elif denoised:
         denoiser = denoise.Denoiser()
         start = time.time()
         groups = {g: denoiser(v, *shell) for g, v in groups.items()}
@@ -294,7 +306,7 @@ def run(name, out, samples, seed=0, keep=False, scale=1, kind="CPU"):
         draw=draw,
         samples=samples,
         seed=seed,
-        denoised=not keep,
+        denoised=denoised and not keep,
         scale=scale,
         camera=cam,
         truth=spec["truth"],
@@ -311,15 +323,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scene")
     ap.add_argument("out")
-    ap.add_argument("--samples", type=int, default=24)
+    ap.add_argument("--samples", type=int, default=SAMPLES)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument(
-        "--keep", action="store_true", help="not denoised: raw groups and both guides"
-    )
-    ap.add_argument("--scale", type=float, default=1)
+    kept = ap.add_mutually_exclusive_group()
+    kept.add_argument("--keep", action="store_true", help="also both guides")
+    kept.add_argument("--denoised", action="store_true", help="erases the layer lines")
+    ap.add_argument("--scale", type=float, default=SCALE)
     ap.add_argument("--device", default="CPU")
     a = ap.parse_args()
-    run(a.scene, a.out, a.samples, a.seed, a.keep, a.scale, a.device)
+    run(a.scene, a.out, a.samples, a.seed, a.keep, a.scale, a.device, a.denoised)
 
 
 if __name__ == "__main__":

@@ -195,3 +195,35 @@ the pilot's cost per scene, as in the table above.
 2. Tremblay et al. 2018, domain randomization for detection, section 4.2, https://arxiv.org/abs/1804.06516
 3. Carlson et al. 2018, modelling camera effects, https://arxiv.org/abs/1803.07721
 4. Kadian et al. 2020, sim-to-real correlation, https://arxiv.org/abs/1912.06321
+
+## C. Layer lines: findings and the proof test (Dec 31 2026; registered before any render of it)
+
+**Findings of the research** (opened photos, development data; scripts outside the repository):
+
+- The lines in the photos are real layer lines, about 5 per mm.
+- The denoiser erases them (about 35-fold on black). Detection renders therefore stay raw.
+- Rendering at half the sensor's size and interpolating costs another factor of about 2.2: render at `--scale 2`
+  with a quarter of the samples.
+- A mixed cell rendered as one blended plastic is wrong for some mixes: with the real sub-layers one of the two tried
+  gains the photo's contrast, the other hardly changes. Pure cyan in red is not explained.
+- No grooves deeper than the geometry gives, no added sharpening or noise, no contrast factor.
+
+**Proof test.** Does a render with real sub-layers match the line contrast of photo APC_0056? Ten cells: K15W85,
+Y85K15, M85K15, C85K15, C25M35W40, M15Y15W70, C35M35Y30 (mixes), C100, M100, Y100 (pure).
+
+- Renders: Blender Cycles, raw, scale 6, 64 samples, roughness 0.1 and 0.4; pose and lamps of
+  `render/scenes/card_0056_full.json`; the plastics of `model_cone.json`; the mesh as the detection scenes get it (0.04 mm
+  step plus rows at sub-layer boundaries and mid-beads). Each mix **layered** (one plastic per sub-layer) and **blended**
+  (one averaged plastic), same mesh. Then the camera step without noise, lens spread at the middle of its range (0.575 of
+  the upper limit).
+- Measure, the same code for photo and render, both placed by the scene file's camera: on a 2.1 mm square at the cell's
+  middle, the amplitude of the lines at 4.7 to 5.3 per mm over the mean, after removing a smooth surface. Divided by the
+  same figure of the right black end strip (u 116 to 119 mm) at the same row. Green; red for C100, blue for Y100.
+- Misfit of a cell: the larger of render / photo and photo / render, of these ratios.
+- **PASS:** at one roughness, all of: median misfit of the ten at most 1.5; at least 8 of 10 at most 2; median misfit
+  of the seven mixes smaller layered than blended; C100 at most 2.
+- **STOP:** C100 above 2 at both roughnesses (then look at shine and lamps, not grooves). Anything else: **FAIL**.
+- Choosing the better of the two roughnesses is part of the rule. Spread 0.15 and 1 and the photo's off-band floor are
+  reported beside the result and do not change it.
+- This is **development data**: the photo's figures were seen before the limits were written, so a pass is no held-out
+  result. The limits do not change after a render.
