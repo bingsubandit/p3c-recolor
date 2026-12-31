@@ -85,30 +85,20 @@ const runJobs = (
     return seeds;
   });
 
-/** What is wrong with a refused photo, from the finder's reasons (cardDetectV2.ts): the first that applies. */
-const CAUSES: [RegExp, string][] = [
-  [/second card/, 'Second card in the picture'],
-  [/reaches past the edge|go on beyond the end/, 'Card not completely visible'],
-  [/photo too small/, 'Photo too small'],
-];
-const causeOf = (reasons: readonly string[]): string | undefined =>
-  CAUSES.find(([re]) => reasons.some((r) => re.test(r)))?.[1];
-
-/** A refused search in one short message: why, then the choice between another photo and clicking the corners. */
+/**
+ * A refused search in one short message: why, then the choice between another photo and clicking the corners. The
+ * first that applies, most specific first. Reasons of the finder (cardDetectV2.ts).
+ */
 export function finderRefusal(reasons: readonly string[]): string {
-  const why = causeOf(reasons);
-  if (why === 'Second card in the picture')
-    return `${why}. Retake it with only one card, or click the corners of yours below.`;
-  if (why === 'Card not completely visible')
-    return `${why}. Retake it with all of it in the picture, or click its corners below.`;
-  if (why === 'Photo too small')
-    return `${why}. Use the full-size photo, or click its corners below.`;
+  const has = (re: RegExp) => reasons.some((r) => re.test(r));
+  if (has(/second card/))
+    return 'Second card in the picture. Retake it with only one card, or click the corners of yours below.';
+  if (has(/reaches past the edge|go on beyond the end/))
+    return 'Card not completely visible. Retake it with all of it in the picture, or click its corners below.';
+  if (has(/photo too small/))
+    return 'Photo too small. Use the full-size photo, or click its corners below.';
   return 'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.';
 }
-
-/** The alignment from the user's own corners was refused: they stay as they are. */
-export const snapRefusal = (reasons: readonly string[]): string =>
-  `Kept your corners: ${causeOf(reasons)?.toLowerCase() ?? 'card edges not found'}.`;
 
 /** A problem of a reading that only another photo solves: clicking the corners again does not help. */
 export const needsRetake = (issue: QualityIssue | undefined): boolean =>

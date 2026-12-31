@@ -198,7 +198,7 @@ describe('CardMarker automatic detection', () => {
     );
     drag(canvas, [1090, 55], [1070, 80]);
     expect(await screen.findByText(/Kept your corners/)).toHaveTextContent(
-      'Kept your corners: card not completely visible.',
+      'part of it is outside the photo',
     );
     // still in the tweak mode, not the four clicks
     await adjust(userEvent.setup());

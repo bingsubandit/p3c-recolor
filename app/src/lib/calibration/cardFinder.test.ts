@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planCard } from './card';
 import { bernoulliLlr, readWindows } from './cardDetectV2';
-import {
-  finderRefusal,
-  needsRetake,
-  shortIssue,
-  snapRefusal,
-} from './cardFinder';
+import { finderRefusal, needsRetake, shortIssue } from './cardFinder';
 import type { Quad } from './cardDetect';
 import type { QualityIssue } from './photoQuality';
 import { recalculationOn, staleFrom } from './recalculate';
@@ -84,16 +79,6 @@ describe('refusals say why and what to do', () => {
       'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
     ],
   ])('%j', (reasons, text) => expect(finderRefusal(reasons)).toBe(text));
-
-  it.each([
-    ['alignment failed', 'Kept your corners: card edges not found.'],
-    [
-      'the card reaches past the edge of the photo',
-      'Kept your corners: card not completely visible.',
-    ],
-  ])('a refused snap: %s', (reason, text) =>
-    expect(snapRefusal([reason])).toBe(text),
-  );
 
   const issue = (code: QualityIssue['code'], severity = 'block') =>
     ({
