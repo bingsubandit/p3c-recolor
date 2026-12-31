@@ -18,6 +18,10 @@ esac
 # this one, and their commits would land on the branch being pushed
 unset $(git rev-parse --local-env-vars)
 cd "$(dirname "$0")/../app"
+# the tests' temporary folders (the Python ones too) go into one folder, removed when this script ends
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/p3c-check-XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export TMPDIR="$tmp"
 start=$SECONDS
 step() {
   echo
