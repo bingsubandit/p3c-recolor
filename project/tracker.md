@@ -9,7 +9,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 ## Open: waiting for the owner
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
-  - Waits: a new package for the timing run on the owner's PC (raw, full size, real sub-layers, drawn roughness). The owner has been told to wait with it: zip 18259771025 of Dec 30 is the old render (half size, blended cells). At most 1.8 s per half-size sample: an overnight run; otherwise rethink. At the sensor's size a sample has 4 times the pixels, so that limit is about 7.2 s (an estimate from the pixel count, not measured).
+  - Waits (not urgent): the timing run on the owner's PC with the folder sent Dec 31 (artifact 18298862901 of run 52890696758: raw, full size, real sub-layers, drawn roughness). Its Windows check passed on the processor; no graphics card has run it. At most 1.8 s per half-size sample: an overnight run; otherwise rethink. At the sensor's size a sample has 4 times the pixels, so that limit is about 7.2 s (an estimate from the pixel count, not measured).
   - Open question: D0's blotch limits and P3's sample counts rested on the old finder's evenness check, which is deleted; which measure and how many samples ([plan](research/rendered-photos-plan-2026-12-30.md), "Open: the blotch limits").
   - Layer lines (Dec 31): the proof test ended in STOP; most of the misfit is the measure. It does not matter for finding the card ([plan](research/rendered-photos-plan-2026-12-30.md), part C, "Result"). Renders are unfit for colour and for judging line contrast. D1 also compares the black strips' line contrast in camera channels, with no pass limit.
   - Then: ten scenes without a readable card, 40 scenes.
@@ -26,11 +26,10 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **U.11** several models in one print, step 5: open a joined two-plate file in Bambu Studio; blind test of the estimate ([design](research/multi-object.md)).
 - **U.19** split a file into its objects (built): the owner opens a split file in Studio. Known preview differences are in [history](tracker-done.md).
 
-- **Old saved data** (no step id): may data saved in the app before Dec 31 become unreadable? After a yes, the old saved-data readers and `blackModel 'patch'` are deleted.
-
 ## Open: other
 
-- **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint. The incoming-provider rehearsal waits for access.
+- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is clean-up batch 6, in progress. Done when: it is on `main`.
+- **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint ([tried Dec 31, not passed](rehearsals/0P-2026-12-31.md)). The incoming-provider rehearsal waits for access.
 - **2.5 Exit stage 2:** one calibration method, known failures listed, target median 5 or better, and it looks right.
   - Provisional: `lmmap`, live for every set since Dec 29 ([decision](decisions.md)); median 3.77 (met), p90 9.29 and spread 1.77 miss; "looks right" not judged.
   - Shown better on one CMYKW print only; the form with black and white strips is unscored (3A.3 tests it).
