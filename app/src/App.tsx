@@ -75,7 +75,7 @@ import { MixControls, SizeControls } from './components/PaletteControls';
 import { Nested, useExclusive } from './hooks/useExclusive';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
-import { OLD_VERSION_MESSAGE } from './lib/oldData';
+import { OTHER_VERSION_MESSAGE } from './lib/oldData';
 import { setAsideOlderStorage } from './lib/userState/olderStorage';
 import { lostCalibrationText } from './lib/lostCalibrationText';
 import { Splitter } from './components/Splitter';
@@ -752,14 +752,16 @@ export default function App({
     if (started.current) return;
     started.current = true;
     void (async () => {
-      if (setAsideOlderStorage())
-        setInfo(OLD_VERSION_MESSAGE, { sticky: true, warn: true });
+      const older = setAsideOlderStorage();
       Corr.loadPersisted();
+      const restored = await hydrateFromStoredUserState();
+      // not said of an older setup whose sets came back from the stored user state
+      if (older && !(older === 'setup' && restored))
+        setInfo(OTHER_VERSION_MESSAGE, { sticky: true, warn: true });
       if (repaired === 'kept')
         setInfo('Clear interrupted. Restore the earlier setup from Setup.');
       if (repaired === 'gone')
         setInfo('Clear interrupted, copy lost. Load your setup file.');
-      await hydrateFromStoredUserState();
       try {
         await Sets.restoreSetup();
       } finally {

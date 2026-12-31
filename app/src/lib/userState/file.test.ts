@@ -8,6 +8,7 @@ import {
   ownerTable,
 } from '../../../tests/fixtures/historical/ownerFit';
 import * as Cal from '../calibration/store';
+import * as Corr from '../corrections';
 import { PRESETS, type FilamentSet } from '../filaments';
 import { cloneModel } from '../lightmodel/model';
 import { calibrations } from '../calibration/recordStore';
@@ -200,6 +201,18 @@ describe('the stored user state', () => {
     const set = Sets.allSets().find((s) => s.id === 'my-cmy')!;
     expect(Sets.calibrationStatus(set).every((f) => f.calibrated)).toBe(true);
     expect(calibrations().records.flatMap((r) => r.filaments)).toHaveLength(3);
+  }, 60_000);
+
+  it('brings no removed correction back to a browser that never changed the default set', async () => {
+    await fit(3);
+    Corr.setObserved('1+2@0.5000/0.5000', [0.2, 0.3, 0.4]);
+    expect(Corr.count()).toBe(1);
+    expect(await writeUserState()).toBe(true);
+    // removed, and the tab closed before the copy was written again
+    Corr.clearAll();
+    expect(mem.has(KEYS.setup)).toBe(false);
+    expect(await hydrateFromStoredUserState()).toBe(false);
+    expect(Corr.loadPersisted()).toBe(0);
   }, 60_000);
 
   it('is not read back when the browser still has its older keys, or has nothing worth restoring', async () => {

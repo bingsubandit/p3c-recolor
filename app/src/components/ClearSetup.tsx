@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { findPrinterModel } from '../lib/printers/catalogue';
+import { OTHER_VERSION_MESSAGE } from '../lib/oldData';
 import * as Clear from '../lib/userState/clear';
 import { shortDate } from '../lib/userState/fileStatus';
 import { holdRefine } from '../lib/calibration/refine';
@@ -219,6 +220,7 @@ const TEXT: Record<Clear.ClearFailure, string> = {
   tabs: 'Nothing changed: close other tabs first',
   changed: 'Nothing changed: the setup changed meanwhile. Try again',
   failed: 'Nothing changed',
+  version: OTHER_VERSION_MESSAGE,
   kept: 'Setup changed. Earlier one kept: restore from Setup',
   unfinished: 'Not finished: reload to restore the setup',
 };
@@ -248,10 +250,8 @@ export function useClearSetup({
     async (e: Error) => {
       // the records may have been taken apart and put back: read them again
       await reloadStores();
-      onError(
-        TEXT[e instanceof Clear.ClearError ? e.reason : 'failed'],
-        e.message,
-      );
+      const text = TEXT[e instanceof Clear.ClearError ? e.reason : 'failed'];
+      onError(text, e.message === text ? undefined : e.message);
     },
     [onError],
   );

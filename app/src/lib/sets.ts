@@ -790,14 +790,8 @@ function storedSetIds(): Set<string> | null {
   }
   const text = lsMem()?.getItem(KEYS.userState);
   if (!text) return ids;
-  const user = JSON.parse(text) as {
-    loadouts?: { id?: unknown }[];
-    calibrations?: { setId?: unknown }[];
-  } | null;
-  for (const id of [
-    ...(user?.loadouts ?? []).map((l) => l.id),
-    ...(user?.calibrations ?? []).map((c) => c.setId),
-  ])
+  const user = JSON.parse(text) as { loadouts?: { id?: unknown }[] } | null;
+  for (const { id } of user?.loadouts ?? [])
     if (typeof id === 'string') ids.add(id);
   return ids;
 }

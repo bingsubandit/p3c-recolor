@@ -26,10 +26,11 @@ blocked or full storage means "nothing stored").
 | `p3c-recolor.cleared-setup.v1`, `.a`, `.b`, `.c` (IndexedDB `kv`)                                         | `userState/clear.ts`           | global  | marker and copies of a cleared setup                                 |
 
 All keys are listed in `KEYS` in `state/storage.ts`; add new ones there. Before the launch nothing reads what
-older versions saved (`docs/standing-rules.md`, "Saved data"): at the start an older setup, session, user state or
-filament library is copied beside its key, the app opens clean and says so once (`userState/olderStorage.ts`), and an
-older file is refused with the same message (`oldData.ts`). Saved data carries a version number and an unknown one is
-refused. Keys no longer read (`filament-library.v1`, `corrections.v1`, `corrections.quarantine`) are only cleared.
+other versions saved (`docs/standing-rules.md`, "Saved data"). At the start a setup, session, user state or held
+corrections of another format is copied beside its key and the app says so once (`userState/olderStorage.ts`); where
+the browser does not take the copy, the original stays and is not written over. A filament library with fits and no
+calibration store is left where it is and said the same way. A setup file or a Clear backup of another version is
+refused with that message (`oldData.ts`). Saved data carries a version number and an unknown one is refused.
 
 A printer's slot count is derived, never chosen (`sets.ts fitPrinter`): a catalogue model has the heads it ships with, or one per filament of the active set if that is more; an uploaded project its own filament count or the set's, if more.
 

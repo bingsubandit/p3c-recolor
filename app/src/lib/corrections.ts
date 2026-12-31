@@ -18,7 +18,7 @@ import {
   subscribeTable,
 } from './optimizer';
 import { KEYS, ls, lsBlocked, reportStorageFailure } from './state/storage';
-import { OLD_VERSION_MESSAGE } from './oldData';
+import { OTHER_VERSION_MESSAGE } from './oldData';
 import type { FilamentSet, SetFilament } from './filaments';
 import { filamentKey, identityOfLegacy } from './userState/identity';
 import {
@@ -389,7 +389,7 @@ export function importJSON(text: string, merge = true): number {
   if (typeof j.version === 'number' && j.version > 2)
     throw new Error('File from a newer version. Reload and try again.');
   if (j.version !== 2 || !Array.isArray(j.materials))
-    throw new Error(OLD_VERSION_MESSAGE);
+    throw new Error(OTHER_VERSION_MESSAGE);
   refresh();
   fresh();
   const set = activeSet();

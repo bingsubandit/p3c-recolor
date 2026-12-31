@@ -74,7 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => removeFakeIdb());
 const SETUP =
-  '{"printers":[],"sets":[{"id":"mine","name":"Mine","filaments":[{"slot":1,"name":"A","hex":"#123456"}]}],"printerId":"bambu-p3c","setId":"mine"}';
+  '{"v":2,"printers":[],"sets":[{"id":"mine","name":"Mine","filaments":[{"slot":1,"name":"A","hex":"#123456"}]}],"printerId":"bambu-p3c","setId":"mine"}';
 const seed = () => {
   local.set(KEYS.setup, SETUP);
   local.set(LIB, '{"version":2,"entries":{"OLD":{}}}');

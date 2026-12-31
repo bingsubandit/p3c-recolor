@@ -35,6 +35,8 @@ import {
   lsRemove,
 } from '../state/storage';
 import { withDataLock } from './lock';
+import { holdsOtherVersion } from './olderStorage';
+import { OTHER_VERSION_MESSAGE } from '../oldData';
 import { userStateOfTexts } from './stored';
 import { addFits } from '../calibration/records';
 import { slotFits } from '../calibration/slotFits';
@@ -71,6 +73,8 @@ export type ClearFailure =
   | 'tabs'
   | 'changed'
   | 'failed'
+  /** the backup is of another version: nothing was changed */
+  | 'version'
   /** the setup changed meanwhile: the earlier one is in the backup */
   | 'kept'
   /** the records are half changed until a reload */
@@ -146,9 +150,13 @@ function damagedKeys(): string[] {
   return out;
 }
 const isDamagedKey = (k: string) =>
-  [KEYS.calibrations, KEYS.setup, KEYS.userState].some((x) =>
-    k.startsWith(`${x}.damaged.`),
-  );
+  [
+    KEYS.calibrations,
+    KEYS.setup,
+    KEYS.userState,
+    KEYS.corrections,
+    KEYS.correctionsQuarantine,
+  ].some((x) => k.startsWith(`${x}.damaged.`));
 
 async function idbRead(key: string): Promise<string | undefined> {
   const v = await idbOp('kv', 'readonly', (s) => s.get(key));
@@ -624,6 +632,8 @@ export function restoreCleared(): Promise<boolean> {
     const meta = await readMeta();
     if (!meta.slot) return false;
     const snap = await readSlot(meta.slot);
+    if (holdsOtherVersion((k) => snap.ls[k]))
+      throw new ClearError('version', OTHER_VERSION_MESSAGE);
     const now = await snapshot();
     const copy = await change(meta, now, { slot: meta.slot, snap });
     const slot = hasUserData(now) ? copy : meta.slot;

@@ -162,6 +162,22 @@ describe('clearing the setup', () => {
     expect(kv.get(picture('new'))).toBe('pixels');
   });
 
+  it.each([
+    ['a setup without a version', KEYS.setup, '{"sets":[{"id":"x"}]}'],
+    ['fits from before the one store', KEYS.library, '{"a":{"fittedAt":1}}'],
+  ])('refuses a backup with %s and changes nothing', async (_n, key, text) => {
+    local.clear();
+    kv.clear();
+    local.set(key, text);
+    await Clear.clearSetup();
+    const cleared = stored();
+    await expect(Clear.restoreCleared()).rejects.toMatchObject({
+      reason: 'version',
+    });
+    expect(stored()).toBe(cleared);
+    expect((await Clear.backup())?.ls[key]).toBe(text);
+  });
+
   it('can be restored after a reload', async () => {
     const before = stored();
     await Clear.clearSetup();

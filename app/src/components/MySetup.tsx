@@ -1,13 +1,14 @@
 import { FilePicker } from '../ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { saveFile } from '../lib/download';
-import { OLD_VERSION_MESSAGE } from '../lib/oldData';
+import { OTHER_VERSION_MESSAGE } from '../lib/oldData';
 import {
   USER_STATE_FILE,
   applyImport,
   exportUserStateText,
   unreadRecords,
   planImport,
+  holdsHeldCorrections,
   readUserStateFile,
   type ImportPlan,
 } from '../lib/userState/file';
@@ -82,9 +83,10 @@ export function useMySetup(
         throw new Error('The file is not valid JSON.');
       }
       if (kind === 'calibration' || kind === 'setup') {
-        throw new Error(OLD_VERSION_MESSAGE);
+        throw new Error(OTHER_VERSION_MESSAGE);
       } else {
         const plan = await planImport(readUserStateFile(text));
+        if (holdsHeldCorrections(text)) plan.older = true;
         if (plan.conflicts.length)
           setPending({
             name: f.name,

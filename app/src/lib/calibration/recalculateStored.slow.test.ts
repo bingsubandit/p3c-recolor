@@ -1,0 +1,100 @@
+// What the build with photo reading 2 stored (tests/fixtures/released/*-read2: written by it from two synthetic card
+// photos) is recalculated by today's build, stays so after a reload, and Undo brings back what it stored.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import '../../../tests/legacyFiles';
+import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { fakeLocks } from '../../../tests/helpers/fakeLocks';
+import { installMemStorage } from '../../../tests/helpers/memStorage';
+import { writeStored, type Stored } from '../../../tests/helpers/storedState';
+import * as Corr from '../corrections';
+import * as Sets from '../sets';
+import { KEYS } from '../state/storage';
+import { readingsOfText, readingsText } from './readings';
+import {
+  blockOf,
+  recalculateDue,
+  staleFrom,
+  undoRecalculation,
+} from './recalculate';
+import { STAGES, versionOf } from './stages';
+import { currentTable } from './store';
+
+const mem = installMemStorage({ enumerable: true });
+const { stores } = installFakeIdb();
+vi.stubGlobal('navigator', { locks: fakeLocks() });
+afterAll(() => {
+  removeFakeIdb();
+  vi.unstubAllGlobals();
+});
+
+const STORED = resolve(
+  __dirname,
+  '../../../tests/fixtures/released/2026-12-27-read2/browser.json',
+);
+
+const inUse = () => Sets.recordsInUse()[0];
+const state = () => ({
+  id: inUse().id,
+  optics: inUse()
+    .filaments.map((f) => [f.key, f.mut, f.alb])
+    .sort(),
+  table: JSON.stringify(currentTable().recipes),
+});
+const blockNow = async () =>
+  blockOf(inUse(), readingsOfText((await readingsText()) ?? undefined))!;
+const pictures = () =>
+  [...stores.get('kv')!.keys()].filter((k) =>
+    k.startsWith(KEYS.photoPrefix),
+  ).length;
+const run = () =>
+  recalculateDue({
+    signal: new AbortController().signal,
+    photons: 200,
+    workers: 1,
+  });
+/** as the next start of the app finds it */
+async function reload() {
+  await Sets.reloadStoredSetup();
+  Corr.loadPersisted();
+}
+
+describe('a calibration stored by an earlier build', () => {
+  it('is brought up to date, reloaded, undone, reloaded', async () => {
+    await Sets.resetSetupForTests();
+    mem.clear();
+    stores.get('kv')?.clear();
+    writeStored(
+      JSON.parse(readFileSync(STORED, 'utf8')) as Stored,
+      mem,
+      stores,
+    );
+    await Sets.restoreSetup();
+    Corr.loadPersisted();
+    const old = state();
+    expect(versionOf((await blockNow()).read)).toBe(2);
+    expect(staleFrom(inUse(), await blockNow())).toBe('read');
+
+    const done = (await run())!;
+    expect(done.cards).toHaveLength(1);
+    expect(inUse()).toMatchObject({ replaces: old.id, fit: STAGES.fit });
+    expect((await blockNow()).read).toBe(STAGES.read);
+    expect((await blockNow()).picturesOf).toBeDefined();
+    expect(staleFrom(inUse(), await blockNow())).toBeUndefined();
+    const next = state();
+    expect(next.table).not.toBe(old.table);
+    expect(pictures()).toBe(2);
+
+    await reload();
+    expect(state()).toEqual(next);
+    expect((await run())!.cards).toHaveLength(0);
+
+    await undoRecalculation(done);
+    expect(state()).toEqual(old);
+    await reload();
+    expect(state()).toEqual(old);
+    expect((await run())!.cards).toHaveLength(0);
+    expect(pictures()).toBe(2);
+  });
+});

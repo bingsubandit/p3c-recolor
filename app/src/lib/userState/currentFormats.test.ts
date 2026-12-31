@@ -11,9 +11,11 @@ import { loadSession, saveSession, emptySession } from '../state/session';
 import {
   applyImport,
   exportUserStateText,
+  holdsHeldCorrections,
   planImport,
   readUserStateFile,
 } from './file';
+import { OTHER_VERSION_MESSAGE } from '../oldData';
 import { writeUserState } from './runtime';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -62,8 +64,29 @@ describe('a setup file of an older version', () => {
     const file = JSON.parse(await exportUserStateText());
     file.calibrations[0].setId = 'my-cmy';
     expect(() => readUserStateFile(JSON.stringify(file))).toThrow(
-      'Saved by an older version',
+      'Saved by another version',
     );
+  }, 60_000);
+});
+
+describe('a setup file with corrections an older version held aside', () => {
+  it('loads the rest and says so', async () => {
+    await empty();
+    await ownSetup();
+    const file = JSON.parse(await exportUserStateText());
+    file.corrections.push({
+      id: 'held:1',
+      lin: [0.1, 0.2, 0.3],
+      slotKey: '1@1.0000',
+      held: true,
+    });
+    const text = JSON.stringify(file);
+    expect(holdsHeldCorrections(text)).toBe(true);
+
+    await empty();
+    const plan = await planImport(readUserStateFile(text));
+    plan.older = true;
+    expect(await applyImport(plan, false)).toContain(OTHER_VERSION_MESSAGE);
   }, 60_000);
 });
 

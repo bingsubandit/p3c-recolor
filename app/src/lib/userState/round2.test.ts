@@ -57,7 +57,7 @@ afterEach(() => removeFakeIdb());
 const put = (tag: string) => {
   local.set(
     KEYS.setup,
-    `{"printers":[],"sets":[{"id":"${tag}","name":"${tag}","filaments":[]}]}`,
+    `{"v":2,"printers":[],"sets":[{"id":"${tag}","name":"${tag}","filaments":[]}]}`,
   );
   local.set(KEYS.library, `{"version":2,"entries":{"${tag}lib":{}}}`);
   local.set(KEYS.printedCards, `["${tag}card"]`);

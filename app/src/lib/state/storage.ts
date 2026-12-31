@@ -6,11 +6,11 @@
 export const KEYS = {
   /** small versioned JSON: view prefs + the current project's state (state/session.ts) */
   session: 'p3c-recolor.session',
-  /** corrections of older versions: never read, only cleared */
+  /** corrections of older versions: never read; copied aside at the start */
   corrections: 'p3c-recolor.corrections.v1',
   /** by-eye colour corrections per filament set, keyed by material identities (corrections.ts, global) */
   correctionsBySet: 'p3c-recolor.corrections.v2',
-  /** corrections an older version held aside: never read, only cleared */
+  /** corrections an older version held aside: never read; copied aside at the start */
   correctionsQuarantine: 'p3c-recolor.corrections.quarantine',
   /** printer profiles + filament sets + active ids (sets.ts, global) */
   setup: 'p3c-recolor.setup.v1',
@@ -90,7 +90,7 @@ export function lsBlocked(): boolean {
 }
 
 // When a write fails (blocked, full, private mode) the value is kept in memory for this session, so everything that
-// reads it back (the filament library, a calibration of another set, the setup) still works until the tab closes,
+// reads it back (the stored fits, a calibration of another set, the setup) still works until the tab closes,
 // and the app can say plainly that nothing is saved. Writes that succeed again clear the memory copy.
 const memory = new Map<string, string>();
 /** what localStorage held under a key when the write was refused: once that changes, another tab has written since */
@@ -196,11 +196,12 @@ export function lsMem(): LocalStore | null {
       const held = memory.get(key);
       if (held !== undefined && s && s.getItem(key) !== behind.get(key))
         memory.delete(key);
+      if (originals.has(key)) return memory.get(key) ?? null;
       return memory.get(key) ?? s?.getItem(key) ?? null;
     },
     setItem(key, value) {
       try {
-        if (!s) throw new Error('localStorage is blocked');
+        if (!s || originals.has(key)) throw new Error('not to be stored');
         s.setItem(key, value);
         memory.delete(key);
         return true;
@@ -212,13 +213,18 @@ export function lsMem(): LocalStore | null {
     removeItem(key) {
       memory.delete(key);
       try {
-        s?.removeItem(key);
+        if (!originals.has(key)) s?.removeItem(key);
       } catch {
         /* blocked */
       }
     },
   };
 }
+
+/** Keys whose stored text is left as it is: it reads as absent, and writes of them stay in memory. */
+const originals = new Set<string>();
+export const keepOriginal = (key: string): void => void originals.add(key);
+export const releaseOriginals = (): void => originals.clear();
 
 /** Keep a copy of a stored text that cannot be read, beside its key. False when the browser did not take it. */
 export function keepDamaged(key: string, text: string): boolean {

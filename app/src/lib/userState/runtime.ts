@@ -6,17 +6,13 @@ import { DEFAULT_SET_ID } from '../filaments';
 import { P3C_ID } from '../printers';
 import { dropPendingReadings } from '../calibration/readings';
 import { reloadStoredSetup, subscribeSetup, syncFromOtherTab } from '../sets';
-import { KEYS } from '../state/storage';
+import { KEYS, lsMem } from '../state/storage';
+import { slotKeyOf } from '../calibration/slotFits';
 import * as File from './fileStatus';
 import { withDataLock } from './lock';
 import { applyImport, planImport } from './file';
 import type { UserState } from './schema';
-import {
-  buildUserState,
-  loadUserState,
-  readStoredTexts,
-  saveUserState,
-} from './store';
+import { buildUserState, loadUserState, saveUserState } from './store';
 
 /**
  * The stored copy leaves out the baked tables (a cache of the fits, which would double the size of the stored data)
@@ -85,12 +81,21 @@ export function followOtherTabs(): () => void {
   return () => removeEventListener('storage', on);
 }
 
-/** A browser that has a stored user state but no stored setup gets its setup back from it. Returns whether it did. */
+/**
+ * A browser that has a stored user state but neither a stored setup nor calibrations gets its setup back from it.
+ * Returns whether it did.
+ */
 export async function hydrateFromStoredUserState(): Promise<boolean> {
   const saved = loadUserState().state;
   if (!saved) return false;
-  const texts = await readStoredTexts();
-  if (texts[KEYS.setup]) return false;
+  // where either is stored, the copy is behind them at best and would bring back what was removed since
+  const own = [
+    KEYS.setup,
+    KEYS.calibrations,
+    KEYS.calibration,
+    slotKeyOf(DEFAULT_SET_ID),
+  ];
+  if (own.some((k) => lsMem()?.getItem(k))) return false;
   const plan = await planImport(saved);
   const stored = plan.state;
   const something =

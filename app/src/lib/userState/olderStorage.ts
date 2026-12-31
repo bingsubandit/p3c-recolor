@@ -1,62 +1,76 @@
-// Stored data of an older version of the site is not read. What the app would write over is copied beside its key
-// first, so nothing is lost; everything else stays where it is.
+// Stored data of another version of the site is not read. What the app would write over is copied beside its key
+// first; where the browser does not take the copy, the original stays and is not written over.
 import { emptyStore } from '../calibration/records';
 import { SETUP_VERSION } from '../defaultSets';
 import {
   keepDamaged,
+  keepOriginal,
   KEYS,
   lsMem,
   lsRemove,
   lsWriteJSON,
+  releaseOriginals,
 } from '../state/storage';
 import { SESSION_VERSION } from '../state/session';
 import { isOlderState, parseUserState } from './schema';
 
-const read = (key: string): Record<string, unknown> | null => {
+type Get = (key: string) => string | null | undefined;
+
+const json = (text: string | null | undefined) => {
   try {
-    return JSON.parse(lsMem()?.getItem(key) ?? 'null') as Record<
-      string,
-      unknown
-    > | null;
+    return JSON.parse(text ?? 'null') as Record<string, unknown> | null;
   } catch {
     return null;
   }
 };
+const otherVersion = (text: string | null | undefined, v: number): boolean => {
+  const j = json(text);
+  return !!j && j.v !== v;
+};
+/** Fits of before the one calibration store: a library with some in it, and no store. */
+const libraryFits = (get: Get): boolean =>
+  !get(KEYS.calibrations) && !!get(KEYS.library)?.includes('"fittedAt"');
 
-/** Copy a key's text aside and clear the key; it stays where the browser does not take the copy. */
+/** Whether a Clear backup is of another version: its setup, or fits of before the one store with no setup. */
+export const holdsOtherVersion = (get: Get): boolean =>
+  otherVersion(get(KEYS.setup), SETUP_VERSION) ||
+  (!get(KEYS.setup) && libraryFits(get));
+
 function setAside(key: string): void {
   const text = lsMem()?.getItem(key);
-  if (text && keepDamaged(key, text)) lsRemove(key);
+  if (!text) return;
+  if (keepDamaged(key, text)) lsRemove(key);
+  else keepOriginal(key);
 }
 
 /**
- * Call once at the start, before anything is written. Returns whether stored data of an older version was found.
+ * Call once at the start, before anything is written. Returns what was found of another version: `setup` when it is
+ * the setup alone, which the stored user state may still give back.
  */
-export function setAsideOlderStorage(): boolean {
-  let found = false;
-  // fits of before the one store: a library with some in it, and no store yet
-  if (
-    !lsMem()?.getItem(KEYS.calibrations) &&
-    lsMem()?.getItem(KEYS.library)?.includes('"fittedAt"')
-  ) {
-    found = true;
-    setAside(KEYS.setup);
+export function setAsideOlderStorage(): 'setup' | 'other' | undefined {
+  releaseOriginals();
+  let other = false;
+  const get: Get = (key) => lsMem()?.getItem(key);
+  if (libraryFits(get)) {
+    other = true;
     lsWriteJSON(KEYS.calibrations, emptyStore());
   }
-  const setup = read(KEYS.setup);
-  if (setup && setup.v !== SETUP_VERSION) {
-    found = true;
-    setAside(KEYS.setup);
-  }
-  const session = read(KEYS.session);
-  if (session && session.v !== SESSION_VERSION) {
-    found = true;
+  const setup = otherVersion(get(KEYS.setup), SETUP_VERSION);
+  if (setup) setAside(KEYS.setup);
+  if (otherVersion(get(KEYS.session), SESSION_VERSION)) {
+    other = true;
     setAside(KEYS.session);
   }
-  const { state } = parseUserState(read(KEYS.userState));
+  const { state } = parseUserState(json(get(KEYS.userState)));
   if (state && isOlderState(state)) {
-    found = true;
+    other = true;
     setAside(KEYS.userState);
   }
-  return found;
+  // corrections an older version held until their filaments were named
+  for (const key of [KEYS.corrections, KEYS.correctionsQuarantine])
+    if (get(key)) {
+      other = true;
+      setAside(key);
+    }
+  return other ? 'other' : setup ? 'setup' : undefined;
 }

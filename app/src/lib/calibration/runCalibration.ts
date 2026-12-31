@@ -1,5 +1,5 @@
 // One calibration run, from the accepted card readings to the applied table: coverage, clean start, fit, bake,
-// record in the filament library, apply. The dialog only shows its progress and its outcome.
+// record in the calibration store, apply. The dialog only shows its progress and its outcome.
 import * as Sets from '../sets';
 import {
   modelFromSetAsync,
@@ -106,7 +106,7 @@ export async function runCalibration({
   if (!run) return 'undetermined';
   const { res, readings, obs, free, references } = run;
   onSummary?.(res.summary);
-  // the filaments this fit moved become calibrated in the filament library
+  // the filaments this fit moved become calibrated in the calibration store
   const moved = [...new Set(obs.flatMap((o) => o.slots))].filter((f) =>
     free.includes(f),
   );

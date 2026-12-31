@@ -3,7 +3,7 @@
 // Import never changes what is here without asking: an item that exists with other content is a conflict, listed
 // before anything is written, and kept unless the user chooses the file's version.
 import { BUILD_ID } from '../buildId';
-import { OLD_VERSION_MESSAGE } from '../oldData';
+import { OTHER_VERSION_MESSAGE } from '../oldData';
 import {
   fileReplaces,
   mergeFileCalibrations,
@@ -146,9 +146,15 @@ export function readUserStateFile(text: string): UserState {
         : 'Not a setup file.',
     );
   }
-  if (isOlderState(state)) throw new Error(OLD_VERSION_MESSAGE);
+  if (isOlderState(state)) throw new Error(OTHER_VERSION_MESSAGE);
   return state;
 }
+
+/** Whether a readable setup file holds corrections an older version held aside: they are not read. */
+export const holdsHeldCorrections = (text: string): boolean =>
+  !!(
+    JSON.parse(text) as { corrections?: ({ held?: unknown } | null)[] }
+  ).corrections?.some((c) => c?.held);
 
 // ---- plan ---------------------------------------------------------------------------------------------------
 
@@ -176,6 +182,8 @@ export interface ImportPlan {
   conflicts: ImportConflict[];
   /** things the user should know that are not conflicts (filament colours kept, items that cannot be restored) */
   notes: string[];
+  /** the file also holds data that is not read */
+  older?: true;
 }
 
 const canon = (x: unknown): string =>
@@ -557,5 +565,6 @@ export async function applyImport(
   if (agreed.size) lines.push(`${items(agreed.size)} replaced from the file.`);
   if (skipped.size)
     lines.push(`${items(skipped.size)} differing from the file kept.`);
+  if (plan.older) lines.push(OTHER_VERSION_MESSAGE);
   return lines.join(' ');
 }
