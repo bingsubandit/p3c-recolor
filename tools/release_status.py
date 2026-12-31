@@ -254,7 +254,7 @@ PIECES = "data/benchmark/production/pieces.json"
 S7_REL = "project/calibration/photo-session-2026-12/cloth1.json"
 S7_REL_SCHEMA = "card-cloth1-v1"
 PREDICTION_CONFIG = "config/prediction-config-v2.json"
-JOB1_MANIFEST = "data/benchmark/production/eval-2b/freeze/manifest.json"
+JOB1_MANIFEST = "data/benchmark/production/eval-2b/freeze-3/manifest.json"
 JOB1_MANIFEST_SCHEMA = "job1-freeze-manifest-v2"
 S3B_DIR = "project/test-prints/s3b-flat-tops"
 S3B_SCORES = S3B_DIR + "/scores.json"
@@ -341,7 +341,7 @@ def stage2_steps(root=ROOT):
         )
     )
     lst = "data/benchmark/production/eval-2b/recipes-v1.json"
-    three = files(root, "project/test-prints/eval-2b-job1/*.3mf")
+    three = files(root, "project/test-prints/eval-2b-job1/final/*.3mf")
     if exists(root, lst):
         tail = (
             f"; print file {os.path.basename(three[0])}" if three else "; no print file"
@@ -449,9 +449,6 @@ def build():
     H = handoff_path(read(HANDOFF_INDEX))
     hand = read(H)
 
-    commit_m = re.search(r"`main` at ([0-9a-f]{7,40}) when this file was written", hand)
-    if not commit_m:
-        fail(f"{H}: no line '`main` at <sha> when this file was written'")
     updated_m = re.search(r"^- Last updated: (.+?)\.\s*$", hand, re.M)
     if not updated_m:
         fail(f"{H}: no 'Last updated' line")
@@ -549,9 +546,7 @@ def build():
         "`tools/check.sh` fails when this file is out of date. Every figure is read from its source file."
     )
     o.append("")
-    o.append(
-        f"Handoff last updated: {updated_m.group(1)} (`{H}`, main at `{commit_m.group(1)}`)."
-    )
+    o.append(f"Handoff last updated: {updated_m.group(1)} (`{H}`).")
     o.append("")
     o.append(f"## {LIVE_HEADING}")
     o.append("")

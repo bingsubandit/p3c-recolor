@@ -41,7 +41,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **6** release: one candidate signed off by the owner, live build verified. Needs 5.2, U.7.
   - Includes the demonstration the [plan](release-plan-v2.md) promises ("Next deliverable"), not done yet: the owner sees, in a clean browser, the estimate, a calibrated estimate and the matching export of one existing model, each with the code and parameters used. Best after the 3A.3 score.
 - **U.3** design system, accent colour, named menus, colour list: open.
-- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the 3A.3 score. Needs nobody: job 1 is scored, so the pinned-window follow-up can be taken up; first `cd app && npx vitest run src/lib/calibration/cardDesigns.test.ts`; done when its `it.fails` case passes as `it` and today's card reads the same.
+- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the 3A.3 score. The window-size follow-up (the reader takes them from the card's design) waits for the 3A.3 score too: it changes `cardMeasure.ts`, which 3A.3's scorer imports and pins (`benchmark/evalPins.ts`); see also `job1ReaderPins.ts`. Then: done when the `it.fails` case of `cardDesigns.test.ts` passes as `it` and today's card reads the same.
 - **U.23** transparent colours and the transparency control: peeled view and control are live. Open: speed on a laptop not timed; the chroma cut-off stays (`clearOnlyByHand`); not checked on a print ([note](research/transparent-preview-2026-12.md), [design](research/transparency-control-2026-12.md)).
 - **See-through calibration print** (no step id; follow-up of 3C, holds nothing up): [design](research/transparent-calibration-design-2026-12.md); waits for 3C.2. Nothing to print.
 
@@ -53,7 +53,7 @@ One line each; the row as it was is in [`tracker-done.md`](tracker-done.md).
 - **1** production scorecard: one replay command, targets independent of the model.
 - **2.1** S7 card photos: rule published first, read once, recorded refusal ([ledger](../data/measurements/README.md)).
 - **2.2** S8 prediction settings frozen: [`config-v1`](../config/prediction-config-v1.json). Replaced Dec 31 by [`config-v2`](../config/prediction-config-v2.json) (one fit search, rule `s5` removed; v1 stays as the job-1 record).
-- **2.3** S9, S10 evaluation print frozen: [manifest](../data/benchmark/production/eval-2b/freeze/manifest.json).
+- **2.3** S9, S10 evaluation print frozen: [primary manifest](../data/benchmark/production/eval-2b/freeze-3/manifest.json) ([which freeze is which](../data/benchmark/production/eval-2b/README.md)).
 - **2.4** job 1 scored Dec 27, provisional (backing assumed dark); photos in the registered setup, if made, decide ([results](research/job1-results-2026-12-27.md), [fair comparison](research/fair-comparison-2026-12-28.md)).
 - **3B.1** flat tops print, photos and clicks: [readout](test-prints/s3b-flat-tops/READOUT-FREEZE.md).
 - **3B.2** tops scored once: [scores](test-prints/s3b-flat-tops/scores.json); F3 has no top print, the stage stays open.

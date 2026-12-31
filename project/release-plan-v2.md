@@ -91,7 +91,7 @@ Keep one source of truth per topic. The README covers installation and human nav
 
 1. The outgoing lead inventories active assumptions and decisions that currently live only in memory, chats, local instructions, temporary branches or unmerged work. Reconcile them with code, tests and owner decisions. Record unresolved contradictions and their effect. Never silently convert an assistant suggestion into an owner requirement.
 2. Use a **single current handoff** linked from the start sequence, with commit or branch, last verified result, open work and artifacts, next executable action, expected output, blocker, owner and stop condition. Update it when a task changes durable state or is interrupted. Link to the ledger and scorecard instead of copying scores. Record active simulation jobs and how to resume them without redispatch.
-3. Capture the physical state explicitly. The original card has been printed and photographed. Transfer to the lead remains pending. Preserve the as-printed mapping, lock estimates before inspection and keep Bambu PLA Palette reserved. Track the remaining physical budget. Every agent must recover these facts from the repo without asking Maia.
+3. Capture the physical state explicitly. The original card has been printed and photographed. Transfer to the lead remains pending (as of Dec 15; done since, the photos owed now are in the [handoff](handoff.md)'s current file). Preserve the as-printed mapping, lock estimates before inspection and keep Bambu PLA Palette reserved. Track the remaining physical budget. Every agent must recover these facts from the repo without asking Maia.
 4. Commit reusable project knowledge, scripts and safe fixtures. For restricted photos, sealed evaluation data and credentials, record only safe identifiers, access procedures, eligibility and pending status. Keep secrets, personal chats and unreleased measurements out of public history. Missing private inputs must permit a documented synthetic dry run with no accuracy claim.
 5. Each active skill must have a discoverable, plain-language procedure a person can follow. Cover setup, quick checks, 3MF verification, card intake, benchmark replay, simulation dispatch and recovery, and release verification. Document prerequisites and side effects. Provide offline or read-only examples for actions that spend money, reveal holdouts or publish changes.
 
@@ -372,6 +372,8 @@ Track cumulative material by spool, purge, machine hours and human minutes. The 
 | Bambu                                 |      2 | Ordinary calibration and independent evaluation                             |
 | Contingency                           |      2 | Integration confirmation or a documented unresolved failure                 |
 | **Remaining ceiling**                 | **10** | Includes two contingency jobs. One of the original eleven jobs is complete. |
+
+This is the ceiling as set on Dec 15. What is allotted, printed and left now: [`print-queue.md`](print-queue.md#count-against-the-remaining-ceiling-of-10).
 
 Use the existing 130 mm piece limit and validate every 3MF. Before a job, record the decision, competing predictions, minimum detectable difference, missing evidence, selected regions, assigned references, slicer settings, grams including purge, elapsed print time, manual minutes and stop rule. Combine jobs only if references and construction remain valid. Prefer cases where competing predictions diverge beyond measured repeatability. If every outcome leads to the same decision, cancel the job.
 

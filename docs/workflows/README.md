@@ -25,7 +25,7 @@ Stage 1 (one production scorecard, built; replay it with [`benchmark-replay.md`]
 
 ## Smallest prediction fixture
 
-The clean predictions of the Dec 13 card, regenerated and compared with the committed record. No photos needed; 107 s. From the repository root, after [`setup.md`](setup.md):
+The clean predictions of the Dec 13 card, regenerated and compared with the committed record. No photos needed; 73 to 129 s measured. From the repository root, after [`setup.md`](setup.md):
 
 ```bash
 cd app && mkdir -p scratch

@@ -7,7 +7,7 @@
 ## Commands
 
 ```bash
-bash tools/check.sh                 # the quick gate (also: cd app && npm run check); several minutes
+bash tools/check.sh                 # the quick gate (also: cd app && npm run check); about 15 min on a 4-core box
 ```
 
 The quick gate runs, in order:
@@ -67,3 +67,5 @@ Never spend effort on whitespace, quotes or line length by hand: `sudsy fix` doe
 ## Verified runs
 
 Dec 15 2026, c962426 plus this change: `bash tools/check.sh` printed `check OK in 235 s` (1122 tests passed, 8 skipped; 114 test files); `npx sudsy check ..` printed 0 errors, 102 warnings; `python3 -m unittest tools/tests/test_check_3mf.py` ran 6 tests, OK; `npx playwright test --list` lists 129 tests in 15 files (the e2e suite itself was not run in this step).
+
+Dec 31 2026, the 4-core dev box: the whole `tools/check.sh` took 923 s.
