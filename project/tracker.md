@@ -2,31 +2,31 @@
 
 The one place that says which step is open and what finishes it. Steps and exits come from [`release-plan-v2.md`](release-plan-v2.md) and [`research/stage2-plan-2026-12-16.md`](research/stage2-plan-2026-12-16.md); evidence and scores stay in their own files. Updated in the same commit as the work. Finished steps have one line here; their full rows and histories, and the full text of open rows as written up to Dec 30, are in [`tracker-done.md`](tracker-done.md).
 
-Updated: Dec 30 2026.
+Updated: Dec 31 2026.
 
 A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: waiting for the owner
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
-  - Waits: a new package for the timing run on the owner's PC. The owner has been told to wait with it: zip 18259771025 of Dec 30 is the old render. At most 1.8 s per sample: an overnight run; otherwise rethink.
-  - Without the owner: find why rendered layer lines are too weak and edges too sharp (research running, Dec 30), then fix it on small crops. Real photos against renders: layer lines 2.2 to 3.7 against 0.6 on the cells, 4.6 to 8.5 against 2.1 on the black strips; edge width 0.56 to 0.61 against 0.45 mm ([record](../tools/cardrender/cycles/STEPS.md), "D0, result"). Done when: both meet a limit written before the numbers (none is written yet).
+  - Waits: a new package for the timing run on the owner's PC (raw, full size, real sub-layers, drawn roughness). The owner has been told to wait with it: zip 18259771025 of Dec 30 is the old render (half size, blended cells). At most 1.8 s per half-size sample: an overnight run; otherwise rethink. At the sensor's size a sample has 4 times the pixels, so that limit is about 7.2 s (an estimate from the pixel count, not measured).
+  - Open question: D0's blotch limits and P3's sample counts rested on the old finder's evenness check, which is deleted; which measure and how many samples ([plan](research/rendered-photos-plan-2026-12-30.md), "Open: the blotch limits").
+  - Layer lines (Dec 31): the proof test ended in STOP; most of the misfit is the measure. It does not matter for finding the card ([plan](research/rendered-photos-plan-2026-12-30.md), part C, "Result"). Renders are unfit for colour and for judging line contrast. D1 also compares the black strips' line contrast in camera channels, with no pass limit.
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
-  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md), [one print of all three cards](test-prints/s3a/brown-skin-cyan-one-print.3mf).
-  - Dec 31: the tools read photos with the dialog's finder ([amendment](research/s3a-prereg-2026-12-29.md)). Four photos of the calibration card exist (one session, no dark cloth, hand-held): not the registered pair of sessions. Cards A and B were photographed on Dec 30, before the freeze; locked unread, use decided before they are opened.
-  - Waits: the registered photos of the calibration card (2 sessions of 3). Then the predictions are frozen, and only after that are cards A and B read.
+  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. The earlier photos are not used.
+  - Waits: 12 RAW photos in one sitting (calibration card 2 x 3, card A x 3, card B x 3), black backing, no grey card. The files of A and B are locked on arrival.
+  - Then, without the owner: intake, prediction freeze, open A and B, score once. After that the U.18 recalculation test.
 - **3C.2** see-through print, pure parts and mixtures: printed, photographed, scored. Grey card reference: patch 1E ([Amendment 3](research/s3c-prereg-2026-12-24.md), before any photo).
   - Waits: the transparent print (1 h 36 m, 38 g) and nine photos ([instructions](test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md), [registration](research/s3c-prereg-2026-12-24.md)). Mixture readings use the method of 2.5.
   - Also registered: a second analysis with [tiles of real size](research/s3c-finite-tile-registration-2026-12-28.md), reported after the frozen result; it never closes the gate alone.
-- **U.20** every unread patch is shown (built) and the newer card finder.
-  - The newer finder is live since Dec 30 (212f6293, owner's decision) and is the app's only card finder.
-  - Real card (Dec 31): found in 4 of 4 photos of the 3A calibration card, 21 to 60 s each on a loaded box; job 1's finder refused all four, its candidate outline within 0.23 px.
+- **U.20** every unread patch is shown (built) and the newer card finder, live since Dec 30 as the app's only one ([history](tracker-done.md)).
   - Not checked: the rest of its real test (same readings; other new card photos).
-  - Speed (Dec 30): a quarter less time on two cores, same detections ([history](tracker-done.md)). Not built (estimates): fine fits in the helpers (about 1 s of 6 on 4 cores, about 70 MB more per helper), WASM SIMD coarse search (about 15 % on 2 to 4 cores).
   - Open, lead decision: glare on a black strip below the limit; job 1 intake judges row windows only.
 - **U.11** several models in one print, step 5: open a joined two-plate file in Bambu Studio; blind test of the estimate ([design](research/multi-object.md)).
 - **U.19** split a file into its objects (built): the owner opens a split file in Studio. Known preview differences are in [history](tracker-done.md).
+
+- **Old saved data** (no step id): may data saved in the app before Dec 31 become unreadable? After a yes, the old saved-data readers and `blackModel 'patch'` are deleted.
 
 ## Open: other
 
@@ -41,7 +41,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **5.2** sealed Bambu set (later): card, then evaluation, scored once and published as it comes out. Needs 5.1, then the owner.
 - **6** release: one candidate signed off by the owner, live build verified. Needs 5.2, U.7.
 - **U.3** design system, accent colour, named menus, colour list: open.
-- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. Needs nobody: job 1 is scored, so the pinned-window follow-up can be taken up; first `cd app && npx vitest run src/lib/calibration/cardDesigns.test.ts`; done when its `it.fails` case passes as `it` and today's card reads the same.
+- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the 3A.3 score. Needs nobody: job 1 is scored, so the pinned-window follow-up can be taken up; first `cd app && npx vitest run src/lib/calibration/cardDesigns.test.ts`; done when its `it.fails` case passes as `it` and today's card reads the same.
 - **U.22** models of several files (ZIP, folder): built; done when the CI is green and a ZIP opens on the site (no live check recorded). Needs nobody: first `curl -s https://bingsubandit.github.io/p3c-recolor/manifest.json` (which build is live), then open a ZIP of two models there in a browser.
 - **U.23** transparent colours and the transparency control: peeled view and control are live. Open: speed on a laptop not timed; the chroma cut-off stays (`clearOnlyByHand`); not checked on a print ([note](research/transparent-preview-2026-12.md), [design](research/transparency-control-2026-12.md)).
 - **See-through calibration print** (no step id; follow-up of 3C, holds nothing up): [design](research/transparent-calibration-design-2026-12.md); waits for 3C.2. Nothing to print.

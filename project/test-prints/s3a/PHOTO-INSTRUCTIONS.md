@@ -15,6 +15,10 @@
 
 **Or all in one print:** `brown-skin-cyan-one-print.3mf` instead of 1 and 2, about 4 h 56 m, 59 g. Before taking the cards off, write under the feet: front card **A**, middle **B**, back **calibration**. Then photograph in the same order as below.
 
+## Which card is which
+
+The **calibration card** has two plain grey squares and a pure cyan one. In the one print of all three cards it stood at the back of the bed. The other two are the evaluation cards, A (front) and B (middle).
+
 ## Set up
 
 5. One card per photo, standing, front to the camera.
@@ -31,7 +35,8 @@
 
 ## Photos
 
-13. **Calibration card:** 3 photos. Then take camera and lamp down, set them up again, and take 3 more. Name them `S1_1` to `S1_3` and `S2_1` to `S2_3`.
-14. Send those 6 and wait. **Do not photograph cards A and B until told** (the predictions are fixed first).
-15. **Cards A and B:** 3 photos each, `A_1` to `A_3` and `B_1` to `B_3`.
-16. Remove location data before sending. A photo taken again gets the next number. Put nothing else in the folder.
+All 12 can be taken in one sitting, in this order.
+
+13. **Calibration card:** 3 photos. Then take camera and light down, set them up again, and take 3 more. Name them `S1_1` to `S1_3` and `S2_1` to `S2_3`.
+14. **Cards A and B:** 3 photos each, `A_1` to `A_3` and `B_1` to `B_3`. Do not edit or convert them: they stay unopened until the predictions are fixed.
+15. Remove location data before sending. A photo taken again gets the next number. Put nothing else in the folder.

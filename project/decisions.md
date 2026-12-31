@@ -584,3 +584,9 @@ Added after review, same day (owner: "We can't put hacky workarounds in there"):
 - The older readings block fields `rounds`, `freePairs` and `search` are no longer written (`fit.search` says `lmmap`); no old saved format is supported before launch.
 - The production scorecard's calibrated run is done again with `lmmap` (`data/benchmark/production/calibrated/`). Nothing is fitted or chosen by it.
 - `benchmark/arms.ts` and `assign.ts` now start see-through filaments with `APP_TRANSPARENT_INIT`, as the app does. It affects neither the built-in set nor the 3A.3 set (no see-through filament).
+
+## Dec 31 2026: 3A.3 photos in one sitting, earlier photos not used (lead, before any new photo)
+
+- The calibration card (2 x 3) and cards A and B (3 each) may be photographed in one sitting. A and B stay locked and unopened until the prediction freeze is committed. This changes the registered order; the rule protects against seeing the photos ([amendment](research/s3a-prereg-2026-12-29.md)).
+- The earlier photos (no dark cloth, one calibration session) are not used for the score, decided before any colour in them was read.
+- The grey card is not part of 3A.3. The owner uses a black backing; departures from the protocol are recorded when the photos arrive.
