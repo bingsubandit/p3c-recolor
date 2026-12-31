@@ -5,8 +5,9 @@
  * Invariants:
  * - A load is current only while its number in `loadSeq` (opening) or `texSeq` (converting) is; undo, redo and
  *   Clear raise both.
- * - A restore at startup is the first state of the timeline, not a step: it is marked in `installed`. What the
- *   user opens meanwhile waits for it, then replaces it.
+ * - A restore at startup is the first state of the timeline, not a step: it is marked in `installed`. An open
+ *   ends one that is still reading; if nothing comes of that open, the restore runs again. Until one of the two is
+ *   on the plate the session is not settled and nothing is saved over the stored one.
  * - Adding and completing take turns in `addQueue`, after every open asked for before them.
  * - A model is installed only once the stored setup's table is in effect (`setupRestored`).
  */
@@ -326,16 +327,47 @@ export function useOpenModels({
     [seeFn, history, fileSync],
   );
 
+  /** Clear, or an open that ends a restore: whatever is still being read or converted is not wanted. */
+  const dropLoads = () => {
+    cancelConversion();
+    addAbort.current.abort();
+    addAbort.current = new AbortController();
+    texSeq.current++;
+    loadSeq.current++;
+    setBusy(false);
+    restoreRef.current = null;
+    setProcessing(false);
+  };
   // A palette is solved on the table in effect, so a model is installed only once the stored setup's table is:
   // the old spools' table is fetched, and mixes solved before it arrives can be drawn by it too, so nothing
   // would mark them stale.
   const [startup] = useState(() => {
     let done = () => {};
     const restored = new Promise<void>((resolve) => (done = resolve));
-    let end = () => {};
-    const session = new Promise<void>((resolve) => (end = resolve));
-    return { restored, done, session, end };
+    let readDone = () => {};
+    const read = new Promise<void>((resolve) => (readDone = resolve));
+    return { restored, done, read, readDone };
   });
+  /** whether the stored session has been read: before that an open waits */
+  const sessionRead = useRef(false);
+  /** the stored project while it is not on the plate; `turn` counts its reads and the opens that ended one */
+  const restoring = useRef<{
+    turn: number;
+    again: () => void;
+    settle: () => void;
+  } | null>(null);
+  /** An open ends a restore still reading; returns what to do once the open is over. */
+  const endRestore = () => {
+    const r = restoring.current;
+    if (!r || history.state.objects.length) return;
+    const turn = ++r.turn;
+    dropLoads();
+    return () => {
+      if (turn !== r.turn) return;
+      if (history.state.objects.length) r.settle();
+      else r.again();
+    };
+  };
   const setupInEffect = useCallback(async () => {
     await startup.restored;
     await Sets.setupSettled();
@@ -348,6 +380,7 @@ export function useOpenModels({
       seq = ++loadSeq.current,
       glass?: string,
     ) => {
+      if (seq !== loadSeq.current) return false;
       setBusy(true);
       try {
         const loaded = await readThreemf(bytes, addAbort.current.signal);
@@ -571,8 +604,9 @@ export function useOpenModels({
       }
       // one number for an open, so that what was asked for while it read stays wanted
       const seq = mine ?? ++loadSeq.current;
-      // before the first await: a message about a file given meanwhile is to stay
-      setProblem(null);
+      // before the first await: a message about a file given meanwhile is to stay. A restore leaves the message of
+      // the open it follows
+      if (!restoring) setProblem(null);
       // another model: what is still being converted or restored is not wanted any more
       cancelConversion();
       texSeq.current++;
@@ -665,10 +699,20 @@ export function useOpenModels({
     ) => {
       // a folder that fails while it waits is reported when its turn comes
       if (given instanceof Promise) given.catch(() => {});
-      const open = (async () => {
-        if (!restoring) await startup.session;
+      const run = async () => {
+        const over = restoring ? undefined : endRestore();
         await openNow(given, restoring, glass, lost);
-      })();
+        over?.();
+      };
+      const open =
+        restoring || sessionRead.current
+          ? run()
+          : (async () => {
+              setBusy(true);
+              await startup.read;
+              setBusy(false);
+              await run();
+            })();
       // the restore is not waited for by name: what the user opens meanwhile is
       if (!restoring)
         addQueue.current = Promise.allSettled([addQueue.current, open]).then(
@@ -1228,28 +1272,52 @@ export function useOpenModels({
     restoreRef.current = null;
   };
 
-  const restoreFiles = useCallback(
-    async (project: ProjectState, files: StoredFile[]) => {
-      restoreRef.current = project;
-      await openFiles(files.map(toFile), true);
-      restoreRef.current = null;
-    },
-    [openFiles],
-  );
+  const readStored = async (project: ProjectState, current: () => boolean) => {
+    if (project.objects.length > 1 || project.objects[0].items)
+      return restoreMany(project);
+    const files = await loadProjectFiles(project.objects[0].record);
+    if (!files || !current()) return;
+    restoreRef.current = project;
+    await openFiles(files.map(toFile), true);
+    if (current()) restoreRef.current = null;
+  };
+  /**
+   * The stored session has been read: restore its project, if any. Resolves once that project, or what the user
+   * opened instead, is on the plate.
+   */
+  const restoreSession = (project: ProjectState | null) => {
+    const settled = new Promise<void>((resolve, reject) => {
+      if (!project) return resolve();
+      const r = {
+        turn: 0,
+        settle: () => {
+          restoring.current = null;
+          resolve();
+        },
+        again: () => {
+          const turn = ++r.turn;
+          const current = () => turn === r.turn;
+          readStored(project, current).then(
+            () => {
+              if (current()) r.settle();
+            },
+            (e: unknown) => {
+              if (current()) reject(e);
+            },
+          );
+        },
+      };
+      restoring.current = r;
+      r.again();
+    });
+    // after the read has begun, so that an open waiting for it ends it
+    sessionRead.current = true;
+    startup.readDone();
+    return settled;
+  };
   /** Files chosen for an object that lacks some: read in turn, like an added model. */
   const addFilesTo = (id: number, files: File[]) =>
     inTurn((seq) => completeRef.current(id, files, seq));
-  /** Clear: whatever is still being read or converted is not wanted. */
-  const dropLoads = () => {
-    cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
-    texSeq.current++;
-    loadSeq.current++;
-    setBusy(false);
-    restoreRef.current = null;
-    setProcessing(false);
-  };
   return {
     busy,
     processing,
@@ -1261,11 +1329,9 @@ export function useOpenModels({
     texSeq,
     convert,
     setupRestored: startup.done,
-    sessionRestored: startup.end,
+    restoreSession,
     setLoaded,
     openFiles,
-    restoreFiles,
-    restoreMany,
     addModels,
     addFilesTo,
     loadExample,

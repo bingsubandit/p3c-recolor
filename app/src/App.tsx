@@ -232,7 +232,6 @@ import {
   clearProject,
   deleteProjectFiles,
   FILES_KEY,
-  loadProjectFiles,
   loadSession,
   saveProjectFiles,
   SESSION_VERSION,
@@ -660,11 +659,9 @@ export default function App({
     texSeq,
     convert,
     setupRestored,
-    sessionRestored,
+    restoreSession,
     setLoaded,
     openFiles,
-    restoreFiles,
-    restoreMany,
     addModels,
     addFilesTo,
     loadExample,
@@ -784,26 +781,15 @@ export default function App({
           'stub_model.3mf',
           { initial: true },
         );
-      else if (
-        sess.project &&
-        (sess.project.objects.length > 1 || sess.project.objects[0].items)
-      )
-        await restoreMany(sess.project);
-      else if (sess.project) {
-        const files = await loadProjectFiles(sess.project.objects[0].record);
-        if (files) {
-          await restoreFiles(sess.project, files);
-        }
-      }
+      await restoreSession(stub ? null : sess.project);
       setHydrated(true);
-      sessionRestored();
     })().catch((e: unknown) => {
-      sessionRestored();
+      void restoreSession(null);
       // nothing is saved over the stored session, and the user is not left in an empty editor
       setExpected(null);
       throw e;
     });
-  }, [setLoaded, openFiles, restoreMany]);
+  }, [setLoaded]);
 
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
   const session = useMemo(
