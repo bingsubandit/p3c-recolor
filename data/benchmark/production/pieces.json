@@ -2411,6 +2411,252 @@
           "reason": "same"
         }
       ]
+    },
+    {
+      "pieceId": "2026-12-24-p3c-flat-tops-print-stage-3b",
+      "route": "component",
+      "title": "P3C flat tops print (stage 3B)",
+      "date": "2026-12-24",
+      "ledgerRows": 210,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0066",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0067",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0068",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0069",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0070",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0071",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0072",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0073",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0074",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "scored-once",
+        "usedFor": [],
+        "source": "scored once on Dec 24 (project/decisions.md)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-27-p3c-job-1-evaluation-cards",
+      "route": "component",
+      "title": "P3C job 1 evaluation cards",
+      "date": "2026-12-27",
+      "ledgerRows": 188,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0077",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0078",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0079",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0080",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0081",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0082",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0083",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0084",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0085",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0086",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0087",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0088",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "scored-once",
+        "usedFor": [],
+        "source": "job 1 scored once on Dec 27 (project/decisions.md)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
     }
   ]
 }

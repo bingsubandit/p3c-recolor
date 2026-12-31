@@ -35,6 +35,8 @@ step "saved data of released builds is only added to (tools/check_frozen.py, nee
 python3 ../tools/check_frozen.py
 step "tools python tests (every test in tools/tests)"
 python3 -m unittest discover -s ../tools/tests
+step "piece registry equals its generator (data/benchmark/production/test_pieces.py)"
+python3 -m unittest discover -s ../data/benchmark/production
 step "RELEASE_STATUS.md is up to date (tools/release_status.py --check)"
 python3 ../tools/release_status.py --check
 step "prediction config manifest equals the code (config/prediction-config-v1.json, stage 2 S8)"
