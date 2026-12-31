@@ -1,5 +1,5 @@
 // The migration into the one calibration store and its storage, against the stored states of the baseline
-// (userState/baseline.test.ts, tests/fixtures/calstore).
+// (tests/fixtures/calstore).
 import '../../../tests/legacyFiles';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
