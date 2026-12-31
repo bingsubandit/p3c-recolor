@@ -95,7 +95,7 @@ parsed again on restore, so the JSON stays small and the loaders remain the sing
 - v5: an object may be a share of its file (`items`: the build items it is made of; `file`: the file's name, for the title while the model is read back). Shares of one file keep one record, which is read once. The v4 to v5 migration is the identity.
 
 - Filament library (`p3c-recolor.filament-library.v1`, `calibration/library.ts`): entries and the kept `other` record may carry `printer` (catalogue model id of the printer the fit was made on, `printerKey` in `printers.ts`). Absent = P3C, because every calibration made before the field existed was made on the P3C. It is optional, so the library `version` stays 2 and no migration step runs: old files load unchanged and read as P3C (test in `lib/setMessages.test.ts`). `recordFit` and `recordFitV2` write the active printer; the trust chip and the dialog say "Calibrated on a P3C, not on this printer" only when a calibrated filament's printer differs from the active printer. Nothing in the UI marks a printer as verified.
-- Filament `material` (v3 above) now has one effect (`lib/materials.ts`): export is not restricted by material, and recipes never mix filaments of different materials (`recipePlanFor`, and the calibration plates only print recipes the table holds).
+- Filament `material` (v3 above) now has one effect (`lib/materials.ts`): neither export nor mixing is restricted by material. Every filament of a set may be mixed with every other (Maia, Dec 24) and a set of mixed types gets a warning (`lib/warnings.ts`).
 
 ## Rules
 

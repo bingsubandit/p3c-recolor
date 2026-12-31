@@ -25,7 +25,7 @@ A public, in-browser tool that recolours multicolour models (painted 3mf files a
 
 Non-physical overrides exist only to cover a model limitation. If the limitation can be fixed properly, fix it and remove the override (Maia, Dec 3). Current band-aids, each to be removed once the physical model doesn't need it:
 
-- **The black patch**: REMOVED Dec 10 (Maia) from the v1 model the site uses. It simulated black 3× stronger in a coloured mix, with a 5% floor. The v2 model keeps it only as the historical `blackModel: 'patch'` variant (`lightmodel/v2/materials.ts`).
+- **The black patch**: REMOVED Dec 10 (Maia) from the v1 model the site used then. It simulated black 3× stronger in a coloured mix, with a 5% floor. The v2 model keeps it only as the historical `blackModel: 'patch'` variant (`lightmodel/v2/materials.ts`).
 - **The black-in-colours rule**: REMOVED Dec 12 (Maia) from `app/src/lib/optimizer.ts` (`blackInColors`, `maxBlack`, the "Allow black in colored mixes" toggle). Black is an ordinary filament in the optimiser; the trust popover says black+colour mixes are the least accurate (median about 8 dE00 against about 3). Evidence: `project/research/black-bandaids-2026-12.md`.
 - **The "opaque dark" filament role**: REMOVED Dec 12 (Maia): no user flag (`opaqueDark`) and no debug override. "Has an opaque dark filament" is a direct property check of the set (`opaqueDarkIndex` in `app/src/lib/filaments.ts`) used by the set note and the calibration plate shape.
 

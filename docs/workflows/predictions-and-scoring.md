@@ -1,6 +1,6 @@
 # Pre-register predictions and score them (the Dec 13 card flow)
 
-The order matters and is fixed: **predict, commit, only then read the photos, then score once.** The Dec 13 card follows it; use the same flow for every new print.
+The order matters and is fixed: **predict, commit, only then read the photos, then score once.** The order holds for every new print. The inputs and commands below are those of the Dec 13 card only; a later print has its own registration and tools (3A.3: [`registration`](../../project/research/s3a-prereg-2026-12-29.md), `app/sims/eval_freeze.sim.ts`, `eval_score.sim.ts`).
 
 ## Inputs
 
