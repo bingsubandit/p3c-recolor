@@ -135,7 +135,6 @@ import {
   identityKeys,
   identityMatches,
   identityOfSet,
-  matchSlots,
   setKeys,
 } from './setIdentity';
 import {
@@ -1546,24 +1545,6 @@ export function setIdentity(s: FilamentSet = activeSet()): string {
   return identityOfSet(s);
 }
 
-/** Which slots of a calibration file calibrate which slots of a set: the filaments match one by one by identity. */
-export function matchCalibration(
-  c: Cal.Calibration,
-  set: FilamentSet = activeSet(),
-):
-  | { ok: true; pairs: { file: number; slot: number }[]; full: boolean }
-  | { ok: false; reason: string } {
-  return matchSlots(c, set);
-}
-
-/** Whether a calibration may be used for the active set: at least one of its filaments is in it. */
-export function calibrationCompatibility(
-  c: Cal.Calibration,
-): { ok: true } | { ok: false; reason: string } {
-  const m = matchCalibration(c);
-  return m.ok ? { ok: true } : m;
-}
-
 /** A request's origin: set id, configuration digest, storage key and a unique generation. */
 export interface RequestTicket {
   setId: string;
@@ -2050,18 +2031,6 @@ export async function keepActiveTable(): Promise<void> {
   if (text) await keepTable(setKeys(set), text, calKey(set));
 }
 
-/** What an imported calibration did, for the message the user reads. */
-export interface ImportReport {
-  /** filaments of the active set the file's fits were recorded for */
-  recorded: number;
-  /** filaments of the active set that are in the file */
-  matched: number;
-  /** the file's table was applied as it is (the filaments are the set's, in its order) */
-  tableApplied: boolean;
-  /** a partial file that does not say which of its filaments were fitted: no fits were recorded from it */
-  unknownFits: boolean;
-}
-
 const originOf = ({
   fittedAt,
   printer,
@@ -2073,102 +2042,6 @@ const originOf = ({
   source: 'import',
   stamps: { ...(fit ? { fit } : {}), ...(model ? { model } : {}) },
 });
-
-/**
- * Use a calibration file for the active set, filament by filament: the fits of the filaments the file shares with the
- * set are recorded under the file's own date and printer (an absent printer is the P3C, not the active one), also for
- * a partial or a plate-v3 file. The file's table is applied as it is only when the set's filaments are the file's in
- * the same order; otherwise the set's table is baked again from the recorded fits.
- */
-export const importCalibration = (c: Cal.Calibration): Promise<ImportReport> =>
-  holdingRefine(() => importCalibrationInner(c));
-async function importCalibrationInner(
-  c: Cal.Calibration,
-): Promise<ImportReport> {
-  const m = matchCalibration(c);
-  if (!m.ok) throw new Error(m.reason);
-  const set = activeSet();
-  if (isOldSet(set) && !m.full)
-    throw new Error(
-      'This set keeps its pre-baked table: make a copy of it, then load the file there',
-    );
-  const ticket = captureTicket();
-  const keys = identityKeys(c.meta.identity)!;
-  const slots = m.pairs.filter(
-    (p) => !c.meta.partial || c.meta.calibratedKeys?.includes(keys[p.file]),
-  );
-  const origin = originOf(c.meta);
-  const free = slots.map((p) => p.slot);
-  // a table of converted fits (meta.sharedTerms) holds albedos that no card was read for: none is a measurement
-  const measured = !c.meta.uncalibrated && c.meta.sharedTerms === undefined;
-  if (free.length && measured) {
-    if (c.modelV2) {
-      const v = c.modelV2;
-      const at = (slot: number) =>
-        m.pairs.find((p) => p.slot === slot)?.file ?? 0;
-      await recordFitV2(
-        {
-          model: {
-            ...v,
-            filaments: set.filaments.map((_, i) => v.filaments[at(i)]),
-            ...(v.measuredBase
-              ? {
-                  measuredBase: set.filaments.map(
-                    (_, i) => v.measuredBase![at(i)],
-                  ),
-                }
-              : {}),
-          },
-        },
-        free,
-        { ...(c.roofWeight ? { roofWeight: c.roofWeight } : {}) },
-        ticket,
-        origin,
-      );
-    } else {
-      const model = Cal.currentModel();
-      const f = c.model;
-      for (const p of slots) {
-        model.filaments[p.slot] = f.filaments[p.file];
-        if (f.measuredBase) {
-          model.measuredBase ??= [];
-          model.measuredBase[p.slot] = f.measuredBase[p.file];
-        }
-      }
-      Object.assign(model, {
-        rback: f.rback,
-        ri: f.ri,
-        layer: f.layer,
-        depth: f.depth,
-      });
-      await recordFit(model, free, c.roofWeight, ticket, origin);
-    }
-  }
-  const recorded = measured ? free.length : 0;
-  const report: ImportReport = {
-    recorded,
-    matched: m.pairs.length,
-    tableApplied: m.full,
-    unknownFits: !!c.meta.partial && !c.meta.calibratedKeys,
-  };
-  // the user asked for this: it needs no word that colours changed
-  toldUpTo = newestFit(set);
-  // a table that does not hold the fits now in use (a partial file over more calibrations) is not shown
-  if (report.tableApplied && !holds(c, set)) report.tableApplied = false;
-  if (report.tableApplied) {
-    if (!recorded) c = { ...c, meta: { ...c.meta, loaded: true } };
-    if (!(await Cal.applyCalibration(c, true, ticket.cal)))
-      throw new StaleResultError();
-    await keepActiveTable();
-  } else {
-    // the file's table is for other filaments or fits: the set's own table is composed from the fits and baked again
-    await Cal.dropCalibration(calKey(set));
-    seedTables.delete(set.id);
-    dirtySlots.delete(set.id);
-    await applyActive();
-  }
-  return report;
-}
 
 /** Whether the active set is using only the instant linear-mix estimate (no baked table yet). */
 export const isQuickTable = (): boolean =>

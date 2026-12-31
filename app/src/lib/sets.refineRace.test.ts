@@ -85,27 +85,6 @@ afterEach(async () => {
 });
 
 describe('a running refinement', () => {
-  it('does not bring back the old table when a calibration file replaces it', async () => {
-    const c = await refining();
-    // the same filaments in the other order: the file's table is not taken, the set's own is baked again
-    const identity = JSON.stringify(
-      (JSON.parse(c.meta.identity!) as unknown[]).toReversed(),
-    );
-    endOnRemoval();
-    await Sets.importCalibration({
-      ...c,
-      model: {
-        ...c.model,
-        filaments: c.model.filaments.toReversed(),
-        measuredBase: c.model.measuredBase?.toReversed(),
-      },
-      meta: { fittedAt: '2030-01-01T00:00:00.000Z', identity },
-    });
-    await settled();
-    expect(mem.get(SLOT) ?? null).toBeNull();
-    expect(Cal.currentCalibration()).toBeNull();
-  });
-
   it('does not write a forgotten calibration back', async () => {
     await refining();
     endOnRemoval();

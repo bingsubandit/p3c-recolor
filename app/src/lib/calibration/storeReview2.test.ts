@@ -182,44 +182,6 @@ it('reads what another tab wrote after a refused write, not the text held here (
   expect(lsMem()!.getItem('k')).toBe('theirs');
 });
 
-it('does not offer what is only the estimate of the filament (2)', async () => {
-  await start();
-  await forgetSet();
-  const file = JSON.parse(await exportUserStateText());
-  const set = Sets.activeSet();
-  const bare = {
-    ...set,
-    filaments: set.filaments.map(({ optics: _o, ...f }) => f),
-  };
-  const estimate = modelFromSet(bare).filaments;
-  file.calibrations = [
-    {
-      id: 'old-partial',
-      fittedAt: day(20),
-      printerModel: P,
-      family: 'v1',
-      source: 'calibration',
-      setId: 'one',
-      summary: { partial: true },
-      filaments: [
-        { key: key('Cyan'), mut: alb(1), alb: alb(0.3) },
-        { key: key('Magenta'), ...estimate[1] },
-      ],
-    },
-  ];
-  file.retired = [];
-  delete file.tables;
-  await install();
-  await start();
-  await forgetSet();
-  const read = readUserStateFile(JSON.stringify(file));
-  await applyImport(await planImport(read), true);
-  expect(heldCount()).toBe(1);
-  await useHeld();
-  expect(shown('Cyan')).toBe(0.3);
-  expect(shown('Magenta')).toBeUndefined();
-});
-
 const nearBlackYellow = () =>
   Sets.editActiveSet((fs) =>
     fs.map((f) => (f.name === 'Yellow' ? { ...f, hex: '#101010' } : f)),
@@ -239,20 +201,6 @@ it('keeps the table where the near-black hex is measured see-through, as a bake 
   await nearBlackYellow();
   expect(Cal.currentTable().roles?.dark).toEqual([]);
   expect(Sets.tableHoldsFits()).toBe(true);
-});
-
-it('keeps the colours of a converted file that brought no calibration (4)', async () => {
-  await start();
-  const f = Cal.toFile(Cal.currentCalibration()!);
-  await forgetSet();
-  f.meta = { ...f.meta, sharedTerms: 'k', estimateKey: 'e' };
-  const report = await Sets.importCalibration(
-    Cal.parseCalibration(JSON.stringify(f)),
-  );
-  expect([report.recorded, report.tableApplied]).toEqual([0, true]);
-  const before = Cal.currentCalibration()!.model;
-  await restart();
-  expect(Cal.currentCalibration()?.model).toEqual(before);
 });
 
 it('shows no table of the old name after a rename, tells so, and restores on renaming back (5)', async () => {
@@ -282,23 +230,6 @@ it('starts with a damaged list of sets, and keeps the text aside (6)', async () 
   await expect(Sets.restoreSetup()).resolves.toBeUndefined();
   const copy = [...mem].find(([k]) => k.startsWith(`${KEYS.setup}.damaged`));
   expect(copy?.[1]).toBe(damaged);
-});
-
-it('shows no table with estimates when a partial file is loaded over a full calibration (8)', async () => {
-  await start();
-  await calibrate(0.3, day(20));
-  const file = Cal.toFile(Cal.currentCalibration()!);
-  file.meta = {
-    ...file.meta,
-    fittedAt: day(21),
-    partial: true,
-    calibratedKeys: [key('Cyan')],
-  };
-  file.model.albedo = [alb(0.6), alb(0.9), alb(0.9)];
-  await Sets.importCalibration(Cal.parseCalibration(JSON.stringify(file)));
-  const now = Cal.currentCalibration();
-  expect(now?.model.filaments[1].alb[0]).not.toBe(0.9);
-  expect(shown('Magenta')).toBe(0.31);
 });
 
 it('clears the copies of damaged texts too, and puts them back with the rest', async () => {

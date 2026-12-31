@@ -56,40 +56,6 @@ export function identityMatches(c: Cal.Calibration, set: FilamentSet): boolean {
   );
 }
 
-/** Which slots of a calibration file calibrate which slots of a set: the filaments match one by one by identity. */
-export function matchSlots(
-  c: Cal.Calibration,
-  set: FilamentSet,
-):
-  | { ok: true; pairs: { file: number; slot: number }[]; full: boolean }
-  | { ok: false; reason: string } {
-  const have = identityKeys(c.meta.identity);
-  if (!have)
-    return {
-      ok: false,
-      reason:
-        'The file does not say which filaments it was made for, so it cannot be matched to this set',
-    };
-  if (have.length !== c.model.filaments.length)
-    return {
-      ok: false,
-      reason: 'The file lists a different number of filaments than it holds',
-    };
-  const want = setKeys(set);
-  const full = identityMatches(c, set);
-  const pairs = want.flatMap((k, slot) => {
-    // a filament in two slots: each its own where the order is the file's, else the last, which a calibration records
-    const file = full ? slot : have.lastIndexOf(k);
-    return file < 0 ? [] : [{ file, slot }];
-  });
-  if (!pairs.length)
-    return {
-      ok: false,
-      reason: 'None of the filaments in the file is in the active filament set',
-    };
-  return { ok: true, pairs, full };
-}
-
 /**
  * Digest of everything that decides what a baked table or fit means: material identities and recipe
  * inputs of the set (hex, TD, transparency, stored optics) and the printer/process settings.

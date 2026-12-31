@@ -1,8 +1,6 @@
 import { FilePicker } from '../ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { saveFile } from '../lib/download';
-import { parseCalibration } from '../lib/calibration/store';
-import * as Sets from '../lib/sets';
 import { OLD_VERSION_MESSAGE } from '../lib/oldData';
 import {
   USER_STATE_FILE,
@@ -83,18 +81,7 @@ export function useMySetup(
       } catch {
         throw new Error('The file is not valid JSON.');
       }
-      if (kind === 'calibration') {
-        const r = await Sets.importCalibration(parseCalibration(text));
-        const n = Sets.activeSet().filaments.length;
-        onMessage(
-          r.recorded
-            ? `Calibration loaded: ${r.recorded} of ${n} filaments.`
-            : r.tableApplied
-              ? 'Colours loaded. No calibration was stored from this file.'
-              : 'Nothing loaded: this file has no calibration for these filaments.',
-          { warn: !r.recorded },
-        );
-      } else if (kind === 'setup') {
+      if (kind === 'calibration' || kind === 'setup') {
         throw new Error(OLD_VERSION_MESSAGE);
       } else {
         const plan = await planImport(readUserStateFile(text));

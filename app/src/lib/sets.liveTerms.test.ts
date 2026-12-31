@@ -59,47 +59,4 @@ describe('forgetting', () => {
     expect(at(20).map((r) => r.shared?.ri)).toEqual([0.571]);
   });
 
-  it('uses the terms of a forgotten calibration when its file is loaded again', async () => {
-    await install('one-set');
-    await Sets.selectSet('one');
-    await calibrate(day(10), 0.6);
-    const file = JSON.stringify(
-      Cal.toFile({
-        model: Sets.composeModel(Sets.activeSet()),
-        table: Cal.currentTable(),
-        meta: { fittedAt: day(10), identity: Sets.setIdentity() },
-      }),
-    );
-    await forgetSet();
-    await calibrate(day(20), 0.571);
-    await forgetSet();
-    await Sets.importCalibration(Cal.parseCalibration(file));
-    expect(Sets.composeModel(Sets.activeSet()).ri).toBe(0.6);
-  });
-});
-
-describe('a calibration file of a set with mixed shared terms', () => {
-  it('does not record its converted albedos as measurements', async () => {
-    await install('mixed-terms');
-    const mixed = Sets.allSets().find((s) => Sets.sharedTermsKey(s))!;
-    await Sets.selectSet(mixed.id);
-    const before = calibrations().records;
-    const report = await Sets.importCalibration(
-      Cal.parseCalibration(
-        JSON.stringify(
-          Cal.toFile({
-            model: Sets.composeModel(Sets.activeSet()),
-            table: Cal.currentTable(),
-            meta: {
-              fittedAt: day(24),
-              identity: Sets.setIdentity(),
-              sharedTerms: Sets.sharedTermsKey(),
-            },
-          }),
-        ),
-      ),
-    );
-    expect(report.recorded).toBe(0);
-    expect(calibrations().records).toEqual(before);
-  });
 });
