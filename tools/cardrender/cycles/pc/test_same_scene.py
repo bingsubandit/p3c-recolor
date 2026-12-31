@@ -68,6 +68,16 @@ class Same(unittest.TestCase):
         self.assertFalse([j for j in jobs if "scale" in j])
         self.assertTrue(all(j["samples"] in run.KEEP for j in jobs))
 
+    def test_the_card_patch_reference_was_measured_on_this_scene(self):
+        with open(os.path.join(HERE, "expected.json")) as f:
+            stored = json.load(f)["card-patch"]["scene"]
+        self.assertEqual(
+            run.card_patch_scene(),
+            stored,
+            "the card patch's scene changed: measure it anew on Linux's processor (run.measure, seeds not the"
+            " check's) and write value, se and this hash into expected.json",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ The scenes are those of the Linux route (detect/views.py), built and shot by its
 blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py [-- --time|--batch|--check-only] [--device CPU]
 For testing the folder only: --device CPU, --minutes M, --list FILE, --skip-check (processor only)."""
 
+import hashlib
 import json
 import os
 import platform
@@ -35,6 +36,7 @@ for folder in (
     sys.path.append(os.path.join(ROOT, folder))
 sys.path.insert(0, HERE)
 
+import blocks  # noqa: E402
 import cards as cd  # noqa: E402
 import check_scenes as check  # noqa: E402
 import furnace  # noqa: E402
@@ -50,6 +52,8 @@ SEEDS, FIRST, T15 = 16, 101, 2.131
 LIMIT, SE_LIMIT = 0.003, 0.001
 # a part of the card crop with two plastics in one block and ridges, decoded pixels within the crop
 CARD_PATCH = (20, 30, 40, 40)
+CARD_SCENE = os.path.join(CARDRENDER, "render", "scenes", "card_0056.json")
+CARD_ALPHA, CARD_SPP = 0.2, 4096
 # the timing test: minutes of sampling, the longest part (samples), seconds a part aims at, decoded pixels kept
 # around the card in its sums
 MINUTES, TIME_PART, PART_SECONDS, MARGIN = 5.0, 4, 20.0, 100
@@ -99,6 +103,24 @@ def machine(cards, adapters):
     )
 
 
+def card_patch_scene():
+    """A hash of what the card patch renders: the scene file (its materials included), its meshes and material grid as
+    built from it, the roughness, window and samples. expected.json holds it beside the value measured with them."""
+    with open(CARD_SCENE) as f:
+        spec = json.load(f)
+    what = dict(spec=spec, alpha=CARD_ALPHA, patch=CARD_PATCH, spp=CARD_SPP)
+    h = hashlib.sha256(json.dumps(what, sort_keys=True).encode())
+    with tempfile.TemporaryDirectory() as tmp:
+        for part in blocks.build(spec, tmp):
+            h.update(part["grid"].astype("<i4").tobytes())
+        for name in sorted(os.listdir(tmp)):
+            verts, faces = sc.read_ply(os.path.join(tmp, name))
+            # to 0.1 um: the last bits of a float are not the scene
+            h.update(np.round(verts * 1e4).astype("<i8").tobytes())
+            h.update(faces.astype("<i4").tobytes())
+    return h.hexdigest()
+
+
 def measure(kind, name, tmp, hiprt):
     """SEEDS renders of one test scene on `kind`: a list of values per region."""
     if name in ("slab-white", "slab-black"):
@@ -122,15 +144,15 @@ def measure(kind, name, tmp, hiprt):
         furnace.look(scene, "out", 0)
         regions = dict(all=(0, 16))
     else:
-        with open(os.path.join(CARDRENDER, "render", "scenes", "card_0056.json")) as f:
+        with open(CARD_SCENE) as f:
             spec = json.load(f)
-        scene = sc.build(spec, 0.2, tmp)
+        scene = sc.build(spec, CARD_ALPHA, tmp)
         cam = spec["camera"]
         x, y = cam["crop"][0] + CARD_PATCH[0], cam["crop"][1] + CARD_PATCH[1]
         sc.film(
             scene, spec, cam["width"], cam["height"], cam["f"], (x, y, *CARD_PATCH[2:])
         )
-        case, regions = dict(spp=4096), dict(all=(0, CARD_PATCH[2]))
+        case, regions = dict(spp=CARD_SPP), dict(all=(0, CARD_PATCH[2]))
     use(scene, kind, hiprt)
     values, start = [], time.time()
     for k in range(SEEDS):
