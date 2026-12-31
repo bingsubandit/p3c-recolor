@@ -7,10 +7,25 @@
 ## Commands
 
 ```bash
-bash tools/check.sh                 # the quick gate (also: cd app && npm run check); about 4 min on a loaded 4-core box
+bash tools/check.sh                 # the quick gate (also: cd app && npm run check); several minutes
 ```
 
-The quick gate runs, in order: `tsc -b --noEmit`, a check that nothing under `app/src` imports from `project/`, the documentation link and handoff check (`python3 tools/check_docs.py`), `sudsy check` (pinned 0.0.4) over the whole repository, and the fast vitest tier. It is exactly what CI's `quick` job runs, and the pre-push hook runs it for a push to `main`, unless CI and sudsy already passed on GitHub for the pushed commit (`tools/prepush_ci.py`).
+The quick gate runs, in order:
+
+1. `tsc -b --noEmit`;
+2. no import from `project/` under `app/src` (`tools/check_no_project_imports.sh`);
+3. no sealed or Palette raw data tracked (`tools/check_no_sealed.sh`);
+4. documentation links, handoff fields, machine paths (`tools/check_docs.py`);
+5. saved data of released builds only added to (`tools/check_frozen.py`; needs the full history, so clone without `--depth`);
+6. the Python tests in `tools/tests`;
+7. the piece registry equals its generator;
+8. `RELEASE_STATUS.md` is up to date;
+9. the prediction config equals the code (`config:check`);
+10. `sudsy check` (pinned 0.0.4) over the whole repository;
+11. the build and the bundle check;
+12. the fast vitest tier.
+
+CI's `quick` job runs the same script with `--without-vitest` (steps 1 to 11); CI's `unit` shards run the tests of step 12. The pre-push hook runs all of it for a push to `main`, unless CI and sudsy already passed on GitHub for the pushed commit (`tools/prepush_ci.py`).
 
 Single steps, from `app/`:
 
@@ -32,7 +47,7 @@ npx --yes @sudsylint/sudsy@0.0.4 fix --unsafe  # apply every fix, then format (r
 npx --yes @sudsylint/sudsy@0.0.4 rules <id>    # explain a rule
 ```
 
-Never spend effort on whitespace, quotes or line length by hand: `sudsy fix` does it. Silence a finding only when it is wrong, with a `sudsy-disable-next-line <id>` comment. The existing 102 warnings are known; a check fails only on an error.
+Never spend effort on whitespace, quotes or line length by hand: `sudsy fix` does it. Silence a finding only when it is wrong, with a `sudsy-disable-next-line <id>` comment. A check fails on an error or an unformatted file, not on warnings.
 
 ## Outputs
 

@@ -224,6 +224,10 @@ class StepRows(unittest.TestCase):
         self.assertTrue(s["3C Job 1 numbers"].startswith("pending"))
         self.assertEqual(s["3C owner answers"], rs.UNKNOWN)
         self.put(rs.S3C_JOB1_NUMBERS, "{}")
+        self.put(
+            "project/decisions.md", "## Owner approvals and the 3C filament revision\n"
+        )
+        self.assertTrue(self.s3()["3C owner answers"].startswith("recorded"))
         self.assertTrue(self.s3()["3C Job 1 numbers"].startswith("in:"))
 
     def test_summary_counts(self):

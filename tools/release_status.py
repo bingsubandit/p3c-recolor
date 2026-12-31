@@ -414,7 +414,12 @@ def stage3_items(root=ROOT):
             else f"pending: no {S3C_JOB1_NUMBERS}",
         )
     )
-    rows.append(("3C owner answers", UNKNOWN))
+    rows.append(
+        (
+            "3C owner answers",
+            by_entry(root, r"Owner approvals and the 3C filament revision", "recorded"),
+        )
+    )
     return rows
 
 
