@@ -90,6 +90,12 @@ test('cleared, reloaded, restored: the same records', async ({ page }) => {
   await expect(spools(page)).toHaveCount(3);
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(state(page)).not.toHaveText(/Updating/);
+  // as any later visit finds it: the next start marks the slot's calibration as one the store holds
+  await page.reload();
+  await expect(
+    page.getByTestId('set-name').or(state(page)).first(),
+  ).toBeVisible();
+  await expect(state(page)).not.toHaveText(/Updating/);
   const before = await records(page);
   await clearSetup(page, 'Clear');
   await page.reload();

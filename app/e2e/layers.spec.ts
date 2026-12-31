@@ -123,6 +123,7 @@ const CLEAR_SETUP = JSON.stringify({
   ],
   printerId: 'bambu-p3c',
   setId: 'e2e-clear',
+  v: 2,
 });
 
 test('layers: a transparent part is exported solid in a mix with the clear filament', async ({ page }) => {

@@ -108,6 +108,8 @@ it('sets a damaged store text aside and saves what follows (1)', async () => {
 });
 
 it('says so when the store cannot be saved at the start, and saves it at the next change with room (1)', async () => {
+  // the slot holds the calibration and the store does not yet: the start records it
+  mem.delete(KEYS.calibrations);
   const free = refuse();
   await start();
   expect(storageNotice()).toBe('all');

@@ -288,6 +288,7 @@ const SETUP = JSON.stringify({
   ],
   printerId: 'bambu-p3c',
   setId: 'e2e-clear',
+  v: 2,
 });
 
 /** `setup`: the stored printer and filament setup; without one, the app's own default set */

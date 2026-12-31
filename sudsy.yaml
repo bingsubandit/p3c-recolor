@@ -24,6 +24,8 @@ exclude:
   - "project/sudsy-bugs/repro*.js"
   # a browser's stored state as a build wrote it (recalculateStored.slow.test.ts): kept byte for byte
   - "app/tests/fixtures/released/**"
+  # a setup file as the app writes it (e2e/helpers.ts importOwnerCalibration): kept byte for byte
+  - "app/e2e/ownerSetup.json"
   # bundled asset with a raw-size budget (openprinttag.test: under 150 KB); the formatted layout exceeds it
   - "app/src/assets/openprinttag.json"
   # frozen benchmark targets and masks: the committed bytes are hashed (HASHES.md); reformatting would change them

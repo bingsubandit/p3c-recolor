@@ -39,6 +39,22 @@ test('a calibration table the browser refused: not shown as calibrated after a r
   await expect(setupState(page)).toHaveText('Not saved');
   await expectTrust(page, 'Calibrated, ');
 
+  // a setup file also brings the table to keep with the stored calibration; this browser has no table at all
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((res) => {
+      const r = indexedDB.open('p3c-recolor');
+      r.onsuccess = () => res(r.result);
+    });
+    const kv = db.transaction('kv', 'readwrite').objectStore('kv');
+    kv.delete(
+      IDBKeyRange.bound(
+        'p3c-recolor.calibration-table.',
+        'p3c-recolor.calibration-table.\uffff',
+      ),
+    );
+    await new Promise((res) => (kv.transaction.oncomplete = res));
+    db.close();
+  });
   await page.evaluate(() => sessionStorage.setItem('hold', '1'));
   await page.reload();
   // the measurements were saved, the table was not: nothing says calibrated while the default table is in use

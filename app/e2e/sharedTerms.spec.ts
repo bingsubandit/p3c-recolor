@@ -25,24 +25,23 @@ async function stored(page: Page, a: Fit, b: Fit) {
     name: id,
     filaments: fs.map((f, i) => ({ slot: i + 1, name: f.name, hex: f.hex })),
   });
-  const lib = (id: string, f: Fit, day: number) => {
+  // one record per fit, as the calibration store holds it
+  const record = (f: Fit, day: number) => {
     const fittedAt = `2026-12-0${day}T12:00:00.000Z`;
-    const key = `||${f.name.toLowerCase()}|pla`;
     return {
-      version: 2,
-      entries: {
-        [key]: {
-          id: key,
-          name: f.name,
-          material: 'PLA',
-          hex: f.hex,
-          optics: { mut: [f.mut, f.mut, f.mut], alb: [f.alb, f.alb, f.alb] },
-          fittedAt,
-          source: 'calibration',
-          setId: id,
-        },
-      },
+      id: f.name,
+      fittedAt,
+      printerModel: 'bambu-p3c',
+      family: 'v1',
       shared: { ...f.t, fittedAt },
+      source: 'calibration',
+      filaments: [
+        {
+          key: `||${f.name.toLowerCase()}|pla`,
+          mut: [f.mut, f.mut, f.mut],
+          alb: [f.alb, f.alb, f.alb],
+        },
+      ],
     };
   };
   await page.addInitScript(
@@ -58,10 +57,12 @@ async function stored(page: Page, a: Fit, b: Fit) {
         setId: 'both',
         v: 2,
       }),
-      'p3c-recolor.filament-library.v1': JSON.stringify({
-        version: 2,
-        entries: {},
-        sets: { a: lib('a', a, 1), b: lib('b', b, 2) },
+      'p3c-recolor.calibrations.v1': JSON.stringify({
+        version: 1,
+        records: [record(a, 1), record(b, 2)],
+        retired: [],
+        aliases: {},
+        tables: [],
       }),
     },
   );

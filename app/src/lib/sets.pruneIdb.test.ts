@@ -72,13 +72,12 @@ describe('pruning the tables in IndexedDB', () => {
     ]);
   });
 
-  it('keeps a set the stored user state names, as a loadout or by a calibration', async () => {
+  it('keeps a set the stored user state names as a loadout', async () => {
     withLocks(fakeLocks(0));
     mem.set(
       KEYS.userState,
       JSON.stringify({
-        loadouts: [{ id: 'gone' }],
-        calibrations: [{ setId: 'fit' }],
+        loadouts: [{ id: 'gone' }, { id: 'fit' }],
       }),
     );
     kv.set(slot('fit'), estimate);

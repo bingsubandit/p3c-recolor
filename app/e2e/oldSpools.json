@@ -1,0 +1,50 @@
+{
+  "printers": [],
+  "sets": [
+    {
+      "id": "cmykw",
+      "name": "CMYKW",
+      "filaments": [
+        {
+          "slot": 1,
+          "brand": "Snapmaker",
+          "name": "Cyan",
+          "abbr": "C",
+          "hex": "#0097DA"
+        },
+        {
+          "slot": 2,
+          "brand": "Snapmaker",
+          "name": "Magenta",
+          "abbr": "M",
+          "hex": "#D80B7B"
+        },
+        {
+          "slot": 3,
+          "brand": "Snapmaker",
+          "name": "Yellow",
+          "abbr": "Y",
+          "hex": "#F7E000"
+        },
+        {
+          "slot": 4,
+          "brand": "Overture",
+          "name": "Black",
+          "abbr": "K",
+          "hex": "#0d110e",
+          "td": 0.7
+        },
+        {
+          "slot": 5,
+          "brand": "Bambu",
+          "name": "White",
+          "abbr": "W",
+          "hex": "#ffffff",
+          "td": 5
+        }
+      ]
+    }
+  ],
+  "setId": "cmykw",
+  "v": 2
+}

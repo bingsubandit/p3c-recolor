@@ -27,6 +27,7 @@ const SETUP = JSON.stringify({
   ],
   printerId: 'bambu-p3c',
   setId: 'e2e-nowhite',
+  v: 2,
 });
 
 test('a set without white: the calibration setup asks for paper, the export does not warn', async ({ page }) => {

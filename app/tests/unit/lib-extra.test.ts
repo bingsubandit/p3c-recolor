@@ -240,6 +240,7 @@ describe('corrections edge cases', () => {
     const key = recipeKey(R);
     const n = C.importJSON(
       JSON.stringify({
+        ...JSON.parse(json),
         observed: {
           [key]: { hex: '#102030' },
           bad: { hex: '#000' },

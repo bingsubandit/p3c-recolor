@@ -128,6 +128,7 @@ const CLEAR_SETUP = JSON.stringify({
   ],
   printerId: 'bambu-p3c',
   setId: 'e2e-clear',
+  v: 2,
 });
 
 test('see-through part: preview renders and the export carries the clear part settings', async ({ page }) => {

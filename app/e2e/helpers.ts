@@ -9,15 +9,13 @@ import {
   type Page,
 } from '@playwright/test';
 import type { SetupKind } from '../src/lib/setupStatus';
+// the setup as the app stores it for a browser whose one set is the old built-in spools
+import oldSpoolsSetup from './oldSpools.json' with { type: 'json' };
 
-/** The historical owner fit as an explicit calibration file (project/calibrations/): the e2e way to a calibrated set. */
+/** The historical owner fit (project/calibrations/) as a saved setup file: the e2e way to a calibrated set. */
 export const OWNER_CALIBRATION = join(
   dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  'project',
-  'calibrations',
-  'owner-p3c-2026-12-10.json',
+  'ownerSetup.json',
 );
 
 /**
@@ -25,13 +23,10 @@ export const OWNER_CALIBRATION = join(
  * owner's calibration and the tests about these filaments start from it; a new visitor gets the unbranded set.
  */
 export const oldSpools = (target: Page | BrowserContext) =>
-  target.addInitScript(() => {
+  target.addInitScript((value) => {
     if (!localStorage.getItem('p3c-recolor.setup.v1'))
-      localStorage.setItem(
-        'p3c-recolor.setup.v1',
-        JSON.stringify({ printers: [], sets: [], setId: 'cmykw' }),
-      );
-  });
+      localStorage.setItem('p3c-recolor.setup.v1', value);
+  }, JSON.stringify(oldSpoolsSetup));
 
 /** The top bar's setup chip: what is loaded. Its words say how far it can be trusted. */
 export const setupState = (page: Page) => page.getByTestId('setup-state');
@@ -188,7 +183,7 @@ export async function importOwnerCalibration(page: Page) {
   await page
     .locator('input[aria-label="Load my setup file"]')
     .setInputFiles(OWNER_CALIBRATION);
-  await expect(page.getByText(/Calibration loaded:/)).toBeVisible();
+  await expect(page.getByText(/Setup loaded:/)).toBeVisible();
   await page.getByRole('button', { name: 'Close setup' }).click();
   await expect(setup).toBeHidden();
 }

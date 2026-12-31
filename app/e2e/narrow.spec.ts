@@ -35,6 +35,7 @@ const SETUP = JSON.stringify({
   ],
   printerId: 'bambu-p3c',
   setId: 'e2e-long',
+  v: 2,
 });
 
 async function openLong(page: Page) {
