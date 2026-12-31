@@ -2,6 +2,8 @@
 
 Maia sent five RAW photos of the printed card: APC_0056 to APC_0060 (iPhone 16, DNG).
 
+The files here were made with the card finder of that time. `app/sims/card_intake.sim.ts` reads with the app dialog's finder since Dec 31: rerun these results at commit 68a8b26e.
+
 - **Stored:** in `data/photos/` (LFS), with GPS, ImageUniqueID, MakerNotes and the photoshop XMP removed.
 - **Hashes of the originals as received** (sha256):
   - APC_0056 `ce889f26…0954`

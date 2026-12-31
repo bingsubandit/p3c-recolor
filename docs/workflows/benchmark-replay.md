@@ -5,7 +5,7 @@ Scores our colour model against Bambu FilamentMixer, Prusa ColorMix and clean-ro
 ## Inputs
 
 - Our measurement ledger `data/measurements/measurements.json` and Prusa's open data `data/benchmark/prusa/*.jsonl` (plain files in the repository; no LFS needed).
-- The app's shipped optics (`app/tests/fixtures/historical/model_cone.json`, `recipes.json`; LFS: see [`setup.md`](setup.md)).
+- The historical owner fit (`app/tests/fixtures/historical/model_cone.json`, `recipes.json`; LFS: see [`setup.md`](setup.md)): the "ours, calibrated" arm of `tools/bench.py`. The app does not import it, so `--check` guards that old model, not the calibration the app runs today.
 - Python 3 with the packages `tools/bench.py` imports (the CI `bench` job installs none beyond the runner's defaults).
 
 ## Commands
@@ -35,7 +35,7 @@ MODE=full npm run benchmark:production  # decodes the four DNGs of the card, nee
 python3 tools/release_status.py       # RELEASE_STATUS.md reads latest/manifest.json
 ```
 
-- **Quick or full.** Quick (default) reads the committed `targets-v2` and `mask-v2` of `data/benchmark/production/targets/` (pinned by `HASHES.md`; no photo, no LFS) and takes about 15 s. Full decodes and measures the card photos in this run and refuses to start when they are LFS pointer files. The committed `latest/` is quick mode.
+- **Quick or full.** Quick (default) reads the committed `targets-v2` and `mask-v2` of `data/benchmark/production/targets/` (pinned by `HASHES.md`; no photo, no LFS) and takes about 15 s. Those targets were read with `card-rel-v1`; the current reader is `card-rel-v3`, so a quick run does not score today's readings. Full decodes and measures the card photos in this run and refuses to start when they are LFS pointer files. The committed `latest/` is quick mode.
 - **Arms.** `estimate` (production route from hex and TD), `E0` (linear hex mix), and the comparators `bambu` (Bambu FilamentMixer), `prusa` (Prusa ColorMix as published) and `prusa-refit` (its eleven constants refit on Prusa's fitting set only, `data/benchmark/production/comparators/prusa-refit-fitting-set.json`; refit with `python3 tools/bench/comparators.py fit`). The comparators call the formulas of `tools/bench.py` through `tools/bench/comparators.py`; they need `python3`. Each arm writes its prediction file, hashes it, and only then is it scored by hash.
 - **Outputs.** `data/benchmark/production/latest/`: `manifest.json` (schema `app/src/lib/benchmark/manifest.schema.json`; every metric slot with a value or `unknown` and a reason; the fit search of the build; `status` block that `tools/release_status.py` reads), `report.md`, `predictions-<arm>.json` (hashed bytes), `assign-<arm>.json`. The exported 3MFs are not kept.
 - **Honesty.** The Dec 13 card is opened development data, not a held-out score. Do not change a prediction, constant or detector after seeing a score; rerun and report as it comes out.

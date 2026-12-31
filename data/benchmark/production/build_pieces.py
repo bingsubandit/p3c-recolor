@@ -56,6 +56,7 @@ MATERIAL_ID = {
     "White": "Bambu PLA Jade White",
 }
 SLOT = {"Cyan": 1, "Magenta": 2, "Yellow": 3, "Black": 4, "White": 5}
+SLICED_SOURCE = "bambu-studio-cli 02.09.02.62 --slice 0 of the card 3MF (sha256 b24ae41f...); tools/gcode_check.py --cells layout.json: mean outer-wall sub-layer height per tool on the front face over the cell's layers, as a fraction of their sum (0.01 mm resolution); both faces agree"
 
 
 def recipe(label):
@@ -67,10 +68,21 @@ def recipe(label):
     return {"comps": comps, "ratios": ratios}
 
 
+def sliced(cells, region):
+    """recipeSliced and slicedSource of one region, from the parsed G-code of the card as printed."""
+    front, back = cells[region]["front"], cells[region]["back"]
+    assert (front["comps"], front["fractions"]) == (back["comps"], back["fractions"])
+    return {
+        "recipeSliced": {"comps": front["comps"], "ratios": front["fractions"]},
+        "slicedSource": SLICED_SOURCE,
+    }
+
+
 def card_piece():
     layout = load(f"{CARD}/layout.json")
     preds = load(f"{CARD}/predictions/predictions-clean.json")
     sl = load(f"{CARD}/slice_result.json")
+    cells = load(f"{CARD}/sliced_cells.json")
     intake = {i["photo"]: i for i in load(f"{CARD}/intake/intake-dll.json")["intake"]}
     assert sha(f"{CARD}/layout.json") == preds["layoutSha256"]
     plate = sl["sliced_plates"][0]
@@ -87,8 +99,7 @@ def card_piece():
                 "surface": "wall",
                 "angleDeg": 90,
                 "recipeIntended": recipe(c["label"]),
-                "recipeSliced": None,
-                "slicedSource": None,
+                **sliced(cells, f"cell{c['index']}"),
                 "assignedRefs": {
                     "k": f"strip{pair['black']}",
                     "w": f"strip{pair['white']}",
@@ -105,8 +116,7 @@ def card_piece():
                 "surface": "wall",
                 "angleDeg": 90,
                 "recipeIntended": {"comps": [4 if k else 5], "ratios": [1]},
-                "recipeSliced": None,
-                "slicedSource": None,
+                **sliced(cells, f"strip{i}"),
                 "assignedRefs": None,
                 "eligibility": {"estimate": "reference", "calibrated": "reference"},
             }
@@ -242,11 +252,6 @@ def card_piece():
             m("materials[*].td", "no TD published or recorded for Snapmaker CMYK PLA"),
             m("materials[*].tdSource", "no TD, so no source"),
             m(
-                "regions[*].recipeSliced",
-                "sliced composition per cell not parsed from G-code yet; sliced = intended, unverified",
-            ),
-            m("regions[*].slicedSource", "same"),
-            m(
                 "regions[*].assignedRefs",
                 "reference strips have no references of their own",
             ),
@@ -274,6 +279,14 @@ def photo_names(strings):
 
 
 STATUS = {
+    "P3C flat tops print (stage 3B)": (
+        "scored-once",
+        "scored once on Dec 24 (project/decisions.md)",
+    ),
+    "P3C job 1 evaluation cards": (
+        "scored-once",
+        "job 1 scored once on Dec 27 (project/decisions.md)",
+    ),
     "P3C calibration check": (
         "spent",
         "used for several model decisions (project/decisions.md; standing rules)",

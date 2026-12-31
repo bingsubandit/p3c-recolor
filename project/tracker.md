@@ -9,7 +9,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 ## Open: waiting for the owner
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
-  - Waits: the timing run on the owner's PC (the owner has zip 18259771025). At most 1.8 s per sample: an overnight run; otherwise rethink.
+  - Waits: a new package for the timing run on the owner's PC. The owner has been told to wait with it: zip 18259771025 of Dec 30 is the old render. At most 1.8 s per sample: an overnight run; otherwise rethink.
   - Without the owner: find why rendered layer lines are too weak and edges too sharp (research running, Dec 30), then fix it on small crops. Real photos against renders: layer lines 2.2 to 3.7 against 0.6 on the cells, 4.6 to 8.5 against 2.1 on the black strips; edge width 0.56 to 0.61 against 0.45 mm ([record](../tools/cardrender/cycles/STEPS.md), "D0, result"). Done when: both meet a limit written before the numbers (none is written yet).
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.

@@ -20,7 +20,7 @@ jobs:
       matrix:
         include:
           - name: detect-line-24-keep
-            run: ../detect/views.py line ../../../out --samples 24 --keep
+            run: ../detect/views.py line ../../../out --samples 24 --keep --scale 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

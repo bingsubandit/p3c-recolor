@@ -8,6 +8,8 @@ import numpy as np
 import assets
 import stage
 
+from scene import ALPHA_RANGE
+
 STRATA = dict(
     ordinary=dict(
         azimuth=(-40.0, 40.0),
@@ -60,8 +62,8 @@ def lamp(rng, side, distance):
     )
 
 
-def cell_materials(rng, count, mut):
-    """Cell colours at random, not our filaments: extinction log-uniform from half to twice our filaments' range,
+def plastics(rng, count, mut):
+    """One plastic per filament slot, colours at random, not our filaments: extinction log-uniform from half to twice our filaments' range,
     albedo uniform per channel."""
     lo, hi = 0.5 * np.min(mut), 2 * np.max(mut)
     return [
@@ -132,7 +134,13 @@ def scene(stratum, index, salt="d1-dev"):
         ),
         occluder=occluder,
         offsets=offsets,
-        cells=cell_materials(rng, len(plan["cells"]), stage.filament_extinctions()),
+        plastics=plastics(
+            rng,
+            max(s for c in plan["cells"] for s in c["slots"]),
+            stage.filament_extinctions(),
+        ),
+        # the fine roughness is not measured: drawn from its range, never set by look
+        alpha=float(rng.uniform(*ALPHA_RANGE)),
     )
 
 
