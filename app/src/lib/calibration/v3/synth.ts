@@ -307,21 +307,6 @@ export function regions(
   return out;
 }
 
-/** The area a box id is meant to lie in. */
-export function featureRegion(
-  plan: PlateV3Plan,
-  photo: 'F' | 'T',
-  id: string,
-): V3[] {
-  const rs = regions(plan, photo);
-  const [, kind, a] = id.split(':');
-  if (kind === 'pinMid' || kind === 'pinLow') {
-    const r = rs.find((q) => q.id === `F:pin:${a}`)!;
-    return r.quad;
-  }
-  return rs.find((q) => q.id === id)!.quad;
-}
-
 export type Rgb = [number, number, number];
 
 export interface SceneOpts {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchFilament, matchKey, matchLoadout } from './match';
+import { matchFilament, matchKey } from './match';
 import {
   emptyUserState,
   type CalibrationRecord,
@@ -68,27 +68,29 @@ describe('matchFilament', () => {
   });
 });
 
-describe('matchLoadout', () => {
+/** State of every head of the loadout, by the matcher of one filament key. */
+const heads = (s: ReturnType<typeof state>) =>
+  s.loadouts[0].heads.map((k) =>
+    k === null ? 'estimate' : matchKey(s.calibrations, k, 'bambu-p3c').state,
+  );
+const done = (s: ReturnType<typeof state>) =>
+  heads(s).filter((h) => h !== 'estimate').length;
+
+describe('the heads of a loadout', () => {
   const all = rec('r1', '2026-12-01T00:00:00Z', [C, M, Y, K, W]);
 
   it('a reorder, a head count change or a swapped filament never refuses the whole calibration', () => {
     const s = state([all], [C, M, Y, K, W]);
-    expect(matchLoadout(s, 'a', 'bambu-p3c').summary).toBe('5 of 5 calibrated');
+    expect(done(s)).toBe(5);
     // reordered
     const re = state([all], [W, K, Y, M, C]);
-    expect(matchLoadout(re, 'a', 'bambu-p3c').summary).toBe(
-      '5 of 5 calibrated',
-    );
+    expect(done(re)).toBe(5);
     // fewer heads
     const fewer = state([all], [C, W]);
-    expect(matchLoadout(fewer, 'a', 'bambu-p3c').summary).toBe(
-      '2 of 2 calibrated',
-    );
+    expect(heads(fewer)).toEqual(['calibrated', 'calibrated']);
     // one filament swapped for another: only the new one is an estimate
     const swapped = state([all], [C, M, Y, K, 'acme||white|pla']);
-    const m = matchLoadout(swapped, 'a', 'bambu-p3c');
-    expect(m.summary).toBe('4 of 5 calibrated');
-    expect(m.heads.map((h) => h.state)).toEqual([
+    expect(heads(swapped)).toEqual([
       'calibrated',
       'calibrated',
       'calibrated',
@@ -99,26 +101,16 @@ describe('matchLoadout', () => {
 
   it('swapping a filament out and back returns its calibration', () => {
     const cal = [all];
-    expect(
-      matchLoadout(
-        state(cal, [C, M, Y, K, 'acme||white|pla']),
-        'a',
-        'bambu-p3c',
-      ).calibrated,
-    ).toBe(4);
-    expect(
-      matchLoadout(state(cal, [C, M, Y, K, W]), 'a', 'bambu-p3c').calibrated,
-    ).toBe(5);
+    expect(done(state(cal, [C, M, Y, K, 'acme||white|pla']))).toBe(4);
+    expect(done(state(cal, [C, M, Y, K, W]))).toBe(5);
   });
 
-  it('an empty head is not counted, and a held record never calibrates', () => {
+  it('an empty head is an estimate, and a held record never calibrates', () => {
     const held = rec('h', '2026-12-02T00:00:00Z', [C], 'bambu-p3c', {
       held: true,
     });
     const s = state([held], [C, null]);
-    const m = matchLoadout(s, 'a', 'bambu-p3c');
-    expect(m.summary).toBe('0 of 1 calibrated');
-    expect(m.heads[1]).toEqual({ key: null, state: 'estimate' });
+    expect(heads(s)).toEqual(['estimate', 'estimate']);
   });
 
   it('another printer model gives "elsewhere" and a fit on this model wins over a newer one elsewhere', () => {
@@ -157,8 +149,8 @@ describe('matchLoadout', () => {
         aliases: [],
       },
     ];
-    expect(matchLoadout(s, 'a', 'bambu-p3c').summary).toBe('1 of 1 calibrated');
+    expect(done(s)).toBe(1);
     s.filaments[0] = { ...s.filaments[0], hex: '#0086D6' };
-    expect(matchLoadout(s, 'a', 'bambu-p3c').summary).toBe('1 of 1 calibrated');
+    expect(done(s)).toBe(1);
   });
 });

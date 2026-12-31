@@ -76,7 +76,6 @@ import {
 import { CardPhotos } from './CardPhotos';
 import { MissMap, SavedMisses } from './MissMap';
 import { useEstimates } from './useEstimates';
-import { PlatePhotos } from './PlatePhotos';
 import { SwatchCalibration } from './SwatchCalibration';
 import {
   Button,
@@ -679,7 +678,6 @@ function CardCalibration({
           {msg.text}
         </Message>
       )}
-      {isDebug() && <PlatePhotos />}
     </Dialog>
   );
 }

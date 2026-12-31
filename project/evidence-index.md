@@ -2,6 +2,8 @@
 
 One row per data set and question. Details: `data/measurements/README.md`. Rows last checked Dec 30 2026.
 
+Reproduction: scripts of finished studies (`app/sims`, `app/scripts` and what only they used) are in git history at commit `6855e68`; `git worktree add ../repro 6855e68` gives the whole tree to run them in.
+
 Dec 27: the Dec 13 card was read again by card-rel-v2 (ledger 3e, targets-v3) as job 1's calibration input (preregistration Amendment 5). Same photos, not a new data set.
 Dec 27: job 1 was scored on 25 RAW photos of its cards (12 accepted), provisional, backing assumed dark ([results](research/job1-results-2026-12-27.md)). All 25 are now opened development data (reader, renderer); they score nothing again.
 Dec 28: job 1 scored again with the other methods given the same Dec 13 card ([comparison](research/fair-comparison-2026-12-28.md)); opened data and our home ground, so it does not decide who is better. Neutral tests: 3A.3 and the sealed Bambu set.

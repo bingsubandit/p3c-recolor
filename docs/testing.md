@@ -41,7 +41,7 @@ Measured Dec 12 on the 4-core dev box (LFS files for `app/public`, `src/assets`,
 | MC (`lightmodel`, `calibration`)                      | 4 CI shards, 3.4 to 9.5 min each (job wall); `calibrate.*.test.ts` is three files of 230 to 390 s         | each shard under 10 min                      |
 | Slow (`*.slow.test.ts`)                               | CI job 11.5 min: card coverage files about 670 s each, detector matrix about 380 s, big models about 70 s | `slow` CI job under 10 min (over today)      |
 
-How derived: total = measured wall time plus about 15 percent headroom, rounded; per-test caps are about 5x the median of the tests in that tier, so a single test cannot hide a 10x regression. Today's outliers (`synthV3`, `sets`, `persistence`, `pinLayoutComparison`, `devTasks`, `setMessages`, `CalibrationDialog` big-set test, `rebake`) are over the caps and are listed in `coverage-gaps.md` batch 9 to be shrunk or moved.
+How derived: total = measured wall time plus about 15 percent headroom, rounded; per-test caps are about 5x the median of the tests in that tier, so a single test cannot hide a 10x regression. Today's outliers (`sets`, `persistence`, `setMessages`, `CalibrationDialog` big-set test, `rebake`) are over the caps and are listed in `coverage-gaps.md` batch 9 to be shrunk or moved.
 
 Where slow tests go: anything over its cap, or needing Monte Carlo, runs on GitHub Actions: `sim.yml` for ablations and fits, `verify-nightly.yml` for physics verification, and a slow Playwright tier for long e2e (tag the title `@slow`, run with `--grep @slow` in its own CI job, skip with `--grep-invert @slow` in the fast tier). Slow tests still exist and still must pass; they just do not gate the dev loop.
 

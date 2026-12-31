@@ -3,11 +3,19 @@ import type { LensWarp } from '../raw/lens';
 import type { RGB } from '../../color';
 import type { ColorAssignment, Recipe } from '../../types';
 import type { ObsGeometry, RecipeRef } from '../../lightmodel/v2/types';
-import type { ImageLike, Pt } from '../measure';
+import type { Pt } from '../measure';
 import type { QualityIssue } from '../photoQuality';
-import type { PaperNormalisation, PaperStrip } from './paper';
 
 export type V3 = [number, number, number];
+
+export interface PaperNormalisation {
+  mode: 'paper';
+  cells: number;
+  /** brightest over dimmest paper cell (mean of the channels) along the piece: the falloff that was removed */
+  falloff: number;
+  /** per-channel factor applied after the division by the paper (1 without an anchor) */
+  scale: RGB;
+}
 
 export type FeatureKind =
   | 'wall'
@@ -171,23 +179,6 @@ export interface ClickPoint {
   sigma?: number;
 }
 
-export interface V3Photo {
-  id: PhotoId;
-  /** Index of the plan piece this photo shows. */
-  piece: number;
-  image: ImageLike;
-  clicks: ClickPoint[];
-  /**
-   * Held-out check corners: clicked like the fit points but not used in the fit; their reprojection error
-   * through the fitted camera is the honest measure of the click precision (see quality.ts).
-   */
-  checks?: ClickPoint[];
-  /** Linear RAW input: gamma is fixed at 1. */
-  raw?: boolean;
-  /** White paper beside the piece (paper reference path, see paper.ts). */
-  paper?: PaperStrip;
-}
-
 export interface RawReading {
   /** Feature id, matching FeatureBox ids from the layout. */
   id: string;
@@ -271,46 +262,4 @@ export interface ObservationV2 {
   warnings: string[];
   /** True when a translucent K reference makes the observation depend on the model. */
   refModelDependent?: boolean;
-}
-
-/** Error class of a joint-likelihood window: one estimated model-error scale per class (fitv2/joint.ts). */
-export type JointClass = 'wall' | 'roof' | 'top' | 'wedge' | 'pinW' | 'pinK';
-
-/**
- * One window of one photo as the joint likelihood sees it (fitv2/joint.ts): the raw decoded-linear mean of the
- * window, the recipe and geometry the optics predict for it (samples and the W and K pins alike) and where it lies
- * in the photo's light field. Photos of the same view and piece (frames) are separate photos with their own nuisances.
- */
-export interface JointWindow {
-  /** Layout box id (shared by the frames of a view). */
-  id: string;
-  /** Photo key: type, piece and frame, e.g. 'F0.1'. */
-  photoKey: string;
-  photo: PhotoId;
-  piece: number;
-  frame: number;
-  feature: FeatureKind;
-  role: 'sample' | 'W' | 'K';
-  recipe: RecipeRef;
-  geometry: ObsGeometry;
-  orient: Orient;
-  cls: JointClass;
-  /** Field group of the photo (the surfaces that have their own scale: walls, roofs, tops). */
-  group: number;
-  /** Position along the piece in [-1, 1] and the window height, mm. */
-  u: number;
-  z: number;
-  /** Raw decoded-linear mean of the window. */
-  raw: RGB;
-  /** Relative sd of the mean from pixel statistics and window placement (not model error). */
-  statRel: number;
-  n: number;
-  clipFrac: number;
-  crushFrac: number;
-  /** W pins: darkness of the neighbouring units per channel (bleed regressor); 0 elsewhere. */
-  dark?: RGB;
-  /** Glare statistics of the window, kept as a hint for the user interface only. */
-  glare?: GlareStats;
-  /** Channels left out of the likelihood of this window (sensitivity studies; default none). */
-  dropChannels?: number[];
 }

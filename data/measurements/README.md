@@ -1569,6 +1569,8 @@ Reference strips (raw linear sRGB, window rows 3.5 to 6.5 mm) are in `measuremen
 
 ## P3C flat tops print (stage 3B). Printed for the registration of Dec 23, nine photos Dec 24, scored once Dec 24
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 - Files: `project/test-prints/s3b-flat-tops/` (registration, predictions, `READOUT-FREEZE.md`, `scores.json`); every window of every photo (tiles, white strips, black lines): `flat_tops/windows.json`.
 - Photos: nine RAW (APC_0066 to 0074, iPhone 16, daylight, white paper, the print turned between shots). Not in the repo; their SHA-256 are in the rows. Corners marked from the images (`READOUT-FREEZE.md`, AMENDMENT2 and 3). Cropped overlays without metadata: `project/measurements/overlays/flat_tops/`.
 - Normalisation: each window by its own black line and white strip only, on the bases of the prediction arm (`estimate`, `card`). Combined value per tile: mean of the passing photos (guards G3 to G5, reference tests, glare and back light across photos); set-aside photos and reasons are in the `combined` rows.

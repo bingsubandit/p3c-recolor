@@ -171,7 +171,7 @@ jobs:
           # weights: Playwright shards by test count in file order and the slow specs sort first, so shard 1 gets
           # the smaller part, per browser from measured test times
           - browser: chromium
-            projects: --project=chromium --project=chromium-dev
+            projects: --project=chromium
             weights: "3:7"
           - browser: webkit
             projects: --project=webkit

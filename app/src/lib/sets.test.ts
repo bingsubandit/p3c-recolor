@@ -16,12 +16,6 @@ import {
   quickTable,
   setRoles,
   validateSet,
-  estimateBakeSeconds,
-  estimateTableSeconds,
-  ESTIMATE_COLD_BAKES,
-  ESTIMATE_COLD_BAKE_RECIPES,
-  ESTIMATE_ENGINE_CPU_S,
-  MAX_COMPONENTS,
   type FilamentSet,
 } from './filaments';
 import { bakeRecipes } from './lightmodel/bakeCore';
@@ -201,30 +195,9 @@ describe('default optics and tables', () => {
     expect(m.filaments[1].alb).toEqual([0.5, 0.6, 0.7]);
   });
   it('estimates bake effort', () => {
-    expect(estimateBakeSeconds(1905, 4000, 4)).toBeGreaterThan(80);
     expect(photonsForTime(1905, 4)).toBeGreaterThanOrEqual(3500);
     expect(photonsForTime(231, 4)).toBe(6000);
     expect(photonsForTime(100000, 1)).toBe(2000);
-  });
-  it('the estimate hint is calibrated on the measured cold bakes (S1): within 30 % of each, the reference table has 1905 recipes', () => {
-    expect(planRecipes(5, MAX_COMPONENTS).count).toBe(
-      ESTIMATE_COLD_BAKE_RECIPES,
-    );
-    for (const m of ESTIMATE_COLD_BAKES) {
-      const t = estimateTableSeconds(ESTIMATE_COLD_BAKE_RECIPES, m.workers);
-      expect(
-        Math.abs(t / m.seconds - 1),
-        `${m.cores} cores ${m.workers} workers`,
-      ).toBeLessThan(0.3);
-    }
-    // more workers are faster, the cost grows with the recipes, and nothing else enters (not the photons of the rule)
-    expect(estimateTableSeconds(1905, 4)).toBeLessThan(
-      estimateTableSeconds(1905, 2),
-    );
-    expect(estimateTableSeconds(100, 2)).toBeLessThan(
-      estimateTableSeconds(1905, 2),
-    );
-    expect(ESTIMATE_ENGINE_CPU_S).toBeGreaterThan(0);
   });
   it('the quick table covers the plan and carries labels and roles', () => {
     const set = preset('rgbw');

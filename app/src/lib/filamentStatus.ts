@@ -37,10 +37,6 @@ export function filamentCalStates(
   });
 }
 
-/** Filaments that count in "N of M filaments calibrated": calibrated, here or on another printer. */
-export const calibratedCount = (cal: readonly FilamentCal[]): number =>
-  cal.filter((c) => c.state !== 'uncalibrated').length;
-
 /** Names of the filaments of the recipe that are not calibrated (empty: the prediction is as certain as it gets). */
 export function uncalibratedIn(
   recipe: Recipe,
@@ -78,15 +74,6 @@ export function calibrationSummary(
   return times.length
     ? `calibrated ${new Date(Math.max(...times)).toISOString().slice(0, 10)}`
     : 'calibrated';
-}
-
-/** Plain-language tooltip of a filament's state. */
-export function calTip(c: FilamentCal, printerName?: string): string {
-  if (c.state === 'calibrated') return `${c.name} is calibrated.`;
-  if (c.state === 'reference') return `${c.name}: used as reference.`;
-  if (c.state === 'elsewhere')
-    return `${c.name}: calibrated on ${printerName ? `a ${printerName}` : 'another printer'}. Calibrating on this one is more accurate.`;
-  return `${c.name}: not calibrated, less certain (estimated from colour and TD).`;
 }
 
 export const CAL_LABEL: Record<CalState, string> = {

@@ -4,11 +4,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  CalCount,
-  FilamentChip,
-  FilamentDots,
-} from '../../src/components/FilamentStatus';
 import { Meter, MixBar, mixLabel } from '../../src/ui/Meter';
 import { Inspector } from '../../src/components/Inspector';
 import { DEFAULT_PARAMS } from '../../src/lib/optimizer';
@@ -246,94 +241,6 @@ describe('palette rows and calibration state', () => {
 });
 
 describe('calibration state per filament', () => {
-  it('chips: icon, state class, accessible name and tooltip for the three states', () => {
-    const cal = filamentCalStates(
-      [
-        st(1),
-        st(2, { calibrated: false }),
-        st(3, { printer: 'bambu-x1-carbon' }),
-      ],
-      'bambu-p3c',
-    );
-    const { container } = render(
-      <>
-        {cal.map((c) => (
-          <FilamentChip key={c.slot} cal={c} filament={FILS[c.slot - 1]} />
-        ))}
-      </>,
-    );
-    const chips = container.querySelectorAll('.calchip');
-    expect([...chips].map((c) => c.getAttribute('data-state'))).toEqual([
-      'calibrated',
-      'uncalibrated',
-      'elsewhere',
-    ]);
-    expect(chips[0]).toHaveAccessibleName('Cyan: calibrated');
-    expect(chips[1]).toHaveAccessibleName('Magenta: not calibrated');
-    expect(chips[2]).toHaveAccessibleName(
-      'Yellow: calibrated on another printer',
-    );
-    expect(chips[1].getAttribute('data-tip')).toMatch(
-      /not calibrated.*less certain/,
-    );
-    expect(chips[2].getAttribute('data-tip')).toMatch(
-      /calibrated on a X1 Carbon/,
-    );
-    for (const c of chips) expect(c.querySelector('.calic svg')).not.toBeNull();
-  });
-
-  it('the dots strip has one dot per filament with its state', () => {
-    render(<FilamentDots cal={CAL} filaments={FILS} />);
-    const items = within(
-      screen.getByRole('list', { name: 'Filament calibration' }),
-    ).getAllByRole('listitem');
-    expect(items).toHaveLength(5);
-    expect(items[3]).toHaveAccessibleName('Black: not calibrated');
-    expect(items[0]).toHaveAccessibleName('Cyan: calibrated');
-  });
-
-  it('"N of M filaments calibrated" with a link to calibrate the rest, absent when all are done', async () => {
-    const user = userEvent.setup();
-    const onCalibrate = vi.fn();
-    const { rerender } = render(
-      <CalCount cal={CAL} filaments={FILS} onCalibrate={onCalibrate} />,
-    );
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '4 of 5 filaments calibrated',
-    );
-    await user.click(
-      screen.getByRole('button', { name: 'Calibrate the rest' }),
-    );
-    expect(onCalibrate).toHaveBeenCalled();
-    rerender(
-      <CalCount
-        cal={filamentCalStates(
-          FILS.map((_, i) => st(i + 1)),
-          'bambu-p3c',
-        )}
-        filaments={FILS}
-        onCalibrate={onCalibrate}
-      />,
-    );
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '5 of 5 filaments calibrated',
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Calibrate the rest' }),
-    ).toBeNull();
-  });
-
-  it('counts a filament calibrated on another printer as calibrated', () => {
-    const cal = filamentCalStates(
-      [st(1, { printer: 'bambu-x1-carbon' }), st(2, { calibrated: false })],
-      'bambu-p3c',
-    );
-    render(<CalCount cal={cal} filaments={FILS} onCalibrate={vi.fn()} />);
-    expect(screen.getByTestId('cal-count')).toHaveTextContent(
-      '1 of 2 filaments calibrated',
-    );
-  });
-
   it('the setup chip shows one spool per filament with its ring, the name and the state', async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();

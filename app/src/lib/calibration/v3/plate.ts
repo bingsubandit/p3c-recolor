@@ -1,4 +1,4 @@
-// Calibration plate v3: constants, recipe selection and unit plan, and the 3mf build (port of
+// Calibration plate v3: constants, recipe selection and unit plan (port of
 // calplate_v3_make.py, generalised to any filament set by roles). CMYKW gives geometry A': 16 units in two pieces of 8.
 import { hexToLab, hexToLin, linToHex } from '../../color';
 import { chooseReferencePair } from '../referenceContrast';
@@ -15,24 +15,8 @@ import { getActivePrinter } from '../../printers';
 import { CALIBRATION_MAX_MIXED_SLOTS } from '../../printers/slots';
 import { getActiveBed } from '../../printers';
 import type { Box } from '../../printers/catalogue';
-import type { TexturedRaw } from '../../textured/types';
-import { encodePaint } from '../../threemf/paint';
-import {
-  exportP3C,
-  planSlots,
-  TEST_PRINT_PROJECT_OVERRIDES,
-} from '../../threemf/export';
-import type { ColorAssignment, LoadedModel, Recipe } from '../../types';
-import {
-  BASE_THICK,
-  PIECE_PITCH_Y,
-  STRIP_ROW_PITCH,
-  UNIT_Y0,
-  buildPlateParts,
-  partBounds,
-  physState,
-  type PlatePart,
-} from './mesh';
+import { planSlots } from '../../threemf/export';
+import type { ColorAssignment, Recipe } from '../../types';
 import { rowOffsets } from './pins';
 import type {
   PieceSpec,
@@ -46,6 +30,12 @@ import type {
 /** Plain wording when the set leaves nothing to calibrate (a single filament, or no mix that can be printed). */
 export const NO_MIX_MESSAGE =
   'Add at least a second filament to calibrate mixes.';
+
+/** Distance between the row pieces, mm. */
+export const PIECE_PITCH_Y = 28;
+
+/** Source extruder (paint state) printing a physical slot: units use their own index + 1. */
+const physState = (slot: number): number => 100 + slot;
 
 /** Constants of the generator, in mm. */
 
@@ -550,116 +540,3 @@ function assignmentFor2(source: number, recipe: Recipe): ColorAssignment {
     return { sourceExtruder: source, recipe, previewHex: previewFor(recipe) };
   }
 }
-
-/** Settings on the object (everything inherits them unless a part sets its own). */
-export const OBJECT_SETTINGS: Record<string, string> = {
-  layer_height: '0.2',
-  top_shell_layers: '20',
-  bottom_shell_layers: '20',
-  top_shell_thickness: '0',
-  bottom_shell_thickness: '0',
-  sparse_infill_density: '100%',
-  sparse_infill_pattern: 'zig-zag',
-};
-export const SOLID_SETTINGS: Record<string, string> = {
-  top_shell_layers: '20',
-  bottom_shell_layers: '20',
-  sparse_infill_density: '100%',
-  sparse_infill_pattern: 'zig-zag',
-};
-export const TOWER_SETTINGS: Record<string, string> = {
-  wall_loops: '3',
-  sparse_infill_density: '0%',
-  top_shell_layers: '5',
-  bottom_shell_layers: '5',
-};
-
-/** Fail loudly when the prime tower would overlap a part or leave the bed. */
-export function checkTower(plan: PlanV3, parts: PlatePart[]): void {
-  const { x: ox, y: oy } = plan.geometry.origin;
-  const x0 = plan.wipeTower.x + ox,
-    y0 = plan.wipeTower.y + oy,
-    s = GEOM.TOWER_SIZE;
-  const [ux0, uy0, ux1, uy1] = getActiveBed().usable;
-  if (x0 < ux0 || y0 < uy0 || x0 + s > ux1 || y0 + s > uy1)
-    throw new Error('Prime tower does not fit on the bed');
-  for (const p of parts) {
-    const { lo, hi } = partBounds(p);
-    if (lo[0] < x0 + s && hi[0] > x0 && lo[1] < y0 + s && hi[1] > y0)
-      throw new Error(`Prime tower overlaps part "${p.name}"`);
-  }
-}
-
-export interface PlateV3Result {
-  bytes: Uint8Array;
-  plan: PlateV3Plan;
-  model: LoadedModel;
-  parts: PlatePart[];
-}
-
-/** Build the plate as a P3C project 3mf: one object of separate parts with per-part settings. */
-export async function buildCalibrationPrintV3(
-  plan: PlateV3Plan,
-): Promise<PlateV3Result> {
-  const p = plan as PlanV3;
-  const wipe = p.wipeTower ?? { x: GEOM.TOWER_XY[0], y: GEOM.TOWER_XY[1] };
-  const parts = buildPlateParts(plan);
-  checkTower({ ...p, wipeTower: wipe }, parts);
-
-  const vOut: number[] = [];
-  const tOut: number[] = [];
-  const states: number[] = [];
-  const rawParts: NonNullable<TexturedRaw['parts']> = [];
-  for (const part of parts) {
-    const base = vOut.length / 3;
-    for (const v of part.V) vOut.push(...v);
-    rawParts.push({
-      name: part.name,
-      state: part.state,
-      first: tOut.length / 3,
-      count: part.F.length,
-      settings: part.kind === 'tower' ? TOWER_SETTINGS : SOLID_SETTINGS,
-    });
-    for (const f of part.F) {
-      tOut.push(base + f[0], base + f[1], base + f[2]);
-      states.push(part.state);
-    }
-  }
-  const verts = Float32Array.from(vOut);
-  const tris = Uint32Array.from(tOut);
-  const positions = new Float32Array(tris.length * 3);
-  tris.forEach((v, i) =>
-    positions.set(verts.subarray(v * 3, v * 3 + 3), i * 3),
-  );
-  const dominant = physState(plan.refW);
-  const raw: TexturedRaw = {
-    kind: 'textured',
-    verts,
-    tris,
-    nSource: Math.max(...states),
-    paint: states.map((st) => encodePaint({ state: st })),
-    dominantState: dominant,
-    parts: rawParts,
-    settings: { ...OBJECT_SETTINGS },
-  };
-  const model: LoadedModel = {
-    positions,
-    states: Uint16Array.from(states),
-    usedExtruders: [...new Set(states)].sort((a, b) => a - b),
-    sourcePalette: plan.assignments.map((a) => a.previewHex),
-    raw,
-  };
-  const { x: ox, y: oy } = plan.geometry.origin;
-  const bytes = await exportP3C(model, plan.assignments, {
-    projectOverrides: {
-      ...TEST_PRINT_PROJECT_OVERRIDES,
-      enable_mixed_color_sublayer: '1',
-      enable_prime_tower: '1',
-      wipe_tower_x: [(wipe.x + ox).toString()],
-      wipe_tower_y: [(wipe.y + oy).toString()],
-    },
-  });
-  return { bytes, plan, model, parts };
-}
-
-export { UNIT_Y0, STRIP_ROW_PITCH, PIECE_PITCH_Y, BASE_THICK };

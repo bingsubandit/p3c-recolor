@@ -2,7 +2,7 @@
 // made in: for a filament key the newest non-held fit made on the active printer's model counts as calibrated, else
 // the newest fit on any printer counts as made elsewhere, else the filament is an estimate. Every reader (preview,
 // trust chip, panel, landing, export) goes through here.
-import type { CalibrationRecord, UserState } from './schema';
+import type { CalibrationRecord } from './schema';
 
 export type MatchState = 'calibrated' | 'elsewhere' | 'estimate';
 
@@ -78,28 +78,5 @@ export function matchKey(
           printerModel: m.pick.printerModel,
         }
       : {}),
-  };
-}
-
-/** Per head of a loadout, and the summary line ("4 of 5 calibrated"). */
-export function matchLoadout(
-  state: UserState,
-  loadoutId: string,
-  printerModel: string,
-  family: 'v1' | 'v2' = 'v1',
-): { heads: HeadMatch[]; calibrated: number; total: number; summary: string } {
-  const loadout = state.loadouts.find((l) => l.id === loadoutId);
-  const heads: HeadMatch[] = (loadout?.heads ?? []).map((k) =>
-    k === null
-      ? { key: null, state: 'estimate' as const }
-      : matchKey(state.calibrations, k, printerModel, family),
-  );
-  const used = heads.filter((h) => h.key !== null);
-  const calibrated = used.filter((h) => h.state !== 'estimate').length;
-  return {
-    heads,
-    calibrated,
-    total: used.length,
-    summary: `${calibrated} of ${used.length} calibrated`,
   };
 }

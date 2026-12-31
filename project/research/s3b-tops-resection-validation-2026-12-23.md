@@ -2,6 +2,8 @@
 
 Adopted as AMENDMENT4 of `project/test-prints/s3b-tops/READOUT-FREEZE.md` after the second validation (at the end). The first part below is the record of the first one, as written then.
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 ## First validation: FAIL
 
 **Verdict.** The pre-stated pass rule was not met: rules 1 to 3 pass, rule 4 does not. The feature is **not** merged and there is no AMENDMENT4. Marking stays as registered (every face corner, twice; `project/test-prints/s3b-tops/READOUT-FREEZE.md`). No frozen file, prediction, window, decision rule or pass mark on `main` changed. When this was written `main` held no photo and no click file of this print; no photo, sealed file or locked set was opened.

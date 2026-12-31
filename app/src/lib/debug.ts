@@ -3,11 +3,6 @@ export const isDebug = (): boolean =>
   typeof location !== 'undefined' &&
   new URLSearchParams(location.search).has('debug');
 
-/** `?dev` in the URL opens the dev marking-task page (not linked from the normal UI; `?debug` links to it). */
-export const isDev = (): boolean =>
-  typeof location !== 'undefined' &&
-  new URLSearchParams(location.search).has('dev');
-
 /**
  * `?calphotons=N` in the URL runs the calibration fit, the rebake and the sloped faces' colours with N photons instead of the accuracy
  * defaults (for the end-to-end test of the code path; the result is noisy, never use it for a real fit).

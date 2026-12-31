@@ -22,7 +22,6 @@
   "include": [
     "vite.config.ts",
     "buildInfo.ts",
-    "devMarking.ts",
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.smoke.config.ts"

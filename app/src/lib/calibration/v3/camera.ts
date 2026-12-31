@@ -86,11 +86,6 @@ export function project(cam: CameraModel, p: V3): Pt {
   return cam.lens ? warpPoint(cam.lens, x, y) : { x, y };
 }
 
-export const projectQuad = (
-  cam: CameraModel,
-  q: [V3, V3, V3, V3],
-): [Pt, Pt, Pt, Pt] => q.map((p) => project(cam, p)) as [Pt, Pt, Pt, Pt];
-
 function rms(P: number[], pts: ClickPoint[]): number {
   const cam: CameraModel = { kind: 'dlt', P, rmsPx: 0 };
   let s = 0;
@@ -441,29 +436,4 @@ export function cameraCentre(cam: CameraModel): V3 {
   const x = solve(M, [-P[3], -P[7], -P[11]]);
   if (!x) throw new Error('Degenerate camera.');
   return [x[0], x[1], x[2]];
-}
-
-/** Back-project an image point onto the plane z = height (plate mm). */
-export function unprojectToZ(cam: CameraModel, p: Pt, z: number): V3 {
-  const P = cam.P;
-  // (P0 - x P2) . X = -(P03 - x P23) etc. with X = (x, y, z, 1): solve the 2x2 system for x, y
-  const a = [
-    [P[0] - p.x * P[8], P[1] - p.x * P[9]],
-    [P[4] - p.y * P[8], P[5] - p.y * P[9]],
-  ];
-  const b = [
-    -(P[2] - p.x * P[10]) * z - (P[3] - p.x * P[11]),
-    -(P[6] - p.y * P[10]) * z - (P[7] - p.y * P[11]),
-  ];
-  const s = solve(a, b);
-  if (!s) throw new Error('Degenerate camera.');
-  return [s[0], s[1], z];
-}
-
-/** Reprojection error (px) of each held-out check point through a fitted camera. */
-export function checkErrors(cam: CameraModel, checks: ClickPoint[]): number[] {
-  return checks.map((c) => {
-    const q = project(cam, c.world);
-    return Math.hypot(q.x - c.px.x, q.y - c.px.y);
-  });
 }
