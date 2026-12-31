@@ -169,12 +169,6 @@ describe('stored shapes', () => {
         modelId: 'bambu-p1s',
         slotRoles: ['colour', 'other'],
       },
-      {
-        id: 'bambu-p3c-6head',
-        name: 'old',
-        physicalSlots: 6,
-        maxMixComponents: 3,
-      },
     ],
     sets: [custom],
     printerId: 'p-x',

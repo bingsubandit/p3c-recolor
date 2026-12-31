@@ -1,6 +1,5 @@
 // The unified user state (`p3c-recolor.user-state.v1`): everything the site remembers about the user's printers,
 // filaments and calibrations in one document, the same shape in storage and in an exported file.
-import { P3C_ID, isRetiredPrinterId } from '../printers';
 import type { RGB } from '../color';
 import { cardPlanId, hash53 } from '../calibration/card';
 import {
@@ -275,9 +274,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
         : 'missing id, name or heads',
     (x) => x as unknown as Printer,
     (p) => p.id,
-  ).filter((p) => !isRetiredPrinterId(p.id));
-  const printerIdOf = (id: string): string =>
-    isRetiredPrinterId(id) ? P3C_ID : id;
+  );
   const loadouts = list<Loadout>(
     'loadouts',
     (x) =>
@@ -294,7 +291,6 @@ export function parseUserState(raw: unknown): ParsedUserState {
     ...(Array.isArray(only)
       ? { calibrationOnly: only.filter((i) => Number.isInteger(i)) }
       : {}),
-    ...(l.printerId ? { printerId: printerIdOf(l.printerId) } : {}),
   }));
   const calibrations = list<CalibrationRecord>(
     'calibrations',
@@ -388,7 +384,7 @@ export function parseUserState(raw: unknown): ParsedUserState {
   const active = isObj(raw.active)
     ? {
         ...(str(raw.active.printerId)
-          ? { printerId: printerIdOf(raw.active.printerId) }
+          ? { printerId: raw.active.printerId }
           : {}),
         ...(str(raw.active.loadoutId)
           ? { loadoutId: raw.active.loadoutId }

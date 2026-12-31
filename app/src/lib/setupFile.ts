@@ -13,7 +13,6 @@ import {
 import { seeThroughKind } from './filaments/seeKind';
 import {
   MAX_MIX_COMPONENTS,
-  isRetiredPrinterId,
   P3C_PROFILE,
   type PrinterProfile,
 } from './printers';
@@ -76,13 +75,13 @@ export function readSetup(j: Partial<SetupState>): SetupState {
   return fitPrinter({
     printers: cleanPrinters(j.printers ?? []),
     sets: withDefault((j.sets ?? []).map(cleanSet)),
-    printerId: isRetiredPrinterId(printerId) ? P3C_PROFILE.id : printerId,
+    printerId,
     setId: j.setId ?? DEFAULT_SET_ID,
   });
 }
 
 const cleanPrinters = (xs: unknown[]): PrinterProfile[] =>
-  xs.filter((x) => !(isObj(x) && isRetiredPrinterId(x.id))).map(cleanPrinter);
+  xs.map(cleanPrinter);
 
 /** The stored setup; null when there is none of this version or it does not read. */
 export function storedSetup(): SetupState | null {

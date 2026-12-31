@@ -96,12 +96,6 @@ export const P3C_PROFILE: PrinterProfile = {
 
 export { MAX_PHYSICAL_SLOTS, MAX_STUDIO_MIXED, MAX_STUDIO_TOTAL, firstValue };
 
-/** Printer ids of the removed head-count setting; saved data naming one means the P3C. */
-export const isRetiredPrinterId = (id: unknown): boolean =>
-  id === 'bambu-p3c-heads' ||
-  id === 'bambu-p3c-6head' ||
-  id === 'bambu-p3c-6head-colour';
-
 export const P3C_TEMPLATE: ProjectTemplate = {
   settings: p3cSettings as unknown as Settings,
   sliceInfo: p3cSliceInfo,

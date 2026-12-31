@@ -8,7 +8,7 @@ import { slotKeyOf, slotRecord, type StoredTexts } from '../calibration/slotFits
 import type { RGB } from '../color';
 import { isUntouchedDefault, SETUP_VERSION, withDefault } from '../defaultSets';
 import type { FilamentSet, SetFilament } from '../filaments';
-import { P3C_ID, P3C_PROFILE, isRetiredPrinterId } from '../printers';
+import { P3C_ID, P3C_PROFILE } from '../printers';
 import { KEYS } from '../state/storage';
 import { loadLightPrefs } from '../viewerLightPrefs';
 import { filamentKey, identityOfLegacy } from './identity';
@@ -75,7 +75,6 @@ export function userStateOfTexts(
   );
   if (isObj(setup)) {
     (Array.isArray(setup.printers) ? setup.printers : []).forEach((p, i) => {
-      if (isObj(p) && isRetiredPrinterId(p.id)) return;
       const r = printerOf(p);
       if (r) printers.set(r.id, r);
       else skip(`${KEYS.setup} printers[${i}]`, 'not a printer profile');
@@ -86,9 +85,7 @@ export function userStateOfTexts(
       else skip(`${KEYS.setup} sets[${i}]`, 'not a filament set');
     });
     if (typeof setup.printerId === 'string')
-      activePrinter = isRetiredPrinterId(setup.printerId)
-        ? P3C_ID
-        : setup.printerId;
+      activePrinter = setup.printerId;
     if (typeof setup.setId === 'string') activeSet = setup.setId;
   } else if (setup !== undefined) skip(KEYS.setup, 'not an object');
   const sets = withDefault(customSets);
