@@ -1,5 +1,7 @@
 # Plan of the Dec 29 evaluation, steps 0 to 2: predictions first, results after
 
+Scripts, scenes and options cited below that are no longer in the tree are at commit b94b61d1.
+
 Plan and pass / stop lines: [evaluation](../../../project/research/rendered-photos-evaluation-2026-12-29.md), section 5.
 Opened development photos only. Each block of predictions is committed before the run it speaks of.
 

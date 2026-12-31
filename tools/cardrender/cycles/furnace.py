@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 import numpy as np
-import check
+import check_scenes as check
 
 ALPHAS, ANGLES, SEEDS, FIRST = (0.1, 0.2, 0.4), (0, 45, 70), 16, 201
 
@@ -32,7 +32,7 @@ def look(scene, where, angle, depth=0.6):
 
 
 def slab(alpha, distribution, spp, threads):
-    """check.py's slab with albedo 1, no floor, and the surface asked for."""
+    """the test slab with albedo 1, no floor, and the surface asked for."""
     import bpy
 
     case = dict(kind="slab", depth=1.2, mat=dict(sigma=7.5, albedo=1.0), spp=spp)

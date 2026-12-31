@@ -1,43 +1,59 @@
-name: Card render Cycles check
-# Blender Cycles accuracy checks (tools/cardrender/CYCLES.md). Start by hand or by a push to the cardrender-render
-# branch that changes the check.
+name: Card render detection scene
+# One detection scene on the current route (tools/cardrender/detect): rendered with Blender Cycles, put through the
+# camera chain and read by the app's decoder and card finder. Start by hand.
 on:
   workflow_dispatch:
-  push:
-    branches: [cardrender-render]
-    paths:
-      ["tools/cardrender/cycles/**", ".github/workflows/cardrender-cycles.yml"]
+    inputs:
+      scene:
+        description: line, confirm, or STRATUM:INDEX of detect/draw.py
+        default: line
+      samples:
+        description: Samples a pixel (the route's default is 6)
+        default: "6"
 permissions:
   contents: read
 jobs:
   render:
-    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 6
-      matrix:
-        include:
-          - name: detect-line-24-keep
-            run: ../detect/views.py line ../../../out --samples 24 --keep --scale 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
-      - run: pip install bpy==5.3.1 numpy scipy OpenEXR
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
       - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
         run: |
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
           sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
           grep -c "max=65536" "$f"
-      - run: mkdir out && cd tools/cardrender/cycles && python ${{ matrix.run }} | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - name: Render
         shell: bash
+        env:
+          SCENE: ${{ inputs.scene }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          python tools/cardrender/detect/views.py "$SCENE" out/view --samples "$SAMPLES" \
+            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - name: Made photo
+        run: |
+          mkdir tags && cp tools/cardrender/render/scenes/card_0056.tags.json tags/
+          python tools/cardrender/detect/snap.py out/photos tags out/view
+      - name: Read by the app
+        working-directory: app
+        run: |
+          npm ci
+          PHOTOS="$GITHUB_WORKSPACE/out/photos" OUT="$GITHUB_WORKSPACE/out/read" \
+            npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.name }}
+          name: detection-scene
           path: out
           retention-days: 14

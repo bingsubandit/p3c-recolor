@@ -173,6 +173,15 @@ correlation [4]: one simulator went from 0.18 to 0.84 after its settings were ch
 **Lead, Dec 30:** adopted. R1 is skipped, so dark cells and black subtraction are not tuned on renders. D3's size follows
 the pilot's cost per scene, as in the table above.
 
+## Open: the blotch limits of D0 and P3 (Dec 31)
+
+D0's limits (median band residual at most 0.3 grey levels, median chi-square at most 4) were measured with `bands.py`,
+a copy of the evenness check of the finder of that day (`cardDetect.ts`, `stripsUniform`), and P3's sample counts (up to
+4096 at half size, the same paths as 1024 at the sensor's size) come from them. The app's finder judges the strips' ends
+differently (nearest reference level, not pixel noise), and `bands.py` is deleted with the other old routes (commit
+b94b61d1). So P3 has no measure to pass at present. No new limit is set here. To decide before P3: what measure of
+noise a detection render must meet with the present finder, and so how many samples it needs.
+
 ## Rejected
 
 - More samples for step 2: the comparison was between different cards; less noise does not mend that.

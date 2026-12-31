@@ -11,7 +11,7 @@ for folder in (os.path.join(HERE, ".."), os.path.join(HERE, "..", "cycles")):
     sys.path.insert(0, folder)
 
 import card  # noqa: E402
-import compare  # noqa: E402
+import colorimetry  # noqa: E402
 import exact  # noqa: E402
 
 
@@ -24,7 +24,7 @@ def slab(sigma_t, albedo, depth=6.0, streams=64):
 def reading(cell, black, white):
     """(cell - black) / (white - black) on the reader's base colours."""
     part = (cell - black) / (white - black)
-    return part * (compare.WHITE - compare.BLACK) + compare.BLACK
+    return part * (colorimetry.WHITE - colorimetry.BLACK) + colorimetry.BLACK
 
 
 def true_readings():

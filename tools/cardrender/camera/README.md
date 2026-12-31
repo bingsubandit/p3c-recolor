@@ -45,7 +45,7 @@ as 1 from the RAW file of this photo), unclipped, without noise or denoising.
   the sensor's photon and read variance, at most 1 (`../render/to_chain.py` measures it from half the samples). The
   chain then adds only the rest: Gaussian noise with the sensor's white spectrum minus the render's noise as the lens
   spread leaves it, so that both together are white with the sensor's variance. The render's noise must be white between
-  samples and close to Gaussian (`../cycles/noise.py`). Without the key the sensor's whole noise is added, and the
+  samples and close to Gaussian (measured by `../cycles/noise.py`, at commit b94b61d1). Without the key the sensor's whole noise is added, and the
   render's variance should then be at most a tenth of it. With `--green-filter noise` the render's own green noise
   stays unfiltered.
 

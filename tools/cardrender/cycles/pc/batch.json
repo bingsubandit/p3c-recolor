@@ -1,6 +1,6 @@
 {
   "scenes": [
-    { "scene": "line", "samples": 4096 },
-    { "scene": "confirm", "samples": 4096 }
+    { "scene": "line", "samples": 1024 },
+    { "scene": "confirm", "samples": 1024 }
   ]
 }

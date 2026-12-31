@@ -1,6 +1,6 @@
 Timing test on your graphics card (about 15 minutes of your time)
 
-1. Unpack the zip (right-click, "Extract All") to the desktop. About 3 GB of free space is needed.
+1. Unpack the zip (right-click, "Extract All") to the desktop. About 5 GB of free space is needed.
 2. Double-click run.bat. A black window says what it is doing and how long it will take.
 3. It checks your graphics card against known values, then renders one picture for 5 minutes to measure its speed.
    Some steps show nothing for several minutes: leave the window open.

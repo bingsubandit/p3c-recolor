@@ -2,14 +2,15 @@
 
 The one place that says which step is open and what finishes it. Steps and exits come from [`release-plan-v2.md`](release-plan-v2.md) and [`research/stage2-plan-2026-12-16.md`](research/stage2-plan-2026-12-16.md); evidence and scores stay in their own files. Updated in the same commit as the work. Finished steps have one line here; their full rows and histories, and the full text of open rows as written up to Dec 30, are in [`tracker-done.md`](tracker-done.md).
 
-Updated: Dec 30 2026.
+Updated: Dec 31 2026.
 
 A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: waiting for the owner
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
-  - Waits: the timing run on the owner's PC (the owner has zip 18259771025). At most 1.8 s per sample: an overnight run; otherwise rethink.
+  - Waits: the running proof test of the layer lines (run 52869755263), then a new PC zip and the timing run on it. Zip 18259771025, which the owner has, is the old render (half size, blended cells): not to be timed. At the sensor's size a sample has 4 times the pixels, so the same 1.8 s per half-size sample is 7.2 s: an overnight run; otherwise rethink.
+  - Open question: D0's blotch limits and P3's sample counts rested on the old finder's evenness check, which is deleted; which measure and how many samples ([plan](research/rendered-photos-plan-2026-12-30.md), "Open: the blotch limits").
   - Without the owner: find why rendered layer lines are too weak and edges too sharp (research running, Dec 30), then fix it on small crops. Real photos against renders: layer lines 2.2 to 3.7 against 0.6 on the cells, 4.6 to 8.5 against 2.1 on the black strips; edge width 0.56 to 0.61 against 0.45 mm ([record](../tools/cardrender/cycles/STEPS.md), "D0, result"). Done when: both meet a limit written before the numbers (none is written yet).
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.

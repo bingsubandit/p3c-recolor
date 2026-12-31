@@ -32,7 +32,6 @@ def run(
     unit=None,
     halves=False,
     tree=False,
-    guiding=False,
     seed=2,
 ):
     import bpy
@@ -48,9 +47,8 @@ def run(
     cam = spec["camera"]
     with tempfile.TemporaryDirectory() as tmp:
         scene = sc.build(spec, alpha, tmp, threads)
-        # both unbiased: which lamp a path asks, and where it goes next. The engine checks ran without them.
+        # unbiased: which lamp a path asks. The engine checks ran without it.
         scene.cycles.use_light_tree = tree
-        scene.cycles.use_guiding = guiding
         layer = scene.view_layers[0]
         for i in range(len(real)):
             layer.lightgroups.add(name=f"L{i}")

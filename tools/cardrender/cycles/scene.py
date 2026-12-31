@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Render a scene file of render/scenes with Cycles: the same block, optics, lights and camera that render.py gives
-Mitsuba. Runs with `bpy` or inside Blender's own Python.
+"""Render a scene file of render/scenes with Cycles: the block, its optics, lights and camera. Runs with `bpy` or inside Blender's own Python.
 
 python scene.py SCENE.json OUT [--scale 8] [--margin 64] [--alpha 0.2] [--samples N] [--batch B] [--device CPU|HIP]
 
@@ -22,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in (HERE, os.path.join(HERE, "..", "render")):
     sys.path.insert(0, folder)
 
-import check  # noqa: E402
-import render  # noqa: E402
+import blocks  # noqa: E402
+import check_scenes as check  # noqa: E402
 
 SENSOR_MM = (
     36.0
@@ -160,7 +159,7 @@ def build(spec, alpha, tmp, threads=0):
         g = nodes.new("ShaderNodeBsdfGlass")
         g.distribution = "MULTI_GGX"
         g.inputs["Roughness"].default_value = float(np.sqrt(alpha))
-        g.inputs["IOR"].default_value = render.N_REFR
+        g.inputs["IOR"].default_value = blocks.N_REFR
         return g
 
     def matt(value):
@@ -171,7 +170,7 @@ def build(spec, alpha, tmp, threads=0):
 
         return make
 
-    for part in render.build(spec, tmp):
+    for part in blocks.build(spec, tmp):
         i, block = part["index"], part["block"]
         shell, dark = surface_material(f"glass{i}", glass), surface_material(
             f"dark{i}", matt(0.0)

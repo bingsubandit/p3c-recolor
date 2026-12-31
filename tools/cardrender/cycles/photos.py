@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in (HERE, os.path.join(HERE, "..", "render"), os.path.join(HERE, "..")):
     sys.path.insert(0, folder)
 
-import compare  # noqa: E402
+import colorimetry  # noqa: E402
 import lightfit  # noqa: E402
 import reader  # noqa: E402
 
@@ -145,14 +145,14 @@ def moved_in_a_set(one, two=None):
     for i in range(len(one)):
         d1 = one[i] - np.delete(one, i, 0).mean(0)
         if two is None:
-            out.append(compare.de00(one[i], np.delete(one, i, 0).mean(0)))
+            out.append(colorimetry.de00(one[i], np.delete(one, i, 0).mean(0)))
             continue
         d2 = two[i] - np.delete(two, i, 0).mean(0)
         at = (one.mean(0) + two.mean(0)) / 2
         out.append(
             (
-                compare.de00(at, at + (d1 + d2)) ** 2
-                - compare.de00(at, at + (d1 - d2)) ** 2
+                colorimetry.de00(at, at + (d1 + d2)) ** 2
+                - colorimetry.de00(at, at + (d1 - d2)) ** 2
             )
             / 4
         )
@@ -203,7 +203,7 @@ def read(folders):
                 ]
                 one, two = (reader.readings(*half) for half in lit)
                 # half the difference of two renders of one photo is the noise left in their mean
-                noise.append(compare.de00(one, two) / 2)
+                noise.append(colorimetry.de00(one, two) / 2)
                 photos.append(reader.readings(*[(x + y) / 2 for x, y in zip(*lit)]))
                 first.append(one)
                 second.append(two)
@@ -236,7 +236,6 @@ def main():
     r.add_argument("--alpha", type=float, required=True)
     r.add_argument("--frame-samples", type=int, default=192)
     r.add_argument("--light-tree", action="store_true")
-    r.add_argument("--guiding", action="store_true")
     r.add_argument("--seed", type=int, default=2, help="the first of the two renders")
     sub.add_parser("read").add_argument("dirs", nargs="+")
     a = ap.parse_args()
@@ -257,7 +256,6 @@ def main():
         unit=render_radiance(spec["lights"]),
         halves=True,
         tree=a.light_tree,
-        guiding=a.guiding,
         seed=a.seed,
     )
     path = os.path.join(a.out, "facts.json")

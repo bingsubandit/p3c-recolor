@@ -1,5 +1,5 @@
-// The card the app gives users today (planCard() of the default set, with the front tab), as numbers for the renderer's
-// detection pilot (tools/cardrender/detect).
+// The card the app gives users today (planCard() of the default set, with the front tab), as numbers for the
+// renderer (tools/cardrender/card.json).
 // Run: OUT=<file.json> npx vitest run -c sims/vitest.sims.config.ts sims/card_plan_dump.sim.ts
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';

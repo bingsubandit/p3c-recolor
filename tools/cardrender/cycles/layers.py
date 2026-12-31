@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """The layer-line proof test of ../../../project/research/rendered-photos-plan-2026-12-30.md, part C (where its cells,
-measure and limits are registered), and the timing of sub-layered against blended detection scenes.
+measure and limits are registered).
 
 python layers.py render ALPHA GROUP OUT        GROUP = k/n: every n-th of the ten cells; the black strips go with 0/n
-python layers.py time OUT [--samples N]        one process per run: scene build, render and peak memory
 python layers.py score RENDERS PHOTO           PHOTO = prefix of the local decode (.f32 linear sRGB, .json); private
 
-`render` and `time` need bpy; `score` needs numpy and scipy."""
+`render` needs bpy; `score` needs numpy and scipy."""
 
 import argparse
-import copy
 import glob
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import time
@@ -136,84 +133,6 @@ def render(alpha, group, out):
         print(
             f"{label} a{alpha}: build {built:.1f} s, render {taken:.1f} s", flush=True
         )
-
-
-def blended_detection(spec, rows):
-    """The detection scene with one averaged plastic per cell (extinction and scattering by share); without `rows`
-    also without the sub-layer rows of the mesh, as before sub-layers."""
-    import render
-
-    spec = copy.deepcopy(spec)
-    for cell in spec["blocks"][0]["cells"]:
-        if not np.ndim(cell[4]):
-            continue
-        shares = np.array(cell[5]) / sum(cell[5])
-        ext = np.array([spec["materials"][m]["sigma_t"] for m in cell[4]])
-        albedo = np.array([spec["materials"][m]["albedo"] for m in cell[4]])
-        total = shares @ ext
-        cell[4] = len(spec["materials"])
-        spec["materials"].append(
-            dict(
-                sigma_t=total.tolist(),
-                albedo=(shares @ (ext * albedo) / total).tolist(),
-            )
-        )
-    if not rows:
-        render.sublayer_rows = lambda *a: np.zeros(0)
-    return spec
-
-
-def time_one(variant, out, samples):
-    """One whole detection line scene, raw, scale 2: seconds to build and to render, and the process's peak memory."""
-    import resource
-
-    import draw
-    import stage
-    import views
-
-    d = draw.line_scene()
-    spec = stage.spec(d)
-    if variant != "layered":
-        spec = blended_detection(spec, rows=variant == "blended")
-    with tempfile.TemporaryDirectory() as tmp:
-        start = time.time()
-        blender = views.prepare(d, spec, tmp, folder=os.path.dirname(out) + "-assets")
-        built = time.time() - start
-        meshes = __import__("bpy").data.meshes
-        triangles = sum(len(m.polygons) for m in meshes)
-        start = time.time()
-        views.shoot(blender, spec, tmp, samples, d["seed"], views.SCALE)
-        taken = time.time() - start
-    facts = dict(
-        variant=variant,
-        samples=samples,
-        build_s=round(built, 1),
-        render_s=round(taken, 1),
-        peak_mb=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
-        faces=triangles,
-    )
-    with open(out, "w") as f:
-        json.dump(facts, f)
-    print(json.dumps(facts), flush=True)
-
-
-def timing(out, samples):
-    import assets
-    import draw
-    import stage
-
-    os.makedirs(out, exist_ok=True)
-    # fetched before, so that no build time holds a download
-    d = draw.line_scene()
-    wanted = [d["hdri"]] + [
-        p["texture"] for p in stage.surroundings(d) if "texture" in p
-    ]
-    for one in wanted:
-        assets.fetch(one, out + "-assets")
-    for i, variant in enumerate(("before", "layered", "blended", "before", "layered")):
-        path = os.path.join(out, f"time{i}-{variant}.json")
-        args = [sys.executable, __file__, "time-one", variant, path]
-        subprocess.run(args + ["--samples", str(samples)], check=True)
 
 
 def camera(picture, scale, share, channel):
@@ -362,23 +281,12 @@ def main():
     r.add_argument("alpha", type=float)
     r.add_argument("group")
     r.add_argument("out")
-    t = sub.add_parser("time")
-    t.add_argument("out")
-    o = sub.add_parser("time-one")
-    o.add_argument("variant", choices=["before", "blended", "layered"])
-    o.add_argument("out")
-    for q in (t, o):
-        q.add_argument("--samples", type=int, default=2)
     s = sub.add_parser("score")
     s.add_argument("renders")
     s.add_argument("photo")
     a = ap.parse_args()
     if a.what == "render":
         render(a.alpha, a.group, a.out)
-    elif a.what == "time":
-        timing(a.out, a.samples)
-    elif a.what == "time-one":
-        time_one(a.variant, a.out, a.samples)
     else:
         score(a.renders, a.photo)
 

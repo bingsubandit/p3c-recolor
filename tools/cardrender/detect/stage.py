@@ -1,4 +1,4 @@
-"""The detection scenes: the card the app gives users today (card_today.json), with the print's irregularity and cell
+"""The detection scenes: the card the app gives users today (card.json), with the print's irregularity and cell
 colours of one draw (draw.py), on creased paper on a textured table, in a photographed room (assets.py), with lamps of a
 size and place and sometimes a hand or phone between them and the card. A scene file as render/ uses them (the
 plastics), plus matt objects around. Units mm, z up, the card's face at y = 0, the camera at y < 0."""
@@ -29,8 +29,7 @@ TARGET = photos.TARGET
 
 
 def card():
-    with open(os.path.join(HERE, "card_today.json")) as f:
-        return json.load(f)
+    return card_optics.layout()
 
 
 def filament_extinctions():

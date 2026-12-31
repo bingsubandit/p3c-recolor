@@ -1,5 +1,5 @@
-"""Statistics of a card photo in linear light (green), the list of the generator's criterion (README.md).
-A photo is (rgb[h, w, 3] linear sRGB as the app's RAW decode gives it, corners, camera->sRGB matrix, noise profile)."""
+"""Statistics of a card photo's green channel in linear light, as real_stats.json holds them for the four Dec 13
+photos: layer lines, the white strips' levels and the edges."""
 
 import numpy as np
 
@@ -27,12 +27,10 @@ def project(hm, u, v):
 
 
 class Photo:
-    def __init__(self, rgb, corners, cm, noise):
+    def __init__(self, rgb, corners):
         self.a = rgb
         self.hm = homography(corners)
         self.hi = np.linalg.inv(self.hm)
-        self.m = np.array(cm).reshape(3, 3)
-        self.noise = noise
 
     def box(self, u0, u1, v0, v1):
         """(u, v, inside mask, rgb, grid shape) of the pixels of a card rectangle."""
@@ -52,12 +50,6 @@ class Photo:
     def median(self, u0, u1, v0, v1):
         _, _, k, i, _ = self.box(u0, u1, v0, v1)
         return float(np.median(i[k, 1])) if k.sum() > 5 else np.nan
-
-    def noise_var(self, rgb):
-        """Variance of each output channel from the DNG noise model (in camera colour, two greens averaged)."""
-        cam = np.maximum(rgb @ np.linalg.inv(self.m).T, 0)
-        s, o = self.noise
-        return (s * cam + o) * np.array([1, 0.5, 1]) @ (self.m.T**2)
 
 
 def windows():
@@ -89,7 +81,8 @@ def residual(u, v, k, i):
     return y - basis @ np.linalg.lstsq(basis[k], y[k], rcond=None)[0]
 
 
-def texture(p):
+def lines(p):
+    """Amplitude of the layer lines (4.6 to 5.4 per mm up the card) in the flat patches, % of their level."""
     rows = {}
     for kind, u0, u1, v0, v1 in windows():
         u, v, k, i, _ = p.box(u0, u1, v0, v1)
@@ -97,29 +90,13 @@ def texture(p):
             continue
         e = residual(u, v, k, i)[k, 1]
         e = e - e.mean()
-        sd = e.std()
-        nz = np.sqrt(np.median(p.noise_var(i[k])[:, 1])) / i[k, 1].mean()
-        key = np.floor(u[k] - u0).astype(int) * 100 + np.floor(v[k] - v0).astype(int)
-        _, inv, ct = np.unique(key, return_inverse=True, return_counts=True)
-        mu = np.bincount(inv, e) / ct
-        ok = ct > 0.8 * ct.max()
-        block = mu[ok].std(ddof=1) if ok.sum() > 3 else np.nan
-        per = (block / sd) ** 2 * np.median(ct)
         amp = lambda f: np.hypot(
             (e * np.cos(2 * np.pi * v[k] * f)).mean(),
             (e * np.sin(2 * np.pi * v[k] * f)).mean(),
         ) * np.sqrt(2)
         line = max(amp(f) for f in np.linspace(4.6, 5.4, 41))
-        rows.setdefault(kind, []).append(
-            (100 * np.sqrt(max(0, sd**2 - nz**2)), 100 * block, per, 100 * line)
-        )
-    out = {}
-    for kind, r in rows.items():
-        x = np.nanmedian(np.array(r), 0)
-        out["texture_" + kind], out["line_" + kind] = x[0], x[3]
-        if kind == "white":
-            out["block_white"], out["perSample_white"] = x[1], x[2]
-    return out
+        rows.setdefault(kind, []).append(100 * line)
+    return {"line_" + kind: np.nanmedian(r) for kind, r in rows.items()}
 
 
 def profile(p):
@@ -205,5 +182,5 @@ def edges(p):
 
 
 def all_stats(p):
-    out = {**texture(p), **profile(p), **edges(p)}
+    out = {**lines(p), **profile(p), **edges(p)}
     return {k: float(v) for k, v in out.items()}

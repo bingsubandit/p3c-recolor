@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Scene files for two fit prints: the whole Dec 13 card (seen at its right end) and the T1 magenta cap's top.
+"""Scene file of one fit print: the whole Dec 13 card (seen at its right end).
 
-python make_scene.py card PHOTO OUT.json CAP_F      PHOTO = prefix of the local decode (.f32 linear sRGB, .json)
-python make_scene.py t1 PHOTO CLICKS.json OUT.json
+python make_scene.py PHOTO OUT.json CAP_F      PHOTO = prefix of the local decode (.f32 linear sRGB, .json)
 The photos are private inputs; a scene file holds geometry, optics, the camera's pose and the fitted lights only."""
 
 import json
@@ -29,8 +28,6 @@ PHONE_ALBEDO = 0.05  # the phone's back, assumed
 # where bare flat paper is in each picture, boxes [left, top, right, bottom] in 2016-grid pixels, marked by hand; the
 # object itself is cut out by geometry. Only the place is chosen, never a value.
 PAPER = {
-    "APC_0048": [[360, 115, 1410, 1900]],
-    "APC_0052": [[30, 1210, 1990, 1320]],
     "APC_0056": [
         [115, 950, 1900, 1440],
         [250, 495, 1650, 540],
@@ -167,7 +164,7 @@ def white_reflectance():
 def card_paper(rgb, j, focal):
     """The camera's pose from the card's marked corners, and the bare paper it sees."""
     lay = card.layout()
-    W, H, D = lay["width"], lay["height"], lay["depth"]
+    W, H, D = lay["width"], lay["height"], lay["size"]["depth"]
     size = (rgb.shape[1], rgb.shape[0])
     world = np.array([[0, 0, H], [W, 0, H], [W, 0, 0], [0, 0, 0]], float)
     pixels = np.array([[c["x"], c["y"]] for c in j["corners"]])
@@ -183,7 +180,7 @@ def card_paper(rgb, j, focal):
 
 def card_scene(prefix, out, focal):
     lay = card.layout()
-    W, H, D = lay["width"], lay["height"], lay["depth"]
+    W, H, D = lay["width"], lay["height"], lay["size"]["depth"]
     mats, boxes = card.materials()
     with open(SLICED) as f:
         sliced = json.load(f)
@@ -262,71 +259,5 @@ def card_scene(prefix, out, focal):
     print(out, spec["facts"], cam["crop"])
 
 
-def t1_scene(prefix, clicks, out):
-    photo = os.path.basename(clicks).split(".")[0][3:]
-    with open(clicks) as f:
-        ck = json.load(f)
-    rgb, j = load(prefix)
-    size = (rgb.shape[1], rgb.shape[0])
-    k = size[0] / ck["image"]["width"]
-    world = np.array([p["world"] for p in ck["points"]], float)
-    pixels = np.array([p["px"] for p in ck["points"]], float) * k
-    x0, x1, y0, y1, zb, zt = 83.5, 97.5, 106.0, 120.0, 1.0, 12.6
-    best = None
-    for dx, dy in ((0, 0), (200, 0), (-200, 0), (0, 200), (0, -200)):
-        eye = np.array([128 + dx, 128 + dy, 250.0])
-        r = pose_fit(world, pixels, size, eye, [128, 128, 1])
-        if r[0][5] > 0 and (best is None or r[2] < best[2]):
-            best = r
-    pose, f, rms = best
-    with open(os.path.join(HERE, "../../../project/test-prints/T1/layout.json")) as f_:
-        layout = json.load(f_)
-    solids = [[63.5, 192.5, 102, 154, 0, 1]] + [
-        [u["x0"], u["x1"], u["y0"], u["y1"], 1, u["z1"]] for u in layout["units"]
-    ]
-    points, values, _ = paper_points(
-        rgb, pose, f, (20, 240, 40, 220), 0.0, solids, photo, spacing=3.0
-    )
-    centre = (128, 128)
-    lights, facts = lightfit.fit(points, values, centre, 0.0, solids)
-    pick = optics()
-    materials = [pick(2), pick(1), pick(card.BLACK_SLOT)]  # magenta, cyan, black
-    wall = 0.42 + 2 * 0.40
-    crop = [[x, y, zt] for x in (x0 - 0.5, x0 + 8) for y in (y0 - 0.5, y0 + 8)] + [
-        [x0, y0, zt - 3]
-    ]
-    cam = camera(pose, f, size, crop)
-    spec = dict(
-        name="t1-cap-magenta",
-        materials=materials,
-        blocks=[
-            dict(
-                box=[x0, x1, y0, y1, zb, zt],
-                material=0,
-                fine=0.012,
-                window=[[x0, x0 + 9], [y0, y0 + 9], [zt - 3.5, zt]],
-                cavity=[x0 + wall, x1 - wall, y0 + wall, y1 - wall, zb + 0.6, zt - 1.0],
-                top_angle=45,
-            ),
-            dict(box=[99.5, 113.5, y0, y1, zb, zt], material=1, relief=False),
-            dict(box=[67.5, 81.5, y0, y1, 1.0, 6.0], material=2, relief=False),
-            dict(box=[63.5, 192.5, 102, 154, 0.001, 0.999], material=2, relief=False),
-        ],
-        sheets=[paper_sheet(centre, 0.0)],
-        lights=lights,
-        camera=cam,
-        alpha=0.2,
-        spp=8192,
-        facts=dict(pose_rms_px=round(rms, 2), focal_px=round(float(f), 1), light=facts),
-    )
-    spec["sheets"].append(phone(cam))
-    with open(out, "w") as fh:
-        json.dump(spec, fh)
-    print(out, spec["facts"], cam["crop"])
-
-
 if __name__ == "__main__":
-    if sys.argv[1] == "card":
-        card_scene(sys.argv[2], sys.argv[3], float(sys.argv[4]))
-    else:
-        t1_scene(sys.argv[2], sys.argv[3], sys.argv[4])
+    card_scene(sys.argv[1], sys.argv[2], float(sys.argv[3]))

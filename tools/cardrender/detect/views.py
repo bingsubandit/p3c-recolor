@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""One render of one scene: one picture per light group of the whole photo as the app decodes it (2016 x 1512), for
-card DETECTION only.
+"""One render of one scene: one picture per light group, at the sensor's own width and height (the app decodes it to
+half, 2016 x 1512), for card DETECTION only.
 
-python views.py SCENE OUT [--samples N] [--seed K] [--keep | --denoised] [--scale S] [--device CPU|HIP]
+python views.py SCENE OUT [--samples N] [--seed K] [--device CPU|HIP]
 
-SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light group,
-raw (with --keep also guides.npz: the render's own guides and those of an opaque-shell pass), or denoised with
---denoised, which erases the layer lines) and facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py)."""
+SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light
+group, raw: no denoiser) and facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py).
+The folder for the owner's PC (cycles/pc/run.py) builds and shoots its scenes through the same functions."""
 
 import argparse
 import json
@@ -21,15 +21,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import assets  # noqa: E402
-import denoise  # noqa: E402
 import draw as draws  # noqa: E402
 import stage  # noqa: E402
 
 import lightfit  # noqa: E402
-import render  # noqa: E402
 import scene as sc  # noqa: E402
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
+
+
+# raw, at the sensor's own width and height (twice the app's decoded picture): 6 samples there are as many paths as 24
+# at half the size
+SCALE, SAMPLES = 2, 6
 
 
 def scene_of(name):
@@ -39,6 +42,12 @@ def scene_of(name):
         return draws.line_scene("d0-confirm", "confirm")
     stratum, index = name.split(":")
     return draws.scene(stratum, int(index))
+
+
+def specification(name):
+    """(draw, scene specification) of a named scene: what every renderer of these scenes builds."""
+    draw = scene_of(name)
+    return draw, stage.spec(draw)
 
 
 def irradiance(picture, turn):
@@ -136,7 +145,7 @@ def read_exr_oiio(path):
     return out
 
 
-def prepare(draw, spec, tmp, folder=None, guiding=True, kind="CPU"):
+def prepare(draw, spec, tmp, folder=None, kind="CPU"):
     """The Blender scene of a draw: card, things around it, room picture, lamps, one light group each. `folder` holds
     the backgrounds (fetched if missing); `kind` is the device (scene.device)."""
     import bpy
@@ -157,12 +166,10 @@ def prepare(draw, spec, tmp, folder=None, guiding=True, kind="CPU"):
         bpy.data.objects[f"light{i}"].visible_camera = False
     add_surroundings(blender, draw, folder)
     blender.cycles.use_light_tree = True
-    blender.cycles.use_guiding = guiding
     blender.cycles.pixel_filter_type = "BOX"
     blender.cycles.filter_width = 1.0
     blender.cycles.use_adaptive_sampling = False
     layer = blender.view_layers[0]
-    layer.cycles.denoising_store_passes = True
     for group in stage.GROUPS:
         layer.lightgroups.add(name=group)
     image = blender.render.image_settings
@@ -173,148 +180,57 @@ def prepare(draw, spec, tmp, folder=None, guiding=True, kind="CPU"):
     return blender
 
 
-def shoot(blender, spec, tmp, samples, seed, scale=1, region=None):
-    """One render; returns get(pass name, channel letters) -> (rows, columns, 3)."""
+def shoot(blender, spec, tmp, samples, seed, scale=SCALE):
+    """One render; returns get(pass name) -> (rows, columns, RGB)."""
     import bpy
 
     cam = spec["camera"]
     width, height = int(cam["width"] * scale), int(cam["height"] * scale)
-    sc.film(blender, spec, width, height, cam["f"] * scale, region)
+    sc.film(blender, spec, width, height, cam["f"] * scale)
     blender.cycles.seed, blender.cycles.samples = seed, samples
     blender.render.filepath = os.path.join(tmp, "shot.exr")
     bpy.ops.render.render(write_still=True)
     channels = read_exr(blender.render.filepath)
 
-    def get(part, names="RGB"):
-        return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in names], -1)
+    def get(part):
+        return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in "RGB"], -1)
 
     return get
 
 
-def opaque_shell(blender, spec):
-    """The card's blocks made opaque and matt for a second pass that renders only the denoiser's guides: the glass shell
-    over the scattering plastic gives no albedo of the plastic behind it, so the guides of the light's render carry no
-    edge between its colours. The colour of a cell is the diffuse reflectance of a thick layer of its single scattering
-    albedo w, (1 - sqrt(1 - w)) / (1 + sqrt(1 - w)) (two-stream). Nothing of this pass enters a picture's light."""
-    import bpy
-
-    albedo = np.array([m["albedo"] for m in spec["materials"]])
-    root = np.sqrt(1 - np.clip(albedo, 0, 1))
-    reflectance = ((1 - root) / (1 + root)).astype("f4")
-    for part in render.build(spec, tempfile.mkdtemp()):
-        i, block = part["index"], part["block"]
-        cells = part["grid"]
-        x0, x1, _, _, z0, z1 = block["box"]
-        nz, nx = cells.shape
-        image = bpy.data.images.new(
-            f"guide{i}", nx, nz, alpha=True, float_buffer=True, is_data=True
-        )
-        pixels = np.ones((nz, nx, 4), "f4")
-        pixels[..., :3] = reflectance[cells]
-        image.pixels.foreach_set(pixels.ravel())
-        image.pack()
-        for name in (f"glass{i}", f"dark{i}"):
-            nodes = bpy.data.materials[name].node_tree.nodes
-            links = bpy.data.materials[name].node_tree.links
-            out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
-            for link in list(out.inputs["Volume"].links):
-                links.remove(link)
-            matt = nodes.new("ShaderNodeBsdfDiffuse")
-            where = nodes.new("ShaderNodeTexCoord")
-            split = nodes.new("ShaderNodeSeparateXYZ")
-            join = nodes.new("ShaderNodeCombineXYZ")
-            place = nodes.new("ShaderNodeVectorMath")
-            place.operation = "MULTIPLY_ADD"
-            place.inputs[1].default_value = (1 / (x1 - x0), 1 / (z1 - z0), 0)
-            place.inputs[2].default_value = (-x0 / (x1 - x0), -z0 / (z1 - z0), 0)
-            tex = nodes.new("ShaderNodeTexImage")
-            tex.image, tex.interpolation, tex.extension = image, "Closest", "EXTEND"
-            links.new(where.outputs["Object"], split.inputs[0])
-            links.new(split.outputs["X"], join.inputs["X"])
-            links.new(split.outputs["Z"], join.inputs["Y"])
-            links.new(join.outputs[0], place.inputs[0])
-            links.new(place.outputs[0], tex.inputs["Vector"])
-            links.new(tex.outputs["Color"], matt.inputs["Color"])
-            links.new(matt.outputs[0], out.inputs["Surface"])
+def facts_of(draw, spec, samples, seed, scale, seconds):
+    """facts.json of a render, as every reader of one takes it."""
+    return dict(
+        draw=draw,
+        samples=samples,
+        seed=seed,
+        scale=scale,
+        camera=spec["camera"],
+        truth=spec["truth"],
+        seconds=seconds,
+        source="rendered",
+        use="card detection only; never read for colour",
+    )
 
 
-# detection renders: raw, at the sensor's own width and height (--scale 2), a quarter of the 24 samples of a half-size
-# render, so as many paths
-SCALE, SAMPLES = 2, 6
-GUIDE_SAMPLES = (
-    64
-)  # of the guide pass: antialiasing and the lens only, no light transport
-
-
-def guides(get):
-    return get("Denoising Albedo"), get("Denoising Normal", "XYZ")
-
-
-def run(
-    name,
-    out,
-    samples=SAMPLES,
-    seed=0,
-    keep=False,
-    scale=SCALE,
-    kind="CPU",
-    denoised=False,
-):
-    draw = scene_of(name)
-    spec = stage.spec(draw)
+def run(name, out, samples=SAMPLES, seed=0, kind="CPU"):
+    draw, spec = specification(name)
     os.makedirs(out, exist_ok=True)
-    cam = spec["camera"]
     seconds = {}
     with tempfile.TemporaryDirectory() as tmp:
         start = time.time()
         blender = prepare(draw, spec, tmp, kind=kind)
         seconds["build"] = time.time() - start
         start = time.time()
-        get = shoot(blender, spec, tmp, samples, draw["seed"] + seed, scale)
+        get = shoot(blender, spec, tmp, samples, draw["seed"] + seed)
         seconds["render"] = time.time() - start
         groups = {g: get(f"Combined_{g}") for g in stage.GROUPS}
-        shell = guides(get)
-        if keep:
-            start = time.time()
-            opaque_shell(blender, spec)
-            # twice, with other seeds: what differs between them is the guides' noise
-            solid, again = (
-                guides(shoot(blender, spec, tmp, GUIDE_SAMPLES, k, scale))
-                for k in (draw["seed"], draw["seed"] + 1)
-            )
-            seconds["guides"] = time.time() - start
-    if keep:  # the raw render and both guides, for denoise.py variants offline
-        np.savez_compressed(
-            os.path.join(out, "guides.npz"),
-            albedo_shell=shell[0].astype("f2"),
-            normal_shell=shell[1].astype("f2"),
-            albedo=solid[0].astype("f2"),
-            normal=solid[1].astype("f2"),
-            albedo_again=again[0].astype("f2"),
-            normal_again=again[1].astype("f2"),
-        )
-    elif denoised:
-        denoiser = denoise.Denoiser()
-        start = time.time()
-        groups = {g: denoiser(v, *shell) for g, v in groups.items()}
-        seconds["denoise"] = time.time() - start
     np.savez_compressed(
         os.path.join(out, "groups.npz"),
         **{g: v.astype("f2") for g, v in groups.items()},
     )
-    facts = dict(
-        draw=draw,
-        samples=samples,
-        seed=seed,
-        denoised=denoised and not keep,
-        scale=scale,
-        camera=cam,
-        truth=spec["truth"],
-        seconds=seconds,
-        source="rendered",
-        use="card detection only; never read for colour",
-    )
     with open(os.path.join(out, "facts.json"), "w") as f:
+        facts = facts_of(draw, spec, samples, seed, SCALE, seconds)
         json.dump(facts, f, indent=1)
     print(json.dumps(seconds))
 
@@ -325,13 +241,9 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--samples", type=int, default=SAMPLES)
     ap.add_argument("--seed", type=int, default=0)
-    kept = ap.add_mutually_exclusive_group()
-    kept.add_argument("--keep", action="store_true", help="also both guides")
-    kept.add_argument("--denoised", action="store_true", help="erases the layer lines")
-    ap.add_argument("--scale", type=float, default=SCALE)
     ap.add_argument("--device", default="CPU")
     a = ap.parse_args()
-    run(a.scene, a.out, a.samples, a.seed, a.keep, a.scale, a.device, a.denoised)
+    run(a.scene, a.out, a.samples, a.seed, a.device)
 
 
 if __name__ == "__main__":

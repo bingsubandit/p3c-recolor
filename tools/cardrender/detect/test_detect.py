@@ -12,13 +12,13 @@ import numpy as np
 import draw
 import stage
 
-import render
+import blocks
 import scene as sc
 
 DRAWS = [draw.scene(s, i) for s in draw.STRATA for i in range(20)]
 
 
-def block(cells, fine=0.5, width=4.0):
+def one_block(cells, fine=0.5, width=4.0):
     """One 2 mm high block of these cells."""
     return dict(
         blocks=[
@@ -34,7 +34,7 @@ def block(cells, fine=0.5, width=4.0):
 
 def built(spec):
     with tempfile.TemporaryDirectory() as tmp:
-        [part] = render.build(spec, tmp)
+        [part] = blocks.build(spec, tmp)
         verts, faces = sc.read_ply(os.path.join(tmp, "shell0.ply"))
     return part["grid"], verts, faces
 
@@ -45,7 +45,7 @@ class Sublayers(unittest.TestCase):
         materials, cells, _ = stage.materials_and_cells(plan)
         with open(stage.card_optics.OPTICS) as f:
             mut = json.load(f)["mut"]
-        grid = render.material_grid(cells, [0, plan["width"], 0, 6, 0, plan["height"]])
+        grid = blocks.material_grid(cells, [0, plan["width"], 0, 6, 0, plan["height"]])
         xs = (np.arange(grid.shape[1]) + 0.5) * plan["width"] / grid.shape[1]
         for c in plan["cells"]:
             x = np.argmin(abs(xs - (c["u0"] + c["u1"]) / 2))
@@ -69,25 +69,25 @@ class Sublayers(unittest.TestCase):
 
     def test_a_pure_cell_is_unchanged(self):
         pure = [[0, 2, 0, 2, 0, [0.2]], [2, 4, 0, 2, 1, [0.2]]]
-        grid, verts, _ = built(block(pure))
+        grid, verts, _ = built(one_block(pure))
         self.assertEqual(grid.shape, (40, 80))  # the 0.05 mm grid, no added rows
         # below the grooves of the top face only the block's own coarse rows
         z = np.unique(np.round(verts[:, 2], 4))
         self.assertEqual(z[z < 1.85].tolist(), [0, 0.5, 1, 1.5])
         mixed = [pure[0], [2, 4, 0, 2, [1, 2], [0.03, 0.17]]]
-        grid, _, _ = built(block(mixed))
+        grid, _, _ = built(one_block(mixed))
         self.assertEqual(grid.shape, (200, 80))
         np.testing.assert_array_equal(grid[:, :40], 0)
 
     def test_mesh_rows_at_sublayer_boundaries_and_mid_beads(self):
         cells = [[0, 4, 0, 2, [0, 1, 2], [0.07, 0.1, 0.03]]]
-        layered = built(block(cells))
+        layered = built(one_block(cells))
         z = set(np.round(layered[1][:, 2], 4).tolist())
         for k in range(10):
             for phase in (0, 0.035, 0.07, 0.12, 0.17, 0.185, 0.2):
                 self.assertIn(round(0.2 * k + phase, 4), z)
         # the same mesh with one blended plastic: only the material differs
-        blended = built(block([cells[0][:4] + [0, cells[0][5]]]))
+        blended = built(one_block([cells[0][:4] + [0, cells[0][5]]]))
         np.testing.assert_array_equal(layered[1], blended[1])
         np.testing.assert_array_equal(layered[2], blended[2])
 

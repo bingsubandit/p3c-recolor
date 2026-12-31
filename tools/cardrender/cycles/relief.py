@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-import check
+import check_scenes as check
 import furnace
 
 SIDE, DEPTH, STEP = 4.0, 1.2, 0.004  # block, mm, and grid spacing of the relief
@@ -87,7 +87,7 @@ def block(h):
 
 
 def scene_for(alpha, rough_model, mat, threads, seed=11):
-    """The block in check.py's scene: flat with MULTI_GGX on top, or the relief; sides and bottom smooth in both."""
+    """The block in check_scenes.py's scene: flat with MULTI_GGX on top, or the relief; sides and bottom smooth in both."""
     import bpy
 
     case = dict(

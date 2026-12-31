@@ -6,6 +6,8 @@ starting it first checks that the graphics card gives the processor's known valu
 
 Everything is written to results/; nothing is sent anywhere.
 
+The scenes are those of the Linux route (detect/views.py), built and shot by its functions, at its size.
+
 blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py [-- --time|--batch|--check-only] [--device CPU]
 For testing the folder only: --device CPU, --minutes M, --list FILE, --skip-check (processor only)."""
 
@@ -34,7 +36,7 @@ for folder in (
 sys.path.insert(0, HERE)
 
 import cards as cd  # noqa: E402
-import check  # noqa: E402
+import check_scenes as check  # noqa: E402
 import furnace  # noqa: E402
 import scene as sc  # noqa: E402
 import sums  # noqa: E402
@@ -50,9 +52,9 @@ LIMIT, SE_LIMIT = 0.003, 0.001
 CARD_PATCH = (20, 30, 40, 40)
 # the timing test: minutes of sampling, the longest part (samples), seconds a part aims at, decoded pixels kept
 # around the card in its sums
-MINUTES, TIME_PART, PART_SECONDS, MARGIN = 5.0, 16, 20.0, 100
+MINUTES, TIME_PART, PART_SECONDS, MARGIN = 5.0, 4, 20.0, 100
 # a batch: samples a part, and the sample counts whose pictures are kept (the plan's step P3)
-PART, KEEP = 16, (512, 1024, 2048, 4096)
+PART, KEEP = 4, (128, 256, 512, 1024)
 
 
 def say(text):
@@ -293,12 +295,11 @@ class Memory:
 
 
 class Picture:
-    """One detection scene (detect/views.py) ready to render: the full plastic, raw, path guiding off."""
+    """One detection scene (detect/views.py) ready to render."""
 
     def __init__(self, name, kind, hiprt, scale, tmp):
         self.name, self.scale, self.tmp = name, scale, tmp
-        self.draw = views.scene_of(name)
-        self.spec = stage.spec(self.draw)
+        self.draw, self.spec = views.specification(name)
         for asset in {self.draw["hdri"], self.draw["ground"]}:
             suffix = ".hdr" if asset in assets.HDRIS else ".jpg"
             if not os.path.exists(os.path.join(ASSETS, asset + suffix)):
@@ -306,10 +307,9 @@ class Picture:
                     f"The folder is not complete: assets/{asset}{suffix} is missing. Unpack it again."
                 )
         self.blender = views.prepare(
-            self.draw, self.spec, tmp, folder=ASSETS, guiding=False, kind=kind
+            self.draw, self.spec, tmp, folder=ASSETS, kind=kind
         )
         self.cards = use(self.blender, kind, hiprt)
-        self.blender.view_layers[0].cycles.denoising_store_passes = False
         self.blender.render.use_persistent_data = True
         self.blender.render.image_settings.exr_codec = "NONE"
 
@@ -320,19 +320,9 @@ class Picture:
 
     def facts(self, samples, seeds, seconds):
         """As views.run writes them, so that its readers take these pictures."""
-        return dict(
-            draw=self.draw,
-            samples=samples,
-            seed=seeds[0] - self.draw["seed"],
-            seeds=seeds,
-            denoised=False,
-            scale=self.scale,
-            camera=self.spec["camera"],
-            truth=self.spec["truth"],
-            seconds=seconds,
-            source="rendered",
-            use="card detection only; never read for colour",
-        )
+        seed = seeds[0] - self.draw["seed"]
+        facts = views.facts_of(self.draw, self.spec, samples, seed, self.scale, seconds)
+        return dict(facts, seeds=seeds)
 
 
 def save_groups(folder, groups, facts):
@@ -357,8 +347,8 @@ def around_card(spec, scale):
     return [int(lo[0]), int(lo[1]), int(hi[0]), int(hi[1])]
 
 
-def time_test(kind, hiprt, minutes, scale, tmp):
-    """Sample the line scene for `minutes`; sums after 16, 32, 64, ... samples are kept, so that noise against the
+def time_test(kind, hiprt, minutes, tmp):
+    """Sample the line scene for `minutes`; sums after 4, 8, 16, ... samples are kept, so that noise against the
     sample count can be measured from them."""
     out = os.path.join(RESULTS, "time")
     shutil.rmtree(out, ignore_errors=True)
@@ -367,6 +357,7 @@ def time_test(kind, hiprt, minutes, scale, tmp):
     say("")
     say("Timing test. 1. Building the scene, about a minute ...")
     start = time.time()
+    scale = views.SCALE
     picture = Picture("line", kind, hiprt, scale, tmp)
     build = time.time() - start
     say(f"   built in {build:.0f} s")
@@ -375,7 +366,7 @@ def time_test(kind, hiprt, minutes, scale, tmp):
     )
     say("   minutes with NOTHING new on the screen. Leave the window open.")
     box = around_card(picture.spec, scale)
-    seeds, total, done, rows, keep = [], None, 0, [], 16
+    seeds, total, done, rows, keep = [], None, 0, [], TIME_PART
 
     def add(samples):
         nonlocal total, done
@@ -436,8 +427,6 @@ def time_test(kind, hiprt, minutes, scale, tmp):
         peak_graphics_memory_mb=memory.stop(),
         device=picture.cards,
         hardware_ray_tracing=hiprt,
-        path_guiding=False,
-        denoised=False,
         sums_crop=box,
         parts=rows,
     )
@@ -458,11 +447,11 @@ def batch(kind, hiprt, path, tmp):
         todo = json.load(f)
     keep = todo.get("keep", KEEP)
     free = shutil.disk_usage(ROOT).free / 2**30
-    if free < 3:
-        say(f"NOTE: only {free:.1f} GB free on this disk; a scene needs up to 1 GB.")
+    if free < 5:
+        say(f"NOTE: only {free:.1f} GB free on this disk; a scene needs up to 2 GB.")
     for k, job in enumerate(todo["scenes"]):
         name, target = job["scene"], job["samples"]
-        part, scale = job.get("batch", PART), job.get("scale", 1)
+        part, scale = job.get("batch", PART), job.get("scale", views.SCALE)
         out = os.path.join(RESULTS, job.get("folder", name.replace(":", "-")))
         say(f"Scene {k + 1} of {len(todo['scenes'])}: {name}, up to {target} samples.")
         state = os.path.join(out, "state.npz")
@@ -594,28 +583,28 @@ def main():
                 kind,
                 hiprt,
                 float(option(args, "--minutes", MINUTES)),
-                float(option(args, "--scale", 1)),
                 tmp,
             )
 
 
-ADAPTERS = cd.adapters()
-for stale in ("result.txt", "error.txt"):
-    if os.path.exists(os.path.join(RESULTS, stale)):
-        os.remove(os.path.join(RESULTS, stale))
-for first in head(ADAPTERS):
-    note(first)
-try:
-    main()
-except Exception:
-    text = traceback.format_exc()
-    for private in (ROOT, os.path.expanduser("~"), tempfile.gettempdir()):
-        text = text.replace(private, "...")
-    os.makedirs(RESULTS, exist_ok=True)
-    with open(os.path.join(RESULTS, "error.txt"), "w") as f:
-        f.write("\n".join(head(ADAPTERS)) + "\n\n" + text)
-    note("STOPPED. " + text.strip().splitlines()[-1])
-    say("")
-    say("STOPPED. " + text.strip().splitlines()[-1])
-    say("Nothing else was tried. Please send back the folder named results.")
-    raise SystemExit(1)
+if __name__ == "__main__":  # also how Blender runs it; a test imports the module
+    ADAPTERS = cd.adapters()
+    for stale in ("result.txt", "error.txt"):
+        if os.path.exists(os.path.join(RESULTS, stale)):
+            os.remove(os.path.join(RESULTS, stale))
+    for first in head(ADAPTERS):
+        note(first)
+    try:
+        main()
+    except Exception:
+        text = traceback.format_exc()
+        for private in (ROOT, os.path.expanduser("~"), tempfile.gettempdir()):
+            text = text.replace(private, "...")
+        os.makedirs(RESULTS, exist_ok=True)
+        with open(os.path.join(RESULTS, "error.txt"), "w") as f:
+            f.write("\n".join(head(ADAPTERS)) + "\n\n" + text)
+        note("STOPPED. " + text.strip().splitlines()[-1])
+        say("")
+        say("STOPPED. " + text.strip().splitlines()[-1])
+        say("Nothing else was tried. Please send back the folder named results.")
+        raise SystemExit(1)

@@ -1,4 +1,6 @@
-"""Edge-to-middle profile of every colour cell of the three cards: a model's prediction and the photos.
+"""Runs at commit b94b61d1 (it uses the tracer of tools/cardrender, deleted since).
+
+Edge-to-middle profile of every colour cell of the three cards: a model's prediction and the photos.
 
 python profiles.py model OUT.json                 the transport tracer of tools/cardrender on each card
 python profiles.py layouts OUT.json               the same on layout changes around solid yellow

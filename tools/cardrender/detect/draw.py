@@ -146,7 +146,7 @@ def scene(stratum, index, salt="d1-dev"):
 
 def line_scene(salt="d0-line", name="line"):
     """The easy scene: straight on, the card filling three quarters of the width, no lamp nearer than 500 mm and
-    nothing casting a shadow. It carries the denoising line and the check of the corners."""
+    nothing casting a shadow. The PC folder times it, and corners.py checks its truth."""
     out = scene("ordinary", 0, salt=salt)
     view = dict(azimuth=0.0, elevation=15.0, roll=0.0, share=0.75, focus_error=0.0)
     view["distance"] = stage.distance_of(view, stage.card())

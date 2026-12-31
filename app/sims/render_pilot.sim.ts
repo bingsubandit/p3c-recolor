@@ -1,16 +1,14 @@
-// The renderer's detection pilot (tools/cardrender/detect): made-up photos read through the app's own decoder and both
-// card finders. Writes OUT/pilot.json (found or refused with its reasons, the reader's guards, corner error against the
+// The renderer's detection pilot (tools/cardrender/detect): made-up photos read through the app's own decoder and card
+// finder. Writes OUT/pilot.json (found or refused with its reasons, the reader's guards, corner error against the
 // truth in decoded px) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba) for tools/cardrender/detect/metrics.py. No colour reading is kept.
 // Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of snap.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
 //      sims/render_pilot.sim.ts
-// DECODE_ONLY=1: the decoded pictures (NAME.{rgba,json}), no finder.
 import { it } from 'vitest';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeDng } from '../src/lib/calibration/raw/dng';
 import { applyOrientation } from '../src/lib/calibration/raw/orient';
 import {
-  detectInPhoto,
   layoutOf,
   type PhotoDetection,
 } from '../src/lib/calibration/cardDetectJob';
@@ -43,15 +41,6 @@ it('render pilot', () => {
       { maxDim: MAX_PX },
     );
     const image = applyOrientation(r.image, r.orientation);
-    // only the decoded pictures wanted (tools/cardrender/detect/bands.py)
-    if (process.env.DECODE_ONLY) {
-      writeFileSync(join(out, `${name}.rgba`), Uint8Array.from(image.data));
-      writeFileSync(
-        join(out, `${name}.json`),
-        JSON.stringify({ w: image.width, h: image.height }),
-      );
-      continue;
-    }
     // metrics.py reads lightness only; the display pixels of each view's first photo, to look at
     const linear = image.dataF32!;
     const luma = new Float32Array(image.width * image.height);
@@ -61,7 +50,7 @@ it('render pilot', () => {
         0.7152 * linear[4 * i + 1] +
         0.0722 * linear[4 * i + 2];
     writeFileSync(join(out, `${name}.luma`), new Uint8Array(luma.buffer));
-    // green for tools/cardrender/stats.py, the statistics real_stats.json holds
+    // green for tools/cardrender/detect/card_stats.py, the statistics real_stats.json holds
     const green = new Float32Array(luma.length);
     for (let i = 0; i < green.length; i++) green[i] = linear[4 * i + 1];
     writeFileSync(join(out, `${name}.green`), new Uint8Array(green.buffer));
@@ -93,22 +82,17 @@ it('render pilot', () => {
       }
       return row;
     };
-    let start = Date.now();
-    const present = judge(
-      detectInPhoto(image, layoutOf(plan)),
-      Date.now() - start,
-    );
-    start = Date.now();
-    let next: PhotoDetection | undefined;
+    const start = Date.now();
+    let found: PhotoDetection | undefined;
     runFind(findSteps(image, layoutOf(plan)), {
       progress: () => {},
       done: (d) => {
-        next = d;
+        found = d;
       },
     }).resume();
-    const v2 = judge(next!, Date.now() - start);
-    rows.push({ name, source: 'rendered', present, v2 });
-    console.log(name, present.found, v2.found);
+    const row = judge(found!, Date.now() - start);
+    rows.push({ name, source: 'rendered', ...row });
+    console.log(name, row.found);
     writeFileSync(join(out, 'pilot.json'), JSON.stringify(rows, null, 1));
   }
 }, 3_600_000);

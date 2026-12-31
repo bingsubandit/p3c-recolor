@@ -55,7 +55,7 @@ def radiance(sigma_t, albedo, depth, streams=48, doublings=30, n=IOR):
     return float(r0 + (1 - r0) * up[-1] / n**2)
 
 
-# the test slabs: (name, extinction 1/mm, albedo, depth mm), as check.py builds them
+# the test slabs: (name, extinction 1/mm, albedo, depth mm), as check_scenes.py builds them
 def slabs():
     white = ([7.5, 10.0, 16.0], [0.99928, 0.99936, 0.99936])
     six = [(7.5, 0.9993, 1.2), (16, 0.9994, 6), (1.62, 0.99999, 6)]

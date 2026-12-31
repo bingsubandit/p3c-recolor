@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 
 import card  # noqa: E402
-import compare  # noqa: E402
+import colorimetry  # noqa: E402
 import truth  # noqa: E402
 
 ROWS = (2.0, 12.0)  # foot of the windows of the two rows of cells, mm
@@ -94,4 +94,4 @@ def readings(cells, white, black):
 
 def errors(read, true):
     """dE00 of each cell."""
-    return compare.de00(read, true)
+    return colorimetry.de00(read, true)

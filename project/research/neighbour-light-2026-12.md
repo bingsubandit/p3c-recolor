@@ -11,7 +11,7 @@ margin and `W_BLEED` 1.01 come from that. Nothing measured it on a yellow cell o
 
 Edge-to-middle profile across every colour cell (`neighbour-light-2026-12/profiles.py`, which defines the figure A).
 Each cell has a white strip on one side and black on the other. Opened photos only: the Dec 13 card (4) and the job 1
-cards (A and B, 5 each). The model is `tools/cardrender/cardtrace.c` (checked against Mitsuba), homogenised recipes,
+cards (A and B, 5 each). The model is `tools/cardrender/cardtrace.c` (checked against Mitsuba; deleted since, at commit b94b61d1), homogenised recipes,
 in two depths: the whole 6 mm solid, as the renderer has it, and only the 1.26 mm of the three wall loops.
 
 | predicted A (positive: brighter beside white)  | 6 mm solid | wall only |
