@@ -49,8 +49,6 @@ import {
   genericSet,
   legacySet,
   SETUP_VERSION,
-  upgradeSetup,
-  usedOldSet,
 } from './defaultSets';
 import { createEstimateScheduler } from './estimateScheduler';
 import { defaultWorkerCount } from './workers';
@@ -122,10 +120,7 @@ import {
   fitPrinter,
   newId,
   SETUP_KEY,
-  isObj,
-  readSetup,
   setOf,
-  storedTexts,
   storedSetup,
   writeSetup,
   type SetupState,
@@ -785,15 +780,6 @@ async function shippedTableOf(s: FilamentSet): Promise<Table | undefined> {
     : (await loadLegacyShipped())?.table;
 }
 
-function cleanResetMasks(x: unknown): Record<string, string[]> | undefined {
-  if (!isObj(x)) return undefined;
-  const out: Record<string, string[]> = {};
-  for (const [k, v] of Object.entries(x))
-    if (Array.isArray(v) && v.length)
-      out[k] = v.filter((i): i is string => typeof i === 'string');
-  return Object.keys(out).length ? out : undefined;
-}
-
 /**
  * The set ids the stored setup and the stored user state name; null (keep everything) when the setup is absent or
  * either of them does not read.
@@ -881,60 +867,34 @@ export async function pruneOrphanIdbTables(): Promise<void> {
   }
 }
 
-/** `usedOldSet` over everything stored, also the calibration that only IndexedDB holds. */
-async function usedBefore(): Promise<boolean> {
-  const texts = storedTexts();
-  if (!texts[KEYS.calibration] && hasIdb()) {
-    const t = await idbGet<string>('kv', KEYS.calibration).catch(
-      () => undefined,
-    );
-    if (typeof t === 'string') texts[KEYS.calibration] = t;
-  }
-  return usedOldSet(texts);
-}
-
-/** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
-/** A stored setup that cannot be read as one is copied aside before the app writes its own over it. */
+/** A stored setup that cannot be read as one of this version is copied aside before the app writes its own over it. */
 function keepDamagedSetup(): void {
   const text = lsMem()?.getItem(SETUP_KEY);
   if (!text) return;
   try {
     const j = JSON.parse(text) as Record<string, unknown>;
     const lists = ['sets', 'printers'];
-    if (lists.every((k) => j[k] === undefined || Array.isArray(j[k]))) return;
+    if (
+      j.v === SETUP_VERSION &&
+      lists.every((k) => j[k] === undefined || Array.isArray(j[k]))
+    )
+      return;
   } catch {
     /* not JSON */
   }
   keepDamaged(SETUP_KEY, text);
 }
 
+/** Restore the persisted setup and activate it (call once at startup; replaces Cal.restoreCalibration). */
 export async function restoreSetup(): Promise<void> {
   keepDamagedSetup();
   pruneOrphanTables();
   void atPageLoadIfOnlyTab(pruneOrphanIdbTables);
-  let oldMasks: Record<string, string[]> | undefined;
-  try {
-    const j = lsReadJSON(SETUP_KEY) as
-      | (Partial<SetupState> & { /** the old per-set reset masks (before fits were per set) */
-          resetMasks?: unknown;
-        })
-      | null;
-    const stored = j as { v?: unknown } | null;
-    const upgraded = upgradeSetup(
-      j,
-      stored?.v === SETUP_VERSION ? false : await usedBefore(),
-    ) as Partial<SetupState> | null;
-    if (j) oldMasks = cleanResetMasks(j.resetMasks);
-    if (upgraded) state = readSetup(upgraded);
-    // the sets an older version had built in are stored from now on
-    if (upgraded && stored?.v !== SETUP_VERSION) writeSetup(state);
-  } catch {
-    /* ignore a malformed setup: fall back to the defaults */
-  }
+  const stored = storedSetup();
+  if (stored) state = stored;
   lsWriteJSON(KEYS.defaults, SETUP_VERSION);
   known = state;
-  const { saved } = await migrateStored();
-  if (oldMasks && saved) persist(); // the fits replaced the reset masks: they are no longer stored
+  await migrateStored();
   await applyActive();
 }
 

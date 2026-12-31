@@ -12,6 +12,7 @@ import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { calibrations, changeCalibrations } from './calibration/recordStore';
 import { recordNew, retire } from './calibration/records';
+import { legacySet } from './defaultSets';
 import { BUILTIN_SET } from './filaments';
 import { KEYS } from './state/storage';
 import { installMemStorage } from '../../tests/helpers/memStorage';
@@ -38,7 +39,10 @@ const start = async (items: [string, string][]) => {
   await Sets.restoreSetup();
 };
 const bare: [string, string][] = [
-  [KEYS.setup, JSON.stringify({ printers: [], sets: [], setId: 'cmykw' })],
+  [
+    KEYS.setup,
+    JSON.stringify({ printers: [], sets: [legacySet()], setId: 'cmykw', v: 2 }),
+  ],
 ];
 
 beforeAll(async () => {

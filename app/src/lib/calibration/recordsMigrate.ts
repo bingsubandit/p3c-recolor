@@ -1,6 +1,6 @@
 // The migration into the one calibration store, pure: from the stored texts to the fits and the kept tables. It
 // only reads the texts it is given; a part that cannot be read is skipped with its reason, never guessed.
-import { upgradeSetup, usedOldSet, withDefault } from '../defaultSets';
+import { SETUP_VERSION, withDefault } from '../defaultSets';
 import { LEGACY_SET_ID, type FilamentSet } from '../filaments';
 import { genericShared } from '../genericOptics';
 import { P3C_ID } from '../printers';
@@ -258,12 +258,10 @@ export function migrateToRecords(
   };
 
   const stored = read(KEYS.setup);
-  const setup = isObj(stored ?? {})
-    ? (upgradeSetup(
-        (stored ?? null) as Record<string, unknown> | null,
-        usedOldSet(texts),
-      ) as { sets?: unknown; setId?: unknown } | null)
-    : null;
+  const setup =
+    isObj(stored) && stored.v === SETUP_VERSION
+      ? (stored as { sets?: unknown; setId?: unknown })
+      : null;
   const sets = withDefault(
     (Array.isArray(setup?.sets) ? setup.sets : []).flatMap(
       (s) => setOf(s) ?? [],

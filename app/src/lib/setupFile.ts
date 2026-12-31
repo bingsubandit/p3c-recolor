@@ -2,8 +2,6 @@
 // is passed in (sets.ts holds it).
 import {
   SETUP_VERSION,
-  upgradeSetup,
-  usedOldSet,
   withDefault,
 } from './defaultSets';
 import {
@@ -21,7 +19,7 @@ import {
 } from './printers';
 import { findPrinterModel } from './printers/catalogue';
 import { physicalSlotsFor, profileForModel } from './printers/slots';
-import { KEYS, lsMem, lsReadJSON, lsWriteJSON } from './state/storage';
+import { KEYS, lsReadJSON, lsWriteJSON } from './state/storage';
 
 export const SETUP_KEY = KEYS.setup;
 
@@ -86,27 +84,17 @@ export function readSetup(j: Partial<SetupState>): SetupState {
 const cleanPrinters = (xs: unknown[]): PrinterProfile[] =>
   xs.filter((x) => !(isObj(x) && isRetiredPrinterId(x.id))).map(cleanPrinter);
 
-/** The stored setup; null when there is none or it does not read. */
+/** The stored setup; null when there is none of this version or it does not read. */
 export function storedSetup(): SetupState | null {
-  const j = lsReadJSON(SETUP_KEY) as Partial<SetupState> | null;
-  if (!j) return null;
+  const j = lsReadJSON(SETUP_KEY) as
+    (Partial<SetupState> & { v?: unknown }) | null;
+  if (j?.v !== SETUP_VERSION) return null;
   try {
-    return readSetup(
-      upgradeSetup(j, usedOldSet(storedTexts())) as Partial<SetupState>,
-    );
+    return readSetup(j);
   } catch {
     return null;
   }
 }
-
-/** The records `usedOldSet` reads, as far as localStorage (or memory) holds them. */
-export const storedTexts = (): Record<string, string | undefined> =>
-  Object.fromEntries(
-    Object.values(KEYS).flatMap((k) => {
-      const t = lsMem()?.getItem(k);
-      return t ? [[k, t]] : [];
-    }),
-  );
 
 /** The setup as it is stored: marked as listing its sets itself. */
 export const writeSetup = (s: SetupState): void => {

@@ -4,8 +4,7 @@ import { validSwatch } from '../calibration/cardPlanStore';
 import type { RGB } from '../color';
 import {
   isUntouchedDefault,
-  upgradeSetup,
-  usedOldSet,
+  SETUP_VERSION,
   withDefault,
 } from '../defaultSets';
 import {
@@ -94,12 +93,7 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
   // ---- setup: printers, sets, active ids
   const stored = read(KEYS.setup);
   const setup =
-    stored === undefined || isObj(stored)
-      ? (upgradeSetup(
-          (stored ?? null) as Record<string, unknown> | null,
-          usedOldSet(texts),
-        ) ?? undefined)
-      : stored;
+    isObj(stored) && stored.v !== SETUP_VERSION ? undefined : stored;
   const customSets: FilamentSet[] = [];
   let activePrinter: string | undefined;
   let activeSet: string | undefined;

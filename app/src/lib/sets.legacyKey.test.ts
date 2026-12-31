@@ -17,6 +17,8 @@ vi.mock('./filaments', async (orig) => {
 
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
+import { legacySet } from './defaultSets';
+import { KEYS } from './state/storage';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
@@ -29,6 +31,10 @@ const stash = (identity: string | undefined): string => {
   };
   const text = JSON.stringify(Cal.toFile(c));
   mem.set(Cal.STORAGE_KEY, text);
+  mem.set(
+    KEYS.setup,
+    JSON.stringify({ printers: [], sets: [legacySet()], setId: 'cmykw', v: 2 }),
+  );
   return text;
 };
 const calibratedCount = () =>

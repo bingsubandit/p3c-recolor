@@ -28,10 +28,8 @@ import { addSwatchReadings, swatchReadings } from '../calibration/swatchPhotos';
 import * as Corr from '../corrections';
 import {
   isUntouchedDefault,
-  LEGACY_KEYS_OF_SPOOLS,
+  SPOOL_KEYS,
   SETUP_VERSION,
-  upgradeSetup,
-  usedOldSet,
 } from '../defaultSets';
 import {
   BUILTIN_SET,
@@ -219,40 +217,11 @@ const ownKeys = (s: UserState): Set<string> =>
     ...s.calibrations.flatMap((r) => r.filaments.map((f) => f.key)),
   ]);
 
-/**
- * A file of an earlier version lists the set that was built into the app, used or not. It is read as a set of the
- * user's when the file shows use of it (`usedOldSet`'s signs), and left out when it does not.
- */
-function upgradeFile(state: UserState): UserState {
-  const old = state.loadouts.find(
-    (l) => l.id === LEGACY_SET_ID && l.name === BUILTIN_SET.name,
-  );
-  if (!old) return state;
-  const spool = (k: string | null) => !!k && LEGACY_KEYS_OF_SPOOLS.includes(k);
-  const used =
-    state.active?.loadoutId === LEGACY_SET_ID ||
-    state.calibrations.some(
-      (r) => r.setId === LEGACY_SET_ID || r.filaments.some((f) => spool(f.key)),
-    ) ||
-    !!state.corrections?.some(
-      (c) => c.parts.some((p) => spool(p.key)),
-    ) ||
-    !!state.printedCards?.length ||
-    !!state.printedSwatches?.length ||
-    state.loadouts.some((l) => l !== old && l.heads.some(spool));
-  return {
-    ...state,
-    loadouts: state.loadouts.flatMap((l) =>
-      l !== old ? [l] : used ? [{ ...l, name: GENERIC_SET.name }] : [],
-    ),
-  };
-}
 const isBuiltinPrinter = (p: Printer): boolean =>
   p.id === P3C_ID || p.builtin === true;
 
 /** What importing a file would do on this device, computed without writing anything. */
-export async function planImport(file: UserState): Promise<ImportPlan> {
-  const incoming = upgradeFile(file);
+export async function planImport(incoming: UserState): Promise<ImportPlan> {
   const { state: cur } = await buildUserStateFromLegacy();
   const plan: ImportPlan = {
     state: incoming,
@@ -447,11 +416,10 @@ export async function applyImport(
     sets?: { id: string; name: string; filaments: SetFilament[] }[];
     printerId?: string;
     setId?: string;
+    v?: number;
   };
   const raw_ = lsReadJSON(KEYS.setup) as StoredSets | null;
-  const stored = raw_
-    ? (upgradeSetup(raw_, usedOldSet({})) as StoredSets)
-    : null;
+  const stored = raw_?.v === SETUP_VERSION ? raw_ : null;
   const setup = {
     printers: [...(stored?.printers ?? [])],
     // nothing stored: the sets this device shows
@@ -481,7 +449,7 @@ export async function applyImport(
       filaments: fs.map((f, i) => ({
         ...f!,
         // the file keeps no short labels; the old built-in set had its own
-        ...(l.id === LEGACY_SET_ID && l.heads[i] === LEGACY_KEYS_OF_SPOOLS[i]
+        ...(l.id === LEGACY_SET_ID && l.heads[i] === SPOOL_KEYS[i]
           ? { abbr: BUILTIN_SET.filaments[i].abbr }
           : {}),
         slot: i + 1,

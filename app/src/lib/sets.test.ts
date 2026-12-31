@@ -567,6 +567,7 @@ describe('filament material and see-through kind in the stored setup', () => {
       sets: [{ id: 's1', name: 'Mine', filaments }],
       printerId: 'bambu-p3c',
       setId: 's1',
+      v: 2,
     });
 
   it('an older stored set without material or transparency loads and behaves as before', async () => {
