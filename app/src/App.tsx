@@ -660,6 +660,7 @@ export default function App({
     texSeq,
     convert,
     setupRestored,
+    sessionRestored,
     setLoaded,
     openFiles,
     restoreFiles,
@@ -795,7 +796,9 @@ export default function App({
         }
       }
       setHydrated(true);
+      sessionRestored();
     })().catch((e: unknown) => {
+      sessionRestored();
       // nothing is saved over the stored session, and the user is not left in an empty editor
       setExpected(null);
       throw e;

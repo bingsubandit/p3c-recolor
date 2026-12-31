@@ -18,6 +18,10 @@ function resolve(dir: readonly string[], ref: readonly string[]): string {
   return out.join('/');
 }
 
+/** The folders two paths share, counted from the top. */
+export const commonDirs = (a: string, b: string) =>
+  shared(key(a).slice(0, -1), key(b).slice(0, -1), false);
+
 /** How many parts two paths share from one end. */
 function shared(a: readonly string[], b: readonly string[], end: boolean) {
   let n = 0;
@@ -32,9 +36,12 @@ function shared(a: readonly string[], b: readonly string[], end: boolean) {
 
 /**
  * `find(ref, from)`: the file `ref` means, as written in the file at `from`. Among several of the same name the one
- * whose folders agree most with `ref` wins, then the one nearest to `from`, then the first.
+ * whose folders agree most with `ref` wins, then the one nearest to `from`, then the first. A file marked as another
+ * model's is taken only by its path.
  */
-export function fileFinder<T extends { name: string }>(files: readonly T[]) {
+export function fileFinder<
+  T extends { name: string; of?: 'theirs' | 'shared' },
+>(files: readonly T[]) {
   const all = files.map((file) => ({ file, path: key(file.name) }));
   return (ref: string, from = ''): T | undefined => {
     const want = key(ref);
@@ -46,7 +53,8 @@ export function fileFinder<T extends { name: string }>(files: readonly T[]) {
     let best: T | undefined;
     let score = [-1, -1];
     for (const f of all) {
-      if (f.path[f.path.length - 1] !== name) continue;
+      if (f.file.of === 'theirs' || f.path[f.path.length - 1] !== name)
+        continue;
       const s = [shared(f.path, want, true), shared(f.path, dir, false)];
       if (s[0] > score[0] || (s[0] === score[0] && s[1] > score[1])) {
         best = f.file;

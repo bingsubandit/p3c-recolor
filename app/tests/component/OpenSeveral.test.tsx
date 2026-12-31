@@ -33,6 +33,7 @@ vi.mock('../../src/components/Viewer', () => ({
 }));
 
 import App from '../../src/App';
+import * as Sets from '../../src/lib/sets';
 
 /** Several models are read one after the other: more than the default second on a loaded machine. */
 const LOAD = { timeout: 5000 };
@@ -437,5 +438,102 @@ describe('several models opened at once', () => {
         'Add the model file too. notes.txt is not a model',
       ),
     ).toBeInTheDocument();
+  });
+
+  /** `file`, whose bytes come only after `go`. */
+  function held(file: File) {
+    let go = () => {};
+    const gate = new Promise<void>((r) => (go = r));
+    const read = file.arrayBuffer.bind(file);
+    file.arrayBuffer = async () => {
+      await gate;
+      return read();
+    };
+    return { file, go };
+  }
+
+  it('a model added while another is opening lands on the new plate', async () => {
+    const app = start();
+    await app.give(painted());
+    await screen.findByTestId('model-name');
+    const slow = held(renamed('new.3mf'));
+    await app.give(slow.file);
+    await app.user.click(screen.getByRole('menuitem', { name: 'File' }));
+    await app.user.click(screen.getByRole('menuitem', { name: /^Add model/ }));
+    await app.give(renamed('extra.3mf'));
+    await new Promise((r) => setTimeout(r, 300));
+    slow.go();
+    await waitFor(() => expect(app.objects()).toBe(2), LOAD);
+    await new Promise((r) => setTimeout(r, 500));
+    const list = screen.getByRole('list', { name: 'Objects' });
+    expect(list).toHaveTextContent('new');
+    expect(list).toHaveTextContent('extra');
+    expect(list).not.toHaveTextContent('painted_cube');
+  });
+
+  it('a file opened while the stored session is restored wins over it', async () => {
+    const first = render(<App />);
+    await userEvent.upload(
+      first.container.querySelector<HTMLInputElement>(
+        'input[type="file"]:not([accept*="json"])',
+      )!,
+      painted(),
+    );
+    await screen.findByTestId('model-name', {}, LOAD);
+    await new Promise((r) => setTimeout(r, 600));
+    first.unmount();
+    let go = () => {};
+    const gate = new Promise<void>((r) => (go = r));
+    const restore = Sets.restoreSetup;
+    const spy = vi.spyOn(Sets, 'restoreSetup').mockImplementation(async () => {
+      await gate;
+      await restore();
+    });
+    const app = start();
+    await app.give(renamed('mine.3mf'));
+    go();
+    await waitFor(() => expect(name()).toBe('mine'), LOAD);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(name()).toBe('mine');
+    spy.mockRestore();
+  });
+
+  const zipped = async (files: File[]) => {
+    const zip = new JSZip();
+    for (const f of files) zip.file(f.name, await f.arrayBuffer());
+    return new File(
+      [
+        (await zip.generateAsync({
+          type: 'uint8array',
+        })) as Uint8Array<ArrayBuffer>,
+      ],
+      'rest.zip',
+    );
+  };
+
+  it('a model opened alone takes a ZIP of the files it lacks', async () => {
+    const app = start();
+    const { main, rest } = gltfCube();
+    await app.give(main);
+    await app.user.click(await addButton());
+    await app.give(await zipped(rest));
+    await waitFor(() => expect(app.colours().join()).toMatch(/#ff0000/i), LOAD);
+  });
+
+  it('names both when the files asked for fail beside an unreadable one', async () => {
+    const app = start();
+    const { main, rest } = gltfCube();
+    await app.give(main);
+    await app.user.click(await addButton());
+    await app.give(
+      ...rest.map((f) =>
+        f.name.endsWith('.bin') ? new File(['x'], f.name) : f,
+      ),
+      broken('broken.zip'),
+    );
+    await new Promise((r) => setTimeout(r, 1500));
+    const text = screen.getByText(/could not be read/).textContent;
+    expect(text).toContain('broken.zip');
+    expect(text).toContain(main.name);
   });
 });
