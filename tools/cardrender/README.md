@@ -44,6 +44,8 @@ scene drawn from its seed (`draw.py`, `stage.py`), rendered per light group (`vi
 camera chain (`snap.py`), read by both finders (`app/sims/render_pilot.sim.ts`, `report.py`); `bands.py` redoes the present finder's evenness check; `corners.py` checks the
 truth without a finder.
 
+Layer lines: `cycles/layers.py`, the proof test of sub-layered cells against one photo and the timing of them.
+
 Check and print split: [CHECK.md](CHECK.md). Assumed, not yet measured: fine roughness (an input, GGX alpha 0.1 to 0.4, drawn per scene),
 line cross-section, printing irregularities, lens blur beyond the thin lens, the room's size (3 x 3 x 1.5 m), paper
 albedo 0.8, aperture 1.86 mm. Paper shading says little about lights low behind the camera. GGX is not used: in Mitsuba

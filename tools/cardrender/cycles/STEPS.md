@@ -306,6 +306,11 @@ set N stay closed). They are development data: the ranges were chosen on them, s
 salt: `d1-dev`; the D0 line scene: `d0-line`. Locked set: the salt is the hash of the commit that freezes generator and
 finder, and nothing of it is rendered before. Splits are by whole scene.
 
+**Changed Dec 31** (lines of real layers; the D0 figures below were rendered before this). A mixed cell is its real
+sub-layers, one plastic each (height share x 0.2 mm, higher slot on top), with mesh rows at their boundaries and
+mid-beads; the plastics are drawn one per filament slot, not one per cell; the fine roughness is drawn per scene from
+0.1 to 0.4 (was 0.2); a render is raw at the sensor's size with 6 samples (`views.py`; was denoised, half size, 24).
+
 | range                       | ordinary                                                 | hard        | real photos, or the source of the figure                                                                                   |
 | --------------------------- | -------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
 | azimuth, degrees            | -40 to 40                                                | -55 to 55   | -39 to 19                                                                                                                  |
@@ -331,7 +336,7 @@ of 10 lightings each, 2.5 / 50 / 97.5 % / max: ordinary 0.2 / 17 / 98 / 215, har
 because 22 photos put their own maximum only near the 96th percentile of what users will send.
 
 **Looks.** Room: 20 indoor environment pictures; table: 8 wood and 8 fabric textures (all Poly Haven, CC0, fetched by
-the job, nothing committed); 0 to 15 boxes behind, plain or textured. Cell colours at random, not our filaments:
+the job, nothing committed); 0 to 15 boxes behind, plain or textured. Cell plastics at random, not our filaments:
 extinction log-uniform from half to twice our filaments' range, albedo 0.05 to 0.98. Card design: today's only.
 Layer lines: geometry unchanged (the beads' round ends, 0.1 mm grooves, is the deepest a 0.2 mm layer gives); the
 pilot's weak lines came from the spread held at its upper limit, so the spread is drawn.

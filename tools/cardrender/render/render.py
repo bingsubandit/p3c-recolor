@@ -19,6 +19,8 @@ import geometry as g
 
 N_REFR = 1.459
 BATCH = 128
+# the medium's grid: x along the face, z in height; the finer z only where a cell has a plastic per sub-layer
+GRID_X, GRID_Z, GRID_Z_SUBLAYERS = 0.05, 0.05, 0.01
 
 
 def variant(mi):
@@ -79,6 +81,45 @@ def slab_reflectance(mi, sigma_t, albedo, alpha, spp=1024):
     return float(np.array(mi.render(s, spp=spp, seed=1)).mean())
 
 
+def sublayer_rows(cells, z0, z1):
+    """Heights of the mesh rows that a cell of several sub-layers needs within [z0, z1]: every sub-layer boundary
+    and the middle of every bead."""
+    rows = []
+    for _, _, c, e, _, heights in cells:
+        lo, hi, total = max(c, z0), min(e, z1), sum(heights)
+        if len(heights) < 2 or hi <= lo:
+            continue
+        edges = np.r_[0, np.cumsum(heights)]
+        phases = np.r_[edges[:-1], (edges[:-1] + edges[1:]) / 2]
+        layers = np.arange(np.floor(lo / total), np.ceil(hi / total) + 1)
+        v = (layers[:, None] * total + phases).ravel()
+        rows.append(v[(v >= lo - 1e-9) & (v <= hi + 1e-9)])
+    return np.round(np.concatenate(rows), 5) if rows else np.zeros(0)
+
+
+def material_grid(cells, box):
+    """Which material is where, on a grid along x and z (constant through the depth), rows bottom up. A cell is
+    [x0, x1, z0, z1, material, sublayer heights bottom up]; its material is one index, or one per sub-layer, each
+    then filling its own height of every layer (layers counted from z = 0, as the relief)."""
+    x0, x1, _, _, z0, z1 = box
+    dz = GRID_Z_SUBLAYERS if any(np.ndim(c[4]) for c in cells) else GRID_Z
+    nx = max(int(round((x1 - x0) / GRID_X)), 1)
+    nz = max(int(round((z1 - z0) / dz)), 1)
+    xs = x0 + (np.arange(nx) + 0.5) * (x1 - x0) / nx
+    zs = z0 + (np.arange(nz) + 0.5) * (z1 - z0) / nz
+    mat = np.full((nz, nx), np.ravel(cells[-1][4])[0])
+    for a, b, c, e, m, heights in cells:
+        rows, cols = (zs >= c) & (zs < e), (xs >= a) & (xs < b)
+        if not np.ndim(m):
+            mat[np.ix_(rows, cols)] = m
+            continue
+        phase = np.mod(zs, sum(heights))
+        edges = np.r_[0, np.cumsum(heights)]
+        for one, lo, hi in zip(m, edges[:-1], edges[1:], strict=True):
+            mat[np.ix_(rows & (phase >= lo) & (phase < hi), cols)] = one
+    return mat
+
+
 def build(spec, tmp):
     """Meshes and media volumes of the scene file, as files; returns the list of shapes and volumes."""
     parts = []
@@ -110,6 +151,9 @@ def build(spec, tmp):
             y0, y1, fine * 3, 0.5, [window[1]] if blk.get("relief", True) else []
         )
         kz = g.knots(z0, z1, fine, 0.5, [window[2]] if blk.get("relief", True) else [])
+        if blk.get("relief", True):
+            kz = np.unique(np.r_[kz, sublayer_rows(cells, *window[2])])
+            kz = kz[(kz >= z0) & (kz <= z1)]
 
         def front(x, z, cells=cells, seams=seams, on=blk.get("relief", True)):
             x, z = np.broadcast_arrays(x, z)
@@ -155,18 +199,7 @@ def build(spec, tmp):
             )
             v, t = g.join(list(inner.values()))
             g.write_ply(os.path.join(tmp, f"cavity{i}.ply"), v, t[:, ::-1])
-        # the medium: which material is where, on a grid along x and z (constant through the depth)
-        nx, nz = max(int(round((x1 - x0) / 0.05)), 1), max(
-            int(round((z1 - z0) / 0.05)), 1
-        )
-        xs, zs = (
-            x0 + (np.arange(nx) + 0.5) * (x1 - x0) / nx,
-            z0 + (np.arange(nz) + 0.5) * (z1 - z0) / nz,
-        )
-        mat = np.full((nz, nx), cells[-1][4])
-        for a, b, c, e, m, _ in cells:
-            mat[np.ix_((zs >= c) & (zs < e), (xs >= a) & (xs < b))] = m
-        parts.append(dict(index=i, block=blk, grid=mat))
+        parts.append(dict(index=i, block=blk, grid=material_grid(cells, box)))
     return parts
 
 
