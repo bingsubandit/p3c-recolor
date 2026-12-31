@@ -1,9 +1,14 @@
 """Statistics of a card photo's green channel in linear light, as real_stats.json holds them for the four Dec 13
 photos: layer lines, the white strips' levels and the edges."""
 
+import os
+import sys
+
 import numpy as np
 
-import card
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+import card  # noqa: E402
 
 LAY = card.layout()
 W, H = LAY["width"], LAY["height"]

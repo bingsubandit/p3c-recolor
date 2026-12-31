@@ -4,6 +4,8 @@ corners are inside the frame, and every lamp faces the card in its own light gro
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -90,6 +92,19 @@ class Sublayers(unittest.TestCase):
         blended = built(one_block([cells[0][:4] + [0, cells[0][5]]]))
         np.testing.assert_array_equal(layered[1], blended[1])
         np.testing.assert_array_equal(layered[2], blended[2])
+
+
+class Programs(unittest.TestCase):
+    def test_each_program_imports_by_itself(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("views", "snap", "report", "metrics", "corners"):
+            done = subprocess.run(
+                [sys.executable, "-c", f"import {name}"],
+                cwd=here,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
 
 
 class Scene(unittest.TestCase):
