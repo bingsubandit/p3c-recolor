@@ -10,6 +10,9 @@ const LIB = 'app/src/lib';
 const FILES = [
   ...Object.keys(READER_PINS),
   `${LIB}/calibration/cardSide.ts`,
+  `${LIB}/benchmark/evalFinder.ts`,
+  `${LIB}/calibration/cardFinder.ts`,
+  `${LIB}/calibration/cardDetectV2.ts`,
   `${LIB}/benchmark/job1Side.ts`,
   `${LIB}/benchmark/targetsV2.ts`,
   `${LIB}/benchmark/score.ts`,
