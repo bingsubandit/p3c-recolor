@@ -15,6 +15,19 @@ export interface Limits {
   bytes: number;
   entries: number;
 }
+/** Formats of 3D models the app cannot read: one of these in a ZIP or folder is named, anything else there is not. */
+const UNREADABLE_MODELS = [
+  'stl',
+  'step',
+  'stp',
+  'dae',
+  '3ds',
+  'blend',
+  'amf',
+  'usdz',
+];
+const unreadable = (name: string) => UNREADABLE_MODELS.includes(extOf(name));
+
 const LIMITS: Limits = {
   bytes: MAX_UNPACKED_BYTES,
   entries: MAX_ENTRIES,
@@ -31,12 +44,16 @@ export class IntakeError extends Error {
 const tooBig = (what: string) =>
   new IntakeError(what, 'Too large or too many files.');
 
-/** The path to keep a file of a ZIP or folder under; null: not one the app reads. No part can lead outside it. */
+/**
+ * The path to keep a file of a ZIP or folder under; null: neither read by the app nor a model to name. No part can
+ * lead outside it. A model the app cannot read is kept by name alone, without its bytes.
+ */
 export function keptPath(path: string): string | null {
   const p = parts(path);
   if (!p.length || p.some((s) => s.startsWith('.') || s === '__MACOSX'))
     return null;
-  return isSupportedName(p[p.length - 1]) ? p.join('/') : null;
+  const name = p[p.length - 1];
+  return isSupportedName(name) || unreadable(name) ? p.join('/') : null;
 }
 
 /** Fewest folders first, then by path: the order "the first model" is taken in. */
@@ -62,6 +79,10 @@ async function unzip(file: File, limits: Limits): Promise<File[]> {
   for (const entry of entries) {
     const path = entry.dir ? null : keptPath(entry.name);
     if (!path) continue;
+    if (unreadable(path)) {
+      out.push(new File([], path));
+      continue;
+    }
     // counted while unpacking: the sizes a ZIP states need not be true
     const chunks = await new Promise<Uint8Array<ArrayBuffer>[]>((res, rej) => {
       const got: Uint8Array<ArrayBuffer>[] = [];
@@ -95,17 +116,26 @@ export type Given = File[] | Promise<File[]>;
 export const isReady = (given: Given): given is File[] =>
   Array.isArray(given) && !given.some(isZip);
 
-/** `given` with every ZIP replaced by its files; `container` names the first ZIP or folder. */
+/**
+ * `given` with every ZIP replaced by its files; `container` names the first ZIP or folder. A ZIP that cannot be read
+ * goes into `lost` and the rest go on; without `lost` it throws.
+ */
 export async function intake(
   given: Given,
   limits = LIMITS,
+  lost?: IntakeError[],
 ): Promise<{ files: File[]; container?: string }> {
   const out: File[] = [];
   let container: string | undefined;
   for (const f of await given) {
     if (isZip(f)) {
       container ??= f.name;
-      out.push(...(await unzip(f, limits)));
+      try {
+        out.push(...(await unzip(f, limits)));
+      } catch (e) {
+        if (!lost) throw e;
+        lost.push(e as IntakeError);
+      }
     } else {
       if (f.name.includes('/')) container ??= f.name.split('/')[0];
       out.push(f);
@@ -146,12 +176,16 @@ async function walk(roots: FileSystemEntry[], limits: Limits): Promise<File[]> {
         for (const e of b) await visit(e, `${path}/${e.name}`);
       return;
     }
-    // a ZIP beside the model is opened like one dropped by itself
+    // a ZIP beside the model is opened like one dropped by itself; a file dropped itself is kept, to be named
     const kept =
       extOf(entry.name) === 'zip' && !entry.name.startsWith('.')
         ? path
-        : keptPath(path);
+        : (keptPath(path) ?? (path === entry.name ? path : null));
     if (!kept) return;
+    if (!isSupportedName(kept) && extOf(kept) !== 'zip') {
+      out.push(new File([], kept));
+      return;
+    }
     const file = await fileOf(entry as FileSystemFileEntry);
     total += file.size;
     if (total > limits.bytes) throw tooBig(name);

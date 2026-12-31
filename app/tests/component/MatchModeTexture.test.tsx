@@ -130,6 +130,24 @@ describe('Match colours on a textured model', () => {
     await waitFor(() => expect(targets(container)).toEqual(closest));
   });
 
+  it('several models opened over a Closest colour project are converted with Keep hue, which the control shows', async () => {
+    const { user, container } = await openPly();
+    await user.click(screen.getByRole('radio', { name: 'Closest colour' }));
+    await waitFor(() => expect(converted.modes).toEqual(['baseline', 'none']));
+    const ply = [TEXTURED_FILES.ply()].flat()[0];
+    await user.upload(
+      container.querySelector(
+        'input[type="file"]:not([accept*="json"])',
+      ) as HTMLInputElement,
+      [new File([ply], 'a.ply'), new File([ply], 'b.ply')],
+    );
+    await waitFor(() => expect(converted.modes).toHaveLength(4));
+    expect(converted.modes.slice(2)).toEqual(['baseline', 'baseline']);
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Keep hue' })).toBeChecked(),
+    );
+  });
+
   it('a reload converts the texture with the saved mode, so the colours can still be redone', async () => {
     installFakeIdb();
     try {

@@ -18,8 +18,13 @@ import {
   it,
   vi,
 } from 'vitest';
+import { multi3mf, MULTI } from '../helpers/multi3mf';
 import { installNodeImageDecoder } from '../../src/lib/textured/nodeImage';
-import { makeCubeObj, makePng } from '../../src/lib/textured/testAssets';
+import {
+  makeCubeGltf,
+  makeCubeObj,
+  makePng,
+} from '../../src/lib/textured/testAssets';
 import './setup';
 import { installFakeIdb } from '../helpers/fakeIdb';
 
@@ -134,13 +139,11 @@ function dropFolder(
 function start() {
   const user = userEvent.setup();
   const { container } = render(<App />);
-  const give = (...files: File[]) =>
-    user.upload(
-      container.querySelector(
-        'input[type="file"]:not([accept*="json"])',
-      ) as HTMLInputElement,
-      files,
-    );
+  const input = () =>
+    container.querySelector(
+      'input[type="file"]:not([accept*="json"])',
+    ) as HTMLInputElement;
+  const give = (...files: File[]) => user.upload(input(), files);
   const objects = () =>
     screen.queryByRole('list', { name: 'Objects' })
       ? within(screen.getByRole('list', { name: 'Objects' })).getAllByRole(
@@ -152,7 +155,7 @@ function start() {
       e.getAttribute('aria-label'),
     );
   const undo = () => screen.getByRole('button', { name: 'Undo' });
-  return { user, give, objects, colours, undo, container };
+  return { user, input, give, objects, colours, undo, container };
 }
 
 describe('several models opened at once', () => {
@@ -218,5 +221,134 @@ describe('several models opened at once', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('model-name')).toHaveTextContent('vase');
     expect(screen.queryByText(/vase\.3mf has/)).toBeNull();
+  });
+
+  const broken = (name: string) => new File(['not a zip'], name);
+  const renamed = (name: string) =>
+    new File([readFileSync('tests/fixtures/files/painted_cube.3mf')], name);
+  const name = () => screen.getByTestId('model-name').textContent?.trim();
+
+  it('a file asked for after Undo emptied the plate opens the model that lacked it', async () => {
+    const app = start();
+    const files = makeCubeGltf(
+      makePng(8, 8, () => [255, 0, 0]),
+      'gltf',
+    ).files;
+    const file = (f: (typeof files)[number]) =>
+      new File([f.data as Uint8Array<ArrayBuffer>], f.name);
+    const gltf = files.filter((f) => f.name.endsWith('.gltf')).map(file);
+    const rest = files.filter((f) => !f.name.endsWith('.gltf')).map(file);
+    await app.give(painted(), ...gltf);
+    const add = await screen.findByRole('button', { name: /^Add BIN/ }, LOAD);
+    await app.user.click(app.undo());
+    expect(app.colours()).toEqual([]);
+    await app.user.click(add);
+    await app.give(...rest);
+    await waitFor(() => expect(app.colours().join()).toMatch(/#ff0000/i), LOAD);
+    expect(name()).toContain('cube');
+  });
+
+  it('a ZIP that cannot be read is named and the files beside it open', async () => {
+    const app = start();
+    await app.give(
+      renamed('good.3mf'),
+      broken('broken.zip'),
+      renamed('two.3mf'),
+    );
+    await waitFor(() => expect(app.objects()).toBe(2), LOAD);
+    expect(
+      screen.getByText('broken.zip could not be read'),
+    ).toBeInTheDocument();
+  });
+
+  it('Add model goes on past a ZIP that cannot be read', async () => {
+    const app = start();
+    await app.give(painted());
+    await screen.findByTestId('model-name');
+    await app.user.click(screen.getByRole('menuitem', { name: 'File' }));
+    await app.user.click(screen.getByRole('menuitem', { name: /^Add model/ }));
+    await app.give(broken('broken.zip'), renamed('two.3mf'));
+    await waitFor(() => expect(app.objects()).toBe(2), LOAD);
+    expect(
+      screen.getByText('broken.zip could not be read'),
+    ).toBeInTheDocument();
+  });
+
+  it('names a chosen file that is no model', async () => {
+    const app = start();
+    // past the picker's accept list, as a drop is
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(app.input(), [painted(), new File(['x'], 'notes.txt')]);
+    expect(
+      await screen.findByText('notes.txt is not a model', {}, LOAD),
+    ).toBeInTheDocument();
+    expect(name()).toBe('painted_cube');
+  });
+
+  it('names the models of a ZIP it cannot read, and nothing else in it', async () => {
+    const app = start();
+    const zip = new JSZip();
+    zip.file('cube.3mf', await painted().arrayBuffer());
+    zip.file('part.stl', 'solid');
+    zip.file('readme.txt', 'x');
+    zip.file('LICENSE', 'x');
+    await app.give(
+      new File(
+        [
+          (await zip.generateAsync({
+            type: 'uint8array',
+          })) as Uint8Array<ArrayBuffer>,
+        ],
+        'pack.zip',
+      ),
+    );
+    expect(
+      await screen.findByText('part.stl is not a model', {}, LOAD),
+    ).toBeInTheDocument();
+    expect(name()).toBe('cube');
+  });
+
+  it('keeps the open project when every file fails', async () => {
+    const app = start();
+    await app.give(painted());
+    await screen.findByTestId('model-name');
+    const before = app.colours();
+    await app.give(broken('a.3mf'), broken('b.3mf'), broken('c.zip'));
+    expect(
+      await screen.findByText(
+        'c.zip, a.3mf, b.3mf could not be read',
+        {},
+        LOAD,
+      ),
+    ).toBeInTheDocument();
+    expect(name()).toBe('painted_cube');
+    expect(app.colours()).toEqual(before);
+  });
+
+  it('a second open while the first is still reading takes its place', async () => {
+    const app = start();
+    await app.give(await zipOf({ a: cube([255, 0, 0]), b: cube([0, 0, 255]) }));
+    await app.give(renamed('later.3mf'));
+    await waitFor(() => expect(name()).toBe('later'), LOAD);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(name()).toBe('later');
+    expect(app.objects()).toBe(0);
+  });
+
+  it('a file with plates of its own is not split when nothing joins it', async () => {
+    const app = start();
+    await app.give(
+      new File(
+        [(await multi3mf(MULTI.plates)) as Uint8Array<ArrayBuffer>],
+        'set.3mf',
+      ),
+      broken('broken.3mf'),
+    );
+    expect(
+      await screen.findByText('broken.3mf could not be read', {}, LOAD),
+    ).toBeInTheDocument();
+    // three when split
+    expect(app.objects()).toBe(1);
   });
 });

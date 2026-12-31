@@ -207,6 +207,10 @@ test('a ZIP of two models opens both, each with its own textures, and undoes in 
     buffer: await zip.generateAsync({ type: 'nodebuffer' }),
   });
   await bothOpen(page);
+  await undo(page).click();
+  await expect(rows(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await bothOpen(page);
   await reloaded(page);
   await bothOpen(page);
 });

@@ -93,6 +93,11 @@ import {
 } from '../lib/state/session';
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
+/** Each file that is neither a model nor a file of one, named. */
+const notModels = (files: readonly File[]) =>
+  files
+    .filter((f) => !isSupportedName(f.name))
+    .map((f) => `${leaf(f.name)} is not a model`);
 export const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
 /** A message about a file that could not be taken. */
@@ -493,6 +498,7 @@ export function useOpenModels({
       pending: Problem['addFiles'],
       glass?: string,
       opening?: boolean,
+      lost?: IntakeError[],
     ) => Promise<void>
   >(async () => {});
 
@@ -502,6 +508,8 @@ export function useOpenModels({
       const pending = problemRef.current;
       let files: File[];
       let container: string | undefined;
+      /** the ZIPs that could not be read */
+      const lost: IntakeError[] = [];
       // only a ZIP or a folder is read first: plain files are taken on at once
       if (isReady(given)) files = given;
       else {
@@ -509,7 +517,7 @@ export function useOpenModels({
         setProblem(null);
         setBusy(true);
         try {
-          ({ files, container } = await intake(given));
+          ({ files, container } = await intake(given, undefined, lost));
         } catch (e) {
           if (mine !== loadSeq.current) return;
           setBusy(false);
@@ -522,8 +530,30 @@ export function useOpenModels({
       }
       const ok = files.filter((f) => isSupportedName(f.name));
       const complete = companionsRef.current(ok, pending);
-      if (complete) return complete.apart();
-      if (!ok.length || (container && !ok.some((f) => isModelName(f.name)))) {
+      if (complete) {
+        complete.apart();
+        const left = [
+          ...lost.map((e) => `${e.what} could not be read`),
+          ...notModels(files),
+        ];
+        if (left.length)
+          fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL, true);
+        return;
+      }
+      const models = modelsIn(ok);
+      // something to name beside what opens
+      const others = lost.length > 0 || notModels(files).length > 0;
+      // no model to open, only files to name: the open project stays as it is
+      if (!models.length && others)
+        return addNowRef.current(
+          files,
+          loadSeq.current,
+          undefined,
+          undefined,
+          true,
+          lost,
+        );
+      if (!ok.length || (container && !models.length)) {
         fail(
           `${container ?? files[0]?.name ?? 'This file'} is not a model`,
           NOT_A_MODEL,
@@ -542,11 +572,11 @@ export function useOpenModels({
       if (!restoring) restoreRef.current = null;
       addAbort.current.abort();
       addAbort.current = new AbortController();
-      // several models: the add route, onto an empty plate
-      if (modelsIn(ok).length > 1) {
+      // several models, or files to name: the add route, onto an empty plate
+      if (models.length > 1 || others) {
         setBusy(true);
         try {
-          await addNowRef.current(files, seq, undefined, glass, true);
+          await addNowRef.current(files, seq, undefined, glass, true, lost);
         } finally {
           if (seq === loadSeq.current) setBusy(false);
         }
@@ -762,22 +792,35 @@ export function useOpenModels({
     pending: Problem['addFiles'],
     glass?: string,
     opening = false,
+    /** ZIPs already found unreadable */
+    lost: IntakeError[] = [],
   ) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
     let files: File[];
     let container: string | undefined;
     try {
-      ({ files, container } = await intake(given));
+      ({ files, container } = await intake(given, undefined, lost));
     } catch (e) {
       const what = (e as Partial<IntakeError>).what ?? 'The folder';
       fail(`${what} could not be read`, (e as Error).message);
       return;
     }
+    const odd = notModels(files);
+    const unread: (ModelFiles & { error: Partial<LoadError> & Error })[] =
+      lost.map((error) => ({ name: error.what, files: [], error }));
     const complete = companionsRef.current(files, pending);
-    if (complete) return complete.inTurn(seq);
+    if (complete) {
+      await complete.inTurn(seq);
+      const left = [
+        ...unread.map((m) => `${m.name} could not be read`),
+        ...odd,
+      ];
+      if (left.length) fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL);
+      return;
+    }
     const list = modelsIn(files);
-    if (!list.length) {
+    if (!list.length && !odd.length && !unread.length) {
       fail(
         `${container ?? files[0]?.name ?? 'This file'} is not a model`,
         NOT_A_MODEL,
@@ -791,39 +834,39 @@ export function useOpenModels({
           Number(extOf(b.name) === '3mf') - Number(extOf(a.name) === '3mf'),
       );
     const refused: string[] = [];
-    const unread: (ModelFiles & { error: Partial<LoadError> & Error })[] = [];
     /** one message for all that did not make it */
     const report = () => {
-      const plates = refused.join(', ') || undefined;
-      if (!unread.length) {
-        if (plates) fail(plates);
-        return;
-      }
+      const names = unread.map((m) => m.name).join(', ');
       const text = [
-        `${unread.map((m) => m.name).join(', ')} could not be read`,
+        ...(names ? [`${names} could not be read`] : []),
         ...refused,
+        ...odd,
       ].join('. ');
+      if (!text) return;
       const missing = [
         ...new Set(unread.flatMap((m) => m.error.missing ?? [])),
       ];
       if (!missing.length) {
-        fail(text, unread[0].error.message, opening && !joined);
+        const detail =
+          unread[0]?.error.message ?? (odd.length ? NOT_A_MODEL : undefined);
+        fail(text, detail, opening && !joined);
         return;
       }
       const again = [...new Set(unread.flatMap((m) => m.files))];
-      const onto = joined;
       fail(text, undefined, false, {
         label: addFilesLabel(missing),
         kinds: missing,
-        take: (more) =>
-          onto
-            ? addModels([...again, ...more])
-            : openRef.current(withCompanions(again, more)),
+        take: (more) => {
+          const all = withCompanions(again, more);
+          // the plate as it is by then: Undo may have emptied it
+          if (history.state.objects.length) addModels(all);
+          else openRef.current(all);
+        },
       });
     };
     /** whether anything went onto the plate */
     let joined = false;
-    let file = list[0].name;
+    let file = list[0]?.name;
     try {
       const manyPlates = new Set<ModelRef>();
       /** whether it can go on the plate, noting whether it is split for that */
@@ -841,13 +884,15 @@ export function useOpenModels({
         for (const o of history.state.objects)
           if (!(await joinable(o.source, `${o.name}.3mf`))) return report();
       const read: (ReadModel & { name: string })[] = [];
+      // a new document has the default parameters, not those of the one it replaces
+      const params = opening ? DEFAULT_PARAMS : history.state.params;
       /** the first model that cannot take others: it opens alone if none can */
       let lone: (typeof read)[number] | undefined;
       for (const m of list) {
         file = m.name;
         try {
           const r = await readModel(m, {
-            mode: history.state.params.matchMode ?? 'baseline',
+            mode: params.matchMode ?? 'baseline',
             signal: addAbort.current.signal,
           });
           const model = { ...r, name: stem(m.name) };
@@ -883,7 +928,8 @@ export function useOpenModels({
       const split = (o: PlacedObject) => {
         if (manyPlates.has(o.source)) next = splitObject(next, o.id);
       };
-      d.objects.forEach(split);
+      // a file opened by itself keeps its plates
+      if (read.length) d.objects.forEach(split);
       for (const r of read) {
         const object = placedObject(r.ref, r.name, { tex: r.tex });
         next = { ...next, ...joinObject(next.objects, next.pal, object) };
@@ -913,7 +959,8 @@ export function useOpenModels({
           ? null
           : { id: next.objects[next.objects.length - 1].id, filter: false },
       );
-      const apart = manyPlates.size ? apartNote(next.objects) : null;
+      const apart =
+        read.length && manyPlates.size ? apartNote(next.objects) : null;
       if (apart) setInfo(apart, { warn: true });
       report();
     } catch (e) {
