@@ -1,0 +1,644 @@
+{
+  "schema": "calibrated-manifest-v1",
+  "status": "descriptive repeatability, n = 2 independent capture sets; no prediction-error claim (the card is fit data)",
+  "route": "local decode + Actions fit (end-to-end with recorded chain of custody): frozen targets-v2 (per-photo rel of four DNGs, decoded locally), calibration/fit.fitAndBake from the clean generic estimate",
+  "workers": 3,
+  "photonLevels": [
+    2800,
+    2000
+  ],
+  "seed": 7,
+  "recipeListSha256": "39ce3534071c8cc3d149439efb4892455529036ee8c17d65ec28a9ba8fd36356",
+  "targetsSha256": "c540bba67fc298fb8cd6fd864775b311fc3a818639d2ac81f39bfa92b4196272",
+  "maskSha256": "5d31ac82a6b36f4405a8a6aea8a1ac858bc4aed2877e0e9a5818ed7cd9908a86",
+  "commit": "488ccde",
+  "node": "v22.24.0",
+  "fitSearch": "lmmap",
+  "runs": [
+    {
+      "set": "pairA",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "b947b3afbc547a369e8ec680a6e6011c4ff1600a00bd85cfb768dcc7591af101",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "6b0af9484217a15f1a2276f042a013455dacd9ce8c5155e1ad85583c513e0c4e"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 284785,
+      "msTotal": 308251
+    },
+    {
+      "set": "pairA",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "1e4851c1bd9e5eb5b131fede3177ddd66253c7e424801c92b411131b772bb66c",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "6b0af9484217a15f1a2276f042a013455dacd9ce8c5155e1ad85583c513e0c4e"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 230965,
+      "msTotal": 247710
+    },
+    {
+      "set": "pairB",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "797ebbda1487888fd5ecfcbce0f364bb3c11c2cf103fc35187d29b1d924e8db0",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "141ed2ac7cf8ca80cb81c5a1e784ec97764d5ebf9c586f8e3d1d0cea1e2a1d03"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 163494,
+      "msTotal": 177632
+    },
+    {
+      "set": "pairB",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "6fdf0abedfb21076b08c6734102e0c2fb3fe49e2dd39f66c8c6a0fd8ee732635",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "141ed2ac7cf8ca80cb81c5a1e784ec97764d5ebf9c586f8e3d1d0cea1e2a1d03"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 224361,
+      "msTotal": 241043
+    },
+    {
+      "set": "s0056",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 14,
+      "predictionsSha256": "2257df91f488af15caf1e115abfdd0d4d270b33d6ef0f97bff507f2adcda2d49",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "dddfa36810071475a0350b668a7a6768345ca639b392f0b2ad1954a043527163"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.8666666666666667,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 267972,
+      "msTotal": 291471
+    },
+    {
+      "set": "s0056",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 14,
+      "predictionsSha256": "c38b8202d518685daf542f26712ca7f7df4c0784a0346090eaac7eb8d7e9bfe4",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "dddfa36810071475a0350b668a7a6768345ca639b392f0b2ad1954a043527163"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.8666666666666667,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 252093,
+      "msTotal": 271101
+    },
+    {
+      "set": "s0057",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "9f572a55256de066139d159967a9f0b01f73ecda473148a59b6c586dcc33b26c",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "469782123d1227c9240224d33b0054d22112591c9badd9213fbe95a82f5bd001"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 187611,
+      "msTotal": 204297
+    },
+    {
+      "set": "s0057",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "4b7d4dce5bad888ac65b7aab638ae6b18811f28e579799cd8ab4299c844d665f",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "469782123d1227c9240224d33b0054d22112591c9badd9213fbe95a82f5bd001"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 329351,
+      "msTotal": 352998
+    },
+    {
+      "set": "s0059",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "1dd035f8dca83ef11aa2e20c14c58b3a7bdc631e24aa7b3d18dd96dc0620012f",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "d58c6d99add541a734e546eae9f1d39b8f8a28b8803ecfec9259da232d242200"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 192854,
+      "msTotal": 209690
+    },
+    {
+      "set": "s0059",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "d41a800c09fb02fd838ec56a66e8f4c3aadbfe445ca2266a04e11e898e5b8cd9",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "d58c6d99add541a734e546eae9f1d39b8f8a28b8803ecfec9259da232d242200"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 228267,
+      "msTotal": 245009
+    },
+    {
+      "set": "s0060",
+      "photons": 2000,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "82a641a4c9ca23b33f85c03558a99342ff4426c7d9cf42fe77f9e99eaf79734e",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2000,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "85bda08fdbba6b9c504fa9f9b0d70d450c4fe52d2f5bb56fd09d4907c47aba56"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 265236,
+      "msTotal": 287586
+    },
+    {
+      "set": "s0060",
+      "photons": 2800,
+      "status": "ok",
+      "free": [
+        0,
+        1,
+        2
+      ],
+      "cells": 16,
+      "predictionsSha256": "afcf256a7613862955da84e66ac0bc5cbda6290821724545ac8bb41a11e25ad8",
+      "startSnapshotId": "460ba0cddf538dbd55e821ddf3abd119552a4e05ddc4702afecbc5fd05e9c124",
+      "fitSearch": "lmmap",
+      "predict": {
+        "api": "predict-v1",
+        "correctionVersion": "none",
+        "routes": [
+          {
+            "angles": [
+              60,
+              30,
+              10
+            ],
+            "photonKnob": "budget.photons (fixed count of the v1 kernel)",
+            "photons": 2800,
+            "route": "v1-mc"
+          },
+          {
+            "angles": [
+              90
+            ],
+            "maxPhotons": 200000,
+            "photonKnob": "budget.photons (fixed), else planned from a 1000-photon pilot to targetSdDE00 (capped at maxPhotons)",
+            "photons": null,
+            "route": "engine-kernel",
+            "targetSdDE00": 1.1
+          }
+        ],
+        "snapshotId": "85bda08fdbba6b9c504fa9f9b0d70d450c4fe52d2f5bb56fd09d4907c47aba56"
+      },
+      "fitPredict": {
+        "angles": [
+          90
+        ],
+        "mcTarget": 0.9192388155425117,
+        "photonKnob": "FitOptions.photons when set (smoke), else planned per observation to mcTarget",
+        "photons": null,
+        "route": "engine-kernel"
+      },
+      "msFitAndBake": 265438,
+      "msTotal": 284458
+    }
+  ],
+  "repeatabilitySha256": "159f859c518efc038fbe04cbcd02b453ad164bd438adc9d98ccd9af451bffa74"
+}

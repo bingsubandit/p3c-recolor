@@ -14,11 +14,15 @@ fit data here: **no prediction-error claim** is made and no measurement is compa
   through `predict` (step 12) and after the runs began to record the fit search (`fitSearch`, here `coord`, the library default).
   The manifest rows now carry `predict`, `startSnapshotId` and `fitPredict`. Its 24 prediction files and `repeatability.json` are
   byte-identical to `run-2026-12-16/`; the older run is kept. The production scorecard merges the last `run-*` directory by name.
+- `run-2026-12-31/`: Actions runs 52879977912 (2800 photons) and 52883028265 (2000 photons, merge) on branch `left-2`,
+  commit 488ccde: the same jobs with the app's one fit search, `lmmap` (prior ln 2, seed 20261217). This is the run the
+  production scorecard shows. The two older runs used the coordinate search, which is no longer in the code; they stay
+  as records (reproduce at commit 6855e68f). Nothing was fitted or chosen by any of them.
 - Input: the frozen `targets-v2` (per-photo reference-relative readings of APC_0056, 0057, 0059, 0060, decoded
   locally, D3); no photo and no LFS file on the runners. A pair uses the frozen combine centre over its photos.
   APC_0056 alone has no reading of cells 6 and 7 (rejected at the edge), so that single set fits 14 cells.
 - Route per job: `fitAndBake` from the clean generic estimate (not `currentModel()`), bases and fit options of
-  `calibrationInputs`, the dialog's coverage gate (free filaments: slots 1 to 3 in every set), bake at 2800 or 2000
+  `calibrationInputs` with `liveSearch`, the dialog's coverage gate (free filaments: slots 1 to 3 in every set), bake at 2800 or 2000
   photons on the main thread (labelled workers 3), predictions by `predictedLin` at 90 degrees.
 - Run: `SET=<pairA|pairB|s0056|s0057|s0059|s0060> PHOTONS=<n> npx vitest run -c benchmark/vitest.benchmark.config.ts benchmark/calibrated.bench.ts`
   in `app/`, then `benchmark/calibrated_merge.bench.ts` with `SHARDS` over the outputs.
