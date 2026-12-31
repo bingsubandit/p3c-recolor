@@ -173,6 +173,29 @@ correlation [4]: one simulator went from 0.18 to 0.84 after its settings were ch
 **Lead, Dec 30:** adopted. R1 is skipped, so dark cells and black subtraction are not tuned on renders. D3's size follows
 the pilot's cost per scene, as in the table above.
 
+### Result (Dec 31, run 52869755263, commit f465e906): **STOP**
+
+The result stands and is not relabelled. C100's misfit is 8.8 at roughness 0.1 and 12.6 at 0.4 (limit 2). Beside it:
+median misfit of the ten layered 1.81 / 1.99 (limit 1.5), within 2: 6 / 5 of 10 (needed 8); mixes layered 1.49 / 1.50
+against blended 3.27 / 3.59 ([figures](../../tools/cardrender/cycles/STEPS.md), "Layer lines: the proof test").
+
+What the rule asked next (shine and lamps, not grooves) was looked at, on the same opened photos:
+
+- Most of the misfit is the measure: the sRGB conversion clips out-of-gamut colours (Y100's blue, much of C100's red),
+  and every cell was divided by one end strip, about 110 mm from C100 and M100 and in other light.
+- Lamps too large and diffuse to give shine its direction: inferred, not tested.
+- The pure plastics' optics are not shown to be wrong, and nothing was changed.
+
+**Decision (lead, Dec 31): it does not matter for T.1's use** (finding the card, never colour). Lines added to the three
+pure cells moved the corners by at most 0.12 px at 3 % and changed no finder outcome beyond noise. The PC package goes
+on: raw, full size, real sub-layers, drawn roughness, no line factor. The further test proposed on photo 0057 is not
+run: it settles no decision. D1's statistics gain the black strips' line contrast in camera channels, compared without
+a pass limit.
+
+Renders remain unfit for any use of colour, and for judging layer-line contrast.
+
+Cost of the sub-layers, 2 samples on a processor: 521 to 525 s against 405 to 408 s blended, peak memory 10.8 GB.
+
 ## Open: the blotch limits of D0 and P3 (Dec 31)
 
 D0's limits (median band residual at most 0.3 grey levels, median chi-square at most 4) were measured with `bands.py`,

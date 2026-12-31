@@ -598,3 +598,15 @@ Run 52885989613, 16 seeds of 4096 samples, seeds 501 on:
 Both agree. `pc/expected.json` now holds the present Linux value and its error (never the Windows one, which the check
 tests), with a hash of what it was measured on (scene file, built meshes, shader and settings functions); a fast test
 (`pc/test_same_scene.py`) fails when that no longer matches. The check's limits are unchanged.
+
+## Layer lines: the proof test (Dec 31)
+
+Registered before its renders: [plan](../../../project/research/rendered-photos-plan-2026-12-30.md), part C (rule,
+result, decision). `layers.py`, run 52869755263, commit f465e906, spread 0.575:
+
+| roughness | median misfit, layered | within 2 | mixes, layered / blended | C100  | M100 | Y100  |
+| --------- | ---------------------- | -------- | ------------------------ | ----- | ---- | ----- |
+| 0.1       | 1.81                   | 6 of 10  | 1.49 / 3.27              | 8.78  | 3.02 | 13.58 |
+| 0.4       | 1.99                   | 5 of 10  | 1.50 / 3.59              | 12.57 | 4.24 | 12.08 |
+
+**STOP** (C100 above 2 at both roughnesses); the same at spread 0.15 and 1. The limits were not changed.
