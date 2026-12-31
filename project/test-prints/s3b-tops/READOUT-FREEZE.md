@@ -4,6 +4,8 @@ Dated amendment to the tops pre-registration (design `project/research/s3b-tops-
 Written before any photo of the tops print exists. No photo, click file, sealed file or colour value was opened or read for it.
 After this commit the readout, the geometry and the guard are not changed once a photo exists. A change before that needs a new dated amendment here.
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 ## Frozen files (sha256, `SHA256SUMS` next to this file)
 
 | File                                              | sha256                                                             |
