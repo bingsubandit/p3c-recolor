@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { openSetup, newSet } from './helpers';
+import { REOPT_DEBOUNCE_MS } from '../src/lib/reoptDebounce';
 
 test.setTimeout(180_000);
 
@@ -78,6 +79,15 @@ const holdEstimate = (page: Page) =>
       (r) => (w.__p3cReleaseEstimate = r),
     );
   });
+// A new table also brings its print corrections, and their re-solve runs once, REOPT_DEBOUNCE_MS later (the notice
+// is up before that). Page timers of one delay fire in the order they were set, so this one ends after it. Needed
+// before accepting a forced change: the hook is in the notice's solve only, so a re-solve still pending would
+// compute the unforced mixes over the accepted ones (without the hook the two solves are the same).
+const reoptimized = (page: Page) =>
+  page.evaluate(
+    (ms) => new Promise<void>((r) => setTimeout(r, ms)),
+    REOPT_DEBOUNCE_MS,
+  );
 // a table change after the export: swap the yellow, its re-bake finishes later and re-solves the colours
 const swapYellow = async (page: Page) => {
   await openSetup(page);
@@ -155,6 +165,7 @@ test('the notice waits for the finished estimate, and accepting it gives the mix
   });
   const offered = Number((await notice.textContent())!.match(/\d+/)![0]);
   const before = await mixes(page);
+  await reoptimized(page);
   await notice.getByRole('button', { name: 'Update and re-export' }).click();
   await expect(notice).toHaveCount(0);
   const accepted = await mixes(page);
