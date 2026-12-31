@@ -167,7 +167,7 @@ This is the starting list to verify. Neither deployment status nor acceptance ag
 
 Use stable material identities and recipe fractions, a printer/process fingerprint, and compatible model and calibration versions. The fingerprint must include settings that change deposition or geometry. A verified slot permutation can remap material identities. Otherwise require confirmation or recalibration. Never infer a spool identity from hex alone.
 
-Preserve legacy user data. Migrate only fits with verifiable provenance and compatibility. Quarantine ambiguous observations and global corrections for explicit export or reassociation. Show why an old session requires calibration. Resetting a fit must leave its profile uncalibrated. A failed replacement must preserve the previous compatible fit.
+From launch on (owner, Dec 31; before launch older saved data is not supported): preserve legacy user data. Migrate only fits with verifiable provenance and compatibility. Quarantine ambiguous observations and global corrections for explicit export or reassociation. Show why an old session requires calibration. Resetting a fit must leave its profile uncalibrated. A failed replacement must preserve the previous compatible fit.
 
 ### 0B implementation checks
 
