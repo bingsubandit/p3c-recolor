@@ -18,6 +18,7 @@ import {
   subscribeTable,
 } from './optimizer';
 import { KEYS, ls, lsBlocked, reportStorageFailure } from './state/storage';
+import { OLD_VERSION_MESSAGE } from './oldData';
 import type { FilamentSet, SetFilament } from './filaments';
 import { filamentKey, identityOfLegacy } from './userState/identity';
 import {
@@ -30,8 +31,6 @@ import {
 import type { Recipe } from './types';
 
 export const STORAGE_KEY = KEYS.correctionsBySet;
-export const LEGACY_KEY = KEYS.corrections;
-export const QUARANTINE_KEY = KEYS.correctionsQuarantine;
 export { recipeKey };
 
 export type Observations = Record<string, RGB>;
@@ -51,11 +50,9 @@ let version = 0;
 let freshFor: FilamentSet | undefined;
 let bucketCache = '';
 
-/**
- * Identity of a filament in a correction: its filament key (brand, line, colour, material; hex and TD are attributes).
- * Corrections stored before that used the JSON of `[brand, name, hex, td, material]`; `idOfStored` reads both.
- */
+/** Identity of a filament in a correction: its filament key (brand, line, colour, material; hex and TD are attributes). */
 const materialId = (f: SetFilament): string => filamentKey(identityOfLegacy(f));
+/** A filament as an exported corrections file names it. */
 const materialTuple = (f: SetFilament): unknown[] => [
   f.brand ?? null,
   f.name,
@@ -63,34 +60,17 @@ const materialTuple = (f: SetFilament): unknown[] => [
   f.td ?? null,
   f.material ?? null,
 ];
-/** A stored or file identity (an old tuple as JSON, or a filament key) as a filament key. */
-const idOfStored = (id: string): string => {
-  try {
-    const t = JSON.parse(id) as unknown;
-    if (Array.isArray(t) && typeof t[1] === 'string')
-      return filamentKey(
+/** The filament key of a `materialTuple`; undefined when it is none. */
+const keyOfTuple = (t: unknown): string | undefined =>
+  Array.isArray(t) && typeof t[1] === 'string'
+    ? filamentKey(
         identityOfLegacy({
           ...(typeof t[0] === 'string' ? { brand: t[0] } : {}),
           name: t[1],
           ...(typeof t[4] === 'string' ? { material: t[4] } : {}),
         }),
-      );
-  } catch {
-    /* already a key */
-  }
-  return id;
-};
-/** A stored bucket (the sorted identities of a set's filaments as JSON) with its identities as filament keys. */
-const bucketOfStored = (b: string): string => {
-  try {
-    const l = JSON.parse(b) as unknown;
-    if (Array.isArray(l) && l.every((x) => typeof x === 'string'))
-      return JSON.stringify(l.map(idOfStored).sort());
-  } catch {
-    /* keep it as it is */
-  }
-  return b;
-};
+      )
+    : undefined;
 const bucketOf = (set: FilamentSet): string =>
   JSON.stringify(set.filaments.map(materialId).sort());
 const slotOf = (f: SetFilament, set: FilamentSet): number =>
@@ -244,9 +224,7 @@ export function holdsAny(
     };
     return Object.values(j.sets ?? {}).some((m) =>
       Object.values(m).some((e) => {
-        const recipe = canonOf(
-          e.parts.map(([id, r]) => [idOfStored(id), r] as Part),
-        );
+        const recipe = canonOf(e.parts);
         return links.some(
           (l) => l.recipe === recipe && l.lin.every((v, i) => v === e.lin[i]),
         );
@@ -396,26 +374,26 @@ let skipped = 0;
 export const lastImportSkipped = (): number => skipped;
 
 /**
- * Replace/merge observations from JSON text into the ACTIVE set. A file that names its materials is mapped
- * by material (slot order may differ); entries using a material this set lacks are skipped (see
- * lastImportSkipped). A file without materials (older export) is read against the active set's slots: the
- * user chose to import it here. Returns number imported; throws on malformed input.
+ * Replace/merge observations from JSON text into the ACTIVE set, mapped by material (slot order may differ); entries
+ * using a material this set lacks are skipped (see lastImportSkipped). Returns number imported; throws on
+ * malformed input or a file of another version.
  */
 export function importJSON(text: string, merge = true): number {
   const j = JSON.parse(text) as {
+    version?: unknown;
     materials?: unknown;
     observed?: Record<string, { lin?: unknown; hex?: string }>;
   };
   if (!j || typeof j.observed !== 'object' || !j.observed)
     throw new Error('Not a corrections file');
+  if (typeof j.version === 'number' && j.version > 2)
+    throw new Error('File from a newer version. Reload and try again.');
+  if (j.version !== 2 || !Array.isArray(j.materials))
+    throw new Error(OLD_VERSION_MESSAGE);
   refresh();
   fresh();
   const set = activeSet();
-  const fileMats = Array.isArray(j.materials)
-    ? (j.materials as unknown[]).map((m) =>
-        idOfStored(Array.isArray(m) ? JSON.stringify(m) : String(m)),
-      )
-    : undefined;
+  const fileMats = (j.materials as unknown[]).map(keyOfTuple);
   const have = set.filaments.map(materialId);
   let n = 0;
   skipped = 0;
@@ -428,82 +406,22 @@ export function importJSON(text: string, merge = true): number {
         : null;
     const r = parseRecipeKey(k);
     if (!lin || !r) continue;
-    let c: { canon: string; parts: Part[] } | undefined;
-    if (fileMats) {
-      const mids = r.slots.map((sl) => fileMats[sl - 1]);
-      if (mids.some((m) => m === undefined)) continue;
-      if (mids.some((m) => !have.includes(m))) {
-        skipped++;
-        continue;
-      }
-      const parts = mids.map((m, i) => [m, r.ratios[i].toFixed(4)] as Part);
-      c = { canon: canonOf(parts), parts };
-    } else c = canonForRecipe(r, set);
-    const sk = c && slotKeyOf(c.parts);
-    if (!c || !sk || !recipeFromKey(sk)) continue;
-    next.set(c.canon, { lin: clamp01(lin), parts: c.parts });
+    const mids = r.slots.map((sl) => fileMats[sl - 1]);
+    if (mids.some((m) => m === undefined)) continue;
+    if (mids.some((m) => !have.includes(m!))) {
+      skipped++;
+      continue;
+    }
+    const parts = mids.map((m, i) => [m!, r.ratios[i].toFixed(4)] as Part);
+    const canon = canonOf(parts);
+    const sk = slotKeyOf(parts);
+    if (!sk || !recipeFromKey(sk)) continue;
+    next.set(canon, { lin: clamp01(lin), parts });
     n++;
   }
   store.set(bucketCache, next);
   changed();
   return n;
-}
-
-// ---- legacy data and quarantine ----------------------------------------------------------------------
-// Corrections stored before they were tied to filaments (KEYS.corrections, slot numbers only) say nothing
-// about which set they were recorded for, so they are never applied by guesswork. They are moved, not
-// deleted, to KEYS.correctionsQuarantine; the user attaches them to the current set or discards them.
-let quarantine: Record<string, RGB> = {};
-const readQuarantine = (): Record<string, RGB> => {
-  try {
-    const t = ls()?.getItem(QUARANTINE_KEY);
-    const j = t ? (JSON.parse(t) as { observed?: Record<string, RGB> }) : null;
-    const out: Record<string, RGB> = {};
-    for (const [k, v] of Object.entries(j?.observed ?? {}))
-      if (valid(v) && parseRecipeKey(k)) out[k] = v;
-    return out;
-  } catch {
-    return {};
-  }
-};
-const writeQuarantine = (): void => {
-  try {
-    const s = ls();
-    if (!s) return;
-    if (Object.keys(quarantine).length)
-      s.setItem(
-        QUARANTINE_KEY,
-        JSON.stringify({ version: 1, observed: quarantine }),
-      );
-    else s.removeItem(QUARANTINE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-};
-/** Number of corrections on hold because their filament set is unknown. */
-export const quarantineCount = (): number => Object.keys(quarantine).length;
-/** Attach the held corrections to the ACTIVE set (reading their slot numbers against it). Returns how many. */
-export function attachQuarantine(): number {
-  refresh();
-  fresh();
-  let n = 0;
-  for (const [k, lin] of Object.entries(quarantine)) {
-    const r = parseRecipeKey(k);
-    const c = r && canonForRecipe(r, activeSet());
-    if (!c) continue;
-    put(bucketCache, c.canon, { lin: clamp01(lin), parts: c.parts });
-    n++;
-  }
-  quarantine = {};
-  writeQuarantine();
-  changed();
-  return n;
-}
-export function discardQuarantine(): void {
-  quarantine = {};
-  writeQuarantine();
-  version++;
-  for (const l of listeners) l();
 }
 
 /** Replace the observations in memory with the stored ones (the newest of every tab). Returns how many. */
@@ -520,11 +438,7 @@ function read(): number {
     for (const [b, m] of Object.entries(j?.sets ?? {})) {
       for (const e of Object.values(m ?? {})) {
         if (valid(e?.lin) && Array.isArray(e.parts)) {
-          const parts = e.parts.map(([id, r]) => [idOfStored(id), r] as Part);
-          put(bucketOfStored(b), canonOf(parts), {
-            lin: clamp01(e.lin),
-            parts,
-          });
+          put(b, canonOf(e.parts), { lin: clamp01(e.lin), parts: e.parts });
           n++;
         }
       }
@@ -532,7 +446,6 @@ function read(): number {
   } catch {
     /* corrupt: start empty */
   }
-  quarantine = readQuarantine();
   return n;
 }
 /** Before a change: it goes into what is stored now, not into what this tab read earlier. */
@@ -541,32 +454,16 @@ function refresh(): void {
 }
 /** Another tab wrote to storage under `key` (null: it cleared everything). */
 export function syncFromOtherTab(key: string | null): void {
-  if (key !== null && key !== STORAGE_KEY && key !== QUARANTINE_KEY) return;
+  if (key !== null && key !== STORAGE_KEY) return;
   refresh();
   version++;
   for (const l of listeners) l();
 }
 
-/** Load persisted observations (safe without localStorage or with corrupt data); legacy ones go on hold. */
+/** Load persisted observations (safe without localStorage or with corrupt data). */
 export function loadPersisted(): number {
   freshFor = undefined;
   const n = read();
-  try {
-    const s = ls();
-    const t = s?.getItem(LEGACY_KEY);
-    if (s && t) {
-      const j = JSON.parse(t) as {
-        observed?: Record<string, { lin?: unknown }>;
-      };
-      for (const [k, v] of Object.entries(j.observed ?? {}))
-        if (valid(v?.lin) && parseRecipeKey(k)) quarantine[k] = clamp01(v.lin);
-      writeQuarantine();
-      if (s.getItem(QUARANTINE_KEY) || !Object.keys(quarantine).length)
-        s.removeItem(LEGACY_KEY);
-    }
-  } catch {
-    /* corrupt legacy data: leave it where it is */
-  }
   if (n) changed();
   return n;
 }

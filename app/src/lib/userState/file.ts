@@ -235,7 +235,7 @@ function upgradeFile(state: UserState): UserState {
       (r) => r.setId === LEGACY_SET_ID || r.filaments.some((f) => spool(f.key)),
     ) ||
     !!state.corrections?.some(
-      (c) => c.held || c.parts?.some((p) => spool(p.key)),
+      (c) => c.parts.some((p) => spool(p.key)),
     ) ||
     !!state.printedCards?.length ||
     !!state.printedSwatches?.length ||
@@ -545,7 +545,7 @@ export async function applyImport(
   const buckets = raw?.sets ?? {};
   const curCorr = new Map((cur.corrections ?? []).map((c) => [c.id, c]));
   for (const c of inc.corrections ?? []) {
-    if (c.held || !c.parts || skipped.has(`correction:${c.id}`)) continue;
+    if (skipped.has(`correction:${c.id}`)) continue;
     const old = curCorr.get(c.id);
     if (old && canon(old.lin) === canon(c.lin)) continue;
     const parts = c.parts
@@ -572,16 +572,6 @@ export async function applyImport(
     // after the readings: a picture is only kept for a block that is stored
     await loadPictures(inc.pictures ?? []);
   });
-  const held = (inc.corrections ?? []).filter((c) => c.held && c.slotKey);
-  if (held.length) {
-    const q = (lsReadJSON(KEYS.correctionsQuarantine) as {
-      observed?: Record<string, unknown>;
-    } | null) ?? { observed: {} };
-    const observed = { ...q.observed };
-    for (const c of held) observed[c.slotKey!] ??= c.lin;
-    lsWriteJSON(KEYS.correctionsQuarantine, { version: 1, observed });
-  }
-
   // ---- printed cards, viewer light
   const known = new Set(printedCards().map((c) => c.planId));
   const more = (inc.printedCards ?? []).filter((c) => !known.has(c.planId));

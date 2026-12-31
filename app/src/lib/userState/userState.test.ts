@@ -390,8 +390,7 @@ describe('legacy shapes', () => {
     expect(migrateLegacy(texts, AT).state.calibrations).toHaveLength(1);
   });
 
-  it('corrections: v2 by material, v1 and quarantine held by slot key', () => {
-    const mid = (name: string, hex: string) => j(['Acme', name, hex, 3, null]);
+  it('corrections by material are read', () => {
     const v2 = {
       version: 2,
       sets: {
@@ -399,38 +398,22 @@ describe('legacy shapes', () => {
           c: {
             lin: [0.1, 0.2, 0.3],
             parts: [
-              [mid('Red', '#aa0000'), '0.5000'],
-              [mid('Blue', '#0000aa'), '0.5000'],
+              ['acme||red|pla', '0.5000'],
+              ['acme||blue|pla', '0.5000'],
             ],
           },
         },
       },
     };
-    const m = migrateLegacy(
+    const m = migrateLegacy({ [KEYS.correctionsBySet]: j(v2) }, AT);
+    expect(m.state.corrections).toMatchObject([
       {
-        [KEYS.correctionsBySet]: j(v2),
-        [KEYS.corrections]: j({
-          observed: { '1+2@0.5/0.5': { lin: [0.4, 0.4, 0.4] } },
-        }),
-        [KEYS.correctionsQuarantine]: j({
-          version: 1,
-          observed: { '2@1': [0.2, 0.2, 0.2] },
-        }),
+        parts: [
+          { key: 'acme||blue|pla', ratio: 0.5 },
+          { key: 'acme||red|pla', ratio: 0.5 },
+        ],
       },
-      AT,
-    );
-    const c = m.state.corrections!;
-    expect(c).toHaveLength(3);
-    expect(c.find((x) => x.parts)?.parts).toEqual([
-      { key: 'acme||blue|pla', ratio: 0.5 },
-      { key: 'acme||red|pla', ratio: 0.5 },
     ]);
-    expect(
-      c
-        .filter((x) => x.held)
-        .map((x) => x.slotKey)
-        .sort(),
-    ).toEqual(['1+2@0.5/0.5', '2@1']);
   });
 
   it('viewer light is read; printed cards with a wrong id are skipped', () => {

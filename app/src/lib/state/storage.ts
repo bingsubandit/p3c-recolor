@@ -6,11 +6,11 @@
 export const KEYS = {
   /** small versioned JSON: view prefs + the current project's state (state/session.ts) */
   session: 'p3c-recolor.session',
-  /** by-eye colour corrections (corrections.ts, global) */
+  /** corrections of older versions: never read, only cleared */
   corrections: 'p3c-recolor.corrections.v1',
-  /** corrections per filament set, keyed by material identities (corrections.ts); v1 above is quarantined on load */
+  /** by-eye colour corrections per filament set, keyed by material identities (corrections.ts, global) */
   correctionsBySet: 'p3c-recolor.corrections.v2',
-  /** v1 corrections whose filament set is unknown, on hold until attached or discarded */
+  /** corrections an older version held aside: never read, only cleared */
   correctionsQuarantine: 'p3c-recolor.corrections.quarantine',
   /** printer profiles + filament sets + active ids (sets.ts, global) */
   setup: 'p3c-recolor.setup.v1',

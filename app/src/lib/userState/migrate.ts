@@ -327,36 +327,13 @@ export function migrateLegacy(texts: LegacyTexts, savedAt: string): Migration {
     for (const bucket of Object.values(v2.sets)) {
       if (!isObj(bucket)) continue;
       for (const e of Object.values(bucket)) {
-        const c = correctionOf(e, addFilament, addKey);
+        const c = correctionOf(e, addKey);
         if (c) corrections.set(c.id, c);
         else skip(KEYS.correctionsBySet, 'a correction could not be read');
       }
     }
   } else if (v2 !== undefined)
     skip(KEYS.correctionsBySet, 'not a corrections store');
-  for (const k of [KEYS.corrections, KEYS.correctionsQuarantine]) {
-    const j = read(k);
-    if (j === undefined) continue;
-    if (!isObj(j) || !isObj(j.observed)) {
-      skip(k, 'not a corrections store');
-      continue;
-    }
-    for (const [slotKey, v] of Object.entries(j.observed)) {
-      const lin = rgbOf(isObj(v) && 'lin' in v ? v.lin : v);
-      if (!lin) {
-        skip(k, `correction ${slotKey} has no colour`);
-        continue;
-      }
-      const c: CorrectionRecord = {
-        id: `held:${slotKey}`,
-        lin,
-        slotKey,
-        held: true,
-      };
-      corrections.set(c.id, corrections.get(c.id) ?? c);
-    }
-  }
-
   // ---- printed cards, viewer light
   const cards = read(KEYS.printedCards);
   const printedCards = (Array.isArray(cards) ? cards : []).filter((c, i) => {
@@ -768,10 +745,9 @@ function libraryRecords(
   });
 }
 
-/** A v2 correction: its recipe's materials (JSON `[brand, name, hex, td, material]`) become filament keys. */
+/** A stored correction: its recipe's materials are filament keys. */
 function correctionOf(
   e: unknown,
-  addFilament: (f: SetFilament) => string,
   addKey: (key: string) => string,
 ): CorrectionRecord | undefined {
   if (!isObj(e) || !Array.isArray(e.parts)) return undefined;
@@ -781,29 +757,10 @@ function correctionOf(
   for (const p of e.parts) {
     if (!Array.isArray(p) || typeof p[0] !== 'string') return undefined;
     const ratio = Number(p[1]);
-    if (!Number.isFinite(ratio)) return undefined;
-    let t: unknown;
-    try {
-      t = JSON.parse(p[0]);
-    } catch {
-      t = undefined;
-    }
-    if (Array.isArray(t) && typeof t[1] === 'string') {
-      // an identity stored as `[brand, name, hex, td, material]`
-      parts.push({
-        key: addFilament({
-          slot: 0,
-          ...(typeof t[0] === 'string' ? { brand: t[0] } : {}),
-          name: t[1],
-          hex: typeof t[2] === 'string' ? t[2] : '',
-          ...(typeof t[4] === 'string' ? { material: t[4] } : {}),
-        }),
-        ratio,
-      });
-    } else if (t === undefined && p[0].split('|').length === 4) {
-      // a filament key (brand|line|colour|material)
-      parts.push({ key: addKey(p[0]), ratio });
-    } else return undefined;
+    // a filament key is brand|line|colour|material
+    if (!Number.isFinite(ratio) || p[0].split('|').length !== 4)
+      return undefined;
+    parts.push({ key: addKey(p[0]), ratio });
   }
   parts.sort((a, b) => (a.key + a.ratio < b.key + b.ratio ? -1 : 1));
   return {

@@ -1515,7 +1515,6 @@ export default function App({
     filaments: fset.filaments,
   });
   const corrCount = Corr.count();
-  const corrHeld = Corr.quarantineCount();
   const exportCorrections = async () => {
     try {
       const r = await saveFile(
@@ -2511,32 +2510,6 @@ export default function App({
           >
             {lateColours} {lateColours === 1 ? 'colour has' : 'colours have'} a
             better mix
-          </Message>
-        )}
-        {corrHeld > 0 && (
-          <Message
-            kind="warn"
-            testId="corr-held"
-            detail="From an earlier version: filaments unknown."
-            actions={
-              <>
-                <LinkButton
-                  onClick={() =>
-                    setInfo(
-                      `Attached ${Corr.attachQuarantine()} corrections to ${fset.name}`,
-                    )
-                  }
-                >
-                  Use
-                </LinkButton>
-                <LinkButton onClick={() => Corr.discardQuarantine()}>
-                  Discard
-                </LinkButton>
-              </>
-            }
-          >
-            {corrHeld} older correction{corrHeld === 1 ? '' : 's'}: use for{' '}
-            {fset.name}?
           </Message>
         )}
         {spoolNote &&

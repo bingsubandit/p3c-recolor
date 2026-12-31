@@ -124,11 +124,8 @@ export interface CalibrationRecord {
 export interface CorrectionRecord {
   id: string;
   lin: RGB;
-  /** the materials and ratios of the recipe (absent on a held legacy correction, which only has a slot key) */
-  parts?: { key: string; ratio: number }[];
-  /** legacy recipe key by slot numbers (held corrections) */
-  slotKey?: string;
-  held?: true;
+  /** the materials and ratios of the recipe */
+  parts: { key: string; ratio: number }[];
 }
 
 export interface UserState {
@@ -344,7 +341,10 @@ export function parseUserState(raw: unknown): ParsedUserState {
   );
   const corrections = list<CorrectionRecord>(
     'corrections',
-    (x) => (str(x.id) && rgb(x.lin) ? null : 'missing id or colour'),
+    (x) =>
+      str(x.id) && rgb(x.lin) && Array.isArray(x.parts)
+        ? null
+        : 'missing id, colour or parts',
     (x) => x as unknown as CorrectionRecord,
     (c) => c.id,
   );

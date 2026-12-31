@@ -7,7 +7,6 @@ import { hexToLin } from './color';
 import * as C from './corrections';
 import { predictedLin, previewHex, recipeKey } from './optimizer';
 import * as Sets from './sets';
-import { KEYS } from './state/storage';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
@@ -132,38 +131,14 @@ describe('corrections belong to a filament set', () => {
     );
     expect(C.count()).toBe(1);
   });
-  it('legacy slot-keyed corrections are put on hold, then attached or discarded on request', async () => {
-    mem.set(
-      KEYS.corrections,
-      JSON.stringify({
-        app: 'p3c-recolor',
-        version: 1,
-        observed: { [key]: { hex: GREEN, lin: hexToLin(GREEN) } },
-      }),
-    );
-    expect(C.loadPersisted()).toBe(0);
-    expect(C.count()).toBe(0);
-    expect(C.quarantineCount()).toBe(1);
-    expect(mem.has(KEYS.corrections)).toBe(false);
-    expect(mem.has(KEYS.correctionsQuarantine)).toBe(true);
-    await Sets.saveSet(redSet());
-    expect(C.isCorrected(key)).toBe(false);
-    // held across a reload
-    C.loadPersisted();
-    expect(C.quarantineCount()).toBe(1);
-    expect(C.attachQuarantine()).toBe(1);
-    expect(C.isCorrected(key)).toBe(true);
-    expect(C.quarantineCount()).toBe(0);
-    expect(mem.has(KEYS.correctionsQuarantine)).toBe(false);
-    await Sets.selectSet('cmykw');
-    expect(C.isCorrected(key)).toBe(false);
-    mem.set(
-      KEYS.corrections,
-      JSON.stringify({ observed: { [key]: { lin: hexToLin(GREEN) } } }),
-    );
-    C.loadPersisted();
-    C.discardQuarantine();
-    expect(C.quarantineCount()).toBe(0);
-    expect(mem.has(KEYS.correctionsQuarantine)).toBe(false);
+  it('a file of another version is refused and changes nothing', () => {
+    C.setObservedHex(key, GREEN);
+    const file = JSON.parse(C.exportJSON());
+    const older = { ...file, version: 1, materials: undefined };
+    expect(() => C.importJSON(JSON.stringify(older))).toThrow('older version');
+    expect(() =>
+      C.importJSON(JSON.stringify({ ...file, version: 3 })),
+    ).toThrow('newer version');
+    expect(C.count()).toBe(1);
   });
 });

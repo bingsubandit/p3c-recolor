@@ -4,7 +4,6 @@ import { filamentId, type Library } from '../calibration/library';
 import { PRESETS, modelFromSet, type FilamentSet } from '../filaments';
 import { migrateStored } from '../calibration/recordStore';
 import * as Sets from '../sets';
-import * as Corr from '../corrections';
 import { KEYS } from '../state/storage';
 import { migrateLegacy } from './migrate';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -119,46 +118,4 @@ describe('a library written before filament keys had no hex', () => {
     expect(rec.filaments.map((f) => f.key)).toHaveLength(3);
     expect(rec.filaments.every((f) => !/#|\d{6}/.test(f.key))).toBe(true);
   });
-});
-
-describe('corrections stored under identities with a hex', () => {
-  it('are found under the filament key, and written back under it', async () => {
-    const set = cmy();
-    await Sets.saveSet(set);
-    const tuple = (f: (typeof set.filaments)[number]) =>
-      JSON.stringify([
-        f.brand ?? null,
-        f.name,
-        f.hex.toLowerCase(),
-        f.td ?? null,
-        f.material ?? null,
-      ]);
-    const [a, b] = set.filaments;
-    const bucket = JSON.stringify(set.filaments.map(tuple).sort());
-    const parts = [
-      [tuple(a), '0.5000'],
-      [tuple(b), '0.5000'],
-    ].sort((x, y) => (x[0] + x[1] < y[0] + y[1] ? -1 : 1));
-    mem.set(
-      KEYS.correctionsBySet,
-      JSON.stringify({
-        version: 2,
-        sets: {
-          [bucket]: {
-            [JSON.stringify(parts)]: { lin: [0.2, 0.3, 0.4], parts },
-          },
-        },
-      }),
-    );
-    expect(Corr.loadPersisted()).toBe(1);
-    expect(Corr.count()).toBe(1);
-    // the same filament with another hex is the same filament
-    await Sets.saveSet({
-      ...set,
-      filaments: set.filaments.map((f, i) =>
-        i === 0 ? { ...f, hex: '#445566' } : f,
-      ),
-    });
-    expect(Corr.count()).toBe(1);
-  }, 60_000);
 });

@@ -20,9 +20,7 @@ const LEGACY_KEYS = [
   KEYS.library,
   KEYS.printedCards,
   KEYS.printedSwatches,
-  KEYS.corrections,
   KEYS.correctionsBySet,
-  KEYS.correctionsQuarantine,
   KEYS.viewerLight,
 ];
 
