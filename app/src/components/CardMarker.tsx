@@ -668,8 +668,7 @@ export function CardMarker({
         setCorners(d.corners);
         setCornerCov(d.cov);
         setDetectNote(null);
-      } else
-        setDetectNote(snapRefusal(d.reasons));
+      } else setDetectNote(snapRefusal(d.reasons));
       setRefining(false);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setRefining(false);
