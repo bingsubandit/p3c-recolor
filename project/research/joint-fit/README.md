@@ -1,6 +1,6 @@
 # Joint refit: walls + top-down translucency wedge (Dec 3 2026)
 
-Research only. The app is unchanged. New optics: `model_joint.json`, in the same format as `app/src/assets/model_cone.json`. Scripts are in `scripts/` and raw outputs in `results/`.
+Research only. The app is unchanged. New optics: `model_joint.json`, in the same format as `app/src/assets/model_cone.json`. Scripts are in `scripts/` and raw outputs in `results/`. The scripts import `photofit_cone`, `mc2c` and `black_patch` from `reference/mc/`: run them at commit 68a8b26e, the last with those files.
 
 ## Verdict
 

@@ -1,6 +1,6 @@
 # Pre-registration: two clean-room baselines (written before any holdout or ledger score)
 
-Written 2026-12-06 from the equations in `project/research/prior-art-2026-12.md` only. No source code of PaintPort or OrcaSlicer-ImageMap was read. Code: `tools/bench/baselines.py`, selection script `tools/bench/select_imagemap.py`. Constants are as published; nothing is tuned except the layer mapping below, chosen on Prusa's fitting set only.
+Written 2026-12-06 from the equations in `project/research/prior-art-2026-12.md` only. No source code of PaintPort or OrcaSlicer-ImageMap was read. Code: `tools/bench/baselines.py`, selection script `tools/bench/select_imagemap.py` (in git at commit 68a8b26e; removed since). Constants are as published; nothing is tuned except the layer mapping below, chosen on Prusa's fitting set only.
 
 ## Baselines
 
@@ -13,7 +13,7 @@ Left out: the "Adaptive Spectral" role biases (T^1.8, top-layer boost, 16% pull 
 
 Grid: order of layers (listed, listed reversed, blocks by ratio descending, blocks by ratio ascending, interleaved) x layer height h in {0.04, 0.08, 0.16, 0.2} mm x depth D in {12, 24, 48} layers (largest-remainder allocation of layers per filament) x L in {Y, L*}. Criterion: median CIEDE2000 on the fitting-set mixes (121). Cross-validation by filament: the 24 filaments go in 4 folds (seed 1); a fold's grid search uses mixes with none of its filaments, and its score is on mixes containing one (counted once).
 
-Result (`python3 tools/bench/select_imagemap.py`):
+Result (`python3 tools/bench/select_imagemap.py`, run at commit 68a8b26e):
 
 - Fold choices: interleave/0.04/48/L* (three folds), interleave/0.04/12/L* (one). Held-out medians 9.19, 9.45, 6.11, 8.89; CV median over all 121 mixes **9.00**.
 - Final choice on all fitting mixes: **order = interleave, h = 0.04 mm, D = 24, L = CIE L*/100**; in-sample median 8.97.

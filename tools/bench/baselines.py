@@ -5,7 +5,7 @@ No source of either project was read. Pre-registration: data/benchmark/baselines
   imagemap   ImageMap, TD-alpha mode: per-layer opacity a = 1 - 0.05^(2h/TD), front-to-back compositing of the
              hex colours over a backing of the equal mix of the swatch's filaments. The layer mapping (order,
              layer height h, depth D, lightness definition for the TD fallback) is a Config chosen on Prusa's
-             fitting set only (tools/bench/select_imagemap.py).
+             fitting set only (tools/bench/select_imagemap.py at commit 68a8b26e).
 """
 
 from colorlib import hex_lin, lab_of_lin
