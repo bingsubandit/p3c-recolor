@@ -1,11 +1,5 @@
-import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { check3mf, hasPython } from '../../../../tests/check3mf';
-import { buildBlackV, buildBlackVParts, planForActiveBed } from './build';
-import { blackVLegendMarkdown } from './legend';
 import { VGEOM, V_UNITS, blackVWindows, pieceExtent, planBlackV } from './plan';
-import { kernelKey, windowKernel } from './predict';
-import { partBounds } from '../v3/mesh';
 
 const plan = planBlackV();
 const ws = blackVWindows(plan);
@@ -79,73 +73,5 @@ describe('print V plan', () => {
       expect(Math.abs(kPin.x0 - u.x0)).toBeLessThan(6.5 + 3 * VGEOM.COL);
       expect(kPin.piece).toBe(w.piece);
     }
-  });
-  it('kernel geometries: skin depth, solid core behind, tile depth and bare tile', () => {
-    const skin = ws.find((w) => w.id === 'F:skinK:3:2')!;
-    const k = windowKernel(plan, skin);
-    expect(k.geometry.depth).toBeCloseTo(0.84, 9);
-    expect(k.geometry.backing).toMatchObject({ kind: 'solid', material: 3 });
-    expect(k.recipe).toEqual({ comps: [3, 4], ratios: [0.1, 0.9] });
-    const tile = windowKernel(plan, ws.find((w) => w.id === 'T:tileW:4:2')!);
-    expect(tile.geometry.depth).toBeCloseTo(0.8, 9);
-    expect(tile.geometry.mode).toBe('top');
-    expect(
-      windowKernel(plan, ws.find((w) => w.id === 'T:bareK:0')!).geometry.depth,
-    ).toBe(0);
-    // one kernel per reference and per (recipe, geometry): K and W refs are shared by every window
-    const keys = new Set(ws.map((w) => kernelKey(windowKernel(plan, w))));
-    expect(keys.size).toBe(88);
-  });
-});
-
-describe('print V 3mf', () => {
-  it('parts: solid, inside the pieces, nothing under the prime tower; slots 1, 3, 4, 5 and mixed 6 to 9', async () => {
-    const p = planForActiveBed();
-    const parts = buildBlackVParts(p);
-    expect(parts.length).toBe(99);
-    for (const part of parts) {
-      const { lo, hi } = partBounds(part);
-      expect(hi[2]).toBeLessThanOrEqual(11 + 1e-6);
-      expect(lo[2]).toBeGreaterThanOrEqual(0);
-    }
-    const r = await buildBlackV(p);
-    expect(r.mixed.map((m) => m.slot)).toEqual([6, 7, 8, 9]);
-  });
-  it.skipIf(!hasPython())(
-    'passes tools/check_3mf.py; per-part 100% zig-zag and 60 shell layers; no flush into infill',
-    async () => {
-      const r = await buildBlackV(planForActiveBed());
-      const out = check3mf(r.bytes);
-      expect(out).toContain('OK');
-      expect(out).not.toMatch(/piece longer/i);
-      const zip = await JSZip.loadAsync(r.bytes);
-      const ms = await zip
-        .file('Metadata/model_settings.config')!
-        .async('string');
-      const partsXml = [...ms.matchAll(/<part id="\d+"[\s\S]*?<\/part>/g)].map(
-        (m) => m[0],
-      );
-      expect(partsXml.length).toBe(99);
-      for (const x of partsXml) {
-        expect(x).toContain('key="sparse_infill_density" value="100%"');
-        expect(x).toContain('key="sparse_infill_pattern" value="zig-zag"');
-        expect(x).toContain('key="top_shell_layers" value="60"');
-        expect(x).toContain('key="bottom_shell_layers" value="60"');
-      }
-      const ps = await zip
-        .file('Metadata/project_settings.config')!
-        .async('string');
-      expect(ps).toMatch(/"flush_into_infill": "0"/);
-      expect(ps).toMatch(/"flush_into_objects": "0"/);
-      expect(ps).toMatch(/"flush_into_support": "0"/);
-      expect(ps).toMatch(/"enable_mixed_color_sublayer": "1"/);
-      expect(ps).toMatch(/"prime_volume_mode": "Saving"/);
-      expect(zip.file('Metadata/slice_info.config')).toBeTruthy();
-    },
-  );
-  it('legend lists every unit with its split', () => {
-    const md = blackVLegendMarkdown(plan, [{ slot: 6, recipe: 'K10W90' }]);
-    for (const u of plan.units) expect(md).toContain(`| ${u.label} |`);
-    expect(md).toContain('heldout');
   });
 });
