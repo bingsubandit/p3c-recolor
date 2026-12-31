@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { rebuildCardPlan, type CardPlan } from '../calibration/card';
 import type { RGB } from '../color';
 import { strataContextFor } from './arms';
+import { LIVE_FINDER } from './evalFinder';
 import { EVAL_MANIFEST_SCHEMA, type EvalConfig } from './evalFreeze';
 import { recipeIndexOf } from './evalPlate';
 import { measureCard } from '../calibration/cardMeasure';
@@ -50,6 +51,9 @@ import { buildTargetsV2 } from './targetsV2';
 export const EVAL_SCORER_FILES = [
   'app/src/lib/benchmark/evalScore.ts',
   'app/src/lib/benchmark/evalSet.ts',
+  'app/src/lib/benchmark/evalFinder.ts',
+  'app/src/lib/calibration/cardFinder.ts',
+  'app/src/lib/calibration/cardDetectV2.ts',
   'app/src/lib/benchmark/job1Side.ts',
   'app/src/lib/calibration/cardSide.ts',
   'app/sims/eval_score.sim.ts',
@@ -187,6 +191,7 @@ export function scoreEval(input: {
             plan,
             cache,
             decode,
+            ...LIVE_FINDER,
             // job 1's frozen reading (its Amendment 8): the app's rule for a black strip that reads too bright
             measure: job1Measure(measureCard),
             measureVersion: `${MEASURE_VERSION}+own-black`,

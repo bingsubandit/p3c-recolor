@@ -14,13 +14,15 @@ A step is done only when its "done when" is met and the evidence is linked.
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
   - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md), [one print of all three cards](test-prints/s3a/brown-skin-cyan-one-print.3mf).
-  - Waits: the combined print and six photos of the calibration card. Then the predictions are frozen, and only after that are the other two cards photographed.
+  - Dec 31: the tools read photos with the dialog's finder ([amendment](research/s3a-prereg-2026-12-29.md)). Four photos of the calibration card exist (one session, no dark cloth, hand-held): not the registered pair of sessions. Cards A and B were photographed on Dec 30, before the freeze; locked unread, use decided before they are opened.
+  - Waits: the registered photos of the calibration card (2 sessions of 3). Then the predictions are frozen, and only after that are cards A and B read.
 - **3C.2** see-through print, pure parts and mixtures: printed, photographed, scored. Grey card reference: patch 1E ([Amendment 3](research/s3c-prereg-2026-12-24.md), before any photo).
   - Waits: the transparent print (1 h 36 m, 38 g) and nine photos ([instructions](test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md), [registration](research/s3c-prereg-2026-12-24.md)). Mixture readings use the method of 2.5.
   - Also registered: a second analysis with [tiles of real size](research/s3c-finite-tile-registration-2026-12-28.md), reported after the frozen result; it never closes the gate alone.
 - **U.20** every unread patch is shown (built) and the newer card finder.
   - The newer finder is live since Dec 30 (212f6293, owner's decision) and is the app's only card finder.
-  - Waits: its real test, the owner's first new card photos (as many found as the old one, no wrong outline, same readings).
+  - Real card (Dec 31): found in 4 of 4 photos of the 3A calibration card, 21 to 60 s each on a loaded box; job 1's finder refused all four, its candidate outline within 0.23 px.
+  - Not checked: the rest of its real test (same readings; other new card photos).
   - Speed (Dec 30): a quarter less time on two cores, same detections ([history](tracker-done.md)). Not built (estimates): fine fits in the helpers (about 1 s of 6 on 4 cores, about 70 MB more per helper), WASM SIMD coarse search (about 15 % on 2 to 4 cores).
   - Open, lead decision: glare on a black strip below the limit; job 1 intake judges row windows only.
 - **U.11** several models in one print, step 5: open a joined two-plate file in Bambu Studio; blind test of the estimate ([design](research/multi-object.md)).

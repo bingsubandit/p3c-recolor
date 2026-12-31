@@ -48,7 +48,9 @@ import {
   MEASURE_VERSION,
   type Decoder,
   type IntakePiece,
+  type PhotoReading,
 } from './intake';
+import { LIVE_FINDER } from './evalFinder';
 import { job1Measure } from './job1Reader';
 import { memoryCache, sha256Hex } from './registrationCache';
 import type { Region } from './registry';
@@ -225,9 +227,10 @@ export interface CardCapture {
 }
 
 /**
- * One capture set of the calibration card, read as the app's dialog reads it: the card reader with its own-black-strip
- * rule, no readings from a photo of the back or with the outline off the card, the cells with a blocking quality issue
- * not accepted. A cell that is not accepted is left out of the fit; a set without a usable photo, or with fewer colour
+ * One capture set of the calibration card, read as the app's dialog reads it: its card finder, the card reader with its
+ * own-black-strip rule, no readings from a photo of the back (a side the colours cannot tell is read) or with the
+ * outline off the card, a photo with a blocking issue that names no cell not used (the dialog does not calibrate with
+ * it in), the cells with a blocking quality issue not accepted. No corners by hand and no override. A cell that is not accepted is left out of the fit; a set without a usable photo, or with fewer colour
  * cells than the dialog asks for, throws.
  */
 export function captureCard(
@@ -245,30 +248,41 @@ export function captureCard(
   const issues: QualityIssue[] = [];
   const refused: string[] = [];
   for (const p of photos) {
-    const seen: { shot?: CardShot; m?: CardMeasurement } = {};
+    const seen: { shot?: CardShot; m?: CardMeasurement; failed?: Error } = {};
     const sha256 = sha256Hex(p.bytes);
-    const r = intakePhoto(
-      piece,
-      { name: p.name, storedSha256: sha256 },
-      p.bytes,
-      {
+    let r: PhotoReading;
+    try {
+      r = intakePhoto(piece, { name: p.name, storedSha256: sha256 }, p.bytes, {
         plan,
         cache,
         decode,
         bases,
+        ...LIVE_FINDER,
         measure: (shot, pl, b) => {
           seen.shot = shot;
-          seen.m = job1Measure(measureCard)(shot, pl, b, {});
+          try {
+            seen.m = job1Measure(measureCard)(shot, pl, b, {});
+          } catch (e) {
+            seen.failed = e as Error;
+            throw e;
+          }
           return seen.m;
         },
         measureVersion: `${MEASURE_VERSION}+own-black`,
-      },
-    );
+      });
+    } catch (e) {
+      // the dialog shows a reading that fails as a refused photo
+      if (e !== seen.failed) throw e;
+      refused.push(`${p.name}: ${(e as Error).message}`);
+      continue;
+    }
     if (r.status !== 'accepted') {
       refused.push(`${p.name}: ${r.reasons.join(' ')}`);
       continue;
     }
     const nubs = cardReadings(seen.m!, plan);
+    const quality = cardQuality(seen.m!, plan);
+    const stop = quality.find((i) => i.severity === 'block' && !i.nubs.length);
     const why =
       cardSide(nubs, plan).side === 'back'
         ? 'the back of the card'
@@ -276,14 +290,14 @@ export function captureCard(
           ? 'the outline is not on the card'
           : !nubs.length
             ? 'no readings'
-            : null;
+            : (stop?.message ?? null);
     if (why) {
       refused.push(`${p.name}: ${why}`);
       continue;
     }
     used.push({ name: p.name, sha256 });
     perPhoto.push(nubs);
-    issues.push(...cardQuality(seen.m!, plan));
+    issues.push(...quality);
   }
   if (!perPhoto.length)
     throw new Error(
