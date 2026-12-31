@@ -68,11 +68,11 @@ const big = KEYS.calibrationSetPrefix + 'big';
 const SEEDED: [string, string][] = [
   [
     KEYS.setup,
-    '{"printers":[{"id":"p1","name":"Own","template":{}}], "sets":[{"id":"mine","name":"Mine","filaments":[{"slot":1,"name":"A","hex":"#123456"}]},{"id":"big","name":"Big","filaments":[]}],"printerId":"p1","setId":"mine"}',
+    '{"v":2,"printers":[{"id":"p1","name":"Own","template":{}}], "sets":[{"id":"mine","name":"Mine","filaments":[{"slot":1,"name":"A","hex":"#123456"}]},{"id":"big","name":"Big","filaments":[]}],"printerId":"p1","setId":"mine"}',
   ],
   [
-    KEYS.library,
-    '{ "version":2,"entries":{},"history":{"entries":{"x":{"fittedAt":"2026-01-01"}}}}',
+    KEYS.calibrations,
+    '{ "version":1,"records":[],"retired":[],"aliases":{},"tables":[],"aside":[{"id":"x"}]}',
   ],
   [KEYS.correctionsBySet, '{"version":2,"sets":{ }}'],
   [KEYS.correctionsQuarantine, '{"version":1,"observed":{ }}'],
@@ -286,8 +286,8 @@ describe('clearing the setup', () => {
 describe('what the dialog lists', () => {
   it('counts what goes', async () => {
     const v = Clear.inventory(await Clear.snapshot());
-    // the two added sets and the old built-in one, which was used and goes too
-    expect(v).toMatchObject({ sets: 3, addedPrinters: 1, kept: true });
+    // the two added sets
+    expect(v).toMatchObject({ sets: 2, addedPrinters: 1, kept: true });
   });
 });
 
