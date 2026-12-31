@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   droppedFiles,
   intake,
+  IntakeError,
   keptPath,
   MAX_ENTRIES,
   MAX_UNPACKED_BYTES,
@@ -63,6 +64,22 @@ describe('a ZIP', () => {
     expect(names(got.files)).toEqual(['a.obj', 'sub/t.png', 'sub/deep/b.obj']);
     expect(await got.files[1].text()).toBe('t');
   });
+  it('keeps by name alone a model the app cannot read', async () => {
+    const zip = await zipOf({ 'part.STL': 'solid', LICENSE: 'junk' });
+    const { files } = await intake([zip]);
+    expect(names(files)).toEqual(['part.STL']);
+    expect(files[0].size).toBe(0);
+  });
+  it('that cannot be read is collected and the other files go on', async () => {
+    const lost: IntakeError[] = [];
+    const got = await intake(
+      [new File(['no'], 'x.zip'), await zipOf({ 'a.obj': 'a' })],
+      undefined,
+      lost,
+    );
+    expect(names(got.files)).toEqual(['a.obj']);
+    expect(lost.map((e) => e.what)).toEqual(['x.zip']);
+  });
   it('keeps no path that leads outside', () => {
     expect(keptPath('../../etc/a.png')).toBeNull();
     expect(keptPath('/a/b.png')).toBe('a/b.png');
@@ -109,6 +126,12 @@ describe('a dropped folder', () => {
       'model/tex/1.png',
       'model/tex/2.png',
     ]);
+  });
+  it('keeps a file dropped beside it, and its models the app cannot read', async () => {
+    const got = await droppedFiles(
+      dropOf(dir('model', [fileEntry('a.step')]), fileEntry('loose.txt')),
+    );
+    expect(names(got)).toEqual(['loose.txt', 'model/a.step']);
   });
   it('holding nothing the app reads stands for itself', async () => {
     const got = await droppedFiles(

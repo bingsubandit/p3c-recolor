@@ -40,6 +40,7 @@ import { joinObject, objectHasEdits, removeObject } from '../lib/scene/join';
 import {
   modelsIn,
   platesIn,
+  type ModelFiles,
   readModel,
   type ReadModel,
 } from '../lib/scene/read';
@@ -92,6 +93,11 @@ import {
 } from '../lib/state/session';
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
+/** Each file that is neither a model nor a file of one, named. */
+const notModels = (files: readonly File[]) =>
+  files
+    .filter((f) => !isSupportedName(f.name))
+    .map((f) => `${leaf(f.name)} is not a model`);
 export const tick = () => new Promise<void>((r) => setTimeout(r, 30));
 
 /** A message about a file that could not be taken. */
@@ -485,12 +491,25 @@ export function useOpenModels({
     [setLoaded, history, seeFn, fail, convert, cancelConversion, setupInEffect],
   );
 
+  const addNowRef = useRef<
+    (
+      given: Given,
+      seq: number,
+      pending: Problem['addFiles'],
+      glass?: string,
+      opening?: boolean,
+      lost?: IntakeError[],
+    ) => Promise<void>
+  >(async () => {});
+
   const openFiles = useCallback(
     async (given: Given, restoring = false, glass?: string) => {
       // before anything here clears the message
       const pending = problemRef.current;
       let files: File[];
       let container: string | undefined;
+      /** the ZIPs that could not be read */
+      const lost: IntakeError[] = [];
       // only a ZIP or a folder is read first: plain files are taken on at once
       if (isReady(given)) files = given;
       else {
@@ -498,7 +517,7 @@ export function useOpenModels({
         setProblem(null);
         setBusy(true);
         try {
-          ({ files, container } = await intake(given));
+          ({ files, container } = await intake(given, undefined, lost));
         } catch (e) {
           if (mine !== loadSeq.current) return;
           setBusy(false);
@@ -511,8 +530,31 @@ export function useOpenModels({
       }
       const ok = files.filter((f) => isSupportedName(f.name));
       const complete = companionsRef.current(ok, pending);
-      if (complete) return complete.apart();
-      if (!ok.length || (container && !ok.some((f) => isModelName(f.name)))) {
+      if (complete) {
+        complete.apart();
+        const left = [
+          ...lost.map((e) => `${e.what} could not be read`),
+          ...notModels(files),
+        ];
+        if (left.length)
+          fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL, true);
+        return;
+      }
+      const models = modelsIn(ok);
+      // something to name beside what opens
+      const others = lost.length > 0 || notModels(files).length > 0;
+      // no model to open, only files to name: the open project stays as it is
+      // loose textures and the like go on to be asked for their model
+      if (!models.length && others && (!ok.length || container))
+        return addNowRef.current(
+          files,
+          loadSeq.current,
+          undefined,
+          undefined,
+          true,
+          lost,
+        );
+      if (!ok.length || (container && !models.length)) {
         fail(
           `${container ?? files[0]?.name ?? 'This file'} is not a model`,
           NOT_A_MODEL,
@@ -531,6 +573,16 @@ export function useOpenModels({
       if (!restoring) restoreRef.current = null;
       addAbort.current.abort();
       addAbort.current = new AbortController();
+      // several models, or files to name: the add route, onto an empty plate
+      if (models.length > 1 || (models.length && others)) {
+        setBusy(true);
+        try {
+          await addNowRef.current(files, seq, undefined, glass, true, lost);
+        } finally {
+          if (seq === loadSeq.current) setBusy(false);
+        }
+        return;
+      }
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
         const bytes = await threemf.arrayBuffer();
@@ -542,7 +594,7 @@ export function useOpenModels({
         // the read this one replaced does not end it any more
         setBusy(false);
         fail(
-          'Add the model file too',
+          ['Add the model file too', ...notModels(files)].join('. '),
           'Drop the model together with its textures.',
           true,
         );
@@ -731,38 +783,93 @@ export function useOpenModels({
   );
 
   /**
-   * Objects onto the plate, one undo step. A file with several plates, open or added, is split: its arrangement on
-   * them is lost. One that cannot be split cannot be joined: nothing changes then.
+   * Objects onto the plate, one undo step. With `opening`, onto an empty one that replaces the plate: opening several
+   * models. A file with several plates, open or added, is split: its arrangement on them is lost. One that cannot be
+   * split cannot be joined. A model that cannot be read or joined is named and the others go on.
    */
   const addNow = async (
     given: Given,
     seq: number,
     pending: Problem['addFiles'],
     glass?: string,
+    opening = false,
+    /** ZIPs already found unreadable */
+    lost: IntakeError[] = [],
   ) => {
     // cancelled or replaced while it waited its turn
     if (seq !== loadSeq.current) return;
     let files: File[];
     let container: string | undefined;
     try {
-      ({ files, container } = await intake(given));
+      ({ files, container } = await intake(given, undefined, lost));
     } catch (e) {
       const what = (e as Partial<IntakeError>).what ?? 'The folder';
       fail(`${what} could not be read`, (e as Error).message);
       return;
     }
+    const odd = notModels(files);
+    const unread: (ModelFiles & { error: Partial<LoadError> & Error })[] =
+      lost.map((error) => ({ name: error.what, files: [], error }));
     const complete = companionsRef.current(files, pending);
-    if (complete) return complete.inTurn(seq);
+    if (complete) {
+      await complete.inTurn(seq);
+      const left = [
+        ...unread.map((m) => `${m.name} could not be read`),
+        ...odd,
+      ];
+      if (left.length) fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL);
+      return;
+    }
     const list = modelsIn(files);
-    if (!list.length) {
+    if (!list.length && !odd.length && !unread.length) {
       fail(
         `${container ?? files[0]?.name ?? 'This file'} is not a model`,
         NOT_A_MODEL,
       );
       return;
     }
-    const refuse = (file: string, n: number) => fail(`${file} has ${n} plates`);
-    let file = list[0].name;
+    // the one that opens alone today goes first: a 3MF, else the first textured model
+    if (opening)
+      list.sort(
+        (a, b) =>
+          Number(extOf(b.name) === '3mf') - Number(extOf(a.name) === '3mf'),
+      );
+    const refused: string[] = [];
+    /** one message for all that did not make it */
+    const report = () => {
+      const names = unread.map((m) => m.name).join(', ');
+      const text = [
+        ...(names ? [`${names} could not be read`] : []),
+        ...refused,
+        ...odd,
+      ].join('. ');
+      if (!text) return;
+      const missing = [
+        ...new Set(unread.flatMap((m) => m.error.missing ?? [])),
+      ];
+      if (!missing.length) {
+        const detail =
+          unread[0]?.error.message ?? (odd.length ? NOT_A_MODEL : undefined);
+        fail(text, detail, opening && !joined);
+        return;
+      }
+      const again = [...new Set(unread.flatMap((m) => m.files))];
+      fail(text, undefined, false, {
+        label: addFilesLabel(missing),
+        kinds: missing,
+        take: (more) => {
+          // a ZIP among them is opened on the way
+          const all = [...again, ...more];
+          // an open that put nothing on the plate stays an open, as does one Undo has emptied it of
+          if ((opening && !joined) || !history.state.objects.length)
+            openRef.current(all);
+          else addModels(all);
+        },
+      });
+    };
+    /** whether anything went onto the plate */
+    let joined = false;
+    let file = list[0]?.name;
     try {
       const manyPlates = new Set<ModelRef>();
       /** whether it can go on the plate, noting whether it is split for that */
@@ -770,37 +877,67 @@ export function useOpenModels({
         const n = isShare(ref.loaded) ? 1 : await platesIn(ref);
         if (n < 2) return true;
         if ((ref.loaded.items?.length ?? 0) < 2) {
-          refuse(name, n);
+          refused.push(`${name} has ${n} plates`);
           return false;
         }
         manyPlates.add(ref);
         return true;
       };
-      for (const o of history.state.objects)
-        if (!(await joinable(o.source, `${o.name}.3mf`))) return;
-      const read = [];
+      if (!opening)
+        for (const o of history.state.objects)
+          if (!(await joinable(o.source, `${o.name}.3mf`))) return report();
+      const read: (ReadModel & { name: string })[] = [];
+      // a new document has the default parameters, not those of the one it replaces
+      const params = opening ? DEFAULT_PARAMS : history.state.params;
+      /** the first model that cannot take others: it opens alone if none can */
+      let lone: (typeof read)[number] | undefined;
       for (const m of list) {
         file = m.name;
-        const r = await readModel(m, {
-          mode: history.state.params.matchMode ?? 'baseline',
-          signal: addAbort.current.signal,
-        });
-        if (!(await joinable(r.ref, m.name))) return;
-        read.push({ ...r, name: stem(m.name) });
+        try {
+          const r = await readModel(m, {
+            mode: params.matchMode ?? 'baseline',
+            signal: addAbort.current.signal,
+          });
+          const model = { ...r, name: stem(m.name) };
+          if (await joinable(r.ref, m.name)) read.push(model);
+          else if (opening) lone ??= model;
+        } catch (error) {
+          if ((error as Error).name === 'AbortError') throw error;
+          unread.push({ ...m, error: error as Error });
+        }
+        if (seq !== loadSeq.current) return;
       }
-      const d = history.state;
+      if (lone && !read.length) {
+        read.push(lone);
+        // it is on the plate after all: the first one refused
+        refused.shift();
+      }
+      if (opening) await setupInEffect();
+      let d = history.state;
       // the model was closed or replaced meanwhile
-      if (seq !== loadSeq.current || !d.objects.length) return;
+      if (seq !== loadSeq.current || (!opening && !d.objects.length)) return;
+      if (!read.length) return report();
+      if (opening) {
+        const { ref, name, tex } = read.shift()!;
+        const objects = [placedObject(ref, name, { tex })];
+        setRotating(false);
+        d = {
+          ...emptyDoc(DEFAULT_PARAMS, d.setup),
+          objects,
+          pal: initPalette(objects, DEFAULT_PARAMS, undefined, seeFn, glass),
+        };
+      }
       let next = { objects: d.objects, pal: d.pal, hidden: d.hidden };
       const split = (o: PlacedObject) => {
         if (manyPlates.has(o.source)) next = splitObject(next, o.id);
       };
-      d.objects.forEach(split);
+      // a file opened by itself keeps its plates
+      if (read.length) d.objects.forEach(split);
       for (const r of read) {
         const object = placedObject(r.ref, r.name, { tex: r.tex });
         next = { ...next, ...joinObject(next.objects, next.pal, object) };
-        const joined = next.objects[next.objects.length - 1];
-        next = { ...next, pal: withGlass(next.pal, joined, glass) };
+        const added = next.objects[next.objects.length - 1];
+        next = { ...next, pal: withGlass(next.pal, added, glass) };
         split(next.objects[next.objects.length - 1]);
       }
       history.commit(
@@ -817,27 +954,23 @@ export function useOpenModels({
           },
           selected: [],
         },
-        'Add model',
+        opening ? 'Open model' : 'Add model',
       );
-      setPick({
-        id: next.objects[next.objects.length - 1].id,
-        filter: false,
-      });
-      const apart = manyPlates.size ? apartNote(next.objects) : null;
+      joined = true;
+      setPick(
+        opening
+          ? null
+          : { id: next.objects[next.objects.length - 1].id, filter: false },
+      );
+      const apart =
+        read.length && manyPlates.size ? apartNote(next.objects) : null;
       if (apart) setInfo(apart, { warn: true });
+      report();
     } catch (e) {
-      const { missing } = e as Partial<LoadError>;
       if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
-        missing
-          ? fail(`${file} could not be read`, undefined, false, {
-              label: addFilesLabel(missing),
-              kinds: missing,
-              take: (more) => addModels([...files, ...more]),
-            })
-          : fail(`${file} could not be read`, (e as Error).message);
+        fail(`${file} could not be read`, (e as Error).message);
     }
   };
-  const addNowRef = useRef(addNow);
   addNowRef.current = addNow;
   /** one after the other: each works on what is there when its turn comes */
   const inTurn = (job: (seq: number) => Promise<void>) => {
