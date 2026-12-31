@@ -17,11 +17,7 @@ From `app/`. Scratch outputs go to any scratch path you choose, inside or outsid
 
 1. Pre-register (before any photo colour is read). Run, then commit the file and its sha256 in the predictions README:
 
-```bash
-LAYOUT=../project/test-prints/card-2026-12-13/layout.json OUT=$SCRATCH/pred-clean.json PHOTONS=20000 \
-  npx vitest run -c sims/vitest.sims.config.ts sims/card_predictions_clean.sim.ts   # about 2 min
-# E0, E2 and H arms: sims/card_predictions.sim.ts, same variables
-```
+The clean arms (E2c, E2c-rb1) are the [smallest prediction fixture](README.md#smallest-prediction-fixture): run that block. E0, E2 and H arms: `sims/card_predictions.sim.ts`, same variables.
 
 2. Intake the photos ([`card-intake.md`](card-intake.md)); open `sealed.json` only after step 1 is committed.
 3. Re-measure on the E2c bases, then score:

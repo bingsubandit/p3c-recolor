@@ -25,4 +25,15 @@ Stage 1 (one production scorecard, built; replay it with [`benchmark-replay.md`]
 
 ## Smallest prediction fixture
 
-`app/sims/card_predictions_clean.sim.ts` (about 1 to 2 min, no photos needed): it regenerates the clean predictions of the Dec 13 card. It equals `project/test-prints/card-2026-12-13/predictions/predictions-clean.json` as parsed JSON (`python3 tools/json_equal.py A.json B.json`) on `main`: the sim pins the inversion kernel of the record (`kernel: 'v1'`), because the estimate default became the engine kernel on Dec 16 (S1, first differing commit 2fe4b66), and the output is deterministic (no photon count from time or device). The committed file is the registered record and is never regenerated. The slow test `app/tests/unit/cardPredictionsClean.slow.test.ts` runs the sim and compares (CI `slow` job; alone: `npx vitest run -c vitest.slow.config.ts tests/unit/cardPredictionsClean.slow.test.ts`). The command is in [`predictions-and-scoring.md`](predictions-and-scoring.md). It is the fixture the 0P rehearsal uses (`project/handoff.md`, "Next executable action"; log `project/rehearsals/0P-2026-12-21.md`).
+The clean predictions of the Dec 13 card, regenerated and compared with the committed record. No photos needed; 107 s. From the repository root, after [`setup.md`](setup.md):
+
+```bash
+cd app && mkdir -p scratch
+LAYOUT=../project/test-prints/card-2026-12-13/layout.json OUT=scratch/pred-clean.json PHOTONS=20000 \
+  npx vitest run -c sims/vitest.sims.config.ts sims/card_predictions_clean.sim.ts
+python3 ../tools/json_equal.py scratch/pred-clean.json ../project/test-prints/card-2026-12-13/predictions/predictions-clean.json
+```
+
+Expected output of the last line: `True`. The bytes differ because the committed file was re-indented.
+
+The committed file is the registered record and is never regenerated. The sim pins the record's inversion kernel (`kernel: 'v1'`; the estimate's default changed on Dec 16) and is deterministic. CI's `slow` job runs the same comparison (`app/tests/unit/cardPredictionsClean.slow.test.ts`). The 0P rehearsals use this fixture ([log of Dec 21](../../project/rehearsals/0P-2026-12-21.md)).

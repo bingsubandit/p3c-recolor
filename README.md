@@ -5,10 +5,11 @@ P3C Recolor is a web tool that recolours multicolour 3MF and textured models wit
 ## Start here
 
 1. `AGENTS.md` is the contributor start sequence, for people and AI agents alike.
-2. `project/handoff.md` gives the current state, open work and blockers.
-3. `project/release-plan-v2.md` is the plan of record.
-4. `project/decisions.md` records decisions and closed investigations.
-5. `docs/standing-rules.md` holds the owner's rules and their reasons.
+2. `project/tracker.md` says which plan step is open and what finishes it.
+3. `project/handoff.md` gives the current state, open work and blockers.
+4. `project/release-plan-v2.md` is the plan of record.
+5. `project/decisions.md` records decisions and closed investigations.
+6. `docs/standing-rules.md` holds the owner's rules and their reasons.
 
 ## Build and test
 
