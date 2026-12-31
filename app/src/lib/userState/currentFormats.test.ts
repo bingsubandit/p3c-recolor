@@ -55,6 +55,18 @@ async function ownSetup(): Promise<void> {
   await writeUserState();
 }
 
+describe('a setup file of an older version', () => {
+  it('is refused and changes nothing', async () => {
+    await empty();
+    await ownSetup();
+    const file = JSON.parse(await exportUserStateText());
+    file.calibrations[0].setId = 'my-cmy';
+    expect(() => readUserStateFile(JSON.stringify(file))).toThrow(
+      'Saved by an older version',
+    );
+  }, 60_000);
+});
+
 describe("today's saved data", () => {
   it('comes back from storage at the next start', async () => {
     await empty();

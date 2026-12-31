@@ -3,11 +3,11 @@
 // Import never changes what is here without asking: an item that exists with other content is a conflict, listed
 // before anything is written, and kept unless the user chooses the file's version.
 import { BUILD_ID } from '../buildId';
+import { OLD_VERSION_MESSAGE } from '../oldData';
 import {
   fileReplaces,
   mergeFileCalibrations,
   replacedId,
-  type IsEstimate,
 } from '../calibration/recordFile';
 import { fitSignature } from '../calibration/records';
 import {
@@ -40,7 +40,6 @@ import {
   LEGACY_SET_ID,
   type FilamentSet,
   type SetFilament,
-  muPrior,
 } from '../filaments';
 import { P3C_ID } from '../printers';
 import { allSets, restoreSetup } from '../sets';
@@ -60,7 +59,6 @@ import {
   type UserState,
 } from './schema';
 import { ESTIMATE_SKIPPED } from './migrate';
-import { computeEstimates, type EstimateJob } from './estimates';
 import { withDataLock } from './lock';
 import { buildUserStateFromLegacy, readLegacyTexts } from './store';
 
@@ -136,6 +134,15 @@ export async function unreadRecords(): Promise<number> {
   return report.skipped.filter((p) => p.reason !== ESTIMATE_SKIPPED).length;
 }
 
+/**
+ * A file of before the one calibration store: a calibration that names its set or carries its table, or one held
+ * without the list of what is retired. Its version number is today's.
+ */
+export const isOlderState = (s: UserState): boolean =>
+  s.calibrations.some(
+    (r) => 'setId' in r || 'legacyTable' in r || (!!r.held && !s.retired),
+  );
+
 /** Read a file's text as a user state; throws a message the user can read. */
 export function readUserStateFile(text: string): UserState {
   let j: unknown;
@@ -153,6 +160,7 @@ export function readUserStateFile(text: string): UserState {
         : 'Not a setup file.',
     );
   }
+  if (isOlderState(state)) throw new Error(OLD_VERSION_MESSAGE);
   return state;
 }
 
@@ -395,67 +403,6 @@ function setFilamentOf(
   };
 }
 
-/**
- * An earlier file lists the estimated filaments of a partial table as calibrated. Such an entry holds the very
- * numbers the estimate of its filament set gives (the same prior and inversion, seed included). Each set is inverted
- * once per shared terms, before anything is written.
- */
-async function estimateOf(inc: UserState): Promise<IsEstimate> {
-  const filaments = new Map(inc.filaments.map((f) => [f.key, f] as const));
-  const near = (a: readonly number[], b: readonly number[]) =>
-    a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
-  // what the merge would offer for use: only those need an answer
-  const asked: Parameters<IsEstimate>[] = [];
-  mergeFileCalibrations(calibrations(), inc, false, (...q) => {
-    asked.push(q);
-    return false;
-  });
-  const jobs = new Map<string, EstimateJob>();
-  const checks: {
-    id: string;
-    job: string;
-    slot: number;
-    alb: readonly number[];
-  }[] = [];
-  for (const [shared, optics] of asked)
-    for (const l of inc.loadouts) {
-      const fs = l.heads.map((h) => h && setFilamentOf(h, filaments));
-      const slot = l.heads.indexOf(optics.key);
-      const f = fs[slot];
-      // the prior is cheap and rules out a measured fit before anything is inverted
-      if (!f || fs.some((x) => !x)) continue;
-      if (!near(optics.mut, Array(3).fill(muPrior(f.hex, f.td)))) continue;
-      const job = JSON.stringify([l.id, shared]);
-      jobs.set(job, {
-        set: {
-          id: l.id,
-          name: l.name,
-          filaments: (fs as SetFilament[]).map((x, k) => ({
-            ...x,
-            slot: k + 1,
-          })),
-        },
-        ...(shared ? { shared: shared as never } : {}),
-      });
-      checks.push({
-        id: JSON.stringify([shared, optics]),
-        job,
-        slot,
-        alb: optics.alb,
-      });
-    }
-  const models = await computeEstimates([...jobs.values()]);
-  const order = [...jobs.keys()];
-  const estimates = new Set(
-    checks
-      .filter((c) =>
-        near(c.alb, models[order.indexOf(c.job)].filaments[c.slot].alb),
-      )
-      .map((c) => c.id),
-  );
-  return (shared, optics) => estimates.has(JSON.stringify([shared, optics]));
-}
-
 const profileOf = (p: Printer): Record<string, unknown> => ({
   id: p.id,
   name: p.name,
@@ -476,8 +423,6 @@ export async function applyImport(
 ): Promise<string> {
   const inc = plan.state;
   await migrateStored();
-  // first: it takes seconds, during which the app stays usable
-  const isEstimate = await estimateOf(inc);
   // what differs may have changed meanwhile: only what the user was asked about is replaced
   const now = await planImport(inc);
   const id = (c: ImportConflict) => `${c.kind}:${c.id}`;
@@ -575,7 +520,6 @@ export async function applyImport(
     calibrations(),
     inc,
     wins,
-    isEstimate,
   );
   const had = new Set(calibrations().tables.map((t) => t.id));
   const newTables = next.tables.filter((t) => !had.has(t.id));
@@ -584,7 +528,7 @@ export async function applyImport(
   for (const t of newTables)
     if (await keepTable(t.order, tableTexts[t.id])) tables++;
   changeCalibrations((s) => ({
-    ...mergeFileCalibrations(s, inc, wins, isEstimate).store,
+    ...mergeFileCalibrations(s, inc, wins).store,
     tables: s.tables,
   }));
   // readings are matched to their record by fit time and optics, so they are added whichever version was kept

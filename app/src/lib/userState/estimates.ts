@@ -1,5 +1,5 @@
-// The estimates of filament sets as loading a setup file needs them: seconds of Monte Carlo, in a worker (on the
-// main thread where Worker is missing: node, jsdom), with the progress the app shows.
+// The estimate of a filament set: seconds of Monte Carlo, in a worker (on the main thread where Worker is missing:
+// node, jsdom).
 import {
   APP_TRANSPARENT_INIT,
   hasSeeThroughEstimate,
@@ -15,7 +15,7 @@ export interface EstimateJob {
   set: FilamentSet;
   /** the shared terms to invert under; none: the generic ones */
   shared?: Model | Pick<Model, 'rback' | 'ri' | 'layer' | 'depth'>;
-  /** `transparentInit` absent: 'B', which recognising the estimates stored by earlier releases needs (file.ts) */
+  /** `transparentInit` absent: 'B' */
   options?: Pick<ModelFromSetOptions, 'seed' | 'photons' | 'transparentInit'>;
 }
 
@@ -36,44 +36,7 @@ export async function modelsFor(
   return out;
 }
 
-let progress: number | null = null;
-const listeners = new Set<() => void>();
-function setProgress(next: number | null): void {
-  progress = next;
-  for (const l of listeners) l();
-}
-export const subscribeEstimateProgress = (fn: () => void): (() => void) => {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-};
-/** 0..1 while the estimates of a file that is being loaded are computed, else null. */
-export const getEstimateProgress = (): number | null => progress;
-
-export async function computeEstimates(
-  jobs: readonly EstimateJob[],
-): Promise<Model[]> {
-  if (!jobs.length) return [];
-  setProgress(0);
-  try {
-    if (typeof Worker === 'undefined')
-      return await modelsFor(jobs, setProgress);
-    return await runWorkerOnce<
-      Model[],
-      { frac?: number; models?: Model[]; error?: string }
-    >(new EstimateWorker(), jobs, {
-      onMessage: (m) => {
-        if (m.error !== undefined) throw new Error(m.error);
-        if (m.models) return { value: m.models };
-        setProgress(m.frac ?? 0);
-        return undefined;
-      },
-    });
-  } finally {
-    setProgress(null);
-  }
-}
-
-/** `modelFromSetAsync` in a worker, without the banner of a file being loaded. */
+/** `modelFromSetAsync` in a worker. */
 export async function estimateAway(
   set: FilamentSet,
   options: NonNullable<EstimateJob['options']>,

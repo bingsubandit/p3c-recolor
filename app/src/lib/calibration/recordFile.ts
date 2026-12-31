@@ -1,5 +1,4 @@
 // The one calibration store in the setup file (same format): its records with their tables and readings, and back.
-import { genericShared } from '../genericOptics';
 import { attachReadings } from '../userState/migrate';
 import type {
   CalibrationRecord,
@@ -54,39 +53,6 @@ export function toFileCalibrations(
   };
 }
 
-/** The table a record of an earlier file carries, as a stored calibration (calibration/store.ts). */
-function tableText(r: CalibrationRecord): [KeptTable, string] | undefined {
-  const t = r.legacyTable;
-  if (!t) return undefined;
-  const optics = t.order.map((k) => r.filaments.find((f) => f.key === k));
-  if (!optics.every((f) => !!f)) return undefined;
-  const { fittedAt: _at, roofWeight: _w, ...shared } = r.shared ?? {};
-  const v2 = r.family === 'v2';
-  const text = JSON.stringify({
-    app: 'p3c-recolor',
-    kind: 'calibration',
-    version: v2 ? 2 : 1,
-    meta: {
-      fittedAt: r.fittedAt,
-      printer: r.printerModel,
-      ...r.summary,
-      ...(r.provenance ? { provenance: r.provenance } : {}),
-    },
-    model: {
-      ...shared,
-      mut: optics.map((f) => f.mut),
-      albedo: optics.map((f) => f.alb),
-      ...(optics.every((f) => f.base)
-        ? { measuredBase: optics.map((f) => f.base) }
-        : {}),
-      ...(v2 ? { family: 'v2', g: optics.map((f) => f.g ?? 0) } : {}),
-    },
-    table: t.table,
-    ...(r.roofWeight ? { roofWeight: r.roofWeight } : {}),
-  });
-  return [{ id: tableId(t.order, optics, t.table), order: t.order }, text];
-}
-
 /** A table of the file under its id; undefined when its text does not read. */
 function keptOf(
   order: string[],
@@ -111,78 +77,26 @@ function keptOf(
   }
 }
 
-/** Whether a fit is only the filament's hex/TD estimate under those shared terms. */
-export type IsEstimate = (
-  shared: CalibrationRecord['shared'],
-  optics: FilamentOptics,
-) => boolean;
-
 /** The fits of a file, each retired as the file has it. */
-function fileFits(
-  store: CalibrationStore,
-  file: FileCalibrations,
-  isEstimate?: IsEstimate,
-): Fit[] {
+function fileFits(file: FileCalibrations): Fit[] {
   const retired = new Map(
     (file.retired ?? []).map((r) => [`${r.record}|${r.key}`, r]),
   );
-  // a file of before the one store gives a set's terms to its newest group of fits only; the others share them
-  const termsOf = (r: CalibrationRecord) =>
-    file.calibrations
-      .filter((o) => o.shared && o.family === r.family && o.setId === r.setId)
-      .sort((a, b) => b.fittedAt.localeCompare(a.fittedAt))[0]?.shared;
   const blocks = [
     ...file.calibrations.flatMap((r) => r.readings ?? []),
     ...(file.supersededReadings ?? []),
   ];
-  const sig = (family: string, f: FilamentOptics) => fitSignature(family, f);
-  // An earlier file lists the estimated filaments of a partial table as calibrated. A filament of such a record
-  // counts where the file or this browser says so elsewhere: a whole calibration, or a card it was fitted to.
-  const partial = (r: CalibrationRecord) => !!r.setId && !!r.summary?.partial;
-  const shown = new Set([
-    ...[
-      ...file.calibrations.filter((r) => !partial(r)),
-      // not what this browser took out of use: a file loaded before left its estimates there
-      ...store.records.map((r) => ({
-        ...r,
-        filaments: r.filaments.filter((f) => !isRetired(store, r.id, f.key)),
-      })),
-    ].flatMap((r) => r.filaments.map((f) => sig(r.family, f))),
-    ...blocks.flatMap((b) =>
-      b.fitted.map((f) => sig(b.fit.family, f as FilamentOptics)),
-    ),
-  ]);
   return file.calibrations.flatMap((r): Fit[] => {
-    const {
-      id,
-      filaments,
-      legacyTable: _t,
-      readings: _r,
-      held,
-      setId: _s,
-      ...meta
-    } = r;
-    if (!meta.shared && meta.family === 'v1') {
-      const near = termsOf(r);
-      meta.shared = {
-        ...(near ?? genericShared()),
-        fittedAt: meta.fittedAt,
-      };
-      if (!near) meta.provenance = ASSUMED;
-    }
+    const { id, filaments, readings: _r, held, ...meta } = r;
     return filaments
       .filter((f) => !f.key.startsWith('?slot|'))
       .map((optics) => {
         const off = retired.get(`${id}|${optics.key}`);
-        const unsure = partial(r) && !shown.has(sig(r.family, optics));
         const fit: Fit = {
           meta,
           optics,
-          retired: !!held || !!off || unsure,
-          // a file without its own list is an earlier one, whose held records are offered for use
-          held:
-            (unsure || !!off?.held || (!!held && !file.retired)) &&
-            !isEstimate?.(meta.shared, optics),
+          retired: !!held || !!off,
+          held: !!off?.held,
           forgot: !!off?.forgot,
           group: id,
         };
@@ -268,7 +182,7 @@ export function fileReplaces(
   store: CalibrationStore,
   file: FileCalibrations,
 ): Replaced[] {
-  return compared(store, fileFits(store, file))
+  return compared(store, fileFits(file))
     .filter(differs)
     .map(({ here: _h, there: _t, forgotten: _f, ...r }) => r);
 }
@@ -283,10 +197,8 @@ export function mergeFileCalibrations(
   file: FileCalibrations,
   /** true, or for which of them (`replacedId`) */
   replace: boolean | ((id: string) => boolean) = false,
-  /** such a fit is not offered for use */
-  isEstimate?: IsEstimate,
 ): { store: CalibrationStore; tableTexts: Record<string, string> } {
-  const fits = fileFits(store, file, isEstimate);
+  const fits = fileFits(file);
   let next = addFits(store, fits);
   for (const [to, from] of Object.entries(file.aliases ?? {}))
     for (const f of from) next = addAlias(next, to, f);
@@ -314,10 +226,7 @@ export function mergeFileCalibrations(
   }
   const tables = [...next.tables];
   const tableTexts: Record<string, string> = {};
-  for (const t of [
-    ...(file.tables ?? []).map((x) => keptOf(x.order, x.text)),
-    ...file.calibrations.map(tableText),
-  ]) {
+  for (const t of (file.tables ?? []).map((x) => keptOf(x.order, x.text))) {
     if (!t || tables.some((x) => x.id === t[0].id)) continue;
     tables.push(t[0]);
     tableTexts[t[0].id] = t[1];

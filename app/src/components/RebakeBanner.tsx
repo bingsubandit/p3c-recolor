@@ -2,36 +2,12 @@ import { LinkButton } from '../ui/Button';
 import { useSyncExternalStore } from 'react';
 import * as Sets from '../lib/sets';
 import {
-  getEstimateProgress,
-  subscribeEstimateProgress,
-} from '../lib/userState/estimates';
-import {
   getBakeProgress,
   getBakeRunning,
   subscribeBakeProgress,
 } from '../lib/topRecipe';
 import { Message } from '../ui/Message';
 import { getProgress, subscribeProgress } from '../lib/calibration/recalculate';
-
-/** The same indicator while a setup file that is being loaded is checked, and nothing to stop. */
-function LoadBanner() {
-  const frac = useSyncExternalStore(
-    subscribeEstimateProgress,
-    getEstimateProgress,
-  );
-  if (frac === null) return <SlopeBanner />;
-  return (
-    <Message kind="working" testId="load-progress">
-      Loading file {Math.round(frac * 100)}%
-      <progress
-        className="vh"
-        value={frac}
-        max={1}
-        aria-label="Loading file"
-      />
-    </Message>
-  );
-}
 
 /** The same indicator while the sloped faces' colours are computed. */
 function SlopeBanner() {
@@ -54,7 +30,7 @@ function SlopeBanner() {
 /** The same indicator while a saved calibration is brought up to date. */
 function RecalculationBanner() {
   const frac = useSyncExternalStore(subscribeProgress, getProgress);
-  if (frac === null) return <LoadBanner />;
+  if (frac === null) return <SlopeBanner />;
   return (
     <Message kind="working" testId="recalculation-progress">
       Updating colours {Math.round(frac * 100)}%

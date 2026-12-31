@@ -2,11 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activeSet } from '../sets';
 import {
-  computeEstimates,
   estimateAway,
-  getEstimateProgress,
   modelsFor,
-  subscribeEstimateProgress,
   type EstimateJob,
 } from './estimates';
 
@@ -57,25 +54,24 @@ describe('estimates away from the page', () => {
     expect(posted).toEqual([[{ set, options }]]);
   });
 
-  it('shows the progress of a file being loaded only while it runs, and passes an error on', async () => {
-    const set = activeSet();
-    const shown: (number | null)[] = [];
-    const stop = subscribeEstimateProgress(() =>
-      shown.push(getEstimateProgress()),
-    );
+  it('passes an error of the worker on', async () => {
     vi.stubGlobal('Worker', class {});
-    expect(await computeEstimates([])).toEqual([]);
-    expect(await computeEstimates([{ set, options }])).toHaveLength(1);
-    expect(shown[0]).toBe(0);
-    expect(shown.at(-1)).toBeNull();
     failing = true;
-    await expect(computeEstimates([{ set, options }])).rejects.toThrow(
+    await expect(estimateAway(activeSet(), options)).rejects.toThrow(
       'no such filament',
     );
-    await expect(estimateAway(set, options)).rejects.toThrow(
-      'no such filament',
-    );
-    expect(getEstimateProgress()).toBeNull();
-    stop();
+  });
+
+  it('has the worker post a rejection back to the page', async () => {
+    const sent: unknown[] = [];
+    const self = {
+      onmessage: null as null | ((e: { data: unknown }) => Promise<void>),
+      postMessage: (m: unknown) => sent.push(m),
+    };
+    vi.stubGlobal('self', self);
+    vi.doUnmock('./estimate.worker?worker&inline');
+    await import('./estimate.worker');
+    await self.onmessage!({ data: [{ set: null }] });
+    expect(sent).toEqual([{ error: expect.any(String) }]);
   });
 });
