@@ -28,7 +28,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: other
 
-- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is clean-up batch 6, in progress. Done when: it is on `main`.
+- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is built and green on branch `left-6`. It lands after the 3A.3 score, because it touches files the freeze and the score import. Done when: it is on `main`.
 - **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint ([tried Dec 31, not passed](rehearsals/0P-2026-12-31.md)). The incoming-provider rehearsal waits for access.
 - **2.5 Exit stage 2:** one calibration method, known failures listed, target median 5 or better, and it looks right.
   - Provisional: `lmmap`, live for every set since Dec 29 ([decision](decisions.md)); median 3.77 (met), p90 9.29 and spread 1.77 miss; "looks right" not judged.
@@ -42,7 +42,6 @@ A step is done only when its "done when" is met and the evidence is linked.
   - Includes the demonstration the [plan](release-plan-v2.md) promises ("Next deliverable"), not done yet: the owner sees, in a clean browser, the estimate, a calibrated estimate and the matching export of one existing model, each with the code and parameters used. Best after the 3A.3 score.
 - **U.3** design system, accent colour, named menus, colour list: open.
 - **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the 3A.3 score. Needs nobody: job 1 is scored, so the pinned-window follow-up can be taken up; first `cd app && npx vitest run src/lib/calibration/cardDesigns.test.ts`; done when its `it.fails` case passes as `it` and today's card reads the same.
-- **U.22** models of several files (ZIP, folder): built; done when the CI is green and a ZIP opens on the site (no live check recorded). Needs nobody: first `curl -s https://bingsubandit.github.io/p3c-recolor/manifest.json` (which build is live), then open a ZIP of two models there in a browser.
 - **U.23** transparent colours and the transparency control: peeled view and control are live. Open: speed on a laptop not timed; the chroma cut-off stays (`clearOnlyByHand`); not checked on a print ([note](research/transparent-preview-2026-12.md), [design](research/transparency-control-2026-12.md)).
 - **See-through calibration print** (no step id; follow-up of 3C, holds nothing up): [design](research/transparent-calibration-design-2026-12.md); waits for 3C.2. Nothing to print.
 
@@ -50,6 +49,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 One line each; the row as it was is in [`tracker-done.md`](tracker-done.md).
 
+- **U.22** models of several files (ZIP, folder), and several models at once: live, checked on the site Dec 31 (build 82c8ef95, Chromium and WebKit) with a ZIP of two models and a textured one.
 - **1** production scorecard: one replay command, targets independent of the model.
 - **2.1** S7 card photos: rule published first, read once, recorded refusal ([ledger](../data/measurements/README.md)).
 - **2.2** S8 prediction settings frozen: [`config-v1`](../config/prediction-config-v1.json). Replaced Dec 31 by [`config-v2`](../config/prediction-config-v2.json) (one fit search, rule `s5` removed; v1 stays as the job-1 record).
