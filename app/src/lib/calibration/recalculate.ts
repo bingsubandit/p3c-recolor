@@ -10,7 +10,7 @@ import * as Corr from '../corrections';
 import type { RGB } from '../color';
 import type { FilamentSet } from '../filaments';
 import { defaultWorkerCount } from '../workers';
-import { modelFromJson, type Model } from '../lightmodel/model';
+import { type Model } from '../lightmodel/model';
 import { sharedOf } from './library';
 import * as Sets from '../sets';
 import { idbOp, keepingStored, roomFor } from '../state/storage';
@@ -249,28 +249,6 @@ function setOf(block: ReadingsBlock): FilamentSet {
   );
 }
 
-/** What replaced these optics since, so that a filament held fixed is held at its recalculated values. */
-function latestOptics(
-  key: string,
-  optics: { mut: RGB; alb: RGB },
-): { mut: RGB; alb: RGB } {
-  const store = calibrations();
-  let record = store.records.find((r) =>
-    r.filaments.some((f) => f.key === key && sameOptics(f, optics)),
-  );
-  let out = optics;
-  while (record) {
-    const next = store.records.find(
-      (r) => r.replaces === record!.id && !store.undone?.includes(r.id),
-    );
-    const f = next?.filaments.find((x) => x.key === key);
-    if (!f) break;
-    out = f;
-    record = next;
-  }
-  return { mut: out.mut, alb: out.alb };
-}
-
 export interface RecalculateOptions {
   signal: AbortSignal;
   workers?: number;
@@ -369,13 +347,6 @@ export async function recalculateRecord(
   const fitted = combined.nubs.filter((n) => accepted.has(n.index));
   const set = setOf(block);
   const base = await Sets.tableBase(set);
-  const before = modelFromJson(block.start);
-  const inUse = (): Model => ({
-    ...before,
-    filaments: before.filaments.map((f, i) =>
-      latestOptics(block.filaments[i].key, f),
-    ),
-  });
   const keys = block.filaments.map((f) => f.key);
   const movedIn = (free: number[], obs: Observation[]) =>
     [...new Set(obs.flatMap((o) => o.slots))].filter((f) => free.includes(f));
@@ -398,7 +369,6 @@ export async function recalculateRecord(
   const run = await fitCard({
     set,
     everyReading: fittedReference,
-    inUse,
     base: () => base,
     plan,
     fitted,

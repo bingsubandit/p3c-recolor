@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     include: ['sims/**/*.sim.ts'],
     testTimeout: 21_600_000,
+    globalSetup: ['tests/runTmpDir.ts'],
     root: '.',
     // the sims are about the old built-in spools: their table is the default one
     setupFiles: ['tests/helpers/oldTable.ts'],

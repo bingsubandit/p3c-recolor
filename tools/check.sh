@@ -18,6 +18,10 @@ esac
 # this one, and their commits would land on the branch being pushed
 unset $(git rev-parse --local-env-vars)
 cd "$(dirname "$0")/../app"
+# the tests' temporary folders (the Python ones too) go into one folder, removed when this script ends
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/p3c-check-XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export TMPDIR="$tmp"
 start=$SECONDS
 step() {
   echo
@@ -39,7 +43,7 @@ step "piece registry equals its generator (data/benchmark/production/test_pieces
 python3 -m unittest discover -s ../data/benchmark/production
 step "RELEASE_STATUS.md is up to date (tools/release_status.py --check)"
 python3 ../tools/release_status.py --check
-step "prediction config manifest equals the code (config/prediction-config-v1.json, stage 2 S8)"
+step "prediction config manifest equals the code (config/prediction-config-v2.json)"
 npm run --silent config:check
 step "sudsy check (repo root)"
 npx --yes @sudsylint/sudsy@0.0.4 check ..

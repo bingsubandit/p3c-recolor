@@ -4,7 +4,7 @@ import * as neu from './topsReadout';
 import geomJson from './topsGeometry.json';
 import type { TopsGeometry } from './topsGeometry';
 import { clickFace, render, rng } from './topsSynth';
-import { topsViewCamera } from '../../devTops';
+import { topsViewCamera } from '../../../../tests/helpers/topsCamera';
 const geom = geomJson as unknown as TopsGeometry;
 it('full click files give the readings of the code before AMENDMENT4 (hash 009c8bb2), to the last bit', () => {
   const sha = createHash('sha256');

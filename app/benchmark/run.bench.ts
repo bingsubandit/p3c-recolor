@@ -34,7 +34,7 @@ import {
 import { comparatorArms } from '../src/lib/benchmark/comparators';
 import { exportCubes, CUBE_FILE } from '../src/lib/benchmark/exportRun';
 import { calibratedRunInput } from '../src/lib/benchmark/calibratedRun';
-import { defaultFitSearch } from '../src/lib/lightmodel/calibrate';
+import { FIT_SEARCH } from '../src/lib/lightmodel/calibrate';
 import { predictionConfigRecord } from '../src/lib/predictionConfig';
 import { canonicalJson } from '../src/lib/benchmark/targets';
 import { intakePhoto, type PhotoReading } from '../src/lib/benchmark/intake';
@@ -211,7 +211,7 @@ it(`production scorecard, MODE=${MODE}`, async () => {
 
   const manifest = buildManifest({
     mode: MODE,
-    fitSearch: defaultFitSearch(),
+    fitSearch: FIT_SEARCH,
     predictionConfig: predictionConfigRecord(),
     calibratedRun,
     commit: commit(),

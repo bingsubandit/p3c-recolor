@@ -8,18 +8,8 @@ import {
   type Prepared,
   type PredictRequest,
 } from './predictApi';
-import {
-  fitTarget,
-  mcSdDE00,
-  PHOTO_NOISE_DE00,
-  photonsFor,
-} from './photonBudget';
-import {
-  cmaes,
-  evidenceGamma,
-  levenbergMarquardt,
-  solveSpd,
-} from './leastSquares';
+import { fitTarget, mcSdDE00, photonsFor } from './photonBudget';
+import { levenbergMarquardt } from './leastSquares';
 
 /** slots are 0-based filament indices (0=C .. 4=W); measuredLin is white-normalised linear RGB. */
 export interface Observation {
@@ -37,9 +27,6 @@ export interface FitOptions {
   photons?: number;
   /** dE00 sd of one observation's prediction that the planned photons aim for (default `fitTarget` of the observations per filament) */
   mcTarget?: number;
-  /** coordinate-search rounds; each uses progressively finer multiplicative steps */
-  rounds?: number;
-  stepSets?: number[][];
   seed?: number;
   /** photons for the final albedo re-inversion and re-scoring (default 3x fixed photons; planned when photons is absent) */
   finalPhotons?: number;
@@ -51,89 +38,32 @@ export interface FitOptions {
    */
   free?: number[];
   /**
-   * (0-based filament, channel) pairs allowed to change (fitAll; the coverage rule 's5' frees pair by pair, D-c of the
-   * coverage criterion). Overrides `free`: the fitted filaments are those with a pair listed, and every other channel of
-   * them is pinned at its current mu_t (its albedo is still inverted from the pure observation, as for any pinned pair).
-   * Absent: whole filaments (`free`).
-   */
-  freePairs?: [number, number][];
-  /**
-   * Search method (leastSquares.ts; selection rule in project/research/fit-search-selection-2026-12.md).
-   * Default `coord`: per-coordinate multiplicative steps. `lm`: Levenberg-Marquardt in log mu_t with sample size growth.
-   * `multistart`: `coord` from three starts, confirmed at 4x photons. `cmaes`: CMA-ES on log mu_t.
-   * `lmmap`: `lm` with a Gaussian prior on log mu_t centred on the starting estimate (MAP, Tikhonov rows); see `priorSigma`.
-   */
-  search?: FitSearch;
-  /** LM rounds (sample size growth: the photon target halves each round, default 2) and iterations per round (default 4) */
-  lmRounds?: number;
-  lmIters?: number;
-  /**
-   * `lmmap`: sd of the prior on ln mu_t around the starting estimate theta0 (prior rows (theta - theta0) / sigma_p
+   * Sd of the Gaussian prior on ln mu_t around the starting estimate theta0 (prior rows (theta - theta0) / sigma_p
    * appended to the dE00 residuals). Default ln 2 (`PRIOR_SIGMA`).
    */
   priorSigma?: number;
-  /**
-   * `lmeb`: precision alpha_c of the Gaussian prior on ln mu_t, one per channel (project/research/lmeb-predeclaration-2026-12.md).
-   * Default `LMEB_ALPHA` (the empirical-Bayes estimate on the Prusa fitting set; absent until committed).
-   */
-  alpha?: readonly number[];
-  /**
-   * Descriptive diagnostic only (never default): the engine kernel draws at an anchor, the accepted point at the start
-   * of each LM round, and reweights to the live optics; the effective sample size is reported in `ess`.
-   */
-  anchored?: boolean;
-  /** keep albedo fixed instead of re-inverting from the pure observation */
-  fixedAlbedo?: boolean;
-  /**
-   * Diagnostic only (`lm` search, no prior): report the Laplace quantities of the accepted point (`FitResult.laplace`).
-   * Costs one extra Jacobian; the fit itself is unchanged.
-   */
-  laplace?: boolean;
-  /**
-   * (`lm` only) Iterations of the last LM round (default `lmIters`); with `lmTolSeeds` it is the safety cap.
-   */
-  lmLastIters?: number;
-  /**
-   * (`lm` only) stop the last LM round when the linear model's predicted decrease of the objective (1/2 |r|^2,
-   * dE00 units) is below the Monte Carlo sd of that objective. The sd is measured before the last round at the accepted
-   * point as the spread over this many evaluations with other photon seeds (observations and albedo inversions), and
-   * again at the end (reported in `LaplaceInfo.noise`).
-   */
-  lmTolSeeds?: number;
-  /** centre (ln mu_t per filament, all channels) of the box [centre / B, centre x B]; default the starting optics */
-  boxCentre?: number[];
-  /** parameters held at a given ln mu_t (their albedo follows the pure cell) and left out of the search */
-  pin?: { f: number; c: number; theta: number }[];
   onProgress?: (fraction: number, objective: number) => void;
 }
 
-export type FitSearch =
-  'coord' | 'lm' | 'lmmap' | 'lmeb' | 'multistart' | 'cmaes';
-
-/** The search a fit uses when `search` is not set (read by the production scorecard for its manifest). */
-export const defaultFitSearch = (): FitSearch => DEFAULT_SEARCH;
+/**
+ * The fit's search: MAP estimate of ln mu_t by Levenberg-Marquardt with sample size growth, under a Gaussian prior
+ * centred on the starting optics (leastSquares.ts; project/research/lmmap-predeclaration-2026-12.md).
+ */
+export const FIT_SEARCH = 'lmmap';
 
 /**
  * Read-only view of the fit's search settings and priors for the prediction-config manifest
  * (predictionConfig.ts). Reads the constants below; changes nothing.
  */
 export const fitSearchSettings = () => ({
-  defaultSearch: DEFAULT_SEARCH,
-  coordSteps: DEFAULT_STEPS,
+  search: FIT_SEARCH,
   lmRounds: LM_ROUNDS,
   lmIters: LM_ITERS,
   lmFdStep: FD_STEP,
   muBox: MU_BOX,
-  multistartScales: START_SCALES,
-  cmaSigma0: CMA_SIGMA0,
-  cmaEvals: CMA_EVALS,
   pilotPhotons: PILOT_PHOTONS,
   albedoUMax: U_MAX,
   priorSigma: PRIOR_SIGMA,
-  lmebAlpha: LMEB_ALPHA ?? null,
-  lmebAlphaInit: LMEB_ALPHA_INIT,
-  lmebBeta0: LMEB_BETA0,
-  lmebOuter: LMEB_OUTER,
 });
 
 export interface FitResult {
@@ -146,102 +76,21 @@ export interface FitResult {
   steps?: number;
   /** observation-level noise target the photons were planned for (absent with fixed photons) */
   mcTarget?: number;
-  /** `lmeb`: the evidence quantities at the final MAP (see `Evidence`) */
-  evidence?: Evidence;
-  /** `lm` with `laplace`: the Gauss-Newton information at the accepted point (see `LaplaceInfo`) */
-  laplace?: LaplaceInfo;
-  /** anchored runs: effective sample size share of the likelihood ratios over the last round's evaluations */
-  ess?: { min: number; median: number; minAll: number };
 }
 
-/**
- * Gauss-Newton information of an unpenalised `lm` fit at its accepted point. The Jacobian J is
- * that of the dE00-scaled Lab residuals in ln mu_t (forward differences of `FD_STEP` under common random numbers).
- * With the misfit-as-noise scale s^2 = rss / nu, Var(theta_k) = s^2 invDiag[k] (Seber and Wild 1989, ch. 2).
- */
-export interface LaplaceInfo {
-  /** parameter k is the pair [filament, channel] */
-  keys: [number, number][];
-  /** ln mu_t of every parameter at the accepted point */
-  theta: number[];
-  /** [(J'J)^-1]_kk; NaN when J'J is not positive definite */
-  invDiag: number[];
-  /** a parameter that sits on a bound of the box mu_t0 x [1/B, B] (its estimate is not interior) */
-  atBound: boolean[];
-  /** residual sum of squares (dE00^2), and its share per observation index */
-  rss: number;
-  rows: { obs: number; sq: number }[];
-  /** residual degrees of freedom: 3 per non-pure observation in scope minus the parameters (pure cells are exact) */
-  nu: number;
-  nEff: number;
-  p: number;
-  /** per Levenberg-Marquardt round: iterations used and the cap; used < cap means a tolerance stop */
-  rounds: {
-    iterations: number;
-    maxIter: number;
-    /** tolerance (step, gain or predicted decrease), stall (no descent step found) or cap */
-    stop: 'tolerance' | 'stall' | 'cap';
-  }[];
-  /** `lmTolSeeds`: objective noise sd before the last round and at the end, the predicted-decrease tolerance used, seeds */
-  noise?: { pre: number; post: number; tol: number; seeds: number };
-}
-
-/**
- * Evidence quantities of an `lmeb` fit at its final MAP (MacKay 1992). Per channel c: `gamma[c]` = P_c - alpha_c
- * sum_{k in c} [A^-1]_kk (effective number of parameters determined by the data), `shift2[c]` = sum_f (theta_fc -
- * theta0_fc)^2, `params[c]` = P_c. `beta` is the updated noise precision (1/dE00^2 per residual component).
- */
-export interface Evidence {
-  alpha: number[];
-  beta: number;
-  gamma: number[];
-  shift2: number[];
-  params: number[];
-  nEff: number;
-  rss: number;
-}
-
-/**
- * Default search: still the coordinate search. Levenberg-Marquardt (2 rounds of at most 4 iterations, `lmfast` of
- * project/research/fit-search-selection-2026-12.md) won the Q4 selection but made the Prusa holdout worse, so it is
- * not the default; `search: 'lm'` selects it.
- */
-const DEFAULT_SEARCH: FitSearch = 'coord';
 const LM_ROUNDS = 2;
 const LM_ITERS = 4;
 /**
- * sigma_p of the `lmmap` prior on ln mu_t: ln 2, a factor 2 being the spread of TD-based extinction estimates
+ * sigma_p of the fit's prior on ln mu_t: ln 2, a factor 2 being the spread of TD-based extinction estimates
  * (coverage write-up D-a, a stated assumption). To be replaced by an empirical-Bayes estimate (Morris 1983; Efron 2010)
  * when one exists; it is not tuned. The residuals are in dE00, so the data rows have unit weight per dE00 and the prior
  * rows are in units of this sd, as pre-declared in project/research/lmmap-predeclaration-2026-12.md.
  */
 const PRIOR_SIGMA = Math.LN2;
-/**
- * alpha_c of `lmeb` (precision of the prior on ln mu_t per channel): the empirical-Bayes estimate of run A on the Prusa
- * fitting set. Undefined until run A is committed; `opts.alpha` always overrides it.
- */
-export const LMEB_ALPHA: readonly number[] | undefined = undefined;
-/** initial alpha_c of the evidence iteration: the lmmap prior (sigma_p = ln 2) */
-export const LMEB_ALPHA_INIT = 1 / PRIOR_SIGMA ** 2;
-/** starting noise precision of an `lmeb` fit: three Lab components per observation, photo noise PHOTO_NOISE_DE00 in total */
-const LMEB_BETA0 = 3 / PHOTO_NOISE_DE00 ** 2;
-/** outer iterations of the evidence estimate of alpha_c (declared: five) */
-export const LMEB_OUTER = 5;
-/** box of the bounded searches: mu_t0 x [1/B, B] (five octaves around the prior; TD-based estimates are within about 10x) */
+/** box of the bounded search: mu_t0 x [1/B, B] (five octaves around the prior; TD-based estimates are within about 10x) */
 const MU_BOX = 32;
 /** forward-difference step of the LM Jacobian in log mu_t (reflectance is smooth in log mu_t over about this scale) */
 const FD_STEP = 0.1;
-/** multistart: start scales of mu_t (a factor 2 is the spread of TD-based extinction estimates) */
-const START_SCALES = [1, 2, 0.5];
-/** CMA-ES: initial sd in log mu_t (a factor 1.65), objective evaluations */
-const CMA_SIGMA0 = 0.5;
-const CMA_EVALS = 400;
-
-const DEFAULT_STEPS = [
-  [0.3, 0.6, 1.6, 3.0],
-  [0.75, 0.9, 1.12, 1.35],
-  [0.92, 0.97, 1.03, 1.08],
-];
 /** photons of the pilot run that measures each observation's noise */
 const PILOT_PHOTONS = 2000;
 /** the albedo is solved in u = -ln(1 - albedo), where the reflectance stays smooth up to albedo 1 */
@@ -383,13 +232,6 @@ function fitCore(
     for (const f of slots) live.setEngine(f, c, ch[c].mut[f], ch[c].alb[f]);
   };
   let steps = 0;
-  // anchored runs: ESS share of every observation evaluation of the current round
-  let essRound: number[] = [];
-  let essMinAll = 1;
-  // added to every observation seed; multistart's confirmation scores the finalists on fresh photons
-  let seedOff = 0;
-  // noise probe: extra offset of the albedo inversion seeds
-  let invSeedOff = 0;
 
   // pure-filament observation (prefer 90 deg) or measuredBase as albedo inversion target
   const pureTarget = (f: number): readonly number[] | undefined => {
@@ -404,17 +246,12 @@ function fitCore(
   const evalObsP = (i: number, c: number, n: number) => {
     if (eo[i]) {
       setEng(obs[i].slots, c);
-      const r = eo[i]!.channel(c as 0 | 1 | 2, n, seed + seedOff + i * 7);
-      if (r.ess !== undefined) essRound.push(r.ess);
+      const r = eo[i]!.channel(c as 0 | 1 | 2, n, seed + i * 7);
       pred[i][c] = r.value;
       vari[i][c] = r.variance;
       steps += r.steps;
     } else {
-      pred[i][c] = sloped[i]!.channel(
-        c as 0 | 1 | 2,
-        n,
-        seed + seedOff + i * 7,
-      ).value;
+      pred[i][c] = sloped[i]!.channel(c as 0 | 1 | 2, n, seed + i * 7).value;
     }
   };
   const evalObs = (i: number, c: number) => evalObsP(i, c, nObs[i]);
@@ -434,11 +271,7 @@ function fitCore(
     let se = 0;
     const g = (x: number) => {
       live.setEngine(f, c, ch[c].mut[f], 1 - Math.exp(-x));
-      const r = pureObs[f].channel(
-        c as 0 | 1 | 2,
-        n,
-        seed + 1000 + c + invSeedOff,
-      );
+      const r = pureObs[f].channel(c as 0 | 1 | 2, n, seed + 1000 + c);
       steps += r.steps;
       se = Math.sqrt(r.variance);
       return r.value - tgt;
@@ -484,92 +317,23 @@ function fitCore(
     .sort((a, b) => a - b);
   const mcTarget =
     opts.mcTarget ?? fitTarget(perFilament[perFilament.length >> 1] ?? 1);
-  const search = opts.search ?? DEFAULT_SEARCH;
-  const stepSets = opts.stepSets ?? DEFAULT_STEPS.slice(0, opts.rounds ?? 3);
-  // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r) (coarse steps change the objective far more
-  // than the noise); the last round is at the target
-  const nRounds =
-    search === 'lm' || search === 'lmmap' || search === 'lmeb'
-      ? (opts.lmRounds ?? LM_ROUNDS)
-      : stepSets.length;
-  const tauOf = (r: number) => mcTarget * 2 ** (nRounds - 1 - r);
-  const pinned = new Map<string, number>(
-    (opts.pin ?? []).map((q) => [`${q.f}:${q.c}`, q.theta]),
-  );
-  for (const q of opts.pin ?? []) {
-    ch[q.c].mut[q.f] = Math.exp(q.theta);
-    const tgt = pureTarget(q.f);
-    if (!opts.fixedAlbedo && tgt)
-      ch[q.c].alb[q.f] = invertCh(
-        q.f,
-        q.c,
-        tgt[q.c],
-        nPure[q.f],
-        ch[q.c].alb[q.f],
-      );
-  }
+  // progressive precision: round r aims at mcTarget x 2^(rounds - 1 - r); the last round is at the target
+  const tauOf = (r: number) => mcTarget * 2 ** (LM_ROUNDS - 1 - r);
   evalAll();
   replan(tauOf(0));
   evalAll();
   const before = deltas();
-  let best = objective();
 
-  const keys = targets
-    .flatMap((f) => [0, 1, 2].map((c) => [f, c] as const))
-    .filter(([f, c]) => !pinned.has(`${f}:${c}`));
-  const totalSteps = keys.length * stepSets.reduce((n, s) => n + s.length, 0);
+  const keys = targets.flatMap((f) => [0, 1, 2].map((c) => [f, c] as const));
 
-  // coordinate search: multiplicative steps per (filament, channel), keep what lowers the summed dE00
-  const coordSearch = (onFrac: (fr: number) => void): void => {
-    let stepNo = 0;
-    for (let r = 0; r < stepSets.length; r++) {
-      if (r > 0) {
-        replan(tauOf(r));
-        evalAll();
-        best = objective();
-      }
-      for (const [f, c] of keys) {
-        const aff = involves[f];
-        let m0 = ch[c].mut[f];
-        let a0 = ch[c].alb[f];
-        const tgt = pureTarget(f);
-        for (const fct of stepSets[r]) {
-          ch[c].mut[f] = m0 * fct;
-          ch[c].alb[f] =
-            opts.fixedAlbedo || !tgt
-              ? a0
-              : invertCh(f, c, tgt[c], nPure[f], a0);
-          const old = aff.map((i) => [pred[i][c], vari[i][c]]);
-          aff.forEach((i) => evalObs(i, c));
-          const v = objective();
-          if (v < best) {
-            best = v;
-            m0 = ch[c].mut[f];
-            a0 = ch[c].alb[f];
-          } else {
-            aff.forEach((i, k) => {
-              [pred[i][c], vari[i][c]] = old[k];
-            });
-            ch[c].mut[f] = m0;
-            ch[c].alb[f] = a0;
-          }
-        }
-        stepNo += stepSets[r].length;
-        onFrac(Math.min(1, stepNo / totalSteps));
-        opts.onProgress?.(Math.min(1, stepNo / totalSteps), best);
-      }
-    }
-  };
-
-  // parametrised searches (lm, cmaes) work on x = log mu_t of every (filament, channel) key; `curX` is the point
+  // the search works on x = log mu_t of every (filament, channel) key; `curX` is the point
   // whose predictions are in pred/vari, `moveTo` brings the state to x re-evaluating only what changed
   const curX = keys.map(([f, c]) => Math.log(ch[c].mut[f]));
   const setKey = (k: number, lx: number) => {
     const [f, c] = keys[k];
     ch[c].mut[f] = Math.exp(lx);
     const tgt = pureTarget(f);
-    if (!opts.fixedAlbedo && tgt)
-      ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
+    if (tgt) ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
   };
   const moveTo = (x: number[]) => {
     const touched = new Set<number>();
@@ -595,297 +359,67 @@ function fitCore(
     return r;
   };
   const x0 = curX.slice();
-  let evidenceInfo: Evidence | undefined;
-  let laplaceInfo: LaplaceInfo | undefined;
-  const lmRounds: LaplaceInfo['rounds'] = [];
-  const boxC = (k: number) =>
-    opts.boxCentre ? opts.boxCentre[keys[k][0]] : x0[k];
-  const lo = x0.map((_, k) => boxC(k) - Math.log(MU_BOX));
-  const hi = x0.map((_, k) => boxC(k) + Math.log(MU_BOX));
-
-  if (search === 'lm' || search === 'lmmap' || search === 'lmeb') {
-    // MAP: prior rows w_k (x_k - x0_k) on every log mu_t (x0 = the starting estimate), appended to the data residuals.
-    // lmmap: w = 1 / sigma_p. lmeb: w_k = sqrt(alpha_c / beta), the objective beta |r|^2 + sum alpha_c (theta - theta0)^2.
-    const eb = search === 'lmeb';
-    const alpha = opts.alpha ?? LMEB_ALPHA;
-    if (eb && (!alpha || alpha.length !== 3))
-      throw new Error('lmeb: no alpha (run A of the lmeb pre-declaration)');
-    let beta = LMEB_BETA0;
-    const weights = (): number[] =>
-      keys.map(([, c]) =>
-        eb
-          ? Math.sqrt(alpha![c] / beta)
-          : search === 'lmmap'
-            ? 1 / (opts.priorSigma ?? PRIOR_SIGMA)
-            : 0,
-      );
-    let wv = weights();
-    const priorRows = (x: number[]) =>
-      wv.some((w) => w > 0) ? x.map((v, k) => (v - x0[k]) * wv[k]) : [];
-    // data Jacobian (forward differences under common random numbers); leaves the state at x
-    const dataJac = (x: number[], r0: number[]): number[][] => {
-      const cols = x.map((_, k) => {
-        const [f, c] = keys[k];
-        const step = x[k] + FD_STEP <= hi[k] ? FD_STEP : -FD_STEP;
-        const m0 = ch[c].mut[f];
-        const a0 = ch[c].alb[f];
-        const old = involves[f].map((i) => [pred[i][c], vari[i][c]]);
-        setKey(k, x[k] + step);
-        involves[f].forEach((i) => evalObs(i, c));
-        const rp = residualNow();
-        involves[f].forEach((i, j) => {
-          [pred[i][c], vari[i][c]] = old[j];
-        });
-        ch[c].mut[f] = m0;
-        ch[c].alb[f] = a0;
-        return rp.map((v, q) => (v - r0[q]) / step);
+  const lo = x0.map((v) => v - Math.log(MU_BOX));
+  const hi = x0.map((v) => v + Math.log(MU_BOX));
+  // MAP: prior rows (x_k - x0_k) / sigma_p on every log mu_t (x0 = the starting estimate), appended to the data residuals
+  const w = 1 / (opts.priorSigma ?? PRIOR_SIGMA);
+  const priorRows = (x: number[]) => x.map((v, k) => (v - x0[k]) * w);
+  // data Jacobian (forward differences under common random numbers); leaves the state at x
+  const dataJac = (x: number[], r0: number[]): number[][] => {
+    const cols = x.map((_, k) => {
+      const [f, c] = keys[k];
+      const step = x[k] + FD_STEP <= hi[k] ? FD_STEP : -FD_STEP;
+      const m0 = ch[c].mut[f];
+      const a0 = ch[c].alb[f];
+      const old = involves[f].map((i) => [pred[i][c], vari[i][c]]);
+      setKey(k, x[k] + step);
+      involves[f].forEach((i) => evalObs(i, c));
+      const rp = residualNow();
+      involves[f].forEach((i, j) => {
+        [pred[i][c], vari[i][c]] = old[j];
       });
-      return r0.map((_, q) => cols.map((cl) => cl[q]));
-    };
-    // evidence update at the current MAP (MacKay 1992): A = beta J'J + diag(alpha), gamma = P - sum alpha_k [A^-1]_kk,
-    // beta <- (N_eff - gamma) / |r|^2; N_eff = 3 x the non-pure observations in scope (pure ones have zero residual)
-    const evidenceNow = (): Evidence => {
-      const x = curX.slice();
-      const r0 = residualNow();
-      const J = dataJac(x, r0);
-      const { gamma, params } = evidenceGamma(
-        J,
-        keys.map(([, c]) => c),
-        alpha!,
-        beta,
-      );
-      const shift2 = [0, 0, 0];
-      x.forEach((v, k) => (shift2[keys[k][1]] += (v - x0[k]) ** 2));
-      const nEff = 3 * scope.filter((i) => obs[i].slots.length > 1).length;
-      const rss = r0.reduce((q, v) => q + v * v, 0);
-      const g = gamma[0] + gamma[1] + gamma[2];
-      const bNew = (nEff - g) / rss;
-      if (bNew > 0 && Number.isFinite(bNew)) beta = bNew;
-      return {
-        alpha: [alpha![0], alpha![1], alpha![2]],
-        beta,
-        gamma,
-        shift2,
-        params,
-        nEff,
-        rss,
-      };
-    };
-    // Gauss-Newton information at the accepted point: A = J'J, no prior, residual scale rss / nu
-    const laplaceNow = (): LaplaceInfo => {
-      const x = curX.slice();
-      const r0 = residualNow();
-      const J = dataJac(x, r0);
-      const P = x.length;
-      const A = Array.from({ length: P }, (_, a) =>
-        Array.from({ length: P }, (_, b) => {
-          let t = 0;
-          for (const row of J) t += row[a] * row[b];
-          return t;
-        }),
-      );
-      const invDiag = x.map((_, k) => {
-        const e = new Array<number>(P).fill(0);
-        e[k] = 1;
-        const col = solveSpd(A, e);
-        return col ? col[k] : NaN;
-      });
-      const rows = scope.map((obs, j) => ({
-        obs,
-        sq: r0[3 * j] ** 2 + r0[3 * j + 1] ** 2 + r0[3 * j + 2] ** 2,
-      }));
-      const nEff = 3 * scope.filter((i) => obs[i].slots.length > 1).length;
-      return {
-        keys: keys.map(([f, c]) => [f, c] as [number, number]),
-        theta: x,
-        invDiag,
-        atBound: x.map((v, k) => v <= lo[k] + 1e-9 || v >= hi[k] - 1e-9),
-        rss: r0.reduce((q, v) => q + v * v, 0),
-        rows,
-        nu: nEff - P,
-        nEff,
-        p: P,
-        rounds: lmRounds,
-      };
-    };
-    // objective noise: sd of 1/2 |r|^2 at the current point over `K` other photon seeds (observations and albedo
-    // inversions); the state is restored afterwards
-    const probeNoise = (K: number): number => {
-      const keep = ch.map((c) => Array.from(c.alb));
-      const costs: number[] = [];
-      for (let k = 1; k <= K; k++) {
-        seedOff = 104729 * k;
-        invSeedOff = 104729 * k;
-        for (const [f, c] of keys) {
-          const tgt = pureTarget(f);
-          if (!opts.fixedAlbedo && tgt)
-            ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
-        }
-        evalAll();
-        costs.push(0.5 * residualNow().reduce((q, v) => q + v * v, 0));
-      }
-      seedOff = 0;
-      invSeedOff = 0;
-      ch.forEach((c, ci) => keep[ci].forEach((a, f) => (c.alb[f] = a)));
+      ch[c].mut[f] = m0;
+      ch[c].alb[f] = a0;
+      return rp.map((v, q) => (v - r0[q]) / step);
+    });
+    return r0.map((_, q) => cols.map((cl) => cl[q]));
+  };
+  const total = LM_ROUNDS * LM_ITERS;
+  let done = 0;
+  for (let r = 0; r < LM_ROUNDS; r++) {
+    if (r > 0) {
+      replan(tauOf(r));
       evalAll();
-      const m = costs.reduce((a, b) => a + b, 0) / K;
-      return Math.sqrt(costs.reduce((a, b) => a + (b - m) ** 2, 0) / (K - 1));
-    };
-    let noisePre = NaN;
-    let predTol: number | undefined;
-    const iters = opts.lmIters ?? LM_ITERS;
-    const total = nRounds * iters;
-    let done = 0;
-    for (let r = 0; r < nRounds; r++) {
-      if (opts.anchored) {
-        // anchor = the accepted point at the start of the round; the engine copy follows the live optics (a Jacobian
-        // column leaves its stepped value there until the next evaluation, so write the accepted one first)
-        for (const [f, c] of keys)
-          live.setEngine(f, c, ch[c].mut[f], ch[c].alb[f]);
-        live.anchor = {
-          ...live.engine,
-          filaments: live.engine.filaments.map((f) => ({
-            ...f,
-            mut: [...f.mut] as typeof f.mut,
-            alb: [...f.alb] as typeof f.alb,
-          })),
-        };
-      }
-      essRound = [];
-      if (r > 0 || opts.anchored) {
-        replan(tauOf(r));
-        evalAll();
-      }
-      wv = weights();
-      const last = r === nRounds - 1;
-      const itersR = last ? (opts.lmLastIters ?? iters) : iters;
-      if (last && opts.lmTolSeeds && search === 'lm') {
-        noisePre = probeNoise(opts.lmTolSeeds);
-        predTol = noisePre;
-      }
-      const res = levenbergMarquardt(curX.slice(), {
-        lo,
-        hi,
-        maxIter: itersR,
-        ...(last && predTol !== undefined ? { predTol } : {}),
-        residual: (x) => {
-          moveTo(x);
-          return residualNow().concat(priorRows(x));
-        },
-        jacobian: (x, rAug) => {
-          moveTo(x);
-          const nPrior = wv.some((w) => w > 0) ? x.length : 0;
-          const r0 = nPrior ? rAug.slice(0, rAug.length - nPrior) : rAug;
-          const J = dataJac(x, r0);
-          if (nPrior)
-            for (let k = 0; k < x.length; k++)
-              J.push(x.map((_, j) => (j === k ? wv[k] : 0)));
-          return J;
-        },
-        onIter: () => {
-          done++;
-          opts.onProgress?.(Math.min(1, done / total), objective());
-        },
-      });
-      // LM may leave the state at a rejected trial: bring it back to the accepted point
-      moveTo(res.x);
-      lmRounds.push({
-        iterations: res.iterations,
-        maxIter: itersR,
-        stop: res.stop,
-      });
-      if (eb) evidenceInfo = evidenceNow();
-      else if (opts.laplace && search === 'lm' && last) {
-        laplaceInfo = laplaceNow();
-        if (predTol !== undefined)
-          laplaceInfo.noise = {
-            pre: noisePre,
-            post: probeNoise(opts.lmTolSeeds!),
-            tol: predTol,
-            seeds: opts.lmTolSeeds!,
-          };
-      }
-      for (const e of essRound) essMinAll = Math.min(essMinAll, e);
     }
-  } else if (search === 'cmaes') {
-    replan(tauOf(Math.min(1, nRounds - 1)));
-    evalAll();
-    const res = cmaes(
-      (x) => {
+    const res = levenbergMarquardt(curX.slice(), {
+      lo,
+      hi,
+      maxIter: LM_ITERS,
+      residual: (x) => {
         moveTo(x);
-        return objective();
+        return residualNow().concat(priorRows(x));
       },
-      curX.slice(),
-      {
-        lo,
-        hi,
-        sigma0: CMA_SIGMA0,
-        maxEvals: CMA_EVALS,
-        seed,
-        onGeneration: (e, b) =>
-          opts.onProgress?.(Math.min(1, e / CMA_EVALS), b),
+      jacobian: (x, rAug) => {
+        moveTo(x);
+        const J = dataJac(x, rAug.slice(0, rAug.length - x.length));
+        for (let k = 0; k < x.length; k++)
+          J.push(x.map((_, j) => (j === k ? w : 0)));
+        return J;
       },
-    );
+      onIter: () => {
+        done++;
+        opts.onProgress?.(Math.min(1, done / total), objective());
+      },
+    });
+    // LM may leave the state at a rejected trial: bring it back to the accepted point
     moveTo(res.x);
-  } else if (search === 'multistart') {
-    const base = ch.map((c) => c.mut.slice());
-    const finals: { mut: number[][]; alb: number[][] }[] = [];
-    START_SCALES.forEach((sc, si) => {
-      if (si > 0) {
-        for (const [f, c] of keys) {
-          ch[c].mut[f] = base[c][f] * sc;
-          const tgt = pureTarget(f);
-          if (!opts.fixedAlbedo && tgt)
-            ch[c].alb[f] = invertCh(f, c, tgt[c], nPure[f], ch[c].alb[f]);
-        }
-        replan(tauOf(0));
-        evalAll();
-        best = objective();
-      }
-      coordSearch((fr) =>
-        opts.onProgress?.((si + fr) / START_SCALES.length, best),
-      );
-      finals.push({
-        mut: ch.map((c) => Array.from(c.mut)),
-        alb: ch.map((c) => Array.from(c.alb)),
-      });
-    });
-    // confirmation: score the finalists on fresh photons (4x, new seed) and keep the lowest objective
-    seedOff = 7919;
-    const keep = nObs.slice();
-    for (const i of scope) nObs[i] *= 4;
-    let pick = 0;
-    let pickV = Infinity;
-    finals.forEach((fin, k) => {
-      for (let c = 0; c < 3; c++)
-        for (let f = 0; f < nF; f++) {
-          ch[c].mut[f] = fin.mut[c][f];
-          ch[c].alb[f] = fin.alb[c][f];
-        }
-      for (const i of scope) for (let c = 0; c < 3; c++) evalObs(i, c);
-      const v = objective();
-      if (v < pickV) {
-        pickV = v;
-        pick = k;
-      }
-    });
-    seedOff = 0;
-    for (const i of scope) nObs[i] = keep[i];
-    for (let c = 0; c < 3; c++)
-      for (let f = 0; f < nF; f++) {
-        ch[c].mut[f] = finals[pick].mut[c][f];
-        ch[c].alb[f] = finals[pick].alb[c][f];
-      }
-    evalAll();
-  } else {
-    coordSearch(() => undefined);
   }
   // final polish: re-invert the albedo at higher photons (less inversion noise), then re-score. Fixed photons: the
   // given finalPhotons (default 3x). Planned photons: the pure patch anchors every recipe of its filament, so it gets
   // 4x the photons (half the noise) of an observation at the target.
   const fp =
     opts.finalPhotons ?? (fixedN === undefined ? undefined : fixedN * 3);
-  if (!opts.fixedAlbedo && (fp === undefined || fp > (fixedN ?? 0))) {
+  if (fp === undefined || fp > (fixedN ?? 0)) {
     if (fp === undefined) replan(mcTarget);
     for (const [f, c] of keys) {
       const tgt = pureTarget(f);
@@ -908,21 +442,10 @@ function fitCore(
     after: deltas(),
     steps,
     ...(fixedN === undefined ? { mcTarget } : {}),
-    ...(evidenceInfo ? { evidence: evidenceInfo } : {}),
-    ...(laplaceInfo ? { laplace: laplaceInfo } : {}),
-    ...(opts.anchored && essRound.length
-      ? {
-          ess: {
-            min: essRound.reduce((a, b) => Math.min(a, b), 1),
-            median: [...essRound].sort((a, b) => a - b)[essRound.length >> 1],
-            minAll: essMinAll,
-          },
-        }
-      : {}),
   };
 }
 
-/** Fit one filament's per-channel mut (log-space coordinate search); albedo re-inverted each step. */
+/** Fit one filament's per-channel mut; albedo re-inverted at every step. */
 export function fitFilament(
   model: Model,
   slotIndex: number,
@@ -939,21 +462,6 @@ export function fitAll(
   opts: FitOptions = {},
 ): FitResult {
   const used = new Set(observations.flatMap((o) => o.slots));
-  if (opts.freePairs) {
-    const pairs = new Set(opts.freePairs.map(([f, c]) => `${f}:${c}`));
-    const targets = [
-      ...new Set(opts.freePairs.map(([f]) => f).filter((f) => used.has(f))),
-    ].sort((a, b) => a - b);
-    const pin = targets.flatMap((f) =>
-      [0, 1, 2]
-        .filter((c) => !pairs.has(`${f}:${c}`))
-        .map((c) => ({ f, c, theta: Math.log(model.filaments[f].mut[c]) })),
-    );
-    return fitCore(model, targets, observations, {
-      ...opts,
-      pin: [...(opts.pin ?? []), ...pin],
-    });
-  }
   const free = opts.free ? new Set(opts.free) : null;
   return fitCore(
     model,
@@ -961,58 +469,4 @@ export function fitAll(
     observations,
     opts,
   );
-}
-
-/** Result of the empirical-Bayes estimate of alpha_c (`estimateEvidenceAlpha`). */
-export interface EvidenceRun {
-  /** alpha_c after the last update, and beta of the last fit */
-  alpha: number[];
-  beta: number;
-  /** per outer iteration: the alpha_c used by the fit, its beta, gamma_c and the squared shift per channel */
-  trajectory: {
-    alpha: number[];
-    beta: number;
-    gamma: number[];
-    shift2: number[];
-  }[];
-  /** max over channels of |alpha_5 - alpha_4| / alpha_4 */
-  lastRelChange: number;
-}
-
-/**
- * Empirical-Bayes estimate of the per-channel prior precision alpha_c (MacKay 1992; project/research/
- * lmeb-predeclaration-2026-12.md, run A): `LMEB_OUTER` outer iterations of {`lmeb` MAP fit with the current alpha_c;
- * alpha_c <- gamma_c / sum_f (theta_fc - theta0_fc)^2}, starting from `LMEB_ALPHA_INIT`. Fits every filament of the
- * observations jointly, from the model's own optics as theta0; no convergence test, no extra iteration.
- */
-export function estimateEvidenceAlpha(
-  model: Model,
-  observations: Observation[],
-  opts: FitOptions = {},
-): EvidenceRun {
-  let alpha = [LMEB_ALPHA_INIT, LMEB_ALPHA_INIT, LMEB_ALPHA_INIT];
-  let beta = LMEB_BETA0;
-  const trajectory: EvidenceRun['trajectory'] = [];
-  let prev = alpha;
-  for (let j = 0; j < LMEB_OUTER; j++) {
-    const r = fitAll(model, observations, { ...opts, search: 'lmeb', alpha });
-    const e = r.evidence!;
-    trajectory.push({
-      alpha,
-      beta: e.beta,
-      gamma: e.gamma,
-      shift2: e.shift2,
-    });
-    prev = alpha;
-    alpha = e.gamma.map((g, c) => g / e.shift2[c]);
-    beta = e.beta;
-  }
-  return {
-    alpha,
-    beta,
-    trajectory,
-    lastRelChange: Math.max(
-      ...alpha.map((a, c) => Math.abs(a - prev[c]) / prev[c]),
-    ),
-  };
 }

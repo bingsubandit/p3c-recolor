@@ -28,7 +28,10 @@ import {
   RESECTION_POINTS,
 } from './topsResection';
 import { facePoint, projectCam, render, rng } from './topsSynth';
-import { topsElements, topsViewCamera } from '../../devTops';
+import {
+  topsElements,
+  topsViewCamera,
+} from '../../../../tests/helpers/topsCamera';
 
 const geom = geomJson as unknown as TopsGeometry;
 const W = 1000,

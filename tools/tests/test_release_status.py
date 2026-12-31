@@ -171,7 +171,7 @@ class StepRows(unittest.TestCase):
         for k in ("S7", "S8", "S10"):
             self.assertTrue(s[k].startswith("pending"), k)
         self.put(rs.S7_REL, json.dumps({"schema": rs.S7_REL_SCHEMA}))
-        self.put(rs.CONFIG_V1, "{}")
+        self.put(rs.PREDICTION_CONFIG, "{}")
         self.put(rs.JOB1_MANIFEST, json.dumps({"schema": rs.JOB1_MANIFEST_SCHEMA}))
         s = self.s2()
         self.assertTrue(s["S7"].startswith("intake committed"))

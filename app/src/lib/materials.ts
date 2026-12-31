@@ -6,11 +6,6 @@ export function materialOf(f: { material?: string }): string {
   return !m || m.startsWith('PLA') ? 'PLA' : m;
 }
 
-/** Filaments of a set that are not PLA. */
-export const nonPlaFilaments = <T extends { material?: string }>(
-  fs: readonly T[],
-): T[] => fs.filter((f) => materialOf(f) !== 'PLA');
-
 /** The filament types of a set, PLA first: more than one means mixes that may not stick (lib/warnings.ts). */
 export const materialTypes = (fs: readonly { material?: string }[]): string[] =>
   [...new Set(fs.map(materialOf))].sort(

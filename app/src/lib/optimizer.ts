@@ -1056,20 +1056,6 @@ export function assignmentFor(
   return { sourceExtruder, recipe, previewHex: previewHex(recipe) };
 }
 
-export function optimizeAll(
-  targets: { sourceExtruder: number; hex: string }[],
-  params: Partial<OptimizerParams> = {},
-): (ColorAssignment & { de: number; outOfReach: boolean })[] {
-  return targets.map((t) => {
-    const r = optimizeColor(t.hex, params);
-    return {
-      ...assignmentFor(t.sourceExtruder, r.best.recipe),
-      de: r.best.de,
-      outOfReach: r.outOfReach,
-    };
-  });
-}
-
 const LEGACY_ABBR = ['', 'C', 'M', 'Y', 'K', 'W'];
 /** Short label of a physical slot in the active table (C/M/Y/K/W for the built-in set). */
 export function slotLabel(slot: number): string {
@@ -1093,8 +1079,4 @@ export function recipeText(recipe: Recipe): string {
   return recipe.slots
     .map((s, i) => `${slotName(s)} ${Math.round(recipe.ratios[i] * 100)}%`)
     .join(' · ');
-}
-
-export function deltaToHex(targetHex: string, recipe: Recipe): number {
-  return deltaE00(hexToLab(targetHex), recipeLab(recipe));
 }

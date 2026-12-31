@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     include: ['benchmark/**/*.bench.ts'],
     testTimeout: 1_800_000,
+    globalSetup: ['tests/runTmpDir.ts'],
     setupFiles: ['tests/helpers/oldTable.ts'],
   },
 });

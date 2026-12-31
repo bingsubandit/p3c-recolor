@@ -2,6 +2,8 @@
 
 The code section 7 of `PREREGISTRATION-2026-12-23.md` asks for, written before any photo or click file of this print existed in the project. None was opened, no sealed file was opened, and the Dec 13 card enters only through the frozen predictions.
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 ## Open before scoring: resolved (2026-12-24, AMENDMENT1 below)
 
 The orientation check registered in section 5 did not catch a start at the opposite corner: its test is a raw mean at most 0.1 (`MAX_NUB_BLACK`), and with the print half turned the three free cells land on tiles with 15 to 35 % black, which pass it too. In the rehearsal of 2026-12-23 all 120 photos marked that way passed, and the card arm then came out as F1 fail in 39 of 39 complete runs (median error 36.9). The lead decided AMENDMENT1 before any photo or click file of this print existed.

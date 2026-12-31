@@ -11,16 +11,6 @@
 export type Stage = 'read' | 'combine' | 'fit' | 'model';
 
 /**
- * The `lmmap` search in the app's fit (fitSearch.ts), stage `fit` version 3. Off again: set false (`?lmmap` then
- * turns it on for one page).
- */
-export const LMMAP_FIT = true;
-export const lmmapFit = (): boolean =>
-  LMMAP_FIT ||
-  (typeof location !== 'undefined' &&
-    new URLSearchParams(location.search).has('lmmap'));
-
-/**
  * The `read` stamp of new readings: the card finder is cardDetectV2.ts. It is above `STAGES.read`, against which a
  * saved calibration is due: only the found corners differ, and pictures are read again from their stored corners, so
  * no saved calibration is due for it. The next change of the reading itself takes the version after this one.
@@ -30,7 +20,7 @@ export const FINDER_READ = 4;
 export const STAGES: Record<Stage, number> = {
   read: 3,
   combine: 2,
-  fit: lmmapFit() ? 3 : 2,
+  fit: 3,
   model: 1,
 };
 

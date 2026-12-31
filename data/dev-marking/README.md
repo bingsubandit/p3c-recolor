@@ -87,6 +87,8 @@ override the generated sentences.
 
 ## Tops print (stage 3B): "click each measured face's 4 corners, twice"
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 Plate `TOPS` (`src/lib/devTops.ts`), group "Tops print (stage 3B)", listed first (rank -1). One task is one photo and one
 slot `P<piece>_<view>`: `overhead` (flat top and 20 degree roof of every unit and pin of the piece), `frontal` (the walls),
 `perp45` (the 45 degree faces). The faces, their corner order and the world corners are the frozen `topsGeometry.json`

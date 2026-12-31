@@ -62,12 +62,11 @@ describe('CalibrationDialog photo and slot text', () => {
     ).toBeNull();
   });
 
-  it('says in its first line whether the set is calibrated and hides the plate v3 panel without ?debug', () => {
+  it('says in its first line whether the set is calibrated', () => {
     render(<CalibrationDialog onClose={() => {}} />);
     expect(screen.getByTestId('calibration-summary').textContent).toMatch(
       /calibrat/,
     );
-    expect(screen.queryByText('Print V')).toBeNull();
   });
 
   it('tells a set without a dark or light reference to mark white paper', () => {

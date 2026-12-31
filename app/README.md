@@ -45,8 +45,7 @@ Some tests skip on purpose when their data is absent: real photos and DNGs (LFS 
 
 None of these is for normal use ([`src/lib/debug.ts`](src/lib/debug.ts)).
 
-- `?debug`: shows controls hidden from the normal UI (model-limit workarounds, the plate v3 photo marker in the calibration dialog).
-- `?dev`: opens the dev marking-task page (not linked from the normal UI).
+- `?debug`: shows controls hidden from the normal UI (model-limit workarounds).
 - `?calphotons=N`: runs the calibration fit and rebake with N photons (at least 10) instead of the accuracy defaults; for the end-to-end test, the result is noisy.
 - `?stub`: loads the built-in stub model instead of a file (component tests and manual UI work).
 

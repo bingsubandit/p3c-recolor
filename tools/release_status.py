@@ -253,7 +253,7 @@ DECISIONS = "project/decisions.md"
 PIECES = "data/benchmark/production/pieces.json"
 S7_REL = "project/calibration/photo-session-2026-12/cloth1.json"
 S7_REL_SCHEMA = "card-cloth1-v1"
-CONFIG_V1 = "config/prediction-config-v1.json"
+PREDICTION_CONFIG = "config/prediction-config-v2.json"
 JOB1_MANIFEST = "data/benchmark/production/eval-2b/freeze/manifest.json"
 JOB1_MANIFEST_SCHEMA = "job1-freeze-manifest-v2"
 S3B_DIR = "project/test-prints/s3b-flat-tops"
@@ -335,9 +335,9 @@ def stage2_steps(root=ROOT):
     rows.append(
         (
             "S8",
-            f"frozen: {CONFIG_V1}"
-            if exists(root, CONFIG_V1)
-            else f"pending: no {CONFIG_V1}",
+            f"frozen: {PREDICTION_CONFIG}"
+            if exists(root, PREDICTION_CONFIG)
+            else f"pending: no {PREDICTION_CONFIG}",
         )
     )
     lst = "data/benchmark/production/eval-2b/recipes-v1.json"

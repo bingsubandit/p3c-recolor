@@ -5,6 +5,8 @@ and before any set N window statistic exists. The photos and their dev-page JPEG
 pulled. No sealed or locked set was read. Nothing was scored. Colour values are only in
 `project/research/s3b-setN/predictions.json` (sha256 in `project/research/s3b-setN/SHA256SUMS`)._
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 ## 1. Verdict
 
 **Usable for the flat-top preview question (D3: does `top_lin` beat the shipped 10° entry on flat tops), with three

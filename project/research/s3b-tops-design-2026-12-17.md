@@ -5,6 +5,8 @@ _Researcher note, 2026-12-17. Release plan v2 §3B (`project/release-plan-v2.md:
 Production prediction code and constants are unchanged (stage 2 is frozen). All colour numbers are predictions of
 the existing physics; none is a measurement. Recipes are named by their ratios; colour values are only in the JSON files._
 
+_2026-12-31: code removed from main Dec 31; run it from commit 6855e68f._
+
 ## 1. Conclusion
 
 - **Today's export prints a flat top in the wall recipe R, and the physics predicts that top to be far from the wall.**

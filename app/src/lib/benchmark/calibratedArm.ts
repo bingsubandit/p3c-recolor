@@ -12,9 +12,8 @@ import { dE00Lin, mulberry32 } from './lightUtil';
 export { dE00Lin, mulberry32 };
 import { recipePlanFor, type FilamentSet } from '../filaments';
 import type { Observation as FitObservation } from '../lightmodel/calibrate';
-import type { RunFitOptions } from '../calibration/fit';
 import type { CardPlan } from '../calibration/card';
-import { JOB1_FIT_SEEDS, JOB1_PRIOR_SIGMA } from '../calibration/fitSearch';
+import { JOB1_FIT_SEEDS } from '../calibration/fitSearch';
 import type { Bases } from '../calibration/inputs';
 import { toModelScale } from '../calibration/measure';
 import type { Piece } from './registry';
@@ -201,73 +200,9 @@ export function summarize(values: number[]): Summary {
   };
 }
 
-// ---- the three calibrated arms of job 1 (s9-amend-lmmap-arm-2026-12-17.md, sections 2 and 6) ---------------------
+// ---- the arms job 1 compared (s9-amend-lmmap-arm-2026-12-17.md, sections 2 and 6) ---------------------
 
 export const JOB1_SEARCHES = ['coord', 'lmeb', 'lmmap'] as const;
 export type Job1Search = (typeof JOB1_SEARCHES)[number];
 
-export { JOB1_FIT_SEEDS, JOB1_PRIOR_SIGMA };
-/** sha256 of `project/research/lmeb-runA/runA.json` as committed (`runA.sha256.txt`, second hash). */
-export const LMEB_RUN_A_SHA256 =
-  'ebdc23822e517181348be34eebec23edf1c133df9ddbd53e14d4841d3888bf13';
-
-export interface CalibratedArmDef {
-  /** `cal-coord`, `cal-lmeb`, `cal-lmmap` */
-  id: `cal-${Job1Search}`;
-  search: Job1Search;
-  /** lmeb only: alpha_c per channel from run A, passed explicitly (`LMEB_ALPHA` stays undefined in the code) */
-  alpha?: readonly number[];
-  /** lmmap only */
-  priorSigma?: number;
-}
-
-/** alpha_c (per channel) from the text of run A, after checking its committed sha256. */
-export function lmebAlphaFromRunA(
-  text: string,
-  sha256: (t: string) => string,
-  expectedSha256: string = LMEB_RUN_A_SHA256,
-): number[] {
-  const got = sha256(text);
-  if (got !== expectedSha256)
-    throw new Error(
-      `lmeb run A: sha256 ${got} differs from the committed ${expectedSha256}`,
-    );
-  const a = (JSON.parse(text) as { estimate?: { alpha?: number[] } }).estimate
-    ?.alpha;
-  if (!a || a.length !== 3 || !a.every((v) => Number.isFinite(v) && v > 0))
-    throw new Error('lmeb run A: no valid alpha');
-  return [...a];
-}
-
-/** The calibrated arm of a search; lmeb needs its alpha (from `lmebAlphaFromRunA`). */
-export function calibratedArmDef(
-  search: Job1Search,
-  lmebAlpha?: readonly number[],
-): CalibratedArmDef {
-  if (search === 'lmeb') {
-    if (!lmebAlpha) throw new Error('cal-lmeb: alpha is required');
-    return { id: 'cal-lmeb', search, alpha: lmebAlpha };
-  }
-  if (search === 'lmmap')
-    return { id: 'cal-lmmap', search, priorSigma: JOB1_PRIOR_SIGMA };
-  return { id: 'cal-coord', search };
-}
-
-/**
- * The fit options of one calibration: ONE function for the three arms, so they differ only in `search`, `alpha` and
- * `priorSigma` (and the seed, which is the same set of seeds for every arm). `base` is the dialog's `fitOptions(free)`.
- * The search is passed explicitly: the library default is never read.
- */
-export function calibratedFitOptions(
-  def: CalibratedArmDef,
-  base: RunFitOptions,
-  seed: number,
-): RunFitOptions {
-  return {
-    ...base,
-    seed,
-    search: def.search,
-    ...(def.alpha ? { alpha: def.alpha } : {}),
-    ...(def.priorSigma !== undefined ? { priorSigma: def.priorSigma } : {}),
-  };
-}
+export { JOB1_FIT_SEEDS };

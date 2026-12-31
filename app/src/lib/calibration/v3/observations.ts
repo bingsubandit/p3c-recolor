@@ -30,8 +30,8 @@ import {
   DEFAULT_WHITE_BASE,
 } from '../measure';
 import { BASE_Z, PIN_OF, featureId, layoutBoxes } from './layout';
+import { pinPlace, piecePins, type PinColour } from './pins';
 import { cameraCentre } from './camera';
-import { pinReference } from './measure';
 import type {
   FeatureKind,
   MeasuredV3,
@@ -45,8 +45,95 @@ import type {
   V3,
   WindowUncertainty,
 } from './types';
-import { EXCLUDE_SIGMA } from './uncertainty';
 import { WEDGE_FAR, WEDGE_NEAR, wedgeId } from './wedge';
+
+/** A window is excluded above this sigma (dE00). */
+const EXCLUDE_SIGMA = 2.5;
+
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+export interface PinReference {
+  reading: RawReading;
+  /** Reading ids the value was made from, nearest to the unit first. */
+  ids: string[];
+  /** True when the unit lies outside the pins used (end of the piece): the value is extrapolated. */
+  extrapolated: boolean;
+}
+
+/**
+ * The reference of a unit patch of colour K or W: the reading of the pins of that colour on the unit's piece
+ * (feature = the pin feature of the patch's height and orientation, see layout.PIN_OF), interpolated linearly in x
+ * to the unit's middle from the nearest pins on either side (same-colour pins stand two positions apart in the
+ * 'alternate' layout, so this follows a horizontal light gradient); at a piece end, extrapolated from the two
+ * nearest on one side. `usable` filters pin readings (clipped, crushed ...).
+ */
+function pinReference(
+  plan: PlateV3Plan,
+  read: (id: string) => RawReading | undefined,
+  photo: PhotoId,
+  feature: FeatureKind,
+  colour: PinColour,
+  unit: number,
+  usable: (r: RawReading | undefined) => boolean = (r) => !!r && r.n > 0,
+): PinReference | undefined {
+  const u = plan.units[unit];
+  const x = u.x0 + plan.geometry.uw / 2;
+  const pts = piecePins(plan, u.piece)
+    .map((k) => {
+      const p = pinPlace(plan, k);
+      const id = `${photo}:${feature}:${k}`;
+      return { id, x: p.x0 + p.w / 2, c: p.colour, r: read(id) };
+    })
+    .filter((p) => p.c === colour && usable(p.r)) as {
+    id: string;
+    x: number;
+    r: RawReading;
+  }[];
+  const left = pts.filter((p) => p.x <= x).sort((a, b) => b.x - a.x);
+  const right = pts.filter((p) => p.x > x).sort((a, b) => a.x - b.x);
+  let lin: RGB,
+    used: typeof pts,
+    extrapolated = false;
+  if (left.length && right.length) {
+    const [a, b] = [left[0], right[0]];
+    lin = mix(a.r.lin, b.r.lin, (x - a.x) / (b.x - a.x));
+    used = [a, b];
+  } else {
+    const side = (left.length ? left : right).slice(0, 2);
+    if (!side.length) return undefined;
+    extrapolated = true;
+    if (side.length === 1) {
+      lin = side[0].r.lin;
+      used = side;
+    } else {
+      const [a, b] = side;
+      lin = mix(a.r.lin, b.r.lin, (x - a.x) / (b.x - a.x));
+      // never below zero: a steep local trend must not flip a reference
+      if (lin.some((v) => !(v > 0))) lin = a.r.lin;
+      used = side;
+    }
+  }
+  const rs = used.map((p) => p.r);
+  return {
+    reading: {
+      id: `${photo}:${feature}:${colour}@${unit}`,
+      lin,
+      n: Math.min(...rs.map((r) => r.n)),
+      clipFrac: Math.max(...rs.map((r) => r.clipFrac)),
+      crushFrac: Math.max(...rs.map((r) => r.crushFrac)),
+      spread: Math.max(...rs.map((r) => r.spread)),
+    },
+    // nearest pin first (the geometry of the reference is taken from it)
+    ids: [...used]
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))
+      .map((p) => p.id),
+    extrapolated,
+  };
+}
 
 /** Layer height of the plate, mm (the generator's object setting). */
 export const PLATE_LAYER = 0.2;

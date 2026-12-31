@@ -6,7 +6,7 @@
 // code uses (never typed again here), and its state: `frozen`, or `open` with the step that will settle it. The
 // manifest has a canonical serialisation and a sha256.
 //
-// Readers: `config/prediction-config-v1.json` (committed, written by `npm run config:write`, checked by
+// Readers: `config/prediction-config-v2.json` (committed, written by `npm run config:write`, checked by
 // `npm run config:check` and tools/check.sh), the app build (vite.config.ts embeds the committed hash,
 // scripts/check_bundle.mjs checks the dist), and the benchmark manifest (`predictionConfig`).
 //
@@ -27,12 +27,7 @@ import {
   ROW_PHOTONS,
   SIGMA_MODEL_PRIOR,
 } from './calibration/cardCoverage';
-import {
-  DECISION_EPS,
-  MAX_GROWTH,
-  RIDGE,
-} from './calibration/coverageDecision';
-import { FIT_ROUNDS } from './calibration/inputs';
+import { liveSearch } from './calibration/fitSearch';
 import {
   CONTAIN_MARGIN_PX,
   GUARD_ALPHA,
@@ -102,7 +97,7 @@ import {
   CALIBRATED_REFERENCE_WORKERS,
   ENGINE_PILOT,
 } from './lightmodel/bakeCore';
-import { defaultFitSearch, fitSearchSettings } from './lightmodel/calibrate';
+import { fitSearchSettings } from './lightmodel/calibrate';
 import { CONVENTIONS, canonicalJson, sha256Hex } from './lightmodel/material';
 import { ALBEDO_BRACKET_HI, ANGLES_DEG } from './lightmodel/model';
 import {
@@ -140,8 +135,8 @@ import {
 } from './benchmark/photons';
 import { BUILTIN_PROVENANCE } from './publishedFilaments';
 
-export const PREDICTION_CONFIG_SCHEMA = 'prediction-config-v1';
-export const PREDICTION_CONFIG_FILE = 'config/prediction-config-v1.json';
+export const PREDICTION_CONFIG_SCHEMA = 'prediction-config-v2';
+export const PREDICTION_CONFIG_FILE = 'config/prediction-config-v2.json';
 export const PREDICTION_CONFIG_PLAN =
   'project/research/stage2-plan-2026-12-16.md';
 
@@ -174,8 +169,8 @@ const closed = (note: string): ItemMeta => ({
 
 /**
  * State of every item (plan section 1). The keys are the keys of `gatherValues()`; a test keeps the two equal.
- * Config v1 (stage 2 step S8, frozen Dec 24): every item is frozen. A change of a value is a new config version with
- * its own decision, never a change in the middle of an evaluation job.
+ * Config v2 (decisions.md, "Prediction config v2", Dec 31): every item is frozen. A change of a value is a new config
+ * version with its own decision, never a change in the middle of an evaluation job.
  */
 export const ITEM_META: Record<string, ItemMeta> = {
   'estimate.muPrior': closed('constants in production since Dec 3'),
@@ -199,16 +194,16 @@ export const ITEM_META: Record<string, ItemMeta> = {
     'record of the owner set inputs and their sources; no step changes them',
   ),
   'calibrated.search': closed(
-    'Amendment 2 (decisions.md, "Job 1 (2B): Amendment 2", Dec 17): the arm with the lowest E_a in job 1 ships (tie: coord, lmeb, lmmap); all three arms are carried, coord the default until the job 1 analysis runs',
+    'the search job 1 selected (decisions.md, "Step 2.5", Dec 28), the only one in the code since Dec 31 (decisions.md, "Prediction config v2")',
   ),
   'calibrated.start': closed(
-    'stage 2 plan section 1: the clean estimate; the dialog resets the filaments it fits to it (cleanStartModel, R1, Dec 21)',
+    'the clean estimate (stage 2 plan section 1; R1): every fit starts from it, whatever was calibrated before',
   ),
   'calibrated.priors': closed(
-    'S3 closed without adoption (decisions.md, "S3 closed without adoption", Dec 16): sigma_p stays the ln 2 incumbent; alpha_c stays as declared for lmeb',
+    'S3 closed without adoption (decisions.md, "S3 closed without adoption", Dec 16): sigma_p stays the ln 2 incumbent',
   ),
   'coverage.settings': closed(
-    'S5/S6 closed (decisions.md, "S5 v2 / S6 close-out", Dec 16): S5 v2 failed S6 rules 1-3, not adopted; production keeps the legacy ratio rule; sigma_p ln 2 incumbent',
+    'S5/S6 closed (decisions.md, "S5 v2 / S6 close-out", Dec 16): S5 v2 not adopted and removed Dec 31; the ratio rule; sigma_p ln 2 incumbent',
   ),
   'photons.calibrated': closed(
     'lead decision Dec 21 (decisions.md, "S8 draft"): a fixed, device-independent CALIBRATED_PHOTONS for sets of calibrated filaments, sized to the 90 s budget, not to MC_TARGET_DE00',
@@ -229,9 +224,6 @@ export const ITEM_META: Record<string, ItemMeta> = {
   'predictInterface.version': FROZEN,
   'scoring.version': FROZEN,
 };
-
-/** The search arms job 1 compares (Amendment 2). */
-export const SEARCH_ARMS = ['coord', 'lmeb', 'lmmap'] as const;
 
 /**
  * The values of every item, read from the constants of the code. Nothing is typed twice: a number here is an import.
@@ -309,24 +301,12 @@ export function gatherValues(): Record<string, unknown> {
       lowerBoundPhotons: LOWER_BOUND_PHOTONS,
     },
     'estimate.inputs': BUILTIN_PROVENANCE,
-    'calibrated.search': {
-      default: defaultFitSearch(),
-      rounds: FIT_ROUNDS,
-      ...fit,
-      lmebAlpha: fit.lmebAlpha,
-      arms: [...SEARCH_ARMS],
-      chosenBy: 'job 1 analysis, Amendment 2: lowest E_a',
-    },
+    'calibrated.search': { ...fit, seed: liveSearch().seed },
     'calibrated.start': {
       benchmark: 'clean estimate (benchmark/arms.ts calibratedStart)',
-      dialog:
-        'clean estimate (R1, Dec 21): the dialog resets the filaments it fits to the estimate (cleanStartModel); the others keep the model',
+      dialog: 'clean estimate (calibration/runCalibration.ts fitCard)',
     },
-    'calibrated.priors': {
-      priorSigma: fit.priorSigma,
-      lmebAlpha: fit.lmebAlpha,
-      lmebAlphaInit: fit.lmebAlphaInit,
-    },
+    'calibrated.priors': { priorSigma: fit.priorSigma },
     'coverage.settings': {
       PHOTO_SD_DE00,
       MU_PRIOR_SD,
@@ -334,11 +314,7 @@ export function gatherValues(): Record<string, unknown> {
       ROW_BATCHES,
       ROW_PHOTONS,
       PURE_PHOTONS,
-      DECISION_EPS,
-      MAX_GROWTH,
-      RIDGE,
-      steps:
-        'production: legacy ratio rule (steps 1-4); step 6 (rule s5) implemented but off; 5 (sigma_p) is the ln 2 placeholder; 7 open',
+      rule: 'a parameter is constrained when the data carry at least the prior information about it (ratio >= 1); sigma_p is the ln 2 placeholder',
     },
     'photons.calibrated': {
       PHOTO_NOISE_DE00,

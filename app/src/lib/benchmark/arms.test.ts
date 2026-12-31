@@ -441,6 +441,6 @@ describe('the calibrated arm starts from the dialog inputs on the clean estimate
     expect(s.bases).toEqual(calibrationInputs(s.model, BUILTIN_SET).bases);
     expect(s.bases.whiteBase).toEqual([0.85, 0.85, 0.85]);
     expect(s.bases.blackBase).toEqual([0.02, 0.02, 0.02]);
-    expect(s.fitOptions([1], null)).toEqual({ rounds: 2, free: [1] });
+    expect(s.fitOptions([1], null)).toEqual({ free: [1] });
   });
 });

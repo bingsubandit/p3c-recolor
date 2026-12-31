@@ -5,7 +5,6 @@ import {
   MIN_SUBLAYER_MM,
   candidateRecipes,
   minFractionAt,
-  optimizeAll,
   mixesBlackWithColour,
   optimizeColor,
   predictedLin,
@@ -77,7 +76,7 @@ describe('optimizer', () => {
     );
   });
   it('flags out of reach and returns 12 alternatives', () => {
-    const [a] = optimizeAll([{ sourceExtruder: 1, hex: '#00FF00' }]);
+    const a = optimizeColor('#00FF00').best;
     expect(a.de).toBeGreaterThan(0);
     expect(optimizeColor('#808080').alternatives.length).toBe(12);
   });

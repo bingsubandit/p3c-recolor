@@ -8,7 +8,7 @@ import {
 } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
-import { ESTIMATE_SEED, genericShared } from '../genericOptics';
+import { ESTIMATE_SEED } from '../genericOptics';
 import { CALIBRATED_PHOTONS } from '../lightmodel/bake';
 import { printerKey } from '../printers';
 import type { CardPlan } from './card';
@@ -18,19 +18,14 @@ import type { DroppedReading } from './combine';
 import { armInputs } from './armInputs';
 import { bakeFitted, fitAndBake, type FitSummary } from './fit';
 import { liveSearch } from './fitSearch';
-import { calibrationInputs, cleanStartModel } from './inputs';
+import { calibrationInputs } from './inputs';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
 import type { Observation } from '../lightmodel/calibrate';
 import { shotFacts, type ShotFacts, type ShotInput } from './photos';
 import { draftReadings } from './readings';
-import {
-  applyCalibration,
-  currentCalibration,
-  currentModel,
-  currentTable,
-} from './store';
-import { lmmapFit, stamps } from './stages';
+import { applyCalibration, currentCalibration, currentTable } from './store';
+import { stamps } from './stages';
 
 export type CalibrationStage = 'coverage' | 'fit' | 'bake';
 
@@ -84,20 +79,17 @@ export async function runCalibration({
     input ? [{ photo: k + 1, input }] : [],
   );
   const fitted = measured.filter((m) => accepted.has(m.index));
-  // A fit from the estimate (lmmap) has estimates for what it does not determine; a filament with a saved calibration
+  // A fit from the estimate has estimates for what it does not determine; a filament with a saved calibration
   // keeps that one, so the table then comes from what is stored after the run.
-  const saved = lmmapFit()
-    ? Sets.calibrationStatus().flatMap((s, i) => (s.calibrated ? [i] : []))
-    : [];
+  const saved = Sets.calibrationStatus().flatMap((s, i) =>
+    s.calibrated ? [i] : [],
+  );
   const keepsSaved = (free: readonly number[]) =>
     saved.some((i) => !free.includes(i));
   const run = await fitCard({
     // no table of the fit's own model then: it is baked from the store after the fit is recorded
     unwanted: (_model, free) => keepsSaved(free),
     set: Sets.activeSet(),
-    // Optics hold only under the shared terms they were fitted with. A partial fit keeps the model's terms, which the
-    // held filaments were fitted with; a full one holds no older optics, so it takes the current terms.
-    inUse: currentModel,
     base: currentTable,
     plan,
     fitted,
@@ -178,8 +170,6 @@ export interface CardFitInput {
    * that they are fitted again and not replaced by references.
    */
   everyReading?: boolean;
-  /** the model whose shared terms and held filaments the fit starts from, read once the coverage is known */
-  inUse: () => Model;
   /** the table the new one replaces (its filaments, roles and most filaments per mix) */
   base: () => Table;
   plan: CardPlan;
@@ -201,9 +191,9 @@ export interface CardFitInput {
 }
 
 /**
- * The form in which job 1 scored lmmap (project/research/job1-results-2026-12-27.md): colour cells only, black and
+ * The form in which job 1 scored the fit (project/research/job1-results-2026-12-27.md): colour cells only, black and
  * white held at their estimate. Used when the card has both reference strips and its accepted colour cells determine
- * every other filament on the card; else lmmap takes today's readings, the strips among them, so that no set or
+ * every other filament on the card; else the fit takes every reading, the strips among them, so that no set or
  * partial card calibrates fewer filaments (that form was not scored). Chosen from card and accepted cells, before
  * any fit. Undefined: today's readings.
  */
@@ -251,7 +241,6 @@ async function scoredForm(
  */
 export async function fitCard({
   set: given,
-  inUse,
   base,
   plan,
   fitted: read,
@@ -268,53 +257,35 @@ export async function fitCard({
   unwanted,
   everyReading,
 }: CardFitInput) {
-  // With `lmmap` the fit starts from the estimate: no optics carried over (not the set's, not an earlier fit's, not
-  // shared terms). Its readings are the scored ones where the card allows (`scoredForm`), else today's.
-  const lmmap = lmmapFit();
-  const set = lmmap
-    ? {
-        ...given,
-        filaments: given.filaments.map((f) => ({ ...f, optics: undefined })),
-      }
-    : given;
-  const clean = lmmap
-    ? await cleanEstimate(set, signal, (f) => onEstimate?.(0, f))
-    : undefined;
-  const estimate =
-    clean && photons
-      ? await modelFromSetAsync(set, {
-          seed: ESTIMATE_SEED,
-          photons,
-          signal,
-          onProgress: (done, total) => onEstimate?.(1, done / total),
-        })
-      : clean;
+  // The fit starts from the estimate: no optics carried over (not the set's, not an earlier fit's, not shared
+  // terms). Its readings are the scored ones where the card allows (`scoredForm`), else every reading.
+  const set = {
+    ...given,
+    filaments: given.filaments.map((f) => ({ ...f, optics: undefined })),
+  };
+  const clean = await cleanEstimate(set, signal, (f) => onEstimate?.(0, f));
+  const estimate = photons
+    ? await modelFromSetAsync(set, {
+        seed: ESTIMATE_SEED,
+        photons,
+        signal,
+        onProgress: (done, total) => onEstimate?.(1, done / total),
+      })
+    : clean;
   onProgress?.('coverage', 0);
-  const scored =
-    clean && !everyReading
-      ? await scoredForm(
-          plan,
-          clean,
-          set,
-          photographed.photos,
-          accepted,
-          signal,
-        )
-      : undefined;
+  const scored = !everyReading
+    ? await scoredForm(plan, clean, set, photographed.photos, accepted, signal)
+    : undefined;
   const fitted = scored?.fitted ?? read;
   const cardPhotos = scored ? { ...photographed, dropped: [] } : photographed;
   const obs = buildObservations(plan, fitted);
   // coverage first (cardCoverage.ts): only the filaments whose optics the accepted cells determine are fitted
-  // and marked calibrated; the others keep their estimate. The same for both searches in today's form.
+  // and marked calibrated; the others keep their estimate.
   const cov =
     scored?.cov ??
     (
       await runCoverage(
-        await cleanEstimate(
-          given,
-          signal,
-          lmmap ? undefined : (f) => onEstimate?.(0, f),
-        ),
+        await cleanEstimate(given, signal),
         plan,
         accepted,
         ['limited', 'accepted'],
@@ -322,11 +293,7 @@ export async function fitCard({
         { relSe: readingSes(fitted) },
       )
     ).accepted!;
-  // rule 's5' (research, off by default) frees pair by pair; the legacy rule whole filaments
-  const pairs = cov.rule === 's5' ? cov.free : undefined;
-  const free =
-    scored?.free ??
-    (pairs ? [...new Set(pairs.map(([f]) => f))] : cov.calibrated);
+  const free = scored?.free ?? cov.calibrated;
   const references = scored?.references ?? [];
   onCoverage?.({
     ...cov,
@@ -338,26 +305,15 @@ export async function fitCard({
   });
   if (!free.length) return undefined;
   // the clean estimate, not the last fit: a second calibration is path independent
-  const used = estimate ?? inUse();
-  const start =
-    estimate ??
-    (await cleanStartModel(
-      free.length === set.filaments.length
-        ? { ...used, ...genericShared() }
-        : used,
-      set,
-      free,
-      { photons, signal, onProgress: (f) => onEstimate?.(1, f) },
-    ));
   const fit = {
-    ...calibrationInputs(start, set).fitOptions(free, photons, pairs),
+    ...calibrationInputs(estimate, set).fitOptions(free, photons),
     ...liveSearch(),
   };
   const readings = draftReadings({
     plan,
     measured: fitted,
     ...cardPhotos,
-    start,
+    start: estimate,
     options: fit,
     fullPlan: plan,
     shots,
@@ -365,7 +321,7 @@ export async function fitCard({
   });
   let stage: CalibrationStage = 'fit';
   const progress = (fraction: number) => onProgress?.(stage, fraction);
-  const res = await fitAndBake(start, obs, base(), {
+  const res = await fitAndBake(estimate, obs, base(), {
     fit,
     photons: photons ?? CALIBRATED_PHOTONS,
     engine90: photons ? { photons } : {},
@@ -380,5 +336,5 @@ export async function fitCard({
     onFit: progress,
     onBake: (d, t) => progress(d / t),
   });
-  return { res, readings, obs, free, start, references };
+  return { res, readings, obs, free, references };
 }

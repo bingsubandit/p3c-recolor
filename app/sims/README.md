@@ -19,22 +19,9 @@ Keep scripts deterministic (fixed seeds) so a rerun reproduces the numbers.
 
 Sims are type-checked with the app (`npm run typecheck`, `tsconfig.sims.json`), so CI fails on a broken one. A file frozen by sha256, or one that needs removed code, is excluded there by name with its reason.
 
+Scripts and sims of finished studies are not kept: they are in git history at commit `6855e68` (`git show 6855e68:app/sims/<name>.sim.ts > app/sims/<name>.sim.ts`, or check that commit out to run one with its libraries).
+
 Sims of the removed v2 fit engine, joint photometric fit, GPU kernel and robust pipeline (`photon_count_fit`, `fit_*`, `joint_*`, `black_v_diag`, `gpu_*` and others) were removed on 2026-12-13 (consolidation step S1). Their code and their docs live at the git tag `archive/pre-consolidation-2026-12`; research notes under `project/` cite those paths.
-
-## Scripts and sims no document cites (stage 0 loose-ends audit, 2026-12-15)
-
-These ten files are kept as reproducible diagnostics. A grep of the repo docs, `project/` and the workflows (at 2223abe) found no citation of any of them, so each line says what it reproduces; none supports a result in a results document. Run the `.sim.ts` files as in step 2 above, the scripts from `app/`.
-
-- `scripts/sigma_b_dof.ts`: simulated degrees of freedom of the pooled median sigma_b^2 (`guards.ts pooledSigmaB`) against the closed form `pooledSigmaBDof`; the result (within 3 %) is in its header. Cited only in its own header.
-- `scripts/rawImports.mjs`: node module hook that loads Vite `?raw` imports as strings and `?worker` imports as a throwing stub, so scripts that reach those modules run under tsx: `node --import tsx --import ./scripts/rawImports.mjs scripts/<script>.ts`. Cited only in its own header. It does not cope with `bake.ts` (its `?worker&inline` import still fails), which is why `defaultPhotons` lives in `bakeCore.ts`.
-- `sims/ad_plate_check.sim.ts`: adding-doubling against the kernel on every unique prediction of the synthetic plate v3 (truth seed `TRUTH`), by route. Diagnostic for the stage 3 tops candidate; not cited.
-- `sims/ad_surrogate_check.sim.ts`: the multi-fidelity surrogate `AD_lo(theta) + gap + G (theta - theta_s)` against the kernel at scaled `mu_t` and shifted albedo (s = 0.05, 0.1, 0.2). Same candidate; not cited.
-- `sims/engine_gate.sim.ts`: the S0 equivalence gate of the consolidation plan, v2 engine running the v1 optics against the v1 kernel and the historical `recipes.json` (env `ANGLE`, `PHOTONS`, `SEEDS`). Names "consolidation-plan.md, section 6" in its header; that file is not in the tree.
-- `sims/enginefit/crn.sim.ts`: common random numbers, the spread over seeds of a value against that of the difference of two nearby parameter values on one seed; supports fitting with a fixed seed. Not cited.
-- `sims/enginefit/dump_locked.py`: dumps the locked-set rows of `tools/bench.py` (check print, model test print, Prusa holdout and fitting set with the CV folds) as JSON for `enginefit/locked.sim.ts`: `python3 sims/enginefit/dump_locked.py OUT.json`. Cited only by `locked.sim.ts` and its own header.
-- `sims/fit_e2_accept.mjs`: scores experiment E2 by the rule pre-registered in `project/research/fit-methods-literature.md` (paired mean H - C and a bootstrap bound, or the 50 % wall-time clause): `node sims/fit_e2_accept.mjs DIR` over the `e2_<VARIANT>_<TRUTH>.json` files of the jobs. The research doc names the rule but not this script.
-- `sims/refit/lockedScore.sim.ts`: the locked sets scored once through the built-in table as the bench's "Ours, calibrated" arm does (table grid read, other recipes simulated with 4000 photons, seed 7), all arms in one run (`ARMS` JSON). Locked-set rule: score once per change. Not cited.
-- `sims/refit/slopes.sim.ts`: distance of the shipped table's slope columns (60, 30, 10 degrees) from the v1 kernel on the new optics, with the old optics as the noise reference (every 10th recipe, 20000 photons, seed 7); not applied. Not cited.
 
 ## Job 1 chain (2B evaluation card, stage 2)
 
@@ -52,15 +39,5 @@ These ten files are kept as reproducible diagnostics. A grep of the repo docs, `
 
 ## Evaluation print of any set (plan 3A.3)
 
-- `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, three fit methods, mixes, plate, freeze, photos, score); env in its header. `FIT=full` takes about an hour.
+- `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, the live fit, mixes, plate, freeze, photos, score); env in its header. About 40 minutes on Actions.
 - `sims/eval_score.sim.ts` (library `src/lib/benchmark/evalScore.ts`, freeze `evalFreeze.ts`, recipes and cards `evalSet.ts`): the once-only scorer of a frozen evaluation. Job 1 keeps its own files. Assumptions replaced: `project/research/s3a-tools-2026-12-26.md`.
-
-## The fit for untested sets (stage 2.5)
-
-- `sims/lmmap_sets.sim.ts`: `lmmap` against the coordinate search on synthetic readings over noise seeds and truths, one job per `CASE` (`clear`, `main3a`, `partial`, `builtin`); env in its header.
-
-## `lmmap_recalc.sim.ts`
-
-The two checks before released calibrations are recalculated with `lmmap`
-(`project/research/lmmap-recalc-prereg-2026-12-29.md`). `CASE=refit-builtin|refit-main3a|reader-all|reader-colours`,
-`SEEDS` (default 8).

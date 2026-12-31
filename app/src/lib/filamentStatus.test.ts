@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calTip,
-  calibratedCount,
   filamentCalStates,
   uncalibratedIn,
   uncalibratedNames,
@@ -61,15 +59,6 @@ describe('filamentCalStates', () => {
       'uncalibrated',
       'calibrated',
     ]);
-    expect(calibratedCount(r)).toBe(4);
-  });
-
-  it('counts "elsewhere" filaments as calibrated', () => {
-    const r = filamentCalStates(
-      [st(1, { printer: 'bambu-x1-carbon' }), st(2, { calibrated: false })],
-      'bambu-p3c',
-    );
-    expect(calibratedCount(r)).toBe(1);
   });
 });
 
@@ -88,18 +77,6 @@ describe('uncalibratedIn', () => {
       [],
     );
     expect(uncalibratedIn({ slots: [9], ratios: [1] }, cal)).toEqual([]);
-  });
-});
-
-describe('calTip', () => {
-  it('says what each state means in plain words', () => {
-    const [a, b, c] = filamentCalStates(
-      [st(1), st(2, { calibrated: false }), st(3, { printer: 'x' })],
-      'bambu-p3c',
-    );
-    expect(calTip(a)).toMatch(/is calibrated/);
-    expect(calTip(b)).toMatch(/not calibrated.*less certain/);
-    expect(calTip(c, 'X1 Carbon')).toMatch(/calibrated on a X1 Carbon/);
   });
 });
 

@@ -54,10 +54,6 @@ vi.mock('../../src/lib/calibration/cardCoverageRun', async (orig) => ({
     return { accepted: { calibrated: determined, materials: [] } };
   },
 }));
-vi.mock('../../src/lib/calibration/inputs', async (orig) => ({
-  ...(await orig<typeof import('../../src/lib/calibration/inputs')>()),
-  cleanStartModel: async (model: unknown) => model,
-}));
 vi.mock('../../src/lib/calibration/fit', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/calibration/fit')>()),
   fitAndBake: async (model: unknown, obs: unknown[], table: unknown) => {

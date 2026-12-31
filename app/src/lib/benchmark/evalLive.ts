@@ -4,7 +4,6 @@ import type { CardPlan } from '../calibration/card';
 import { combineMeasurements } from '../calibration/combine';
 import { JOB1_FIT_SEEDS } from '../calibration/fitSearch';
 import { fitCard } from '../calibration/runCalibration';
-import { currentModel } from '../calibration/store';
 import type { FilamentSet } from '../filaments';
 import type { Model } from '../lightmodel/model';
 import type { Table } from '../optimizer';
@@ -40,7 +39,6 @@ export async function liveCalibration(o: {
   const accepted = new Set(capture.accepted);
   const run = await fitCard({
     set: o.set,
-    inUse: currentModel,
     base: () => o.estimate,
     plan,
     fitted: combined.nubs.filter((n) => accepted.has(n.index)),

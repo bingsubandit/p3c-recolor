@@ -576,3 +576,11 @@ Added after review, same day (owner: "We can't put hacky workarounds in there"):
 - The flat top of 100 % white is predicted much darker and bluer than the wall (linear 0.50 / 0.50 / 0.57 against 0.80 / 0.80 / 0.82; dE00 13 from white). It is shown as predicted: a model question for step 3B, not a display one.
 - The out-of-reach mark measures the nearest allowed mix on the display scale and shows only when that is at or beyond the print tolerance.
 - Benchmarks (after CI caught the browser parity): the production export uses the app's own matching, so its cube mixes can differ from those recorded in `data/benchmark/production/latest` (a past run, not rewritten). The scorecard's gamut and assignment errors and the eval-2b picks keep unscaled predictions, set explicitly; predictions and scores are unaffected.
+
+## Dec 31 2026: prediction config v2, one fit search, rule s5 removed (lead, on the owner's rule that replaced code is deleted)
+
+- The card fit has one search, `lmmap` (step 2.5, Dec 28; live since Dec 29): Levenberg-Marquardt with a ln 2 prior on ln mu_t around the estimate. The switch (`LMMAP_FIT`, `?lmmap`), the library default `coord`, the searches `multistart`, `cmaes` and `lmeb`, the research fit options and the coverage rule `s5` (not adopted, Dec 16) are removed. Every fit starts from the clean estimate (the unreachable `cleanStartModel` route is removed).
+- `config/prediction-config-v2.json` (sha256 fb74e9213be607e666b414724a5f410d6c587ea208ef8185e92993aa1b0b3e6a) replaces v1 as the file the code is checked against. `calibrated.search`, `calibrated.start`, `calibrated.priors` and `coverage.settings` change; no prediction, fit or coverage result changes. v1 stays as evidence: the job-1 freeze manifest records its hash. Its code reproduces from commit 6855e68f.
+- The older readings block fields `rounds`, `freePairs` and `search` are no longer written (`fit.search` says `lmmap`); no old saved format is supported before launch.
+- The production scorecard's calibrated run is done again with `lmmap` (`data/benchmark/production/calibrated/`). Nothing is fitted or chosen by it.
+- `benchmark/arms.ts` and `assign.ts` now start see-through filaments with `APP_TRANSPARENT_INIT`, as the app does. It affects neither the built-in set nor the 3A.3 set (no see-through filament).

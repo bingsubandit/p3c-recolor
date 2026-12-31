@@ -62,6 +62,13 @@ export function nearestKept(slice: number, kept: readonly number[]): number {
   return kept.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
 }
 
+/**
+ * The slice of a face from its normal's z component and length (of any scale), by its angle to the horizontal:
+ * a downward face (nz < 0) reads more than 90 degrees. PAINT_SLICES: not an upward face below the wall band.
+ */
+export const sliceOfNormal = (nz: number, len: number): number =>
+  sliceOf((Math.acos(Math.max(-1, Math.min(1, nz / len))) * 180) / Math.PI);
+
 /** What the rule needs of the print process (printEstimate.Process has these fields). */
 export interface TopRuleProcess {
   layerHeight: number;
@@ -163,7 +170,7 @@ export function topFaceDecision(
     const nz = e1x * e2y - e1y * e2x;
     const len = Math.hypot(nx, ny, nz);
     if (!(len > 0)) continue;
-    const slice = sliceOf((Math.acos(Math.min(1, nz / len)) * 180) / Math.PI);
+    const slice = sliceOfNormal(nz, len);
     if (slice === PAINT_SLICES) continue;
     scene ??= buildScene(soup);
     const flat = slice === 0;

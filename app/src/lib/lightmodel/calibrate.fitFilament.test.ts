@@ -10,16 +10,11 @@ const dE = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   deltaE00(linToLab([a[0], a[1], a[2]]), linToLab([b[0], b[1], b[2]]));
 
 describe('fitFilament', () => {
-  // the old coordinate search at 4000 photons, and the default Levenberg-Marquardt search (which fits the Monte Carlo
-  // noise of 4000 photons more tightly, so it gets 3x the photons here; planned photons need no such choice)
-  it.each([
-    ['coord', 4000],
-    ['lm', 12000],
-    ['lmmap', 12000],
-    ['lmeb', 12000],
-  ] as const)(
-    'recovers a perturbed yellow from synthetic observations (%s search, %i photons)',
-    (search, photons) => {
+  // Levenberg-Marquardt fits the Monte Carlo noise of few photons tightly, so the test uses 12000; planned photons need
+  // no such choice
+  it(
+    'recovers a perturbed yellow from synthetic observations',
+    () => {
       const truth = cloneModel(model);
       const m = model.filaments[2].mut; // truth keeps the original albedo; only mut is perturbed
       truth.filaments[2].mut = [m[0] * 2.5, m[1] * 0.4, m[2] * 0.4];
@@ -49,11 +44,8 @@ describe('fitFilament', () => {
         mk([0, 2, 4], [0.2, 0.4, 0.4], 30, 14, 15000),
       ];
       const res = fitFilament(model, 2, train, {
-        search,
-        ...(search === 'lmeb' ? { alpha: [2.08, 2.08, 2.08] } : {}),
-        photons,
+        photons: 12000,
         invertIters: 14,
-        rounds: 2,
       });
       const mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
       expect(mean(res.after)).toBeLessThan(mean(res.before));

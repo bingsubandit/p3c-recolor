@@ -135,12 +135,13 @@ describe('prediction config manifest', () => {
     expect(r.open).toEqual([]);
   });
 
-  it('config v1: every item is frozen, and it carries the three search arms, coord the default', () => {
+  it('config v2: every item is frozen, and it names the one search', () => {
     for (const [k, i] of Object.entries(buildPredictionConfig().items))
       expect(i.state, k).toBe('frozen');
     expect(base['calibrated.search']).toMatchObject({
-      arms: ['coord', 'lmeb', 'lmmap'],
-      default: 'coord',
+      search: 'lmmap',
+      priorSigma: Math.LN2,
+      seed: 20261217,
     });
   });
 

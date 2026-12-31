@@ -2,7 +2,12 @@
 // mesh, the recipes and the printer template's process settings. Method and every constant: docs/print-estimates.md.
 // Bambu Studio (AGPL) is used as a black box: its slices are the reference the constants were checked against, no
 // code is taken from it. Pure and DOM-free: the numbers can be tested against committed slicer outputs.
-import { paintedSlice, TOP_NONE } from './topFaceRule';
+import {
+  PAINT_SLICES,
+  paintedSlice,
+  sliceOfNormal,
+  TOP_NONE,
+} from './topFaceRule';
 import { recipeKey } from './recipeKey';
 import type { Recipe } from './types';
 
@@ -206,7 +211,6 @@ export function sliceGeometry(
     if (!a) m.set(e, (a = make()));
     return a;
   };
-  const flat = Math.cos(Math.PI / 6); // faces within 30 degrees of horizontal are top or bottom (standing rule)
   for (let t = 0; t < n; t++) {
     const o = t * 9;
     const e = states[t] || fallback;
@@ -220,8 +224,10 @@ export function sliceGeometry(
     const lo = Math.min(z0, z1, z2),
       hi = Math.max(z0, z1, z2);
     const pres = get(present, e, () => new Uint8Array(layers));
-    if (Math.abs(nz) / len >= flat) {
-      const l0 = layerAt(lo);
+    // top or bottom: the faces the export may paint, and their mirror images facing down
+    if (sliceOfNormal(Math.abs(nz), len) < PAINT_SLICES) {
+      const l0 = layerAt(lo),
+        l1 = layerAt(hi);
       if (nz > 0) {
         let into = pres;
         const band = paintedSlice(topMask?.[t] ?? TOP_NONE);
@@ -235,12 +241,12 @@ export function sliceGeometry(
           top.volume += (nz / 2) * p.topColourLayers * p.layerHeight;
           into = top.layers;
         }
-        for (let l = Math.max(0, l0 - p.topColourLayers); l <= l0; l++)
+        for (let l = Math.max(0, l0 - p.topColourLayers); l <= l1; l++)
           into[l] = 1;
       } else
         for (
           let l = l0;
-          l <= Math.min(layers - 1, l0 + p.bottomColourLayers);
+          l <= Math.min(layers - 1, l1 + p.bottomColourLayers);
           l++
         )
           pres[l] = 1;

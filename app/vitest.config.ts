@@ -9,6 +9,7 @@ export default defineConfig({
   define: { __PREDICTION_CONFIG_SHA__: JSON.stringify(predictionConfigSha()) },
   test: {
     testTimeout: 120_000,
+    globalSetup: ['tests/runTmpDir.ts'],
     setupFiles: ['tests/noGitEnv.ts', 'tests/legacyFiles.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     // slow tier: *.slow.test.ts, run by vitest.slow.config.ts (npm run test:slow)

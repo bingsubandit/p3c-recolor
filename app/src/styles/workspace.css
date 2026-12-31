@@ -56,16 +56,6 @@ aside.right {
   background: transparent;
 }
 
-/* the summary button and its close button exist only where the inspector is a drawer */
-.narrow-only {
-  display: none;
-}
-@media (max-width: 1023px) {
-  .narrow-only {
-    display: inline-flex;
-  }
-}
-
 /* figure tiles of the export and calibration steps */
 .tiles {
   display: grid;
@@ -85,13 +75,6 @@ aside.right {
   border-style: dashed;
   background: var(--surface-2);
 }
-.tile .tl {
-  display: flex;
-  gap: var(--s-2);
-  align-items: center;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
 .tile .tv {
   font-size: var(--fs-xl);
   font-weight: 600;
@@ -104,95 +87,6 @@ aside.right {
 .tile .ts {
   font-size: var(--fs-xs);
   color: var(--text-3);
-}
-/* ---- calibration state per filament ---- */
-.calic {
-  display: inline-flex;
-  vertical-align: middle;
-}
-.calic.calibrated,
-.calic.reference {
-  color: var(--ok);
-}
-.calic.uncalibrated {
-  color: var(--warn);
-}
-.calic.elsewhere {
-  color: var(--info);
-}
-.caldots {
-  display: inline-flex;
-  gap: 2px;
-}
-.caldot {
-  position: relative;
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-  cursor: help;
-}
-.caldot .dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(29 29 28 / 0.35);
-}
-.caldot .calic {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  background: var(--surface);
-  border-radius: 50%;
-}
-.caldot .calic svg {
-  width: 10px;
-  height: 10px;
-}
-.calcount {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-3);
-}
-.calsum {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: 20px;
-  padding: 0 var(--s-2);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-.calsum.calibrated {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-.calsum.uncalibrated {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.ui-chip .calic {
-  margin-left: 2px;
-}
-.calbadge {
-  display: inline-flex;
-  gap: var(--s-2);
-  align-items: center;
-  padding: 2px var(--s-2);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-}
-.calbadge.calibrated {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-.calbadge.uncalibrated {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.calbadge.elsewhere {
-  background: var(--info-soft);
-  color: var(--info);
 }
 
 /* ---- responsive ---- */
@@ -237,13 +131,6 @@ aside.right {
   }
 }
 
-@media (max-width: 719px) {
-  .calcount .caldots,
-  .calcount .ui-link {
-    display: none;
-  }
-}
-
 /* plain buttons of the workspace: App.css styles every button as a filled accent button, so these name the
    element and :not(.ui-btn) to out-rank it */
 button.iconbtn:not(.ui-btn) {
@@ -271,63 +158,6 @@ button.iconbtn.on:not(.ui-btn) {
 button.iconbtn:not(.ui-btn):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
-}
-
-/* ---- dialog shell with steps (calibration) ---- */
-/* a modal dialog: above the side panel of printer and filaments (45) */
-.overlay.xd-overlay {
-  z-index: 50;
-}
-.dialog.xd {
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 94vw);
-  max-height: min(86vh, 720px);
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  box-shadow: var(--e-3);
-}
-.xd-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-4) var(--s-5) var(--s-2);
-  color: var(--accent);
-}
-.xd-head h2 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: var(--text);
-}
-.xd-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--s-4) var(--s-5);
-}
-
-.xd-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding: var(--s-4) var(--s-5);
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-@media (max-width: 719px) {
-  .dialog.xd {
-    width: 100vw;
-    max-height: 100dvh;
-    height: 100dvh;
-    border-radius: 0;
-  }
-
-  .xd-foot .ui-btn {
-    height: 44px;
-  }
 }
 
 /* ---- palette header: placement ---- */
@@ -580,14 +410,6 @@ button.iconbtn:not(.ui-btn):focus-visible {
 .insbtns {
   display: flex;
   flex-direction: column;
-}
-.lockbanner {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: var(--s-3) var(--s-4) 0;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
 }
 .inspector .rowtools,
 .transparency {

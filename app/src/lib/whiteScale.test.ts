@@ -11,7 +11,7 @@ import { PRINT_TOLERANCE_DE, matchLevel as matchWord } from './matchLevel';
 import { reachGroups } from './palette';
 import {
   DEFAULT_PARAMS,
-  deltaToHex,
+  recipeLab,
   displayHex,
   fromDisplayLin,
   getMatchLevel,
@@ -28,6 +28,8 @@ import {
 import { displayWhiteLevel, WHITE_LEVEL } from './whiteLevel';
 
 const WHITE = { slots: [5], ratios: [1] };
+const dist = (hex: string, r: typeof WHITE) =>
+  deltaE00(hexToLab(hex), recipeLab(r));
 const withWhite = (hex: string): FilamentSet => ({
   ...BUILTIN_SET,
   id: 'test-white',
@@ -50,7 +52,7 @@ it('100 % white for a white model is Very close', () => {
   const r = optimizeColor('#FFFFFF');
   expect(recipeText(r.best.recipe)).toBe('White 100%');
   expect(matchWord(r.best.de).label).toBe('Very close');
-  expect(deltaToHex('#FFFFFF', r.best.recipe)).toBeCloseTo(r.best.de, 9);
+  expect(dist('#FFFFFF', r.best.recipe)).toBeCloseTo(r.best.de, 9);
   // shown lighter than the unscaled colour the export writes, which is as before
   expect(r.best.previewHex).toBe(displayHex(r.best.recipe));
   expect(previewHex(r.best.recipe)).toBe(
@@ -66,8 +68,8 @@ it.each(['#F3EBD3', '#E3E5E2'])(
   (hex) => {
     setTable(quickTable(withWhite(hex)));
     expect(toDisplayHex(predictedLin(WHITE, 90))).toBe(hex);
-    expect(deltaToHex('#FFFFFF', WHITE)).toBeGreaterThan(3.3);
-    expect(deltaToHex(hex, WHITE)).toBeLessThan(0.01);
+    expect(dist('#FFFFFF', WHITE)).toBeGreaterThan(3.3);
+    expect(dist(hex, WHITE)).toBeLessThan(0.01);
   },
 );
 

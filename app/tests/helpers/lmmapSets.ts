@@ -1,6 +1,6 @@
 // The body of the lmmapSets*.slow.test.ts files: one case each, so that they run in parallel. Each file mocks
 // `bake` itself (vi.mock works per test file).
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import './oldTable';
 import { renderScene } from './cardScene';
 import { installMemStorage } from './memStorage';
@@ -9,6 +9,11 @@ import type { FilamentSet } from '../../src/lib/filaments';
 import { predict, type Model } from '../../src/lib/lightmodel/model';
 import * as Sets from '../../src/lib/sets';
 import { planCard } from '../../src/lib/calibration/card';
+import { planCoverage } from '../../src/lib/calibration/cardCoverage';
+import {
+  cleanEstimate,
+  readingSes,
+} from '../../src/lib/calibration/cardCoverageRun';
 import { measureCard } from '../../src/lib/calibration/cardMeasure';
 import { combineMeasurements } from '../../src/lib/calibration/combine';
 import { calibrationInputs } from '../../src/lib/calibration/inputs';
@@ -58,33 +63,31 @@ async function run(set: FilamentSet, sparse: number) {
       .map((n) => n.index)
       .filter((i) => !sparse || i >= plan.cells || i % sparse === 0),
   );
-  const fit = async (lmmap: boolean) => {
-    vi.stubGlobal('location', { search: lmmap ? '?lmmap' : '' });
-    const got = await fitCard({
+  const fitted = combineMeasurements([m.nubs]).nubs.filter((n) =>
+    accepted.has(n.index),
+  );
+  // what the coverage rule determines from these readings, whichever form the fit then takes
+  const determined = planCoverage(await cleanEstimate(set), plan, accepted, {
+    stages: ['accepted'],
+    relSe: new Map(readingSes(fitted)),
+  }).accepted!.calibrated;
+  const fit = async () =>
+    fitCard({
       set,
-      inUse: () => estimate,
       base: currentTable,
       plan,
-      fitted: combineMeasurements([m.nubs]).nubs.filter((n) =>
-        accepted.has(n.index),
-      ),
+      fitted,
       accepted,
       cardPhotos: { photos: [m.nubs], dropped: [] },
       workers: 0,
       signal: new AbortController().signal,
     });
-    vi.unstubAllGlobals();
-    return got;
-  };
-  const today = await fit(false);
-  const lmmap = await fit(true);
-  const covered = (r: typeof today) =>
-    r ? [...new Set([...r.free, ...r.references])].sort((a, b) => a - b) : [];
-  const again = await fit(true);
+  const first = await fit();
+  const again = await fit();
   return {
-    today: covered(today),
-    lmmap: covered(lmmap),
-    optics: lmmap?.res.fit.model.filaments ?? [],
+    determined,
+    covered: first ? [...first.free, ...first.references] : [],
+    optics: first?.res.fit.model.filaments ?? [],
     again: again?.res.fit.model.filaments ?? [],
   };
 }
@@ -96,12 +99,12 @@ export function lmmapSetCase(
   sparse: number,
 ): void {
   describe(name, () => {
-    it('loses no filament, and fits it finite and reproducibly', async () => {
+    it('fits every filament the coverage determines, finite and reproducibly', async () => {
       if (chosen) await Sets.saveSet(chosen);
       else await Sets.resetSetupForTests();
       const r = await run(chosen ?? Sets.activeSet(), sparse);
-      expect(r.lmmap).toEqual(expect.arrayContaining(r.today));
-      expect(r.lmmap.length).toBeGreaterThan(0);
+      expect(r.determined.length).toBeGreaterThan(0);
+      expect(r.covered).toEqual(expect.arrayContaining(r.determined));
       for (const f of r.optics)
         expect([...f.mut, ...f.alb].every(Number.isFinite)).toBe(true);
       expect(r.again).toEqual(r.optics);

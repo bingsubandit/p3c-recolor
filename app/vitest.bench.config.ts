@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     testTimeout: 300_000,
+    globalSetup: ['tests/runTmpDir.ts'],
     include: ['src/**/*.bench.ts'],
   },
 });
