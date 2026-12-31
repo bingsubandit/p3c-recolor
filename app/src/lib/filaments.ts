@@ -731,14 +731,6 @@ export function tableMeta(
 
 /** Bake cost: cpu-seconds per recipe per 1000 photons (4 angles x 3 channels; measured in node/V8). */
 export const CPU_S_PER_RECIPE_KPHOTON = 0.0507;
-export const estimateBakeSeconds = (
-  recipes: number,
-  photons: number,
-  workers: number,
-): number =>
-  (recipes * (photons / 1000) * CPU_S_PER_RECIPE_KPHOTON) /
-  Math.max(1, workers);
-
 /** Photons that give about `targetSeconds` of wall time for `recipes` recipes, clamped to [2000, 6000]. */
 export function photonsForTime(
   recipes: number,
@@ -795,57 +787,12 @@ export function quickTable(
 /** Fixed photons of the v1 slope columns (60, 30, 10 degrees) of an estimate table: the budget of the shipped table. */
 export const ESTIMATE_SLOPE_PHOTONS = PREBAKED_PHOTONS;
 
-/**
- * Cost of the estimate table, for the "about X on this device" hint. One recipe costs its three v1 slope
- * columns (a recipe of four angles costs CPU_S_PER_RECIPE_KPHOTON per 1000 photons, so three of them 3/4 of it, at
- * ESTIMATE_SLOPE_PHOTONS) plus its planned engine 90-degree column, whose cost per recipe is one number that depends on
- * the noise target and the entries, not on the device. That number is calibrated on the measured cold CMYKW bakes
- * (project/research/s1-estimate-mc-results-2026-12-16.md): wall seconds on 2 cores with 1 and 2 workers, on 4 cores
- * with 3 and 4. Wall time is work / workers, so each measurement gives a work estimate seconds x workers; the four
- * differ (the devices differ), and their geometric mean (the centre of the ratio scale) is the calibrated work of the
- * reference table. The engine cost per recipe is that work minus the slope work, divided by the recipes. Against
- * the four measurements the model is within 30 % (tests), which is what an "about" hint needs.
- */
-export const ESTIMATE_COLD_BAKES: readonly {
-  cores: number;
-  workers: number;
-  seconds: number;
-}[] = [
-  { cores: 2, workers: 1, seconds: 335 },
-  { cores: 2, workers: 2, seconds: 180 },
-  { cores: 4, workers: 3, seconds: 175 },
-  { cores: 4, workers: 4, seconds: 123 },
-];
-/** Recipes of the measured table: 5 filaments, up to 3 components (planRecipes(5)). */
-export const ESTIMATE_COLD_BAKE_RECIPES = 1905;
-/** cpu-seconds of the three v1 slope columns of one recipe at ESTIMATE_SLOPE_PHOTONS */
-export const ESTIMATE_SLOPE_CPU_S =
-  0.75 * (ESTIMATE_SLOPE_PHOTONS / 1000) * CPU_S_PER_RECIPE_KPHOTON;
-const coldWork = Math.exp(
-  ESTIMATE_COLD_BAKES.reduce((a, m) => a + Math.log(m.seconds * m.workers), 0) /
-    ESTIMATE_COLD_BAKES.length,
-);
-/** cpu-seconds of the planned engine 90-degree column of one recipe (calibrated on the cold bakes, see above) */
-export const ESTIMATE_ENGINE_CPU_S = Math.max(
-  0,
-  coldWork / ESTIMATE_COLD_BAKE_RECIPES - ESTIMATE_SLOPE_CPU_S,
-);
-/** Wall seconds of the estimate table of `recipes` recipes on `workers` workers. */
-export const estimateTableSeconds = (
-  recipes: number,
-  workers: number,
-): number =>
-  (recipes * (ESTIMATE_SLOPE_CPU_S + ESTIMATE_ENGINE_CPU_S)) /
-  Math.max(1, workers);
-
 export interface BuildTableOptions extends Pick<
   BakeRunOptions,
   'workers' | 'onProgress' | 'signal'
 > {
   /** a fixed work budget: photons of every simulation of the estimate (test hook). Absent: the engine work is planned to `mcTarget`, the v1 slopes use ESTIMATE_SLOPE_PHOTONS (recipes of calibrated filaments only: photonsForTime) */
   photons?: number;
-  /** test hook: bake the calibrated-only recipes of a partly estimated set at the v1 90-degree column (the fixture of the old scheme) */
-  legacyCalibrated90?: boolean;
   /** photons of the v1 slope columns of the estimated recipes (default ESTIMATE_SLOPE_PHOTONS; ablations of the benchmark) */
   slopePhotons?: number;
   /** bake only these recipes (default: the set's whole plan); the benchmark bakes the recipes of a piece */
@@ -920,12 +867,9 @@ export async function buildSetTable(
   // the calibrated group's 90-degree column is on the engine too (Monte Carlo noise on the calibrated route): the v1 kernel
   // at CALIBRATED_PHOTONS left that column with a median sd of about 3.6 dE00, and the optimizer chooses on it. Same
   // planning as the fit path (`bakeTable` with `engine90`); its slope columns stay on v1 at `calPhotons`. This holds for
-  // a partly estimated set too; `legacyCalibrated90` is the test opt-out.
-  const calEngine90 = opts.legacyCalibrated90
-    ? undefined
-    : opts.photons !== undefined
-      ? { photons: opts.photons }
-      : { mcTarget };
+  // a partly estimated set too.
+  const calEngine90 =
+    opts.photons !== undefined ? { photons: opts.photons } : { mcTarget };
   const model =
     opts.model ??
     (await modelFromSetAsync(set, {

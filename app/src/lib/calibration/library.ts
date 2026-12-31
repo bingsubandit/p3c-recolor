@@ -5,7 +5,6 @@ import { KEYS, lsMem } from '../state/storage';
 import { BUILTIN_SET, type SetFilament } from '../filaments';
 import { BUILTIN_PUBLISHED, LEGACY_BUILTIN } from '../publishedFilaments';
 import type { RGB } from '../color';
-import { P3C_ID } from '../printers';
 import { filamentKey, identityOfLegacy } from '../userState/identity';
 import type { Model } from '../lightmodel/model';
 import type {
@@ -204,9 +203,6 @@ export function upgradeLibrary(j: Library): Library {
   };
 }
 
-/** Printer a stored entry was fitted on: its own id, or the P3C for an entry from before the field. */
-export const entryPrinter = (e: LibraryEntry): string => e.printer ?? P3C_ID;
-
 export const sharedV1 = (lib: Library): SharedTerms | undefined =>
   lib.sharedByFamily?.v1 ?? lib.shared;
 export const sharedV2 = (lib: Library): SharedTermsV2 | undefined =>
@@ -218,13 +214,6 @@ export function saveLibrary(l: Library): void {
     /* storage unavailable or full: the optics still apply for this session */
   }
 }
-export const clearLibrary = (): void => {
-  try {
-    lsMem()?.removeItem(LIBRARY_KEY);
-  } catch {
-    /* ignore */
-  }
-};
 
 let legacyCache: Map<string, string> | null = null;
 
@@ -281,18 +270,6 @@ export function lookupOptics(
   const k = findKey(f, lib);
   const e = k ? lib.entries[k] : undefined;
   return e && inFamily(e, family);
-}
-
-/** Remove a filament's stored fit under every key it may have; true when there was one. */
-export function forgetOptics(f: SetFilament, lib: Library): boolean {
-  let any = false;
-  const k = findKey(f, lib);
-  for (const key of new Set([...storedKeys(f), ...(k ? [k] : [])]))
-    if (lib.entries[key]) {
-      delete lib.entries[key];
-      any = true;
-    }
-  return any;
 }
 
 export interface Putting {
@@ -372,33 +349,6 @@ export function setSharedV1(lib: Library, t: SharedTerms): void {
   lib.shared = t;
   lib.sharedByFamily = { ...lib.sharedByFamily, v1: t };
   lib.version = 2;
-}
-const shapeOf = (t: ShapeTerms): ShapeTerms => ({
-  rback: t.rback,
-  ri: t.ri,
-  layer: t.layer,
-  depth: t.depth,
-});
-const sameShape = (a: ShapeTerms, b: ShapeTerms): boolean =>
-  a.rback === b.rback &&
-  a.ri === b.ri &&
-  a.layer === b.layer &&
-  a.depth === b.depth;
-
-/**
- * Record the v1 terms of a new fit without relabelling the set's other fits: when the terms change, the entries the
- * new fit did not write (`fitted`) keep the old ones on themselves.
- */
-export function replaceSharedV1(
-  lib: Library,
-  t: SharedTerms,
-  fitted: ReadonlySet<LibraryEntry>,
-): void {
-  const old = sharedV1(lib);
-  if (old && !sameShape(old, t))
-    for (const e of Object.values(lib.entries))
-      if (!fitted.has(e)) e.shared ??= shapeOf(old);
-  setSharedV1(lib, t);
 }
 export function setSharedV2(lib: Library, t: SharedTermsV2): void {
   lib.sharedByFamily = { ...lib.sharedByFamily, v2: t };

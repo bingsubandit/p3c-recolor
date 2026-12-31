@@ -20,8 +20,6 @@ import {
   OUT_OF_REACH,
   assignmentFor,
   candidateRecipes,
-  deltaToHex,
-  optimizeAll,
   optimizeColor,
   recipeKey,
   recipeText,
@@ -119,25 +117,15 @@ describe('optimizer: out-of-reach colours and helpers', () => {
       expect(c.recipe.ratios.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4);
     }
   });
-  it('recipeText / recipeKey / deltaToHex / optimizeAll are consistent', () => {
+  it('recipeText / recipeKey are consistent, a white is reachable and a green is not', () => {
     const r: Recipe = { slots: [1, 3], ratios: [0.5, 0.5] };
     expect(recipeText(r)).toMatch(/50%/);
     expect(recipeKey(r)).toBe(recipeKey({ slots: [1, 3], ratios: [0.5, 0.5] }));
     expect(
-      deltaToHex(linToHex(hexToLin('#808080')), {
-        slots: [4, 5],
-        ratios: [0.5, 0.5],
-      }),
-    ).toBeGreaterThanOrEqual(0);
-    const all = optimizeAll(
-      [
-        { sourceExtruder: 1, hex: '#FFFFFF' },
-        { sourceExtruder: 2, hex: '#00FF00' },
-      ],
-      DEFAULT_PARAMS,
-    );
-    expect(all).toHaveLength(2);
-    expect(all.map((a) => a.outOfReach)).toEqual([false, true]);
+      ['#FFFFFF', '#00FF00'].map(
+        (hex) => optimizeColor(hex, DEFAULT_PARAMS).outOfReach,
+      ),
+    ).toEqual([false, true]);
     expect(assignmentFor(3, r).sourceExtruder).toBe(3);
   });
 });

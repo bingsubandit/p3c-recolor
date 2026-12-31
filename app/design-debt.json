@@ -1,6 +1,6 @@
 {
   "src/App.css": {
-    "look": 153
+    "look": 128
   },
   "src/App.tsx": {
     "control": 2
@@ -10,9 +10,6 @@
   },
   "src/components/DevPage.tsx": {
     "control": 16
-  },
-  "src/components/FilamentStatus.tsx": {
-    "look": 2
   },
   "src/components/FlatTops.tsx": {
     "control": 5,
@@ -35,6 +32,6 @@
     "look": 12
   },
   "src/styles/workspace.css": {
-    "look": 11
+    "look": 4
   }
 }

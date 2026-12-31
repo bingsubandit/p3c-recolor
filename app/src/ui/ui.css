@@ -271,8 +271,7 @@
 
 /* open: every button that has a popup or folds something out looks open while it is (the id outranks the
    older button styles); section heads and the sheet handle show it with their chevron or shape */
-#root
-  button[aria-expanded="true"]:not(.sechead, .ui-sheet-handle, .ui-disc-head) {
+#root button[aria-expanded="true"]:not(.ui-sheet-handle, .ui-disc-head) {
   background: var(--accent-soft);
   border-color: var(--accent-line);
   color: var(--accent-text);
@@ -1003,8 +1002,6 @@ details[open] > summary::before {
 .message details p {
   margin: 0 0 var(--s-2);
 }
-.message .linkbtn,
-.message button.linkbtn:not(.ui-btn),
 .message .ui-link {
   min-height: var(--tap);
   font-weight: var(--fw-bold);
@@ -1014,11 +1011,6 @@ details[open] > summary::before {
   max-width: 56ch;
   margin: var(--s-2) 0 0;
   font-weight: var(--fw-medium);
-}
-button.linkbtn:not(.ui-btn):disabled {
-  color: var(--text-3);
-  background: none;
-  border: 0;
 }
 
 /* ---- match bars and mix bar ---- */
@@ -1119,37 +1111,6 @@ button.linkbtn:not(.ui-btn):disabled {
   padding: var(--s-2);
   color: var(--text);
   font-size: var(--fs-md);
-}
-.popitems {
-  display: flex;
-  flex-direction: column;
-}
-.popitems button {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  justify-content: flex-start;
-  min-height: var(--h-sm);
-  padding: var(--s-1) var(--s-2);
-  border-color: transparent;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  white-space: nowrap;
-  filter: none;
-}
-.popitems button:hover {
-  background: var(--accent-soft);
-}
-.popitems button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-.popitems .chk {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
 }
 
 /* ---- steps of a dialog ---- */

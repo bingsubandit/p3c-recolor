@@ -137,30 +137,6 @@ describe('calibrated table without a dependence on the device', () => {
     expect(JSON.parse(tables[0]).prediction.photons).toBe(CALIBRATED_PHOTONS);
   }, 300_000);
 
-  it('a set with an uncalibrated filament is unchanged when the old path is forced (fixture from before the change)', async () => {
-    const part: FilamentSet = {
-      ...SET,
-      filaments: [
-        {
-          ...SET.filaments[0],
-          optics: { mut: [3, 3, 3], alb: [0.2, 0.2, 0.2] },
-        },
-        SET.filaments[1],
-      ],
-    };
-    for (const w of [1, 4]) {
-      const b = await buildSetTable(part, {
-        workers: w,
-        seed: 7,
-        specs: part2Specs,
-        legacyCalibrated90: true,
-      });
-      expect(strip(b.table)).toEqual(
-        (fixture as Record<string, unknown>)[`w${w}`],
-      );
-    }
-  }, 300_000);
-
   // Lead decision Dec 21 (project/decisions.md, "partly estimated sets: engine90 for calibrated-only recipes"): this
   // supersedes the earlier "uncalibrated-set behaviour unchanged" requirement for the 90-degree column only. Slopes stay
   // on v1 and the estimated filament's recipes stay exactly as in the old fixture.

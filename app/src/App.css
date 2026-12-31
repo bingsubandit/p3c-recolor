@@ -45,7 +45,6 @@ button:not(
     .ui-link,
     .ui-disc-head,
     .xd-step-link,
-    .popitems *,
     .ui-dd *,
     .ui-toggle *,
     .ui-pick,
@@ -67,7 +66,6 @@ button:not(
     .ui-link,
     .ui-disc-head,
     .xd-step-link,
-    .popitems *,
     .ui-dd *,
     .ui-toggle *,
     .ui-pick,
@@ -227,7 +225,6 @@ button:not(
     .ui-link,
     .ui-disc-head,
     .xd-step-link,
-    .popitems *,
     .ui-dd *,
     .ui-toggle *,
     .ui-pick,
@@ -259,12 +256,6 @@ button:not(
   flex: none;
   accent-color: var(--accent);
 }
-.badges {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .share {
   font-size: 11px;
   color: var(--text-3);
@@ -273,17 +264,6 @@ button:not(
   display: flex;
   gap: 6px;
   padding: 2px 2px 6px;
-}
-.adjhead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.adjhead .lab {
-  font-size: 12px;
-  color: var(--text-2);
-  flex: 1;
 }
 .overlay {
   position: fixed;
@@ -302,15 +282,6 @@ button:not(
   max-height: 86vh;
   overflow-y: auto;
   box-shadow: 0 8px 30px rgb(29 29 28 / 0.27);
-}
-.dhead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.dhead h3 {
-  margin: 0;
-  font-size: 16px;
 }
 .legend {
   width: 100%;
@@ -355,47 +326,6 @@ button:not(
 }
 .field.grow {
   flex: 1;
-}
-.filrow {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 6px;
-}
-.filrow input:not([type="checkbox"]):not([type="color"]) {
-  min-width: 0;
-  flex: 1;
-  padding: 4px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  font-size: 12px;
-}
-.filrow input.td {
-  flex: none;
-  width: 56px;
-}
-.filrow input[type="color"] {
-  width: 30px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-}
-.filrow .slotno {
-  width: 14px;
-  font-size: 11px;
-  color: var(--text-3);
-}
-.filrow .dark {
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.filrow .role {
-  width: 34px;
-  font-size: 10px;
-  color: var(--text-3);
 }
 
 /* colour rows: hover / sticky highlight, hide + lock icon buttons right-aligned */
@@ -501,7 +431,6 @@ button:not(
     .ui-link,
     .ui-disc-head,
     .xd-step-link,
-    .popitems *,
     .ui-dd *,
     .ui-toggle *,
     .ui-pick,
@@ -806,41 +735,8 @@ main.devpage {
   border: 1px solid rgb(29 29 28 / 0.4);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.53);
 }
-.swcol {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.swcol small {
-  font-size: 10px;
-  line-height: 1;
-  color: var(--text-3);
-  white-space: nowrap;
-}
 .disc {
   margin-top: 8px;
-}
-.disc-btn {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  width: 100%;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--accent);
-  text-align: left;
-  cursor: pointer;
-}
-.disc-hint {
-  font-weight: 400;
-  font-size: 11px;
-  color: var(--info);
 }
 .disc.after {
   margin: 0;
@@ -850,8 +746,4 @@ main.devpage {
 }
 .disc.after > div {
   padding-top: 4px;
-}
-.disc.finetune {
-  margin-top: 10px;
-  border-top: 1px solid var(--border);
 }
