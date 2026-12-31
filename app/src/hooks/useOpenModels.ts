@@ -544,7 +544,8 @@ export function useOpenModels({
       // something to name beside what opens
       const others = lost.length > 0 || notModels(files).length > 0;
       // no model to open, only files to name: the open project stays as it is
-      if (!models.length && others)
+      // loose textures and the like go on to be asked for their model
+      if (!models.length && others && (!ok.length || container))
         return addNowRef.current(
           files,
           loadSeq.current,
@@ -573,7 +574,7 @@ export function useOpenModels({
       addAbort.current.abort();
       addAbort.current = new AbortController();
       // several models, or files to name: the add route, onto an empty plate
-      if (models.length > 1 || others) {
+      if (models.length > 1 || (models.length && others)) {
         setBusy(true);
         try {
           await addNowRef.current(files, seq, undefined, glass, true, lost);
@@ -593,7 +594,7 @@ export function useOpenModels({
         // the read this one replaced does not end it any more
         setBusy(false);
         fail(
-          'Add the model file too',
+          ['Add the model file too', ...notModels(files)].join('. '),
           'Drop the model together with its textures.',
           true,
         );
@@ -857,10 +858,12 @@ export function useOpenModels({
         label: addFilesLabel(missing),
         kinds: missing,
         take: (more) => {
-          const all = withCompanions(again, more);
-          // the plate as it is by then: Undo may have emptied it
-          if (history.state.objects.length) addModels(all);
-          else openRef.current(all);
+          // a ZIP among them is opened on the way
+          const all = [...again, ...more];
+          // an open that put nothing on the plate stays an open, as does one Undo has emptied it of
+          if ((opening && !joined) || !history.state.objects.length)
+            openRef.current(all);
+          else addModels(all);
         },
       });
     };

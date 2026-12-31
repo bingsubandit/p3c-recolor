@@ -351,4 +351,91 @@ describe('several models opened at once', () => {
     // three when split
     expect(app.objects()).toBe(1);
   });
+
+  /** A glTF cube apart from the files it needs beside it. */
+  function gltfCube() {
+    const all = makeCubeGltf(
+      makePng(8, 8, () => [255, 0, 0]),
+      'gltf',
+    ).files.map((f) => new File([f.data as Uint8Array<ArrayBuffer>], f.name));
+    const main = all.find((f) => f.name.endsWith('.gltf'))!;
+    return { main, rest: all.filter((f) => f !== main) };
+  }
+  const addButton = () =>
+    screen.findByRole('button', { name: /^Add BIN/ }, LOAD);
+
+  it('a file asked for by an open that opened nothing replaces the project', async () => {
+    const app = start();
+    await app.give(painted());
+    await screen.findByTestId('model-name');
+    const { main, rest } = gltfCube();
+    const zip = new JSZip();
+    zip.file(main.name, await main.arrayBuffer());
+    zip.file('part.stl', 'solid');
+    await app.give(
+      new File(
+        [
+          (await zip.generateAsync({
+            type: 'uint8array',
+          })) as Uint8Array<ArrayBuffer>,
+        ],
+        'pack.zip',
+      ),
+    );
+    await app.user.click(await addButton());
+    await app.give(...rest);
+    await waitFor(() => expect(name()).toBe('cube'), LOAD);
+    expect(app.objects()).toBe(0);
+  });
+
+  for (const [how, addTo] of [
+    ['added', true],
+    ['opened', false],
+  ] as const)
+    it(`takes a ZIP of the files a model ${how} lacks`, async () => {
+      const app = start();
+      const { main, rest } = gltfCube();
+      const zip = new JSZip();
+      for (const f of rest) zip.file(f.name, await f.arrayBuffer());
+      await app.give(painted());
+      await screen.findByTestId('model-name');
+      if (addTo) {
+        await app.user.click(screen.getByRole('menuitem', { name: 'File' }));
+        await app.user.click(
+          screen.getByRole('menuitem', { name: /^Add model/ }),
+        );
+        await app.give(main);
+      } else await app.give(main, new File(['not a zip'], 'broken.3mf'));
+      await app.user.click(await addButton());
+      await app.give(
+        new File(
+          [
+            (await zip.generateAsync({
+              type: 'uint8array',
+            })) as Uint8Array<ArrayBuffer>,
+          ],
+          'rest.zip',
+        ),
+      );
+      await waitFor(
+        () => expect(app.colours().join()).toMatch(/#ff0000/i),
+        LOAD,
+      );
+      expect(app.objects()).toBe(addTo ? 2 : 0);
+    });
+
+  it('asks for the model of loose textures and still names what is none', async () => {
+    const app = start();
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(app.input(), [
+        new File(['x'], 'tex.png'),
+        new File(['x'], 'notes.txt'),
+      ]);
+    expect(
+      await screen.findByText(
+        'Add the model file too. notes.txt is not a model',
+      ),
+    ).toBeInTheDocument();
+  });
 });
