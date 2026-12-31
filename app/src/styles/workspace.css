@@ -75,13 +75,6 @@ aside.right {
   border-style: dashed;
   background: var(--surface-2);
 }
-.tile .tl {
-  display: flex;
-  gap: var(--s-2);
-  align-items: center;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
 .tile .tv {
   font-size: var(--fs-xl);
   font-weight: 600;

@@ -1,6 +1,6 @@
 {
   "src/App.css": {
-    "look": 128
+    "look": 90
   },
   "src/App.tsx": {
     "control": 2
@@ -8,22 +8,8 @@
   "src/components/Calibration.css": {
     "look": 14
   },
-  "src/components/DevPage.tsx": {
-    "control": 16
-  },
-  "src/components/FlatTops.tsx": {
-    "control": 5,
-    "look": 1
-  },
   "src/components/PalettePanel.tsx": {
     "control": 1
-  },
-  "src/components/PlatePhotos.tsx": {
-    "control": 5
-  },
-  "src/components/V3PhotoMarker.tsx": {
-    "control": 16,
-    "look": 2
   },
   "src/index.css": {
     "look": 1

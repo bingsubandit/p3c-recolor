@@ -31,10 +31,6 @@ export const featureId = (
 export const unitFrontY = (plan: PlateV3Plan, i = 0): number =>
   plan.units[i].y0;
 
-/** Left edge of pin k (global pin number). */
-export const pinX0 = (plan: PlateV3Plan, k: number): number =>
-  pinPlace(plan, k).x0;
-
 /** The row's base z (top of the K row base) is 1 mm; the strip base is geometry.sbase. */
 export const BASE_Z = 1;
 
@@ -326,18 +322,6 @@ export function layoutBoxes(
           ? `T:${b.feature}:${b.group}:${b.tile}`
           : featureId(photo, b.feature, b.unit ?? 0),
     }));
-}
-
-/** The 3D outline of one unit (for footprints): its bounding box corners. */
-export function unitCorners(plan: PlateV3Plan, i: number): V3[] {
-  const g = plan.geometry;
-  const u = plan.units[i];
-  const y = unitFrontY(plan, i);
-  const out: V3[] = [];
-  for (const x of [u.x0, u.x0 + g.uw])
-    for (const yy of [y, y + g.ud])
-      for (const z of [BASE_Z, g.zTop]) out.push([x, yy, z]);
-  return out;
 }
 
 /**

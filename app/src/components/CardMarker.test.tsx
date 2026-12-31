@@ -104,6 +104,42 @@ describe('CardMarker hint while the white paper is marked', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mark white paper/ }));
     expect(screen.getByText(toClick)).toBeTruthy();
   });
+
+  it('shows the magnifier while a corner is dragged and drops it once released', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as never,
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('');
+    vi.spyOn(
+      HTMLCanvasElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    HTMLCanvasElement.prototype.setPointerCapture = () => undefined;
+    loadShot.mockResolvedValue(shot());
+    detect.mockResolvedValue({
+      corners: [
+        { x: 10, y: 10 },
+        { x: 90, y: 10 },
+        { x: 90, y: 90 },
+        { x: 10, y: 90 },
+      ],
+      reasons: [],
+    });
+    pick('a.jpg');
+    await waitFor(() =>
+      expect(screen.queryByText('Finding the card…')).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    const canvas = screen.getByLabelText('Photo of the card');
+    const at = { clientX: 10, clientY: 10, pointerId: 1 };
+    expect(screen.queryByLabelText(/Magnified view/)).toBeNull();
+    fireEvent.pointerDown(canvas, at);
+    fireEvent.pointerMove(canvas, at);
+    expect(screen.getByLabelText(/Magnified view/)).toBeTruthy();
+    fireEvent.pointerUp(canvas, at);
+    fireEvent.pointerMove(canvas, at);
+    expect(screen.queryByLabelText(/Magnified view/)).toBeNull();
+  });
 });
 
 describe('CardMarker: which face of the card is in the photo', () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fitCamera, project } from './camera';
+import { cameraUncertainty } from './registration';
+import { maxSemiAxis, propagate2 } from '../guards';
 import { warpPoint } from '../raw/lens';
-import type { V3 } from './types';
+import type { ClickPoint, V3 } from './types';
 import { clickTargets } from './layout';
 import { layoutBoxes } from './layout';
 import { cmykwPlan, exactClicks, sceneCamera } from './synth';
@@ -133,5 +135,75 @@ describe('fitCamera with a DNG lens warp', () => {
           f = project(fit, c);
         expect(Math.hypot(a.x - f.x, a.y - f.y)).toBeLessThan(0.05);
       }
+  });
+});
+
+/** Exact clicks on the fit corners of a synthetic photo, each with click sigma `sigma` px. */
+function weightedScene(view: 'F' | 'T', sigma: number) {
+  const { cam, width, height } = sceneCamera(plan, view, { piece: 0 });
+  const mk = (world: V3): ClickPoint => ({
+    world,
+    px: project(cam, world),
+    sigma,
+  });
+  const unit = plan.units[plan.pieces[0].units[3]];
+  return {
+    principal: { x: width / 2, y: height / 2 },
+    clicks: clickTargets(plan, view, 0).map(mk),
+    checks: [mk([unit.x0, unit.y0, 10]), mk([unit.x0 + 10, unit.y0 + 8, 10])],
+  };
+}
+
+describe('the camera covariance and the weighted fit', () => {
+  it('the propagated corner uncertainty matches a Monte Carlo of the fit (within 25 %)', () => {
+    const s = weightedScene('F', 1.5);
+    const cam = fitCamera(s.clicks, { principal: s.principal });
+    const unc = cameraUncertainty(cam, s.clicks);
+    const unit = plan.units[plan.pieces[0].units[3]];
+    const world: V3 = [unit.x0 + 5, unit.y0, 10];
+    const an = maxSemiAxis(propagate2(unc.jacobian(world), unc.sigma));
+    const u = rng(11);
+    const g = () =>
+      Math.sqrt(-2 * Math.log((u() + 1) / 2)) * Math.cos(Math.PI * u());
+    const base = project(cam, world);
+    const d: number[][] = [];
+    for (let i = 0; i < 300; i++) {
+      const pts = s.clicks.map((c) => {
+        const q = project(cam, c.world);
+        return { ...c, px: { x: q.x + g() * 1.5, y: q.y + g() * 1.5 } };
+      });
+      const q = project(fitCamera(pts, { principal: s.principal }), world);
+      d.push([q.x - base.x, q.y - base.y]);
+    }
+    const sxx = d.reduce((a, v) => a + v[0] ** 2, 0) / d.length,
+      syy = d.reduce((a, v) => a + v[1] ** 2, 0) / d.length,
+      sxy = d.reduce((a, v) => a + v[0] * v[1], 0) / d.length;
+    const mc = maxSemiAxis([
+      [sxx, sxy],
+      [sxy, syy],
+    ]);
+    expect(an / mc).toBeGreaterThan(0.75);
+    expect(an / mc).toBeLessThan(1.25);
+  });
+
+  it('the fit is weighted: a click with a large sigma and a large error does not drag the camera', () => {
+    const s = weightedScene('T', 0.3);
+    const bad = s.clicks.map((c, i) =>
+      i === 4 ? { ...c, px: { x: c.px.x + 25, y: c.px.y - 15 }, sigma: 40 } : c,
+    );
+    const weighted = fitCamera(bad, { principal: s.principal });
+    const flat = fitCamera(
+      bad.map((c) => ({ ...c, sigma: 1 })),
+      { principal: s.principal },
+    );
+    const err = (cam: ReturnType<typeof fitCamera>) =>
+      Math.max(
+        ...s.checks.map((c) => {
+          const q = project(cam, c.world);
+          return Math.hypot(q.x - c.px.x, q.y - c.px.y);
+        }),
+      );
+    expect(err(weighted)).toBeLessThan(0.5);
+    expect(err(flat)).toBeGreaterThan(3 * err(weighted));
   });
 });

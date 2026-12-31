@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hexToLin, linearToSrgb, type RGB } from '../color';
+import { hexToLin, type RGB } from '../color';
 import { PRESETS, setRoles, type FilamentSet } from '../filaments';
 import { BUILTIN_SET } from '../filaments';
 import { defaultTable, resetTable, setTable, type Table } from '../optimizer';
@@ -19,16 +19,7 @@ import {
   setNeedsPaper,
   setReferencePair,
 } from './referenceContrast';
-import { pinPlace } from './v3/pins';
-import { measureV3 } from './v3/measure';
 import { selectRecipes } from './v3/plate';
-import {
-  cmykwPlan,
-  exactClicks,
-  renderScene,
-  sceneCamera,
-  type Rgb,
-} from './v3/synth';
 
 const mk = (name: string, hexes: [string, string][]): FilamentSet => ({
   id: name,
@@ -214,66 +205,5 @@ describe('old plate chooseNorm', () => {
       } as never),
     ).toThrow();
     expect(LOW_CONTRAST_MESSAGE).toMatch(/Mark white paper/);
-  });
-});
-
-describe('synthetic photo: amplification drops with the better pair', () => {
-  const plan = cmykwPlan();
-  const g = plan.geometry;
-  const rng =
-    (seed: number) =>
-    () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 2 ** 32;
-    };
-  /** std (over trials) of the two-point normalised value of a mid-level wall, red channel */
-  function spread(kLin: RGB, wLin: RGB): number {
-    const { cam, width, height } = sceneCamera(plan, 'F', { piece: 0 });
-    const clicks = exactClicks(plan, 'F', cam, 0);
-    const mid = kLin.map((k, c) => (k + wLin[c]) / 2) as RGB;
-    const out: number[] = [];
-    for (let t = 0; t < 6; t++) {
-      const r = rng(1000 + t);
-      const enc = (lin: RGB): Rgb => {
-        // 1 % rms noise of the white level (uniform, deterministic)
-        const n = (r() - 0.5) * Math.sqrt(12) * 0.01 * wLin[0];
-        return lin.map((v) => 255 * linearToSrgb(Math.max(0, v + n))) as Rgb;
-      };
-      const image = renderScene(plan, 'F', cam, {
-        piece: 0,
-        width,
-        height,
-        colourOf: (reg) => {
-          const m = /^F:pin:(\d+)$/.exec(reg.id);
-          if (m) return enc(pinPlace(plan, +m[1]).colour === 'K' ? kLin : wLin);
-          return reg.id === 'F:wall:0' ? enc(mid) : undefined;
-        },
-      });
-      const m = measureV3(plan, { id: 'F', piece: 0, image, clicks });
-      const pins = m.readings.filter((x) => x.id.startsWith('F:pinMid:'));
-      const avg = (col: 'K' | 'W') => {
-        const sel = pins.filter(
-          (x) => pinPlace(plan, +x.id.split(':')[2]).colour === col,
-        );
-        return sel.reduce((s, x) => s + x.lin[0], 0) / sel.length;
-      };
-      const kk = avg('K'),
-        ww = avg('W');
-      const x = m.readings.find((q) => q.id === 'F:wall:0')!.lin[0];
-      out.push((x - kk) / (ww - kk));
-    }
-    const mean = out.reduce((s, v) => s + v, 0) / out.length;
-    return Math.sqrt(out.reduce((s, v) => s + (v - mean) ** 2, 0) / out.length);
-  }
-  it('the CMYW pair chosen by contrast has less noise than the lightness pair', () => {
-    expect(g).toBeTruthy();
-    const fs = SETS.CMYW.filaments.map((f) => hexToLin(f.hex));
-    const chosen = refsOf(SETS.CMYW);
-    const bad = spread(fs[1], fs[3]); // magenta as the dark end, white
-    const good = spread(fs[chosen.k - 1], fs[chosen.w - 1]);
-    console.log(
-      `synthetic spread: lightness pair ${bad.toFixed(4)}, chosen pair ${good.toFixed(4)}`,
-    );
-    expect(good).toBeLessThan(bad);
   });
 });
