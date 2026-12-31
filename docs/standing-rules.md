@@ -78,16 +78,15 @@ Web tool (public, hosted on GitHub Pages, bingsubandit/p3c-recolor) that recolor
 
 Run `python3 tools/check_3mf.py FILE` on every 3MF before giving it to Maia (app export, hand-built or merged). It must print OK, then still verify the slice. Why: a hand splice reused object ids across model files, so Bambu pulled the nub mesh into the wedge object, and the app exporter wrote triangle soup with open edges. The checker also warns for any piece longer than 130 mm.
 
-## Saved data (Maia, Dec 26)
+## Saved data (Maia, Dec 26 and 31)
 
-An update never forces a new print or photo, and an old calibration keeps working. Design: U.18 in [`project/tracker.md`](../project/tracker.md).
+**Before launch nothing reads or converts what older versions saved** (Dec 31: "we aren't live yet and don't need to be backwards compatible yet. We build backwards compatability in as a feature for once we launch"). Such code and its fixtures are deleted. The public preview site is not a launch; the owner says when the launch is.
 
-- Every format a release wrote stays readable: each folder of `app/tests/fixtures/released/` is loaded by `userState/released.test.ts`. A new format is a new folder (save it with the new build, `WRITE_RELEASED=1` writes its `expect.json`), and the old reader stays.
-- What is committed there, and every entry of `calibration/stageLedger.json` and `calibration/cardDesigns.json`, is only added to (`tools/check_frozen.py`, in `check.sh` and CI; it needs the full history). Get a new file right before its first commit, or squash before pushing.
-- If the ledger test fails, the output of a stage changed: add a version, never adjust an old entry.
-- New card sizes need a new design name in `cardDesigns.json`; `cardPlanId` never changes. Until the photo reader takes its window sizes from the plan (after job 1), a new design keeps `cellH`, `patch`, `kWindowW` and `wWindowW`.
-- A card from a newer version is refused in plain words.
-- Keep unknown fields when rewriting stored data.
+Kept ready for launch: a version number in everything that is saved, a plain-words refusal of an unknown version, and the recalculation of U.18 ([`project/tracker.md`](../project/tracker.md)).
+
+From launch on (Dec 26): an update never forces a new print or photo, and an old calibration keeps working. The formats of that release are the first ones kept readable.
+
+If the test of `calibration/stageLedger.json` fails, the output of a calculation stage changed: add a version, never adjust an old entry.
 
 ## Evaluation protocol (honest evaluation)
 
