@@ -51,14 +51,6 @@ describe('the TD source label', () => {
     expect(labels()).toEqual(['filamentcolors', 'openprinttag', undefined]);
   });
 
-  it('stays through a saved and loaded setup file of the sets and printers', async () => {
-    await Sets.saveSet(labelled());
-    const file = Sets.exportSetup();
-    await Sets.resetSetupForTests();
-    Sets.importSetup(file);
-    expect(labels()).toEqual(['filamentcolors', 'openprinttag', undefined]);
-  });
-
   it('is kept in the stored user state and in a saved and loaded setup file', async () => {
     await Sets.saveSet(labelled());
     const { state } = await buildUserStateFromLegacy();
@@ -128,9 +120,6 @@ describe('the TD source label', () => {
     );
     expect((await planImport(incoming)).notes).toEqual([]);
 
-    const file = Sets.exportSetup();
-    await Sets.saveSet(withLabel);
-    expect(Sets.setupImportConflicts(file)).toEqual([]);
   }, 60_000);
 
   it('editing the TD by hand drops it; editing anything else keeps it', () => {

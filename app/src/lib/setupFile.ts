@@ -1,7 +1,6 @@
-// Reading, cleaning and writing setup files and stored setups. No state of its own but the id counter: the setup
+// Reading, cleaning and writing stored setups. No state of its own but the id counter: the setup
 // is passed in (sets.ts holds it).
 import {
-  isUntouchedDefault,
   SETUP_VERSION,
   upgradeSetup,
   usedOldSet,
@@ -23,7 +22,6 @@ import {
 import { findPrinterModel } from './printers/catalogue';
 import { physicalSlotsFor, profileForModel } from './printers/slots';
 import { KEYS, lsMem, lsReadJSON, lsWriteJSON } from './state/storage';
-import { deepEqual } from './undo/equal';
 
 export const SETUP_KEY = KEYS.setup;
 
@@ -115,29 +113,6 @@ export const writeSetup = (s: SetupState): void => {
   lsWriteJSON(SETUP_KEY, { ...s, v: SETUP_VERSION });
 };
 
-export interface SetupFile {
-  app: 'p3c-recolor';
-  kind: 'setup';
-  version: 1;
-  printers: PrinterProfile[];
-  sets: FilamentSet[];
-}
-
-/** The setup file that holds what a state has. */
-export const setupText = (state: SetupState): string =>
-  JSON.stringify(
-    {
-      app: 'p3c-recolor',
-      kind: 'setup',
-      version: 1,
-      printers: state.printers,
-      // the default set as it came is every browser's own
-      sets: state.sets.filter((s) => !isUntouchedDefault(s)),
-    } satisfies SetupFile,
-    null,
-    1,
-  );
-
 export const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null;
 
@@ -225,55 +200,4 @@ export function cleanPrinter(x: unknown): PrinterProfile {
       ? { info: x.info as unknown as PrinterProfile['info'] }
       : {}),
   };
-}
-
-export function readSetupFile(text: string): {
-  printers: PrinterProfile[];
-  sets: FilamentSet[];
-} {
-  let j: unknown;
-  try {
-    j = JSON.parse(text);
-  } catch {
-    throw new Error('Not valid JSON');
-  }
-  if (!isObj(j) || j.kind !== 'setup') throw new Error('Not a setup file');
-  return {
-    printers: cleanPrinters(Array.isArray(j.printers) ? j.printers : []),
-    sets: (Array.isArray(j.sets) ? j.sets : []).map(cleanSet),
-  };
-}
-
-/** Names of the printers and sets in a setup file that exist here with other content (importing would replace them). */
-export function conflictsWith(text: string, state: SetupState): string[] {
-  const { printers, sets } = readSetupFile(text);
-  // as the file would hold them: no key order, no undefined values
-  const same = (a: unknown, b: unknown) =>
-    deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
-  // the TD labels are display only: a set that differs in nothing else is not a conflict
-  const unlabelled = (s: FilamentSet): FilamentSet => ({
-    ...s,
-    filaments: s.filaments.map(
-      ({ tdSource: _label, tdAtLeast: _atLeast, ...f }) => f,
-    ),
-  });
-  return [
-    ...printers
-      .filter((p) => {
-        const mine = state.printers.find((q) => q.id === p.id);
-        return mine && !same(mine, p);
-      })
-      .map((p) => p.name),
-    ...sets
-      .filter((s) => {
-        const mine = state.sets.find((q) => q.id === s.id);
-        return (
-          mine &&
-          !isUntouchedDefault(mine) &&
-          !isUntouchedDefault(s) &&
-          !same(unlabelled(mine), unlabelled(s))
-        );
-      })
-      .map((s) => s.name),
-  ];
 }

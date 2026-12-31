@@ -47,7 +47,6 @@ import type { ModelV2 } from './lightmodel/v2/types';
 import type { RGB } from './color';
 import {
   genericSet,
-  isUntouchedDefault,
   legacySet,
   SETUP_VERSION,
   upgradeSetup,
@@ -120,19 +119,15 @@ import {
 import {
   cleanPrinter,
   cleanSet,
-  conflictsWith,
   fitPrinter,
   newId,
-  readSetupFile,
   SETUP_KEY,
   isObj,
   readSetup,
   setOf,
-  setupText,
   storedTexts,
   storedSetup,
   writeSetup,
-  type SetupFile,
   type SetupState,
 } from './setupFile';
 import {
@@ -157,7 +152,7 @@ import { deepEqual } from './undo/equal';
 import { atPageLoadIfOnlyTab } from './state/tabs';
 
 export { SETUP_KEY, newId, identityKeys, RECALIBRATE_V3 };
-export type { SetupState, SetupFile, FilamentStatus, SetFamily, PlannedTable };
+export type { SetupState, FilamentStatus, SetFamily, PlannedTable };
 export const SET_CAL_PREFIX = KEYS.calibrationSetPrefix;
 
 const emptySetup = (): SetupState => ({
@@ -471,15 +466,6 @@ export async function setupStep<T>(
     if (own) action = null;
   }
 }
-function setupStepSync<T>(label: string, fn: () => T): T {
-  const own = !action;
-  action ??= { label, emitted: false };
-  try {
-    return fn();
-  } finally {
-    if (own) action = null;
-  }
-}
 
 export const getSetupState = (): SetupState => state;
 /** Activations still waiting or running: the table in effect is not that of the setup yet. */
@@ -507,51 +493,6 @@ export async function restoreSetupState(
     muted = false;
   }
   await applyActive();
-}
-
-export const exportSetup = (): string => setupText(state);
-
-/** Names of the printers and sets in a setup file that exist here with other content (importing would replace them). */
-export function setupImportConflicts(text: string): string[] {
-  return conflictsWith(text, state);
-}
-
-/**
- * Merge profiles and sets from a setup JSON. An id that exists here is replaced, or kept with `keepExisting` (ask first
- * with `setupImportConflicts`). Throws on bad input.
- */
-export const importSetup = (
-  text: string,
-  opts: { keepExisting?: boolean } = {},
-): { printers: number; sets: number } =>
-  setupStepSync('Load setup file', () => importSetupInner(text, opts));
-function importSetupInner(
-  text: string,
-  opts: { keepExisting?: boolean } = {},
-): { printers: number; sets: number } {
-  const { printers: ps, sets: ss } = readSetupFile(text);
-  const keep = !!opts.keepExisting;
-  const fresh = <T extends { id: string }>(xs: T[], mine: T[]) =>
-    keep ? xs.filter((x) => !mine.some((m) => m.id === x.id)) : xs;
-  const addP = fresh(ps, state.printers);
-  const addS = fresh(
-    ss.filter((s) => !isUntouchedDefault(s)),
-    state.sets.filter((s) => !isUntouchedDefault(s)),
-  );
-  state = {
-    ...state,
-    printers: [
-      ...state.printers.filter((p) => !addP.some((q) => q.id === p.id)),
-      ...addP.filter((p) => p.id !== P3C_PROFILE.id),
-    ],
-    sets: [
-      ...state.sets.filter((s) => !addS.some((q) => q.id === s.id)),
-      ...addS,
-    ],
-  };
-  persist();
-  notify();
-  return { printers: addP.length, sets: addS.length };
 }
 
 // ---- activation -----------------------------------------------------------------------------------

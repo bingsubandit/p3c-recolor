@@ -182,24 +182,6 @@ describe('import asks before it overwrites', () => {
     );
   }, 60_000);
 
-  it('an older setup file asks too (Sets.setupImportConflicts), and keeps this device on request', async () => {
-    await Sets.saveSet(cmy());
-    const old = Sets.exportSetup();
-    await Sets.saveSet({ ...cmy(), name: 'Renamed here' });
-    expect(Sets.setupImportConflicts(old)).toEqual([cmy().name]);
-    expect(Sets.importSetup(old, { keepExisting: true })).toEqual({
-      printers: 0,
-      sets: 0,
-    });
-    expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
-      'Renamed here',
-    );
-    // the file holds the old built-in set too
-    expect(Sets.importSetup(old)).toEqual({ printers: 0, sets: 2 });
-    expect(Sets.allSets().find((s) => s.id === 'my-cmy')!.name).toBe(
-      cmy().name,
-    );
-  }, 60_000);
 });
 
 describe('the stored user state', () => {

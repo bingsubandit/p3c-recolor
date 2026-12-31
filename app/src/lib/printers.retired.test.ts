@@ -137,17 +137,4 @@ describe.each(CASES)('saved $id, roles $roles', ({ id, roles }) => {
     expect(JSON.stringify(parsed)).not.toContain(id + '"');
   });
 
-  it('loads from a setup file without adding a printer', () => {
-    Sets.importSetup(
-      JSON.stringify({
-        kind: 'setup',
-        printers: [printer(id, roles)],
-        sets: [mySet(6)],
-      }),
-    );
-    expect(Sets.allPrinters().map((p) => p.id)).toEqual(['bambu-p3c']);
-    expect(
-      Sets.allSets().find((s) => s.id === 'set-a')?.filaments,
-    ).toHaveLength(6);
-  });
 });

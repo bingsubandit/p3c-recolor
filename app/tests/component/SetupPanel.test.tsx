@@ -307,12 +307,11 @@ describe('Setup: spools, printer, colour table and file', () => {
     }
   }, 90000);
 
-  it('saves and loads my setup as one file (an older setup file loads too)', async () => {
+  it('saves and loads my setup as one file (an older setup file is refused)', async () => {
     const user = userEvent.setup();
     render(<Panel />);
     await chooseSet(user, /^RGB \+ White$/);
     await waitFor(() => expect(Sets.activeSet().filaments).toHaveLength(4));
-    const legacy = Sets.exportSetup();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(dl.saved).toHaveLength(1));
     expect(dl.saved[0].filename).toBe('p3c_recolor_my_setup.json');
@@ -331,13 +330,12 @@ describe('Setup: spools, printer, colour table and file', () => {
       await screen.findByText(/Setup loaded: 1 filament set added\./),
     ).toBeInTheDocument();
     expect(Sets.allSets().some((s) => s.filaments.length === 4)).toBe(true);
-    // the older setup file: nothing differs now, so it loads without a question
     await user.upload(
       screen.getByLabelText('Load my setup file'),
-      new File([legacy], 'old-setup.json'),
+      new File(['{"kind":"setup","sets":[]}'], 'old-setup.json'),
     );
     expect(
-      await screen.findByText(/Loaded 0 printers and 1 filament set\./),
+      await screen.findByText('old-setup.json could not be read'),
     ).toBeInTheDocument();
     await user.upload(
       screen.getByLabelText('Load my setup file'),

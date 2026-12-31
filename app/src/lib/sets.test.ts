@@ -269,28 +269,6 @@ describe('switching filament sets', () => {
     await Sets.saveSet(edited);
     expect(Sets.isQuickTable()).toBe(true);
   });
-  it('setup export/import round-trips and rejects junk', async () => {
-    await Sets.saveSet(preset('rgbw'));
-    const json = Sets.exportSetup();
-    await Sets.deleteSet(Sets.activeSet().id);
-    expect(Sets.allSets()).toHaveLength(1);
-    // the file holds the old set too: it replaces the one here
-    expect(Sets.importSetup(json)).toEqual({ printers: 0, sets: 2 });
-    expect(Sets.allSets()).toHaveLength(2);
-    expect(() => Sets.importSetup('{')).toThrow(/JSON/);
-    expect(() => Sets.importSetup('{"kind":"x"}')).toThrow(/setup/);
-    expect(() =>
-      Sets.importSetup('{"kind":"setup","sets":[{"name":1}]}'),
-    ).toThrow(/filament set/);
-    expect(() =>
-      Sets.importSetup(
-        '{"kind":"setup","sets":[{"name":"a","filaments":[1]}]}',
-      ),
-    ).toThrow(/filament entry/);
-    expect(() =>
-      Sets.importSetup('{"kind":"setup","printers":[{"name":"a"}]}'),
-    ).toThrow(/printer profile/);
-  });
 });
 
 describe('calibration plate for any set', () => {

@@ -181,17 +181,10 @@ describe('for calibration only', () => {
     await Sets.setCalibrationOnly(5, true);
     expect(getTableEpoch()).toBeGreaterThan(epoch);
     expect(usedSlots().sort()).toEqual([1, 2, 3, 4]);
-    const setup = Sets.exportSetup();
     const userState = await exportUserStateText();
     await Sets.restoreSetupState(before);
     expect(usedSlots().sort()).toEqual([1, 2, 3, 4, 5]);
     expect(Sets.activeSet().filaments[4]).not.toHaveProperty('calibrationOnly');
-
-    storage.clear();
-    await Sets.resetSetupForTests({ old: true });
-    await Sets.importSetup(setup);
-    await Sets.selectSet('toggle');
-    expect(usedSlots().sort()).toEqual([1, 2, 3, 4]);
 
     storage.clear();
     await Sets.resetSetupForTests({ old: true });

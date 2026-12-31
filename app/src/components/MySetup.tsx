@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { saveFile } from '../lib/download';
 import { parseCalibration } from '../lib/calibration/store';
 import * as Sets from '../lib/sets';
+import { OLD_VERSION_MESSAGE } from '../lib/oldData';
 import {
   USER_STATE_FILE,
   applyImport,
@@ -16,20 +17,16 @@ import { conflictRows, type ConflictRow } from '../lib/userState/conflicts';
 import { markSaved } from '../lib/userState/fileStatus';
 import { LoadChoice } from './LoadChoice';
 
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 const notRead = (name: string): string => `${name} could not be read`;
-const setupLoaded = (r: { printers: number; sets: number }) =>
-  `Loaded ${plural(r.printers, 'printer', 'printers')} and ${plural(r.sets, 'filament set', 'filament sets')}.`;
-
-type Pending =
-  | { kind: 'state'; name: string; plan: ImportPlan; rows: ConflictRow[] }
-  | { kind: 'setup'; name: string; text: string; rows: ConflictRow[] };
+interface Pending {
+  name: string;
+  plan: ImportPlan;
+  rows: ConflictRow[];
+}
 
 /**
  * Save and load "my setup": the one file that holds the printers, filament sets, calibrations and corrections of this
- * browser (lib/userState/file.ts). Loading a file that would change something already here asks first. Older setup and
- * calibration files are read too. `onMessage` receives what happened, in plain words.
+ * browser (lib/userState/file.ts). Loading a file that would change something already here asks first. `onMessage` receives what happened, in plain words.
  */
 export function useMySetup(
   onMessage: (
@@ -98,28 +95,11 @@ export function useMySetup(
           { warn: !r.recorded },
         );
       } else if (kind === 'setup') {
-        const conflicts = Sets.setupImportConflicts(text);
-        if (conflicts.length)
-          setPending({
-            kind: 'setup',
-            name: f.name,
-            text,
-            rows: conflicts.map((name) => ({
-              id: name,
-              title: name,
-              mine: { name },
-              file: { name },
-            })),
-          });
-        else {
-          const r = Sets.importSetup(text);
-          onMessage(setupLoaded(r));
-        }
+        throw new Error(OLD_VERSION_MESSAGE);
       } else {
         const plan = await planImport(readUserStateFile(text));
         if (plan.conflicts.length)
           setPending({
-            kind: 'state',
             name: f.name,
             plan,
             rows: await conflictRows(plan),
@@ -136,11 +116,7 @@ export function useMySetup(
     setPending(null);
     if (!p) return;
     try {
-      if (p.kind === 'state') onMessage(await applyImport(p.plan, replace));
-      else {
-        const r = Sets.importSetup(p.text, { keepExisting: !replace });
-        onMessage(setupLoaded(r));
-      }
+      onMessage(await applyImport(p.plan, replace));
     } catch (e) {
       onMessage(notRead(p.name), { error: true, detail: (e as Error).message });
     }
