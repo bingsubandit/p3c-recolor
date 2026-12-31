@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { createAutosaver } from './autosave';
-import { migrate } from './migrate';
 import {
   LEFT_MAX,
   LEFT_MIN,
   PANEL_DEFAULT,
   PANEL_MAX,
   PANEL_MIN,
-  SESSION_MIGRATIONS,
   SESSION_VERSION,
   cleanPalette,
   clearProject,
@@ -50,9 +48,9 @@ const project = () => ({
   hidden: [2],
   active: 1,
 });
-/** `project()` (the shape up to v3) as v4 holds it. */
-const plate = (): ProjectState => {
-  const { name, tex, ...rest } = project();
+/** `project()`'s content as a session holds it. */
+const plate = (from: object = project()): ProjectState => {
+  const { name, tex, ...rest } = from as ReturnType<typeof project>;
   return {
     ...rest,
     objects: [
@@ -67,82 +65,21 @@ const plate = (): ProjectState => {
     ],
   };
 };
+/** A stored session holding `p`. */
+const stored = (p: object = project(), prefs: object = {}) => ({
+  v: SESSION_VERSION,
+  prefs,
+  project: plate(p),
+});
 const full = (): SessionState => ({
   v: SESSION_VERSION,
   prefs: { panelWidth: 500, mode: 'painted', transparency: false },
   project: plate(),
 });
-/** a stored v3 session: one model, its name, tex and rot beside the palette */
-const v3 = (extra: object = {}) => ({
-  v: 3,
-  prefs: full().prefs,
-  project: { ...project(), ...extra },
-});
-
-describe('older palette fields', () => {
-  it('a stored cap becomes the palette size; the merge threshold is dropped', () => {
-    const p = JSON.parse(JSON.stringify(full()));
-    delete p.project.palette.size;
-    delete p.project.palette.lambda;
-    p.project.palette.cap = 3;
-    p.project.palette.threshold = 5;
-    const got = parseSession(p).project!.palette as unknown as Record<
-      string,
-      unknown
-    >;
-    expect(got.size).toBe(3);
-    expect(got.threshold).toBeUndefined();
-    expect(got.cap).toBeUndefined();
-  });
-});
-
-describe('session v2 -> v3 (filament material)', () => {
-  const v2 = {
-    v: 2,
-    prefs: { panelWidth: 450, mode: 'painted', transparency: true },
-    project: project(),
-  };
-  it('loads an old session that still has the removed black-rule params, ignoring them', () => {
-    const p = project() as unknown as Record<string, unknown>;
-    p.params = { maxBlack: 0.1, simplicityPenalty: 2, blackInColors: true };
-    const got = parseSession({ v: 1, prefs: {}, project: p }).project!;
-    expect(got.params).toEqual({ simplicityPenalty: 2 });
-  });
-  it('upgrades a stored v2 session; the project becomes a plate of one', () => {
-    const s = parseSession(JSON.parse(JSON.stringify(v2)));
-    expect(s.v).toBe(5);
-    expect(s.prefs).toEqual(v2.prefs);
-    expect(s.project).toEqual(plate());
-  });
-  it('upgrades v1 through both steps', () => {
-    const s = parseSession({ v: 1, prefs: {}, project: project() });
-    expect(s.v).toBe(5);
-    expect(s.project!.objects[0].name).toBe('cube');
-  });
-  it('rejects a future version and keeps the clean session', () => {
-    expect(parseSession({ v: 6, prefs: {}, project: plate() })).toEqual(
-      emptySession(),
-    );
-  });
-  it('the migration step is pure and only moves the version', () => {
-    const before = JSON.stringify(v2);
-    expect(migrate(JSON.parse(before), 3, SESSION_MIGRATIONS)).toEqual({
-      ...v2,
-      v: 3,
-    });
-    expect(JSON.stringify(v2)).toBe(before);
-  });
-});
-
-describe('session v1 -> v2 (transparency)', () => {
-  const v1 = { v: 1, prefs: { panelWidth: 400 }, project: project() };
-  it('upgrades a stored v1 session; groups stay opaque', () => {
-    const s = parseSession(JSON.parse(JSON.stringify(v1)));
-    expect(s.v).toBe(SESSION_VERSION);
-    expect(SESSION_VERSION).toBe(5);
-    expect(s.project!.palette.transparency).toBeUndefined();
-    expect(s.project!.palette.recipes).toEqual(project().palette.recipes);
-    expect(s.prefs.panelWidth).toBe(400);
+describe('palette fields', () => {
+  it('rejects another version and keeps the clean session', () => {
+    for (const v of [1, SESSION_VERSION - 1, SESSION_VERSION + 1])
+      expect(parseSession({ ...full(), v })).toEqual(emptySession());
   });
   it('round-trips transparency and sanitises bad entries', () => {
     const p = project();
@@ -153,17 +90,13 @@ describe('session v1 -> v2 (transparency)', () => {
       thicknessMm: 'auto',
       background: 'white',
     };
-    const raw = {
-      v: 2,
-      prefs: {},
-      project: {
-        ...p,
-        palette: {
-          ...p.palette,
-          transparency: { 1: good, 2: { kind: 'glass' }, 9: { kind: 'clear' } },
-        },
+    const raw = stored({
+      ...p,
+      palette: {
+        ...p.palette,
+        transparency: { 1: good, 2: { kind: 'glass' }, 9: { kind: 'clear' } },
       },
-    };
+    });
     const s = parseSession(JSON.parse(JSON.stringify(raw)));
     expect(s.project!.palette.transparency).toEqual({ 1: good });
     expect(parseSession(JSON.parse(JSON.stringify(s)))).toEqual(s);
@@ -173,17 +106,15 @@ describe('session v1 -> v2 (transparency)', () => {
     const mk = (slot: unknown) =>
       parseSession(
         JSON.parse(
-          JSON.stringify({
-            v: 2,
-            prefs: {},
-            project: {
+          JSON.stringify(
+            stored({
               ...p,
               palette: {
                 ...p.palette,
                 transparency: { 1: { kind: 'clear', slot } },
               },
-            },
-          }),
+            }),
+          ),
         ),
       ).project!.palette.transparency;
     expect(mk(5)).toEqual({ 1: { kind: 'clear', slot: 5 } });
@@ -195,62 +126,21 @@ describe('session v1 -> v2 (transparency)', () => {
     const mk = (mix: unknown) =>
       parseSession(
         JSON.parse(
-          JSON.stringify({
-            v: 2,
-            prefs: {},
-            project: {
+          JSON.stringify(
+            stored({
               ...p,
               palette: {
                 ...p.palette,
                 transparency: { 1: { kind: 'clear', mix } },
               },
-            },
-          }),
+            }),
+          ),
         ),
       ).project!.palette.transparency;
     expect(mk({ slot: 1, share: 0.2 })).toEqual({
       1: { kind: 'clear', mix: { slot: 1, share: 0.2 } },
     });
     expect(mk({ slot: 1, share: 2 })).toEqual({ 1: { kind: 'clear' } });
-  });
-});
-
-describe('migrate', () => {
-  const migs = {
-    1: (o: Record<string, unknown>) => ({ ...o, b: 'added-in-2' }),
-    2: (o: Record<string, unknown>) => ({ c: o.b, a: o.a }),
-  };
-  it('runs the chain from the stored version to the current one', () => {
-    expect(migrate({ v: 1, a: 1 }, 3, migs)).toEqual({
-      v: 3,
-      c: 'added-in-2',
-      a: 1,
-    });
-    expect(migrate({ v: 2, b: 'x', a: 1 }, 3, migs)).toEqual({
-      v: 3,
-      c: 'x',
-      a: 1,
-    });
-    expect(migrate({ v: 3, z: 1 }, 3, migs)).toEqual({ v: 3, z: 1 });
-  });
-  it.each([
-    ['not an object', 'text'],
-    ['array', []],
-    ['null', null],
-    ['no version', { a: 1 }],
-    ['version 0', { v: 0 }],
-    ['float version', { v: 1.5 }],
-    ['future version', { v: 6 }],
-  ])('rejects %s', (_n, raw) => expect(migrate(raw, 3, migs)).toBeNull());
-  it('rejects a missing step and a throwing step', () => {
-    expect(migrate({ v: 1 }, 3, { 1: migs[1] })).toBeNull();
-    expect(
-      migrate({ v: 1 }, 2, {
-        1: () => {
-          throw new Error('boom');
-        },
-      }),
-    ).toBeNull();
   });
 });
 
@@ -283,36 +173,20 @@ describe('print orientation in the project state', () => {
     saveSession(turned(rot));
     expect(loadSession().project!.objects[0].rot).toEqual(rot);
   });
-  it('comes over from a v3 session', () => {
-    expect(parseSession(v3({ rot })).project!.objects[0].rot).toEqual(rot);
-  });
-  it('an older project has none; a bad one (not a rotation) is dropped', () => {
-    expect(parseSession(v3()).project!.objects[0].rot).toBeUndefined();
+  it('a project has none until turned; a bad one (not a rotation) is dropped', () => {
+    expect(parseSession(full()).project!.objects[0].rot).toBeUndefined();
     for (const bad of [
       [1, 2, 3],
       [2, 0, 0, 0, 1, 0, 0, 0, 1],
       [1, 0, 0, 0, 1, 0, 0, 0, -1],
       'x',
     ])
-      for (const stored of [turned(bad), v3({ rot: bad })])
-        expect(parseSession(stored).project!.objects[0].rot).toBeUndefined();
+      expect(parseSession(turned(bad)).project!.objects[0].rot).toBeUndefined();
   });
 });
 
-describe('session v3 -> v4 (a plate of objects)', () => {
-  it('keeps everything: one object, its colour ids the file numbers, the files where they are', () => {
-    expect(parseSession(v3({ texMode: 'none' })).project).toEqual({
-      ...plate(),
-      objects: [{ ...plate().objects[0], texMode: 'none' }],
-    });
-  });
-  it('keeps everything of what those builds wrote: that shape, labelled v1', () => {
-    expect(parseSession({ ...v3(), v: 1 }).project).toEqual(plate());
-  });
-  it('a painted model has no texture settings', () => {
-    expect(parseSession(v3({ tex: null })).project!.objects[0].tex).toBeNull();
-  });
-  it('a v4 session reads back as written, two objects and places included', () => {
+describe('a plate of objects', () => {
+  it('a session reads back as written, two objects and places included', () => {
     const two: SessionState = {
       ...full(),
       project: {
@@ -329,10 +203,6 @@ describe('session v3 -> v4 (a plate of objects)', () => {
       },
     };
     expect(parseSession(JSON.parse(JSON.stringify(two)))).toEqual(two);
-  });
-  it('a v4 session as stored by builds before splitting reads back unchanged', () => {
-    const v4 = { ...full(), v: 4 };
-    expect(parseSession(JSON.parse(JSON.stringify(v4)))).toEqual(full());
   });
   it('keeps the items and file name of a share, and nothing unusable of them', () => {
     const object = (extra: object) =>
@@ -359,8 +229,8 @@ describe('session v3 -> v4 (a plate of objects)', () => {
       parseSession({ ...full(), project: { ...plate(), objects } }).project;
     expect(s([bad, plate().objects[0]])!.objects).toHaveLength(1);
     expect(s([bad])).toBeNull();
-    expect(parseSession(v3({ palette: 'x' })).project).toBeNull();
-    expect(parseSession({ v: 3, prefs: {}, project: null }).project).toBeNull();
+    expect(parseSession(stored({ ...project(), palette: 'x' })).project).toBeNull();
+    expect(parseSession({ ...full(), project: null }).project).toBeNull();
   });
 });
 
@@ -377,7 +247,7 @@ describe('corrupt or odd data starts clean and never throws', () => {
   });
   it('clamps the panel width and drops bad fields individually', () => {
     const s = parseSession({
-      v: 1,
+      v: SESSION_VERSION,
       prefs: { panelWidth: 99999, mode: 'sideways', transparency: 'yes' },
       project: { name: 'x', palette: { targets: { 1: 'red' } } },
     });
@@ -388,15 +258,15 @@ describe('corrupt or odd data starts clean and never throws', () => {
     });
     expect(s.project).toBeNull(); // palette without a valid colour is unusable
     expect(
-      parseSession({ v: 1, prefs: { panelWidth: 1 } }).prefs.panelWidth,
+      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: 1 } }).prefs.panelWidth,
     ).toBe(PANEL_MIN);
     expect(
-      parseSession({ v: 1, prefs: { panelWidth: NaN } }).prefs.panelWidth,
+      parseSession({ v: SESSION_VERSION, prefs: { panelWidth: NaN } }).prefs.panelWidth,
     ).toBe(PANEL_DEFAULT);
   });
   it('keeps the palette panel width only when set, within its limits', () => {
     const left = (leftWidth: unknown) =>
-      parseSession({ v: 1, prefs: { leftWidth } }).prefs.leftWidth;
+      parseSession({ v: SESSION_VERSION, prefs: { leftWidth } }).prefs.leftWidth;
     expect(left(undefined)).toBeUndefined();
     expect(left('wide')).toBeUndefined();
     expect(left(400)).toBe(400);
@@ -413,7 +283,7 @@ describe('corrupt or odd data starts clean and never throws', () => {
     (p.palette as Record<string, unknown>).locked = [1, 'a', 2.5];
     p.params = { simplicityPenalty: 'lots' };
     p.hidden = 'nope';
-    const got = parseSession({ v: 1, prefs: {}, project: p }).project!;
+    const got = parseSession(stored(p)).project!;
     expect(Object.keys(got.palette.recipes)).toEqual(['1']);
     expect(got.palette.locked).toEqual([1]);
     expect(got.params.simplicityPenalty).toBe(1);

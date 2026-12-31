@@ -79,33 +79,30 @@ cap, optional `transparency` per extruder, v2), `params`, `tex` (textured conver
 (sticky-highlighted row). The model itself is not in the JSON: its file bytes live in IndexedDB and are
 parsed again on restore, so the JSON stays small and the loaders remain the single source of geometry.
 
-## Versions
+## What a session holds
 
-- v1: first schema.
-- v2: `palette.transparency?: Record<extruder, Transparency>` (kind clear / tinted, tintHex, attenuationMm,
+- `palette.transparency?: Record<extruder, Transparency>` (kind clear / tinted, tintHex, attenuationMm,
   thicknessMm, background, slot). Absent = opaque. Only 'part' groups (`LoadedModel.groupKinds`: every triangle in a
   closed, unpainted mesh part) may have it; `setTransparency` in `palette.ts` returns a typed `{ ok: false,
-  reason }` for paint groups. Used by the preview, the optimiser and the export (`docs/transparency-model.md`, section Wiring); optional `slot` = the clear or tinted filament the user picked (1-based, dropped when not a positive integer). The v1 to v2
-  migration is the identity (v1 sessions are all opaque); stored entries for unknown extruders or with a bad
-  kind are dropped on read.
-
-- v3: filaments of the stored setup (`p3c-recolor.setup.v1`, `sets.ts` `cleanSet`) may carry `material` and `transparency` (kind clear / tinted, attenuationMm), written by the filament picker. Both optional and without effect on predictions; older sets load unchanged. The session envelope is unchanged, so the v2 to v3 migration is the identity.
-
-- v4: the project holds a list of objects, each with its colour map and the record its files are in.
-- v5: an object may be a share of its file (`items`: the build items it is made of; `file`: the file's name, for the title while the model is read back). Shares of one file keep one record, which is read once. The v4 to v5 migration is the identity.
+  reason }` for paint groups. Used by the preview, the optimiser and the export (`docs/transparency-model.md`,
+  section Wiring); optional `slot` = the clear or tinted filament the user picked (1-based, dropped when not a
+  positive integer). Entries for unknown extruders or with a bad kind are dropped on read.
+- Filaments of the stored setup (`p3c-recolor.setup.v1`, `sets.ts` `cleanSet`) may carry `material` and
+  `transparency` (kind clear / tinted, attenuationMm), written by the filament picker.
+- The project holds a list of objects, each with its colour map and the record its files are in. An object may be a
+  share of its file (`items`: the build items it is made of; `file`: the file's name, for the title while the model
+  is read back). Shares of one file keep one record, which is read once.
 
 - Filament library (`p3c-recolor.filament-library.v1`, `calibration/library.ts`): entries and the kept `other` record may carry `printer` (catalogue model id of the printer the fit was made on, `printerKey` in `printers.ts`). Absent = P3C, because every calibration made before the field existed was made on the P3C. It is optional, so the library `version` stays 2 and no migration step runs: old files load unchanged and read as P3C (test in `lib/setMessages.test.ts`). `recordFit` and `recordFitV2` write the active printer; the trust chip and the dialog say "Calibrated on a P3C, not on this printer" only when a calibrated filament's printer differs from the active printer. Nothing in the UI marks a printer as verified.
-- Filament `material` (v3 above) now has one effect (`lib/materials.ts`): neither export nor mixing is restricted by material. Every filament of a set may be mixed with every other (Maia, Dec 24) and a set of mixed types gets a warning (`lib/warnings.ts`).
+- Filament `material` now has one effect (`lib/materials.ts`): neither export nor mixing is restricted by material. Every filament of a set may be mixed with every other (Maia, Dec 24) and a set of mixed types gets a warning (`lib/warnings.ts`).
 
 ## Rules
 
-- The envelope is `{ v, ... }`. `SESSION_VERSION` is the current version; `SESSION_MIGRATIONS[n]` upgrades v`n`
-  to v`n+1` (pure function). `migrate()` returns null for anything it cannot upgrade (not an object,
-  future version, missing step, throwing step) and the session starts clean.
+- The envelope is `{ v, ... }`. `SESSION_VERSION` is the current version; any other starts a clean session. Nothing
+  is converted before launch.
 - Everything read back is untrusted: `parseSession` sanitises field by field (clamps the panel width, drops bad
   recipes, ids and colours). A bad field falls back to its default; an unusable project is dropped.
-- Changing the shape: bump `SESSION_VERSION`, add `SESSION_MIGRATIONS[old]`, add a round trip test with a
-  stored sample of the old shape in `state/state.test.ts`.
+- Changing the shape: bump `SESSION_VERSION`.
 - Writes are debounced (`createAutosaver`, 400 ms, latest value wins, serialised) and flushed on
   `pagehide` / `visibilitychange`. Autosave is off until the startup restore has finished, so an empty
   initial state can never overwrite the stored one.

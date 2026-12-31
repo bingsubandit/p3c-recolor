@@ -10,22 +10,11 @@ vi.mock('../filaments', async (orig) => {
   return { ...m, buildSetTable: () => new Promise(() => undefined) };
 });
 
-import {
-  forgetSet,
-  heldCount,
-  useHeld,
-} from '../../../tests/helpers/filamentCalibrations';
 import * as Sets from '../sets';
 import { lostCalibrationText } from '../lostCalibrationText';
 import * as Cal from './store';
-import { modelFromSet, setRoles } from '../filaments';
+import { setRoles } from '../filaments';
 import { KEYS, lsMem, storageNotice } from '../state/storage';
-import {
-  applyImport,
-  exportUserStateText,
-  planImport,
-  readUserStateFile,
-} from '../userState/file';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
 import { installFakeIdb } from '../../../tests/helpers/fakeIdb';
 import { fakeLocks } from '../../../tests/helpers/fakeLocks';

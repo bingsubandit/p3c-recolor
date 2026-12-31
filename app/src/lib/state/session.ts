@@ -12,7 +12,6 @@ import type { OptimizerParams } from '../optimizer';
 import { DEFAULT_PARAMS } from '../optimizer';
 import type { PaletteState, Transparency } from '../palette';
 import type { Recipe } from '../types';
-import { migrate, type Migrations } from './migrate';
 import {
   KEYS,
   idbDelete,
@@ -100,48 +99,6 @@ export const emptySession = (): SessionState => ({
 
 /** The IndexedDB record of the first object's files (the only one before v4). */
 export const FILES_KEY = 'project-files';
-
-/**
- * Upgrades by the version they start from. v1 -> v2: palettes may carry `transparency` per extruder; v1 had
- * none, so nothing to rewrite (every group stays opaque). v2 -> v3: filaments of the stored setup gain an
- * optional `material` and `transparency` (sets.ts `cleanSet` reads them); the session envelope itself is
- * unchanged, so the step only moves the version. v3 -> v4: the one model of a project becomes the one object of a
- * plate, its colour ids the model's own extruder numbers, its files the record that is already there. v4 -> v5:
- * objects may be shares of a file; v4 had none.
- */
-export const SESSION_MIGRATIONS: Migrations = {
-  1: (old) => ({ ...old }),
-  2: (old) => ({ ...old }),
-  3: (old) => {
-    const p = old.project;
-    if (!isObj(p)) return { ...old };
-    const { name, tex, texMode, rot, ...rest } = p;
-    const targets =
-      isObj(p.palette) && isObj(p.palette.targets) ? p.palette.targets : {};
-    const colours = Object.fromEntries(
-      Object.keys(targets).map((e) => [e, +e]),
-    );
-    return {
-      ...old,
-      project: {
-        ...rest,
-        objects: [
-          {
-            id: 1,
-            name,
-            colours,
-            record: FILES_KEY,
-            rot,
-            at: null,
-            tex,
-            texMode,
-          },
-        ],
-      },
-    };
-  },
-  4: (old) => ({ ...old }),
-};
 
 // ---- sanitising: anything read back is untrusted ----------------------------------------------------
 
@@ -245,15 +202,7 @@ export function cleanPalette(x: unknown): PaletteState | null {
       : {}),
     links,
     separated: intList(x.separated),
-    // `cap` of older sessions is the palette size; the merge threshold is gone
-    ...(isNum(x.size) || isNum(x.cap)
-      ? {
-          size: Math.max(
-            0,
-            Math.floor(isNum(x.size) ? x.size : (x.cap as number)),
-          ),
-        }
-      : {}),
+    ...(isNum(x.size) ? { size: Math.max(0, Math.floor(x.size)) } : {}),
     ...(isNum(x.lambda) ? { lambda: Math.max(0, x.lambda) } : {}),
   };
 }
@@ -357,14 +306,13 @@ function cleanProject(x: unknown): ProjectState | null {
   };
 }
 
-/** Parse + migrate + sanitise stored data. Anything unusable gives a clean session (never throws). */
+/** Parse + sanitise stored data. Another version's or anything unusable gives a clean session (never throws). */
 export function parseSession(raw: unknown): SessionState {
-  const m = migrate(raw, SESSION_VERSION, SESSION_MIGRATIONS);
-  if (!m) return emptySession();
+  if (!isObj(raw) || raw.v !== SESSION_VERSION) return emptySession();
   return {
     v: SESSION_VERSION,
-    prefs: cleanPrefs(m.prefs),
-    project: cleanProject(m.project),
+    prefs: cleanPrefs(raw.prefs),
+    project: cleanProject(raw.project),
   };
 }
 
