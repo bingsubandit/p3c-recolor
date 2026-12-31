@@ -579,3 +579,22 @@ picture.
 | window      | 0.952                | +0.06 % (0.12)    | ok  |
 | lamp0       | 1.121                | -0.01 % (0.02)    | ok  |
 | lamp1       | 0.884                | +0.01 % (0.16)    | ok  |
+
+## The card patch's reference, measured anew (Dec 31)
+
+The Windows folder job failed its own check (run 52879630607): card patch 0.1336884, +0.485 % (+-0.065) from the stored
+0.1330436; the other seven rows passed. The stored value was measured before mixed cells got the mesh rows of their
+sub-layers (6fb364d2; the patch's plastics are still the blends of the scene file, its mesh changed).
+
+Criterion, written before the runs: that is the cause if Linux's processor gives the stored value with the code before
+6fb364d2 and the Windows value with the present code, each within the two runs' combined error as `run.py` computes it.
+Run 52885989613, 16 seeds of 4096 samples, seeds 501 on:
+
+| code                       | value     | against           | difference (+-)  |
+| -------------------------- | --------- | ----------------- | ---------------- |
+| before 6fb364d2 (81021b91) | 0.1329917 | stored, 0.1330436 | -0.039 % (0.094) |
+| present (45d8261c)         | 0.1336472 | Windows 0.1336884 | -0.031 % (0.094) |
+
+Both agree. `pc/expected.json` now holds the present Linux value and its error (never the Windows one, which the check
+tests), with a hash of what it was measured on (scene file, built meshes, shader and settings functions); a fast test
+(`pc/test_same_scene.py`) fails when that no longer matches. The check's limits are unchanged.

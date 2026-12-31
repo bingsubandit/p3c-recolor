@@ -12,6 +12,7 @@ blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py [-- --time|--b
 For testing the folder only: --device CPU, --minutes M, --list FILE, --skip-check (processor only)."""
 
 import hashlib
+import inspect
 import json
 import os
 import platform
@@ -105,11 +106,23 @@ def machine(cards, adapters):
 
 def card_patch_scene():
     """A hash of what the card patch renders: the scene file (its materials included), its meshes and material grid as
-    built from it, the roughness, window and samples. expected.json holds it beside the value measured with them."""
+    built from it, the roughness, window and samples, and the source of what makes the shaders and render settings.
+    expected.json holds it beside the value measured with them."""
     with open(CARD_SCENE) as f:
         spec = json.load(f)
     what = dict(spec=spec, alpha=CARD_ALPHA, patch=CARD_PATCH, spp=CARD_SPP)
+    what.update(constants=[blocks.N_REFR, check.IOR, check.CAP, sc.SENSOR_MM])
     h = hashlib.sha256(json.dumps(what, sort_keys=True).encode())
+    for made_by in (
+        check.cycles_scene,
+        sc.add_mesh,
+        sc.surface_material,
+        sc.volume,
+        sc.build,
+        sc.film,
+        sc.shot,
+    ):
+        h.update(inspect.getsource(made_by).encode())
     with tempfile.TemporaryDirectory() as tmp:
         for part in blocks.build(spec, tmp):
             h.update(part["grid"].astype("<i4").tobytes())
