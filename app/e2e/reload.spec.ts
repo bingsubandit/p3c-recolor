@@ -172,3 +172,103 @@ for (const [kind, model] of [
     await expect(page.getByText('Processing…')).toHaveCount(0);
     await expect(page.getByText('notes.txt is not a model')).toBeVisible();
   });
+
+/**
+ * Reads of chosen files that go wrong, by name: `offline.*` fails, `stalled.*` never ends; with `hold`, the cube's
+ * bytes wait for `release`, which keeps a restore under way.
+ */
+const fileReads = (page: Page, hold = false) =>
+  page.addInitScript((hold) => {
+    const real = Blob.prototype.arrayBuffer;
+    const held: (() => void)[] = [];
+    let holding = hold;
+    Object.assign(window, {
+      release: () => {
+        holding = false;
+        for (const go of held.splice(0)) go();
+      },
+    });
+    File.prototype.arrayBuffer = async function () {
+      if (this.name.startsWith('offline.'))
+        throw new DOMException('Gone', 'NotReadableError');
+      if (this.name.startsWith('stalled.')) await new Promise(() => {});
+      if (holding && this.name === 'painted_cube.3mf')
+        await new Promise<void>((go) => held.push(go));
+      return real.call(this);
+    };
+  }, hold);
+const release = (page: Page) =>
+  page.evaluate(() => (window as unknown as { release(): void }).release());
+const named = (name: string) => ({
+  name,
+  mimeType: 'application/octet-stream',
+  buffer: Buffer.from('x'),
+});
+const stored = (page: Page) =>
+  page.evaluate(() =>
+    /"project":\{/.test(localStorage.getItem('p3c-recolor.session') ?? ''),
+  );
+
+test('undo and redo do nothing while the stored model is read back', async ({ page }) => {
+  await openCube(page);
+  await fileReads(page, true);
+  await page.reload();
+  await expect(page.getByText('Processing…').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+y');
+  await release(page);
+  await expect(rows(page)).toHaveCount(3);
+  expect(await stored(page)).toBe(true);
+  await page.reload();
+  await release(page);
+  await expect(rows(page)).toHaveCount(3);
+});
+
+for (const name of ['offline.3mf', 'offline.zip']) {
+  test(`a ${name} that cannot be read is named`, async ({ page }) => {
+    await fileReads(page);
+    await page.goto('/?calphotons=100');
+    await input(page).setInputFiles(named(name));
+    await expect(page.getByText(`${name} could not be read`)).toBeVisible();
+    await expect(page.getByText('Processing…')).toHaveCount(0);
+  });
+
+  test(`a ${name} that cannot be read, opened during a restore, leaves the stored model to come back`, async ({ page }) => {
+    await openCube(page);
+    await fileReads(page, true);
+    await page.reload();
+    await expect(page.getByText('Processing…').first()).toBeVisible();
+    await input(page).setInputFiles(named(name));
+    await expect(page.getByText(`${name} could not be read`)).toBeVisible();
+    await release(page);
+    await expect(rows(page)).toHaveCount(3);
+    await expect(page.getByText(`${name} could not be read`)).toBeVisible();
+    expect(await stored(page)).toBe(true);
+  });
+}
+
+for (const how of ['added', 'opened'] as const)
+  test(`Cancel frees a file that is ${how} and never arrives`, async ({ page }) => {
+    await fileReads(page);
+    await page.goto('/?calphotons=100');
+    await input(page).setInputFiles(CUBE);
+    await expect(rows(page)).toHaveCount(3);
+    const add = async (file: string | ReturnType<typeof named>) => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        pickMenu(page, 'File', /^Add model/),
+      ]);
+      await chooser.setFiles(file);
+    };
+    if (how === 'added') await add(named('stalled.3mf'));
+    else await input(page).setInputFiles(named('stalled.3mf'));
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+    await add(CUBE);
+    await expect(
+      page.getByRole('list', { name: 'Objects' }).getByRole('listitem'),
+    ).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  });

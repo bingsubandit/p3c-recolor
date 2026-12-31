@@ -69,7 +69,10 @@ interface Streamed {
 
 async function unzip(file: File, limits: Limits): Promise<File[]> {
   if (file.size > limits.bytes) throw tooBig(file.name);
-  const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
+  const bytes = await file.arrayBuffer().catch((e: unknown) => {
+    throw new IntakeError(file.name, (e as Error).message);
+  });
+  const zip = await JSZip.loadAsync(bytes).catch(() => {
     throw new IntakeError(file.name, 'Not a readable ZIP.');
   });
   const entries = Object.values(zip.files);

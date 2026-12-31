@@ -80,6 +80,13 @@ describe('a ZIP', () => {
     expect(names(got.files)).toEqual(['a.obj']);
     expect(lost.map((e) => e.what)).toEqual(['x.zip']);
   });
+  it('whose bytes cannot be read is collected by name', async () => {
+    const gone = new File(['x'], 'gone.zip');
+    gone.arrayBuffer = () => Promise.reject(new Error('NotReadableError'));
+    const lost: IntakeError[] = [];
+    await intake([gone], undefined, lost);
+    expect(lost.map((e) => e.what)).toEqual(['gone.zip']);
+  });
   it('keeps no path that leads outside', () => {
     expect(keptPath('../../etc/a.png')).toBeNull();
     expect(keptPath('/a/b.png')).toBe('a/b.png');

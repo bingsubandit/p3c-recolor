@@ -8,7 +8,8 @@
  * - A restore at startup is the first state of the timeline, not a step: it is marked in `installed`. An open
  *   ends one that is still reading; if nothing comes of that open, the restore runs again. Until one of the two is
  *   on the plate the session is not settled and nothing is saved over the stored one.
- * - Adding and completing take turns in `addQueue`, after every open asked for before them.
+ * - Adding and completing take turns in `addQueue`, after every open asked for before them. Cancel, undo, redo and
+ *   Clear take what is in it out (a read that never ends would hold it): the numbers above keep it from acting.
  * - A model is installed only once the stored setup's table is in effect (`setupRestored`).
  */
 import { LoadError } from '../lib/load/job';
@@ -95,6 +96,11 @@ import {
   type ProjectState,
   type StoredFile,
 } from '../lib/state/session';
+function latch() {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  return { released, release };
+}
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
 /** Each file that is neither a model nor a file of one, named. */
@@ -212,6 +218,16 @@ export function useOpenModels({
   const [adding, setAdding] = useState(0);
   const addQueue = useRef(Promise.resolve());
   const addAbort = useRef(new AbortController());
+  const cancelled = useRef(latch());
+  const unlessCancelled = (p: Promise<unknown>) =>
+    Promise.race([p, cancelled.current.released]).then(() => {});
+  /** What is being added is not wanted: it is aborted and leaves the queue. */
+  const dropAdds = () => {
+    addAbort.current.abort();
+    addAbort.current = new AbortController();
+    cancelled.current.release();
+    cancelled.current = latch();
+  };
   /** stored project state applied by the next setLoaded (restore on load) */
   const restoreRef = useRef<ProjectState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -330,8 +346,7 @@ export function useOpenModels({
   /** Clear, or an open that ends a restore: whatever is still being read or converted is not wanted. */
   const dropLoads = () => {
     cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
+    dropAdds();
     texSeq.current++;
     loadSeq.current++;
     setBusy(false);
@@ -627,8 +642,18 @@ export function useOpenModels({
       }
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        const bytes = await threemf.arrayBuffer();
-        await openBytes(bytes, leaf(threemf.name), seq, glass);
+        const name = leaf(threemf.name);
+        setBusy(true);
+        let bytes: ArrayBuffer;
+        try {
+          bytes = await threemf.arrayBuffer();
+        } catch (e) {
+          if (seq !== loadSeq.current) return;
+          setBusy(false);
+          fail(`${name} could not be read`, (e as Error).message, true);
+          return;
+        }
+        await openBytes(bytes, name, seq, glass);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -701,8 +726,11 @@ export function useOpenModels({
       if (given instanceof Promise) given.catch(() => {});
       const run = async () => {
         const over = restoring ? undefined : endRestore();
-        await openNow(given, restoring, glass, lost);
-        over?.();
+        try {
+          await openNow(given, restoring, glass, lost);
+        } finally {
+          over?.();
+        }
       };
       const open =
         restoring || sessionRead.current
@@ -715,8 +743,8 @@ export function useOpenModels({
             })();
       // the restore is not waited for by name: what the user opens meanwhile is
       if (!restoring)
-        addQueue.current = Promise.allSettled([addQueue.current, open]).then(
-          () => {},
+        addQueue.current = unlessCancelled(
+          Promise.allSettled([addQueue.current, open]),
         );
       return open;
     },
@@ -1065,7 +1093,7 @@ export function useOpenModels({
     setProblem(null);
     setAdding((n) => n + 1);
     addQueue.current = addQueue.current
-      .then(() => job(seq))
+      .then(() => unlessCancelled(job(seq)))
       .finally(() => setAdding((n) => n - 1));
   };
   const addModels = (given: Given, glass?: string, lost?: IntakeError[]) => {
@@ -1253,8 +1281,7 @@ export function useOpenModels({
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
     cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
+    dropAdds();
     texSeq.current++;
     loadSeq.current++;
     texStep.current = {
