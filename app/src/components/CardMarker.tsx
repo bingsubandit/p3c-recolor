@@ -42,11 +42,11 @@ import {
 import { isDngFile } from '../lib/calibration/raw/file';
 import { DngError } from '../lib/calibration/raw/errors';
 import { detectCardInPhoto } from '../lib/calibration/cardFinderClient';
-import { refusalMessage } from '../lib/calibration/cardDetectJob';
 import {
   finderRefusal,
   needsRetake,
   shortIssue,
+  snapRefusal,
 } from '../lib/calibration/cardFinder';
 import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
@@ -669,9 +669,7 @@ export function CardMarker({
         setCornerCov(d.cov);
         setDetectNote(null);
       } else
-        setDetectNote(
-          `Kept your corners: they could not be snapped to the card edges (${refusalMessage(d.reasons).replace(/^Couldn't find the card: /, '').replace(/\.$/, '')}).`,
-        );
+        setDetectNote(snapRefusal(d.reasons));
       setRefining(false);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setRefining(false);
