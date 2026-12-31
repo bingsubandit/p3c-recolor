@@ -10,6 +10,7 @@ import {
   switchesOf,
   type LayerFilaments,
 } from './printEstimate';
+import { PAINT_SLICES, paintCode, sliceOfNormal } from './topFaceRule';
 import type { Recipe } from './types';
 
 /** Closed box w x d x h with outward triangles; `colour(face)` gives the extruder of each of the 6 faces. */
@@ -127,6 +128,19 @@ const lf = (slots: number[], first = slots, last = slots): LayerFilaments => ({
   slots,
   first,
   last,
+});
+
+describe('painted tops', () => {
+  it('counts a roof the export paints, over all the layers it spans', () => {
+    // a 60 degree slope, 10 mm high: steeper than 30 degrees, still below the wall band
+    const y = 10 / Math.tan(Math.PI / 3);
+    const positions = new Float32Array([0, 0, 0, 10, 0, 0, 10, y, 10]);
+    const slice = sliceOfNormal(0.5, 1);
+    expect(slice).toBeLessThan(PAINT_SLICES);
+    const g = sliceGeometry(positions, [1], 1, P, [paintCode(slice)]);
+    const [top] = [...g.tops.values()];
+    expect(top.layers.every((v) => v === 1)).toBe(true);
+  });
 });
 
 describe('switchesOf', () => {
