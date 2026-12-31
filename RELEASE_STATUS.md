@@ -128,9 +128,9 @@ Open technical items:
 Waiting on Maia:
 
 - T.1: the timing run on her PC. At most 1.8 s per sample: an overnight run; otherwise rethink. Then ten scenes without a readable card, 40 scenes.
-- 3A.3: the combined print and six photos of the calibration card, without the grey card (instructions). Then finder check, prediction freeze, go-ahead, and only then photos of the other two cards.
+- 3A.3: the calibration card photographed as registered (2 sessions of 3, dark cloth), without the grey card (instructions); the four photos of Dec 31 are one session without the cloth. Then prediction freeze, and only then are cards A and B read. Before they are opened: whether the Dec 30 photos of them are used.
 - 3C.2: the transparent print and nine photos (instructions).
-- The newer card finder: her first new card photos.
+- The newer card finder: further new card photos.
 - U.11 and U.19: open a joined and a split file in Bambu Studio.
 - Later: 3B.4 (a real model looked at by eye) and the sealed Bambu set (5.2).
 
