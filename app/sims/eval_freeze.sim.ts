@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { freeze3a, setup3a } from './freeze3a';
+import { requireSessionPhotos } from './lib/freezeSessions';
 
 it.skipIf(!process.env.CARD_PHOTO_DIR)(
   'evaluation freeze',
@@ -23,7 +24,7 @@ it.skipIf(!process.env.CARD_PHOTO_DIR)(
           bytes: new Uint8Array(readFileSync(join(dir, id, f))),
         })),
     }));
-    for (const s of sessions) expect(s.photos.length, s.id).toBe(3);
+    requireSessionPhotos(sessions);
     await freeze3a(await setup3a(), {
       id: 's3a',
       sessions,
