@@ -69,7 +69,10 @@ interface Streamed {
 
 async function unzip(file: File, limits: Limits): Promise<File[]> {
   if (file.size > limits.bytes) throw tooBig(file.name);
-  const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => {
+  const bytes = await file.arrayBuffer().catch((e: unknown) => {
+    throw new IntakeError(file.name, (e as Error).message);
+  });
+  const zip = await JSZip.loadAsync(bytes).catch(() => {
     throw new IntakeError(file.name, 'Not a readable ZIP.');
   });
   const entries = Object.values(zip.files);
@@ -127,11 +130,19 @@ export async function intake(
 ): Promise<{ files: File[]; container?: string }> {
   const out: File[] = [];
   let container: string | undefined;
-  for (const f of await given) {
+  const files = await given;
+  const folders = new Set(
+    files
+      .filter((f) => !isZip(f) && f.name.includes('/'))
+      .map((f) => f.name.split('/')[0]),
+  );
+  /** what each readable ZIP holds */
+  const zips: { name: string; inside: File[] }[] = [];
+  for (const f of files) {
     if (isZip(f)) {
       container ??= f.name;
       try {
-        out.push(...(await unzip(f, limits)));
+        zips.push({ name: f.name, inside: await unzip(f, limits) });
       } catch (e) {
         if (!lost) throw e;
         lost.push(e as IntakeError);
@@ -140,6 +151,19 @@ export async function intake(
       if (f.name.includes('/')) container ??= f.name.split('/')[0];
       out.push(f);
     }
+  }
+  // of several ZIPs or folders, each keeps its files under its own name, so that same names stay apart
+  const apart = folders.size + zips.length > 1;
+  const taken = new Set(folders);
+  for (const { name, inside } of zips) {
+    let own = name;
+    for (let n = 2; taken.has(own); n++) own = `${name} ${n}`;
+    taken.add(own);
+    out.push(
+      ...(apart
+        ? inside.map((f) => new File([f], `${own}/${f.name}`))
+        : inside),
+    );
   }
   return { files: out, container };
 }

@@ -234,7 +234,6 @@ import {
   clearProject,
   deleteProjectFiles,
   FILES_KEY,
-  loadProjectFiles,
   loadSession,
   saveProjectFiles,
   SESSION_VERSION,
@@ -361,6 +360,8 @@ export default function App({
   const [leftWidth, setLeftWidth] = useState(atStart.prefs.leftWidth);
   // false until the stored session has been applied: nothing is autosaved before that
   const [hydrated, setHydrated] = useState(false);
+  // the start is over, well or not: before that a step of the timeline would drop the restore
+  const [startSettled, setStartSettled] = useState(false);
   /** the stored setup is in: before that the chip would show the default set and change under the pointer */
   const [setupRead, setSetupRead] = useState(false);
   // the build plate under the model: a device preference, no undo step
@@ -662,10 +663,9 @@ export default function App({
     texSeq,
     convert,
     setupRestored,
+    restoreSession,
     setLoaded,
     openFiles,
-    restoreFiles,
-    restoreMany,
     addModels,
     addFilesTo,
     loadExample,
@@ -789,24 +789,17 @@ export default function App({
           'stub_model.3mf',
           { initial: true },
         );
-      else if (
-        sess.project &&
-        (sess.project.objects.length > 1 || sess.project.objects[0].items)
-      )
-        await restoreMany(sess.project);
-      else if (sess.project) {
-        const files = await loadProjectFiles(sess.project.objects[0].record);
-        if (files) {
-          await restoreFiles(sess.project, files);
-        }
-      }
+      await restoreSession(stub ? null : sess.project);
+      setStartSettled(true);
       setHydrated(true);
     })().catch((e: unknown) => {
+      void restoreSession(null);
+      setStartSettled(true);
       // nothing is saved over the stored session, and the user is not left in an empty editor
       setExpected(null);
       throw e;
     });
-  }, [setLoaded, openFiles, restoreMany]);
+  }, [setLoaded]);
 
   /** What gets persisted (see lib/state/session.ts); null project = nothing to restore. */
   const session = useMemo(
@@ -1041,6 +1034,7 @@ export default function App({
   });
   const stepBack = {
     undo: () => {
+      if (!startSettled) return false;
       if (clearUndoable) {
         setCleared(null);
         setupClear.undo();
@@ -1054,6 +1048,7 @@ export default function App({
       return ok;
     },
     redo: () => {
+      if (!startSettled) return false;
       cancelPending();
       const from = history.state.setup;
       const ok = history.redo();
@@ -1615,8 +1610,8 @@ export default function App({
     }),
     editMenu({
       hasModel: !!model,
-      canUndo,
-      canRedo,
+      canUndo: startSettled && canUndo,
+      canRedo: startSettled && canRedo,
       corrCount,
       rot,
       undo,
@@ -1824,8 +1819,8 @@ export default function App({
   const historyBar =
     editor || canUndo || canRedo || clearUndoable
       ? {
-          canUndo: canUndo || clearUndoable,
-          canRedo,
+          canUndo: startSettled && (canUndo || clearUndoable),
+          canRedo: startSettled && canRedo,
           undoLabel: clearUndoable ? 'Clear setup' : undoLabel,
           redoLabel,
           onUndo: undo,

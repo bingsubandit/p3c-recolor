@@ -17,12 +17,20 @@ import {
 export interface InputFile {
   name: string;
   data: Uint8Array;
+  /** of several models read together: it is another's, or theirs as much as this one's (files/match.ts) */
+  of?: 'theirs' | 'shared';
 }
+
+type Find = (ref: string, from?: string) => InputFile | undefined;
 
 const TEXTURED_EXT = ['glb', 'gltf', 'obj', 'ply', 'fbx'];
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp'];
 export const extOf = (n: string) => n.toLowerCase().split('.').pop() ?? '';
 export const isTexturedName = (n: string) => TEXTURED_EXT.includes(extOf(n));
+export const stemOf = (n: string) =>
+  leaf(n)
+    .toLowerCase()
+    .replace(/\.\w+$/, '');
 export const isSupportedName = (n: string) =>
   extOf(n) === '3mf' ||
   isTexturedName(n) ||
@@ -239,12 +247,8 @@ function lackedImages(
   );
 }
 
-async function readGltf(
-  files: InputFile[],
-  main: InputFile,
-): Promise<SourceMesh> {
+async function readGltf(main: InputFile, find: Find): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const find = fileFinder(files);
   const bytesOf = (uri: string) => find(uri, main.name)?.data;
   let data: ArrayBuffer | string;
   const isGlb =
@@ -402,13 +406,15 @@ async function readGltf(
 async function readObj(
   files: InputFile[],
   main: InputFile,
+  find: Find,
 ): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const find = fileFinder(files);
   const text = new TextDecoder().decode(main.data);
   const mtlName = /^\s*mtllib\s+(.+)$/m.exec(text)?.[1].trim();
   const mtl =
     (mtlName ? find(mtlName, main.name) : undefined) ?? otherMtl(files, main);
+  // found by `find` or not, it is one of the files the model uses
+  if (mtl) find(mtl.name);
   const lacked: string[] = [];
   type Info = { kd?: number[]; map_kd?: string };
   let infos: Record<string, Info> = {};
@@ -517,13 +523,16 @@ async function readObj(
   return lacking(b.finish('obj', 'y', warnings), has, wants);
 }
 
-/** An MTL under another name than the OBJ asks for: the one named like the OBJ, then one beside it, then any. */
+/**
+ * An MTL under another name than the OBJ asks for: the one named like the OBJ, then one beside it, then any. Of
+ * several models' MTLs, only one that is this model's alone or has its name.
+ */
 function otherMtl(files: InputFile[], main: InputFile): InputFile | undefined {
-  const mtls = files.filter((f) => extOf(f.name) === 'mtl');
-  const stemOf = (n: string) =>
-    leaf(n)
-      .toLowerCase()
-      .replace(/\.\w+$/, '');
+  const mtls = files.filter(
+    (f) =>
+      extOf(f.name) === 'mtl' &&
+      (!f.of || (f.of === 'shared' && stemOf(f.name) === stemOf(main.name))),
+  );
   const dirOf = (n: string) => parts(n).slice(0, -1).join('/');
   return (
     mtls.find((f) => stemOf(f.name) === stemOf(main.name)) ??
@@ -577,12 +586,8 @@ async function blobBytes(b: Blob): Promise<Uint8Array> {
  * centimetres per file unit (three only stores it in userData), applied so positions end up in millimetres.
  * Skinned meshes use their bind-pose geometry; animations, cameras and lights are ignored.
  */
-async function readFbx(
-  files: InputFile[],
-  main: InputFile,
-): Promise<SourceMesh> {
+async function readFbx(main: InputFile, find: Find): Promise<SourceMesh> {
   const warnings: string[] = [];
-  const find = fileFinder(files);
   const lacked: string[] = [];
   const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
 
@@ -752,14 +757,22 @@ export async function readTexturedFiles(
       'No .glb/.gltf/.obj/.ply/.fbx file among the dropped files',
     );
   const e = extOf(main.name);
+  const used = new Set([main]);
+  const finder = fileFinder(files);
+  const find: Find = (ref, from) => {
+    const hit = finder(ref, from);
+    if (hit) used.add(hit);
+    return hit;
+  };
   const mesh =
     e === 'glb' || e === 'gltf'
-      ? await readGltf(files, main)
+      ? await readGltf(main, find)
       : e === 'obj'
-        ? await readObj(files, main)
+        ? await readObj(files, main, find)
         : e === 'fbx'
-          ? await readFbx(files, main)
+          ? await readFbx(main, find)
           : readPly(main);
   if (!mesh.tris.length) throw new Error('Model has no triangles');
+  mesh.used = files.flatMap((f, i) => (used.has(f) ? [i] : []));
   return mesh;
 }

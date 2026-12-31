@@ -45,6 +45,8 @@ export interface SourceMesh {
   missing?: MissingKind[];
   /** the references to them, as written in the model or its MTL */
   wants?: string[];
+  /** the places, in the list of files read, of those it looked up and found, the model among them */
+  used?: number[];
 }
 
 /** In the order they are asked for. */

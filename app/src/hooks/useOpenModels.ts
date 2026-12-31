@@ -5,7 +5,11 @@
  * Invariants:
  * - A load is current only while its number in `loadSeq` (opening) or `texSeq` (converting) is; undo, redo and
  *   Clear raise both.
- * - A restore at startup is the first state of the timeline, not a step: it is marked in `installed`.
+ * - A restore at startup is the first state of the timeline, not a step: it is marked in `installed`. An open
+ *   ends one that is still reading; if nothing comes of that open, the restore runs again. Until one of the two is
+ *   on the plate the session is not settled and nothing is saved over the stored one.
+ * - Adding and completing take turns in `addQueue`, after every open asked for before them. Cancel, undo, redo and
+ *   Clear take what is in it out (a read that never ends would hold it): the numbers above keep it from acting.
  * - A model is installed only once the stored setup's table is in effect (`setupRestored`).
  */
 import { LoadError } from '../lib/load/job';
@@ -38,6 +42,7 @@ import {
 } from '../lib/scene/project';
 import { joinObject, objectHasEdits, removeObject } from '../lib/scene/join';
 import {
+  keptFiles,
   modelsIn,
   platesIn,
   type ModelFiles,
@@ -91,6 +96,11 @@ import {
   type ProjectState,
   type StoredFile,
 } from '../lib/state/session';
+function latch() {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  return { released, release };
+}
 const toFile = (f: StoredFile) => new File([f.data], f.name);
 const NOT_A_MODEL = 'Use 3MF, GLB, glTF, OBJ, PLY, FBX or ZIP.';
 /** Each file that is neither a model nor a file of one, named. */
@@ -111,7 +121,8 @@ export interface Problem {
   addFiles?: {
     label: string;
     kinds: readonly MissingKind[];
-    take: (files: File[]) => void;
+    /** `lost` names the ZIPs given with them that could not be read */
+    take: (files: File[], lost?: IntakeError[]) => void;
   };
 }
 
@@ -207,6 +218,16 @@ export function useOpenModels({
   const [adding, setAdding] = useState(0);
   const addQueue = useRef(Promise.resolve());
   const addAbort = useRef(new AbortController());
+  const cancelled = useRef(latch());
+  const unlessCancelled = (p: Promise<unknown>) =>
+    Promise.race([p, cancelled.current.released]).then(() => {});
+  /** What is being added is not wanted: it is aborted and leaves the queue. */
+  const dropAdds = () => {
+    addAbort.current.abort();
+    addAbort.current = new AbortController();
+    cancelled.current.release();
+    cancelled.current = latch();
+  };
   /** stored project state applied by the next setLoaded (restore on load) */
   const restoreRef = useRef<ProjectState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -322,14 +343,46 @@ export function useOpenModels({
     [seeFn, history, fileSync],
   );
 
+  /** Clear, or an open that ends a restore: whatever is still being read or converted is not wanted. */
+  const dropLoads = () => {
+    cancelConversion();
+    dropAdds();
+    texSeq.current++;
+    loadSeq.current++;
+    setBusy(false);
+    restoreRef.current = null;
+    setProcessing(false);
+  };
   // A palette is solved on the table in effect, so a model is installed only once the stored setup's table is:
   // the old spools' table is fetched, and mixes solved before it arrives can be drawn by it too, so nothing
   // would mark them stale.
   const [startup] = useState(() => {
     let done = () => {};
     const restored = new Promise<void>((resolve) => (done = resolve));
-    return { restored, done };
+    let readDone = () => {};
+    const read = new Promise<void>((resolve) => (readDone = resolve));
+    return { restored, done, read, readDone };
   });
+  /** whether the stored session has been read: before that an open waits */
+  const sessionRead = useRef(false);
+  /** the stored project while it is not on the plate; `turn` counts its reads and the opens that ended one */
+  const restoring = useRef<{
+    turn: number;
+    again: () => void;
+    settle: () => void;
+  } | null>(null);
+  /** An open ends a restore still reading; returns what to do once the open is over. */
+  const endRestore = () => {
+    const r = restoring.current;
+    if (!r || history.state.objects.length) return;
+    const turn = ++r.turn;
+    dropLoads();
+    return () => {
+      if (turn !== r.turn) return;
+      if (history.state.objects.length) r.settle();
+      else r.again();
+    };
+  };
   const setupInEffect = useCallback(async () => {
     await startup.restored;
     await Sets.setupSettled();
@@ -342,6 +395,7 @@ export function useOpenModels({
       seq = ++loadSeq.current,
       glass?: string,
     ) => {
+      if (seq !== loadSeq.current) return false;
       setBusy(true);
       try {
         const loaded = await readThreemf(bytes, addAbort.current.signal);
@@ -383,7 +437,7 @@ export function useOpenModels({
       files?: StoredFile[],
       id?: number,
       /** what was given, to try again with more if the model lacks files */
-      retry?: (more: File[]) => void,
+      retry?: NonNullable<Problem['addFiles']>['take'],
     ) => {
       const seq = ++texSeq.current;
       texStep.current.queued = false;
@@ -431,7 +485,8 @@ export function useOpenModels({
             warnings: src.warnings,
           },
           files:
-            files ??
+            (files &&
+              (Array.isArray(from) ? keptFiles(from, files, src) : files)) ??
             history.state.objects.find((o) => o.id === id)?.source.files ??
             null,
         };
@@ -502,18 +557,24 @@ export function useOpenModels({
     ) => Promise<void>
   >(async () => {});
 
-  const openFiles = useCallback(
-    async (given: Given, restoring = false, glass?: string) => {
+  const openNow = useCallback(
+    async (
+      given: Given,
+      restoring: boolean,
+      glass: string | undefined,
+      /** the ZIPs that could not be read */
+      lost: IntakeError[],
+    ) => {
       // before anything here clears the message
       const pending = problemRef.current;
       let files: File[];
       let container: string | undefined;
-      /** the ZIPs that could not be read */
-      const lost: IntakeError[] = [];
+      /** this open's number, once something of it is read */
+      let mine: number | undefined;
       // only a ZIP or a folder is read first: plain files are taken on at once
       if (isReady(given)) files = given;
       else {
-        const mine = ++loadSeq.current;
+        mine = ++loadSeq.current;
         setProblem(null);
         setBusy(true);
         try {
@@ -531,13 +592,7 @@ export function useOpenModels({
       const ok = files.filter((f) => isSupportedName(f.name));
       const complete = companionsRef.current(ok, pending);
       if (complete) {
-        complete.apart();
-        const left = [
-          ...lost.map((e) => `${e.what} could not be read`),
-          ...notModels(files),
-        ];
-        if (left.length)
-          fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL, true);
+        complete.apart(files, lost);
         return;
       }
       const models = modelsIn(ok);
@@ -562,9 +617,11 @@ export function useOpenModels({
         );
         return;
       }
-      const seq = ++loadSeq.current;
-      // before the first await: a message about a file given meanwhile is to stay
-      setProblem(null);
+      // one number for an open, so that what was asked for while it read stays wanted
+      const seq = mine ?? ++loadSeq.current;
+      // before the first await: a message about a file given meanwhile is to stay. A restore leaves the message of
+      // the open it follows
+      if (!restoring) setProblem(null);
       // another model: what is still being converted or restored is not wanted any more
       cancelConversion();
       texSeq.current++;
@@ -585,8 +642,18 @@ export function useOpenModels({
       }
       const threemf = ok.find((f) => extOf(f.name) === '3mf');
       if (threemf) {
-        const bytes = await threemf.arrayBuffer();
-        await openBytes(bytes, leaf(threemf.name), seq, glass);
+        const name = leaf(threemf.name);
+        setBusy(true);
+        let bytes: ArrayBuffer;
+        try {
+          bytes = await threemf.arrayBuffer();
+        } catch (e) {
+          if (seq !== loadSeq.current) return;
+          setBusy(false);
+          fail(`${name} could not be read`, (e as Error).message, true);
+          return;
+        }
+        await openBytes(bytes, name, seq, glass);
         return;
       }
       const main = ok.find((f) => isTexturedName(f.name));
@@ -623,8 +690,20 @@ export function useOpenModels({
           name: f.name,
           data: f.data.slice().buffer,
         }));
-        await runTextured(inputs, p, name, stored, undefined, (more) =>
-          openRef.current(withCompanions(own, more)),
+        await runTextured(
+          inputs,
+          p,
+          name,
+          stored,
+          undefined,
+          (more, broken = []) =>
+            openRef.current(
+              intake(more, undefined, broken).then(({ files }) => [
+                ...withCompanions(own, files),
+                ...files.filter((f) => !isSupportedName(f.name)),
+              ]),
+              broken,
+            ),
         );
       } catch (e) {
         if (seq !== loadSeq.current) return;
@@ -636,6 +715,41 @@ export function useOpenModels({
     },
     [openBytes, runTextured, fail, cancelConversion],
   );
+  const openFiles = useCallback(
+    (
+      given: Given,
+      restoring = false,
+      glass?: string,
+      lost: IntakeError[] = [],
+    ) => {
+      // a folder that fails while it waits is reported when its turn comes
+      if (given instanceof Promise) given.catch(() => {});
+      const run = async () => {
+        const over = restoring ? undefined : endRestore();
+        try {
+          await openNow(given, restoring, glass, lost);
+        } finally {
+          over?.();
+        }
+      };
+      const open =
+        restoring || sessionRead.current
+          ? run()
+          : (async () => {
+              setBusy(true);
+              await startup.read;
+              setBusy(false);
+              await run();
+            })();
+      // the restore is not waited for by name: what the user opens meanwhile is
+      if (!restoring)
+        addQueue.current = unlessCancelled(
+          Promise.allSettled([addQueue.current, open]),
+        );
+      return open;
+    },
+    [openNow, startup],
+  );
   const problemRef = useRef<Problem['addFiles']>(undefined);
   problemRef.current = pendingAddFiles;
   const companionsRef = useRef<
@@ -643,10 +757,19 @@ export function useOpenModels({
       files: File[],
       pending: Problem['addFiles'],
     ) =>
-      { apart: () => void; inTurn: (seq: number) => Promise<void> } | undefined
+      | {
+          apart: (files: File[], lost: IntakeError[]) => void;
+          inTurn: (
+            files: File[],
+            lost: IntakeError[],
+            seq: number,
+          ) => Promise<void>;
+        }
+      | undefined
   >(() => undefined);
-  const openRef = useRef((_: File[]) => {});
-  openRef.current = (files) => void openFiles(files);
+  const openRef = useRef((_: Given, _lost?: IntakeError[]) => {});
+  openRef.current = (given, lost) =>
+    void openFiles(given, false, undefined, lost);
 
   const loadExample = useCallback(
     async ({ file, glass }: ExampleModel) => {
@@ -807,19 +930,11 @@ export function useOpenModels({
       fail(`${what} could not be read`, (e as Error).message);
       return;
     }
+    const complete = companionsRef.current(files, pending);
+    if (complete) return complete.inTurn(files, lost, seq);
     const odd = notModels(files);
     const unread: (ModelFiles & { error: Partial<LoadError> & Error })[] =
       lost.map((error) => ({ name: error.what, files: [], error }));
-    const complete = companionsRef.current(files, pending);
-    if (complete) {
-      await complete.inTurn(seq);
-      const left = [
-        ...unread.map((m) => `${m.name} could not be read`),
-        ...odd,
-      ];
-      if (left.length) fail(left.join('. '), lost[0]?.message ?? NOT_A_MODEL);
-      return;
-    }
     const list = modelsIn(files);
     if (!list.length && !odd.length && !unread.length) {
       fail(
@@ -857,13 +972,13 @@ export function useOpenModels({
       fail(text, undefined, false, {
         label: addFilesLabel(missing),
         kinds: missing,
-        take: (more) => {
+        take: (more, broken) => {
           // a ZIP among them is opened on the way
           const all = [...again, ...more];
           // an open that put nothing on the plate stays an open, as does one Undo has emptied it of
           if ((opening && !joined) || !history.state.objects.length)
-            openRef.current(all);
-          else addModels(all);
+            openRef.current(all, broken);
+          else addModels(all, undefined, broken);
         },
       });
     };
@@ -978,94 +1093,124 @@ export function useOpenModels({
     setProblem(null);
     setAdding((n) => n + 1);
     addQueue.current = addQueue.current
-      .then(() => job(seq))
+      .then(() => unlessCancelled(job(seq)))
       .finally(() => setAdding((n) => n - 1));
   };
-  const addModels = (given: Given, glass?: string) => {
+  const addModels = (given: Given, glass?: string, lost?: IntakeError[]) => {
     // before inTurn clears the message
     const pending = problemRef.current;
-    inTurn((seq) => addNowRef.current(given, seq, pending, glass));
+    inTurn((seq) => addNowRef.current(given, seq, pending, glass, false, lost));
   };
 
   /**
    * The object read again with more files among its own, one undo step, keeping its place and size. Files that
    * change nothing are kept without a step, for what is added next.
    */
-  const completeNow = async (id: number, more: File[], seq: number) => {
-    if (seq !== loadSeq.current) return;
+  const readAgain = async (
+    id: number,
+    files: File[],
+    seq: number,
+  ): Promise<void> => {
     const was = history.state.objects.find((o) => o.id === id);
     if (!was?.source.files || !was.tex) return;
-    try {
-      const { files } = await intake(more);
-      const [m] = modelsIn(withCompanions(was.source.files.map(toFile), files));
-      const { ref } = await readModel(m, {
-        tex: was.tex,
-        mode: history.state.params.matchMode ?? 'baseline',
-        signal: addAbort.current.signal,
-      });
-      const d = history.state;
-      const now = d.objects.find((o) => o.id === id);
-      if (seq !== loadSeq.current || !now) return;
-      // converted again meanwhile: once more, on top of that
-      if (now.source !== was.source) return completeNow(id, more, seq);
-      const withRef = (source: ModelRef) => ({
-        ...d,
-        objects: d.objects.map((o) => (o.id === id ? { ...o, source } : o)),
-      });
-      const sameColours =
-        deepEqual(now.source.loaded.sourcePalette, ref.loaded.sourcePalette) &&
-        now.source.loaded.states.length === ref.loaded.states.length &&
-        now.source.loaded.states.every((v, i) => v === ref.loaded.states[i]);
-      if (
-        sameColours &&
-        deepEqual(now.source.source?.missing, ref.source?.missing)
-      ) {
-        const restored = installed.current === d;
-        history.replace(withRef({ ...now.source, files: ref.files }));
-        if (restored) installed.current = history.state;
-        return;
-      }
-      // a size or palette change still being made is of the old files
-      cancelConversion();
-      texSeq.current++;
-      texStep.current = { ...texStep.current, queued: false, running: false };
-      setProcessing(false);
-      if (sameColours) history.commit(withRef(ref), 'Add files');
-      else {
-        const edited = objectHasEdits(now, d.pal);
-        const r = withSource(d, id, ref, was.tex);
-        history.commit(
-          {
-            ...d,
-            objects: [...r.objects],
-            pal:
-              r.objects.length === 1
-                ? initPalette(r.objects, d.params, d.pal, seeFn)
-                : {
-                    ...r.pal,
-                    recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
-                      seeThroughSlot: seeFn,
-                      see: seeMatchOf(r.objects),
-                    }).recipes,
-                  },
-            selected: [],
-          },
-          'Add files',
-        );
-        if (edited)
-          setInfo('Colour edits reset', {
-            sticky: true,
-            warn: true,
-            undo: () => onUndo(),
-          });
-      }
-    } catch (e) {
-      if (seq === loadSeq.current && (e as Error).name !== 'AbortError')
-        fail(
-          `${(e as Partial<IntakeError>).what ?? was.name} could not be read`,
-          (e as Error).message,
-        );
+    const [m] = modelsIn(withCompanions(was.source.files.map(toFile), files));
+    const { ref } = await readModel(m, {
+      tex: was.tex,
+      mode: history.state.params.matchMode ?? 'baseline',
+      signal: addAbort.current.signal,
+    });
+    const d = history.state;
+    const now = d.objects.find((o) => o.id === id);
+    if (seq !== loadSeq.current || !now) return;
+    // converted again meanwhile: once more, on top of that
+    if (now.source !== was.source) return readAgain(id, files, seq);
+    const withRef = (source: ModelRef) => ({
+      ...d,
+      objects: d.objects.map((o) => (o.id === id ? { ...o, source } : o)),
+    });
+    const sameColours =
+      deepEqual(now.source.loaded.sourcePalette, ref.loaded.sourcePalette) &&
+      now.source.loaded.states.length === ref.loaded.states.length &&
+      now.source.loaded.states.every((v, i) => v === ref.loaded.states[i]);
+    if (
+      sameColours &&
+      deepEqual(now.source.source?.missing, ref.source?.missing)
+    ) {
+      const restored = installed.current === d;
+      history.replace(withRef({ ...now.source, files: ref.files }));
+      if (restored) installed.current = history.state;
+      return;
     }
+    // a size or palette change still being made is of the old files
+    cancelConversion();
+    texSeq.current++;
+    texStep.current = { ...texStep.current, queued: false, running: false };
+    setProcessing(false);
+    if (sameColours) history.commit(withRef(ref), 'Add files');
+    else {
+      const edited = objectHasEdits(now, d.pal);
+      const r = withSource(d, id, ref, was.tex);
+      history.commit(
+        {
+          ...d,
+          objects: [...r.objects],
+          pal:
+            r.objects.length === 1
+              ? initPalette(r.objects, d.params, d.pal, seeFn)
+              : {
+                  ...r.pal,
+                  recipes: solve(r.pal, sceneAreas(r.objects), d.params, {
+                    seeThroughSlot: seeFn,
+                    see: seeMatchOf(r.objects),
+                  }).recipes,
+                },
+          selected: [],
+        },
+        'Add files',
+      );
+      if (edited)
+        setInfo('Colour edits reset', {
+          sticky: true,
+          warn: true,
+          undo: () => onUndo(),
+        });
+    }
+  };
+  /** `readAgain` with what was given, and one message for all of it that could not be read. */
+  const completeNow = async (
+    id: number,
+    more: File[],
+    seq: number,
+    lost: IntakeError[] = [],
+    openAnother = false,
+  ) => {
+    if (seq !== loadSeq.current) return;
+    const was = history.state.objects.find((o) => o.id === id);
+    let odd: string[] = [];
+    let failed: Error | undefined;
+    try {
+      const { files } = await intake(more, undefined, lost);
+      odd = notModels(files);
+      await readAgain(id, files, seq);
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      failed = e as Error;
+    }
+    if (seq !== loadSeq.current) return;
+    const names = [
+      ...(failed && was ? [was.name] : []),
+      ...lost.map((e) => e.what),
+    ].join(', ');
+    const text = [
+      ...(names ? [`${names} could not be read`] : []),
+      ...odd,
+    ].join('. ');
+    if (text)
+      fail(
+        text,
+        failed?.message ?? lost[0]?.message ?? NOT_A_MODEL,
+        openAnother && !failed,
+      );
   };
   const completeRef = useRef(completeNow);
   completeRef.current = completeNow;
@@ -1084,11 +1229,15 @@ export function useOpenModels({
     );
     if (to === undefined) return undefined;
     if (to === 'pending') {
-      const take = async () => pending!.take(files);
-      return { apart: () => void take(), inTurn: take };
+      const take = async (files: File[], lost: IntakeError[]) =>
+        pending!.take(files, lost);
+      return { apart: (f, lost) => void take(f, lost), inTurn: take };
     }
-    const run = (seq: number) => completeRef.current(to, files, seq);
-    return { apart: () => inTurn(run), inTurn: run };
+    return {
+      apart: (files, lost) =>
+        inTurn((seq) => completeRef.current(to, files, seq, lost, true)),
+      inTurn: (files, lost, seq) => completeRef.current(to, files, seq, lost),
+    };
   };
   // the row that takes the keyboard focus: the first object of a split
   const [focusRow, setFocusRow] = useState<number | null>(null);
@@ -1132,8 +1281,7 @@ export function useOpenModels({
   // a texture re-reduction still running is cancelled by undo or redo: its result belongs to a state that is gone
   const cancelPending = () => {
     cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
+    dropAdds();
     texSeq.current++;
     loadSeq.current++;
     texStep.current = {
@@ -1151,28 +1299,52 @@ export function useOpenModels({
     restoreRef.current = null;
   };
 
-  const restoreFiles = useCallback(
-    async (project: ProjectState, files: StoredFile[]) => {
-      restoreRef.current = project;
-      await openFiles(files.map(toFile), true);
-      restoreRef.current = null;
-    },
-    [openFiles],
-  );
+  const readStored = async (project: ProjectState, current: () => boolean) => {
+    if (project.objects.length > 1 || project.objects[0].items)
+      return restoreMany(project);
+    const files = await loadProjectFiles(project.objects[0].record);
+    if (!files || !current()) return;
+    restoreRef.current = project;
+    await openFiles(files.map(toFile), true);
+    if (current()) restoreRef.current = null;
+  };
+  /**
+   * The stored session has been read: restore its project, if any. Resolves once that project, or what the user
+   * opened instead, is on the plate.
+   */
+  const restoreSession = (project: ProjectState | null) => {
+    const settled = new Promise<void>((resolve, reject) => {
+      if (!project) return resolve();
+      const r = {
+        turn: 0,
+        settle: () => {
+          restoring.current = null;
+          resolve();
+        },
+        again: () => {
+          const turn = ++r.turn;
+          const current = () => turn === r.turn;
+          readStored(project, current).then(
+            () => {
+              if (current()) r.settle();
+            },
+            (e: unknown) => {
+              if (current()) reject(e);
+            },
+          );
+        },
+      };
+      restoring.current = r;
+      r.again();
+    });
+    // after the read has begun, so that an open waiting for it ends it
+    sessionRead.current = true;
+    startup.readDone();
+    return settled;
+  };
   /** Files chosen for an object that lacks some: read in turn, like an added model. */
   const addFilesTo = (id: number, files: File[]) =>
     inTurn((seq) => completeRef.current(id, files, seq));
-  /** Clear: whatever is still being read or converted is not wanted. */
-  const dropLoads = () => {
-    cancelConversion();
-    addAbort.current.abort();
-    addAbort.current = new AbortController();
-    texSeq.current++;
-    loadSeq.current++;
-    setBusy(false);
-    restoreRef.current = null;
-    setProcessing(false);
-  };
   return {
     busy,
     processing,
@@ -1184,10 +1356,9 @@ export function useOpenModels({
     texSeq,
     convert,
     setupRestored: startup.done,
+    restoreSession,
     setLoaded,
     openFiles,
-    restoreFiles,
-    restoreMany,
     addModels,
     addFilesTo,
     loadExample,
