@@ -19,8 +19,20 @@ jobs:
       max-parallel: 6
       matrix:
         include:
-          - name: detect-line-24-keep
-            run: ../detect/views.py line ../../../out --samples 24 --keep --scale 1
+          - name: proof-a0.1-0
+            run: layers.py render 0.1 0/3 ../../../out
+          - name: proof-a0.1-1
+            run: layers.py render 0.1 1/3 ../../../out
+          - name: proof-a0.1-2
+            run: layers.py render 0.1 2/3 ../../../out
+          - name: proof-a0.4-0
+            run: layers.py render 0.4 0/3 ../../../out
+          - name: proof-a0.4-1
+            run: layers.py render 0.4 1/3 ../../../out
+          - name: proof-a0.4-2
+            run: layers.py render 0.4 2/3 ../../../out
+          - name: proof-time
+            run: layers.py time ../../../out --samples 2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
