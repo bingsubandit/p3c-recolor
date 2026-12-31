@@ -1,6 +1,6 @@
 # Release verification: CI, Pages, and what is deployed
 
-**Side effect:** every push to `main` that passes CI is deployed to the public site (https://bingsubandit.github.io/p3c-recolor/). Pushing is publishing. There is no staging site and no approval gate yet; plan v2 (stage 0, "Release control") requires one.
+**Side effect:** every push to `main` that passes CI is deployed to the public site (https://bingsubandit.github.io/p3c-recolor/). Pushing is publishing. There is no staging site and no approval gate.
 
 ## Inputs
 
@@ -21,7 +21,7 @@ gh run view <run_id> --log-failed                     # why CI is red
 bash tools/watch_runs.sh <run_id>                     # wait for a run to finish
 ```
 
-What is deployed (the status bar shows "Build <sha> · <date>" once a deploy of this change is live; compare content for older deploys; `BUILD_SHA` comes from the CI commit in `pages.yml`):
+What is deployed (the status bar shows "Build <sha> · <date>"; compare content to be sure; `BUILD_SHA` comes from the CI commit in `pages.yml`):
 
 ```bash
 # 1. The commit of the last Pages deployment:
@@ -38,7 +38,7 @@ curl -s https://bingsubandit.github.io/p3c-recolor/ | sha256sum    # equal hashe
 
 ## Failure handling
 
-- CI red on `main`: read the failing job, fix forward at once or revert ([`../../AGENTS.md`](../../AGENTS.md), "Git workflow"). Do not weaken a test. Earlier example: the card guards broke the calibrate e2e from b5ab358 to 9717d9d and were fixed by 0a67bd0.
+- CI red on `main`: read the failing job, fix forward at once or revert ([`../../AGENTS.md`](../../AGENTS.md), "Git workflow"). Do not weaken a test.
 - `gh api .../pages` is refused by the agent proxy ("Access to this GitHub API path is not permitted"); use the deployments API above. Missing access is not missing documentation: say so in the report.
 - The hashes differ: the served page is another commit, a cached copy, or a build with another Node version. Check the deployment sha first. Report "unverified", never "verified", on a green build alone (plan v2, "Make the current release answerable in one page").
 - LFS bandwidth errors in a workflow: see `docs/standing-rules.md`, "Git".
@@ -47,7 +47,3 @@ curl -s https://bingsubandit.github.io/p3c-recolor/ | sha256sum    # equal hashe
 
 - State three things separately: HEAD of `main`, the last commit CI passed, and the commit last deployed. They are often different commits.
 - `pages.yml` checks itself: a smoke check of the built artifact blocks the deploy (`npm run test:smoke`), and the job `verify-live` compares the served site with the built candidate (artifact `live-verification`). Report the live site "unverified" when `verify-live` is not green for the deployed commit; [`../../release/README.md`](../../release/README.md) records the last verified build.
-
-## Verified runs
-
-Dec 15 2026: `gh run list --workflow ci.yml --branch main` showed run 49557309000 for c962426 (success, 14 min 49 s; run 49548361540 for 6555219 failed earlier that day). `gh run list --workflow pages.yml` showed the deploy 49560356266 (success). The deployments API returned sha c9624264c9 created 14:15:08Z. `npm run build` at c962426 produced `dist/index.html` with sha256 `ff60f0a2...00d1`, and `curl -s https://bingsubandit.github.io/p3c-recolor/ | sha256sum` gave the same hash. `gh api .../pages` returned HTTP 403 from the proxy.
