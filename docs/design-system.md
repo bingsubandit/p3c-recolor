@@ -55,7 +55,7 @@ A dialog footer: `.footstart` keeps a button at the left (Back); `.footnote` is 
 
 Accent: main buttons, selection, sliders, focus, links, active tools, menus, match bars. It tints bars, panel heads and wells. The stage around the model is a true neutral grey. Filament controls never take the accent: they are the filament's colour. Status: green done, amber look here, red cannot continue, always with a shape or a word.
 
-Type: Figtree (SIL Open Font License, embedded from `app/src/assets/fonts/` with its licence; named under Credits and version). Sizes 12, 14, 16, 18, 22, 50; 14 is the default. Tabular figures. Space: 4 px grid. Radius: 9 controls, 14 cards, 18 dialogs. Control heights 32, 40, 48; icon targets 40, phone 44. Shadows only on things that float.
+Type: Figtree (SIL Open Font License, embedded from `app/src/assets/fonts/` with its licence; named under Credits and version). 14 px is the default size. Tabular figures. Space: 4 px grid. Sizes, radii and control heights are in `tokens.css`; icon targets 40 px, phone 44 px. Shadows only on things that float.
 
 ## Symbols
 
