@@ -15,14 +15,14 @@ a lower bound. c <= 0 (the light reference is not lighter in that channel) means
 Limit: a 1 % pixel noise may be amplified at most 3x (3 % in the normalised value), so c >= 1/3 in EVERY
 channel (`MAX_NOISE_AMPLIFICATION = 3`, `MIN_REFERENCE_CONTRAST = 1/3`).
 
-## Revision: ABSOLUTE contrast for hex-derived reference priors (lead review of 9caa405)
+## Absolute contrast for hex-derived reference priors
 
 The relative contrast c = (W - K) / W hides a channel in which W itself is almost dark (yellow as the light
 reference has about 0.02 blue: relative contrast 1.0 against black, yet the blue normalisation is mostly
-camera noise, which is partly absolute). New definition, used for the reference PRIORS (v3 pair selection,
+camera noise, which is partly absolute). This definition is used for the reference PRIORS (v3 pair selection,
 `setNeedsPaper`, the dialog note): c_abs = W_c - K_c, with linear-light reflectances relative to a perfect
 white (paper white = 1.0). A noise of 1 % of paper white on x moves q by 0.01 / c_abs, so the amplification
-is 1 / c_abs. The limit is UNCHANGED and was not tuned: amplification <= 3x, i.e. W_c - K_c >= 1/3 in every
+is 1 / c_abs. The limit is the same (not tuned): amplification <= 3x, i.e. W_c - K_c >= 1/3 in every
 channel (`MIN_ABSOLUTE_CONTRAST`). The relative form (above) stays for raw photo readings in `chooseNorm`,
 whose exposure is unknown without paper, so they cannot be put on a paper-white scale.
 
@@ -34,8 +34,8 @@ whose exposure is unknown without paper, so they cannot be put on a paper-white 
   and plate geometry are untouched.
 - Old plate (`chooseNorm`): references too alike and no white paper marked give a refusal
   (`refusal: 'low-contrast'`, no silent offset-only mode). With paper marked the paper is the light reference.
-  `REQUIRE_PAPER_WHEN_LOW_CONTRAST` (one constant) holds Maia's decision for "CMY with no black or white":
-  require paper, otherwise refuse. A row with a black reference but no white one at all keeps the old
+  `REQUIRE_PAPER_WHEN_LOW_CONTRAST` holds the owner's decision for "CMY with no black or white"
+  ([standing rules](standing-rules.md)). A row with a black reference but no white one at all keeps the old
   offset-only mode (a missing reference, not a low-contrast pair). A white that is not even brighter than the
   black (`MIN_WK_MARGIN`) keeps its legacy fallback and warning (`REFUSE_WHEN_WHITE_NOT_BRIGHTER = false`,
   pinned by `photoQuality.snapshot.test.ts`). `measureRow` still returns the offset-only numbers for a refused

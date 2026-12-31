@@ -1,6 +1,6 @@
 # Generic optics defaults and the historical owner fit
 
-Release-plan check 0B-B: no prediction may come from the owner's fitted optics unless the user's own
+No prediction may come from the owner's fitted optics unless the user's own
 calibration supplies it.
 
 ## Generic defaults (derived), `app/src/lib/genericOptics.ts`
@@ -22,7 +22,7 @@ the "E2c" clean arm of `project/test-prints/card-2026-12-13/predictions/README.m
 `WHITE_LEVEL = 0.85` (hex colours are white-normalised to this linear level) stays as a historical convention. Matching and the preview divide predictions by it
 (`app/src/lib/optimizer.ts`, `displayHex`), so white is compared with white; tables, predictions and exports stay on the unscaled level.
 
-## Automatic estimate and the built-in set (release plan 0B-C)
+## Automatic estimate and the built-in set
 
 Every set, the built-in CMYKW included, starts from the generic estimate: hex and TD through `modelFromSet` with the
 shared terms above, no calibration print. Custom sets compute it in the browser (`sets.ts`, `ensureEstimate`, started on
@@ -30,8 +30,9 @@ creation, edit and reload, reused after a reload while its `meta.estimateKey` st
 quick linear mix is shown and the trust chip says "Provisional preview"; if it fails the chip says "Simplified estimate".
 An export waits for the whole table (`finishEstimate`: it joins the running estimate or starts one), shows "Finishing the
 colour estimate for your filaments: N %" with a cancel in the export wait dialog, and solves the unlocked colours again with
-it. A partial bake (only the recipes the assignment uses, commit e064402) was tried and removed: its export differed from the
-full-estimate solve for 70 % of colours (`project/research/partial-export-2026-12-15/README.md`). A table that arrives after
+it. Do not bake only the recipes the
+assignment uses: such an export differs from the full-estimate solve for most colours
+(`project/research/partial-export-2026-12-15/README.md`). A table that arrives after
 an export (calibration, an edit) never changes the exported colours silently (`exportGuard.ts`). Each table records its prediction
 source, solver, seed and photons (`Table.prediction`). The built-in set ships the same estimate pre-baked
 (`app/src/assets/generic_table.json`, 4000 photons, seed 7; generator `tests/unit/genericTableGen.slow.test.ts`,
@@ -53,7 +54,7 @@ gamut and clamps to 0), sRGB encoded; the values are those of `fogra39ProcessSol
   test of this choice. The choice is made because FOGRA39 is a sourced standard and matches the pre-registered arm, not
   because of any score.
 - The CMY preset (`filaments.ts`) and the Bambu project template keep their own nominal hexes (`#0086D6`, `#EC008C`,
-  `#F4EE2A`); only the built-in set's C, M, Y and its pre-baked table changed.
+  `#F4EE2A`).
 
 ## The owner fit as a calibration file
 

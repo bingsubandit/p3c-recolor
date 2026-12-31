@@ -23,8 +23,8 @@ Each colour layer shows how close the predicted print is to the wanted colour as
 ## Derivation of the two computed boundaries
 
 - **Print tolerance in ΔE00 (3.3).** ISO 12647-2 gives ΔE*ab 5. ΔE*ab is converted to ΔE00 with the ratio the Paravina study measured at its acceptability point, 1.8 / 2.7 = 2/3 (the perceptibility point gives the same ratio, 0.8 / 1.2): 5 × 2/3 = 3.33.
-- **Different (6.7).** The one boundary that is a stated rule rather than a measurement: a mix that misses by more than twice the print tolerance (2 × 3.33 = 6.67) is out of tolerance by more than the tolerance itself, and is flagged as out of reach (the "far from the painted color" count and the export warning use the same number, `DIFFERENT_DE`). It replaces the old unexplained 6. If a better source for the gross-error boundary turns up, change `DIFFERENT_DE` and this table.
+- **Different (6.7).** The one boundary that is a stated rule rather than a measurement: a mix that misses by more than twice the print tolerance (2 × 3.33 = 6.67) is out of tolerance by more than the tolerance itself, and is flagged as out of reach (the "far from the painted color" count and the export warning use the same number, `DIFFERENT_DE`). If a better source for the gross-error boundary turns up, change `DIFFERENT_DE` and this table.
 
 ## No cap by prediction accuracy
 
-Maia decided (Dec 12) that the level shows only how close the proposed print colour is to the target, on the perceptual thresholds above. It is not capped or softened by how accurate the app's prediction is (about 3 to 5 ΔE00 after calibration, `data/benchmark/results.md`); the trust chip and the calibration status already say how far the prediction can be trusted. An earlier draft capped everything below 3.7 at "As close as we can predict"; it was removed.
+The owner's decision: the level shows only how close the proposed print colour is to the target, on the perceptual thresholds above. It is not capped or softened by how accurate the app's prediction is (`data/benchmark/results.md`); the trust chip and the calibration status already say how far the prediction can be trusted.

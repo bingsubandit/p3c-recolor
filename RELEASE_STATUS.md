@@ -57,7 +57,7 @@ Stage 3 items (3B tops print, 3C transparent parts), same rule:
 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 
-- the second empty session that resumes from the repository (an agent that has read it cannot be that session; a hint it needs becomes a fix to a document). Tried twice on Dec 31, not passed (first, second); repeat with another new reader after the 3A.3 score;
+- the second empty session that resumes from the repository (an agent that has read it cannot be that session; a hint it needs becomes a fix to a document). Not passed yet (first, second); repeat with another new reader after the 3A.3 score;
 - the incoming-provider rehearsal (cutover gate, access pending). The first rehearsal: rehearsals/0P-2026-12-21.md.
 
 Stage 0 in progress (handoff, "In progress"): none.
@@ -128,7 +128,7 @@ Open technical items:
 Waiting on Maia:
 
 - 3A.3: 12 RAW photos in one sitting (calibration card 2 x 3, cards A and B 3 each), black backing, no grey card (instructions).
-- T.1 (not urgent): the timing run on her PC with the folder sent Dec 31. Then ten scenes without a readable card, 40 scenes.
+- T.1 (not urgent): the timing run on her PC. Then ten scenes without a readable card, 40 scenes.
 - 3C.2: the transparent print and nine photos (instructions).
 - The newer card finder: further new card photos.
 - U.11 and U.19: open a joined and a split file in Bambu Studio.
@@ -136,6 +136,5 @@ Waiting on Maia:
 
 Loose ends (handoff):
 
-- Scratch and sim branches on origin: about 250 (git ls-remote --heads origin). Archive by commit, then delete, only with the owner's go-ahead.
-- The tag archive/pre-consolidation-2026-12 was never pushed (the agent proxy refused it). The code the research docs cite is in main's history at 91152c9.
+- Scratch and sim branches pile up on origin (git ls-remote --heads origin). Archive by commit, then delete, only with the owner's go-ahead.
 - Release control: require an explicitly approved commit for public deployment (plan v2). Do not disable hosting.
