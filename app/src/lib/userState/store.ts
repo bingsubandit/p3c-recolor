@@ -1,67 +1,35 @@
-// Reads the legacy keys (localStorage and the IndexedDB `kv` copies of big calibrations) into a UserState, and
-// loads and saves the user state's own key. Nothing here is called by the app yet and nothing legacy is changed.
-import {
-  KEYS,
-  hasIdb,
-  idbGet,
-  ls,
-  lsMem,
-  lsReadJSON,
-  lsWriteJSON,
-} from '../state/storage';
+// Reads what is stored (localStorage and the IndexedDB `kv` copies of big calibrations) into a UserState, and loads
+// and saves the user state's own key.
+import { KEYS, hasIdb, idbGet, lsMem, lsReadJSON, lsWriteJSON } from '../state/storage';
 import { readingsForSave, readingsOfText } from '../calibration/readings';
 import { toFileCalibrations } from '../calibration/recordFile';
-import { readTable, withLegacy } from '../calibration/recordStore';
-import { migrateLegacy, type LegacyTexts, type Migration } from './migrate';
+import { readTable, withSlots } from '../calibration/recordStore';
+import { slotKeyOf, type StoredTexts } from '../calibration/slotFits';
+import { userStateOfTexts, type StoredState } from './stored';
 import { parseUserState, type ParsedUserState, type UserState } from './schema';
 
-const LEGACY_KEYS = [
+const TEXT_KEYS = [
   KEYS.setup,
-  KEYS.library,
   KEYS.printedCards,
   KEYS.printedSwatches,
   KEYS.correctionsBySet,
   KEYS.viewerLight,
 ];
 
-/** localStorage keys of every per-set calibration slot. */
-function setSlotKeys(): string[] {
-  const s = ls();
-  const out: string[] = [];
-  try {
-    for (let i = 0; s && i < s.length; i++) {
-      const k = s.key(i);
-      if (k?.startsWith(KEYS.calibrationSetPrefix)) out.push(k);
-    }
-  } catch {
-    /* blocked */
-  }
-  return out;
-}
-
-/** The stored text of every legacy key; calibration slots that moved to IndexedDB are read from there. */
-export async function readLegacyTexts(): Promise<LegacyTexts> {
-  const texts: LegacyTexts = {};
+/** The stored text of every key, and of the calibration slot of every set the setup holds (also from IndexedDB). */
+export async function readStoredTexts(): Promise<StoredTexts> {
+  const texts: StoredTexts = {};
   const mem = lsMem();
   const take = (k: string) => {
     const t = mem?.getItem(k);
     if (t) texts[k] = t;
   };
-  LEGACY_KEYS.forEach(take);
-  // only for telling whether this browser used the old built-in set (defaultSets.ts)
-  take(KEYS.session);
-  take(KEYS.defaults);
-  const slots = new Set([KEYS.calibration, ...setSlotKeys()]);
-  // a set's slot may exist only in IndexedDB: the sets named by the setup and the library say which to look for
+  TEXT_KEYS.forEach(take);
   const setup = lsReadJSON(KEYS.setup) as { sets?: unknown } | null;
-  const lib = lsReadJSON(KEYS.library) as {
-    sets?: Record<string, unknown>;
-  } | null;
   const sets = Array.isArray(setup?.sets) ? setup.sets : [];
-  for (const s of sets as ({ id?: unknown } | null)[])
-    if (typeof s?.id === 'string') slots.add(KEYS.calibrationSetPrefix + s.id);
-  for (const id of Object.keys(lib?.sets ?? {}))
-    slots.add(KEYS.calibrationSetPrefix + id);
+  const slots = (sets as ({ id?: unknown } | null)[]).flatMap((s) =>
+    typeof s?.id === 'string' ? [slotKeyOf(s.id)] : [],
+  );
   for (const k of slots) {
     take(k);
     if (texts[k] === undefined && hasIdb()) {
@@ -74,29 +42,19 @@ export async function readLegacyTexts(): Promise<LegacyTexts> {
   return texts;
 }
 
-/**
- * Build the user state from everything stored now (reads only): the calibrations from the one store, with what the
- * legacy keys would add to it, everything else from the legacy keys.
- */
-export async function buildUserStateFromLegacy(
+/** The user state of everything stored now (reads only): the calibrations from the one store. */
+export async function buildUserState(
   now: Date = new Date(),
-): Promise<Migration> {
-  const texts = await readLegacyTexts();
-  const m = migrateLegacy(texts, now.toISOString());
-  const { store, tableTexts } = withLegacy(texts);
+): Promise<StoredState> {
+  const texts = await readStoredTexts();
+  const read = userStateOfTexts(texts, now.toISOString());
+  const { store, tableTexts } = withSlots(texts);
   for (const { id } of store.tables)
     tableTexts[id] ??= (await readTable(id)) ?? '';
-  const {
-    retired: _r,
-    aliases: _a,
-    supersededReadings: _s,
-    tables: _t,
-    ...state
-  } = m.state;
   return {
-    ...m,
+    ...read,
     state: {
-      ...state,
+      ...read.state,
       ...toFileCalibrations(
         store,
         tableTexts,

@@ -2,12 +2,12 @@
 // that the stored table does not turn a reference into a fit at the next start.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Cal from './calibration/store';
-import { withLegacy } from './calibration/recordStore';
+import { withSlots } from './calibration/recordStore';
 import { calibrations } from './calibration/recordStore';
 import { filamentCalStates } from './filamentStatus';
 import type { FilamentSet } from './filaments';
 import * as Sets from './sets';
-import { readLegacyTexts } from './userState/store';
+import { readStoredTexts } from './userState/store';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
@@ -80,7 +80,7 @@ describe('a fit with references', () => {
       true,
     );
     await Sets.keepActiveTable();
-    const after = withLegacy(await readLegacyTexts()).store;
+    const after = withSlots(await readStoredTexts()).store;
     expect(
       after.records.flatMap((r) =>
         r.filaments.filter((f) => !f.asReference).map((f) => f.key),

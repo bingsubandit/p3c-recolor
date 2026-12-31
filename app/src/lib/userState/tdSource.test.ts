@@ -14,7 +14,7 @@ import {
 } from './file';
 import { filamentKey, identityOfLegacy } from './identity';
 import { hydrateFromStoredUserState, writeUserState } from './runtime';
-import { buildUserStateFromLegacy } from './store';
+import { buildUserState } from './store';
 
 const mem = installMemStorage({ enumerable: true });
 beforeEach(() => mem.clear());
@@ -53,7 +53,7 @@ describe('the TD source label', () => {
 
   it('is kept in the stored user state and in a saved and loaded setup file', async () => {
     await Sets.saveSet(labelled());
-    const { state } = await buildUserStateFromLegacy();
+    const { state } = await buildUserState();
     const tds = state.filaments.filter((f) => f.tdSource);
     expect(tds.map((f) => [f.td, f.tdSource]).sort()).toEqual([
       [3, 'openprinttag'],

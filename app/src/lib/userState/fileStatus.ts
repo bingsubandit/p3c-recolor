@@ -2,7 +2,7 @@
 import { hash53 } from '../calibration/card';
 import { KEYS, lsReadJSON, lsWriteJSON } from '../state/storage';
 import type { UserState } from './schema';
-import { buildUserStateFromLegacy } from './store';
+import { buildUserState } from './store';
 
 export interface FileMark {
   at: string;
@@ -33,13 +33,13 @@ export function setupFingerprint(state: UserState): string {
       ...rest,
       printers: printers.map(({ heads: _h, ...p }) => p),
       loadouts: loadouts.map(({ printerId: _p, ...l }) => l),
-      calibrations: calibrations.map(({ legacyTable: _t, ...c }) => c),
+      calibrations,
     }),
   );
 }
 
 export const currentFingerprint = async (): Promise<string> =>
-  setupFingerprint((await buildUserStateFromLegacy()).state);
+  setupFingerprint((await buildUserState()).state);
 
 const listeners = new Set<() => void>();
 let version = 0;

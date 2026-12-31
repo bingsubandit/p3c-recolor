@@ -1,17 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeIdb, removeFakeIdb } from '../../../tests/helpers/fakeIdb';
+import { slotFits, type StoredTexts } from '../calibration/slotFits';
+import { legacySet, SETUP_VERSION } from '../defaultSets';
 import { BUILTIN_SET } from '../filaments';
 import { P3C_ID } from '../printers';
 import { KEYS, idbPut } from '../state/storage';
 import { LIGHT_KEY } from '../viewerLightPrefs';
 import { filamentKey, identityOfLegacy } from './identity';
-import { migrateLegacy, type LegacyTexts } from './migrate';
+import { userStateOfTexts } from './stored';
 import { parseUserState } from './schema';
 import {
-  buildUserStateFromLegacy,
+  buildUserState,
   loadUserState,
-  readLegacyTexts,
+  readStoredTexts,
   saveUserState,
 } from './store';
 import { installMemStorage } from '../../../tests/helpers/memStorage';
@@ -25,6 +27,8 @@ const BUILTIN_KEYS = BUILTIN_SET.filaments.map((f) =>
   filamentKey(identityOfLegacy(f)),
 );
 const j = JSON.stringify;
+/** A stored setup that lists the set of the particular spools, whose calibration has the key of its own. */
+const SPOOLS = j({ v: SETUP_VERSION, sets: [legacySet()] });
 
 /** A small synthetic calibration slot (the CalibrationFile of calibration/store.ts) for `n` filaments. */
 function slot(
@@ -117,28 +121,22 @@ describe('filament identity', () => {
 
 describe('the owner Dec 10 calibration file', () => {
   it.skipIf(!existsSync(ownerFile))(
-    'maps to the built-in identities and matches the built-in loadout',
+    'maps to the built-in identities',
     () => {
       const text = readFileSync(ownerFile, 'utf8');
-      const m = migrateLegacy({ [KEYS.calibration]: text }, AT);
-      expect(m.report.skipped).toEqual([]);
-      const rec = m.state.calibrations[0];
-      expect(m.state.calibrations).toHaveLength(1);
-      expect(rec.held).toBeUndefined();
-      expect(rec.filaments.map((f) => f.key)).toEqual(BUILTIN_KEYS);
-      expect(rec.printerModel).toBe(P3C_ID);
-      expect(rec.source).toBe('import');
-      const builtin = m.state.loadouts.find((l) => l.id === BUILTIN_SET.id)!;
-      expect(builtin.heads).toEqual(BUILTIN_KEYS);
-      // the file's own pre-correction identity names other hexes; the keys do not depend on them
-      expect(m.state.filaments.map((f) => f.key)).toEqual(
-        [...BUILTIN_KEYS].sort(),
-      );
+      const m = slotFits({
+        [KEYS.setup]: SPOOLS,
+        [KEYS.calibration]: text,
+      });
+      expect(m.skipped).toEqual([]);
+      expect(m.fits.map((f) => f.optics.key)).toEqual(BUILTIN_KEYS);
+      expect(m.fits.every((f) => f.meta.printerModel === P3C_ID)).toBe(true);
+      expect(m.fits[0].meta.source).toBe('import');
     },
   );
 });
 
-describe('legacy shapes', () => {
+describe('stored shapes', () => {
   const custom = {
     id: 'set-a',
     name: 'Mine',
@@ -161,6 +159,7 @@ describe('legacy shapes', () => {
     ],
   };
   const setup = {
+    v: SETUP_VERSION,
     printers: [
       {
         id: 'p-x',
@@ -183,7 +182,7 @@ describe('legacy shapes', () => {
   };
 
   it('setup: printers, custom sets as loadouts, filaments with attributes, active ids', () => {
-    const m = migrateLegacy({ [KEYS.setup]: j(setup) }, AT);
+    const m = userStateOfTexts({ [KEYS.setup]: j(setup) }, AT);
     const s = m.state;
     expect(s.printers.map((p) => p.id)).toEqual(['bambu-p3c', 'p-x'].sort());
     expect(s.printers.find((p) => p.id === 'p-x')).toMatchObject({
@@ -206,188 +205,41 @@ describe('legacy shapes', () => {
     expect(s.active).toEqual({ printerId: 'p-x', loadoutId: 'set-a' });
   });
 
-  const entry = (name: string, extra: Record<string, unknown> = {}) => ({
-    id: `acme|${name}|#aa0000|3`,
-    brand: 'Acme',
-    name,
-    hex: '#aa0000',
-    td: 3,
-    optics: { mut: [1, 2, 3], alb: [0.1, 0.2, 0.3] },
-    fittedAt: '2026-12-01T00:00:00.000Z',
-    source: 'calibration',
-    ...extra,
-  });
-  const shared = (fittedAt: string) => ({
-    rback: 0.9,
-    ri: 1.4,
-    layer: 0.2,
-    depth: 3,
-    fittedAt,
-  });
-
-  it('library: per-set fits grouped by fit time with the matching shared terms; other family and printer kept', () => {
-    const lib = {
-      version: 2,
-      entries: {},
-      perSet: true,
-      sets: {
-        'set-a': {
-          version: 2,
-          entries: {
-            a: entry('Red', {
-              printer: 'bambu-p1s',
-              other: {
-                family: 'v2',
-                optics: { mut: [4, 5, 6], alb: [0.4, 0.5, 0.6] },
-                g: 0.3,
-                fittedAt: '2026-12-02T00:00:00.000Z',
-                source: 'import',
-              },
-            }),
-            b: entry('Blue'),
-            c: entry('Green', { fittedAt: '2026-11-01T00:00:00.000Z' }),
-          },
-          sharedByFamily: { v1: shared('2026-12-01T00:00:00.000Z') },
-        },
-      },
-    };
-    const m = migrateLegacy({ [KEYS.library]: j(lib) }, AT);
-    const v1 = m.state.calibrations.filter((c) => c.family === 'v1');
-    const v2 = m.state.calibrations.filter((c) => c.family === 'v2');
-    expect(v2).toHaveLength(1);
-    expect(v2[0].filaments[0]).toMatchObject({ g: 0.3 });
-    expect(v2[0].source).toBe('import');
-    // Blue (P3C) and Green (older) are separate fits; Red was made on another printer
-    expect(
-      v1.map((c) => [c.printerModel, c.filaments.map((f) => f.key)]),
-    ).toEqual(
-      expect.arrayContaining([
-        ['bambu-p1s', ['acme||red|pla']],
-        [P3C_ID, ['acme||blue|pla']],
-        [P3C_ID, ['acme||green|pla']],
-      ]),
-    );
-    const blue = v1.find((c) => c.filaments[0].key === 'acme||blue|pla')!;
-    expect(blue.shared).toMatchObject({ rback: 0.9 });
-    expect(blue.setId).toBe('set-a');
-    const green = v1.find((c) => c.filaments[0].key === 'acme||green|pla')!;
-    expect(green.shared).toBeUndefined(); // only the newest fit's shared terms were stored: not guessed
-    expect(green.provenance).toMatch(/not stored/);
-  });
-
-  it('a stamped id: entry maps to the set filament it belongs to (material from the set)', () => {
-    const lib = {
-      version: 2,
-      entries: {},
-      sets: {
-        'set-a': {
-          version: 2,
-          entries: { 'id:f1': entry('Red', { id: 'id:f1' }) },
-        },
-      },
-    };
-    const m = migrateLegacy(
-      { [KEYS.setup]: j(setup), [KEYS.library]: j(lib) },
-      AT,
-    );
-    expect(m.state.calibrations[0].filaments[0].key).toBe('acme||red|petg');
-  });
-
-  it('quarantined fits and old shared entries are held, out of matching', () => {
-    const lib = {
-      version: 2,
-      entries: { x: entry('Old') },
-      quarantine: {
-        entries: { 'q|v1': entry('Held') },
-        shared: shared('2026-12-01T00:00:00.000Z'),
-      },
-    };
-    const m = migrateLegacy({ [KEYS.library]: j(lib) }, AT);
-    expect(m.state.calibrations).toHaveLength(2);
-    expect(m.state.calibrations.every((c) => c.held)).toBe(true);
-    expect(
-      m.state.calibrations.find(
-        (c) => c.filaments[0].key === 'acme||held|pla',
-      )?.shared,
-    ).toMatchObject({ rback: 0.9 });
-  });
-
-  it('slots: a calibration with identity is mapped by identity, one without is held, an estimate is skipped', () => {
+  it('slots: a calibration is mapped by identity, one that names none and an estimate are skipped', () => {
     const ident = identityOf(custom.filaments.map((f) => ({ ...f })));
-    const texts: LegacyTexts = {
-      [KEYS.setup]: j(setup),
-      [KEYS.calibration]: j(
+    const sets = ['set-a', 'set-b', 'set-c'].map((id) => ({ ...custom, id }));
+    const m = slotFits({
+      [KEYS.setup]: j({ ...setup, sets }),
+      [`${KEYS.calibrationSetPrefix}set-a`]: j(
         slot(2, {
           fittedAt: '2026-12-03T00:00:00.000Z',
           identity: ident,
           before: 5,
           after: 2,
-          partial: true,
         }),
-      ),
-      [`${KEYS.calibrationSetPrefix}set-a`]: j(
-        slot(2, { fittedAt: '2026-12-04T00:00:00.000Z', printer: 'bambu-p1s' }),
       ),
       [`${KEYS.calibrationSetPrefix}set-b`]: j(
         slot(2, { fittedAt: '2026-12-05T00:00:00.000Z', uncalibrated: true }),
       ),
-    };
-    const m = migrateLegacy(texts, AT);
-    const mapped = m.state.calibrations.find((c) => !c.held)!;
-    expect(mapped.filaments.map((f) => f.key)).toEqual([
+      [`${KEYS.calibrationSetPrefix}set-c`]: j(
+        slot(2, { identity: '[["a","b"]]' }),
+      ),
+    });
+    expect(m.fits.map((f) => f.optics.key)).toEqual([
       'acme||red|petg',
       '||plain|pla',
     ]);
-    expect(mapped.summary).toEqual({ before: 5, after: 2, partial: true });
-    expect(mapped.legacyTable?.order).toEqual(
-      mapped.filaments.map((f) => f.key),
-    );
-    const held = m.state.calibrations.find((c) => c.held)!;
-    expect(held.printerModel).toBe('bambu-p1s');
-    expect(held.filaments.map((f) => f.key)).toEqual(['?slot|1', '?slot|2']);
-    expect(m.report.skipped).toEqual([
+    expect(m.fits[0].meta.summary).toEqual({ before: 5, after: 2 });
+    expect(m.skipped).toEqual([
       {
         where: `${KEYS.calibrationSetPrefix}set-b`,
         reason: 'an automatic estimate, not a calibration',
       },
-    ]);
-  });
-
-  it('a slot and the library group it contains are one record', () => {
-    const ident = identityOf([
-      { brand: 'Acme', name: 'Red', hex: '#aa0000', td: 3 },
-    ]);
-    const e = entry('Red');
-    const lib = {
-      version: 2,
-      entries: {},
-      sets: {
-        'set-a': {
-          version: 2,
-          entries: {
-            a: { ...e, optics: { mut: [1, 1.5, 2], alb: [0.1, 0.6, 1.1] } },
-          },
-        },
+      {
+        where: `${KEYS.calibrationSetPrefix}set-c`,
+        reason: 'does not say which filaments it is for',
       },
-    };
-    const texts = {
-      [KEYS.setup]: j({
-        ...setup,
-        sets: [
-          {
-            ...custom,
-            filaments: [
-              { slot: 1, brand: 'Acme', name: 'Red', hex: '#aa0000', td: 3 },
-            ],
-          },
-        ],
-      }),
-      [KEYS.library]: j(lib),
-      [`${KEYS.calibrationSetPrefix}set-a`]: j(
-        slot(1, { fittedAt: '2026-12-01T00:00:00.000Z', identity: ident }),
-      ),
-    };
-    expect(migrateLegacy(texts, AT).state.calibrations).toHaveLength(1);
+    ]);
   });
 
   it('corrections by material are read', () => {
@@ -405,7 +257,7 @@ describe('legacy shapes', () => {
         },
       },
     };
-    const m = migrateLegacy({ [KEYS.correctionsBySet]: j(v2) }, AT);
+    const m = userStateOfTexts({ [KEYS.correctionsBySet]: j(v2) }, AT);
     expect(m.state.corrections).toMatchObject([
       {
         parts: [
@@ -417,7 +269,7 @@ describe('legacy shapes', () => {
   });
 
   it('viewer light is read; printed cards with a wrong id are skipped', () => {
-    const m = migrateLegacy(
+    const m = userStateOfTexts(
       {
         [KEYS.viewerLight]: j({ id: 'no-such', dirs: {} }),
         [KEYS.printedCards]: j([
@@ -428,27 +280,29 @@ describe('legacy shapes', () => {
     );
     expect(m.state.prefs?.viewerLight).toMatchObject({ dirs: {} });
     expect(m.state.printedCards).toBeUndefined();
-    expect(m.report.skipped[0].where).toBe(`${KEYS.printedCards}[0]`);
+    expect(m.skipped[0].where).toBe(`${KEYS.printedCards}[0]`);
   });
 });
 
 describe('corrupt and partial data', () => {
-  it('never throws, skips with a reason and still yields the built-in loadout', () => {
-    const texts: LegacyTexts = {};
+  it('never throws, skips with a reason and still yields the default loadout', () => {
+    const texts: StoredTexts = {};
     for (const k of Object.values(KEYS)) texts[k] = '{nope';
-    texts[`${KEYS.calibrationSetPrefix}z`] = '[]';
-    const m = migrateLegacy(texts, AT);
-    expect(m.report.skipped.length).toBeGreaterThan(5);
-    expect(m.report.skipped.every((s) => s.reason)).toBe(true);
+    const m = userStateOfTexts(texts, AT);
+    expect(m.skipped.length).toBeGreaterThan(3);
+    expect(m.skipped.every((s) => s.reason)).toBe(true);
     expect(m.state.calibrations).toEqual([]);
-    expect(m.state.loadouts.map((l) => l.id)).toEqual([BUILTIN_SET.id]);
+    expect(m.state.loadouts.map((l) => l.id)).toEqual(['cmykw-generic']);
   });
   it.each([
     [
       'wrong shapes',
       {
-        [KEYS.setup]: j({ printers: [1], sets: [{ name: 3 }] }),
-        [KEYS.library]: j({ entries: [] }),
+        [KEYS.setup]: j({
+          v: SETUP_VERSION,
+          printers: [1],
+          sets: [{ name: 3 }],
+        }),
         [KEYS.correctionsBySet]: j({ sets: { b: { c: 4 } } }),
         [KEYS.printedCards]: j({}),
       },
@@ -456,29 +310,16 @@ describe('corrupt and partial data', () => {
     [
       'bad optics',
       {
+        [KEYS.setup]: SPOOLS,
         [KEYS.calibration]: j(slot(2, {}, { mut: [[1, 2], [3]] })),
-        [KEYS.library]: j({
-          entries: {},
-          sets: { s: { entries: { a: { name: 'x', optics: { mut: 1 } } } } },
-        }),
       },
     ],
-    [
-      'identity of the wrong length',
-      { [KEYS.calibration]: j(slot(2, { identity: '[["a","b"]]' })) },
-    ],
   ])('%s', (_n, texts) => {
-    expect(() => migrateLegacy(texts, AT)).not.toThrow();
-  });
-  it('an identity of the wrong length holds the slot instead of guessing', () => {
-    const m = migrateLegacy(
-      { [KEYS.calibration]: j(slot(2, { identity: '[["a","b"]]' })) },
-      AT,
-    );
-    expect(m.state.calibrations[0].held).toBe(true);
+    expect(() => userStateOfTexts(texts, AT)).not.toThrow();
+    expect(() => slotFits(texts)).not.toThrow();
   });
   it('nothing stored gives the built-in set and printer only', () => {
-    const m = migrateLegacy({}, AT);
+    const m = userStateOfTexts({}, AT);
     expect(m.state.calibrations).toEqual([]);
     expect(m.state.printers.map((p) => p.id)).toEqual([P3C_ID]);
     expect(m.state.active).toBeUndefined();
@@ -486,8 +327,9 @@ describe('corrupt and partial data', () => {
 });
 
 describe('idempotence and the validator', () => {
-  const texts = (): LegacyTexts => ({
+  const texts = (): StoredTexts => ({
     [KEYS.setup]: j({
+      v: SETUP_VERSION,
       printers: [],
       sets: [
         { id: 's', name: 'S', filaments: [{ name: 'Red', hex: '#aa0000' }] },
@@ -495,39 +337,17 @@ describe('idempotence and the validator', () => {
       printerId: 'bambu-p3c',
       setId: 's',
     }),
-    [KEYS.calibration]: j(
-      slot(5, { fittedAt: AT, identity: identityOf(BUILTIN_SET.filaments) }),
-    ),
-    [KEYS.library]: j({
-      version: 2,
-      entries: {},
-      sets: {
-        s: {
-          version: 2,
-          entries: {
-            a: {
-              id: '|red|#aa0000|',
-              name: 'Red',
-              hex: '#aa0000',
-              optics: { mut: [1, 2, 3], alb: [1, 2, 3] },
-              fittedAt: AT,
-              source: 'calibration',
-            },
-          },
-        },
-      },
-    }),
     [KEYS.viewerLight]: j({ id: 'colour-true', dirs: {} }),
   });
-  it('migrating twice gives the same document, and it survives a JSON round trip through the validator', () => {
-    const a = migrateLegacy(texts(), AT);
-    expect(migrateLegacy(texts(), AT)).toEqual(a);
+  it('reading twice gives the same document, and it survives a JSON round trip through the validator', () => {
+    const a = userStateOfTexts(texts(), AT);
+    expect(userStateOfTexts(texts(), AT)).toEqual(a);
     const back = parseUserState(JSON.parse(j(a.state)));
     expect(back.problems).toEqual([]);
     expect(back.state).toEqual(JSON.parse(j(a.state)));
   });
   it('the validator drops bad items with a reason and refuses other documents', () => {
-    const good = migrateLegacy(texts(), AT).state;
+    const good = userStateOfTexts(texts(), AT).state;
     const doc = {
       ...good,
       filaments: [...good.filaments, { key: 3 }, good.filaments[0]],
@@ -561,7 +381,9 @@ describe('reading storage', () => {
     mem.set(
       KEYS.setup,
       j({
+        v: SETUP_VERSION,
         sets: [
+          legacySet(),
           {
             id: 'big',
             name: 'Big',
@@ -583,12 +405,12 @@ describe('reading storage', () => {
     );
     await idbPut('kv', `${KEYS.calibrationSetPrefix}big`, text);
     const before = [...mem.entries()];
-    const texts = await readLegacyTexts();
+    const texts = await readStoredTexts();
     expect(texts[`${KEYS.calibrationSetPrefix}big`]).toBe(text);
     expect(Object.keys(texts)).toEqual(
       expect.arrayContaining([KEYS.setup, KEYS.calibration, KEYS.viewerLight]),
     );
-    const m = await buildUserStateFromLegacy(new Date(AT));
+    const m = await buildUserState(new Date(AT));
     // both slots' filaments, from either storage
     expect(
       m.state.calibrations.flatMap((c) => c.filaments.map((f) => f.key)),
@@ -605,7 +427,7 @@ describe('reading storage', () => {
     ]);
   });
   it('saves and loads its own key, and an unreadable stored copy loads as nothing', () => {
-    const s = migrateLegacy({}, AT).state;
+    const s = userStateOfTexts({}, AT).state;
     expect(saveUserState(s)).toBe(true);
     expect(loadUserState().state).toEqual(s);
     mem.set(KEYS.userState, '{nope');

@@ -45,13 +45,6 @@ describe('storage failure', () => {
     S.lsRemove('j');
     expect(S.lsReadJSON('j')).toBeNull();
   });
-
-  it('the filament library still round-trips in memory', async () => {
-    const L = await import('../calibration/library');
-    const lib = L.loadLibrary();
-    L.saveLibrary({ ...lib, entries: { x: { hex: '#fff' } as never } });
-    expect(Object.keys(L.loadLibrary().entries)).toEqual(['x']);
-  });
 });
 
 describe('storage that cannot even be read (cookies blocked)', () => {
@@ -94,9 +87,8 @@ describe('storage that cannot even be read (cookies blocked)', () => {
       const S = await import('./storage');
       expect(S.hasIdb()).toBe(false);
       expect(await S.idbPut('kv', 'x', 1)).toBe(false);
-      const L = await import('../calibration/library');
-      L.saveLibrary({ ...L.loadLibrary(), entries: { x: {} as never } });
-      expect(Object.keys(L.loadLibrary().entries)).toEqual(['x']);
+      expect(S.lsWriteJSON('x', 1)).toBe(false);
+      expect(S.lsReadJSON('x')).toBe(1);
       expect(S.storageFailed()).toBe(true);
     } finally {
       restore();

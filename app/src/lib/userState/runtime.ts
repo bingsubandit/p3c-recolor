@@ -1,5 +1,5 @@
 // The app's use of the stored user state (`p3c-recolor.user-state.v1`): it is written whenever the setup, a
-// calibration or a correction changes, and read back when this browser has none of the older keys.
+// calibration or a correction changes, and read back when this browser has no stored setup.
 import * as Cal from '../calibration/store';
 import * as Corr from '../corrections';
 import { DEFAULT_SET_ID } from '../filaments';
@@ -12,9 +12,9 @@ import { withDataLock } from './lock';
 import { applyImport, planImport } from './file';
 import type { UserState } from './schema';
 import {
-  buildUserStateFromLegacy,
+  buildUserState,
   loadUserState,
-  readLegacyTexts,
+  readStoredTexts,
   saveUserState,
 } from './store';
 
@@ -29,14 +29,14 @@ const withoutTables = ({
 }: UserState): UserState => ({
   ...s,
   calibrations: s.calibrations.map(
-    ({ legacyTable: _t, readings: _r, ...r }) => r,
+    ({ readings: _r, ...r }) => r,
   ),
 });
 
 /** Write the current user state to its own key. */
 export const writeUserState = (): Promise<boolean> =>
   withDataLock(async () => {
-    const { state } = await buildUserStateFromLegacy();
+    const { state } = await buildUserState();
     return saveUserState(withoutTables(state));
   });
 
@@ -87,22 +87,12 @@ export function followOtherTabs(): () => void {
   return () => removeEventListener('storage', on);
 }
 
-/**
- * A browser that has a stored user state but none of the older keys (they were removed, or this is a later version
- * that no longer writes them) gets its setup back from it. Returns whether it did.
- */
+/** A browser that has a stored user state but no stored setup gets its setup back from it. Returns whether it did. */
 export async function hydrateFromStoredUserState(): Promise<boolean> {
   const saved = loadUserState().state;
   if (!saved) return false;
-  const texts = await readLegacyTexts();
-  const legacy = Object.keys(texts).filter(
-    (k) =>
-      k === KEYS.setup ||
-      k === KEYS.library ||
-      k === KEYS.calibration ||
-      k.startsWith(KEYS.calibrationSetPrefix),
-  );
-  if (legacy.length) return false;
+  const texts = await readStoredTexts();
+  if (texts[KEYS.setup]) return false;
   const plan = await planImport(saved);
   const stored = plan.state;
   const something =

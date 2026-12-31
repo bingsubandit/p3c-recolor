@@ -25,7 +25,6 @@ import { hash53, type CardPlan } from './card';
 import type { ShotFacts } from './photos';
 import { readingSes } from './cardCoverageRun';
 import type { DroppedReading } from './combine';
-import { loadLibrary, type Library } from './library';
 import { calibrations } from './recordStore';
 import type { MeasuredNub } from './measure';
 import { buildObservations } from './observations';
@@ -307,20 +306,12 @@ async function entries(): Promise<unknown[]> {
 }
 
 /** Fit times that a stored fit still has: their blocks are not superseded. */
-function liveFitTimes(lib: Library, out = new Set<string>()): Set<string> {
-  const parts = [lib, ...Object.values(lib.sets ?? {})];
-  for (const l of [...parts, lib.quarantine, lib.history])
-    for (const e of Object.values(l?.entries ?? {})) {
-      out.add(e.fittedAt);
-      if (e.other) out.add(e.other.fittedAt);
-    }
-  for (const r of calibrations().records) out.add(r.fittedAt);
-  return out;
-}
+const liveFitTimes = (): Set<string> =>
+  new Set(calibrations().records.map((r) => r.fittedAt));
 
 /** Returns the blocks that were stored. */
 async function save(all: unknown[]): Promise<unknown[]> {
-  const live = liveFitTimes(loadLibrary());
+  const live = liveFitTimes();
   const at = (x: unknown) => String((x as { fittedAt?: unknown }).fittedAt);
   // the order blocks are given up in
   const victims = [...all].sort(

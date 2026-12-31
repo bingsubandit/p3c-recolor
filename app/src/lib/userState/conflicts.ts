@@ -2,7 +2,7 @@
 import type { Ring } from '../setupStatus';
 import type { ImportPlan } from './file';
 import type { UserState } from './schema';
-import { buildUserStateFromLegacy } from './store';
+import { buildUserState } from './store';
 
 export interface Version {
   name: string;
@@ -47,7 +47,7 @@ function loadoutVersion(state: UserState, id: string): Version | undefined {
 }
 
 export async function conflictRows(plan: ImportPlan): Promise<ConflictRow[]> {
-  const mine = (await buildUserStateFromLegacy()).state;
+  const mine = (await buildUserState()).state;
   const file = plan.state;
   const versionIn = (
     state: UserState,

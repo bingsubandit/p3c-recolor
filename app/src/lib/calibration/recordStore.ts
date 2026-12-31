@@ -1,12 +1,11 @@
 // Storage of the one calibration store: the records under one localStorage key, the kept tables in IndexedDB (or
 // localStorage without it). Every change is made to what is stored now, so tabs never write over each other. Stored
-// data that cannot be read is never overwritten. The legacy keys are only read. When the migration cannot be saved
-// the store lives in memory for the session and nothing of it is written.
+// data that cannot be read is never overwritten. When the store cannot be saved it lives in memory for the session
+// and nothing of it is written.
 import {
   KEYS,
   hasIdb,
   idbGet,
-  idbKeys,
   idbWrite,
   ls,
   keepDamaged,
@@ -15,15 +14,15 @@ import {
   setCalibrationsSetAside,
 } from '../state/storage';
 import { parseUserState, emptyUserState } from '../userState/schema';
-import type { LegacyTexts } from '../userState/migrate';
-import { readLegacyTexts } from '../userState/store';
+import { readStoredTexts } from '../userState/store';
 import { addFits, emptyStore, stable, type CalibrationStore } from './records';
 import { hash53 } from './card';
 import {
-  migrateToRecords,
+  slotFits,
   tableId,
-  type RecordsMigration,
-} from './recordsMigrate';
+  type SlotFits,
+  type StoredTexts,
+} from './slotFits';
 
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -279,11 +278,11 @@ async function writeTable(id: string, text: string): Promise<boolean> {
 export async function keepTable(
   order: readonly string[],
   text: string,
-  /** the stored key `text` is in, when the store has its fits: the migration need not read it again */
+  /** the stored key `text` is in, when the store has its fits: `syncStore` need not read it again */
   from?: string,
 ): Promise<boolean> {
   // a session the browser refused tries again first, the tables included
-  if (session) await migrateStored();
+  if (session) await syncStore();
   const j = JSON.parse(text) as {
     model: { mut: number[][]; albedo: number[][] };
     table: unknown;
@@ -308,24 +307,13 @@ export async function keepTable(
   return !unsaved && !storeUnsaved();
 }
 
-/** Every legacy text, also a calibration slot in IndexedDB whose set nothing names any more. */
-async function storedTexts(): Promise<LegacyTexts> {
-  const texts = await readLegacyTexts();
-  for (const k of await idbKeys('kv'))
-    if (k.startsWith(KEYS.calibrationSetPrefix) && texts[k] === undefined) {
-      const t = await idbGet<string>('kv', k);
-      if (typeof t === 'string') texts[k] = t;
-    }
-  return texts;
-}
-
 /**
- * `into` with what a migration found. A table of a text that was taken in before is only added where the store has
+ * `into` with what the slots hold. A table of a text that was taken in before is only added where the store has
  * none of its filaments and optics: the app writes such texts itself, with the same fits.
  */
 function merged(
   into: CalibrationStore,
-  m: RecordsMigration,
+  m: SlotFits,
   failed: ReadonlySet<string> = new Set(),
 ): CalibrationStore {
   const next = addFits(into, m.fits);
@@ -339,45 +327,39 @@ function merged(
   );
   const taken = { ...into.taken, ...m.hashes };
   for (const id of failed) taken[m.from[id]] = `!${m.hashes[m.from[id]]}`;
-  const aside = [
-    ...new Map(
-      [...(into.aside ?? []), ...m.aside].map((x) => [stable(x), x]),
-    ).values(),
-  ];
   return {
     ...next,
     tables: [...next.tables, ...tables],
     ...(Object.keys(taken).length ? { taken } : {}),
-    ...(aside.length ? { aside } : {}),
   };
 }
 
-/** The store as the legacy keys add to it, without writing anything (for reports and exports). */
-export function withLegacy(texts: LegacyTexts): {
+/** The store as the stored calibrations of the sets add to it, without writing anything (for exports). */
+export function withSlots(texts: StoredTexts): {
   store: CalibrationStore;
   tableTexts: Record<string, string>;
 } {
-  const m = migrateToRecords(texts, calibrations().taken);
+  const m = slotFits(texts, calibrations().taken);
   return { store: merged(calibrations(), m), tableTexts: m.tableTexts };
 }
 
-export interface Migrated {
+export interface Synced {
   /** what to use: the stored store when `saved`, else one for this session */
   store: CalibrationStore;
-  /** written, read back and equal; false: the old keys stay in use and the next start tries again */
+  /** written, read back and equal; false: the next start tries again */
   saved: boolean;
 }
 
 /**
- * Bring what the legacy keys hold into the store, on top of what it holds already (so it may run at every start,
- * and picks up what an old tab wrote since). The tables are written before the records that list them; a table the
- * browser does not take is left out and tried again at the next start.
+ * Bring what the sets' stored calibrations hold into the store, on top of what it holds already (so it may run at
+ * every start, and picks up what a session could not save). The tables are written before the records that list
+ * them; a table the browser does not take is left out and tried again at the next start.
  */
-export async function migrateStored(): Promise<Migrated> {
+export async function syncStore(): Promise<Synced> {
   setAsideDamaged();
-  const texts = await storedTexts();
-  const m = migrateToRecords(texts, calibrations().taken);
-  const unsaved = (): Migrated => {
+  const texts = await readStoredTexts();
+  const m = slotFits(texts, calibrations().taken);
+  const unsaved = (): Synced => {
     for (const { id } of m.tables) sessionTables.set(id, m.tableTexts[id]);
     hold(merged(calibrations(), m));
     return { store: calibrations(), saved: false };

@@ -185,14 +185,14 @@ describe('import asks before it overwrites', () => {
 });
 
 describe('the stored user state', () => {
-  it('is written from the setup, without the baked tables, and read back when the older keys are gone', async () => {
+  it('is written from the setup, without the baked tables, and read back when the setup is gone', async () => {
     await Sets.saveSet(cmy());
     await fit(3);
     expect(await writeUserState()).toBe(true);
     const stored = loadUserState().state!;
     expect(stored.loadouts.some((l) => l.id === 'my-cmy')).toBe(true);
     expect(stored.calibrations.length).toBeGreaterThan(0);
-    expect(stored.calibrations.every((c) => c.legacyTable === undefined)).toBe(
+    expect(stored.calibrations.every((c) => !('legacyTable' in c))).toBe(
       true,
     );
     const userState = mem.get(KEYS.userState)!;

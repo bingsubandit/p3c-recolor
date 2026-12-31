@@ -1,5 +1,4 @@
 // The one calibration store in the setup file (same format): its records with their tables and readings, and back.
-import { attachReadings } from '../userState/migrate';
 import type {
   CalibrationRecord,
   FilamentOptics,
@@ -19,7 +18,38 @@ import {
   type Fit,
   type KeptTable,
 } from './records';
-import { ASSUMED, tableId, termsFromReadings } from './recordsMigrate';
+import { ASSUMED, tableId, termsFromReadings } from './slotFits';
+
+const same = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * Give each block to the one record of its fit: same fit time and printer, holding optics the block recorded.
+ * Returns the blocks of fits that no record holds any more.
+ */
+function attachReadings(
+  records: CalibrationRecord[],
+  blocks: ReadingsBlock[],
+): ReadingsBlock[] {
+  return blocks.filter((b) => {
+    // a recalculation keeps the date: the record with all of the block's optics before one that shares some
+    const fits = (c: CalibrationRecord, part: 'every' | 'some') =>
+      !c.readings &&
+      c.family === b.fit.family &&
+      c.fittedAt === b.fittedAt &&
+      c.printerModel === b.printer &&
+      b.fitted[part]((f) =>
+        c.filaments.some(
+          (o) => o.key === f.key && same(o.mut, f.mut) && same(o.alb, f.alb),
+        ),
+      );
+    const r =
+      records.find((c) => b.fitted.length && fits(c, 'every')) ??
+      records.find((c) => fits(c, 'some'));
+    if (r) r.readings = b;
+    return !r;
+  });
+}
 
 type FileCalibrations = Pick<
   UserState,

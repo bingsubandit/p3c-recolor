@@ -14,8 +14,8 @@ import {
   calibrations,
   changeCalibrations,
   keepTable,
-  migrateStored,
-  withLegacy,
+  syncStore,
+  withSlots,
 } from '../calibration/recordStore';
 import {
   MAX_RECORDS,
@@ -49,6 +49,7 @@ import {
   identityOfLegacy,
 } from './identity';
 import {
+  isOlderState,
   parseUserState,
   type CalibrationRecord,
   type Filament,
@@ -56,9 +57,9 @@ import {
   type Printer,
   type UserState,
 } from './schema';
-import { ESTIMATE_SKIPPED } from './migrate';
+import { ESTIMATE_SKIPPED } from '../calibration/slotFits';
 import { withDataLock } from './lock';
-import { buildUserStateFromLegacy, readLegacyTexts } from './store';
+import { buildUserState, readStoredTexts } from './store';
 
 export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
 
@@ -68,7 +69,7 @@ export const USER_STATE_FILE = 'p3c_recolor_my_setup.json';
  * (with what was read from swatch photos).
  */
 export async function exportUserStateText(now = new Date()): Promise<string> {
-  const { state } = await buildUserStateFromLegacy(now);
+  const { state } = await buildUserState(now);
   const corrections = lsMem()?.getItem(KEYS.correctionsBySet);
   const swatches = (await swatchReadings().catch(() => [])).filter((r) =>
     Corr.holdsAny(corrections, r.applied),
@@ -90,7 +91,7 @@ export async function exportFilamentText(
   key: string,
   now = new Date(),
 ): Promise<string> {
-  const { state } = await buildUserStateFromLegacy(now);
+  const { state } = await buildUserState(now);
   const keys = [key, ...(state.aliases?.[key] ?? [])];
   const calibrations = state.calibrations.filter((r) =>
     r.filaments.some((f) => keys.includes(f.key)),
@@ -128,18 +129,9 @@ export async function exportFilamentText(
 
 /** How many stored records a saved file leaves out because they cannot be read. */
 export async function unreadRecords(): Promise<number> {
-  const { report } = await buildUserStateFromLegacy();
-  return report.skipped.filter((p) => p.reason !== ESTIMATE_SKIPPED).length;
+  const { skipped } = await buildUserState();
+  return skipped.filter((p) => p.reason !== ESTIMATE_SKIPPED).length;
 }
-
-/**
- * A file of before the one calibration store: a calibration that names its set or carries its table, or one held
- * without the list of what is retired. Its version number is today's.
- */
-export const isOlderState = (s: UserState): boolean =>
-  s.calibrations.some(
-    (r) => 'setId' in r || 'legacyTable' in r || (!!r.held && !s.retired),
-  );
 
 /** Read a file's text as a user state; throws a message the user can read. */
 export function readUserStateFile(text: string): UserState {
@@ -222,7 +214,7 @@ const isBuiltinPrinter = (p: Printer): boolean =>
 
 /** What importing a file would do on this device, computed without writing anything. */
 export async function planImport(incoming: UserState): Promise<ImportPlan> {
-  const { state: cur } = await buildUserStateFromLegacy();
+  const { state: cur } = await buildUserState();
   const plan: ImportPlan = {
     state: incoming,
     added: {
@@ -291,7 +283,7 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
   const names = new Map(
     [...incoming.filaments, ...cur.filaments].map((f) => [f.key, f.colour]),
   );
-  const { store } = withLegacy(await readLegacyTexts());
+  const { store } = withSlots(await readStoredTexts());
   for (const r of fileReplaces(store, incoming))
     plan.conflicts.push({
       kind: 'calibration',
@@ -348,7 +340,7 @@ export function describeAdded(a: ImportPlan['added']): string {
 
 // ---- apply --------------------------------------------------------------------------------------------------
 
-/** The library's view of a filament of the file: its name as the legacy set knew it (the shipped five keep theirs). */
+/** A filament of the file as a set holds it (the five particular spools keep their short names). */
 function setFilamentOf(
   key: string,
   filaments: ReadonlyMap<string, Filament>,
@@ -391,14 +383,14 @@ export async function applyImport(
   replace: boolean,
 ): Promise<string> {
   const inc = plan.state;
-  await migrateStored();
+  await syncStore();
   // what differs may have changed meanwhile: only what the user was asked about is replaced
   const now = await planImport(inc);
   const id = (c: ImportConflict) => `${c.kind}:${c.id}`;
   const agreed = new Set(replace ? plan.conflicts.map(id) : []);
   const skipped = new Set(now.conflicts.map(id).filter((k) => !agreed.has(k)));
   const wins = (key: string) => replace && !skipped.has(`calibration:${key}`);
-  const { state: cur } = await buildUserStateFromLegacy();
+  const { state: cur } = await buildUserState();
   const own = ownKeys(cur);
   const filaments = new Map<string, Filament>([
     ...inc.filaments.map((f) => [f.key, f] as const),
@@ -483,7 +475,7 @@ export async function applyImport(
   for (const l of [...cur.loadouts, ...inc.loadouts])
     if (l.heads.every((h): h is string => !!h)) heads.set(l.id, l.heads);
   heads.set(LEGACY_SET_ID, headKeys(BUILTIN_SET));
-  await migrateStored();
+  await syncStore();
   const { store: next, tableTexts } = mergeFileCalibrations(
     calibrations(),
     inc,

@@ -52,7 +52,7 @@ export const emptyStore = (): CalibrationStore => ({
 /** What a record says beyond its filaments. */
 export type FitMeta = Omit<
   CalibrationRecord,
-  'id' | 'filaments' | 'legacyTable' | 'readings' | 'held' | 'setId'
+  'id' | 'filaments' | 'readings' | 'held'
 >;
 /** One filament's fit on its way into the store. */
 export interface Fit {

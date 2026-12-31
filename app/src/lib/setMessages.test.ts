@@ -13,15 +13,9 @@ import {
   type FilamentSet,
 } from './filaments';
 import { materialOf } from './materials';
-import { migrateStored } from './calibration/recordStore';
+import { syncStore } from './calibration/recordStore';
+import { seedFits } from '../../tests/helpers/storedFits';
 import * as Sets from './sets';
-import {
-  LIBRARY_KEY,
-  fitsForWrite,
-  loadLibrary,
-  putOptics,
-  saveLibrary,
-} from './calibration/library';
 import { cloneModel } from './lightmodel/model';
 import * as Cal from './calibration/store';
 import { calibratedElsewhere, setNotes } from './setNotes';
@@ -72,17 +66,8 @@ describe('printer key on calibrations', () => {
     );
     // an entry stored before the field existed has no printer and reads as P3C
     mem.clear();
-    const lib = loadLibrary();
-    for (const f of cmy().filaments)
-      putOptics(fitsForWrite(lib, 'sm-cmy'), f, {
-        optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
-        fittedAt: '2026-01-01T00:00:00.000Z',
-        source: 'calibration',
-        setId: 'sm-cmy',
-      });
-    saveLibrary(lib);
-    expect(mem.get(LIBRARY_KEY)).not.toContain('"printer"');
-    await migrateStored();
+    seedFits(cmy().filaments, { fittedAt: '2026-01-01T00:00:00.000Z' });
+    await syncStore();
     expect(Sets.calibrationStatus().every((f) => f.printer === P3C_ID)).toBe(
       true,
     );
@@ -111,26 +96,6 @@ describe('printer key on calibrations', () => {
     expect(calibratedElsewhere(built, here)).toBe(P3C_ID);
     expect(calibratedElsewhere(built, printerKey(P3C_PROFILE))).toBeUndefined();
   }, 60_000);
-
-  it('a v1 library file that predates the key loads unchanged', () => {
-    mem.set(
-      LIBRARY_KEY,
-      JSON.stringify({
-        version: 2,
-        entries: {
-          a: {
-            id: 'a',
-            name: 'A',
-            hex: '#fff',
-            optics: { mut: [1, 1, 1], alb: [1, 1, 1] },
-            fittedAt: '2026-01-01',
-            source: 'calibration',
-          },
-        },
-      }),
-    );
-    expect(loadLibrary().entries.a.printer).toBeUndefined();
-  });
 });
 
 describe('uploaded template printers', () => {

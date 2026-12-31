@@ -75,6 +75,8 @@ import { MixControls, SizeControls } from './components/PaletteControls';
 import { Nested, useExclusive } from './hooks/useExclusive';
 import { setupStatus, type Ring } from './lib/setupStatus';
 import { storageNotice, subscribeStorageFailure } from './lib/state/storage';
+import { OLD_VERSION_MESSAGE } from './lib/oldData';
+import { setAsideOlderStorage } from './lib/userState/olderStorage';
 import { lostCalibrationText } from './lib/lostCalibrationText';
 import { Splitter } from './components/Splitter';
 import { StorageNotice } from './components/StorageNotice';
@@ -750,6 +752,8 @@ export default function App({
     if (started.current) return;
     started.current = true;
     void (async () => {
+      if (setAsideOlderStorage())
+        setInfo(OLD_VERSION_MESSAGE, { sticky: true });
       Corr.loadPersisted();
       if (repaired === 'kept')
         setInfo('Clear interrupted. Restore the earlier setup from Setup.');

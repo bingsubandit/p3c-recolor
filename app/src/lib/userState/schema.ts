@@ -113,10 +113,6 @@ export interface CalibrationRecord {
   roofWeight?: number;
   /** out of matching until the user attaches it */
   held?: true;
-  /** the legacy filament set it was made in */
-  setId?: string;
-  /** the baked table of the legacy slot, in the slot's head order (a cache, never the source of truth) */
-  legacyTable?: { order: string[]; table: unknown };
   /** what this fit was fitted to; absent = no readings. Not part of the record's identity */
   readings?: ReadingsBlock;
 }
@@ -428,3 +424,12 @@ export function parseUserState(raw: unknown): ParsedUserState {
         bad(`loadouts.${l.id}`, `names the unknown filament ${h}`);
   return { state, problems };
 }
+
+/**
+ * A document of before the one calibration store: a calibration that names its set or carries its table, or one held
+ * without the list of what is retired. Its version number is today's.
+ */
+export const isOlderState = (s: UserState): boolean =>
+  s.calibrations.some(
+    (r) => 'setId' in r || 'legacyTable' in r || (!!r.held && !s.retired),
+  );

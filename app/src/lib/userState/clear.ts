@@ -35,9 +35,9 @@ import {
   lsRemove,
 } from '../state/storage';
 import { withDataLock } from './lock';
-import { migrateLegacy } from './migrate';
+import { userStateOfTexts } from './stored';
 import { addFits } from '../calibration/records';
-import { migrateToRecords } from '../calibration/recordsMigrate';
+import { slotFits } from '../calibration/slotFits';
 import { parseStore } from '../calibration/recordStore';
 
 const META = 'p3c-recolor.cleared-setup.v1';
@@ -146,7 +146,9 @@ function damagedKeys(): string[] {
   return out;
 }
 const isDamagedKey = (k: string) =>
-  [KEYS.calibrations, KEYS.setup].some((x) => k.startsWith(`${x}.damaged.`));
+  [KEYS.calibrations, KEYS.setup, KEYS.userState].some((x) =>
+    k.startsWith(`${x}.damaged.`),
+  );
 
 async function idbRead(key: string): Promise<string | undefined> {
   const v = await idbOp('kv', 'readonly', (s) => s.get(key));
@@ -166,16 +168,11 @@ async function slotKeys(): Promise<string[]> {
       // the swatch readings are copied like a slot: only where there are any
       if (typeof k === 'string' && (isSlotKey(k) || k === KEYS.swatchReadings))
         out.add(k);
-  for (const k of [KEYS.setup, KEYS.library]) {
-    const j = JSON.parse(lsMem()?.getItem(k) ?? 'null') as {
-      sets?: { id?: unknown }[] | Record<string, unknown>;
-    } | null;
-    const ids = Array.isArray(j?.sets)
-      ? j.sets.map((x) => x.id)
-      : Object.keys(j?.sets ?? {});
-    for (const id of ids)
-      if (typeof id === 'string') out.add(KEYS.calibrationSetPrefix + id);
-  }
+  const setup = JSON.parse(lsMem()?.getItem(KEYS.setup) ?? 'null') as {
+    sets?: { id?: unknown }[];
+  } | null;
+  for (const { id } of setup?.sets ?? [])
+    if (typeof id === 'string') out.add(KEYS.calibrationSetPrefix + id);
   return [...out];
 }
 
@@ -222,7 +219,7 @@ export interface Inventory {
 
 export function inventory(s: Snapshot): Inventory {
   const texts = { ...s.ls, ...s.idb };
-  const { state } = migrateLegacy(texts, s.at);
+  const { state } = userStateOfTexts(texts, s.at);
   const json = <T>(k: string): T | null => {
     try {
       return JSON.parse(texts[k] ?? 'null') as T | null;
@@ -237,12 +234,8 @@ export function inventory(s: Snapshot): Inventory {
   const sets = state.loadouts.filter(
     (l) => l.id !== DEFAULT_SET_ID || !untouched,
   );
-  const lib = json<{
-    history?: { entries?: object };
-    quarantine?: { entries?: object };
-  }>(KEYS.library);
   const was = parseStore(texts[KEYS.calibrations] ?? null).store;
-  const added = migrateToRecords(texts, was.taken);
+  const added = slotFits(texts, was.taken);
   const store = addFits(was, added.fits);
   const setup = json<{
     printers?: { id?: string; modelId?: string; template?: unknown }[];
@@ -260,14 +253,7 @@ export function inventory(s: Snapshot): Inventory {
     addedPrinters: setup?.printers?.filter((p) => p.template).length ?? 0,
     cards: state.printedCards?.length ?? 0,
     swatches: state.printedSwatches?.length ?? 0,
-    kept:
-      store.retired.length + (was.aside?.length ?? 0) + added.aside.length >
-        0 ||
-      // never migrated: what the earlier versions set aside
-      (!texts[KEYS.calibrations] &&
-        [lib?.history, lib?.quarantine].some(
-          (x) => Object.keys(x?.entries ?? {}).length > 0,
-        )),
+    kept: store.retired.length + (was.aside?.length ?? 0) > 0,
     ...(chosen?.modelId && chosen.modelId !== 'bambu-p3c'
       ? { printerModel: chosen.modelId }
       : {}),

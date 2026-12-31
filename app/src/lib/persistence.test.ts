@@ -4,27 +4,17 @@ import '../../tests/helpers/oldTable';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRESETS, type FilamentSet } from './filaments';
 import { builtinModel } from '../../tests/fixtures/historical/ownerFit';
-import { heldCount } from '../../tests/helpers/filamentCalibrations';
+import { seedFits } from '../../tests/helpers/storedFits';
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
 import { lookupFit } from './calibration/records';
 import {
-  migrateStored,
+  syncStore,
   calibrations,
   updateStore,
 } from './calibration/recordStore';
 import {
-  LIBRARY_KEY,
-  filamentId,
   fitKey,
-  fitsOf,
-  loadLibrary,
-  lookupOptics,
-  saveLibrary,
-  sharedV1,
-  sharedV2,
-  upgradeLibrary,
-  type Library,
 } from './calibration/library';
 import { cloneModel } from './lightmodel/model';
 import {
@@ -63,93 +53,32 @@ function v2Model(): ModelV2 {
   return m;
 }
 
-const SET_ID = 'ws9-cmy';
-/** a library of the old shape (one shared record per filament) as the fits of one set */
-const ownedBy = (old: Library, setId: string): Library => ({
-  version: 2,
-  entries: {},
-  sets: {
-    [setId]: {
-      version: 2,
-      entries: old.entries,
-      ...(old.shared ? { shared: old.shared } : {}),
-    },
-  },
-});
-
-describe('library migration (v1 data keeps loading)', () => {
-  const v1Lib = (): Library => {
-    const [a, b, c] = cmy().filaments;
-    const entries: Library['entries'] = {};
-    [a, b, c].forEach((f, i) => {
-      const id = filamentId(f);
-      entries[id] = {
-        id,
-        name: f.name,
-        hex: f.hex,
-        ...(f.td !== undefined ? { td: f.td } : {}),
-        optics: { mut: [7 + i, 7, 7], alb: [0.5, 0.5, 0.5] },
+/** a v1 calibration of the three filaments of the set */
+const calibrateV1 = () =>
+  cmy().filaments.forEach((f, i) =>
+    seedFits(
+      [f],
+      {
         fittedAt: '2026-01-01T00:00:00.000Z',
-        source: 'calibration',
-      };
-    });
-    return {
-      version: 1,
-      entries,
-      shared: {
-        rback: 0.9,
-        ri: 0.05,
-        layer: 0.08,
-        depth: 1.2,
-        fittedAt: '2026-01-01T00:00:00.000Z',
-        roofWeight: 0.3,
+        shared: {
+          rback: 0.9,
+          ri: 0.05,
+          layer: 0.08,
+          depth: 1.2,
+          fittedAt: '2026-01-01T00:00:00.000Z',
+          roofWeight: 0.3,
+        },
       },
-    };
-  };
+      { mut: [7 + i, 7, 7], alb: [0.5, 0.5, 0.5] },
+    ),
+  );
 
-  it('a stored v1 library loads: entries unchanged, shared mirrored per family, nothing dropped', () => {
-    const stored = v1Lib();
-    mem.set(LIBRARY_KEY, JSON.stringify(stored));
-    const lib = loadLibrary();
-    expect(lib.version).toBe(2);
-    expect(lib.entries).toEqual(stored.entries);
-    expect(lib.shared).toEqual(stored.shared);
-    expect(sharedV1(lib)).toEqual(stored.shared);
-    expect(sharedV2(lib)).toBeUndefined();
-    const f = cmy().filaments[0];
-    expect(lookupOptics(f, lib)?.optics.mut).toEqual([7, 7, 7]);
-    expect(lookupOptics(f, lib, 'v2')).toBeUndefined();
-    // saving the upgraded library keeps the v1 fields
-    saveLibrary(lib);
-    const raw = JSON.parse(mem.get(LIBRARY_KEY)!) as Library;
-    expect(raw.shared).toEqual(stored.shared);
-    expect(raw.entries).toEqual(stored.entries);
-  });
-  it('a raw old top-level library goes through the per-set migration: no table owns it, so it is held, the flag is set and nothing is lost', async () => {
-    const old = v1Lib();
-    mem.set(LIBRARY_KEY, JSON.stringify(old));
-    await Sets.saveSet(cmy());
-    await migrateStored();
-    // the old keys are only read
-    expect(mem.get(LIBRARY_KEY)).toBe(JSON.stringify(old));
-    expect(heldCount()).toBe(3);
-    const { records, retired } = calibrations();
-    expect(retired.filter((r) => r.held)).toHaveLength(3);
-    expect(
-      records.flatMap((r) => r.filaments.map((f) => f.mut[0])).sort(),
-    ).toEqual([7, 8, 9]);
-    for (const r of records) expect(r.shared).toMatchObject(old.shared!);
-    expect(Sets.calibrationStatus(cmy()).some((f) => f.calibrated)).toBe(false);
-  }, 60_000);
-  it('upgradeLibrary is idempotent and rejects nothing it should keep', () => {
-    const once = upgradeLibrary(v1Lib());
-    expect(upgradeLibrary(once)).toEqual(once);
-  });
-  it('a v1 library is composed as v1 and the set reports family v1', async () => {
-    mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
+describe('a v1 calibration', () => {
+  it('is composed as v1 and the set reports family v1', async () => {
     const set = cmy();
     await Sets.saveSet(set);
-    await migrateStored();
+    calibrateV1();
+    await syncStore();
     expect(Sets.setFamily(set).family).toBe('v1');
     const m = Sets.composeModelFor(set);
     expect('family' in m).toBe(false);
@@ -158,10 +87,10 @@ describe('library migration (v1 data keeps loading)', () => {
       true,
     );
   }, 60_000);
-  it('a v1 fit recorded after the upgrade writes shared and sharedByFamily.v1', async () => {
-    mem.set(LIBRARY_KEY, JSON.stringify(ownedBy(v1Lib(), SET_ID)));
+  it('a fit recorded after it keeps the roof weight', async () => {
     await Sets.saveSet(cmy());
-    await migrateStored();
+    calibrateV1();
+    await syncStore();
     const m = cloneModel(Cal.currentModel());
     m.rback = 0.77;
     await Sets.recordFit(m);
@@ -384,9 +313,7 @@ describe('calibration file', () => {
         }),
       ),
     );
-    await migrateStored();
-    expect(
-      lookupOptics(set.filaments[0], fitsOf(loadLibrary(), set.id), 'v1'),
-    ).toBeUndefined();
+    await syncStore();
+    expect(calibrations().records.filter((r) => r.family === 'v1')).toEqual([]);
   }, 60_000);
 });

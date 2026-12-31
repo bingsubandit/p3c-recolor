@@ -26,7 +26,13 @@ vi.mock('./filaments', async (orig) => {
 
 import * as Sets from './sets';
 import * as Cal from './calibration/store';
-import { fitsOf, loadLibrary } from './calibration/library';
+import {
+  addFits,
+  emptyStore,
+  type CalibrationStore,
+} from './calibration/records';
+import { calibrations } from './calibration/recordStore';
+import { fitsFrom } from '../../tests/helpers/storedFits';
 import { deltaE00, linToLab } from './color';
 import { filamentCalStates } from './filamentStatus';
 import { genericShared } from './genericOptics';
@@ -65,24 +71,30 @@ const fixture = JSON.parse(
   ),
 ) as { local: Record<string, string> };
 
-const LIB = 'p3c-recolor.filament-library.v1';
+const STORE = 'p3c-recolor.calibrations.v1';
 const SETUP = 'p3c-recolor.setup.v1';
 
-type Lib = { sets: Record<string, { entries: Record<string, object> }> };
+const stored = () => JSON.parse(fixture.local[STORE]) as CalibrationStore;
 /**
  * The fixture with more translucent filaments: its own move by under the tolerance when the terms are swapped, so
  * they cannot show the fault by themselves. No stored tables, which would hold the fixture's optics.
  */
-function translucent(): { local: Record<string, string>; lib: Lib } {
-  const lib = JSON.parse(fixture.local[LIB]) as Lib;
-  for (const set of Object.values(lib.sets))
-    for (const e of Object.values(set.entries))
-      (e as { optics: { mut: RGB } }).optics.mut = [0.8, 1, 1.5];
+function translucent(): { local: Record<string, string>; store: CalibrationStore } {
+  const store = stored();
+  for (const r of store.records)
+    for (const f of r.filaments) f.mut = [0.8, 1, 1.5];
+  store.tables = [];
+  delete store.taken;
   const local = Object.fromEntries(
     Object.entries(fixture.local).filter(([k]) => !k.includes('.set.')),
   );
-  return { local: { ...local, [LIB]: JSON.stringify(lib) }, lib };
+  return { local: { ...local, [STORE]: JSON.stringify(store) }, store };
 }
+const keyOf = (name: string) => `||${name.toLowerCase()}|pla`;
+const opticsOf = (store: CalibrationStore, name: string) =>
+  store.records
+    .flatMap((r) => r.filaments)
+    .find((f) => f.key === keyOf(name))!;
 
 async function start(local: Record<string, string>): Promise<void> {
   await Sets.resetSetupForTests();
@@ -114,10 +126,9 @@ const ownSolid = (f: { mut: RGB; alb: RGB }, t: Terms): Promise<RGB> =>
   );
 const de = (a: RGB, b: RGB) => deltaE00(linToLab(a), linToLab(b));
 
-const storedFit = (setId: string, name: string) =>
-  Object.values(fitsOf(loadLibrary(), setId).entries).find(
-    (e) => e.name === name,
-  )!;
+const storedFit = (name: string) => calibrations().records
+  .flatMap((r) => r.filaments)
+  .find((f) => f.key === keyOf(name))!;
 
 /** storage of two one-filament sets with fits under the given terms, and the set "both" that holds the two */
 function two(a: Fit & { terms: Terms }, b: Fit & { terms: Terms }) {
@@ -126,24 +137,11 @@ function two(a: Fit & { terms: Terms }, b: Fit & { terms: Terms }) {
     name: id,
     filaments: fs.map((f, i) => ({ slot: i + 1, name: f.name, hex: f.hex })),
   });
-  const lib = (id: string, f: Fit & { terms: Terms }, day: number) => {
+  const fits = (f: Fit & { terms: Terms }, day: number) => {
     const fittedAt = `2026-12-0${day}T12:00:00.000Z`;
-    return {
-      version: 2,
-      entries: {
-        [`||${f.name.toLowerCase()}|pla`]: {
-          id: `||${f.name.toLowerCase()}|pla`,
-          name: f.name,
-          material: 'PLA',
-          hex: f.hex,
-          optics: { mut: f.mut, alb: f.alb },
-          fittedAt,
-          source: 'calibration',
-          setId: id,
-        },
-      },
-      shared: { ...f.terms, fittedAt },
-    };
+    return fitsFrom({ fittedAt, shared: { ...f.terms, fittedAt } }, [
+      { key: keyOf(f.name), mut: f.mut, alb: f.alb },
+    ]);
   };
   return {
     [SETUP]: JSON.stringify({
@@ -153,27 +151,25 @@ function two(a: Fit & { terms: Terms }, b: Fit & { terms: Terms }) {
       setId: 'both',
       v: 2,
     }),
-    [LIB]: JSON.stringify({
-      version: 2,
-      entries: {},
-      sets: { a: lib('a', a, 1), b: lib('b', b, 2) },
-    }),
+    [STORE]: JSON.stringify(
+      addFits(emptyStore(), [...fits(a, 1), ...fits(b, 2)]),
+    ),
   };
 }
 
 beforeEach(() => bake.mockClear());
 
 describe('the mixed-terms set of the baseline', () => {
-  const BOTH: [string, string, Terms][] = [
-    ['a', 'Cyan', OLD],
-    ['a', 'Magenta', OLD],
-    ['b', 'Yellow', CUR],
-    ['b', 'White', CUR],
+  const BOTH: [string, Terms][] = [
+    ['Cyan', OLD],
+    ['Magenta', OLD],
+    ['Yellow', CUR],
+    ['White', CUR],
   ];
 
   it('keeps every solid at what its own calibration predicts, and no stored fit changes', async () => {
     await start(translucent().local);
-    const before = mem.get(LIB);
+    const before = calibrations().records;
     const m = Sets.composeModel(Sets.activeSet());
     expect(Sets.calibrationStatus().map((s) => s.calibrated)).toEqual([
       true,
@@ -181,13 +177,13 @@ describe('the mixed-terms set of the baseline', () => {
       true,
       true,
     ]);
-    for (const [i, [setId, name, terms]] of BOTH.entries()) {
-      const own = await ownSolid(storedFit(setId, name).optics, terms);
+    for (const [i, [name, terms]] of BOTH.entries()) {
+      const own = await ownSolid(storedFit(name), terms);
       expect(de(await solid(m, i), own), name).toBeLessThanOrEqual(
         BAKE_TARGET_DE00,
       );
     }
-    expect(mem.get(LIB)).toBe(before);
+    expect(calibrations().records).toEqual(before);
   }, 120_000);
 
   it('bakes a table of the old vote again, once, and leaves a set with equal terms its own', async () => {
@@ -225,7 +221,7 @@ describe('the mixed-terms set of the baseline', () => {
     await start({ ...fixture.local, [`${slot}both`]: stale });
     expect(mem.get(`${slot}both`) ?? '').not.toBe(stale);
     // its converted optics never come back as fits of their own
-    expect(Object.keys(fitsOf(loadLibrary(), 'both').entries)).toEqual([]);
+    expect(calibrations().records).toEqual(stored().records);
     expect(await Sets.finishEstimate()).toBe('finished');
     expect(bake.mock.calls).toEqual([['both']]);
     expect(Cal.currentCalibration()?.meta.sharedTerms).toBeDefined();
@@ -241,34 +237,37 @@ describe('the mixed-terms set of the baseline', () => {
 
   it('knows a copy of a fit by its optics, whatever terms the copy sits with', async () => {
     // an earlier version recorded a baked table of "both" as that set's own fits, all with the vote's terms
-    const { local, lib } = translucent();
+    const { local, store } = translucent();
     const at = '2026-12-03T12:00:00.000Z';
-    lib.sets.both = {
-      version: 2,
-      entries: Object.fromEntries(
-        Object.entries({
-          ...lib.sets.a.entries,
-          ...lib.sets.b.entries,
-        }).map(([k, e]) => [k, { ...e, fittedAt: at, source: 'migrated' }]),
+    const copied = addFits(
+      store,
+      fitsFrom(
+        { fittedAt: at, source: 'migrated', shared: { ...CUR, fittedAt: at } },
+        store.records.flatMap((r) => r.filaments),
       ),
-      shared: { ...CUR, fittedAt: at },
-    } as never;
-    await start({ ...local, [LIB]: JSON.stringify(lib) });
+    );
+    await start({ ...local, [STORE]: JSON.stringify(copied) });
     const m = Sets.composeModel(Sets.activeSet());
-    const own = await ownSolid(storedFit('a', 'Cyan').optics, OLD);
+    const own = await ownSolid(storedFit('Cyan'), OLD);
     expect(de(await solid(m, 0), own)).toBeLessThanOrEqual(BAKE_TARGET_DE00);
   }, 120_000);
 
   it('a fit with new terms leaves the set’s other fits theirs, also through a setup file', async () => {
-    const { local, lib } = translucent();
-    // "both" has its own Yellow (current terms); Cyan and Magenta (old) outnumber it; White has no fit
-    lib.sets.both = {
-      ...lib.sets.b,
-      entries: { '||yellow|pla': lib.sets.b.entries['||yellow|pla'] },
-    } as never;
-    lib.sets.b.entries = {};
-    await start({ ...local, [LIB]: JSON.stringify(lib) });
-    const own = await ownSolid(storedFit('both', 'Yellow').optics, CUR);
+    const { local, store } = translucent();
+    // Cyan and Magenta (old terms) outnumber Yellow (current terms); White has no fit
+    const record = (names: string[], day: number, terms: Terms) => {
+      const fittedAt = `2026-12-0${day}T12:00:00.000Z`;
+      return fitsFrom(
+        { fittedAt, shared: { ...terms, fittedAt } },
+        names.map((n) => opticsOf(store, n)),
+      );
+    };
+    const three = addFits(emptyStore(), [
+      ...record(['Cyan', 'Magenta'], 1, OLD),
+      ...record(['Yellow'], 2, CUR),
+    ]);
+    await start({ ...local, [STORE]: JSON.stringify(three) });
+    const own = await ownSolid(storedFit('Yellow'), CUR);
     const model = Sets.composeModel(Sets.activeSet());
     expect(model.rback).toBe(OLD.rback);
     // White is calibrated now: its fit takes the model's terms

@@ -13,7 +13,7 @@ import {
 } from './file';
 import { filamentKey, identityOfLegacy } from './identity';
 import { hydrateFromStoredUserState, writeUserState } from './runtime';
-import { buildUserStateFromLegacy } from './store';
+import { buildUserState } from './store';
 
 const mem = installMemStorage({ enumerable: true });
 beforeEach(() => mem.clear());
@@ -46,7 +46,7 @@ describe('the TD "at least" flag', () => {
 
   it('is kept in the stored user state and in a saved and loaded setup file', async () => {
     await Sets.saveSet(marked());
-    const { state } = await buildUserStateFromLegacy();
+    const { state } = await buildUserState();
     expect(state.filaments.filter((f) => f.tdAtLeast).map((f) => f.td)).toEqual(
       [100],
     );

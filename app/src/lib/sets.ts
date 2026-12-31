@@ -25,7 +25,7 @@ import {
   changeCalibrations,
   dropSessionStore,
   keepTable,
-  migrateStored,
+  syncStore,
   readTable,
   storeUnsaved,
 } from './calibration/recordStore';
@@ -340,9 +340,8 @@ export async function syncFromOtherTab(
   key: string | null,
   value: string | null = null,
 ): Promise<void> {
-  // an old tab writes the library, a current one the store: either changes what the active set may show
-  if (key === null || key === KEYS.calibrations || key === KEYS.library)
-    await takeInFits();
+  // another tab's fits change what the active set may show
+  if (key === null || key === KEYS.calibrations) await takeInFits();
   if (key === null || key === SETUP_KEY) {
     const stored = storedSetup();
     if (!stored) return;
@@ -374,7 +373,7 @@ const fitsInUse = (): string =>
 let appliedFits = '';
 
 async function takeInFits(): Promise<void> {
-  await migrateStored();
+  await syncStore();
   if (fitsInUse() === appliedFits) return notify();
   await holdingRefine(() => {
     cancelRebake();
@@ -399,7 +398,7 @@ export async function reloadStoredSetup(): Promise<void> {
   dirtySlots.clear();
   // the records were replaced as a whole, so what only this session held goes with them
   dropSessionStore();
-  await migrateStored();
+  await syncStore();
   const stored = storedSetup();
   const next = takeIn(stored ?? emptySetup());
   state = fitPrinter({
@@ -894,7 +893,7 @@ export async function restoreSetup(): Promise<void> {
   if (stored) state = stored;
   lsWriteJSON(KEYS.defaults, SETUP_VERSION);
   known = state;
-  await migrateStored();
+  await syncStore();
   await applyActive();
 }
 
@@ -1230,7 +1229,7 @@ export function estimateKey(
 
 /**
  * A table of a mixed-type set baked before every filament could be mixed (Dec 24): it has no recipe across the
- * types. The fits are kept in the library, so baking it again brings the mixes without a new photo.
+ * types. The fits are kept in the store, so baking it again brings the mixes without a new photo.
  */
 function lacksCrossMixes(
   s: FilamentSet,

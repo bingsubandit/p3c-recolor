@@ -21,7 +21,7 @@ import {
 } from '../userState/file';
 import { writeUserState } from '../userState/runtime';
 import { parseUserState, type UserState } from '../userState/schema';
-import { buildUserStateFromLegacy, readLegacyTexts } from '../userState/store';
+import { buildUserState, readStoredTexts } from '../userState/store';
 import { planCard, type CardPlan } from './card';
 import { combineMeasurements } from './combine';
 import { fitOptions } from './inputs';
@@ -149,7 +149,7 @@ async function calibrate(photons = PHOTONS): Promise<Run> {
 const stored = async (): Promise<ReadingsBlock[]> =>
   readingsOfText((await readingsText()) ?? undefined);
 const state = async (): Promise<UserState> =>
-  (await buildUserStateFromLegacy()).state;
+  (await buildUserState()).state;
 const refit = (b: ReadingsBlock) => {
   const { model, obs, options } = refitInputs(b);
   return fitAll(model, obs, options).model;
@@ -417,7 +417,7 @@ describe('the readings store', () => {
     }
     expect(storageNotice()).toBe('readings');
     expect(await ids()).not.toContain('held');
-    const saved = (await readLegacyTexts())[KEYS.readings];
+    const saved = (await readStoredTexts())[KEYS.readings];
     expect(readingsOfText(saved).map((x) => x.id)).toContain('held');
     await addReadings([{ ...b, id: 'later' }]);
     expect(storageNotice()).toBeNull();

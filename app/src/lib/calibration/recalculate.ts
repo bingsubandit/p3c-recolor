@@ -400,7 +400,6 @@ export async function recalculateRecord(
     fit: _fit,
     model: _model,
     held: _held,
-    legacyTable: _t,
     readings: _b,
     ...kept
   } = record;

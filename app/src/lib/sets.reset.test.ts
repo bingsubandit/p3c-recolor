@@ -6,13 +6,8 @@ import { forgetSet, heldCount } from '../../tests/helpers/filamentCalibrations';
 import * as Sets from './sets';
 import { BUILTIN_SET } from './filaments';
 import * as Cal from './calibration/store';
-import { migrateStored, calibrations } from './calibration/recordStore';
-import {
-  fitsForWrite,
-  loadLibrary,
-  putOptics,
-  saveLibrary,
-} from './calibration/library';
+import { syncStore, calibrations } from './calibration/recordStore';
+import { seedFits } from '../../tests/helpers/storedFits';
 import { installMemStorage } from '../../tests/helpers/memStorage';
 
 const mem = installMemStorage();
@@ -24,22 +19,11 @@ afterEach(async () => {
   await Sets.resetSetupForTests({ old: true });
 });
 
-/** a fit of every filament of `set`, stored as that set's own */
-const calibrate = async (set: {
-  id: string;
-  filaments: typeof BUILTIN_SET.filaments;
-}) => {
-  const lib = loadLibrary();
-  for (const f of set.filaments)
-    putOptics(fitsForWrite(lib, set.id), f, {
-      optics: { mut: [1, 1, 1], alb: [0.5, 0.5, 0.5] },
-      fittedAt: '2026-12-01T00:00:00Z',
-      source: 'calibration',
-      setId: set.id,
-    });
-  saveLibrary(lib);
+/** a fit of every filament of `set` */
+const calibrate = async (set: { filaments: typeof BUILTIN_SET.filaments }) => {
+  seedFits(set.filaments, { fittedAt: '2026-12-01T00:00:00Z' });
   // as at the start of the app
-  await migrateStored();
+  await syncStore();
 };
 
 describe('resetActiveCalibration', () => {
@@ -48,7 +32,7 @@ describe('resetActiveCalibration', () => {
     expect(Sets.calibrationStatus().every((s) => s.calibrated)).toBe(true);
     await forgetSet();
     expect(Sets.calibrationStatus().some((s) => s.calibrated)).toBe(false);
-    // retired, not deleted; the old library stays as it was
+    // retired, not deleted
     expect(calibrations().records).not.toEqual([]);
     expect(calibrations().retired).toHaveLength(5);
   });

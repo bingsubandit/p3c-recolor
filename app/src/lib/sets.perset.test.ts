@@ -156,7 +156,7 @@ describe('fits follow the filament', () => {
     const [record] = calibrations().records;
     expect(record.filaments.map((f) => f.mut[0])).toEqual([3, 4, 5]);
     expect(record.printerModel).toBe('bambu-p3c');
-    expect(record.setId).toBeUndefined();
+    expect('setId' in record).toBe(false);
   }, 60_000);
 
   it('deleting a set keeps its fits: they belong to the filaments', async () => {
