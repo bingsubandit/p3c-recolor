@@ -1,4 +1,5 @@
 // Models of several files: a ZIP, a dropped folder, and files asked for afterwards.
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import {
@@ -176,4 +177,51 @@ test('dropping the lacking files onto the model does what the button does', asyn
   await expect(rows(page)).not.toHaveCount(1);
   await undo(page).click();
   await expect(warning(page, 'Add images')).toBeVisible();
+});
+
+/** An OBJ cube of one colour with its MTL and texture, under the same names whatever the colour. */
+const cubeOf = (rgb: [number, number, number]) =>
+  makeCubeObj(makePng(8, 8, () => rgb));
+const red = cubeOf([255, 0, 0]);
+const blue = cubeOf([0, 0, 255]);
+const objects = (page: Page) =>
+  page.getByRole('list', { name: 'Objects' }).getByRole('listitem');
+
+async function bothOpen(page: Page) {
+  await expect(objects(page)).toHaveCount(2);
+  await expect(warnings(page)).toHaveCount(0);
+  await expect
+    .poll(async () => (await colours(page)).join())
+    .toMatch(/#ff0000/i);
+  expect((await colours(page)).join()).toMatch(/#0000ff/i);
+}
+
+test('a ZIP of two models opens both, each with its own textures, and undoes in one step', async ({ page }) => {
+  const zip = new JSZip();
+  for (const f of red) zip.file(`red/${f.name}`, f.data);
+  for (const f of blue) zip.file(`blue/${f.name}`, f.data);
+  await page.goto('/?calphotons=100');
+  await page.locator('.stage input[type=file]').setInputFiles({
+    name: 'two.zip',
+    mimeType: 'application/zip',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  });
+  await bothOpen(page);
+  await reloaded(page);
+  await bothOpen(page);
+});
+
+test('two models chosen at once both open', async ({ page }) => {
+  await page.goto('/?calphotons=100');
+  const ball = fileURLToPath(
+    new URL('../public/examples/beach-ball.glb', import.meta.url),
+  );
+  const cube = fileURLToPath(
+    new URL('../tests/fixtures/files/painted_cube.3mf', import.meta.url),
+  );
+  await page.locator('.stage input[type=file]').setInputFiles([ball, cube]);
+  await expect(objects(page)).toHaveCount(2);
+  await expect(undo(page)).toHaveAttribute('data-step', /^Open model/);
+  await undo(page).click();
+  await expect(rows(page)).toHaveCount(0);
 });
