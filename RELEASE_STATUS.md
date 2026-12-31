@@ -17,7 +17,7 @@ Stages from `project/release-plan-v2.md`; stage 0 state from `project/handoff-20
 | Stage                        | Finish with                                                                                                                     | State                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | 0 · Trace and stabilize      | A self-contained contributor workflow, release status page, isolated state, verified TD-aware estimates and a reproducible card | open: 2 remaining item(s), 0 in progress                                                                                     |
-| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-16b      |
+| 1 · Measure                  | One replay command, independent scoring targets and a list of unknowns                                                          | scorecard committed (quick mode, 5 arms): 20 of 25 metric slots have a value, 5 unknown; calibrated run run-2026-12-31       |
 | 2 · Select                   | Freeze one working prediction configuration for the opaque workflow                                                             | S0 to S10: 12 of 12 recorded, 0 pending, 0 unknown (no artefact) (table below)                                               |
 | 3 · Deliver                  | Working general sets, tops and transparency from import through slicing                                                         | 3B and 3C: 7 of 9 recorded, 1 pending, 1 unknown (no artefact) (table below)                                                 |
 | 4 · Control costs throughout | One queue of costed, decision-specific jobs                                                                                     | queue committed: `project/print-queue.md` (`data/print-queue.json`); 2 prints done, 2 sliced and not printed, 5 not designed |
@@ -68,7 +68,7 @@ Stage 0 in progress (handoff, "In progress"): none.
 
 ## Production scorecard (stage 1)
 
-Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `d68dc634`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: coord.
+Source: `data/benchmark/production/latest/manifest.json` (mode quick, run at `0a01cbcd`), regenerated with `cd app && npm run benchmark:latest` (`docs/workflows/benchmark-replay.md`, "production scorecard"). The Dec 13 card is opened development data, not a held-out score: every figure is development data, never a validation result. Fit search recorded for the calibration: lmmap.
 
 | Arm         | Family     | n   | median dE00 | p90   | dark median | assigned median | total median | outside gamut |
 | ----------- | ---------- | --- | ----------- | ----- | ----------- | --------------- | ------------ | ------------- |
@@ -82,7 +82,7 @@ Scores are on the frozen Dec 13 targets-v2 and mask (all 16 card cells, primary 
 
 Unknown metrics and why:
 
-- `calibrated-prediction-error`: the calibrated run data/benchmark/production/calibrated/run-2026-12-16b is merged (repeatability and fit time only): the card cells are fit data for it, so no card figure can be a prediction error, and no piece with unseen recipes exists yet
+- `calibrated-prediction-error`: the calibrated run data/benchmark/production/calibrated/run-2026-12-31 is merged (repeatability and fit time only): the card cells are fit data for it, so no card figure can be a prediction error, and no piece with unseen recipes exists yet
 - `target-to-print-error`: no optimizer-chosen recipe was printed
 - `repeatability-print-to-print`: one print of each design
 - `cost-manual-minutes`: never recorded
