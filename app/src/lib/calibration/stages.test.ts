@@ -232,10 +232,7 @@ it('the pinned finder still gives the output recorded for its reading version', 
   const entry = (ledger as Record<Stage, Entry[]>).read[STAGES.read - 1];
   const output = readWith((image) => detectInPhoto(image, layoutOf(plan)));
   if (process.env.STAGE_OUTPUT)
-    writeFileSync(
-      `${process.env.STAGE_OUTPUT}.pinned`,
-      JSON.stringify(output),
-    );
+    writeFileSync(`${process.env.STAGE_OUTPUT}.pinned`, JSON.stringify(output));
   expect(
     difference(JSON.parse(JSON.stringify(output)), entry.output),
   ).toBeUndefined();
