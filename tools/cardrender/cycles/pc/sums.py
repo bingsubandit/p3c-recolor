@@ -4,6 +4,7 @@ lost twice or counted twice, and a restart goes on with the next seed."""
 
 import json
 import os
+import time
 
 import numpy as np
 
@@ -46,14 +47,34 @@ def load(path, facts):
         return sums, f["seeds"].tolist()
 
 
-def run(path, facts, render, target, base, on_part=lambda sums, done: None):
-    """Parts of facts["batch"] samples until `target`: render(seed, samples) gives {name: mean picture}. `on_part` is
-    called with the stored sums at the start and after every part (it must be safe to call again after a restart)."""
+def run(
+    path,
+    facts,
+    render,
+    target,
+    base,
+    on_part=lambda sums, done: None,
+    every=0.0,
+    stop=lambda: False,
+):
+    """Parts of facts["batch"] samples until `target` or until `stop()`: render(seed, samples) gives {name: mean
+    picture}. The sums are stored after a part when `every` seconds have passed since they last were, and at the end;
+    `on_part` is called with them at the start and after every part (it must be safe to call again after a restart)."""
     batch = facts["batch"]
     sums, seeds = load(path, facts)
     if seeds:
         on_part(sums, len(seeds) * batch)
-    while len(seeds) * batch < target:
+    stored, unsaved = time.monotonic(), False
+
+    def store():
+        save(
+            path,
+            facts=np.array(json.dumps(facts)),
+            seeds=np.array(seeds, "i8"),
+            **{f"sum_{k}": v for k, v in sums.items()},
+        )
+
+    while len(seeds) * batch < target and not stop():
         seed = seed_of(base, len(seeds))
         part = render(seed, batch)
         sums = {
@@ -61,11 +82,11 @@ def run(path, facts, render, target, base, on_part=lambda sums, done: None):
             for k, v in part.items()
         }
         seeds.append(seed)
-        save(
-            path,
-            facts=np.array(json.dumps(facts)),
-            seeds=np.array(seeds, "i8"),
-            **{f"sum_{k}": v for k, v in sums.items()},
-        )
+        unsaved = True
+        if len(seeds) * batch >= target or time.monotonic() - stored >= every:
+            store()
+            stored, unsaved = time.monotonic(), False
         on_part(sums, len(seeds) * batch)
+    if unsaved:
+        store()
     return sums, seeds

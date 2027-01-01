@@ -1,23 +1,27 @@
-"""The folder for the owner's PC, run by the portable Blender's own Python (CYCLES.md, "Owner's decision"). Each way of
-starting it first checks that the graphics card gives the processor's known values; then
+"""The folder for the owner's PC, run by the portable Blender's own Python (CYCLES.md, "Owner's decision"). One start
+(run.bat) does, in this order, and each step takes over what an earlier, stopped start already finished:
 
---time   (the default, run.bat) times the straight-on detection scene: seconds a sample for the whole picture,
---batch  (batch.bat) renders the scenes of batch.json as sums on disk, and goes on where it was after a stop.
+1. checks a device against known values: the graphics cards first (CONFIGS), the processor last; the first that gives
+   them is used, and a device's check ends at its first scene that is not right,
+2. times the straight-on detection scene (also when no device passed: seconds a sample for the whole picture),
+3. renders the scenes of batch.json as sums on disk, on the device that passed.
 
-Everything is written to results/; nothing is sent anywhere.
+Everything is written to results/, and packed beside run.bat (pack.py); nothing is sent anywhere. Ctrl+C stops after
+the render in hand, with nothing lost.
 
 The scenes are those of the Linux route (detect/views.py), built and shot by its functions, at its size.
 
-blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py [-- --time|--batch|--check-only] [--device CPU]
-For testing the folder only: --device CPU, --minutes M, --list FILE, --skip-check (processor only)."""
+blender -b --factory-startup -P tools/cardrender/cycles/pc/run.py
+For testing the folder only: --try CPU[=expected.json],... (the devices, each with its own expected values), --list
+FILE, --minutes M, --time-scale S, --skip-check (processor only), --save-every SECONDS, --keep-state."""
 
 import hashlib
 import inspect
 import json
 import os
 import platform
-import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -41,6 +45,7 @@ import blocks  # noqa: E402
 import cards as cd  # noqa: E402
 import check_scenes as check  # noqa: E402
 import furnace  # noqa: E402
+import pack  # noqa: E402
 import scene as sc  # noqa: E402
 import sums  # noqa: E402
 
@@ -60,6 +65,35 @@ CARD_ALPHA, CARD_SPP = 0.2, 4096
 MINUTES, TIME_PART, PART_SECONDS, MARGIN = 5.0, 4, 20.0, 100
 # a batch: samples a part, and the sample counts whose pictures are kept (the plan's step P3)
 PART, KEEP = 4, (128, 256, 512, 1024)
+# the running sum of a scene is written at most this often (seconds), and at every stop and end
+SAVE_EVERY = 60.0
+# the devices in the order they are tried: (Blender's name, hardware ray tracing)
+CONFIGS = (
+    ("HIP", True),
+    ("HIP", False),
+    ("OPTIX", False),
+    ("CUDA", False),
+    ("CPU", False),
+)
+# a check of a device that ended without a result this often (Blender died, or the window was closed) is given up
+UNFINISHED = 3
+# bytes a picture of all light groups takes on disk and a running sum, for the free space needed
+PICTURE_BYTES, STATE_BYTES = 140e6, 600e6
+
+STOP = []
+
+
+class ScenesFailed(Exception):
+    """Some scenes of the batch failed; run.bat starts again, and only they are rendered."""
+
+
+class Stopped(BaseException):
+    """Ctrl+C. Not an Exception: nothing that goes on after a failure catches it."""
+
+
+def check_stop():
+    if STOP:
+        raise Stopped()
 
 
 def say(text):
@@ -81,9 +115,20 @@ def note(text):
 
 
 def write(name, data):
-    os.makedirs(RESULTS, exist_ok=True)
-    with open(os.path.join(RESULTS, name), "w") as f:
+    path = os.path.join(RESULTS, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "w") as f:
         json.dump(data, f, indent=1)
+    os.replace(path + ".part", path)
+
+
+def read(name):
+    """A file that write() made, None if there is none."""
+    path = os.path.join(RESULTS, name)
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return json.load(f)
 
 
 def machine(cards, adapters):
@@ -169,6 +214,7 @@ def measure(kind, name, tmp, hiprt):
     use(scene, kind, hiprt)
     values, start = [], time.time()
     for k in range(SEEDS):
+        check_stop()
         image = sc.shot(scene, FIRST + k, case["spp"], tmp)[
             ..., 1 if name == "card-patch" else 0
         ]
@@ -182,7 +228,7 @@ def measure(kind, name, tmp, hiprt):
 
 def use(scene, kind, hiprt):
     cards = sc.device(scene, kind)
-    if kind != "CPU":
+    if kind == "HIP":
         preferences().use_hiprt = hiprt
     return cards
 
@@ -193,36 +239,16 @@ def preferences():
     return bpy.context.preferences.addons["cycles"].preferences
 
 
-def ray_tracing_settings(kind):
-    """The values of hardware ray tracing to try, Blender's own first. One during whose check Blender died (or the
-    window was closed) comes last."""
-    if kind == "CPU":
-        return [False]
-    first = bool(preferences().use_hiprt)
-    order = [first, not first]
-    mark = os.path.join(RESULTS, "trying.json")
-    if os.path.exists(mark):
-        with open(mark) as f:
-            order.sort(key=lambda v, bad=json.load(f)["hardware_ray_tracing"]: v == bad)
-    return order
-
-
-def check_until_passed(kind, tmp):
-    """The check with each ray tracing setting until one passes; only that one renders."""
-    tries = []
-    for hiprt in ray_tracing_settings(kind):
-        if kind != "CPU":
-            say(f"Checking with hardware ray tracing {'on' if hiprt else 'off'} ...")
-            write("trying.json", dict(hardware_ray_tracing=hiprt))
-        rows = card_check(kind, hiprt, tmp)
-        tries.append(dict(hardware_ray_tracing=hiprt, rows=rows))
-        if all(r["ok"] for r in rows):
-            break
-    mark = os.path.join(RESULTS, "trying.json")
-    if os.path.exists(mark):
-        os.remove(mark)
-    ok = all(r["ok"] for r in tries[-1]["rows"])
-    return dict(passed=ok, device=kind, tries=tries, hardware_ray_tracing=hiprt)
+def label(kind, hiprt):
+    names = dict(
+        HIP="the AMD card",
+        OPTIX="the NVIDIA card (OptiX)",
+        CUDA="the NVIDIA card (CUDA)",
+        CPU="the processor",
+    )
+    if kind != "HIP":
+        return names[kind]
+    return f"{names[kind]}, hardware ray tracing {'on' if hiprt else 'off'}"
 
 
 def verdicts(name, regions, values, expected):
@@ -248,50 +274,111 @@ def verdicts(name, regions, values, expected):
     return out
 
 
-def card_check(kind, hiprt, tmp):
-    with open(os.path.join(HERE, "expected.json")) as f:
+def card_check(kind, hiprt, path, tmp):
+    """The scenes of the expected values, in their order, up to the first that is not right."""
+    with open(path) as f:
         expected = json.load(f)
     rows = []
     for k, name in enumerate(expected):
-        say(f"Check {k + 1} of {len(expected)}: {name} ...")
+        say(f"   check {k + 1} of {len(expected)}: {name} ...")
         start = time.time()
         regions, values = measure(kind, name, tmp, hiprt)
-        rows += verdicts(name, regions, values, expected)
-        for r in rows[-len(regions) :]:
+        new = verdicts(name, regions, values, expected)
+        spent = time.time() - start
+        for r in new:
+            r["seconds"] = round(spent)
             say(
-                f"   {r['region']}: {r['diff_percent']:+.2f} % {'ok' if r['ok'] else 'NOT OK'} ({time.time() - start:.0f} s)"
+                f"      {r['region']}: {r['diff_percent']:+.2f} % {'ok' if r['ok'] else 'NOT OK'} ({spent:.0f} s)"
             )
+        rows += new
+        if not all(r["ok"] for r in new):
+            break
     return rows
 
 
-def announce_sleep(minutes):
-    """A warning where Windows would sleep before the work is done. Nothing is changed."""
-    if platform.system() != "Windows":
-        return
+def open_device(kind):
+    """The names of the devices of this kind, None where Blender finds none."""
+    import bpy
+
     try:
-        text = subprocess.run(
-            ["powercfg", "/query", "SCHEME_CURRENT", "SUB_SLEEP", "STANDBYIDLE"],
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=60,
-        ).stdout
-    except (OSError, subprocess.SubprocessError):
-        return
-    # the labels are in Windows' language: the last two numbers are the times when plugged in and on battery, seconds
-    values = [int(v, 16) for v in re.findall(r"0x[0-9a-fA-F]+", text)]
-    if len(values) < 2:
-        return
-    after = values[-2]
-    if after and after < minutes * 60:
-        say("")
-        say(
-            f"NOTE: this PC goes to sleep after {after // 60} minutes without use, and then this stops."
+        return sc.device(bpy.context.scene, kind)
+    except (RuntimeError, TypeError) as error:  # TypeError: a kind this Blender does not have
+        why = cd.why_unusable(ADAPTERS) if kind == "HIP" else None
+        note(f"{label(kind, True).split(',')[0]}: not usable. {why or error}")
+        return None
+
+
+def checked(configs, tmp):
+    """The first device that gives the expected values. Returns check.json: what a stopped start already found for
+    this computer, Blender and these values is taken over, not measured again."""
+    import bpy
+
+    with open(os.path.join(HERE, "expected.json"), "rb") as f:
+        values = f.read()
+    made_for = dict(
+        adapters=ADAPTERS,
+        blender=bpy.app.version_string,
+        expected=hashlib.sha256(values).hexdigest(),
+    )
+    result = read("check.json")
+    if not result or any(result.get(k) != v for k, v in made_for.items()):
+        result = dict(made_for, tries=[], unfinished={})
+    result.update(passed=False, device=None, hardware_ray_tracing=False)
+    gone = set()
+    for kind, hiprt, path in configs:
+        if kind in gone:
+            continue
+        values = os.path.basename(path)
+        key = dict(device=kind, hardware_ray_tracing=hiprt, values=values)
+        # only a check that measured something is taken over: an error may not come again
+        found = (
+            t
+            for t in result["tries"]
+            if t["rows"] and all(t[k] == v for k, v in key.items())
         )
-        say(
-            "Before you leave it: Settings > System > Power > Sleep: set 'Never' (and back again later)."
-        )
-        say("")
+        old = next(found, None)
+        if old is None:
+            if open_device(kind) is None:
+                gone.add(kind)
+                continue
+            mark = f"{kind} {hiprt} {values}"
+            count = result["unfinished"].get(mark, 0)
+            if count >= UNFINISHED:
+                old = dict(key, rows=[], error="its check ended without a result")
+            else:
+                say(f"Checking {label(kind, hiprt)} against known values ...")
+                result["unfinished"][mark] = count + 1
+                write("check.json", result)
+                try:
+                    old = dict(key, rows=card_check(kind, hiprt, path, tmp))
+                except Stopped:
+                    del result["unfinished"][mark]
+                    write("check.json", result)
+                    raise
+                except Exception as error:
+                    old = dict(key, rows=[], error=private_free(str(error)))
+                del result["unfinished"][mark]
+            result["tries"] = [
+                t for t in result["tries"] if any(t[k] != v for k, v in key.items())
+            ] + [old]
+            write("check.json", result)
+        ok = bool(old["rows"]) and all(r["ok"] for r in old["rows"])
+        why = f" ({old['error']})" if old.get("error") else ""
+        note(f"Check of {label(kind, hiprt)}: {'passed' if ok else 'NOT passed'}.{why}")
+        if ok:
+            result.update(passed=True, device=kind, hardware_ray_tracing=hiprt)
+            break
+    write("check.json", result)
+    return result
+
+
+def keep_awake():
+    """Windows does not go to sleep while this program runs; no setting is changed."""
+    if platform.system() == "Windows":
+        import ctypes
+
+        continuous, system = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(continuous | system)
 
 
 class Memory:
@@ -360,6 +447,16 @@ class Picture:
         return dict(facts, seeds=seeds)
 
 
+def whole(groups):
+    """The groups of a render, refused where it can not be one: a card that gave up can return an empty picture without
+    an error, and that must not enter a sum."""
+    if not all(np.isfinite(v).all() for v in groups.values()) or not any(
+        v.any() for v in groups.values()
+    ):
+        raise RuntimeError("The render came back empty or broken.")
+    return groups
+
+
 def save_groups(folder, groups, facts):
     """groups.npz and facts.json; facts.json last, its presence says both are whole."""
     os.makedirs(folder, exist_ok=True)
@@ -382,7 +479,7 @@ def around_card(spec, scale):
     return [int(lo[0]), int(lo[1]), int(hi[0]), int(hi[1])]
 
 
-def time_test(kind, hiprt, minutes, tmp):
+def time_test(kind, hiprt, minutes, scale, tmp):
     """Sample the line scene for `minutes`; sums after 4, 8, 16, ... samples are kept, so that noise against the
     sample count can be measured from them."""
     out = os.path.join(RESULTS, "time")
@@ -392,7 +489,6 @@ def time_test(kind, hiprt, minutes, tmp):
     say("")
     say("Timing test. 1. Building the scene, about a minute ...")
     start = time.time()
-    scale = views.SCALE
     picture = Picture("line", kind, hiprt, scale, tmp)
     build = time.time() - start
     say(f"   built in {build:.0f} s")
@@ -405,9 +501,10 @@ def time_test(kind, hiprt, minutes, tmp):
 
     def add(samples):
         nonlocal total, done
+        check_stop()
         seed = sums.seed_of(picture.draw["seed"], len(seeds))
         begun = time.time()
-        part = picture.render(seed, samples)
+        part = whole(picture.render(seed, samples))
         spent = time.time() - begun
         total = {
             g: v.astype("f4") * samples + (total[g] if total else 0)
@@ -453,6 +550,7 @@ def time_test(kind, hiprt, minutes, tmp):
     )
     report = dict(
         scene="line",
+        scale=scale,
         width=int(picture.spec["camera"]["width"] * scale),
         height=int(picture.spec["camera"]["height"] * scale),
         seconds_per_sample=seconds_each,
@@ -464,100 +562,189 @@ def time_test(kind, hiprt, minutes, tmp):
         hardware_ray_tracing=hiprt,
         sums_crop=box,
         parts=rows,
+        config=[kind, hiprt],
+        adapters=ADAPTERS,
     )
     write(os.path.join("time", "time.json"), report)
+    return report
+
+
+def timed(kind, hiprt, minutes, scale, tmp):
+    """The timing of this device: one that a stopped start finished is taken over."""
+    report = read(os.path.join("time", "time.json"))
+    same = dict(config=[kind, hiprt], adapters=ADAPTERS, scale=scale)
+    if not report or any(report.get(k) != v for k, v in same.items()):
+        report = time_test(kind, hiprt, minutes, scale, tmp)
     peak = report["peak_graphics_memory_mb"]
-    note(f"Seconds per sample, whole picture: {seconds_each:.3f} ({sampled} samples)")
-    note(f"First sample after: {first:.0f} s")
+    each = report["seconds_per_sample"]
+    note(f"Timing on {label(kind, hiprt)}.")
+    note(
+        f"Seconds per sample, whole picture: {each:.3f} ({report['samples_timed']} samples)"
+    )
+    note(f"First sample after: {report['first_sample_seconds']:.0f} s")
     note(f"Peak graphics memory: {f'{peak} MB' if peak else 'Windows gave no figure'}")
+    say(f"Timing: {each:.2f} seconds a sample.")
+    return report
+
+
+def folder_of(job):
+    return job.get("folder", job["scene"].replace(":", "-"))
+
+
+def finished(job):
+    """The samples a scene has, if they are all that are asked for."""
+    facts = read(os.path.join(folder_of(job), "facts.json"))
+    return bool(facts) and facts["samples"] >= job["samples"]
+
+
+def hours(seconds):
+    if seconds < 5400:
+        minutes = max(1, round(seconds / 60))
+        return "1 minute" if minutes == 1 else f"{minutes} minutes"
+    return f"{seconds / 3600:.1f} hours"
+
+
+def announce(todo, timing):
+    """What is left of the list, from the timed scene: other scenes differ."""
+    left = [j for j in todo["scenes"] if not finished(j)]
+    seconds, disk = 0.0, STATE_BYTES
+    keep = todo.get("keep", KEEP)
+    for job in left:
+        scale = job.get("scale", views.SCALE)
+        name = os.path.join(folder_of(job), "state.npz")
+        done = 0
+        if os.path.exists(os.path.join(RESULTS, name)):
+            with np.load(os.path.join(RESULTS, name)) as f:
+                done = len(f["seeds"]) * job.get("batch", PART)
+        pixels = (scale / timing["scale"]) ** 2
+        seconds += timing["build_seconds"]
+        seconds += timing["seconds_per_sample"] * pixels * max(job["samples"] - done, 0)
+        pictures = 2 + sum(k < job["samples"] for k in keep)
+        disk += PICTURE_BYTES * pictures * (scale / views.SCALE) ** 2
+    if not left:
+        return
+    note(f"Batch: {len(left)} scenes left, estimated {hours(seconds)}.")
     say("")
     say(
-        f"Done: {seconds_each:.2f} seconds a sample. Please send back the folder named results."
+        f"THE NIGHT BATCH starts now: {len(left)} scenes, about {hours(seconds)} (estimated from the timed scene)."
     )
-
-
-def batch(kind, hiprt, path, tmp):
-    """Every scene of the list up to its sample count."""
-    with open(path) as f:
-        todo = json.load(f)
-    keep = todo.get("keep", KEEP)
-    free = shutil.disk_usage(ROOT).free / 2**30
-    if free < 5:
-        say(f"NOTE: only {free:.1f} GB free on this disk; a scene needs up to 2 GB.")
-    for k, job in enumerate(todo["scenes"]):
-        name, target = job["scene"], job["samples"]
-        part, scale = job.get("batch", PART), job.get("scale", views.SCALE)
-        out = os.path.join(RESULTS, job.get("folder", name.replace(":", "-")))
-        say(f"Scene {k + 1} of {len(todo['scenes'])}: {name}, up to {target} samples.")
-        state = os.path.join(out, "state.npz")
-        final = os.path.join(out, "facts.json")
-        if os.path.exists(final):
-            with open(final) as f:
-                if json.load(f)["samples"] >= target:
-                    say("   already done")
-                    continue
-        os.makedirs(out, exist_ok=True)
-        for old in os.listdir(out):  # what a death in the middle of a write left
-            if old.endswith(".part"):
-                os.remove(os.path.join(out, old))
+    say(
+        "To stop, press Ctrl+C or close the window; double-click run.bat again to go on."
+    )
+    free = shutil.disk_usage(ROOT).free
+    if free < disk:
+        note(f"Disk: about {disk / 1e9:.0f} GB needed, {free / 1e9:.0f} GB free.")
         say(
-            "   building the scene, about a minute; the first part may then show nothing for several minutes"
+            f"NOTE: about {disk / 1e9:.0f} GB of disk space are needed and {free / 1e9:.0f} GB are free."
         )
-        picture = Picture(name, kind, hiprt, scale, tmp)
-        base = picture.draw["seed"] + job.get("seed_offset", 0)
-        facts = dict(draw=picture.draw, scale=scale, batch=part)
-        begun = [time.time(), len(sums.load(state, facts)[1])]
-        if begun[1]:
-            say(f"   going on after {begun[1] * part} samples")
+    say("")
 
-        def on_part(total, done, picture=picture, out=out, base=base):
-            seeds = [sums.seed_of(base, i) for i in range(done // part)]
-            means = {g: v / done for g, v in total.items()}
-            if done in keep and not os.path.exists(
-                os.path.join(out, str(done), "facts.json")
-            ):
-                save_groups(
-                    os.path.join(out, str(done)), means, picture.facts(done, seeds, {})
-                )
-            if done >= target:
-                save_groups(out, means, picture.facts(done, seeds, {}))
-            new = done // part - begun[1]
-            if new:
-                left = (
-                    (time.time() - begun[0]) / new * max(target - done, 0) / part / 60
-                )
-                say(
-                    f"   {done} of {target} samples, about {left:.0f} minutes left for this scene"
-                )
 
-        sums.run(state, facts, picture.render, target, base, on_part)
+def render_scene(job, keep, kind, hiprt, tmp, save_every, keep_state):
+    name, target = job["scene"], job["samples"]
+    part, scale = job.get("batch", PART), job.get("scale", views.SCALE)
+    out = os.path.join(RESULTS, folder_of(job))
+    state = os.path.join(out, "state.npz")
+    os.makedirs(out, exist_ok=True)
+    for old in os.listdir(out):  # what a death in the middle of a write left
+        if old.endswith(".part"):
+            os.remove(os.path.join(out, old))
+    say(
+        "   building the scene, about a minute; the first part may then show nothing for several minutes"
+    )
+    picture = Picture(name, kind, hiprt, scale, tmp)
+    base = picture.draw["seed"] + job.get("seed_offset", 0)
+    facts = dict(draw=picture.draw, scale=scale, batch=part)
+    begun = [time.time(), len(sums.load(state, facts)[1])]
+    if begun[1]:
+        say(f"   going on after {begun[1] * part} samples")
+
+    def on_part(total, done):
+        seeds = [sums.seed_of(base, i) for i in range(done // part)]
+        means = {g: v / done for g, v in total.items()}
+        if done in keep and not os.path.exists(
+            os.path.join(out, str(done), "facts.json")
+        ):
+            save_groups(
+                os.path.join(out, str(done)), means, picture.facts(done, seeds, {})
+            )
+        if done >= target:
+            save_groups(out, means, picture.facts(done, seeds, {}))
+        new = done // part - begun[1]
+        if new:
+            left = (time.time() - begun[0]) / new * max(target - done, 0) / part
+            say(
+                f"   {done} of {target} samples, about {hours(left)} left for this scene"
+            )
+
+    sums.run(
+        state,
+        facts,
+        lambda seed, samples: whole(picture.render(seed, samples)),
+        target,
+        base,
+        on_part,
+        every=save_every,
+        stop=lambda: bool(STOP),
+    )
+    if finished(job) and not keep_state:  # only an unfinished scene needs its sum
+        os.remove(state)
+    check_stop()
+
+
+def pack_scene(job):
+    for line in pack.scene(ROOT, RESULTS, folder_of(job)):
+        say(f"   written: {line}")
+
+
+def batch(todo, kind, hiprt, tmp, save_every, keep_state):
+    """Every scene of the list up to its sample count; one that fails does not end the others."""
+    keep = todo.get("keep", KEEP)
+    failed = []
+    for k, job in enumerate(todo["scenes"]):
+        check_stop()
+        say(
+            f"Scene {k + 1} of {len(todo['scenes'])}: {job['scene']}, up to {job['samples']} samples."
+        )
+        try:
+            if finished(job):
+                say("   already done")
+            else:
+                render_scene(job, keep, kind, hiprt, tmp, save_every, keep_state)
+            pack_scene(job)
+            pack.report(ROOT, RESULTS)
+        except Exception as error:
+            why = private_free(str(error))
+            failed.append(job["scene"])
+            note(f"Scene {job['scene']} FAILED: {why}")
+            say(f"   FAILED: {why}")
+    if failed:
+        raise ScenesFailed(f"{len(failed)} of {len(todo['scenes'])} scenes failed.")
     note("Batch done.")
-    say("Done. Please send back the folder named results.")
 
 
 def option(args, name, default=None):
     return args[args.index(name) + 1] if name in args else default
 
 
-def checked(kind, tmp):
-    """The check of the card: a passed one of this same card is taken over, else it runs now."""
-    path = os.path.join(RESULTS, "check.json")
-    if os.path.exists(path):
-        with open(path) as f:
-            old = json.load(f)
-        if old["passed"] and old["device"] == kind and old.get("adapters") == ADAPTERS:
-            return old
-    how_long = "about an hour" if kind == "CPU" else "a few minutes"
-    say(f"First the check of the card against known values ({how_long}).")
-    result = dict(check_until_passed(kind, tmp), adapters=ADAPTERS)
-    write("check.json", result)
-    return result
+def configs_of(text):
+    """--try KIND[=expected.json],... as (kind, hardware ray tracing, expected values), each kind with both settings."""
+    own = os.path.join(HERE, "expected.json")
+    if not text:
+        return [(kind, hiprt, own) for kind, hiprt in CONFIGS]
+    out = []
+    for word in text.split(","):
+        name, _, path = word.partition("=")
+        out += [(kind, hiprt, path or own) for kind, hiprt in CONFIGS if kind == name]
+    return out
 
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    kind = option(args, "--device", "HIP")
-    if "--skip-check" in args and kind != "CPU":
+    only = option(args, "--try")
+    configs = configs_of(only)
+    skip = "--skip-check" in args
+    if skip and only != "CPU":
         raise RuntimeError("The check of the card cannot be skipped.")
     for line in head(ADAPTERS):
         say(line)
@@ -571,17 +758,10 @@ def main():
         assert getattr(probe.cycles, name) == check.CAP, (
             "the bounce limit of this Blender copy is not raised"
         )
-    try:
-        cards = sc.device(probe, kind)
-    except RuntimeError as error:
-        raise RuntimeError(cd.why_unusable(ADAPTERS) or str(error)) from error
-    say(f"Rendering on: {', '.join(cards)}")
-    write(
-        "machine.json",
-        dict(machine(cards, ADAPTERS), blender=bpy.app.version_string),
-    )
-    batching = "--batch" in args
-    announce_sleep(24 * 60 if batching else 30)
+    keep_awake()
+    for number in (signal.SIGINT, getattr(signal, "SIGBREAK", signal.SIGINT)):
+        # in place of Blender's own, which ends a render early and would leave a part with fewer samples
+        signal.signal(number, lambda *a: STOP.append(True))
 
     def no_download(url):
         raise RuntimeError(
@@ -589,41 +769,62 @@ def main():
         )
 
     assets._get = no_download
+    with open(option(args, "--list", os.path.join(ROOT, "batch.json"))) as f:
+        todo = json.load(f)
     with tempfile.TemporaryDirectory() as tmp:
-        if "--skip-check" in args:
-            hiprt = False
+        if skip:
+            result = dict(passed=True, device="CPU", hardware_ray_tracing=False)
         else:
-            result = checked(kind, tmp)
-            if not result["passed"]:
-                raise RuntimeError(
-                    "The graphics card did not give the expected values. Nothing was rendered."
-                )
-            hiprt = result["hardware_ray_tracing"]
-            if kind != "CPU":
-                note(
-                    f"Check passed with hardware ray tracing {'on' if hiprt else 'off'}."
-                )
-            say("The check passed. Closing the window is safe.")
-        if "--check-only" in args:
-            return
-        if batching:
-            batch(
-                kind,
-                hiprt,
-                option(args, "--list", os.path.join(ROOT, "batch.json")),
-                tmp,
+            result = checked(configs, tmp)
+        passed, kind, hiprt = (
+            result["passed"],
+            result["device"],
+            result["hardware_ray_tracing"],
+        )
+        if not passed:  # still timed, on the first device Blender finds
+            kind, hiprt = next(
+                (k, h) for k, h, _ in configs if open_device(k) is not None
             )
-        else:
-            time_test(
-                kind,
-                hiprt,
-                float(option(args, "--minutes", MINUTES)),
-                tmp,
+        # (each check reads the factory settings anew, so no scene from before it is left)
+        cards = use(bpy.context.scene, kind, hiprt)
+        say(f"Rendering on: {', '.join(cards)} ({label(kind, hiprt)})")
+        note(f"Rendering on: {label(kind, hiprt)}.")
+        write(
+            "machine.json",
+            dict(machine(cards, ADAPTERS), blender=bpy.app.version_string),
+        )
+        pack.report(ROOT, RESULTS)
+        minutes = float(option(args, "--minutes", MINUTES))
+        scale = float(option(args, "--time-scale", views.SCALE))
+        timing = timed(kind, hiprt, minutes, scale, tmp)
+        pack.report(ROOT, RESULTS)
+        if not passed:
+            raise RuntimeError(
+                "No device gave the expected values. The night batch was not started."
             )
+        announce(todo, timing)
+        batch(
+            todo,
+            kind,
+            hiprt,
+            tmp,
+            float(option(args, "--save-every", SAVE_EVERY)),
+            "--keep-state" in args,
+        )
+    say("")
+    say(
+        "DONE. Please send back results.zip and the results-...-part files beside run.bat."
+    )
 
 
-if __name__ == "__main__":  # also how Blender runs it; a test imports the module
-    ADAPTERS = cd.adapters()
+def private_free(text):
+    """Without the paths of this computer."""
+    for private in (ROOT, os.path.expanduser("~"), tempfile.gettempdir()):
+        text = text.replace(private, "...")
+    return text
+
+
+def start():
     for stale in ("result.txt", "error.txt"):
         if os.path.exists(os.path.join(RESULTS, stale)):
             os.remove(os.path.join(RESULTS, stale))
@@ -631,15 +832,29 @@ if __name__ == "__main__":  # also how Blender runs it; a test imports the modul
         note(first)
     try:
         main()
+    except Stopped:
+        note("Stopped by Ctrl+C.")
+        say("")
+        say("Stopped. Nothing is lost: double-click run.bat to go on.")
+    except ScenesFailed as error:
+        note(str(error))
+        say(str(error))
+        pack.report(ROOT, RESULTS)
+        raise SystemExit(1)
     except Exception:
-        text = traceback.format_exc()
-        for private in (ROOT, os.path.expanduser("~"), tempfile.gettempdir()):
-            text = text.replace(private, "...")
+        text = private_free(traceback.format_exc())
         os.makedirs(RESULTS, exist_ok=True)
         with open(os.path.join(RESULTS, "error.txt"), "w") as f:
             f.write("\n".join(head(ADAPTERS)) + "\n\n" + text)
         note("STOPPED. " + text.strip().splitlines()[-1])
         say("")
         say("STOPPED. " + text.strip().splitlines()[-1])
-        say("Nothing else was tried. Please send back the folder named results.")
+        say("Please send back results.zip (beside run.bat).")
+        pack.report(ROOT, RESULTS)
         raise SystemExit(1)
+    pack.report(ROOT, RESULTS)
+
+
+if __name__ == "__main__":  # also how Blender runs it; a test imports the module
+    ADAPTERS = cd.adapters()
+    start()

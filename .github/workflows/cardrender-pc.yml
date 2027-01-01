@@ -28,12 +28,19 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           $d = "cardrender-gpu"
-          $v = "5.3.1"
+          $v = "5.2.6"
           New-Item -ItemType Directory -Force "$d/tools", "$d/app/tests/fixtures/historical", "$d/assets" | Out-Null
-          Invoke-WebRequest "https://download.blender.org/release/Blender5.3/blender-$v-windows-x64.zip" -OutFile blender.zip
+          Invoke-WebRequest "https://download.blender.org/release/Blender5.2/blender-$v-windows-x64.zip" -OutFile blender.zip
+          # from https://download.blender.org/release/Blender5.2/blender-5.2.6.sha256
+          $sha = "005457c5228eb777adadc3587a8d8eef864cac730b92001f6cffd1918c1f033e"
+          if ((Get-FileHash blender.zip -Algorithm SHA256).Hash -ne $sha) { throw "the Blender zip is not the published one" }
           Expand-Archive blender.zip unpacked
           Move-Item "unpacked/blender-$v-windows-x64" "$d/blender"
           New-Item -ItemType Directory -Force "$d/blender/portable" | Out-Null
+          # the program for the RX 9070 (gfx1201) is in the copy, plain and with hardware ray tracing
+          $kernels = Get-ChildItem "$d/blender" -Recurse -Filter "*gfx1201*"
+          $kernels | ForEach-Object { $_.Name }
+          if (@($kernels).Count -lt 2) { throw "kernels for gfx1201 are missing" }
           $p = Get-ChildItem "$d/blender" -Recurse -Filter properties.py | Where-Object FullName -like "*addons_core*cycles*"
           $text = Get-Content $p.FullName -Raw
           $at = $text.IndexOf("class CyclesRenderSettings")
@@ -43,7 +50,7 @@ jobs:
           Copy-Item -Recurse tools/cardrender "$d/tools/cardrender"
           Copy-Item app/tests/fixtures/historical/model_cone.json "$d/app/tests/fixtures/historical/"
           $pc = "tools/cardrender/cycles/pc"
-          Copy-Item "$pc/run.bat", "$pc/batch.bat", "$pc/batch.json", "$pc/README.txt" "$d/"
+          Copy-Item "$pc/run.bat", "$pc/batch.json", "$pc/README.txt" "$d/"
           python -m pip install --quiet --target "$d/site" --platform win_amd64 --python-version 3.13 --only-binary=:all: --no-deps scipy==1.18.1
           if ($LASTEXITCODE) { exit 1 }
           python -c "import sys; sys.path.insert(0, 'tools/cardrender/detect'); import assets; [assets.fetch(a, sys.argv[1]) for a in assets.HDRIS + assets.WOODS + assets.FABRICS]" "$d/assets"
@@ -56,6 +63,8 @@ jobs:
           pip install --quiet numpy
           python tools/cardrender/cycles/pc/test_sums.py
           if ($LASTEXITCODE) { exit 1 }
+          python tools/cardrender/cycles/pc/test_pack.py
+          if ($LASTEXITCODE) { exit 1 }
           $code = "import sys; sys.path.insert(0, 'tools/cardrender/cycles/pc'); import cards as c; a = c.adapters(); print([c.name(x) for x in a]); assert a; assert 'driver' in c.why_unusable([dict(name='AMD Radeon RX 9070', amd='26.5.1')]); assert 'AMD' in c.why_unusable([dict(name='Other')])"
           python -c $code
           if ($LASTEXITCODE) { exit 1 }
@@ -64,11 +73,11 @@ jobs:
           name: cardrender-gpu
           path: cardrender-gpu
           retention-days: 30
-  batch:
+  resume:
     needs: build
     if: ${{ !failure() && !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,24 +90,20 @@ jobs:
           path: ${{ runner.temp }}/try folder
           run-id: ${{ inputs.package_run || github.run_id }}
           github-token: ${{ github.token }}
-      - name: Without an AMD card it stops and says so; the check cannot be skipped on a card
+      - name: The check cannot be skipped where a card is tried
         shell: cmd
         env:
           NOPAUSE: "1"
         run: |
           set "d=%RUNNER_TEMP%\try folder"
-          call "%d%\run.bat"
-          if not exist "%d%\results\error.txt" exit /b 1
-          type "%d%\results\error.txt"
-          type "%d%\results\result.txt"
-          if exist "%d%\results\time" exit /b 1
           call "%d%\run.bat" --skip-check
           findstr /c:"cannot be skipped" "%d%\results\error.txt" || exit /b 1
           rmdir /s /q "%d%\results"
-      - name: A batch killed and gone on with gives the unbroken sum
+          del "%d%\log.txt" "%d%\results.zip"
+      - name: Falls through to the next device; dies, is stopped and killed, and goes on
         shell: pwsh
         run: ./tools/cardrender/cycles/pc/test_package.ps1 "$env:RUNNER_TEMP\try folder"
-  time:
+  whole:
     needs: build
     runs-on: windows-latest
     timeout-minutes: 180
@@ -107,22 +112,28 @@ jobs:
         with:
           name: cardrender-gpu
           path: ${{ runner.temp }}/try folder
-      - name: The check and the timing test on the processor
+      - name: One start as the owner's, on the processor (no card here), with a small batch
         shell: cmd
         env:
           NOPAUSE: "1"
         run: |
           set "d=%RUNNER_TEMP%\try folder"
-          call "%d%\run.bat" --device CPU
+          echo {"scenes":[{"scene":"line","samples":8,"scale":0.25}]}> "%d%\small.json"
+          call "%d%\run.bat" --list "%d%\small.json"
           type "%d%\results\result.txt"
           if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
+          if not exist "%d%\results\line\facts.json" exit /b 1
           type "%d%\results\machine.json"
           type "%d%\results\check.json"
           type "%d%\results\time\time.json"
           dir /s "%d%\results"
+          dir "%d%\results*.zip"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: time-results
-          path: ${{ runner.temp }}/try folder/results
+          path: |
+            ${{ runner.temp }}/try folder/results*.zip
+            ${{ runner.temp }}/try folder/results/*.json
+            ${{ runner.temp }}/try folder/results/*.txt
           retention-days: 14

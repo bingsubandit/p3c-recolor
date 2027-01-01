@@ -1,19 +1,11 @@
-Timing test on your graphics card (about 15 minutes of your time)
+Card pictures on your graphics card. About 5 GB of free disk; more if the night batch is long (the window says).
 
-1. Unpack the zip (right-click, "Extract All") to the desktop. About 5 GB of free space is needed.
-2. Double-click run.bat. A black window says what it is doing and how long it will take.
-3. It checks your graphics card against known values, then renders one picture for 5 minutes to measure its speed.
-   Some steps show nothing for several minutes: leave the window open.
-4. When it says "Done" or "STOPPED", send back the folder named "results".
-
-Keep the PC awake while it runs. The window warns if the PC would go to sleep; in that case open
-Settings > System > Power and set Sleep to "Never", and set it back afterwards. The program changes no settings.
-
-Later, only when asked: batch.bat renders the pictures listed in batch.json, for hours. You can close the window or
-restart the PC at any time; double-click batch.bat again and it goes on where it was.
-
-What it does not do: it installs nothing, needs no internet and no administrator rights, sends nothing anywhere, and
-leaves a Blender you have installed alone. No photos are inside. The results hold the pictures it rendered and the name
-of the processor, graphics card and memory size. To remove it, delete the folder.
-
-The room pictures and textures in "assets" are from polyhaven.com (licence CC0, see assets\LICENCE.txt).
+1. Unpack the zip (right-click, "Extract All") to the desktop.
+2. Double-click run.bat, once. A black window says what it is doing.
+3. First it checks the card against known values (about 25 minutes on your AMD card last time; if that fails it
+   tries your NVIDIA card, then the processor, which can take an hour more). Then it times one picture (about
+   10 minutes), prints how long the night batch will take, and goes straight on. Leave it; the PC stays awake.
+4. Stop: Ctrl+C (it finishes the step in hand, up to some minutes) or just close the window. Double-click run.bat
+   again, also after a restart, and it goes on where it was.
+5. Send back results.zip, and when pictures are finished the files results-...-part...zip (29 MB each).
+It installs nothing, needs no internet or administrator rights and sends nothing. Backgrounds: polyhaven.com (CC0).

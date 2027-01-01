@@ -2,9 +2,18 @@
 cd /d "%~dp0"
 if not exist results mkdir results
 set "BLENDER_USER_RESOURCES=%~dp0blender\portable"
-blender\blender.exe -b --factory-startup -noaudio --python-exit-code 1 -P tools\cardrender\cycles\pc\run.py -- %* > log.txt
-if errorlevel 1 if not exist results\error.txt (
-  echo Blender stopped unexpectedly. The graphics driver may be the cause: install AMD's newest one from amd.com/support,
-  echo then double-click run.bat again. If it stops again, send back the folder named results and the file log.txt.
+set TRIES=0
+:again
+blender\blender.exe -b --factory-startup -noaudio --python-exit-code 1 -P tools\cardrender\cycles\pc\run.py -- %* >> log.txt
+if not errorlevel 1 goto end
+rem the program writes error.txt when it stops by itself; without it Blender died, and everything goes on where it was
+if exist results\error.txt goto end
+set /a TRIES+=1
+if %TRIES% LSS 10 (
+  echo Blender stopped unexpectedly. Starting it again, it goes on where it was.
+  goto again
 )
+echo It keeps stopping. Install the newest graphics driver, then double-click run.bat again.
+echo If it still stops, send back results.zip.
+:end
 if not defined NOPAUSE pause

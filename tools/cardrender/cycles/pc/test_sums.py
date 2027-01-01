@@ -45,6 +45,26 @@ class Sums(unittest.TestCase):
             np.testing.assert_array_equal(a["a"], b["a"])
             self.assertEqual(len(set(seeds)), 6)
 
+    def test_a_stop_stores_what_was_rendered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            whole, path = os.path.join(tmp, "w.npz"), os.path.join(tmp, "s.npz")
+            a, _ = sums.run(whole, FACTS, render, 24, 100)
+            done = []
+            sums.run(
+                path,
+                FACTS,
+                render,
+                24,
+                100,
+                lambda s, n: done.append(n),
+                every=3600,
+                stop=lambda: len(done) > 0 and done[-1] >= 4,
+            )
+            self.assertEqual(len(sums.load(path, FACTS)[1]), 1)
+            b, seeds = sums.run(path, FACTS, render, 24, 100, every=3600)
+            np.testing.assert_array_equal(a["a"], b["a"])
+            self.assertEqual(len(set(seeds)), 6)
+
     def test_other_settings_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "s.npz")
