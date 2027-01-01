@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""The photos of a rendered scene of scene_list.py (render.py): EACH draws of light, exposure and white balance with
+the camera chain of snap.py. A photo whose render noise on the card's patches is over noise.MAX_RENDER_NOISE is left
+out and counted. For card DETECTION only.
+
+python shots.py SCENE_DIR OUT
+
+OUT gets NAME.detect-only.dng and NAME.truth.json per photo kept, and shots.json (every photo's render noise)."""
+
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../camera"))
+
+import dng  # noqa: E402
+import noise  # noqa: E402
+import snap  # noqa: E402
+import stage  # noqa: E402
+
+EACH = 16
+TAGS = os.path.join(HERE, "../render/scenes/card_0056.tags.json")
+
+
+def tags():
+    with open(TAGS) as f:
+        return dict(json.load(f), Orientation=1)
+
+
+def rng_of(facts, i):
+    return np.random.default_rng([77, i, facts["draw"]["seed"]])
+
+
+def render_noise(halves, facts, i):
+    """The render's noise in photo i of a scene, from the two halves of the card's region."""
+    rng = rng_of(facts, i)
+    weights = snap.lighting(rng, facts["draw"]["stratum"])
+    x0, y0, w, h = facts["box"]
+    a, b = (snap.lit(half, weights) for half in halves)
+    # the exposure is set on the white strips, here those of the region
+    full = np.zeros((stage.HEIGHT * 2, stage.WIDTH * 2, 3), "f4")
+    full[y0 : y0 + h, x0 : x0 + w] = (a + b) / 2
+    gain = snap.exposure(full, facts, rng)[0]
+    cells = [(np.array(q) + 0.5) * 2 - [x0, y0] for q in facts["truth"]["cells"]]
+    return noise.render_noise(a, b, cells, gain, tags())
+
+
+def noisy(halves, facts):
+    """How many of a scene's photos would be left out."""
+    return sum(
+        render_noise(halves, facts, i) > noise.MAX_RENDER_NOISE for i in range(EACH)
+    )
+
+
+def run(source, out):
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(source, "facts.json")) as f:
+        facts = json.load(f)
+    stored = np.load(os.path.join(source, "groups.npz"))
+    groups = {g: stored[g].astype("f4") for g in stage.GROUPS}
+    part = np.load(os.path.join(source, "halves.npz"))
+    halves = [{g: part[f"{g}{k}"].astype("f4") for g in stage.GROUPS} for k in (0, 1)]
+    t, made = tags(), []
+    for i in range(EACH):
+        name = f"{facts['draw']['name']}-{i:02d}"
+        level = render_noise(halves, facts, i)
+        left_out = level > noise.MAX_RENDER_NOISE
+        made.append(dict(name=name, render_noise=round(level, 3), left_out=left_out))
+        if not left_out:
+            rng = rng_of(facts, i)
+            raw, drawn = snap.make(groups, facts, t, rng, 5000 + i)
+            dng.write(os.path.join(out, f"{name}.detect-only.dng"), raw, t)
+            with open(os.path.join(out, f"{name}.truth.json"), "w") as f:
+                json.dump(
+                    dict(
+                        facts["truth"],
+                        drawn=drawn,
+                        render_noise=level,
+                        use=facts["use"],
+                        source="rendered",
+                    ),
+                    f,
+                )
+        print(made[-1], flush=True)
+    with open(os.path.join(out, "shots.json"), "w") as f:
+        json.dump(made, f, indent=1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("scene")
+    ap.add_argument("out")
+    a = ap.parse_args()
+    run(a.scene, a.out)
+
+
+if __name__ == "__main__":
+    main()

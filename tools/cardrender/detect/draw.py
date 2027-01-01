@@ -75,9 +75,8 @@ def plastics(rng, count, mut):
     ]
 
 
-def scene(stratum, index, salt="d1-dev"):
-    r, rng = STRATA[stratum], rng_of(salt, stratum, index)
-    plan = stage.card()
+def offsets_of(rng, plan):
+    """The print's irregularity: each inner edge's place off the plan, in the lower and upper row."""
     edges = sorted(
         {round(u, 3) for c in plan["cells"] for u in (c["u0"], c["u1"])}
         | {round(u, 3) for s in plan["strips"] for u in (s["u0"], s["u1"])}
@@ -88,21 +87,22 @@ def scene(stratum, index, salt="d1-dev"):
             both = rng.normal(0, EDGE_RMS)
             offsets[str(u)] = np.clip(both + rng.normal(0, ROW_RMS, 2), -0.6, 0.6)
             offsets[str(u)] = offsets[str(u)].tolist()
-    view = {k: float(rng.uniform(*r[k])) for k in ("azimuth", "elevation", "roll")}
-    view["share"] = float(rng.uniform(*r["share"]))
-    view["distance"] = stage.distance_of(view, plan)
-    view["focus_error"] = float(rng.uniform(-1, 1) * r["focus_error"])
-    occluder = None
-    if rng.random() < r["occluder"]:
-        occluder = dict(
-            kind=["hand", "phone"][rng.integers(2)],
-            height=float(rng.uniform(40, 150)),  # above the card, towards the lamp
-            at=float(rng.uniform(0.05, 0.95)),  # the place on the card it shades
-            off=rng.uniform(-40, 40, 2).tolist(),
-            turn=float(rng.uniform(0, 180)),
-        )
-    textures = assets.WOODS + assets.FABRICS
-    folds = [
+    return offsets
+
+
+def held(rng, kind=("hand", "phone")):
+    """What is held between lamp1 and the card."""
+    return dict(
+        kind=kind[rng.integers(len(kind))],
+        height=float(rng.uniform(40, 150)),  # above the card, towards the lamp
+        at=float(rng.uniform(0.05, 0.95)),  # the place on the card it shades
+        off=rng.uniform(-40, 40, 2).tolist(),
+        turn=float(rng.uniform(0, 180)),
+    )
+
+
+def folds_of(rng):
+    return [
         dict(
             x=float(rng.uniform(-150, 150)),
             y=float(rng.uniform(-105, 105)),
@@ -112,6 +112,27 @@ def scene(stratum, index, salt="d1-dev"):
         )
         for _ in range(int(rng.integers(0, 5)))
     ]
+
+
+def plastics_of(rng, plan):
+    return plastics(
+        rng,
+        max(s for c in plan["cells"] for s in c["slots"]),
+        stage.filament_extinctions(),
+    )
+
+
+def scene(stratum, index, salt="d1-dev"):
+    r, rng = STRATA[stratum], rng_of(salt, stratum, index)
+    plan = stage.card()
+    offsets = offsets_of(rng, plan)
+    view = {k: float(rng.uniform(*r[k])) for k in ("azimuth", "elevation", "roll")}
+    view["share"] = float(rng.uniform(*r["share"]))
+    view["distance"] = stage.distance_of(view, plan)
+    view["focus_error"] = float(rng.uniform(-1, 1) * r["focus_error"])
+    occluder = held(rng) if rng.random() < r["occluder"] else None
+    textures = assets.WOODS + assets.FABRICS
+    folds = folds_of(rng)
     return dict(
         name=f"{stratum}-{index:03d}",
         stratum=stratum,
@@ -134,13 +155,84 @@ def scene(stratum, index, salt="d1-dev"):
         ),
         occluder=occluder,
         offsets=offsets,
-        plastics=plastics(
-            rng,
-            max(s for c in plan["cells"] for s in c["slots"]),
-            stage.filament_extinctions(),
-        ),
+        plastics=plastics_of(rng, plan),
         # the fine roughness is not measured: drawn from its range, never set by look
         alpha=float(rng.uniform(*ALPHA_RANGE)),
+    )
+
+
+# the linear colour of a plain cloth by the list's backing level; "pattern" is a woven picture instead
+CLOTH = dict(black=0.035, dark=0.1, light=0.6)
+PATTERNS = ("gingham_check", "floral_jacquard")
+
+
+def _backing(rng, level):
+    if level == "pattern":
+        return dict(texture=PATTERNS[rng.integers(len(PATTERNS))], tile=150.0)
+    return dict(colour=CLOTH[level])
+
+
+def _ground(rng, level):
+    """Under and in front of the foot: white paper on a table, or the card on the table or cloth itself."""
+    textures = assets.WOODS + assets.FABRICS
+    out = dict(paper=level == "paper", ground_tile=_log(rng, 300, 900))
+    if level == "paper":
+        return out | dict(ground=textures[rng.integers(len(textures))])
+    if level == "wood":
+        return out | dict(ground=assets.WOODS[rng.integers(len(assets.WOODS))])
+    if level == "dark":
+        return out | dict(ground=None, ground_colour=0.05)
+    return out | dict(ground=PATTERNS[rng.integers(len(PATTERNS))], ground_tile=150.0)
+
+
+def listed(item):
+    """The draw of a scene of scene_list.py. Each part has its own stream of the scene's seed, so that two scenes of one
+    seed differ in their named levels only."""
+    levels, d = item["levels"], item["draw"]
+    part = lambda k: np.random.default_rng([item["seed"], k])
+    plan = stage.card()
+    if (d["cols"], d["rows"]) != (8, 2):
+        raise ValueError(f"{item['scene']}: no card of {d['cols']} x {d['rows']} yet")
+    view = {k: d[k] for k in ("azimuth", "elevation", "roll", "place", "focus_error")}
+    view["f"] = d["focal"] * stage.WIDTH
+    view["distance"] = view["f"] / d["px_per_mm"]
+    # seen close and from the side, the nearer end is larger than the list's size: back until the face is inside
+    while not stage.inside(view, plan):
+        view["distance"] *= 1.03
+    rng = part(1)
+    lamps = dict(
+        window=lamp(rng, WINDOW_SIDE, (800.0, 2000.0)) | d["window"],
+        lamp0=lamp(rng, LAMP_SIDE, STRATA["ordinary"]["lamp_distance"]),
+        lamp1=lamp(rng, LAMP_SIDE, STRATA["ordinary"]["lamp_distance"]),
+    )
+    rng = part(2)
+    ends = lambda lo, hi: float(rng.uniform(lo, hi))
+    # the cloth's ends along the card: beyond both of the card's ends, or each just inside one end strip
+    lo, hi = (-60, -20) if levels["extent"] == "beyond" else (2, 25)
+    behind = dict(
+        kind="open" if levels["behind"] == "none" else "cloth",
+        x0=ends(lo, hi),
+        x1=plan["width"] - ends(lo, hi),
+        gap=d["gap"],
+        height=d["cloth_height"],
+        **_backing(part(3), levels["backing"]),
+    )
+    return dict(
+        name=item["scene"],
+        stratum="ordinary",
+        seed=item["seed"],
+        turned=levels["face"] == "back",
+        view=view,
+        folds=folds_of(part(4)),
+        hdri=assets.HDRIS[part(5).integers(len(assets.HDRIS))],
+        hdri_turn=float(part(6).uniform(0, 360)),
+        lamps=lamps,
+        occluder=held(part(7)) if levels["cover"] == "shadow" else None,
+        offsets=offsets_of(part(8), plan),
+        plastics=plastics_of(part(9), plan),
+        alpha=d["alpha"],
+        behind=behind,
+        **_ground(part(10), levels["ground"]),
     )
 
 

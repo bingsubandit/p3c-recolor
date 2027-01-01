@@ -65,12 +65,13 @@ def inside(quad, n=24):
     return p[:, 0].astype(int), p[:, 1].astype(int)
 
 
-def make(groups, facts, tags, rng, seed, noise=True):
-    stratum = facts["draw"]["stratum"]
-    weights = lighting(rng, stratum)
-    light = sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
-    if facts["scale"] != views.SCALE:
-        raise ValueError("a render that is not at the sensor's size")
+def lit(groups, weights):
+    return sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
+
+
+def exposure(light, facts, rng):
+    """(gain per channel, white level, raw balance red, blue) of a photo of this light: the card's white strips come
+    out at a drawn share of the sensor's white and with a drawn raw balance."""
     plan = stage.card()
     white = []
     for s, quad in zip(plan["strips"], facts["truth"]["strips"]):
@@ -82,6 +83,16 @@ def make(groups, facts, tags, rng, seed, noise=True):
     gain = np.array([rg * white[1] / white[0], 1, bg * white[1] / white[2]], "f4")
     level = float(np.exp(rng.uniform(*np.log(WHITE_LEVEL))))
     gain *= level / float((white * gain) @ LUMA)
+    return gain, level, rg, bg
+
+
+def make(groups, facts, tags, rng, seed, noise=True):
+    stratum = facts["draw"]["stratum"]
+    weights = lighting(rng, stratum)
+    light = lit(groups, weights)
+    if facts["scale"] != views.SCALE:
+        raise ValueError("a render that is not at the sensor's size")
+    gain, level, rg, bg = exposure(light, facts, rng)
     light *= gain
 
     h, w = light.shape[:2]

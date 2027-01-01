@@ -84,10 +84,10 @@ def world(scene, path, turn):
     return irradiance(pixels.reshape(h, w, 4), turn)
 
 
-def add_surroundings(blender, draw, folder):
+def add_surroundings(blender, parts, folder):
     import bpy
 
-    for i, part in enumerate(stage.surroundings(draw)):
+    for i, part in enumerate(parts):
 
         def matt(nodes, part=part):
             d = nodes.new("ShaderNodeBsdfDiffuse")
@@ -145,9 +145,10 @@ def read_exr_oiio(path):
     return out
 
 
-def prepare(draw, spec, tmp, folder=None, kind="CPU"):
+def prepare(draw, spec, tmp, folder=None, kind="CPU", parts=None):
     """The Blender scene of a draw: card, things around it, room picture, lamps, one light group each. `folder` holds
-    the backgrounds (fetched if missing); `kind` is the device (scene.device)."""
+    the backgrounds (fetched if missing); `kind` is the device (scene.device); `parts` the things around the card
+    (stage.surroundings of the draw)."""
     import bpy
 
     folder = folder or os.path.join(tmp, "assets")
@@ -164,7 +165,7 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU"):
         node.inputs["Strength"].default_value = value
         bpy.data.objects[f"light{i}"].lightgroup = q["group"]
         bpy.data.objects[f"light{i}"].visible_camera = False
-    add_surroundings(blender, draw, folder)
+    add_surroundings(blender, parts or stage.surroundings(draw), folder)
     blender.cycles.use_light_tree = True
     blender.cycles.pixel_filter_type = "BOX"
     blender.cycles.filter_width = 1.0
@@ -180,13 +181,13 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU"):
     return blender
 
 
-def shoot(blender, spec, tmp, samples, seed, scale=SCALE):
-    """One render; returns get(pass name) -> (rows, columns, RGB)."""
+def shoot(blender, spec, tmp, samples, seed, scale=SCALE, region=None):
+    """One render; returns get(pass name) -> (rows, columns, RGB). `region` as for scene.film."""
     import bpy
 
     cam = spec["camera"]
     width, height = int(cam["width"] * scale), int(cam["height"] * scale)
-    sc.film(blender, spec, width, height, cam["f"] * scale)
+    sc.film(blender, spec, width, height, cam["f"] * scale, region)
     blender.cycles.seed, blender.cycles.samples = seed, samples
     blender.render.filepath = os.path.join(tmp, "shot.exr")
     bpy.ops.render.render(write_still=True)

@@ -41,7 +41,8 @@ def materials_and_cells(plan, draw=None):
     """Plastics of the strips and cells and the face's rectangles [x0, x1, z0, z1, material, sublayer heights]. A cell
     has one plastic per component, the higher slot on top, each with its share of the 0.2 mm layer (material: a list,
     bottom up; one index for a pure cell). With a draw: its plastics for the cells' components and its print's edge
-    places, each of the two rows by itself; without: the filaments' own optics."""
+    places, each of the two rows by itself; without: the filaments' own optics. A turned card (draw["turned"]) shows
+    its back: the same block turned by 180 degrees about the vertical, so the face is mirrored along u."""
     with open(card_optics.OPTICS) as f:
         opt = json.load(f)
     mut = np.array(opt["mut"])
@@ -64,12 +65,16 @@ def materials_and_cells(plan, draw=None):
             component[slot] = len(materials) - 1
         return component[slot]
 
+    turned = bool(draw and draw.get("turned"))
+
     def rectangle(u0, u1, row, m, heights):
         if draw:
             u0, u1 = (
                 u + draw["offsets"].get(str(round(u, 3)), [0, 0])[row] for u in (u0, u1)
             )
         z0 = height / 2 * (1 - row)
+        if turned:
+            u0, u1 = plan["width"] - u1, plan["width"] - u0
         cells.append([u0, u1, z0, z0 + height / 2, m, heights])
 
     for s in plan["strips"]:
@@ -93,20 +98,59 @@ def camera(view, plan):
     right = np.cross(ahead, [0, 0, 1])
     right /= np.linalg.norm(right)
     down = np.cross(ahead, right)
+    f = view.get("f", F)
     roll = np.radians(view["roll"])
     right, down = (
         np.cos(roll) * right - np.sin(roll) * down,
         np.sin(roll) * right + np.cos(roll) * down,
     )
+    rows = np.stack([right, down, ahead])
+    if "place" in view:
+        rows = panned(rows, eye, f, view["place"], plan)
     return dict(
         eye=eye.tolist(),
-        rows=np.stack([right, down, ahead]).tolist(),
-        f=F,
+        rows=rows.tolist(),
+        f=f,
         width=WIDTH,
         height=HEIGHT,
         aperture_radius=make_scene.APERTURE,
         focus=float(view["distance"] * (1 + view.get("focus_error", 0))),
     )
+
+
+# the least distance of the card's face from the picture's edge, decoded px
+MARGIN = 40
+
+
+def panned(rows, eye, f, place, plan):
+    """The camera turned about its own position so that the card stands off the picture's middle: `place` in
+    [-1, 1] x [-1, 1] of the room the card's face leaves to the edges."""
+    w, h = plan["width"], plan["height"]
+    face = np.array([(u, 0, z) for u in (0, w) for z in (0, h)])
+    middle = np.array([WIDTH, HEIGHT]) / 2
+
+    def seen(rows):
+        p = (face - eye) @ rows.T
+        return np.abs(f * p[:, :2] / p[:, 2:])
+
+    def turned(yaw, pitch):
+        right, down, ahead = rows
+        right, ahead = (
+            np.cos(yaw) * right + np.sin(yaw) * ahead,
+            np.cos(yaw) * ahead - np.sin(yaw) * right,
+        )
+        down, ahead = (
+            np.cos(pitch) * down + np.sin(pitch) * ahead,
+            np.cos(pitch) * ahead - np.sin(pitch) * down,
+        )
+        return np.stack([right, down, ahead])
+
+    room = np.maximum(middle - seen(rows).max(0) - MARGIN, 0)
+    angle = np.arctan(np.asarray(place) * room / f)
+    # a turned camera stretches what is away from the middle: less, until the face is inside
+    while np.any(seen(turned(*angle)) > middle - MARGIN) and np.abs(angle).max() > 1e-3:
+        angle = angle * 0.9
+    return turned(*angle)
 
 
 def project(cam, points):
@@ -115,9 +159,10 @@ def project(cam, points):
     return cam["f"] * p[:, :2] / p[:, 2:] + [cam["width"] / 2, cam["height"] / 2]
 
 
-def truth(cam, plan):
+def truth(cam, plan, turned=False):
     """The card's face corners (top left first) and every strip's and cell's outline, in the app's pixel convention
-    (pixel (i, j) has its centre at (i, j))."""
+    (pixel (i, j) has its centre at (i, j)). The corners are those of the face seen; on a turned card the strips and
+    cells are where the mirrored face has them."""
     height = plan["height"]
 
     def quad(u0, u1, v0, v1):
@@ -125,11 +170,22 @@ def truth(cam, plan):
         points = [(u0, 0, z1), (u1, 0, z1), (u1, 0, z0), (u0, 0, z0)]
         return (project(cam, points) - 0.5).tolist()
 
+    def along(x):
+        if turned:
+            return plan["width"] - x["u1"], plan["width"] - x["u0"]
+        return x["u0"], x["u1"]
+
     return dict(
         corners=quad(0, plan["width"], 0, height),
-        strips=[quad(s["u0"], s["u1"], 0, height) for s in plan["strips"]],
-        cells=[quad(c["u0"], c["u1"], c["v0"], c["v1"]) for c in plan["cells"]],
+        strips=[quad(*along(s), 0, height) for s in plan["strips"]],
+        cells=[quad(*along(c), c["v0"], c["v1"]) for c in plan["cells"]],
     )
+
+
+def inside(view, plan):
+    """Whether the card's face is MARGIN inside the picture."""
+    c = np.array(truth(camera(view, plan), plan)["corners"])
+    return bool(c.min() > MARGIN / 2 and (c.max(0) < [WIDTH - MARGIN / 2, HEIGHT - MARGIN / 2]).all())
 
 
 def distance_of(view, plan):
@@ -165,7 +221,10 @@ def spec(draw):
     foot = [-size["footSide"], w + size["footSide"], -size["footFront"]]
     foot += [depth + size["footBack"], -thick, -0.001]
     tab = [w / 2 - size["tabWide"] / 2, w / 2 + size["tabWide"] / 2]
-    tab += [-size["footFront"] - size["tabDeep"], -size["footFront"], -thick, -0.001]
+    ends = [-size["footFront"] - size["tabDeep"], -size["footFront"]]
+    if draw.get("turned"):
+        ends = [depth - y for y in reversed(ends)]
+    tab += [*ends, -thick, -0.001]
     every = [[0, w], [0, depth], [0, h]]
     blocks = [
         dict(
@@ -196,7 +255,7 @@ def spec(draw):
         camera=cam,
         alpha=draw["alpha"],
         draw=draw,
-        truth=truth(cam, plan),
+        truth=truth(cam, plan, draw.get("turned", False)),
     )
 
 

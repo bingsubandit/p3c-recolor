@@ -12,12 +12,19 @@ import unittest
 import numpy as np
 
 import draw
+import noise
+import scene_list
+import setting
 import stage
 
 import blocks
 import scene as sc
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 DRAWS = [draw.scene(s, i) for s in draw.STRATA for i in range(20)]
+LIST = scene_list.build()["scenes"]
+BUILT = [s for s in LIST if not scene_list.needs(s)]
 
 
 def one_block(cells, fine=0.5, width=4.0):
@@ -96,11 +103,13 @@ class Sublayers(unittest.TestCase):
 
 class Programs(unittest.TestCase):
     def test_each_program_imports_by_itself(self):
-        here = os.path.dirname(os.path.abspath(__file__))
-        for name in ("views", "snap", "report", "metrics", "corners"):
+        for name in (
+            "views snap report metrics corners scene_list setting surface noise"
+            " shots render compare summary contact"
+        ).split():
             done = subprocess.run(
                 [sys.executable, "-c", f"import {name}"],
-                cwd=here,
+                cwd=HERE,
                 capture_output=True,
                 text=True,
             )
@@ -162,6 +171,89 @@ class Scene(unittest.TestCase):
         q = draw.line_scene()
         self.assertIsNone(q["occluder"])
         self.assertTrue(all(v["distance"] >= 500 for v in q["lamps"].values()))
+
+
+class TestSet(unittest.TestCase):
+    def test_the_development_list(self):
+        self.assertEqual(scene_list.build()["scenes"], LIST)
+        self.assertEqual(len(LIST), 56)
+        self.assertEqual(
+            [s["scene"] for s in BUILT[:6]], [f"dev-fault00{i}" for i in range(6)]
+        )
+
+    def test_the_locked_list_needs_the_freeze_commit(self):
+        for freeze in (None, "", "finder-dev-1", "abc123"):
+            with self.assertRaises(ValueError):
+                scene_list.build("locked", freeze)
+        a, b = (scene_list.build("locked", c * 40)["scenes"] for c in "ab")
+        self.assertEqual(len(a), 96)
+        self.assertNotEqual([s["seed"] for s in a], [s["seed"] for s in b])
+
+    def test_faults_of_one_seed_differ_in_their_named_levels_only(self):
+        touch, gap, back = (draw.listed(s) for s in LIST[:3])
+        for other in (gap, back):
+            for key in ("view", "plastics", "offsets", "folds", "lamps", "hdri"):
+                self.assertEqual(touch[key], other[key], key)
+        self.assertEqual(touch["behind"] | dict(gap=gap["behind"]["gap"]), gap["behind"])
+        self.assertTrue(back["turned"])
+
+    def test_a_turned_card_shows_its_mirrored_face_and_has_its_tab_behind(self):
+        plan = stage.card()
+        front, back = (stage.spec(draw.listed(LIST[i])) for i in (0, 2))
+        self.assertEqual(front["truth"]["corners"], back["truth"]["corners"])
+        cells = lambda s: [c[:2] for c in s["blocks"][0]["cells"]]
+        for (a, b), (c, d) in zip(cells(front), cells(back), strict=True):
+            self.assertAlmostEqual(c, plan["width"] - b)
+            self.assertAlmostEqual(d, plan["width"] - a)
+        depth = plan["size"]["depth"]
+        self.assertLess(front["blocks"][2]["box"][3], 0)
+        self.assertGreater(back["blocks"][2]["box"][2], depth)
+
+    def test_every_listed_card_is_in_the_frame(self):
+        plan = stage.card()
+        for item in BUILT:
+            q = draw.listed(item)
+            self.assertTrue(stage.inside(q["view"], plan), item["scene"])
+
+    def test_the_cloth_stands_at_its_gap_from_the_card(self):
+        plan = stage.card()
+        depth, height = plan["size"]["depth"], plan["height"]
+        for item in LIST[:2]:
+            behind = draw.listed(item)["behind"]
+            x, y, z = setting.heap(behind, plan, 0.25, item["seed"])[0].T
+            beside = (x > 10) & (x < plan["width"] - 10) & (z > 2) & (z < height)
+            self.assertAlmostEqual(y[beside].min(), depth + behind["gap"], delta=0.15)
+
+    def test_the_cloths_ends(self):
+        width = stage.card()["width"]
+        for item in BUILT:
+            if item["levels"]["behind"] == "none":
+                continue
+            b = draw.listed(item)["behind"]
+            beyond = item["levels"]["extent"] == "beyond"
+            self.assertEqual(b["x0"] < 0 and b["x1"] > width, beyond, item["scene"])
+
+
+class Noise(unittest.TestCase):
+    def test_a_photo_of_known_noise(self):
+        plan = stage.card()
+        rng = np.random.default_rng(1)
+        corners = [[10, 10], [10 + 119 * 8, 10], [10 + 119 * 8, 170], [10, 170]]
+        flat = np.full((200, 1000, 3), 128.0)
+        quiet = noise.photo_stats(flat + rng.normal(0, 0.5, flat.shape), corners, plan)
+        loud = noise.photo_stats(flat + rng.normal(0, 8, flat.shape), corners, plan)
+        self.assertAlmostEqual(quiet["px_per_mm"], 8, delta=0.1)
+        self.assertGreater(loud["cells"], 8 * quiet["cells"])
+        self.assertEqual(quiet["plain_along"], 1.0)
+
+    def test_equal_halves_have_no_render_noise(self):
+        half = np.full((80, 120, 3), 0.2, "f4")
+        with open(os.path.join(HERE, "../render/scenes/card_0056.tags.json")) as f:
+            tags = json.load(f)
+        quad = [[10, 10], [60, 10], [60, 60], [10, 60]]
+        self.assertEqual(noise.render_noise(half, half, [quad], np.ones(3), tags), 0)
+        other = half * np.random.default_rng(2).uniform(0.9, 1.1, half.shape)
+        self.assertGreater(noise.render_noise(half, other, [quad], np.ones(3), tags), 0.1)
 
 
 if __name__ == "__main__":
