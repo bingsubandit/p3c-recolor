@@ -196,6 +196,35 @@ Renders remain unfit for any use of colour, and for judging layer-line contrast.
 
 Cost of the sub-layers, 2 samples on a processor: 521 to 525 s against 405 to 408 s blended, peak memory 10.8 GB.
 
+### The list of scenes (Jan 1 2027): random walk for detection, rendered on GitHub
+
+Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's PC for the finder's test.
+
+- **Random walk: yes, for DETECTION only.** It is Cycles' own simulation of light inside a material, with no denoiser
+  and nothing painted on. Why: the full volume needs about 19,000 samples a pixel on the card to keep its noise under
+  the real cells' (median lighting, one scene's crop), the random walk about 690. "Not equal, out" above **stays** for
+  colour and line contrast: it misses part of the darkening at strip edges and at the foot. Base colours come from the
+  exact slab solution (`detect/surface.py`).
+- **Rendered on GitHub's runners**, one scene a job, at most 6 at once (`.github/workflows/cardrender-cycles.yml`), not
+  on the owner's PC: no fault of its graphics card, nothing to upload. The PC folder pauses; it is needed only if exact
+  colour renders are wanted. Blender 5.3.1 on the processor.
+- **List** (`detect/scene_list.py`): development, 56 scenes (6 known-fault ones first, then hard ones and ones without a
+  readable card, two to one); locked, 96 scenes, salted with the finder's freeze commit, which it refuses to do without.
+  Levels are a risk-weighted covering array of strength 2, numbers inside a level a scrambled Sobol sequence.
+- **Photos:** 16 per scene. A photo whose render noise on the card's cells is over 0.6 grey levels is left out and
+  counted; over a quarter left out before that doubles the card's samples (256 to 512).
+- **Built:** back face, card off centre, focal length, grounds, textured paper and cloth (relief in the mesh), the cloth
+  heap with its gap, the extra cases (other layouts, wrong orientation, digital zoom). **Not built:** other card widths
+  (the brown card of the fault scenes has the 2 x 8 layout and drawn colours, like every 2 x 8 card), the glare lamp at
+  the mirror direction, something over the card, scenes without a readable card. Scenes that need them are skipped.
+- **Order:** development first; the locked list only after the finder's freeze commit, scored once.
+- **Limits, to be registered before the locked run:** no wrong outline or reading in all 96 scenes; at least 44 of the 48
+  ordinary scenes found; new against old finder, exact McNemar p < 0.05; hard scenes reported per factor, no limit. The
+  80 % behind "44 of 48" and the shares of ordinary photos (`ORDINARY`) are **judgement**, not derived. The last word
+  stays with real photos.
+- **Stop rule of the fault scenes:** a cloth touching the card must make today's finder read the card upside down in some
+  photo, and the same scene with a gap must not. Otherwise find out why before anything else is rendered.
+
 ## Open: the blotch limits of D0 and P3 (Dec 31)
 
 D0's limits (median band residual at most 0.3 grey levels, median chi-square at most 4) were measured with `bands.py`,
