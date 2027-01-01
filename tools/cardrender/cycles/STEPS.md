@@ -610,3 +610,26 @@ result, decision). `layers.py`, run 52869755263, commit f465e906, spread 0.575:
 | 0.4       | 1.99                   | 5 of 10  | 1.50 / 3.59              | 12.57 | 4.24 | 12.08 |
 
 **STOP** (C100 above 2 at both roughnesses); the same at spread 0.15 and 1. The limits were not changed.
+
+## The PC package: one start (Jan 1)
+
+**Why the card failed the check** (5.3.1, RX 9070: white slab -0.41 %, white seam -0.44 %, limit 0.3 %; black and card
+patch passed; ray tracing on and off alike). Read in the source: 5.3 holds a path's survival chance as a 16-bit float on
+graphics cards (`state_template.h`, `FloatCompressedOnGPU`), 5.2.6 LTS as a float. Long white paths lose light through
+the rounding. That 5.2.6 gives the right white value on the card is not yet measured: the check decides.
+
+**The package** (Blender 5.2.6 LTS, zip checked against blender.org's SHA-256; `hipSupportsDevice` takes the RX 9070,
+gfx1201, and its programs are in the zip):
+
+- `run.bat` once: check, timing, batch. `batch.bat` is gone.
+- Devices in order: AMD card (hardware ray tracing on, then off), NVIDIA (OptiX, CUDA), processor. A device's check
+  ends at its first scene that fails; the white slab is first. The limits are unchanged. Timing runs in any case.
+- `batch.json` keeps its form (`scenes`: `scene`, `samples`, optional `batch`, `scale`, `folder`, `seed_offset`;
+  `keep`). A scene that fails does not end the others; `run.bat` starts again up to 10 times.
+- Stop: Ctrl+C ends after the render in hand and stores the sum. A closed window loses at most a minute (the sum is
+  written every 60 s, no longer every part). A finished scene's sum is deleted.
+- Results: `results.zip` (texts, small) and per finished scene `results-<scene>-partKofN.zip` of at most 29 MB, the
+  full `groups.npz` cut into pieces (`pack.py FOLDER OUT` joins them). The lower sample counts and the timing's
+  pictures stay in `results/` and are not packed.
+- `expected.json`'s measured values are made by `pc/expected.py` (workflow "Card render detection scene", task
+  `expected`).
