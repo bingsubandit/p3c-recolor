@@ -31,6 +31,7 @@ on:
         default: ""
 permissions:
   contents: read
+  actions: read
 jobs:
   list:
     runs-on: ubuntu-latest
@@ -58,7 +59,7 @@ jobs:
 
   render:
     needs: list
-    if: inputs.mode == 'scenes' && needs.list.outputs.scenes != '[]'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -122,6 +123,8 @@ jobs:
         with:
           name: scene-${{ matrix.scene }}
           path: scene
+          run-id: "53120407428"
+          github-token: ${{ github.token }}
       - name: Made photos
         run: |
           python tools/cardrender/detect/shots.py scene photos
