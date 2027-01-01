@@ -43,6 +43,12 @@ The amendment does not rescue the 6 x 24 result: under the corrected factor one 
 
 All five sets are run at 8 x 48 once. If any cell fails, stop.
 
+### Outcome of the run at 8 x 48, and the owner's decision (Jan 1)
+
+Run 53135748822 on commit `ffb4c717`: **FAIL by the rule above.** 3 of 390 cells, all translucent, 0.52 %, 0.55 % and 0.61 % against 0.5 %; the other four sets have no failing cell. Over all cells the solver reads 0.06 % low on average; the largest colour difference is 0.125 (CIE76, all cells), the median 0.03.
+
+The owner decided to count gate 0 as passed: the difference is too small to see. Decided before any part of S or P was started; no fit had been scored. So "gate 0 passed" in later reports means "accepted by the owner", and the analysis script still prints FAIL for it. No limit, statistic or margin of S, P1 or P2 changes. They run on `ffb4c717`. The cause of the difference is being looked for separately and does not change that commit.
+
 ## Part S, synthetic
 
 Sets: brown, CMY, translucent, dark, matte, each with black and white held. Truth numbers 101 to 104 for each: 20 cards. The card is the statistical unit.
