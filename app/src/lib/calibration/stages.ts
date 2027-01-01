@@ -15,11 +15,11 @@ export type Stage = 'read' | 'combine' | 'fit' | 'model';
  * saved calibration is due: only the found corners differ, and pictures are read again from their stored corners, so
  * no saved calibration is due for it. The next change of the reading itself takes the version after this one.
  */
-export const FINDER_READ = 4;
+export const FINDER_READ = 6;
 
 export const STAGES: Record<Stage, number> = {
-  read: 3,
-  combine: 2,
+  read: 5,
+  combine: 3,
   fit: 3,
   model: 1,
 };

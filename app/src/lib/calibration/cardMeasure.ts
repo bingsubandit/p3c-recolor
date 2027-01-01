@@ -1,7 +1,7 @@
 // Measuring a photo of the calibration card (card.ts). The user marks the card's four outer corners; a
 // homography from the card face (mm) to the photo places every sample window from the layout. Each cell is
 // normalised two-point ('kw', normalizeLin) with black and white read over the same rows of the card (same height,
-// so a vertical lighting gradient cancels). The white at a cell is the straight line through the row's white strips.
+// so a vertical lighting gradient cancels). The white at a cell comes from the row's white strips around it (`whiteAt`).
 // The black at a cell is interpolated (in ln) between the two black strips that enclose it (`blackAt`): sheen on a
 // strip's surface can fade across the patch, so one strip's level is not the patch's. The card-wide references, which give the K and W nubs and serve a set without a
 // black or a white (paper), are the black strips' full-height readings and the white strips' row readings.
@@ -289,37 +289,6 @@ export function cellStrips(plan: CardPlan, col: number) {
   return a.kind === 'black' ? { k: a, w: b } : { k: b, w: a };
 }
 
-/**
- * Ordinary least-squares straight line through (u, y) points, evaluated at `at`. One point: its value; none: NaN.
- * The flat-field of a row: the white strips read the light along the row, a straight line in u is the standard
- * first-order model of its gradient (lamp falloff, vignetting over a card this narrow), and the cell at u sees the
- * line's value there instead of the reading of one strip beside it.
- */
-export function lineAt(pts: { u: number; y: number }[], at: number): number {
-  const n = pts.length;
-  if (!n) return NaN;
-  const mu = pts.reduce((a, p) => a + p.u, 0) / n;
-  const my = pts.reduce((a, p) => a + p.y, 0) / n;
-  let suu = 0,
-    suy = 0;
-  for (const p of pts) {
-    suu += (p.u - mu) * (p.u - mu);
-    suy += (p.u - mu) * (p.y - my);
-  }
-  return suu > 0 ? my + (suy / suu) * (at - mu) : my;
-}
-
-/**
- * The weight of each point's y in `lineAt(pts, at)`: the line's value is sum w_i y_i, with
- * w_i = 1/n + (u_i - mean)(at - mean) / Suu (least squares). sum w_i^2 = 1/n + (at - mean)^2 / Suu.
- */
-export function lineWeights(pts: { u: number }[], at: number): number[] {
-  const n = pts.length;
-  const mu = pts.reduce((a, p) => a + p.u, 0) / n;
-  const suu = pts.reduce((a, p) => a + (p.u - mu) ** 2, 0);
-  return pts.map((p) => 1 / n + (suu > 0 ? ((p.u - mu) * (at - mu)) / suu : 0));
-}
-
 /** One white strip's reading on a row: position, linear colour and the relative standard error of its median. */
 export interface WhitePoint {
   u: number;
@@ -327,36 +296,95 @@ export interface WhitePoint {
   relErr: number;
 }
 
+/** The two points (ascending u) whose line gives the value at `at`: the ones around it, else the two nearest. */
+function pairAt(pts: readonly { u: number }[], at: number): number {
+  let i = 0;
+  while (i < pts.length - 2 && at > pts[i + 1].u) i++;
+  return i;
+}
+
 /**
- * Relative variance, per channel, of the white read from the line at `at` on the row `pts`: the variance of the
- * fitted value (not of a new observation: the white at the cell is the line's value), sigma^2 sum w_i^2.
- * sigma^2 is the relative residual variance of the strips about their rows' lines, pooled over the card's rows
- * (`rows`), sum r^2 / sum (n - 2): the same camera, light and strips. Without a residual degree of freedom (two
- * strips or fewer in every row) only the sampling error of the strips' medians is known, and it is propagated
- * through the weights: sum w_i^2 relErr_i^2.
+ * The weight of each point's y in the white at `at`, points in ascending u: linear interpolation between the two
+ * usable strips around `at` (across the gap when a strip between them is missing); beyond the first or last usable
+ * strip, the line of the two strips at that end, continued (extrapolation, whose error `whiteRelVar` makes grow
+ * with the distance). One point: its value.
  */
-export function whiteLineRelVar(
+export function whiteWeights(
+  pts: readonly { u: number }[],
+  at: number,
+): number[] {
+  const w = pts.map(() => 0);
+  if (pts.length < 2) return w.map(() => 1);
+  const i = pairAt(pts, at);
+  const t = (at - pts[i].u) / (pts[i + 1].u - pts[i].u);
+  w[i] = 1 - t;
+  w[i + 1] = t;
+  return w;
+}
+
+/** The white at `at` from the points (ascending u) of a row; none: NaN. */
+export function whiteAt(
+  pts: readonly { u: number; y: number }[],
+  at: number,
+): number {
+  const w = whiteWeights(pts, at);
+  return pts.length ? pts.reduce((a, p, i) => a + w[i] * p.y, 0) : NaN;
+}
+
+/**
+ * The variance, in units of sigma^2, of the white at `at` about the truth there, under the model of `whiteRelVar`:
+ * between two strips at distances a and b, a b / (a + b) (a Brownian bridge); beyond the end by a, with the two end
+ * strips d apart, a (a + d) / d (the field's own step, a, plus the slope carried on from those two, (a / d)^2 d);
+ * with one strip, a.
+ */
+function whiteSpread(pts: readonly { u: number }[], at: number): number {
+  if (pts.length < 2) return Math.abs(at - pts[0].u);
+  const i = pairAt(pts, at);
+  const a = at - pts[i].u,
+    b = pts[i + 1].u - at;
+  const d = a + b;
+  if (a >= 0 && b >= 0) return (a * b) / d;
+  const beyond = -Math.min(a, b);
+  return (beyond * (beyond + d)) / d;
+}
+
+/**
+ * Relative variance, per channel, of the white read at `at` from the row `pts`. Model (universal kriging with a
+ * linear drift): along a row ln W is a linear trend of the light plus a random field with a linear variogram of
+ * slope sigma^2, and each strip is read with its sampling error. The trend cancels in the difference r of a strip
+ * from the line of its two neighbours, whose variance is sigma^2 a b / (a + b) plus the sampling errors carried
+ * through that line: sigma^2 is the mean of (r^2 - sampling) / (a b / (a + b)) over every such triple of the card's
+ * rows (`rows`; not below 0). The variance is sigma^2 `whiteSpread` plus the sampling errors through the weights.
+ * Without three usable strips in any row sigma^2 cannot be estimated and only the sampling errors are known.
+ */
+export function whiteRelVar(
   rows: readonly (readonly WhitePoint[])[],
   pts: readonly WhitePoint[],
   at: number,
 ): RGB {
-  const w = lineWeights([...pts], at);
-  let df = 0;
-  const rss: RGB = [0, 0, 0];
-  for (const row of rows) {
-    if (row.length < 3) continue;
-    df += row.length - 2;
-    for (let c = 0; c < 3; c++) {
-      const line = row.map((p) => ({ u: p.u, y: p.rgb[c] }));
-      for (const p of line) {
-        const fit = lineAt(line, p.u);
-        rss[c] += fit > 0 ? ((p.y - fit) / fit) ** 2 : 0;
+  const sampling = (of: readonly WhitePoint[], u: number) =>
+    whiteWeights(of, u).reduce((s, w, i) => s + (w * of[i].relErr) ** 2, 0);
+  const sum: RGB = [0, 0, 0];
+  let n = 0;
+  for (const row of rows)
+    for (let i = 1; i + 1 < row.length; i++) {
+      const p = row[i],
+        pair = [row[i - 1], row[i + 1]];
+      for (let c = 0; c < 3; c++) {
+        const fit = whiteAt(
+          pair.map((q) => ({ u: q.u, y: q.rgb[c] })),
+          p.u,
+        );
+        const r = fit > 0 ? (p.rgb[c] - fit) / fit : 0;
+        sum[c] +=
+          (r * r - p.relErr ** 2 - sampling(pair, p.u)) /
+          whiteSpread(pair, p.u);
       }
+      n++;
     }
-  }
-  return rss.map((r) =>
-    w.reduce((a, wi, i) => a + wi * wi * (df ? r / df : pts[i].relErr ** 2), 0),
-  ) as RGB;
+  const s = sampling(pts, at);
+  const g = whiteSpread(pts, at);
+  return sum.map((v) => (n ? Math.max(0, v / n) * g : 0) + s) as RGB;
 }
 
 // ---- the black at a cell --------------------------------------------------------------------------
@@ -787,7 +815,12 @@ export function measureCard(
     );
   const twoPoint = choice.method === 'kw';
   // the usable black strips of each row read, by row and strip index: what a cell's black may be interpolated from
-  // besides its own strip (the own strip is judged per cell below)
+  // besides its own strip (the own strip is judged per cell below). The variogram takes every strip reading that
+  // passes G3 and G4, also a too bright one: leaving out the reflections would understate the error where they are
+  // strong.
+  const seenBlacks = new Map<number, BlackPoint[]>(
+    [...readRows].map((r) => [r, []]),
+  );
   const rowBlacks = new Map<number, Map<number, BlackPoint>>(
     [...readRows].map((r) => [r, new Map()]),
   );
@@ -796,20 +829,20 @@ export function measureCard(
       if (s.kind !== 'black' || s.nub < 0) return;
       // a strip that reads too bright as a whole lends its glare to no other cell
       const whole = guarded(`s${i}`, stripWin(s, vAll.v0, vAll.v1));
-      if (whole.bad !== 'g3' && tooBright(whole.read.med)) return;
+      const bright = whole.bad !== 'g3' && tooBright(whole.read.med);
       for (const row of readRows) {
         const key = blackKey.get(`${i}:${row}`);
         if (!key) continue;
         const band = rowBand(row);
         const { read: rd, bad } = guarded(key, stripWin(s, band.v0, band.v1));
-        if (bad === 'g3' || bad === 'g4' || tooBright(rd.med)) continue;
-        if (rd.med.every((v) => v > 0))
-          rowBlacks.get(row)!.set(i, { u: (s.u0 + s.u1) / 2, rgb: rd.med });
+        if (bad === 'g3' || bad === 'g4' || !rd.med.every((v) => v > 0))
+          continue;
+        const point = { u: (s.u0 + s.u1) / 2, rgb: rd.med };
+        seenBlacks.get(row)!.push(point);
+        if (!bright && !tooBright(rd.med)) rowBlacks.get(row)!.set(i, point);
       }
     });
-  const sigmaK = blackVariogram(
-    [...rowBlacks.values()].map((m) => [...m.values()]),
-  );
+  const sigmaK = blackVariogram([...seenBlacks.values()]);
   for (const [row, m] of rowBlacks) blacks?.set(row, [...m.values()]);
   const unreadable = new Map<number, string>();
   const nubs: MeasuredNub[] = [];
@@ -894,19 +927,20 @@ export function measureCard(
       );
       continue;
     }
-    // white at the cell's centre: the straight line through the row's white strips (the strip beside the cell
-    // when fewer than two are usable, which is also the single-strip case of lineAt)
+    // white at the cell's centre, from the usable white strips of its row around it (`whiteAt`); with fewer than
+    // two, the strip beside the cell
     const rowW = rowWhites.get(n.row) ?? [];
     const uc = (n.u0 + n.u1) / 2;
-    const Wc: RGB =
+    const whites: readonly WhitePoint[] =
       rowW.length >= 2
-        ? ([0, 1, 2].map((c) =>
-            lineAt(
-              rowW.map((p) => ({ u: p.u, y: p.rgb[c] })),
-              uc,
-            ),
-          ) as RGB)
-        : Wr;
+        ? rowW
+        : [{ u: (w.u0 + w.u1) / 2, rgb: Wr, relErr: patchRelErr(img, H, ww) }];
+    const Wc = [0, 1, 2].map((c) =>
+      whiteAt(
+        whites.map((p) => ({ u: p.u, y: p.rgb[c] })),
+        uc,
+      ),
+    ) as RGB;
     const W = Wc.map((v) => v * W_BLEED) as RGB;
     // the black at the cell's centre: between its own strip and the black strip beyond its white one
     const ik = plan.strips.indexOf(k);
@@ -921,11 +955,9 @@ export function measureCard(
     const rel = relativeToRefs(raw, 'kw', bases2);
     // standard error of the cell's value from the patch alone: the median of n_eff = area / PIX_CORR independent
     // samples (guards.ts straddleTest), per channel, carried through the same normalisation
-    // the white's own standard error: the line's (or the single strip's sampling error when there is no line)
-    const fW = (
-      rowW.length >= 2
-        ? whiteLineRelVar([...rowWhites.values()], rowW, uc).map(Math.sqrt)
-        : Array(3).fill(patchRelErr(img, H, ww))
+    // the white's own standard error
+    const fW = whiteRelVar([...rowWhites.values()], whites, uc).map(
+      Math.sqrt,
     ) as RGB;
     const bases3 = {
       ...bases2,

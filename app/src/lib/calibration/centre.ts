@@ -5,7 +5,7 @@ const MAD_TO_SIGMA = 1 / 0.6745;
 
 /**
  * Centre of the photos' values: the median, a Huber M-estimate from four values on. The combination rule of the
- * registered targets (benchmark/targets.ts) and of the app's `lmmap` fit (armInputs.ts).
+ * registered targets (benchmark/targets.ts).
  */
 export function centre(values: readonly number[]): number {
   const n = values.length;

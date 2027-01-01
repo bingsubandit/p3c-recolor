@@ -15,10 +15,10 @@ import {
   cardHomography,
   cellStrips,
   cellWin,
-  lineAt,
+  whiteAt,
   readWin,
   stripWin,
-  whiteLineRelVar,
+  whiteRelVar,
   type BlackPoint,
   type Homography,
   type WhitePoint,
@@ -224,29 +224,29 @@ export function readWithVerdicts(
     : strict;
   if (!choice.method) return { nubs: [], method: '' };
   const twoPoint = choice.method === 'kw';
+  const seenBlacks = new Map<number, BlackPoint[]>(
+    [...readRows].map((r) => [r, []]),
+  );
   const rowBlacks = new Map<number, Map<number, BlackPoint>>(
     [...readRows].map((r) => [r, new Map()]),
   );
   if (twoPoint && !shot.missing.black && !shot.missing.white)
     plan.strips.forEach((s, i) => {
       if (s.kind !== 'black' || s.nub < 0) return;
-      if (
+      const bright =
         bad(`s${i}`) !== 'g3' &&
-        tooBright(readWin(img, H, stripWin(s, vAll.v0, vAll.v1)).med)
-      )
-        return;
+        tooBright(readWin(img, H, stripWin(s, vAll.v0, vAll.v1)).med);
       for (const row of readRows) {
         const key = stripKey(i, row);
         const band = rowBand(row);
         const m = readWin(img, H, stripWin(s, band.v0, band.v1)).med;
-        if (unusable(bad(key, i)) || tooBright(m)) continue;
-        if (m.every((v) => v > 0))
-          rowBlacks.get(row)!.set(i, { u: (s.u0 + s.u1) / 2, rgb: m });
+        if (unusable(bad(key, i)) || !m.every((v) => v > 0)) continue;
+        const point = { u: (s.u0 + s.u1) / 2, rgb: m };
+        seenBlacks.get(row)!.push(point);
+        if (!bright && !tooBright(m)) rowBlacks.get(row)!.set(i, point);
       }
     });
-  const sigmaK = blackVariogram(
-    [...rowBlacks.values()].map((m) => [...m.values()]),
-  );
+  const sigmaK = blackVariogram([...seenBlacks.values()]);
   const nubs: MeasuredNub[] = [];
   for (const n of plan.nubs) {
     let raw: RGB;
@@ -305,15 +305,22 @@ export function readWithVerdicts(
     if (diagnoseBands(Kown, Wr)) continue;
     const rowW = rowWhites.get(n.row) ?? [];
     const uc = (n.u0 + n.u1) / 2;
-    const Wc: RGB =
+    const whites: readonly WhitePoint[] =
       rowW.length >= 2
-        ? ([0, 1, 2].map((c) =>
-            lineAt(
-              rowW.map((p) => ({ u: p.u, y: p.rgb[c] })),
-              uc,
-            ),
-          ) as RGB)
-        : Wr;
+        ? rowW
+        : [
+            {
+              u: (w.u0 + w.u1) / 2,
+              rgb: Wr,
+              relErr: patchRelErr(img, H, ww, pixCorr),
+            },
+          ];
+    const Wc = [0, 1, 2].map((c) =>
+      whiteAt(
+        whites.map((p) => ({ u: p.u, y: p.rgb[c] })),
+        uc,
+      ),
+    ) as RGB;
     const W = Wc.map((v) => v * W_BLEED) as RGB;
     const { black: K, relVar: kVar } = blackAt(
       { u: (k.u0 + k.u1) / 2, rgb: Kown },
@@ -324,10 +331,8 @@ export function readWithVerdicts(
     const bases2 = { white: W, black: K, whiteBase, blackBase };
     const lin = normalizeLin(raw, 'kw', bases2);
     const rel = relativeToRefs(raw, 'kw', bases2);
-    const fW = (
-      rowW.length >= 2
-        ? whiteLineRelVar([...rowWhites.values()], rowW, uc).map(Math.sqrt)
-        : Array(3).fill(patchRelErr(img, H, ww, pixCorr))
+    const fW = whiteRelVar([...rowWhites.values()], whites, uc).map(
+      Math.sqrt,
     ) as RGB;
     const bases3 = {
       ...bases2,

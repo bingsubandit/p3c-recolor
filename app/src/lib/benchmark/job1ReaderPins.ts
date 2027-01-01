@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sha256Hex } from './registrationCache';
 
+// Job 1 was scored once, on Dec 27 2026: that score is reproduced with the files of commit e39eb840. The pins of
+// cardMeasure.ts and measure.ts follow the app's reader since 3A.3's second attempt (Jan 1 2027).
 const LIB = 'app/src/lib';
 export const READER_PINS: Readonly<Record<string, string>> = {
   [`${LIB}/benchmark/intake.ts`]:
@@ -19,7 +21,7 @@ export const READER_PINS: Readonly<Record<string, string>> = {
   [`${LIB}/calibration/ownBlack.ts`]:
     '5c9a212340a27b84aba5065543fcb91dd173b47a6269c282365210f45edee462',
   [`${LIB}/calibration/cardMeasure.ts`]:
-    '84cf756e08cc7826c2ff25ef0ec86a74aee0fb774e680076d365a09f7682458d',
+    '448ed552bac0157491ed35803b785a5d9613fcfde4a7fa406022216cea941346',
   [`${LIB}/calibration/guards.ts`]:
     '8156fa2291ae29daaa299aa6b0c310b463881c03a2baa28b9ba8cce863f536e7',
   [`${LIB}/calibration/cardDetect.ts`]:
@@ -27,7 +29,7 @@ export const READER_PINS: Readonly<Record<string, string>> = {
   [`${LIB}/calibration/cardDetectJob.ts`]:
     '29eeca589f68a10bcde9ab019c922b1ce140658bfeef256d912c67e974782ac0',
   [`${LIB}/calibration/measure.ts`]:
-    'ef063cb8972c99edc837fdacf95548c9a37487838d81cbfbc7212cafb025534c',
+    '77a6ab01f4a8617b6f0a307bdff7d7c4d0d01b66bf376af3926ab1676352e937',
   [`${LIB}/calibration/stats.ts`]:
     '174ada22bf6950d8c29b59825b85903b0d521f9f19c177da23a1773eb4f14610',
   [`${LIB}/calibration/photoDecode.ts`]:

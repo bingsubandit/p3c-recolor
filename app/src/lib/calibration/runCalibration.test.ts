@@ -60,6 +60,7 @@ const measured: MeasuredNub[] = plan.nubs.map((n) => ({
   index: n.index,
   raw: [0.3, 0.3, 0.3],
   lin: [0.3, 0.3, 0.3],
+  rel: [0.3, 0.3, 0.3],
 }));
 
 const input = (more: Partial<CalibrationInput> = {}): CalibrationInput => ({

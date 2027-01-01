@@ -124,12 +124,12 @@ describe('reading versions', () => {
     expect(stamps('read', 'combine')).toMatchObject({ read: FINDER_READ });
     expect(FINDER_READ).toBeGreaterThan(STAGES.read);
   });
-  it('leaves a calibration saved with reading version 3 as it is: nothing is due', () => {
-    expect(STAGES.read).toBe(3);
+  it('leaves a calibration saved with the reading version as it is: nothing is due', () => {
+    expect(STAGES.read).toBe(5);
     expect(
       staleFrom(
         { fit: STAGES.fit, model: STAGES.model },
-        { read: 3, combine: STAGES.combine },
+        { read: STAGES.read, combine: STAGES.combine },
       ),
     ).toBeUndefined();
     expect(recalculationOn()).toBe(false);
