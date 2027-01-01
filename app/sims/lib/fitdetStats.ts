@@ -1,0 +1,527 @@
+// Every statistic, bound and verdict of the deterministic card fit's test
+// (project/research/detfit-registration-2027-01.md), from the job records alone. A gate whose records are missing,
+// incomplete, duplicated or not of one run gives "no verdict", never "pass".
+import { deltaE00, type Lab } from '../../src/lib/color';
+import {
+  EVAL_MIXES,
+  FOLDS,
+  LOFO_PARTS,
+  lofoFilaments,
+  lofoTest,
+  prusaFolds,
+  READINGS,
+  SET_NAMES,
+  uniforms,
+  type Arm,
+  type PrusaJob,
+  type PrusaSet,
+  type Spec,
+  type SynthFit,
+  type SynthJob,
+} from './fitdet';
+
+export type Verdict = 'pass' | 'fail' | 'no verdict';
+
+export interface Gate {
+  name: string;
+  verdict: Verdict;
+  detail: string;
+}
+
+export interface Gate0Record {
+  set: string;
+  cone: string;
+  photons: number;
+  failed: number;
+  compared: number;
+}
+
+export interface Inputs {
+  spec: Spec;
+  gate0: Gate0Record[];
+  /** mixed card cells of each set */
+  gate0Cells: Record<string, number>;
+  synthetic: SynthJob[];
+  prusa: PrusaJob[];
+  lofo: PrusaJob[];
+  prusaSet: PrusaSet;
+}
+
+export interface Analysis {
+  gates: Gate[];
+  overall: Verdict;
+  /** reported, no verdict */
+  reported: string[];
+}
+
+export const CONES = ['6x24', '8x48'];
+const GATE0_DRAWS = 6;
+/** S2: release gate of R */
+const RELEASE_DE00 = 1.5;
+/** S3: a third of the photo noise, as registered */
+const NUMERICAL_DE00 = 0.43;
+/** S5: dev-box seconds of one fit on one thread */
+const TIME_LIMIT_S = 90;
+/** dev-box seconds of the reference fit of a synthetic job (`referenceSeconds` on the dev box) */
+export const DEV_REFERENCE_SECONDS = 18.9;
+/** P1, P2: accepted inflation from numerical noise (photonBudget.ts, sqrt(1 + 1/9) - 1) */
+const MARGIN = 0.054;
+const BOOTSTRAP = 10_000;
+const BOOTSTRAP_SEED = 2027010101;
+/** rounding of binary fractions at an "at most" limit */
+const ROUNDING = 1e-9;
+/** one-sided 95 % Student t quantiles, by degrees of freedom from 1 */
+const T95 = [
+  6.313752, 2.919986, 2.353363, 2.131847, 2.015048, 1.94318, 1.894579, 1.859548,
+  1.833113, 1.812461, 1.795885, 1.782288, 1.770933, 1.76131, 1.75305, 1.745884,
+  1.739607, 1.734064, 1.729133,
+];
+
+const atMost = (v: number, limit: number) => v <= limit + ROUNDING;
+const verdictOf = (pass: boolean): Verdict => (pass ? 'pass' : 'fail');
+
+/** The pass rules, each on its statistic. */
+export const passes = {
+  s1: (upper: number) => upper < 0,
+  s2: (upper: number, dMedian: number) =>
+    upper < 0 && atMost(dMedian, RELEASE_DE00),
+  s3: (worst: number) => atMost(worst, NUMERICAL_DE00),
+  s5: (medians: number[]) => medians.every((m) => atMost(m, TIME_LIMIT_S)),
+  p: (upper: number, tMean: number) => atMost(upper, MARGIN * tMean),
+};
+
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+export function median(v: number[]): number {
+  const s = [...v].sort((a, b) => a - b);
+  return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
+}
+const percentile = (v: number[], q: number) =>
+  [...v].sort((a, b) => a - b)[Math.max(0, Math.ceil(q * v.length) - 1)];
+
+/** Median dE00 of two predictions of the same mixes. */
+const distance = (a: Lab[], b: Lab[]) =>
+  median(a.map((lab, i) => deltaE00(lab, b[i])));
+
+/** Upper end of the one-sided 95 % t interval of the mean. */
+export function tUpper(v: number[]): number {
+  const m = mean(v);
+  const sd = Math.sqrt(
+    v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1),
+  );
+  return m + (T95[v.length - 2] * sd) / Math.sqrt(v.length);
+}
+
+/**
+ * 95 % one-sided upper bound of the mean of d by the bootstrap clustered by filament (Dec 16): an Exp(1) weight per
+ * filament, a mix weighted by the product over its filaments.
+ */
+export function clusterUpper(
+  d: number[],
+  mixFilaments: number[][],
+  nFilaments: number,
+): number {
+  const u = uniforms(BOOTSTRAP_SEED);
+  const boot = Array.from({ length: BOOTSTRAP }, () => {
+    const w = Array.from({ length: nFilaments }, () => -Math.log(1 - u()));
+    let sw = 0;
+    let sd = 0;
+    mixFilaments.forEach((fs, i) => {
+      const wi = [...new Set(fs)].reduce((p, f) => p * w[f], 1);
+      sw += wi;
+      sd += wi * d[i];
+    });
+    return sd / sw;
+  });
+  return percentile(boot, 0.95);
+}
+
+/** The GATE0 line of a gate-0 job's table. */
+export function parseGate0(text: string): Gate0Record | undefined {
+  const m =
+    /^GATE0 (\S+) cone (\S+) photons (\d+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
+      text,
+    );
+  if (!m) return undefined;
+  const failed = Number(m[5]);
+  if ((m[4] === 'PASS') !== (failed === 0)) return undefined;
+  return {
+    set: m[1],
+    cone: m[2],
+    photons: Number(m[3]),
+    failed,
+    compared: Number(m[6]),
+  };
+}
+
+function gate0(inputs: Inputs): Gate & { cone?: string } {
+  const name = 'Gate 0';
+  const missing: string[] = [];
+  const failed: string[] = [];
+  for (const cone of CONES) {
+    failed.length = 0;
+    for (const set of SET_NAMES) {
+      const found = inputs.gate0.filter(
+        (g) =>
+          g.set === set &&
+          g.cone === cone &&
+          g.photons === inputs.spec.gate0Photons &&
+          g.compared === GATE0_DRAWS * inputs.gate0Cells[set],
+      );
+      if (found.length !== 1) missing.push(`${set} at ${cone}`);
+      else if (found[0].failed) failed.push(`${set} (${found[0].failed})`);
+    }
+    if (missing.length)
+      return {
+        name,
+        verdict: 'no verdict',
+        detail: `missing or doubled: ${missing.join(', ')}`,
+      };
+    if (!failed.length)
+      return { name, verdict: 'pass', detail: `cone ${cone}`, cone };
+  }
+  return {
+    name,
+    verdict: 'fail',
+    detail: `cells fail at ${CONES[1]}: ${failed.join(', ')}`,
+  };
+}
+
+// ---- completeness
+
+const finite = (v: number) => Number.isFinite(v);
+const finiteLab = (v: Lab[] | undefined) =>
+  v?.length === EVAL_MIXES && v.every((lab) => lab.every(finite));
+
+/** Whether `fits` holds exactly these arms and seeds, once each. */
+function exactly(
+  fits: { arm: Arm; seed?: number }[],
+  want: { arm: Arm; seed?: number }[],
+): boolean {
+  const key = (f: { arm: Arm; seed?: number }) => `${f.arm}:${f.seed ?? ''}`;
+  const have = fits.map(key).sort();
+  return (
+    have.length === want.length &&
+    want
+      .map(key)
+      .sort()
+      .every((k, i) => k === have[i])
+  );
+}
+
+const armsOf = (seeds: number[], others: Arm[]) => [
+  ...seeds.map((seed) => ({ arm: 'T' as Arm, seed })),
+  ...others.map((arm) => ({ arm })),
+];
+
+function syntheticProblem(inputs: Inputs, set: string): string | undefined {
+  const { spec } = inputs;
+  const jobs = inputs.synthetic.filter((j) => j.set === set);
+  if (jobs.length !== 1) return `${set}: ${jobs.length} records`;
+  const [job] = jobs;
+  if (
+    !job.complete ||
+    job.truthPhotons !== spec.truthPhotons ||
+    job.predictPhotons !== spec.predictPhotons ||
+    !(job.referenceSeconds > 0)
+  )
+    return `${set}: incomplete or other settings`;
+  const want = armsOf(spec.syntheticSeeds, ['D', 'Dfine', 'Dtruth']);
+  let count = 0;
+  for (const truth of spec.truths) {
+    if (!finiteLab(job.truthLab[truth])) return `${set}: truth ${truth}`;
+    for (const reading of READINGS) {
+      const fits = job.fits.filter(
+        (f) => f.truth === truth && f.reading === reading,
+      );
+      count += fits.length;
+      if (
+        !exactly(fits, want) ||
+        !fits.every((f) => finiteLab(f.lab) && finite(f.seconds))
+      )
+        return `${set}: fits of truth ${truth} reading ${reading}`;
+    }
+  }
+  if (count !== job.fits.length) return `${set}: unexpected fits`;
+  return undefined;
+}
+
+/** The test mixes and arms every split of job `j` must hold. */
+function expectedSplits(inputs: Inputs, kind: 'prusa' | 'lofo', j: number) {
+  const { prusaSet, spec } = inputs;
+  if (kind === 'prusa')
+    return [
+      {
+        index: j,
+        testIds: prusaFolds(prusaSet)[j],
+        want: armsOf(spec.prusaSeeds, ['D']),
+      },
+    ];
+  return lofoFilaments(prusaSet, j).map((f) => ({
+    index: f,
+    testIds: lofoTest(prusaSet, f),
+    want: armsOf(spec.lofoSeeds, ['D']),
+  }));
+}
+
+function prusaProblem(
+  inputs: Inputs,
+  kind: 'prusa' | 'lofo',
+  j: number,
+): string | undefined {
+  const label = `${kind} job ${j}`;
+  const jobs = inputs[kind].filter((x) => x.job === j);
+  if (jobs.length !== 1) return `${label}: ${jobs.length} records`;
+  const [job] = jobs;
+  if (!job.complete || job.predictPhotons !== inputs.spec.prusaPhotons)
+    return `${label}: incomplete or other settings`;
+  const expected = expectedSplits(inputs, kind, j);
+  if (job.splits.length !== expected.length) return `${label}: splits`;
+  for (const e of expected) {
+    const split = job.splits.find((s) => s.index === e.index);
+    if (
+      !split ||
+      split.testIds.join() !== e.testIds.join() ||
+      !exactly(split.fits, e.want) ||
+      !split.fits.every(
+        (f) => f.errors.length === e.testIds.length && f.errors.every(finite),
+      )
+    )
+      return `${label}: split ${e.index}`;
+  }
+  return undefined;
+}
+
+/** Records of S and P must come from one commit and use the camera cone that gate 0 passed. */
+function runProblem(inputs: Inputs, cone: string | undefined): string[] {
+  const jobs = [...inputs.synthetic, ...inputs.prusa, ...inputs.lofo];
+  const out: string[] = [];
+  if (new Set(jobs.map((j) => j.commit)).size > 1)
+    out.push('records of several commits');
+  if (cone && jobs.some((j) => j.cone !== cone))
+    out.push(`a record's cone is not gate 0's ${cone}`);
+  return out;
+}
+
+// ---- part S
+
+interface Card {
+  set: string;
+  of: (arm: Arm, reading: number) => SynthFit[];
+  truth: Lab[];
+}
+
+function cardsOf(inputs: Inputs): Card[] {
+  return SET_NAMES.flatMap((set) => {
+    const job = inputs.synthetic.find((j) => j.set === set) as SynthJob;
+    return inputs.spec.truths.map((truth) => ({
+      set,
+      truth: job.truthLab[truth],
+      of: (arm: Arm, reading: number) =>
+        job.fits
+          .filter(
+            (f) => f.truth === truth && f.reading === reading && f.arm === arm,
+          )
+          .sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0)),
+    }));
+  });
+}
+
+/** D minus T of the median error to the truth. */
+function accuracy(card: Card): number {
+  const of = (arm: Arm) =>
+    mean(
+      READINGS.flatMap((r) =>
+        card.of(arm, r).map((f) => distance(f.lab, card.truth)),
+      ),
+    );
+  return of('D') - of('T');
+}
+
+/** Distance between the two readings: D, and T over pairs of seeds that differ (or that are equal). */
+function stability(card: Card, sameSeed: boolean) {
+  const [a, b] = READINGS.map((r) => card.of('T', r));
+  const t = a.flatMap((fa) =>
+    b
+      .filter((fb) => (fa.seed === fb.seed) === sameSeed)
+      .map((fb) => distance(fa.lab, fb.lab)),
+  );
+  const d = distance(card.of('D', 0)[0].lab, card.of('D', 1)[0].lab);
+  return { d, t: mean(t) };
+}
+
+/** Per reading: how far D is from another D fit of the same card. */
+const against = (card: Card, arm: Arm) =>
+  READINGS.map((r) => distance(card.of('D', r)[0].lab, card.of(arm, r)[0].lab));
+
+const f3 = (v: number) => v.toFixed(3);
+
+function partS(inputs: Inputs, reported: string[]): Gate[] {
+  const cards = cardsOf(inputs);
+  const d1 = cards.map(accuracy);
+  const s2 = cards.map((c) => stability(c, false));
+  const d2 = s2.map((s) => s.d - s.t);
+  const dMedian = median(s2.map((s) => s.d));
+  const worst = Math.max(...cards.flatMap((c) => against(c, 'Dfine')));
+  const dFits = inputs.synthetic.flatMap((job) =>
+    job.fits
+      .filter((f) => f.arm === 'D')
+      .map((f) => ({
+        set: job.set,
+        converged: f.converged === true,
+        stop: f.stop,
+        seconds: (f.seconds * DEV_REFERENCE_SECONDS) / job.referenceSeconds,
+      })),
+  );
+  const unconverged = dFits.filter((f) => !f.converged);
+  const overall = median(dFits.map((f) => f.seconds));
+  const perSet = SET_NAMES.map((set) =>
+    median(dFits.filter((f) => f.set === set).map((f) => f.seconds)),
+  );
+
+  const same = cards.map((c) => stability(c, true));
+  const moved = cards.map((c) => against(c, 'Dtruth'));
+  reported.push(
+    `S1 error to the truth, D minus T, by card: ${d1.map(f3).join(' ')}`,
+    `S2 D between readings, median over cards ${f3(dMedian)}; T with different seeds ${f3(median(s2.map((s) => s.t)))}; T with the same seed ${f3(median(same.map((s) => s.t)))}`,
+    `S3 start at the truth ends over ${NUMERICAL_DE00} away: ${moved.filter((m) => m.some((v) => v > NUMERICAL_DE00)).length} of ${cards.length} cards (${moved.flat().filter((v) => v > NUMERICAL_DE00).length} of ${moved.flat().length} fits)`,
+    `S3 reference fits (finer mesh, tighter stop) that ended by tolerance: ${inputs.synthetic.flatMap((j) => j.fits).filter((f) => f.arm === 'Dfine' && f.converged).length} of ${moved.flat().length}`,
+  );
+
+  const u1 = tUpper(d1);
+  const u2 = tUpper(d2);
+  return [
+    {
+      name: 'S1',
+      verdict: verdictOf(passes.s1(u1)),
+      detail: `mean D - T ${f3(mean(d1))}, upper bound ${f3(u1)} (needs below 0)`,
+    },
+    {
+      name: 'S2',
+      verdict: verdictOf(passes.s2(u2, dMedian)),
+      detail: `mean D - T ${f3(mean(d2))}, upper bound ${f3(u2)} (needs below 0); D median ${f3(dMedian)} (at most ${RELEASE_DE00})`,
+    },
+    {
+      name: 'S3',
+      verdict: verdictOf(passes.s3(worst)),
+      detail: `largest median distance ${f3(worst)} (at most ${NUMERICAL_DE00})`,
+    },
+    {
+      name: 'S4',
+      verdict: verdictOf(unconverged.length === 0),
+      detail: `${dFits.length - unconverged.length} of ${dFits.length} D fits stop by tolerance${unconverged.length ? ` (others: ${unconverged.map((f) => `${f.set} ${f.stop}`).join(', ')})` : ''}`,
+    },
+    {
+      name: 'S5',
+      verdict: verdictOf(passes.s5([overall, ...perSet])),
+      detail: `dev-box seconds: all ${overall.toFixed(1)}; ${SET_NAMES.map((s, i) => `${s} ${perSet[i].toFixed(1)}`).join(', ')} (at most ${TIME_LIMIT_S})`,
+    },
+  ];
+}
+
+// ---- part P
+
+function partP(
+  inputs: Inputs,
+  kind: 'prusa' | 'lofo',
+  name: string,
+  reported: string[],
+): Gate {
+  const splits = inputs[kind].flatMap((j) => j.splits);
+  const { mixes, hexes } = inputs.prusaSet;
+  /** a mix tested in several splits (P2: once per filament it holds) counts once, with their mean */
+  const errorOf = (arm: Arm, id: number) =>
+    mean(
+      splits.flatMap((s) => {
+        const at = s.testIds.indexOf(id);
+        if (at < 0) return [];
+        return [
+          mean(s.fits.filter((f) => f.arm === arm).map((f) => f.errors[at])),
+        ];
+      }),
+    );
+  const ids = [...new Set(splits.flatMap((s) => s.testIds))].sort(
+    (a, b) => a - b,
+  );
+  const eT = ids.map((id) => errorOf('T', id));
+  const eD = ids.map((id) => errorOf('D', id));
+  const d = eD.map((v, i) => v - eT[i]);
+  const upper = clusterUpper(
+    d,
+    ids.map((id) => mixes[id].slots),
+    hexes.length,
+  );
+  const tMean = mean(eT);
+  const stats = (e: number[]) =>
+    `mean ${f3(mean(e))} median ${f3(median(e))} p90 ${f3(percentile(e, 0.9))}`;
+  const bad = splits
+    .flatMap((s) => s.fits)
+    .filter((f) => f.arm === 'D' && !f.converged).length;
+  reported.push(
+    `${name} per-mix error over ${ids.length} mixes: T ${stats(eT)}; D ${stats(eD)}; D fits not ended by tolerance: ${bad}`,
+  );
+  if (kind === 'lofo')
+    for (const s of [...splits].sort((a, b) => a.index - b.index)) {
+      const of = (arm: Arm) =>
+        mean(s.fits.filter((f) => f.arm === arm).flatMap((f) => f.errors));
+      reported.push(
+        `P2 filament ${s.index} left out: ${s.testIds.length} mixes, mean error T ${f3(of('T'))}, D ${f3(of('D'))}`,
+      );
+    }
+  return {
+    name,
+    verdict: verdictOf(passes.p(upper, tMean)),
+    detail: `mean D - T ${f3(mean(d))}, upper bound ${f3(upper)} (at most ${f3(MARGIN * tMean)} = ${MARGIN} of T's ${f3(tMean)})`,
+  };
+}
+
+const noVerdict = (name: string, problems: string[]): Gate => ({
+  name,
+  verdict: 'no verdict',
+  detail: problems.join('; '),
+});
+
+export function analyse(inputs: Inputs): Analysis {
+  const reported: string[] = [];
+  const first = gate0(inputs);
+  const mixed = runProblem(inputs, first.cone);
+  const present = (p: (string | undefined)[]) =>
+    [...p, ...mixed].filter((x): x is string => x !== undefined);
+
+  const s = present(SET_NAMES.map((set) => syntheticProblem(inputs, set)));
+  const gates: Gate[] = [
+    { name: first.name, verdict: first.verdict, detail: first.detail },
+    ...(s.length
+      ? ['S1', 'S2', 'S3', 'S4', 'S5'].map((n) => noVerdict(n, s))
+      : partS(inputs, reported)),
+  ];
+  for (const [kind, name, count] of [
+    ['prusa', 'P1', FOLDS],
+    ['lofo', 'P2', LOFO_PARTS],
+  ] as const) {
+    const problems = present(
+      Array.from({ length: count }, (_, j) => prusaProblem(inputs, kind, j)),
+    );
+    gates.push(
+      problems.length
+        ? noVerdict(name, problems)
+        : partP(inputs, kind, name, reported),
+    );
+  }
+  const has = (v: Verdict) => gates.some((g) => g.verdict === v);
+  return {
+    gates,
+    overall: has('no verdict') ? 'no verdict' : has('fail') ? 'fail' : 'pass',
+    reported,
+  };
+}
+
+export const formatAnalysis = (a: Analysis) =>
+  [
+    ...a.gates.map(
+      (g) => `${g.name}: ${g.verdict.toUpperCase()} - ${g.detail}`,
+    ),
+    `OVERALL: ${a.overall.toUpperCase()}`,
+    '',
+    'Reported, no verdict:',
+    ...a.reported,
+  ].join('\n');

@@ -76,6 +76,11 @@ export interface DetFitOptions extends Pick<
   tolerance?: number;
   /** safety cap per stage */
   maxSteps?: number;
+  /**
+   * where the search starts (numerical-error studies); the prior and the bounds stay centred on the fitted model.
+   * Default: the fitted model.
+   */
+  start?: Model;
 }
 
 export interface DetFitResult extends FitResult {
@@ -344,7 +349,11 @@ async function fitCore(
         ),
     });
   };
-  const coarse = await runStage(p.x0, 0);
+  const { start } = opts;
+  const first = start
+    ? keys.map(({ f, c }) => Math.log(start.filaments[f].mut[c]))
+    : p.x0;
+  const coarse = await runStage(first, 0);
   const result = await runStage(coarse.x, 1);
   optics.moveTo(result.x);
 
