@@ -11,7 +11,9 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../cycles"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../cycles")
+)
 
 import exact  # noqa: E402
 import scene as sc  # noqa: E402

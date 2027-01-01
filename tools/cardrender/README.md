@@ -30,17 +30,16 @@ One list of scenes ([plan](../../project/research/rendered-photos-plan-2026-12-3
 is rendered once with the plastic as Cycles' random-walk subsurface (`surface.py`, detection only), made into 16 photos
 and read by the app's finder. It runs on GitHub, one scene per job: `.github/workflows/cardrender-cycles.yml`.
 
-| file            | what                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| `scene_list.py` | the development and locked lists; the locked one needs the finder's freeze commit             |
-| `draw.listed`   | a list item as a draw `stage.spec` takes                                                      |
-| `setting.py`    | paper or ground, cloth heap and background, textured by relief                                |
-| `render.py`     | the picture and, at more samples, the card's region in two halves                             |
-| `shots.py`      | 16 photos; those with too much render noise are left out and counted                          |
-| `noise.py`      | the finder's noise and plainness of a photo, beside the real development photos' ranges       |
-| `summary.py`    | the table of the scenes and the stop rule of the fault scenes                                 |
-| `compare.py`    | random walk beside the full volume on one card region                                         |
-
+| file            | what                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `scene_list.py` | the development and locked lists; the locked one needs the finder's freeze commit       |
+| `draw.listed`   | a list item as a draw `stage.spec` takes                                                |
+| `setting.py`    | paper or ground, cloth heap and background, textured by relief                          |
+| `render.py`     | the picture and, at more samples, the card's region in two halves                       |
+| `shots.py`      | 16 photos; those with too much render noise are left out and counted                    |
+| `noise.py`      | the finder's noise and plainness of a photo, beside the real development photos' ranges |
+| `summary.py`    | the table of the scenes and the stop rule of the fault scenes                           |
+| `compare.py`    | random walk beside the full volume on one card region                                   |
 
 ## `cycles/`: the renderer (why: [CYCLES.md](CYCLES.md))
 

@@ -194,7 +194,9 @@ class TestSet(unittest.TestCase):
         for other in (gap, back):
             for key in ("view", "plastics", "offsets", "folds", "lamps", "hdri"):
                 self.assertEqual(touch[key], other[key], key)
-        self.assertEqual(touch["behind"] | dict(gap=gap["behind"]["gap"]), gap["behind"])
+        self.assertEqual(
+            touch["behind"] | dict(gap=gap["behind"]["gap"]), gap["behind"]
+        )
         self.assertTrue(back["turned"])
 
     def test_a_turned_card_shows_its_mirrored_face_and_has_its_tab_behind(self):
@@ -253,7 +255,9 @@ class Noise(unittest.TestCase):
         quad = [[10, 10], [60, 10], [60, 60], [10, 60]]
         self.assertEqual(noise.render_noise(half, half, [quad], np.ones(3), tags), 0)
         other = half * np.random.default_rng(2).uniform(0.9, 1.1, half.shape)
-        self.assertGreater(noise.render_noise(half, other, [quad], np.ones(3), tags), 0.1)
+        self.assertGreater(
+            noise.render_noise(half, other, [quad], np.ones(3), tags), 0.1
+        )
 
 
 if __name__ == "__main__":

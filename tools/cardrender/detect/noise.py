@@ -8,14 +8,19 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../camera"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../camera")
+)
 
 import colour  # noqa: E402
 
 LONG_SIDE = 1600
 # the ten real development photos (0110 to 0114, 0121 to 0125): least and most
 REAL = dict(
-    picture=(0.79, 1.18), cells=(0.56, 0.8), plain_along=(0.91, 1.0), plain_down=(0.96, 1.0)
+    picture=(0.79, 1.18),
+    cells=(0.56, 0.8),
+    plain_along=(0.91, 1.0),
+    plain_down=(0.96, 1.0),
 )
 # a made photo whose patches carry more render noise than this is left out, and counted
 MAX_RENDER_NOISE = 0.6
@@ -106,7 +111,10 @@ def render_noise(half_a, half_b, cells, gain, tags):
 def _homography(width, height, quad):
     a = []
     for (u, v), (x, y) in zip([(0, 0), (width, 0), (width, height), (0, height)], quad):
-        a += [[u, v, 1, 0, 0, 0, -u * x, -v * x, x], [0, 0, 0, u, v, 1, -u * y, -v * y, y]]
+        a += [
+            [u, v, 1, 0, 0, 0, -u * x, -v * x, x],
+            [0, 0, 0, u, v, 1, -u * y, -v * y, y],
+        ]
     a = np.array(a, float)
     return np.r_[np.linalg.solve(a[:, :8], a[:, 8]), 1].reshape(3, 3)
 

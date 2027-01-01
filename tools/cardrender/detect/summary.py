@@ -95,8 +95,10 @@ def stop_rule(scenes):
 
 def table(folders):
     scenes = sorted((scene_of(f) for f in folders), key=lambda s: s["scene"])
-    print("| scene | behind, face, size | kept / left out | found | wrong | upside down (accepted, refused) |"
-          " other cases wrong | render s |")
+    print(
+        "| scene | behind, face, size | kept / left out | found | wrong | upside down (accepted, refused) |"
+        " other cases wrong | render s |"
+    )
     print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for s in scenes:
         v = s["levels"]
@@ -106,23 +108,39 @@ def table(folders):
             f" {s['upside_found']}, {s['upside_refused']} | {s['extra_wrong']} of {s['extra']} |"
             f" {sum(s['seconds'].values()):.0f} |"
         )
-    print("\n| scene (median of its photos) |", " | ".join(noise.REAL), "| render noise | samples |")
+    print(
+        "\n| scene (median of its photos) |",
+        " | ".join(noise.REAL),
+        "| render noise | samples |",
+    )
     print("| --- |" + " --- |" * (len(noise.REAL) + 2))
-    print("| real photos |", " | ".join(f"{a} to {b}" for a, b in noise.REAL.values()), "| | |")
+    print(
+        "| real photos |",
+        " | ".join(f"{a} to {b}" for a, b in noise.REAL.values()),
+        "| | |",
+    )
     for s in scenes:
         cells = []
         for k, (lo, hi) in noise.REAL.items():
             x = s["stats"][k]
             mark = "" if x is not None and lo <= x <= hi else " (outside)"
             cells.append(f"{x:.2f}{mark}" if x is not None else "-")
-        print(f"| {s['scene']} |", " | ".join(cells), f"| {s['render_noise']:.2f} | {s['samples']} |")
+        print(
+            f"| {s['scene']} |",
+            " | ".join(cells),
+            f"| {s['render_noise']:.2f} | {s['samples']} |",
+        )
     for s in scenes:
-        print(f"\n{s['scene']}: seconds {s['seconds']}; refusals {dict(s['reasons'])};"
-              f" other cases wrong {dict(s['extra_cases'])}")
+        print(
+            f"\n{s['scene']}: seconds {s['seconds']}; refusals {dict(s['reasons'])};"
+            f" other cases wrong {dict(s['extra_cases'])}"
+        )
     rule = stop_rule(scenes)
     if rule:
-        print(f"\nStop rule: {'passed' if rule['passed'] else 'TRIGGERED'}; upside-down readings per scene:"
-              f" touching {rule['touch']}, gap {rule['gap']}")
+        print(
+            f"\nStop rule: {'passed' if rule['passed'] else 'TRIGGERED'}; upside-down readings per scene:"
+            f" touching {rule['touch']}, gap {rule['gap']}"
+        )
     return scenes, rule
 
 

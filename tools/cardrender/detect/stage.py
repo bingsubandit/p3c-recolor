@@ -185,7 +185,10 @@ def truth(cam, plan, turned=False):
 def inside(view, plan):
     """Whether the card's face is MARGIN inside the picture."""
     c = np.array(truth(camera(view, plan), plan)["corners"])
-    return bool(c.min() > MARGIN / 2 and (c.max(0) < [WIDTH - MARGIN / 2, HEIGHT - MARGIN / 2]).all())
+    return bool(
+        c.min() > MARGIN / 2
+        and (c.max(0) < [WIDTH - MARGIN / 2, HEIGHT - MARGIN / 2]).all()
+    )
 
 
 def distance_of(view, plan):

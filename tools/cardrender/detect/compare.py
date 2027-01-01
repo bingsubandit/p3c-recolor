@@ -93,20 +93,30 @@ def measures(folder):
     u0, u1 = along(whites[len(whites) // 2])
     middle = mean(u0 + 2, u1 - 2, 5, height - 5)
     for d in NEAR:
-        out[f"white, {d} mm from its side"] = mean(u0 + d - 0.15, u0 + d + 0.15, 5, 15) / middle
+        out[f"white, {d} mm from its side"] = (
+            mean(u0 + d - 0.15, u0 + d + 0.15, 5, 15) / middle
+        )
     for d in NEAR:
-        out[f"white, {d} mm below the top"] = mean(u0 + 2, u1 - 2, d - 0.15, d + 0.15) / middle
+        out[f"white, {d} mm below the top"] = (
+            mean(u0 + 2, u1 - 2, d - 0.15, d + 0.15) / middle
+        )
     for d in NEAR:
         v = height - d
-        out[f"white, {d} mm above the foot"] = mean(u0 + 2, u1 - 2, v - 0.15, v + 0.15) / middle
+        out[f"white, {d} mm above the foot"] = (
+            mean(u0 + 2, u1 - 2, v - 0.15, v + 0.15) / middle
+        )
     return facts, out
 
 
 def report(walk, volume):
     (a, x), (b, y) = measures(walk), measures(volume)
-    print(f"walk: {a['samples']} samples, {a['seconds']} s; volume: {b['samples']} samples, {b['seconds']} s\n")
-    print("| green, relative (cells and strips: to the white strips; white: to its middle) | walk | volume |"
-          " walk / volume |")
+    print(
+        f"walk: {a['samples']} samples, {a['seconds']} s; volume: {b['samples']} samples, {b['seconds']} s\n"
+    )
+    print(
+        "| green, relative (cells and strips: to the white strips; white: to its middle) | walk | volume |"
+        " walk / volume |"
+    )
     print("| --- | --- | --- | --- |")
     for key in x:
         print(f"| {key} | {x[key]:.3f} | {y[key]:.3f} | {x[key] / y[key]:.2f} |")

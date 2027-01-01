@@ -67,8 +67,10 @@ function judgeCorners(
   const off = (turn: number) =>
     corners.map(
       (c, i) =>
-        Math.hypot(c.x - truth[(i + turn) % 4][0], c.y - truth[(i + turn) % 4][1]) /
-        pxPerMm,
+        Math.hypot(
+          c.x - truth[(i + turn) % 4][0],
+          c.y - truth[(i + turn) % 4][1],
+        ) / pxPerMm,
     );
   const turn = [0, 1, 2, 3].reduce((a, b) =>
     Math.max(...off(b)) < Math.max(...off(a)) ? b : a,

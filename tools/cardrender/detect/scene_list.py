@@ -49,28 +49,62 @@ RANGES = dict(
 # beside, straight on, card fills the frame") and how people follow it. Judgement, except the share of backs and sizes
 # (photos 0110 to 0125).
 ORDINARY = dict(
-    behind=dict(touch=6, gap=3, none=1), backing=dict(black=6, dark=2, light=1, pattern=1),
-    extent=dict(beyond=6, within=4), face=dict(front=8, back=2), card=dict(cmykw=7, brown=7, even=2, odd=2, small=2),
-    size=dict(far=2, middle=4, near=4), elevation=dict(level=2, above=5, high=3), azimuth=dict(straight=7, side=3),
-    ground=dict(paper=6, dark=1, wood=2, pattern=1), lens=dict(main=5, close=4, tele=1), cover=dict(none=8, shadow=2),
+    behind=dict(touch=6, gap=3, none=1),
+    backing=dict(black=6, dark=2, light=1, pattern=1),
+    extent=dict(beyond=6, within=4),
+    face=dict(front=8, back=2),
+    card=dict(cmykw=7, brown=7, even=2, odd=2, small=2),
+    size=dict(far=2, middle=4, near=4),
+    elevation=dict(level=2, above=5, high=3),
+    azimuth=dict(straight=7, side=3),
+    ground=dict(paper=6, dark=1, wood=2, pattern=1),
+    lens=dict(main=5, close=4, tele=1),
+    cover=dict(none=8, shadow=2),
 )
 _BASE = dict(
-    behind="touch", backing="black", extent="beyond", face="front", card="brown", size="middle", elevation="above",
-    azimuth="straight", ground="paper", lens="main", cover="none",
+    behind="touch",
+    backing="black",
+    extent="beyond",
+    face="front",
+    card="brown",
+    size="middle",
+    elevation="above",
+    azimuth="straight",
+    ground="paper",
+    lens="main",
+    cover="none",
 )
 # The faults seen in real photos (0110, 0112, 0114, 0121, 0124, 0125), each beside the change that should lift it. They
 # share one set of numbers and one seed: they show whether renders fail as reality does, before the rest is trusted.
 FAULTS = [
-    {}, dict(behind="gap"), dict(face="back"), dict(size="far"), dict(size="far", behind="gap"),
+    {},
+    dict(behind="gap"),
+    dict(face="back"),
+    dict(size="far"),
+    dict(size="far", behind="gap"),
     dict(card="cmykw", elevation="high"),
 ]
 NO_CARD = [  # scenes where any acceptance is wrong, the likeliest to be taken for a card first
-    "stripes-dark-cloth", "two-cards", "card-lying", "swatch-print", "barcode-ruler", "card-end-hidden", "keyboard",
-    "striped-cloth", "card-half-hidden", "foot-up", "checker-tiles", "empty-cloth-paper",
+    "stripes-dark-cloth",
+    "two-cards",
+    "card-lying",
+    "swatch-print",
+    "barcode-ruler",
+    "card-end-hidden",
+    "keyboard",
+    "striped-cloth",
+    "card-half-hidden",
+    "foot-up",
+    "checker-tiles",
+    "empty-cloth-paper",
 ]
 # (columns, rows) of each card level
 WIDTHS = dict(
-    cmykw=[(8, 2)], brown=[(8, 2)], even=[(6, 2), (4, 2)], odd=[(7, 2), (5, 2)], small=[(3, 2), (2, 2), (2, 1)],
+    cmykw=[(8, 2)],
+    brown=[(8, 2)],
+    even=[(6, 2), (4, 2)],
+    odd=[(7, 2), (5, 2)],
+    small=[(3, 2), (2, 2), (2, 1)],
 )
 
 
@@ -85,18 +119,27 @@ def needs(scene):
 
 
 def seed(salt, *what):
-    return int.from_bytes(hashlib.sha256("/".join([salt, *map(str, what)]).encode()).digest()[:8], "big")
+    return int.from_bytes(
+        hashlib.sha256("/".join([salt, *map(str, what)]).encode()).digest()[:8], "big"
+    )
 
 
 def allowed(c):
     if c["behind"] == "none" and c["extent"] == "within":
         return False  # nothing to end
     # the face is then lit at a grazing angle only: not readable by eye either
-    return not (c["elevation"] == "level" and c["cover"] == "shadow" and c["azimuth"] == "oblique")
+    return not (
+        c["elevation"] == "level"
+        and c["cover"] == "shadow"
+        and c["azimuth"] == "oblique"
+    )
 
 
 def choose(table, rng):
-    return {f: str(rng.choice(list(v), p=np.array(list(v.values())) / sum(v.values()))) for f, v in table.items()}
+    return {
+        f: str(rng.choice(list(v), p=np.array(list(v.values())) / sum(v.values())))
+        for f, v in table.items()
+    }
 
 
 def pairs(c):
@@ -150,11 +193,18 @@ def fill(c, u, k, salt):
         azimuth=round(at(RANGES["azimuth"][c["azimuth"]], u[2]) * side, 1),
         roll=round(at((-12, 12), u[4]), 1),
         place=[round(at((-1, 1), u[5]), 2), round(at((-1, 1), u[6]), 2)],
-        gap=0.0 if c["behind"] == "touch" else round(log(5, 60, u[7]), 1) if c["behind"] == "gap" else None,
+        gap=0.0
+        if c["behind"] == "touch"
+        else round(log(5, 60, u[7]), 1)
+        if c["behind"] == "gap"
+        else None,
         cloth_height=round(at((25, 120), u[8]), 0),
         alpha=round(at((0.1, 0.4), u[9]), 2),
         focus_error=round(at((-0.04, 0.04), u[10]), 3),
-        window=dict(azimuth=round(at((-80, 80), u[11]), 0), elevation=round(at((10, 60), u[12]), 0)),
+        window=dict(
+            azimuth=round(at((-80, 80), u[11]), 0),
+            elevation=round(at((10, 60), u[12]), 0),
+        ),
     )
 
 
@@ -165,11 +215,19 @@ def build(part="dev", freeze=None):
     elif part == "locked" and freeze and re.fullmatch("[0-9a-f]{40}", freeze):
         salt = freeze
     else:
-        raise ValueError("the locked part needs the full hash of the finder's freeze commit")
+        raise ValueError(
+            "the locked part needs the full hash of the finder's freeze commit"
+        )
     rng = np.random.default_rng(seed(salt, part, "cover"))
     combos = covering(CARDS_DEV if part == "dev" else CARDS_LOCKED, rng)
-    lead = [_BASE | f for f in FAULTS] if part == "dev" else independent(ORDINARY_LOCKED, rng)
-    points = qmc.Sobol(17, scramble=True, seed=seed(salt, part, "sobol") % 2**32).random_base2(7)
+    lead = (
+        [_BASE | f for f in FAULTS]
+        if part == "dev"
+        else independent(ORDINARY_LOCKED, rng)
+    )
+    points = qmc.Sobol(
+        17, scramble=True, seed=seed(salt, part, "sobol") % 2**32
+    ).random_base2(7)
     if part == "locked":  # independent numbers too
         points[: len(lead)] = rng.random((len(lead), 17))
     else:  # the faults share one set of numbers: each differs from the first in the named levels only
@@ -185,14 +243,23 @@ def build(part="dev", freeze=None):
 
     def card(k, c, kind):
         number = 0 if kind == "fault" else k
-        return item(k, kind, number) | dict(levels=c, draw=fill(c, points[k], number, salt))
+        return item(k, kind, number) | dict(
+            levels=c, draw=fill(c, points[k], number, salt)
+        )
 
-    first = [card(k, c, "fault" if part == "dev" else "ordinary") for k, c in enumerate(lead)]
+    first = [
+        card(k, c, "fault" if part == "dev" else "ordinary") for k, c in enumerate(lead)
+    ]
     hard = [card(k + len(first), c, "hard") for k, c in enumerate(combos)]
-    none = [item(k, "none", k) | dict(what=NO_CARD[k % len(NO_CARD)]) for k in range(NONE[part])]
+    none = [
+        item(k, "none", k) | dict(what=NO_CARD[k % len(NO_CARD)])
+        for k in range(NONE[part])
+    ]
     # dev: the faults, then two hard scenes to one without a card; locked: the three kinds in step
     out = first if part == "dev" else []
-    lists = [(hard, 2), (none, 1)] if part == "dev" else [(first, 2), (hard, 1), (none, 1)]
+    lists = (
+        [(hard, 2), (none, 1)] if part == "dev" else [(first, 2), (hard, 1), (none, 1)]
+    )
     while any(x for x, _ in lists):
         for x, take in lists:
             out += x[:take]
@@ -204,8 +271,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--part", choices=["dev", "locked"], default="dev")
-    ap.add_argument("--freeze", help="the finder's freeze commit; required for the locked part")
-    ap.add_argument("--range", help="FIRST-LAST positions: print those scenes that can be built, as a JSON array")
+    ap.add_argument(
+        "--freeze", help="the finder's freeze commit; required for the locked part"
+    )
+    ap.add_argument(
+        "--range",
+        help="FIRST-LAST positions: print those scenes that can be built, as a JSON array",
+    )
     a = ap.parse_args()
     made = build(a.part, a.freeze)
     with open(a.out, "w") as f:
@@ -218,7 +290,10 @@ def main():
     for scene in made["scenes"][first : last + 1]:
         missing = needs(scene)
         if missing:
-            print(f"skipped {scene['scene']}: build items {missing} not built", file=sys.stderr)
+            print(
+                f"skipped {scene['scene']}: build items {missing} not built",
+                file=sys.stderr,
+            )
         else:
             chosen.append(scene["scene"])
     print(json.dumps(chosen))

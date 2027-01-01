@@ -79,9 +79,7 @@ def run(item, out, samples, background):
 
         picture = shoot(background, item["seed"])
         clock("picture")
-        halves = [
-            shoot(samples // 2, item["seed"] + k, box) for k in (1, 2)
-        ]
+        halves = [shoot(samples // 2, item["seed"] + k, box) for k in (1, 2)]
         clock("card")
         facts = views.facts_of(draw, spec, samples, item["seed"], views.SCALE, seconds)
         facts.update(
@@ -108,7 +106,11 @@ def run(item, out, samples, background):
     np.savez_compressed(os.path.join(out, "groups.npz"), **picture)
     np.savez_compressed(
         os.path.join(out, "halves.npz"),
-        **{f"{g}{k}": h_[g].astype("f2") for k, h_ in enumerate(halves) for g in stage.GROUPS},
+        **{
+            f"{g}{k}": h_[g].astype("f2")
+            for k, h_ in enumerate(halves)
+            for g in stage.GROUPS
+        },
     )
     with open(os.path.join(out, "facts.json"), "w") as f:
         json.dump(facts, f, indent=1)

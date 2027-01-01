@@ -159,9 +159,7 @@ def under(draw, cam, plan):
                 + grain(x, y, seed, PAPER_GRAIN)
             ),
         )
-        out.append(
-            dict(verts=verts, faces=faces, colour=(lightfit.PAPER_ALBEDO,) * 3)
-        )
+        out.append(dict(verts=verts, faces=faces, colour=(lightfit.PAPER_ALBEDO,) * 3))
         deep = max(
             (f["width"] * np.tan(np.radians(f["slope"])) for f in draw["folds"]),
             default=0,
