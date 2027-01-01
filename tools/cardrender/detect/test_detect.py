@@ -12,6 +12,7 @@ import unittest
 import numpy as np
 
 import draw
+import nocard
 import noise
 import render
 import scene_list
@@ -28,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 DRAWS = [draw.scene(s, i) for s in draw.STRATA for i in range(20)]
 LIST = scene_list.build()["scenes"]
-BUILT = [s for s in LIST if not scene_list.needs(s)]
+CARDED = [s for s in LIST if not s.get("what")]
 
 
 def one_block(cells, fine=0.5, width=4.0):
@@ -108,7 +109,7 @@ class Sublayers(unittest.TestCase):
 class Programs(unittest.TestCase):
     def test_each_program_imports_by_itself(self):
         for name in (
-            "views snap report metrics corners scene_list setting surface noise"
+            "views snap scene_list setting surface noise nocard"
             " shots render compare summary contact twin"
         ).split():
             done = subprocess.run(
@@ -182,7 +183,7 @@ class TestSet(unittest.TestCase):
         self.assertEqual(scene_list.build()["scenes"], LIST)
         self.assertEqual(len(LIST), 56)
         self.assertEqual(
-            [s["scene"] for s in BUILT[:6]], [f"dev-fault00{i}" for i in range(6)]
+            [s["scene"] for s in LIST[:6]], [f"dev-fault00{i}" for i in range(6)]
         )
 
     def test_the_locked_list_needs_the_freeze_commit(self):
@@ -216,10 +217,9 @@ class TestSet(unittest.TestCase):
         self.assertGreater(back["blocks"][2]["box"][2], depth)
 
     def test_every_listed_card_is_in_the_frame(self):
-        plan = stage.card()
-        for item in BUILT:
+        for item in LIST:
             q = draw.listed(item)
-            self.assertTrue(stage.inside(q["view"], plan), item["scene"])
+            self.assertTrue(stage.inside(q["view"], stage.card_of(q)), item["scene"])
 
     def test_the_cloth_stands_at_its_gap_from_the_card(self):
         plan = stage.card()
@@ -249,7 +249,7 @@ class TestSet(unittest.TestCase):
         self.assertGreater(low, len(angles) / 8)
 
     def test_a_listed_card_has_its_real_colours(self):
-        by_card = {s["levels"]["card"]: draw.listed(s) for s in BUILT}
+        by_card = {s["levels"]["card"]: draw.listed(s) for s in CARDED}
         with open(stage.card_optics.OPTICS) as f:
             albedo = json.load(f)["albedo"]
         ours = [p["albedo"] for p in by_card["cmykw"]["plastics"]]
@@ -278,11 +278,11 @@ class TestSet(unittest.TestCase):
         self.assertEqual(parts[2][4], 1)
 
     def test_the_cloths_ends(self):
-        width = stage.card()["width"]
-        for item in BUILT:
-            if item["levels"]["behind"] == "none":
+        for item in LIST:
+            if item["levels"]["behind"] == "none" or item.get("what"):
                 continue
-            b = draw.listed(item)["behind"]
+            q = draw.listed(item)
+            b, width = q["behind"], stage.card_of(q)["width"]
             beyond = item["levels"]["extent"] == "beyond"
             self.assertEqual(b["x0"] < 0 and b["x1"] > width, beyond, item["scene"])
 
@@ -403,6 +403,85 @@ class Region(unittest.TestCase):
         np.testing.assert_array_equal(
             render.region_only(picture[:8, :10], box), picture[:8, :10]
         )
+
+
+class OtherScenes(unittest.TestCase):
+    def test_every_listed_card_has_its_planned_width(self):
+        keys = set()
+        for item in CARDED:
+            d = item["draw"]
+            plan = stage.card_of(draw.listed(item))
+            keys.add(plan["key"])
+            self.assertEqual(
+                (len(plan["strips"]) - 1, plan["rows"]), (d["cols"], d["rows"])
+            )
+        self.assertGreater(len(keys), 3)
+
+    def test_every_card_is_tiled(self):
+        for key in draw.CARDS.values():
+            plan = stage.card(key)
+            q = draw.listed(LIST[0]) | dict(card=key, offsets={})
+            _, cells, _ = stage.materials_and_cells(plan, q)
+            area = sum((x1 - x0) * (z1 - z0) for x0, x1, z0, z1, _, _ in cells)
+            # blanks are the base's plastic
+            bare = sum(10 * 10 for _ in plan["blanks"])
+            self.assertAlmostEqual(area, plan["width"] * plan["height"] - bare, 6, key)
+            self.assertTrue(
+                all(0 <= z0 < z1 <= plan["height"] for _, _, z0, z1, _, _ in cells)
+            )
+
+    def test_the_glare_lamps_stand_where_the_faces_mirror_them(self):
+        seen = set()
+        for item in LIST:
+            q, level = draw.listed(item), item["levels"]["lamp"]
+            seen.add(level)
+            az, el = q["view"]["azimuth"], q["view"]["elevation"]
+            if level == "glare":
+                lamp = q["lamps"]["lamp0"]
+                self.assertEqual((lamp["azimuth"], lamp["elevation"]), (-az, 2.0))
+            if level == "behind":
+                lamp = q["lamps"]["lamp1"]
+                eye = stage.photos.direction(az, el)
+                out = stage.photos.direction(lamp["azimuth"], lamp["elevation"])
+                np.testing.assert_allclose(out, eye * [-1, -1, 1], atol=1e-9)
+        self.assertEqual(seen, {"drawn", "glare", "behind"})
+
+    def test_a_cover_stands_before_its_place_on_the_card(self):
+        covered = [s for s in LIST if draw.listed(s)["cover"]]
+        self.assertTrue({s["levels"]["cover"] for s in covered} >= {"end", "middle"})
+        for item in covered:
+            q = draw.listed(item)
+            plan = stage.card_of(q)
+            cam = stage.camera(q["view"], plan)
+            verts = nocard.cover(q["cover"], cam, plan, q["seed"])["verts"]
+            target = [q["cover"]["at"], 0, plan["height"] / 2]
+            want = stage.project(cam, [target])[0]
+            seen = stage.project(cam, verts)
+            self.assertTrue((seen.min(0) < want).all() and (seen.max(0) > want).all())
+            self.assertLess(verts[:, 1].mean(), 0, item["scene"])
+
+    def test_the_scenes_without_a_readable_card(self):
+        none = [s for s in LIST if s.get("what")]
+        self.assertEqual({s["what"] for s in none}, set(scene_list.NO_CARD))
+        plan = stage.card()
+        for what in scene_list.NO_CARD:
+            self.assertTrue(what in nocard.MADE or what in nocard.POSED, what)
+            parts = nocard.instead(what, plan, 3)
+            # something stands there, unless the card does or nothing should
+            self.assertEqual(
+                bool(parts),
+                what in nocard.MADE and what != "empty-cloth-paper",
+                what,
+            )
+
+    def test_the_paper_is_the_white_of_a_scene_without_a_card(self):
+        locked = scene_list.build("locked", "a" * 40)["scenes"]
+        for item in [s for s in LIST + locked if s.get("what")]:
+            q = draw.listed(item)
+            plan = stage.card_of(q)
+            self.assertTrue(q["paper"], item["scene"])
+            quads = stage.paper_quads(stage.camera(q["view"], plan), plan)
+            self.assertGreaterEqual(len(quads), 2, item["scene"])
 
 
 class Twins(unittest.TestCase):

@@ -2,13 +2,11 @@
 """One render of one scene: one picture per light group, at the sensor's own width and height (the app decodes it to
 half, 2016 x 1512), for card DETECTION only.
 
-python views.py SCENE OUT [--samples N] [--seed K] [--device CPU|HIP]
-
-SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light
+run(SCENE, OUT) renders a drawn scene; SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light
 group, raw: no denoiser) and facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py).
-The folder for the owner's PC (cycles/pc/run.py) builds and shoots its scenes through the same functions."""
+The folder for the owner's PC (cycles/pc/run.py) builds and shoots its scenes through the same functions, and the
+listed scenes (render.py) too."""
 
-import argparse
 import json
 import os
 import sys
@@ -234,18 +232,3 @@ def run(name, out, samples=SAMPLES, seed=0, kind="CPU"):
         facts = facts_of(draw, spec, samples, seed, SCALE, seconds)
         json.dump(facts, f, indent=1)
     print(json.dumps(seconds))
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("scene")
-    ap.add_argument("out")
-    ap.add_argument("--samples", type=int, default=SAMPLES)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--device", default="CPU")
-    a = ap.parse_args()
-    run(a.scene, a.out, a.samples, a.seed, a.device)
-
-
-if __name__ == "__main__":
-    main()

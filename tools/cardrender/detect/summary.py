@@ -34,18 +34,18 @@ def load(folder, name):
 
 
 def stats(photos, read, out):
-    plan, made = stage.card(), {}
-    turned = None
+    facts, made = load(out, "facts.json"), {}
+    plan = stage.card_of(facts["draw"])
+    turned = facts["draw"].get("turned", False)
     for file in sorted(os.listdir(photos)):
-        if not file.endswith(".truth.json"):
+        # a scene without a readable card has no patches to measure
+        if not file.endswith(".truth.json") or facts["draw"].get("what"):
             continue
         name = file.replace(".truth.json", "")
         truth = load(photos, file)
         size = load(read, f"{name}.json")
         rgba = np.fromfile(os.path.join(read, f"{name}.rgba"), "u1")
         rgb = rgba.reshape(size["h"], size["w"], 4)[..., :3]
-        if turned is None:
-            turned = load(out, "facts.json")["draw"].get("turned", False)
         made[name] = noise.photo_stats(rgb, truth["corners"], plan, turned)
     with open(os.path.join(out, "stats.json"), "w") as f:
         json.dump(made, f, indent=1)
@@ -83,18 +83,23 @@ def scene_of(folder):
     accepted = [r for r in rows if r["found"]]
     extra = [e for r in rows for e in r.get("extra", [])]
     face = facts["truth"]["corners"]
-    far = top_face(facts["camera"], stage.card())
-    upside = lambda r: upside_down(r, face, far)
+    what = facts["draw"].get("what")
+    far = top_face(facts["camera"], stage.card_of(facts["draw"]))
+    upside = lambda r: not what and upside_down(r, face, far)
     median = lambda k: float(np.median([v[k] for v in made.values()])) if made else None
     return dict(
         scene=facts["scene"]["scene"],
         levels=facts["scene"].get("levels"),
+        what=what,
         photos=len(shots),
         left_out=sum(s["left_out"] for s in shots),
         render_noise=float(np.median([s["render_noise"] for s in shots])),
         samples=facts["samples"],
         found=len(accepted),
-        wrong=sum(r["fit"]["mm"] > TOLERANCE_MM or upside(r) for r in accepted),
+        # without a readable card every acceptance is wrong
+        wrong=len(accepted)
+        if what
+        else sum(r["fit"]["mm"] > TOLERANCE_MM or upside(r) for r in accepted),
         upside_found=sum(upside(r) for r in accepted),
         upside_refused=sum(upside(r) for r in rows if not r["found"]),
         extra=len(extra),
@@ -129,6 +134,7 @@ def table(folders):
     for s in scenes:
         v = s["levels"]
         named = f"{v['behind']}, {v['face']}, {v['size']}" if v else "twin"
+        named = s["what"] or named
         print(
             f"| {s['scene']} | {named} |"
             f" {s['photos'] - s['left_out']} / {s['left_out']} | {s['found']} | {s['wrong']} |"

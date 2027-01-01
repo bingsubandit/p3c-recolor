@@ -18,6 +18,7 @@ import time
 import numpy as np
 
 import draw as draws
+import nocard
 import setting
 import shots
 import stage
@@ -32,7 +33,7 @@ AROUND = dict(left=14, top=16, right=14, bottom=14)
 def region(spec):
     """[x0, y0, w, h] of the card and its surroundings in sensor px, even."""
     c = (np.array(spec["truth"]["corners"]) + 0.5) * views.SCALE
-    px = np.linalg.norm(c[1] - c[0]) / stage.card()["width"]
+    px = np.linalg.norm(c[1] - c[0]) / stage.card_of(spec["draw"])["width"]
     size = np.array([stage.WIDTH, stage.HEIGHT]) * views.SCALE
     lo = np.clip(c.min(0) - px * np.array([AROUND["left"], AROUND["top"]]), 0, size)
     hi = np.clip(c.max(0) + px * np.array([AROUND["right"], AROUND["bottom"]]), 0, size)
@@ -61,10 +62,12 @@ def prepared(item, tmp, walk=True):
         draw = draws.listed(item)
         spec = stage.spec(draw)
         parts = setting.surroundings(draw, spec["camera"])
+    plan = stage.card_of(draw)
     if walk:
-        surface.blend(spec, stage.card()["height"])
+        surface.blend(spec, plan["height"])
     with surface.random_walk() if walk else contextlib.nullcontext():
         blender = views.prepare(draw, spec, tmp, parts=parts)
+    nocard.pose(blender, draw.get("what"), plan)
     blender.render.use_persistent_data = True
     if walk:
         blender.cycles.caustics_reflective = False
@@ -97,6 +100,12 @@ def run(item, out, samples, background):
         halves = [shoot(samples // 2, item["seed"] + k, box) for k in (1, 2)]
         clock("card")
         facts = views.facts_of(draw, spec, samples, item["seed"], views.SCALE, seconds)
+        if item.get("what"):
+            # no card to set the exposure on: white paper in front of the card's place stands for its white
+            facts["truth"] = dict(
+                facts["truth"],
+                white=stage.paper_quads(spec["camera"], stage.card_of(draw)),
+            )
         facts.update(
             box=box,
             scene=item,

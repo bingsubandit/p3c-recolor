@@ -1,13 +1,13 @@
-// The renderer's detection pilot (tools/cardrender/detect): made-up photos read through the app's own decoder and card
-// finder. Writes OUT/pilot.json (found or refused with its reasons, the reader's guards, corner error against the
-// truth) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba; with PIXELS set, every one) for
-// tools/cardrender/detect/metrics.py. No colour reading is kept.
-// A refused search's best placement is judged too, with the turn of the card it fits best (2: read upside down).
+// The finder's rendered test set (tools/cardrender/detect): made-up photos read through the app's own decoder and card
+// finder, each with the layout of the card its truth names. Writes OUT/pilot.json (found or refused with its reasons,
+// the reader's guards, corner error against the truth, and the refused search's best outline) and OUT/NAME.{rgba,json},
+// the decoded picture. No colour reading is kept. A refused search's best placement is judged too, with the turn of the
+// card it fits best. A scene without a readable card (truth.white) counts every acceptance as wrong.
 // With FRAMES set, each photo is searched in that many frames (whole, then cut by up to 59 px a side), one row each:
 // the finder's outcome near a tie moves with the frame.
 // With EXTRA set, each photo is also searched with the other cards' layouts (any acceptance is wrong), turned by 90 and
 // 180 degrees as with a wrong orientation tag, and cropped to the middle as a phone's digital zoom does.
-// Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of snap.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
+// Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of shots.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
 //      sims/render_pilot.sim.ts
 import { it } from 'vitest';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -149,6 +149,7 @@ function extraCases(
   truth: [number, number][],
   pxPerMm: number,
   zoom: number,
+  none: boolean,
 ) {
   const out = others.map((other, i) => ({
     case: `layout ${other.width} x ${other.height} mm (${i})`,
@@ -183,7 +184,8 @@ function extraCases(
       found: !!d.corners,
       wrong:
         !!d.corners &&
-        (!whole ||
+        (none ||
+          !whole ||
           judgeCorners(d.corners, m.truth, pxPerMm).mm > DETECT_TOLERANCE_MM),
     });
   }
@@ -194,13 +196,11 @@ it('render pilot', () => {
   const from = process.env.PHOTOS!;
   const out = process.env.OUT!;
   mkdirSync(out, { recursive: true });
-  const plan = planCard();
   const m = builtinModel();
   const bases = {
     whiteBase: m.measuredBase?.[4],
     blackBase: m.measuredBase?.[3],
   };
-  const others = process.env.EXTRA ? otherLayouts(layoutOf(plan)) : [];
   const rows: unknown[] = [];
   // also of a scene whose every photo was left out
   writeFileSync(join(out, 'pilot.json'), '[]');
@@ -209,28 +209,15 @@ it('render pilot', () => {
     const name = file.replace('.detect-only.dng', '');
     const truth = JSON.parse(
       readFileSync(join(from, `${name}.truth.json`), 'utf8'),
-    ) as { corners: [number, number][] };
+    ) as { corners: [number, number][]; card: string; white?: unknown };
+    const plan = planCard([...truth.card].map(Number));
     const buf = readFileSync(join(from, file));
     const r = decodeDng(
       buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
       { maxDim: MAX_PX },
     );
     const image = applyOrientation(r.image, r.orientation);
-    // metrics.py reads lightness only; the display pixels of each view's first photo, to look at
-    const linear = image.dataF32!;
-    const luma = new Float32Array(image.width * image.height);
-    for (let i = 0; i < luma.length; i++)
-      luma[i] =
-        0.2126 * linear[4 * i] +
-        0.7152 * linear[4 * i + 1] +
-        0.0722 * linear[4 * i + 2];
-    writeFileSync(join(out, `${name}.luma`), new Uint8Array(luma.buffer));
-    // green for tools/cardrender/detect/card_stats.py, the statistics real_stats.json holds
-    const green = new Float32Array(luma.length);
-    for (let i = 0; i < green.length; i++) green[i] = linear[4 * i + 1];
-    writeFileSync(join(out, `${name}.green`), new Uint8Array(green.buffer));
-    if (process.env.PIXELS || name.endsWith('-00'))
-      writeFileSync(join(out, `${name}.rgba`), Uint8Array.from(image.data));
+    writeFileSync(join(out, `${name}.rgba`), Uint8Array.from(image.data));
     writeFileSync(
       join(out, `${name}.json`),
       JSON.stringify({ w: image.width, h: image.height }),
@@ -276,10 +263,11 @@ it('render pilot', () => {
         row.extra = extraCases(
           image,
           layoutOf(plan),
-          others,
+          otherLayouts(layoutOf(plan)),
           truth.corners,
           pxPerMm,
           1.2 + 0.8 * ((rows.length * 0.618) % 1),
+          !!truth.white,
         );
       const label = count > 1 ? `${name}-f${k}` : name;
       rows.push({ name: label, source: 'rendered', ...row });

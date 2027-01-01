@@ -18,11 +18,12 @@ step scripts) are at commit b94b61d1.
 
 ## `detect/`: made-up photos for card DETECTION
 
-Never for colour. A scene is drawn from its seed (`draw.py`, `stage.py`; the card is `card.json`), rendered per light
-group (`views.py`), relit and put through the camera chain (`snap.py`) and read by the app's decoder and card finder
-(`app/sims/render_pilot.sim.ts`, `report.py`; `metrics.py` for the numbers of real and made photos, `card_stats.py`
-beside `real_stats.json`); `corners.py` checks the truth without a finder. Ranges and results:
-[cycles/STEPS.md](cycles/STEPS.md), "Detection scenes". The hand-run route of one drawn scene is `views.py`, `snap.py`, `report.py`.
+Never for colour. A scene is drawn (`draw.py`, `stage.py`; the card is `card.json`, other widths `cards.json`),
+rendered per light group, relit and put through the camera chain (`snap.py`) and read by the app's decoder and card
+finder (`app/sims/render_pilot.sim.ts`). `views.py` builds and shoots a scene; its drawn scenes (`STRATUM:INDEX`) are
+what the PC folder renders. The hand-run route of one drawn scene and its statistics (`report.py`, `metrics.py`,
+`card_stats.py`, `corners.py`, `real_stats.json`) are deleted: commit 5cf339c3 has them and reproduces the figures in
+[cycles/STEPS.md](cycles/STEPS.md), "Detection scenes".
 
 ### The finder's rendered test set
 
@@ -35,11 +36,12 @@ and read by the app's finder. It runs on GitHub, one scene per job: `.github/wor
 | `scene_list.py` | the development and locked lists; the locked one needs the finder's freeze commit       |
 | `draw.listed`   | a list item as a draw `stage.spec` takes                                                |
 | `setting.py`    | paper or ground, T-shirt mound and background, textured by relief                       |
+| `nocard.py`     | what is held over the card, and the scenes without a readable card                      |
 | `twin.py`       | twins of seven real photos (`twins.json`), the generator's regression check             |
 | `render.py`     | the picture and, at more samples, the card's region in two halves                       |
 | `shots.py`      | 16 photos; those with too much render noise are left out and counted                    |
 | `noise.py`      | the finder's noise and plainness of a photo, beside the real development photos' ranges |
-| `summary.py`    | the table of the scenes and the stop rule of the fault scenes                           |
+| `summary.py`    | the table of the scenes; of the twins, the regression check                             |
 | `compare.py`    | random walk beside the full volume on one card region                                   |
 
 ## `cycles/`: the renderer (why: [CYCLES.md](CYCLES.md))

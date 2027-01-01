@@ -150,7 +150,7 @@ def photo_stats(rgb, corners, plan, turned=False):
     px = np.linalg.norm(point(width / 2, height / 2) - point(width / 2 - 1, height / 2))
     # the fit tolerance plus the blur of the strip edges, mm
     margin = 0.9 + 3 / px
-    step, rows = 0.5 / px, plan["height"] / 2
+    step = 0.5 / px
     steps, along, down = [], [], []
     for c in plan["cells"]:
         u0, u1 = (width - c["u1"], width - c["u0"]) if turned else (c["u0"], c["u1"])
@@ -161,7 +161,7 @@ def photo_stats(rgb, corners, plan, turned=False):
             continue
         plain = lambda a, b: np.abs(b - a).max() * 2 <= 3 * sigma
         for f in (0.25, 0.75):
-            v = np.full_like(inner_u, v0 + rows * f)
+            v = np.full_like(inner_u, v0 + (v1 - v0) * f)
             along.append(plain(read(inner_u, v), read(inner_u + step / 2, v)))
         for f in (0.25, 0.5, 0.75):
             u = np.full_like(inner_v, u0 + (u1 - u0) * f)

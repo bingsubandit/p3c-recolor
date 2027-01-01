@@ -28,8 +28,23 @@ GROUPS = ["world", "window", "lamp0", "lamp1"]
 TARGET = photos.TARGET
 
 
-def card():
-    return card_optics.layout()
+# the card the app gives today: the default set's
+FULL = "12345"
+
+
+def card(key=FULL):
+    """The card planned from the filaments `key` (cards.json; card_plan_dump.sim.ts), with its number of rows."""
+    if key == FULL:
+        plan = card_optics.layout()
+    else:
+        with open(os.path.join(HERE, "cards.json")) as f:
+            plan = json.load(f)[key]
+    return dict(plan, key=key, rows=round(plan["height"] / 10))
+
+
+def card_of(draw):
+    """The card of a draw; today's full card where the draw does not say."""
+    return card((draw or {}).get("card", FULL))
 
 
 def filament_extinctions():
@@ -57,7 +72,8 @@ def materials_and_cells(plan, draw=None):
     component = (
         {} if draw else {card_optics.BLACK_SLOT: black, card_optics.WHITE_SLOT: white}
     )
-    height = plan["height"]
+    height, rows = plan["height"], plan["rows"]
+    tall = height / rows
 
     def plastic(slot):
         if slot not in component:
@@ -72,17 +88,17 @@ def materials_and_cells(plan, draw=None):
             u0, u1 = (
                 u + draw["offsets"].get(str(round(u, 3)), [0, 0])[row] for u in (u0, u1)
             )
-        z0 = height / 2 * (1 - row)
+        z0 = tall * (rows - 1 - row)
         if turned:
             u0, u1 = plan["width"] - u1, plan["width"] - u0
-        cells.append([u0, u1, z0, z0 + height / 2, m, heights])
+        cells.append([u0, u1, z0, z0 + tall, m, heights])
 
     for s in plan["strips"]:
         m = black if s["kind"] == "black" else white
-        for row in (0, 1):
+        for row in range(rows):
             rectangle(s["u0"], s["u1"], row, m, [0.2])
     for c in plan["cells"]:
-        row = int((c["v0"] + c["v1"]) / 2 > height / 2)
+        row = int((c["v0"] + c["v1"]) / 2 // tall)
         parts = sorted(zip(c["slots"], c["ratios"]))
         heights = [0.2 * r for _, r in parts]
         m = [plastic(s) for s, _ in parts]
@@ -92,7 +108,8 @@ def materials_and_cells(plan, draw=None):
 
 def camera(view, plan):
     w, h = plan["width"], plan["height"]
-    target = np.array([w / 2, 0, h / 2])
+    # a scene of two cards looks at the middle of both
+    target = np.array([view.get("span", w) / 2, 0, h / 2])
     ahead = -photos.direction(view["azimuth"], view["elevation"])
     eye = target - view["distance"] * ahead
     right = np.cross(ahead, [0, 0, 1])
@@ -182,6 +199,27 @@ def truth(cam, plan, turned=False):
     )
 
 
+def paper_quads(cam, plan):
+    """Squares of the paper in front of and beside the card's place that are in the picture, in the app's pixel
+    convention."""
+    width, out = plan["width"], []
+    for x, y in (
+        (x, y)
+        for y in (-9, -16, -26)
+        for x in (-12, 0.25 * width, 0.5 * width, 0.75 * width, width + 12)
+    ):
+        points = [
+            (x + dx, y + dy, FLOOR - 0.35)
+            for dx, dy in ((-3, 0), (3, 0), (3, -5), (-3, -5))
+        ]
+        quad = project(cam, points) - 0.5
+        if (quad > 0).all() and (quad < [cam["width"] - 1, cam["height"] - 1]).all():
+            out.append(quad.tolist())
+    if not out:
+        raise ValueError("no paper in the picture to set the exposure on")
+    return out
+
+
 def inside(view, plan):
     """Whether the card's face is MARGIN inside the picture."""
     c = np.array(truth(camera(view, plan), plan)["corners"])
@@ -216,7 +254,7 @@ def lamp_quad(q):
 
 
 def spec(draw):
-    plan = card()
+    plan = card_of(draw)
     w, h, size = plan["width"], plan["height"], plan["size"]
     depth, thick = size["depth"], size["footThickness"]
     materials, cells, black = materials_and_cells(plan, draw)
@@ -258,7 +296,7 @@ def spec(draw):
         camera=cam,
         alpha=draw["alpha"],
         draw=draw,
-        truth=truth(cam, plan, draw.get("turned", False)),
+        truth=dict(truth(cam, plan, draw.get("turned", False)), card=plan["key"]),
     )
 
 

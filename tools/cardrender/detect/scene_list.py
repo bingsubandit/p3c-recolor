@@ -15,7 +15,6 @@ import hashlib
 import itertools
 import json
 import re
-import sys
 
 import numpy as np
 from scipy.stats import qmc
@@ -37,6 +36,8 @@ CARD = dict(
     azimuth=dict(straight=1, side=1, oblique=2),  # under 15, 15 to 35, 35 to 55 degrees
     ground=dict(paper=1, dark=3, wood=1, pattern=2),  # under and in front of the foot
     lens=dict(main=1, close=1, tele=1),  # 26 mm, 24 mm (also a cropped wide lens), 50 mm
+    # as drawn / a lamp where the face mirrors it into the camera / a low lamp behind, mirrored by the top face
+    lamp=dict(drawn=1, glare=2, behind=2),
     cover=dict(none=1, shadow=1, end=3, middle=2),  # shadow edge / something over an end / over the middle
 )
 RANGES = dict(
@@ -63,6 +64,7 @@ ORDINARY = dict(
     ground=dict(paper=6, dark=1, wood=2, pattern=1),
     lens=dict(main=5, close=4, tele=1),
     cover=dict(none=8, shadow=2),
+    lamp=dict(drawn=8, glare=1, behind=1),
 )
 _BASE = dict(
     behind="touch",
@@ -75,6 +77,7 @@ _BASE = dict(
     azimuth="straight",
     ground="paper",
     lens="main",
+    lamp="drawn",
     cover="none",
 )
 # The faults seen in real photos (0110, 0112, 0114, 0121, 0124, 0125), each beside the change that should lift it. They
@@ -109,16 +112,6 @@ WIDTHS = dict(
     odd=[(7, 2), (5, 2)],
     small=[(3, 2), (2, 2), (2, 1)],
 )
-
-
-def needs(scene):
-    """The build items of the plan that this scene needs and that are not built: 7 (other layouts), 9 (something over
-    the card), 10 (scenes without a readable card)."""
-    levels = scene.get("levels")
-    if levels is None:
-        return [10]
-    out = [7] if scene["draw"]["cols"] != 8 else []
-    return out + ([9] if levels["cover"] in ("end", "middle") else [])
 
 
 def seed(salt, *what):
@@ -257,10 +250,16 @@ def build(part="dev", freeze=None):
         card(k, c, "fault" if part == "dev" else "ordinary") for k, c in enumerate(lead)
     ]
     hard = [card(k + len(first), c, "hard") for k, c in enumerate(combos)]
-    none = [
-        item(k, "none", k) | dict(what=NO_CARD[k % len(NO_CARD)])
-        for k in range(NONE[part])
-    ]
+    # a stream and points of their own, after those of the card scenes; white paper always, as the exposure is set
+    # on it (there is no card to set it on)
+    others = np.random.default_rng(seed(salt, part, "none"))
+    used = len(first) + len(hard)
+    none = []
+    for k in range(NONE[part]):
+        c = independent(1, others)[0] | dict(card="cmykw", cover="none", ground="paper")
+        drawn = fill(c, points[used + k], k, salt)
+        what = dict(what=NO_CARD[k % len(NO_CARD)], levels=c, draw=drawn)
+        none.append(item(k, "none", k) | what)
     # dev: the faults, then two hard scenes to one without a card; locked: the three kinds in step
     out = first if part == "dev" else []
     lists = (
@@ -282,7 +281,7 @@ def main():
     )
     ap.add_argument(
         "--range",
-        help="FIRST-LAST positions: print those scenes that can be built, as a JSON array",
+        help="FIRST-LAST positions: print those scenes' names, as a JSON array",
     )
     a = ap.parse_args()
     made = build(a.part, a.freeze)
@@ -292,16 +291,7 @@ def main():
         print(len(made["scenes"]), "scenes")
         return
     first, last = (int(x) for x in a.range.split("-"))
-    chosen = []
-    for scene in made["scenes"][first : last + 1]:
-        missing = needs(scene)
-        if missing:
-            print(
-                f"skipped {scene['scene']}: build items {missing} not built",
-                file=sys.stderr,
-            )
-        else:
-            chosen.append(scene["scene"])
+    chosen = [x["scene"] for x in made["scenes"][first : last + 1]]
     print(json.dumps(chosen))
 
 

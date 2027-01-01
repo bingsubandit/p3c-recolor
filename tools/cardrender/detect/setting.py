@@ -8,6 +8,7 @@ photos (noise.py); they are not measurements of our paper or cloth."""
 import numpy as np
 
 import assets
+import nocard
 import stage
 
 import lightfit  # stage sets the path to it
@@ -171,7 +172,7 @@ def under(draw, cam, plan):
 
 
 def surroundings(draw, cam):
-    plan = stage.card()
+    plan = stage.card_of(draw)
     cx, behind = plan["width"] / 2, draw["behind"]
     rng = np.random.default_rng([draw["seed"], 21])
     out = under(draw, cam, plan)
@@ -195,6 +196,10 @@ def surroundings(draw, cam):
         ) + [cx, 0, 0]
         faces = np.array([[0, 1, 3, 2]])
         out.append(dict(verts=wall, faces=faces, **colouring(behind)))
+    if draw.get("cover"):
+        out.append(nocard.cover(draw["cover"], cam, plan, draw["seed"]))
+    if draw.get("what"):
+        out += nocard.instead(draw["what"], plan, draw["seed"])
     skin, black = (0.45, 0.3, 0.22), (0.05, 0.05, 0.05)
     for verts, faces in stage.occluder(draw, plan):
         colour = skin if draw["occluder"]["kind"] == "hand" else black

@@ -83,12 +83,17 @@ def lit(groups, weights):
 def exposure(light, facts, rng, fixed=None):
     """(gain per channel, white level, cast red, blue) of a photo of this light: the card's white strips come out at a
     drawn share of the sensor's white and with a drawn cast; `fixed` (a twin's) gives both."""
-    plan = stage.card()
+    plan = stage.card_of(facts["draw"])
+    quads = facts["truth"].get("white") or [
+        q
+        for s, q in zip(plan["strips"], facts["truth"]["strips"])
+        if s["kind"] == "white"
+    ]
     white = []
-    for s, quad in zip(plan["strips"], facts["truth"]["strips"]):
-        if s["kind"] == "white":
-            x, y = inside(quad)
-            white.append(np.median(light[y, x], 0))
+    for quad in quads:
+        x, y = inside(quad)
+        keep = (x >= 0) & (y >= 0) & (x < light.shape[1]) & (y < light.shape[0])
+        white.append(np.median(light[y[keep], x[keep]], 0))
     white = np.median(white, 0)
     if fixed:
         (rg, bg), level = fixed["cast"], fixed["white"]

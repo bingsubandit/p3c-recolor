@@ -142,7 +142,7 @@ jobs:
           EXTRA: ${{ inputs.mode == 'scenes' && '1' || '' }}
         run: |
           npm ci
-          PIXELS=1 PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
+          PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
             npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
       - name: Noise, plainness and a picture of the photos
         run: |
