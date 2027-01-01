@@ -12,8 +12,9 @@ A step is done only when its "done when" is met and the evidence is linked.
   - Layer lines: the proof test ended in STOP; most of the misfit is the measure. It does not matter for finding the card ([plan](research/rendered-photos-plan-2026-12-30.md), part C, "Result"). Renders are unfit for colour and for judging line contrast. D1 also compares the black strips' line contrast in camera channels, with no pass limit.
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
-  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. Photos of Dec 30 and earlier are not used. Photos complete (calibration set 1 is the back face, read mirrored); [predictions frozen](test-prints/s3a/freeze/manifest.json), spread between calibrations above its pass line.
-  - Next, without the owner: open A and B, score once. After that the U.18 recalculation test.
+  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. Photos of Dec 30 and earlier are not used. Photos complete (calibration set 1 is the back face, read mirrored); [predictions frozen](test-prints/s3a/freeze/manifest.json). **First attempt not passed:** two calibrations of the same card predict 5.25 dE00 apart (limit 1.5). Causes: the fit stops too early, and one photo set has warm light and reflections ([record](research/s3a-prereg-2026-12-29.md)).
+  - Next, without the owner: finish the fit, tested on data that is not this card; reflections on black strips; the card finder (U.20).
+  - Then the second attempt: a registration, new photos of the calibration card, a new freeze. A and B stay locked until that freeze.
 - **3C.2** see-through print, pure parts and mixtures: printed, photographed, scored. Grey card reference: patch 1E ([Amendment 3](research/s3c-prereg-2026-12-24.md), before any photo).
   - Waits: the transparent print and nine photos ([instructions](test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md), [registration](research/s3c-prereg-2026-12-24.md)). Mixture readings use the method of 2.5.
   - Also registered: a second analysis with [tiles of real size](research/s3c-finite-tile-registration-2026-12-28.md), reported after the frozen result; it never closes the gate alone.
@@ -25,7 +26,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: other
 
-- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is built and green on branch `left-6`. It lands after the 3A.3 score, because it touches files the freeze and the score import. Done when: it is on `main`.
+- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is built and green on branch `left-6`. It no longer waits for 3A.3: the first attempt is closed. Done when: it is on `main`.
 - **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint ([not passed yet](rehearsals/0P-2026-12-31.md)). The incoming-provider rehearsal waits for access.
 - **2.5 Exit stage 2:** one calibration method, known failures listed, target median 5 or better, and it looks right.
   - Provisional: `lmmap`, live for every set ([decision](decisions.md)); median 3.77 (met), p90 9.29 and spread 1.77 miss; "looks right" not judged.
@@ -38,7 +39,7 @@ A step is done only when its "done when" is met and the evidence is linked.
 - **6** release: one candidate signed off by the owner, live build verified. Needs 5.2, U.7.
   - Includes the demonstration the [plan](release-plan-v2.md) promises ("Next deliverable"), not done yet: the owner sees, in a clean browser, the estimate, a calibrated estimate and the matching export of one existing model, each with the code and parameters used. Best after the 3A.3 score.
 - **U.3** design system, accent colour, named menus, colour list: open.
-- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the 3A.3 score. The window-size follow-up (the reader takes them from the card's design) waits for the 3A.3 score too: it changes `cardMeasure.ts`, which 3A.3's scorer imports and pins (`benchmark/evalPins.ts`); see also `job1ReaderPins.ts`. Then: done when the `it.fails` case of `cardDesigns.test.ts` passes as `it` and today's card reads the same.
+- **U.18** calibrations survive app updates: build steps 1 to 5 in the app; step 6 (recalculation) is in but switched off (`AUTO_RECALCULATE`); step 7 open. The recalculation test follows the new fit. The window-size follow-up (the reader takes them from the card's design) may go ahead before the second attempt's freeze: it changes `cardMeasure.ts`, which the scorer pins; see also `job1ReaderPins.ts`. Then: done when the `it.fails` case of `cardDesigns.test.ts` passes as `it` and today's card reads the same.
 - **U.23** transparent colours and the transparency control: peeled view and control are live. Open: speed on a laptop not timed; the chroma cut-off stays (`clearOnlyByHand`); not checked on a print ([note](research/transparent-preview-2026-12.md), [design](research/transparency-control-2026-12.md)).
 - **See-through calibration print** (no step id; follow-up of 3C, holds nothing up): [design](research/transparent-calibration-design-2026-12.md); waits for 3C.2. Nothing to print.
 
