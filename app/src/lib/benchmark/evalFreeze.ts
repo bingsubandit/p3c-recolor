@@ -49,7 +49,12 @@ export interface EvalConfig {
   methods: Job1Search[];
   shipped: Job1Search;
   /** the capture sets of the calibration card (at least 2, or the spread between calibrations is undefined) */
-  captureSets: { id: string; photos: { name: string; sha256: string }[] }[];
+  captureSets: {
+    id: string;
+    photos: { name: string; sha256: string }[];
+    /** how the set was read, where not as registered: results carry it */
+    note?: string;
+  }[];
   seeds: number[];
   calibrationCardPlanSha256: string;
   /**

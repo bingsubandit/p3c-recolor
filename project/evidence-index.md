@@ -1,6 +1,6 @@
 # Evidence index: read this before proposing any print or photo
 
-One row per data set and question. Details: `data/measurements/README.md`. Rows last checked Dec 30 2026.
+One row per data set and question. Details: `data/measurements/README.md`.
 
 Reproduction: scripts of finished studies (`app/sims`, `app/scripts` and what only they used) are in git history at commit `6855e68`; `git worktree add ../repro 6855e68` gives the whole tree to run them in.
 

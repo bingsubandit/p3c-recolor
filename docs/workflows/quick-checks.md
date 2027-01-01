@@ -7,7 +7,7 @@
 ## Commands
 
 ```bash
-bash tools/check.sh                 # the quick gate (also: cd app && npm run check); several minutes
+bash tools/check.sh                 # the quick gate (also: cd app && npm run check); slow, run it in the background
 ```
 
 The quick gate runs, in order:
@@ -21,7 +21,7 @@ The quick gate runs, in order:
 7. the piece registry equals its generator;
 8. `RELEASE_STATUS.md` is up to date;
 9. the prediction config equals the code (`config:check`);
-10. `sudsy check` (pinned 0.0.4) over the whole repository;
+10. `sudsy check` (pinned version) over the whole repository;
 11. the build and the bundle check;
 12. the fast vitest tier.
 
@@ -63,7 +63,3 @@ Never spend effort on whitespace, quotes or line length by hand: `sudsy fix` doe
 ## Checks
 
 - Exit status 0 and the line `check OK`. The gate does not cover e2e, slow, Monte Carlo or bench tiers; run them when your change touches what they test.
-
-## Verified runs
-
-Dec 15 2026, c962426 plus this change: `bash tools/check.sh` printed `check OK in 235 s` (1122 tests passed, 8 skipped; 114 test files); `npx sudsy check ..` printed 0 errors, 102 warnings; `python3 -m unittest tools/tests/test_check_3mf.py` ran 6 tests, OK; `npx playwright test --list` lists 129 tests in 15 files (the e2e suite itself was not run in this step).

@@ -1,4 +1,4 @@
-# Print estimates (Dec 13 2026)
+# Print estimates
 
 Time, grams per filament, layers and filament changes shown in the print summary and the export dialog. Code: `app/src/lib/printEstimate.ts` (model), `printSummary.ts` (wording). Reference: Bambu Studio CLI 02.09.02 slices of generated models, used as a black box (AGPL: facts only, no code). Honest evaluation: constants fitted on 16 slices and scored leave-one-model-out; three fresh models made after the constants were frozen scored once.
 
@@ -28,14 +28,14 @@ Refit: `app/scripts/estimate_models.ts` (writes the models), `estimate_slice.py`
 
 ## Results (Studio CLI total time and weight; fit = in-sample, held-out = leave-one-model-out)
 
-Time: median 6.6 %, 90th percentile 17 %, worst 26 % (cube_obj_60_one, the only large single-colour model). Grams: median 2.1 %, 90th percentile 16 %, worst 17 %. Per filament (in-sample waste): median 8.5 %, 90th 26 %, worst 40 %. Filament changes: within 1 % on most models; 12 % fewer on painted_cube (Studio does not find the cheapest order). The 64-tile file Studio reports as 89 min and 16.42 g: 82 min (7.7 % low), 16.37 g.
+Time: median 6.6 %, 90th percentile 17 %, worst 26 % (the only large single-colour model). Grams: median 2.1 %, 90th percentile 16 %, worst 17 %. Per filament (in-sample waste): median 8.5 %, 90th 26 %, worst 40 %. Filament changes: within 1 % on most models; 12 % fewer on painted_cube (Studio does not find the cheapest order). The 64-tile file Studio reports as 89 min and 16.42 g: 82 min (7.7 % low), 16.37 g.
 
 Fresh models (made after the constants were frozen, scored once): time -2.0 %, +1.6 %, -10.2 %; grams +4.0 %, +9.3 %, -10.8 %.
 
-Held out (Dec 24): five app exports of models not used before, with the app's own mixes, sliced once; time / grams against Studio: lighthouse (8 colours) 331 min: -9 % / -7 %; painted cube (3) 71 min: +2 % / +6 %; vertex-colour sphere 28 mm (3) 99 min: -2 % / +2 %; sphere 90 mm (16) 814 min: +3 % / +5 %; cube 70 mm (6) 700 min: -16 % / -10 %. Nothing was tuned on them. With the three fresh models that is 8 slices no constant was fitted on: time median 2.5 %, worst 16 %; grams median 6.5 %, worst 11 %.
+Held out: five app exports of models not used before, with the app's own mixes, sliced once; time / grams against Studio: lighthouse (8 colours) 331 min: -9 % / -7 %; painted cube (3) 71 min: +2 % / +6 %; vertex-colour sphere 28 mm (3) 99 min: -2 % / +2 %; sphere 90 mm (16) 814 min: +3 % / +5 %; cube 70 mm (6) 700 min: -16 % / -10 %. Nothing was tuned on them. With the three fresh models that is 8 slices no constant was fitted on: time median 2.5 %, worst 16 %; grams median 6.5 %, worst 11 %.
 
 So the app shows one value with "≈" (time to 5 minutes, whole grams), and the export page says "Against Studio: time up to 16% off, weight up to 22%": the worst time is the 70 mm cube above, the worst weight is from the later slices of several objects (painted cubes and examples, Dec 26: time -13 to +11 %, grams -7 to +22 %, `project/research/multi-object.md`). The 20 % band is only used to say whether a figure typed from Studio is unusual.
 
-Top-face rule (Dec 31): the estimate counted tops and bottoms only within 30 degrees of horizontal and now uses the export's rule. Rescored on the 19 committed slices with no shipped constant changed, today's code before / after (leave-one-model-out for the 16, the 3 fresh models as they are): time median 4.8 / 4.8 %, 90th percentile 17.2 / 17.1 %, worst 26.7 / 26.8 %; grams median 3.3 / 3.7 %, 90th 15.0 / 15.0 %, worst 19.6 / 19.7 %; fresh time -3.3, +2.8, -9.5 / -3.4, +2.7, -9.2 %; fresh grams +5.9, +11.2, -8.9 / +5.7, +11.0, -8.6 %. The slices hold few sloped faces, so this shows no harm rather than a gain.
+Top-face rule: the estimate counts tops and bottoms by the export's rule. Rescored on the committed slices with no shipped constant changed, a 30 degree rule / the export's rule (leave-one-model-out for the 16, the 3 fresh models as they are): time median 4.8 / 4.8 %, 90th percentile 17.2 / 17.1 %, worst 26.7 / 26.8 %; grams median 3.3 / 3.7 %, 90th 15.0 / 15.0 %, worst 19.6 / 19.7 %; fresh time -3.3, +2.8, -9.5 / -3.4, +2.7, -9.2 %; fresh grams +5.9, +11.2, -8.9 / +5.7, +11.0, -8.6 %. The slices hold few sloped faces, so this shows no harm rather than a gain.
 
-Known gaps: models with many tiny colour patches (interface walls capped by the run length), short-line slowdowns (tile plates run 8 to 12 % faster than Studio), per-object settings inside a loaded 3MF are ignored, infill pattern speed is not modelled, 1M-triangle models slice in seconds on the main thread (a worker is the next step).
+Known gaps: models with many tiny colour patches (interface walls capped by the run length), short-line slowdowns (tile plates run 8 to 12 % faster than Studio), per-object settings inside a loaded 3MF are ignored, infill pattern speed is not modelled, large models are sliced on the main thread.

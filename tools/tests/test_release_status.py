@@ -190,7 +190,7 @@ class StepRows(unittest.TestCase):
     def test_s9_names_the_frozen_list_and_print_file(self):
         self.put("data/benchmark/production/eval-2b/recipes-v1.json", "{}")
         self.assertIn("no print file", self.s2()["S9"])
-        self.put("project/test-prints/eval-2b-job1/a.3mf", "x")
+        self.put("project/test-prints/eval-2b-job1/final/a.3mf", "x")
         self.assertIn("print file a.3mf", self.s2()["S9"])
 
     def test_3b_rows_read_their_files(self):

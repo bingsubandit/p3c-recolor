@@ -2,7 +2,7 @@
 // The calibration menu of a spool and the question after an edit that would leave a calibration behind.
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calibrations } from '../../src/lib/calibration/recordStore';
 import { lookupFit } from '../../src/lib/calibration/records';
 import * as Cal from '../../src/lib/calibration/store';
@@ -44,8 +44,13 @@ const menu = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 beforeEach(async () => {
+  // the labels name the year only when it is not the current one: the clock stands in the year of the fits
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(day(20)) });
   localStorage.clear();
   await Sets.resetSetupForTests();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('the spool menu', () => {

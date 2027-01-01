@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect } from 'vitest';
 import { installMemStorage } from '../tests/helpers/memStorage';
+import { sessionDecoder } from './lib/mirrorBack';
 import { estimateTable, REFERENCE_PHOTONS } from '../src/lib/benchmark/arms';
 import {
   freezeEval,
@@ -60,7 +61,12 @@ export async function freeze3a(
   s: Awaited<ReturnType<typeof setup3a>>,
   o: {
     /** the capture sets of the calibration card, each with its photos */
-    sessions: { id: string; photos: { name: string; bytes: Uint8Array }[] }[];
+    sessions: {
+      id: string;
+      photos: { name: string; bytes: Uint8Array }[];
+      /** the photos show the card's back face and are read mirrored */
+      backFace?: boolean;
+    }[];
     outDir: string;
     id: string;
     /** default: the DNG decoder of the scorer */
@@ -74,7 +80,7 @@ export async function freeze3a(
   setTable(estimate);
   const bases = calibrationInputs(currentModel(), set).bases;
   const captures = o.sessions.map((x) =>
-    captureCard(x.id, card, x.photos, bases, o.decode),
+    captureCard(x.id, card, x.photos, bases, sessionDecoder(x, o.decode)),
   );
   note(
     'capture',
@@ -127,7 +133,13 @@ export async function freeze3a(
     recipes: listed.recipes,
     methods: ['lmmap'],
     shipped: 'lmmap',
-    captureSets: captures.map((c) => ({ id: c.id, photos: c.photos })),
+    captureSets: captures.map((c, i) => ({
+      id: c.id,
+      photos: c.photos,
+      ...(o.sessions[i].backFace
+        ? { note: `${c.id} is the card's back face, read mirrored` }
+        : {}),
+    })),
     seeds: [LIVE_SEED],
     calibrationCardPlanSha256: sha256Hex(serializeCardPlan(card)),
     publishedHex: published3a(),

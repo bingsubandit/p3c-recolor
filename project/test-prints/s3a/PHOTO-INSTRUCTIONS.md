@@ -1,4 +1,6 @@
-# Brown, Skin and Cyan: 2 prints, 12 photos
+# Brown, Skin and Cyan: 2 prints, the photos
+
+**State:** all photos are taken and the predictions are frozen. Nothing more to photograph.
 
 - **What existing data says:** nothing measured for this set: no eSUN Brown or Matte Skin reading exists, and black, white and cyan were never mixed with them.
 - **What this print settles:** whether the calibrated app predicts mixes of another filament set it has not seen (median dE00 at most 5, p90 at most 8), and whether calibrating beats the estimate.
@@ -35,8 +37,6 @@ The **calibration card** has two plain grey squares and a pure cyan one. In the 
 
 ## Photos
 
-All 12 can be taken in one sitting, in this order.
-
-13. **Calibration card:** 3 photos. Then take camera and light down, set them up again, and take 3 more. Name them `S1_1` to `S1_3` and `S2_1` to `S2_3`.
-14. **Cards A and B:** 3 photos each, `A_1` to `A_3` and `B_1` to `B_3`. Do not edit or convert them: they stay unopened until the predictions are fixed.
+13. **Calibration card:** 2 sessions (camera and light set up again between them), at least 3 photos each.
+14. **Cards A and B:** at least 3 photos each. Do not edit or convert them.
 15. Remove location data before sending. A photo taken again gets the next number. Put nothing else in the folder.

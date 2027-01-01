@@ -1,6 +1,6 @@
 # Workflow playbooks
 
-Plain-language procedures, one per job. Each has inputs, commands you can copy (run from the repository root unless it says `cd app`), outputs, failure handling and checks. Each marks the actions that spend money, reveal sealed data or publish. The section "Verified runs" at the end of each file records when the commands were last run and what they printed.
+Plain-language procedures, one per job. Each has inputs, commands you can copy (run from the repository root unless it says `cd app`), outputs, failure handling and checks. Each marks the actions that spend money, reveal sealed data or publish.
 
 | Playbook                                                   | Use it to                                                                              | Side effects                                                 |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -14,7 +14,7 @@ Plain-language procedures, one per job. Each has inputs, commands you can copy (
 | [`release-verification.md`](release-verification.md)       | Check CI and tell what is deployed on the site                                         | Publishing happens on push to `main`                         |
 | [`roles.md`](roles.md)                                     | Task scopes, expected evidence, escalation and stop conditions for any agent or person | None                                                         |
 
-Stage 1 (one production scorecard, built; replay it with [`benchmark-replay.md`](benchmark-replay.md)): plan, module boundaries, fixed decisions and the step table are in [`../../project/research/stage1-plan-2026-12-15.md`](../../project/research/stage1-plan-2026-12-15.md). The piece registry is `data/benchmark/production/pieces.json` (regenerate with `python3 data/benchmark/production/build_pieces.py`; `--check` compares). Never list, open or hash sealed files or the Palette raw set.
+The piece registry of the production scorecard ([`benchmark-replay.md`](benchmark-replay.md)) is `data/benchmark/production/pieces.json` (regenerate with `python3 data/benchmark/production/build_pieces.py`; `--check` compares). Never list, open or hash sealed files or the Palette raw set.
 
 ## Conventions
 
@@ -25,7 +25,7 @@ Stage 1 (one production scorecard, built; replay it with [`benchmark-replay.md`]
 
 ## Smallest prediction fixture
 
-The clean predictions of the Dec 13 card, regenerated and compared with the committed record. No photos needed; 107 s. From the repository root, after [`setup.md`](setup.md):
+The clean predictions of the Dec 13 card, regenerated and compared with the committed record. No photos needed; a few minutes. From the repository root, after [`setup.md`](setup.md):
 
 ```bash
 cd app && mkdir -p scratch
@@ -36,4 +36,4 @@ python3 ../tools/json_equal.py scratch/pred-clean.json ../project/test-prints/ca
 
 Expected output of the last line: `True`. The bytes differ because the committed file was re-indented.
 
-The committed file is the registered record and is never regenerated. The sim pins the record's inversion kernel (`kernel: 'v1'`; the estimate's default changed on Dec 16) and is deterministic. CI's `slow` job runs the same comparison (`app/tests/unit/cardPredictionsClean.slow.test.ts`). The 0P rehearsals use this fixture ([log of Dec 21](../../project/rehearsals/0P-2026-12-21.md)).
+The committed file is the registered record and is never regenerated. The sim pins the record's inversion kernel (`kernel: 'v1'`, not the estimate's default) and is deterministic. CI's `slow` job runs the same comparison (`app/tests/unit/cardPredictionsClean.slow.test.ts`).

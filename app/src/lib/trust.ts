@@ -6,7 +6,7 @@ export interface Trust {
   kind: TrustKind;
   /** chip text */
   label: string;
-  /** popover text, words only (no accuracy numbers until the plate v3 results are in) */
+  /** popover text, words only (no accuracy numbers) */
   detail: string;
   /** 1-based slots whose filament is only estimated (partial state) */
   estimatedSlots: number[];

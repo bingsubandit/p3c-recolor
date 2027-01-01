@@ -1,6 +1,6 @@
 # Decision ledger
 
-One entry per question, newest first. Each entry gives the adopted and rejected components, the evidence, the active code path, and what would reopen it. A fresh idea alone does not reopen a closed entry (plan v2, section 6).
+One entry per question; the order is not strict, so go by each entry's date (a later entry replaces an earlier one). Each entry gives the adopted and rejected components, the evidence, the active code path, and what would reopen it. A fresh idea alone does not reopen a closed entry (plan v2, section 6).
 
 The entries from Dec 12-15 were written by the outgoing Claude lead from the session record. Scores are quoted as reported by the run that produced them. "Spent" means the test set influenced a decision and is no longer held out for that question.
 
@@ -367,6 +367,7 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
   - The check print got worse: median/p90 3.68/5.67 became 5.16/8.58 (LM) and 5.50/7.94 (coord).
   - Both fits double black's mu_t, which is driven by the ≤10% K mixes (the dose-floor region).
 - **Active:** unchanged. Shipped `model_cone.json` and `recipes.json` remain; the old table is now a historical comparator (plan, stage 1).
+- **Superseded:** neither file ships any more; both are test fixtures (`app/tests/fixtures/historical/`).
 - **Spent:** check print, quick black and model test print, for this question.
 - **Reopen:** only with a converged search and the K dose floor handled.
 
@@ -390,6 +391,7 @@ Naming: the files project/research/s4b-dark-l-continuity-prereg-2026-12-16.md, s
 - **Proposed remedy, not implemented:** stop when the predicted decrease falls below the Monte Carlo noise floor (Pasupathy 2010), and fit black's mu_t without the ≤10% K mixes.
 - **Spent:** the Prusa holdout, for this question.
 - **Active:** `search: 'coord'`, with LM opt-in. The plan says no universal solver switch.
+- **Superseded** by "Dec 31 2026: prediction config v2" below: `lmmap` is the only search; `coord` and the opt-in are removed.
 
 ## Measurement guards G1-G6 (adopted)
 
