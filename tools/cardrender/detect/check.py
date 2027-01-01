@@ -10,9 +10,15 @@ import stage
 # the finder searches cards from this share of the picture's width up (cardDetectV2.ts, minCardFraction)
 LEAST_SHARE = 0.15
 # "end" cover: nothing hidden further from that end than the end strip and one cell; at least this share of the end
-# strip hidden. "middle": at least this share of the face hidden, neither end strip. Of the scenes without a readable
+# strip hidden. "middle": between these shares of the face hidden, neither end strip. Of the scenes without a readable
 # card: the whole end strip (this share of it), and between these shares of the face.
-END_REACH, END_PART, MIDDLE_PART, END_WHOLE, HALF = 13.0, 0.3, 0.05, 0.9, (0.35, 0.75)
+END_REACH, END_PART, MIDDLE_PART, END_WHOLE, HALF = (
+    13.0,
+    0.3,
+    (0.05, 0.4),
+    0.9,
+    (0.35, 0.75),
+)
 
 
 def face_points(plan):
@@ -107,7 +113,8 @@ def problems(draw, level):
         if gone[ends[side]].mean() < END_PART or (gone & ~near[side]).any():
             out.append("the cover does not hide just one end")
     elif level == "middle":
-        if gone.mean() < MIDDLE_PART or (gone & (ends[0] | ends[1])).any():
+        middle = MIDDLE_PART[0] <= gone.mean() <= MIDDLE_PART[1]
+        if not middle or (gone & (ends[0] | ends[1])).any():
             out.append("the cover does not hide just the middle")
     elif gone.any():
         out.append("something hides the card")

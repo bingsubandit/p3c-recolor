@@ -222,7 +222,8 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   (Reinhard et al. 2002) of 0.115 to 0.181, unless the 99th percentile of the brightest channel of the scene's things
   then passes 0.60 to 0.72 (both ranges measured on the ten photos; the room seen behind may clip). The white strips the
   camera sees set the cast; their level must land in 0.35 to 0.75, else the light is drawn again (at most 40 times, then
-  the nearest; both counted).
+  the nearest; both counted). A scene where fewer than three quarters of the photos get there (asked of a small render)
+  is drawn again, at most 5 times.
 - **Scene check before any render** (`detect/check.py`, geometry only): a readable card is wholly in the picture and at
   least 0.15 of its width (the finder's search floor, `cardDetectV2.ts`); a cover hides what its level says and nothing
   else; no lamp stands between camera and card. A draw that fails is drawn again (card's place, lamps, cover; counted).

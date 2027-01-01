@@ -275,23 +275,26 @@ def _ground(rng, level):
 REDRAWS = 40
 
 
-def listed(item):
+def listed(item, first=0):
     """The draw of a scene of scene_list.py that passes the geometry check (check.py). A draw that does not is drawn
     again (lamps, cover, the card's place), at most REDRAWS times; `redraws` counts them."""
-    return copy.deepcopy(_listed(json.dumps(item, sort_keys=True)))
+    return copy.deepcopy(_listed(json.dumps(item, sort_keys=True), first))
 
 
 @functools.cache
-def _listed(text):
+def _listed(text, first):
     item = json.loads(text)
-    for k in range(REDRAWS):
+    for k in range(first, first + REDRAWS):
         out = drawn(item, k)
         wrong = check.problems(out, item["levels"]["cover"])
         if not wrong:
             plan = stage.card_of(out)
             cam = stage.camera(out["view"], plan)
             out["white"] = check.white_strips(out, cam, plan)
-            if out["what"] and out["what"] not in nocard.POSED:
+            # no card, or one lying flat: no strip stands where the exposure would look for it
+            if out["what"] and (
+                out["what"] not in nocard.POSED or out["what"] == "card-lying"
+            ):
                 out["white"] = []
             return dict(out, redraws=k)
     raise ValueError(f"{item['scene']}: {', '.join(wrong)} in {REDRAWS} draws")

@@ -100,6 +100,7 @@ def scene_of(folder):
         photos=len(shots),
         left_out=sum(s["left_out"] for s in shots),
         redraws=facts["draw"].get("redraws", 0),
+        dim=facts["draw"].get("dim", 0),
         white_out=sum(not s.get("in_range", True) for s in shots),
         render_noise=float(np.median([s["render_noise"] for s in shots])),
         samples=facts["samples"],
@@ -173,7 +174,7 @@ def table(folders):
         )
     for s in scenes:
         print(
-            f"\n{s['scene']}: scene drawn again {s['redraws']} times; photos with the white out of range"
+            f"\n{s['scene']}: scene drawn again {s['redraws']} times ({s['dim']} for exposure); photos with the white out of range"
             f" {s['white_out']}; seconds {s['seconds']}; refusals {dict(s['reasons'])};"
             f" other cases wrong {dict(s['extra_cases'])}"
         )

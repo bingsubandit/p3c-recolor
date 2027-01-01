@@ -21,6 +21,7 @@ import draw as draws
 import nocard
 import setting
 import shots
+import snap
 import stage
 import surface
 import twin
@@ -61,12 +62,38 @@ def scene_of(path, name):
         return next(s for s in json.load(f)["scenes"] if s["scene"] == name)
 
 
-def prepared(item, tmp, walk=True):
+# a scene whose photos cannot be exposed (the card's white out of the real range) is drawn again, at most this often;
+# asked of a small render, and met when this share of the photos is
+EXPOSE, PROBE, PROBE_SAMPLES, MET = 5, 0.25, 8, 0.75
+
+
+def chosen(item, tmp):
+    """prepared, of a listed scene the first draw whose photos can be exposed; draw["dim"] counts those that could
+    not (EXPOSE: none could, and the last is kept)."""
+    first = 0
+    for dim in range(EXPOSE + 1):
+        draw, spec, blender = prepared(item, tmp, first=first)
+        if "twin" in item or dim == EXPOSE:
+            break
+        get = views.shoot(blender, spec, tmp, PROBE_SAMPLES, item["seed"], scale=PROBE)
+        groups = {g: finite(get(f"Combined_{g}")) for g in stage.GROUPS}
+        facts = dict(draw=draw, truth=spec["truth"])
+        met = [
+            snap.developed(groups, facts, shots.rng_of(facts, i))["met"]
+            for i in range(shots.EACH)
+        ]
+        if np.mean(met) >= MET:
+            break
+        first = draw["redraws"] + 1
+    return draw | dict(dim=dim), spec, blender
+
+
+def prepared(item, tmp, walk=True, first=0):
     """(draw, specification, Blender scene) of a list item; without `walk` the plastic is the full volume."""
     if "twin" in item:
         draw, spec, parts = twin.make(item["twin"])
     else:
-        draw = draws.listed(item)
+        draw = draws.listed(item, first)
         spec = stage.spec(draw)
         parts = setting.surroundings(draw, spec["camera"])
     plan = stage.card_of(draw)
@@ -93,7 +120,7 @@ def run(item, out, samples, background):
         start = time.time()
 
     with tempfile.TemporaryDirectory() as tmp:
-        draw, spec, blender = prepared(item, tmp)
+        draw, spec, blender = chosen(item, tmp)
         box = region(spec)
         clock("build")
 

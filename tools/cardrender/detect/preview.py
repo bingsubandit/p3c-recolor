@@ -19,7 +19,7 @@ import stage
 import views
 
 # a quarter of the sensor's size
-SCALE, SAMPLES, ACROSS = 0.25, 32, 4
+SCALE, SAMPLES, ACROSS, LABEL = 0.25, 32, 4, 30
 
 
 def srgb(x):
@@ -30,7 +30,7 @@ def srgb(x):
 def tile(item, samples):
     """(picture in 0 to 1, what is written on it)."""
     with tempfile.TemporaryDirectory() as tmp:
-        draw, spec, blender = render.prepared(item, tmp)
+        draw, spec, blender = render.chosen(item, tmp)
         get = views.shoot(blender, spec, tmp, samples, item["seed"], scale=SCALE)
         groups = {g: render.finite(get(f"Combined_{g}")) for g in stage.GROUPS}
     facts = dict(draw=draw, truth=spec["truth"])
@@ -45,7 +45,8 @@ def tile(item, samples):
     white = "-" if first["level"] is None else f"{first['level']:.2f}"
     text += (
         f"white {white}, out of range {sum(not s['met'] for s in every)}/{shots.EACH},"
-        f" redrawn: scene {draw['redraws']}, light {sum(s['redraws'] for s in every)}"
+        f" redrawn: scene {draw['redraws']} ({draw['dim']} for exposure),"
+        f" light {sum(s['redraws'] for s in every)}"
     )
     return srgb(light * first["gain"]), text
 
@@ -55,13 +56,14 @@ def sheet(tiles, path):
 
     high, wide = tiles[0][0].shape[:2]
     rows = -(-len(tiles) // ACROSS)
-    out = Image.new("RGB", (ACROSS * wide, rows * high))
+    step = high + LABEL
+    out = Image.new("RGB", (ACROSS * wide, rows * step))
     for i, (picture, text) in enumerate(tiles):
         image = Image.fromarray((picture * 255).astype("u1"))
-        draw = ImageDraw.Draw(image)
-        draw.rectangle((0, 0, wide, 30), fill=(0, 0, 0))
-        draw.text((4, 2), text, fill=(255, 255, 0))
-        out.paste(image, (i % ACROSS * wide, i // ACROSS * high))
+        x, y = i % ACROSS * wide, i // ACROSS * step
+        # the text above the picture, not over it
+        ImageDraw.Draw(out).text((x + 4, y + 2), text, fill=(255, 255, 0))
+        out.paste(image, (x, y + LABEL))
     out.save(path, quality=88)
 
 
