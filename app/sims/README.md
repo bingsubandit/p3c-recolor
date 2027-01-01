@@ -27,7 +27,7 @@ Sims of the removed v2 fit engine, joint photometric fit, GPU kernel and robust 
 ## Deterministic card fit (plan 3A.3, fit repair)
 
 - The registered test of the deterministic fit against today's: `project/research/detfit-registration-2027-01.md`. Dispatch only after it is committed and reviewed.
-  - `sims/fitdet-gate0.sim.ts` (sets in `tests/helpers/detFitSets.ts`): the cell solver of `src/lib/lightmodel/detfit/` against the kernel at 3 million photons, one job per set (`SET=`, `CONE=`).
+  - `sims/fitdet-gate0.sim.ts` (sets in `tests/helpers/detFitSets.ts`): the cell solver of `src/lib/lightmodel/detfit/` against the kernel at 12 million photons, one job per set (`SET=`).
   - `sims/fitdet-synthetic.sim.ts` (S1 to S5, `SET=`), `sims/fitdet-prusa.sim.ts` (P1, `FOLD=0..5`), `sims/fitdet-prusa-lofo.sim.ts` (P2, `PART=0..23`, one filament each). Library `sims/lib/fitdet.ts` (numbers, Prusa fitting-set reader, folds), `fitdetPrusaRun.ts` and `fitdetPool.ts` (D's rows on worker threads).
   - `sims/fitdet-analysis.sim.ts` (library `sims/lib/fitdetStats.ts`, tests `tests/fitdet/`): run locally over the downloaded outputs (`FITDET_IN=`), prints pass, fail or no verdict.
 

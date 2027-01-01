@@ -23,6 +23,10 @@ export const EVAL_MIXES = 32;
 export const PREDICT_SEED = 7;
 const TRUTH_SEED = 20270102;
 export const FOLDS = 6;
+/** gate 0: parameter draws of each set */
+export const GATE0_DRAWS = 6;
+/** the commit of gate 0's run at the 6 x 24 cone, which failed (registration, "Gate 0") */
+export const GATE0_FIRST_COMMIT = '1dd6f424f603291beaa43e96f41596f2de1670a1';
 /** one filament a job */
 export const LOFO_PARTS = 24;
 /** D's fine mesh of the reference fit that scales S5's times: the 6 x 24 cone whatever D's cone is */
@@ -71,7 +75,7 @@ const seeds = (n: number) =>
 
 export const REGISTERED: Spec = {
   truths: [101, 102, 103, 104],
-  gate0Photons: 3_000_000,
+  gate0Photons: 12_000_000,
   truthPhotons: 3_000_000,
   predictPhotons: 60_000,
   prusaPhotons: 20_000,
@@ -99,6 +103,27 @@ export function specOf(env: Record<string, string | undefined>): Spec {
     dTimeLimitMs: 60_000 * one('DEADLINE_MIN', 300),
   };
 }
+
+/** Inverse of the standard normal distribution for a tail p below 0.02425 (Acklam's rational approximation). */
+function normalTail(p: number): number {
+  const q = Math.sqrt(-2 * Math.log(p));
+  const top = [
+    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783,
+  ].reduce((a, c) => a * q + c, 0);
+  const bottom = [
+    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
+    3.754408661907416, 1,
+  ].reduce((a, c) => a * q + c, 0);
+  return -top / bottom;
+}
+
+/**
+ * Standard errors gate 0 allows a channel: two-sided 5 % over all its comparisons together (Bonferroni), so that a
+ * solver without error fails it in at most 5 % of runs. `cells`: the mixed card cells of all five sets.
+ */
+export const gate0Sigmas = (cells: number) =>
+  normalTail(0.05 / (2 * 3 * GATE0_DRAWS * cells));
 
 export type Arm = 'T' | 'D' | 'Dfine' | 'Dtruth';
 

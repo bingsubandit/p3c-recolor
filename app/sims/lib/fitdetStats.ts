@@ -5,6 +5,9 @@ import { deltaE00, type Lab } from '../../src/lib/color';
 import {
   EVAL_MIXES,
   FOLDS,
+  GATE0_DRAWS,
+  GATE0_FIRST_COMMIT,
+  gate0Sigmas,
   LOFO_PARTS,
   lofoFilaments,
   lofoTest,
@@ -34,6 +37,8 @@ export interface Gate0Record {
   photons: number;
   failed: number;
   compared: number;
+  /** standard errors allowed (absent in the records of the first run) */
+  sigmas?: number;
   commit: string;
 }
 
@@ -46,8 +51,6 @@ export interface Inputs {
   prusa: PrusaJob[];
   lofo: PrusaJob[];
   prusaSet: PrusaSet;
-  /** the one further commit that changes D's cone to 8 x 48, if gate 0 passed only there */
-  coneCommit?: string;
 }
 
 export interface Analysis {
@@ -57,8 +60,9 @@ export interface Analysis {
   reported: string[];
 }
 
-export const CONES = ['6x24', '8x48'];
-const GATE0_DRAWS = 6;
+/** the cone of gate 0's first run, which failed, and of the one run that may pass */
+const FIRST_CONE = '6x24';
+export const CONE = '8x48';
 /** S2: release gate of R */
 const RELEASE_DE00 = 1.5;
 /** S3: a third of the photo noise, as registered */
@@ -144,59 +148,77 @@ export function clusterUpper(
 /** The GATE0 line of a gate-0 job's table. */
 export function parseGate0(text: string): Gate0Record | undefined {
   const m =
-    /^GATE0 (\S+) cone (\S+) photons (\d+) commit (\S+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
+    /^GATE0 (\S+) cone (\S+) photons (\d+)(?: sigmas ([\d.]+))? commit (\S+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
       text,
     );
   if (!m) return undefined;
-  const failed = Number(m[6]);
-  if ((m[5] === 'PASS') !== (failed === 0)) return undefined;
+  const failed = Number(m[7]);
+  if ((m[6] === 'PASS') !== (failed === 0)) return undefined;
   return {
     set: m[1],
     cone: m[2],
     photons: Number(m[3]),
     failed,
-    compared: Number(m[7]),
-    commit: m[4],
+    compared: Number(m[8]),
+    ...(m[4] ? { sigmas: Number(m[4]) } : {}),
+    commit: m[5],
   };
 }
 
-function gate0(inputs: Inputs): Gate & { cone?: string } {
+/**
+ * The verdict of the run at 8 x 48, all five sets at one commit. Records of the failed first run may lie beside them,
+ * at their own commit only; any other record gives no verdict.
+ */
+function gate0(inputs: Inputs): Gate & { commit?: string } {
   const name = 'Gate 0';
-  if (new Set(inputs.gate0.map((g) => g.commit)).size > 1)
-    return {
-      name,
-      verdict: 'no verdict',
-      detail: 'records of several commits',
-    };
+  const none = (detail: string): Gate => ({
+    name,
+    verdict: 'no verdict',
+    detail,
+  });
+  const run = inputs.gate0.filter((g) => g.cone === CONE);
+  const stray = inputs.gate0.filter(
+    (g) =>
+      g.cone !== CONE &&
+      (g.cone !== FIRST_CONE || g.commit !== GATE0_FIRST_COMMIT),
+  );
+  if (stray.length)
+    return none(
+      `records of another run: ${stray.map((g) => `${g.set} ${g.cone} ${g.commit}`).join(', ')}`,
+    );
+  const commits = [...new Set(run.map((g) => g.commit))];
+  if (commits.length > 1) return none('records of several commits');
+  if (commits[0] === GATE0_FIRST_COMMIT)
+    return none(`a ${CONE} record at the commit of the first run`);
+  const sigmas = gate0Sigmas(
+    SET_NAMES.reduce((n, set) => n + inputs.gate0Cells[set], 0),
+  );
   const missing: string[] = [];
   const failed: string[] = [];
-  for (const cone of CONES) {
-    failed.length = 0;
-    for (const set of SET_NAMES) {
-      const found = inputs.gate0.filter(
-        (g) =>
-          g.set === set &&
-          g.cone === cone &&
-          g.photons === inputs.spec.gate0Photons &&
-          g.compared === GATE0_DRAWS * inputs.gate0Cells[set],
-      );
-      if (found.length !== 1) missing.push(`${set} at ${cone}`);
-      else if (found[0].failed) failed.push(`${set} (${found[0].failed})`);
-    }
-    if (missing.length)
-      return {
-        name,
-        verdict: 'no verdict',
-        detail: `missing or doubled: ${missing.join(', ')}`,
-      };
-    if (!failed.length)
-      return { name, verdict: 'pass', detail: `cone ${cone}`, cone };
+  for (const set of SET_NAMES) {
+    const found = run.filter((g) => g.set === set);
+    const [g] = found;
+    if (
+      found.length !== 1 ||
+      g.photons !== inputs.spec.gate0Photons ||
+      g.compared !== GATE0_DRAWS * inputs.gate0Cells[set] ||
+      g.sigmas?.toFixed(4) !== sigmas.toFixed(4)
+    )
+      missing.push(set);
+    else if (g.failed) failed.push(`${set} (${g.failed})`);
   }
-  return {
-    name,
-    verdict: 'fail',
-    detail: `cells fail at ${CONES[1]}: ${failed.join(', ')}`,
-  };
+  if (missing.length)
+    return none(
+      `missing, doubled or of other settings at ${CONE}: ${missing.join(', ')}`,
+    );
+  return failed.length
+    ? {
+        name,
+        verdict: 'fail',
+        detail: `cells fail at ${CONE}: ${failed.join(', ')}`,
+        commit: commits[0],
+      }
+    : { name, verdict: 'pass', detail: `cone ${CONE}`, commit: commits[0] };
 }
 
 // ---- completeness
@@ -304,21 +326,16 @@ function prusaProblem(
   return undefined;
 }
 
-/**
- * Records of S and P must come from one commit, which is gate 0's (or, when gate 0 passed only at 8 x 48, the named
- * commit that changed D's cone), and use the camera cone that gate 0 passed.
- */
-function runProblem(inputs: Inputs, cone: string | undefined): string[] {
+/** Records of S and P must come from gate 0's commit (one commit for the whole run) and use its cone. */
+function runProblem(inputs: Inputs, commit: string | undefined): string[] {
   const jobs = [...inputs.synthetic, ...inputs.prusa, ...inputs.lofo];
   const out: string[] = [];
-  const commits = [...new Set(jobs.map((j) => j.commit))];
-  if (commits.length > 1) out.push('records of several commits');
-  const allowed = new Set(inputs.gate0.map((g) => g.commit));
-  if (cone === CONES[1] && inputs.coneCommit) allowed.add(inputs.coneCommit);
-  if (cone && commits.some((c) => !allowed.has(c)))
+  if (new Set(jobs.map((j) => j.commit)).size > 1)
+    out.push('records of several commits');
+  if (commit && jobs.some((j) => j.commit !== commit))
     out.push("records of another commit than gate 0's");
-  if (cone && jobs.some((j) => j.cone !== cone))
-    out.push(`a record's cone is not gate 0's ${cone}`);
+  if (jobs.some((j) => j.cone !== CONE))
+    out.push(`a record's cone is not ${CONE}`);
   return out;
 }
 
@@ -507,7 +524,7 @@ const noVerdict = (name: string, problems: string[]): Gate => ({
 export function analyse(inputs: Inputs): Analysis {
   const reported: string[] = [];
   const first = gate0(inputs);
-  const mixed = runProblem(inputs, first.cone);
+  const mixed = runProblem(inputs, first.commit);
   const present = (p: (string | undefined)[]) =>
     [...p, ...mixed].filter((x): x is string => x !== undefined);
 

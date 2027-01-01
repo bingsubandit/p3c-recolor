@@ -7,6 +7,8 @@ import type { Lab } from '../../src/lib/color';
 import {
   EVAL_MIXES,
   finerCell,
+  GATE0_FIRST_COMMIT,
+  gate0Sigmas,
   FOLDS,
   inventedPrusa,
   LOFO_PARTS,
@@ -64,7 +66,7 @@ function synthetic(set: string, make: Make, card: number): SynthJob {
     kind: 'synthetic',
     set,
     commit: 'abc',
-    cone: '6x24',
+    cone: '8x48',
     complete: true,
     truthPhotons: REGISTERED.truthPhotons,
     predictPhotons: REGISTERED.predictPhotons,
@@ -122,7 +124,7 @@ function prusaJob(kind: 'prusa' | 'lofo', j: number, make: Make): PrusaJob {
     kind,
     job: j,
     commit: 'abc',
-    cone: '6x24',
+    cone: '8x48',
     complete: true,
     predictPhotons: REGISTERED.prusaPhotons,
     splits:
@@ -134,19 +136,33 @@ function prusaJob(kind: 'prusa' | 'lofo', j: number, make: Make): PrusaJob {
   };
 }
 
-const gate0Of = (cone: string, failing?: string): Gate0Record[] =>
+const SIGMAS = Number(gate0Sigmas(CELLS * SET_NAMES.length).toFixed(4));
+
+const gate0Of = (failing?: string): Gate0Record[] =>
   SET_NAMES.map((set) => ({
     set,
-    cone,
+    cone: '8x48',
     photons: REGISTERED.gate0Photons,
     failed: set === failing ? 1 : 0,
     compared: 6 * CELLS,
+    sigmas: SIGMAS,
     commit: 'abc',
+  }));
+
+/** the records of the failed first run */
+const firstRun = (commit = GATE0_FIRST_COMMIT): Gate0Record[] =>
+  SET_NAMES.map((set) => ({
+    set,
+    cone: '6x24',
+    photons: 3_000_000,
+    failed: set === 'dark' ? 2 : 0,
+    compared: 6 * CELLS,
+    commit,
   }));
 
 const inputs = (make: Make): Inputs => ({
   spec: REGISTERED,
-  gate0: gate0Of('6x24'),
+  gate0: gate0Of(),
   gate0Cells: Object.fromEntries(SET_NAMES.map((s) => [s, CELLS])),
   synthetic: SET_NAMES.map((s, i) => synthetic(s, make, 4 * i)),
   prusa: Array.from({ length: FOLDS }, (_, j) => prusaJob('prusa', j, make)),
@@ -247,7 +263,7 @@ describe('deterministic card fit: the verdict', () => {
       (i) => i.lofo[4].splits.pop(),
       (i) => (i.lofo[1].splits[0].fits[0].errors[0] = NaN),
       (i) => (i.prusa[5].commit = 'def'),
-      (i) => (i.synthetic[3].cone = '8x48'),
+      (i) => (i.synthetic[3].cone = '6x24'),
       (i) => (i.gate0[2].commit = 'def'),
       (i) => i.gate0.forEach((g) => (g.commit = 'def')),
     ];
@@ -265,30 +281,43 @@ describe('deterministic card fit: the verdict', () => {
     expect(verdicts(i)).toMatchObject({ S4: 'fail', overall: 'fail' });
   });
 
-  it('wants all five sets at 8 x 48 once 6 x 24 fails', () => {
+  it('takes the records of the failed first run beside it, at their commit only', () => {
     const i = inputs(BETTER);
-    for (const j of [...i.synthetic, ...i.prusa, ...i.lofo]) j.cone = '8x48';
-    i.gate0 = gate0Of('6x24', 'dark');
-    expect(verdicts(i)['Gate 0']).toBe('no verdict');
-    i.gate0 = [...gate0Of('6x24', 'dark'), ...gate0Of('8x48')];
+    i.gate0 = [...firstRun(), ...gate0Of()];
     expect(verdicts(i)).toMatchObject({ 'Gate 0': 'pass', overall: 'pass' });
-    i.gate0 = [...gate0Of('6x24', 'dark'), ...gate0Of('8x48', 'cmy')];
-    expect(verdicts(i)['Gate 0']).toBe('fail');
+    i.gate0 = [...firstRun('other'), ...gate0Of()];
+    expect(verdicts(i)['Gate 0']).toBe('no verdict');
+    i.gate0 = firstRun();
+    expect(verdicts(i)['Gate 0']).toBe('no verdict');
+    i.gate0 = gate0Of('cmy');
+    expect(verdicts(i)).toMatchObject({ 'Gate 0': 'fail', overall: 'fail' });
   });
 
-  it('takes the 8 x 48 commit only when named, and only for that cone', () => {
-    const i = inputs(BETTER);
-    for (const j of [...i.synthetic, ...i.prusa, ...i.lofo])
-      Object.assign(j, { cone: '8x48', commit: 'def' });
-    i.gate0 = [...gate0Of('6x24', 'dark'), ...gate0Of('8x48')];
-    expect(verdicts(i).overall).toBe('no verdict');
-    i.coneCommit = 'def';
-    expect(verdicts(i).overall).toBe('pass');
+  it('gives no verdict for gate-0 records of other settings or of the first commit', () => {
+    const cases: ((g: Gate0Record) => void)[] = [
+      (g) => (g.sigmas = 3),
+      (g) => delete g.sigmas,
+      (g) => (g.photons = 3_000_000),
+      (g) => (g.cone = '10x64'),
+    ];
+    for (const spoil of cases) {
+      const i = inputs(BETTER);
+      spoil(i.gate0[1]);
+      expect(verdicts(i)['Gate 0']).toBe('no verdict');
+    }
     const first = inputs(BETTER);
+    for (const g of first.gate0) g.commit = GATE0_FIRST_COMMIT;
     for (const j of [...first.synthetic, ...first.prusa, ...first.lofo])
-      j.commit = 'def';
-    first.coneCommit = 'def';
-    expect(verdicts(first).overall).toBe('no verdict');
+      j.commit = GATE0_FIRST_COMMIT;
+    expect(verdicts(first)['Gate 0']).toBe('no verdict');
+  });
+
+  it('sets the standard errors of gate 0 from the count of its comparisons', () => {
+    // two-sided 5 % over 1170 comparisons: 65 mixed cells x 6 draws x 3 channels
+    expect(gate0Sigmas(65)).toBeCloseTo(4.0922, 3);
+    // 90 comparisons (5 cells): the tail 0.05 / 180
+    expect(gate0Sigmas(5)).toBeCloseTo(3.4527, 3);
+    expect(REGISTERED.gate0Photons).toBe(12_000_000);
   });
 
   it('gives the same verdict from the files of the jobs', () => {
@@ -302,7 +331,7 @@ describe('deterministic card fit: the verdict', () => {
       put(
         `fitdet-gate0-SET_${g.set}`,
         `gate0-${g.set}-${g.cone}.md`,
-        `| a table |\nGATE0 ${g.set} cone ${g.cone} photons ${g.photons} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
+        `| a table |\nGATE0 ${g.set} cone ${g.cone} photons ${g.photons} sigmas ${g.sigmas} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
       );
     for (const j of made.synthetic)
       put(
@@ -340,16 +369,22 @@ describe('deterministic card fit: the verdict', () => {
   it('reads the line of a gate-0 table', () => {
     expect(
       parseGate0(
-        'GATE0 dark cone 6x24 photons 3000000 commit abc: FAIL (2 of 60 cells failed)\n',
+        'GATE0 dark cone 6x24 photons 12000000 sigmas 4.0940 commit abc: FAIL (2 of 60 cells failed)\n',
       ),
     ).toEqual({
       set: 'dark',
       cone: '6x24',
-      photons: 3000000,
+      photons: 12000000,
       failed: 2,
       compared: 60,
+      sigmas: 4.094,
       commit: 'abc',
     });
+    expect(
+      parseGate0(
+        'GATE0 cmy cone 6x24 photons 3000000 commit abc: PASS (0 of 78 cells failed)',
+      ),
+    ).toMatchObject({ cone: '6x24', failed: 0, compared: 78 });
     expect(parseGate0('GATE0 dark cone 6x24')).toBeUndefined();
   });
 

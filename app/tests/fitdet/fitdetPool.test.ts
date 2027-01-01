@@ -22,7 +22,12 @@ const MESH: CellOptions = {
 describe('deterministic card fit on worker threads', () => {
   it('gives the same bytes as on one thread', async () => {
     const { model, cells } = syntheticCard('dark');
-    const observations = cells.map((cell, i) => ({
+    // two pure walls and three mixes: every kind of row the pool solves, as little of it as shows the bytes
+    const some = [
+      ...cells.filter((c) => c.slots.length === 1).slice(0, 2),
+      ...cells.filter((c) => c.slots.length > 1).slice(0, 3),
+    ];
+    const observations = some.map((cell, i) => ({
       ...cell,
       angle: 90,
       measuredLin: [0.05 + 0.002 * i, 0.06, 0.04] as [number, number, number],
@@ -32,7 +37,7 @@ describe('deterministic card fit on worker threads', () => {
       fitAllDet(model, observations, {
         meshes: [MESH, MESH],
         free: FREE,
-        maxSteps: 3,
+        maxSteps: 1,
         solveRows,
       });
     try {

@@ -2,8 +2,7 @@
 // job's output under FITDET_IN (searched with its folders: the unzipped artifacts of all runs) and prints each gate
 // and the overall verdict. Run on any machine, it fits nothing.
 //
-// Environment: FITDET_IN, SIM_OUT, and FITDET_CONE_COMMIT only if gate 0 passed at 8 x 48 (the commit that changed
-// D's cone, which parts S and P then ran on). For rehearsals only, with REHEARSE=1: TRUTHS, SEEDS and the photon counts.
+// Environment: FITDET_IN, SIM_OUT. For rehearsals only, with REHEARSE=1: TRUTHS, SEEDS and the photon counts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -18,7 +17,6 @@ it('deterministic card fit, verdict', () => {
   if (!dir) throw new Error('set FITDET_IN to the folder of the job outputs');
   const result = analyse({
     ...readRecords(dir),
-    coneCommit: process.env.FITDET_CONE_COMMIT,
     spec: specOf(process.env),
     gate0Cells: Object.fromEntries(
       SET_NAMES.map((set) => [

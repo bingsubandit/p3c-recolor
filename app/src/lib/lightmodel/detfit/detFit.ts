@@ -40,12 +40,15 @@ export const DET_COARSE: CellOptions = {
   hx: 0.3,
   tol: 1e-4,
 };
-/** Fine stage. The camera cone is the one the solver gate holds against the kernel (sims/fitdet-gate0.sim.ts). */
+/**
+ * Fine stage. The camera cone is the one the solver gate holds against the kernel (sims/fitdet-gate0.sim.ts): 8 x 48,
+ * after 6 x 24 failed it.
+ */
 export const DET_FINE: CellOptions = {
   n: 6,
   nPhi: 10,
-  coneNs: 6,
-  conePh: 24,
+  coneNs: 8,
+  conePh: 48,
   tauZ: 0.15,
   tau0: 0.2,
   hx: 0.2,
