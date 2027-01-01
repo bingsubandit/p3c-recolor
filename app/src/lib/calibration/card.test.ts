@@ -27,7 +27,8 @@ import {
   cardQuality,
   cardHomography,
   cornerCovOf,
-  lineAt,
+  whiteAt,
+  whiteWeights,
   project,
 } from './cardMeasure';
 import { SNAPPED_CLICK_SIGMA_PX } from './guards';
@@ -431,26 +432,29 @@ if (process.env.UPDATE_FIXTURES) {
   });
 }
 
-describe('lineAt (flat-field line through the white strips of a row)', () => {
-  it('is exact on a straight line, also off the points, and the mean of one point', () => {
-    const pts = [0, 1, 2, 3].map((i) => ({
-      u: 5 + 29 * i,
-      y: 0.9 - 0.002 * (5 + 29 * i),
-    }));
-    expect(lineAt(pts, 20)).toBeCloseTo(0.9 - 0.04, 12);
-    expect(lineAt(pts, 100)).toBeCloseTo(0.9 - 0.2, 12);
-    expect(lineAt([{ u: 3, y: 0.7 }], 50)).toBe(0.7);
-    expect(lineAt([], 1)).toBeNaN();
+describe('whiteAt (the white of a row between its white strips)', () => {
+  const pts = [16, 45, 74, 103].map((u) => ({ u, y: 0.9 - 0.002 * u }));
+
+  it('is exact on a straight gradient, between the strips, beyond them and across a missing one', () => {
+    for (const at of [1, 30, 59.5, 90, 118]) {
+      expect(whiteAt(pts, at)).toBeCloseTo(0.9 - 0.002 * at, 12);
+      expect(whiteAt([pts[0], pts[3]], at)).toBeCloseTo(0.9 - 0.002 * at, 12);
+    }
+    expect(whiteAt([{ u: 3, y: 0.7 }], 50)).toBe(0.7);
+    expect(whiteAt([], 1)).toBeNaN();
   });
-  it('is the least-squares line: noisy points are averaged, not interpolated', () => {
-    const pts = [
-      { u: 0, y: 1.0 },
-      { u: 10, y: 1.2 },
-      { u: 20, y: 1.0 },
-      { u: 30, y: 1.2 },
-    ];
-    // mean 1.1 at u = 15, slope 2.0 / 500 = 0.004
-    expect(lineAt(pts, 15)).toBeCloseTo(1.1, 12);
-    expect(lineAt(pts, 0)).toBeCloseTo(1.04, 12);
+
+  it('takes only the two strips around a point, and the two nearest beyond an end', () => {
+    // a reflection on the last strip leaves every point up to the strip before it as it was
+    const lit = pts.map((p, i) => (i === 3 ? { ...p, y: p.y * 1.2 } : p));
+    for (const at of [1, 30, 59.5, 74])
+      expect(whiteAt(lit, at)).toBeCloseTo(whiteAt(pts, at), 12);
+    for (const [at, want] of [
+      [30, [15 / 29, 14 / 29, 0, 0]],
+      [118, [0, 0, -15 / 29, 44 / 29]],
+    ] as const)
+      whiteWeights(pts, at).forEach((w, i) =>
+        expect(w).toBeCloseTo(want[i], 12),
+      );
   });
 });

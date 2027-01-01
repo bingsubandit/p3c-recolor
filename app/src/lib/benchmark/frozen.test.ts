@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { realLfsFile } from '../../../tests/helpers/lfsFile';
-import { DETECTOR_VERSION, MEASURE_VERSION } from './intake';
+import { DETECTOR_VERSION } from './intake';
+import { TARGETS_V4_SHA256 } from './job1CaptureSets';
 import { measureCard, MEASURE_VERSION_V1 } from './cardMeasureV1';
 import {
   measureCard as measureCardV2,
@@ -19,6 +20,7 @@ import {
   FROZEN_FILES_V3,
   FROZEN_FILES_V4,
   FROZEN_PHOTOS,
+  FROZEN_V4_COMMIT,
   HASHES_FILE,
   loadFrozen,
   maxNumberDiff,
@@ -31,6 +33,14 @@ import { TARGETS_SCHEMA, MASK_SCHEMA, type TargetTable } from './targets';
 const ROOT = resolve(__dirname, '../../../..');
 
 describe('frozen files are pinned by HASHES.md', () => {
+  // the live reader is card-rel-v4 and no longer rebuilds targets-v4 (read by card-rel-v3)
+  it(`targets-v4 is unchanged; commit ${FROZEN_V4_COMMIT} rebuilds it from the photos`, () => {
+    expect(
+      sha256Hex(readFileSync(resolve(ROOT, FROZEN_FILES_V4.targets), 'utf8')),
+    ).toBe(TARGETS_V4_SHA256);
+    expect(FROZEN_V4_COMMIT).toBe('e39eb840');
+  });
+
   it('the committed bytes hash to the recorded lines', () => {
     const f = loadFrozen(ROOT); // throws on any difference
     const hashes = parseHashes(
@@ -72,7 +82,7 @@ describe('frozen files are pinned by HASHES.md', () => {
     const v4 = JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V4).targetsJson) as {
       header: { measureVersion: string };
     };
-    expect(v4.header.measureVersion).toBe(MEASURE_VERSION);
+    expect(v4.header.measureVersion).toBe('card-rel-v3');
     expect(sha256Hex(f.targetsJson)).toBe(hashes.get(FROZEN_FILES.targets));
     expect(sha256Hex(f.maskJson)).toBe(hashes.get(FROZEN_FILES.mask));
   });
@@ -157,13 +167,6 @@ describe.skipIf(!present)('regeneration from the four accepted DNGs', () => {
         measure: measureCardV2,
         measureVersion: MEASURE_VERSION_V2,
       }).builtV2;
-      const v4 = regenerate(ROOT).builtV2;
-      expect(
-        maxNumberDiff(
-          JSON.parse(v4.targetsJson),
-          JSON.parse(loadFrozen(ROOT, FROZEN_FILES_V4).targetsJson),
-        ),
-      ).toBeLessThanOrEqual(1e-9);
       expect(
         maxNumberDiff(
           JSON.parse(v3.targetsJson),
