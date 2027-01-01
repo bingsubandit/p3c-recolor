@@ -304,6 +304,11 @@ STATUS = {
         "scored-once",
         "pre-registered and scored (stage 1 plan, section 1)",
     ),
+    "P3C 3A calibration card": (
+        "spent",
+        "development data, never part of a score (data/measurements/README.md)",
+    ),
+    "Datacolor SCK3-GC1 grey card": ("spent", "same"),
 }
 
 

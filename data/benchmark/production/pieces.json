@@ -2657,6 +2657,234 @@
           "reason": "full sha256 of the originals is with the owner"
         }
       ]
+    },
+    {
+      "pieceId": "2026-12-30-datacolor-sck3-gc1-grey-card",
+      "route": "component",
+      "title": "Datacolor SCK3-GC1 grey card",
+      "date": "2026-12-30",
+      "ledgerRows": 102,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "IMG_2935",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2936",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "spent",
+        "usedFor": [],
+        "source": "same"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
+    },
+    {
+      "pieceId": "2026-12-30-p3c-3a-calibration-card",
+      "route": "component",
+      "title": "P3C 3A calibration card",
+      "date": "2026-12-30",
+      "ledgerRows": 296,
+      "ledger": "data/measurements/measurements.json",
+      "design": null,
+      "printer": null,
+      "materials": null,
+      "orientation": null,
+      "backing": null,
+      "regions": null,
+      "photos": [
+        {
+          "name": "APC_0106",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0107",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0108",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0109",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0110",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0111",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0112",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0113",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0114",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0121",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0122",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0123",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0124",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "APC_0125",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2935",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        },
+        {
+          "name": "IMG_2936",
+          "storedSha256": null,
+          "originalSha256": null,
+          "custody": "owner"
+        }
+      ],
+      "cost": null,
+      "honesty": {
+        "status": "spent",
+        "usedFor": [],
+        "source": "development data, never part of a score (data/measurements/README.md)"
+      },
+      "missing": [
+        {
+          "path": "design",
+          "reason": "no design file or hash recorded in the registry yet"
+        },
+        {
+          "path": "printer",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "materials",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "orientation",
+          "reason": "not recorded"
+        },
+        {
+          "path": "backing",
+          "reason": "not recorded"
+        },
+        {
+          "path": "regions",
+          "reason": "regions are the ledger rows; not registered one by one"
+        },
+        {
+          "path": "cost",
+          "reason": "not extracted into the registry"
+        },
+        {
+          "path": "photos[*].storedSha256",
+          "reason": "photo not in the repository (owner holds it)"
+        },
+        {
+          "path": "photos[*].originalSha256",
+          "reason": "full sha256 of the originals is with the owner"
+        }
+      ]
     }
   ]
 }
