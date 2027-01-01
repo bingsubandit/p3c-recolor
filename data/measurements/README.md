@@ -1649,7 +1649,7 @@ DEVELOPMENT data, phone JPEG: never part of a score. Results: [`project/research
 - Normalisation, cells: encoded medians, and `rel` = plain sRGB decoding, linear sRGB, 0 = black strips (interpolated in the logarithm between the neighbours), 1 = white strips (straight line between the neighbours, times 1.01). No reflection or edge guards were applied.
 - Outlines placed by hand, then the card's corners fitted to the cell edges; windows checked on an overlay (not stored, it shows the photo).
 - 272 rows in `measurements.json` with the role "development, phone JPEG": 102 for the grey card (6 patches and 45 points of the 50 % field per photo), 90 strip windows, 80 cells.
-- The RAW readings they are compared with (`APC_0106` to `0114`, `0121` to `0125`) come from the warm-light study and are not in the ledger yet.
+- The RAW readings they are compared with (`APC_0106` to `0114`, `0121` to `0125`) come from the warm-light study. The ledger has the same photos as read by the app's card reader after the 3A.3 reader changes (section "3A calibration card, development DNG photos" below).
 
 ## 3A calibration card, development DNG photos, app card reader. Measured 2027-01-01
 

@@ -7,11 +7,11 @@ import { resolve } from 'node:path';
 import { sha256Hex } from './registrationCache';
 
 // Job 1 was scored once, on Dec 27 2026: that score is reproduced with the files of commit e39eb840. The pins of
-// cardMeasure.ts and measure.ts follow the app's reader since 3A.3's second attempt (Jan 1 2027).
+// intake.ts, cardMeasure.ts and measure.ts follow the app's reader since 3A.3's second attempt (Jan 1 2027).
 const LIB = 'app/src/lib';
 export const READER_PINS: Readonly<Record<string, string>> = {
   [`${LIB}/benchmark/intake.ts`]:
-    '3288c02f13437066aa6cba4c94b55a90214751f2b2325452c8d99552f65dbf0e',
+    'd52251f4008a6a47881a4ae0b44d7f807a008666a7802357319f672b98d09a70',
   [`${LIB}/benchmark/cardMeasureV1.ts`]:
     '6af58722c8e36a50a41386d49458350ec251deb1ddff41885cb82f4f40ca5047',
   [`${LIB}/benchmark/cardMeasureV2.ts`]:

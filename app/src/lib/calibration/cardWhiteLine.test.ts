@@ -234,7 +234,7 @@ describe('whiteRelVar against synthetic truth', () => {
       }
       // sigma^2 is not let below 0, which raises its mean a little
       expect(predicted / empirical).toBeGreaterThan(0.93);
-      expect(predicted / empirical).toBeLessThan(1.12);
+      expect(predicted / empirical).toBeLessThan(1.07);
       seen.push(empirical);
     }
     // and beyond the ends the error is the larger one
