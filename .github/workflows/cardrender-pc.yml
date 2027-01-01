@@ -1,128 +1,124 @@
-name: Card render test folder
-# Builds the folder for the owner's Windows PC (a portable Blender with its bounce limit raised) and runs it from an
-# unpacked copy in a path with a space, on the processor of a Windows runner: no AMD card is tested anywhere. Start by
-# hand.
+name: Card render PC package
+# The zip for the owner's PC (tools/cardrender/detect/pc): built on Linux as GitHub's scene runs are, then started
+# with its run.bat on a Windows runner, on the processor, one scene at very few samples. No AMD card is tested
+# anywhere. Start by hand.
 on:
   workflow_dispatch:
-    inputs:
-      package_run:
-        description: A run whose folder is tested again (empty, build one and time it too)
-        required: false
-        default: ""
 permissions:
   actions: read
   contents: read
+env:
+  FEW: --only dev-fault000 --samples 2 --background 1
 jobs:
   build:
-    if: ${{ !inputs.package_run }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Build the folder
-        shell: pwsh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - name: Raise the bounce limit as the scene runs do
         run: |
-          $ErrorActionPreference = 'Stop'
-          $ProgressPreference = 'SilentlyContinue'
-          $d = "cardrender-gpu"
-          $v = "5.3.1"
-          New-Item -ItemType Directory -Force "$d/tools", "$d/app/tests/fixtures/historical", "$d/assets" | Out-Null
-          Invoke-WebRequest "https://download.blender.org/release/Blender5.3/blender-$v-windows-x64.zip" -OutFile blender.zip
-          Expand-Archive blender.zip unpacked
-          Move-Item "unpacked/blender-$v-windows-x64" "$d/blender"
-          New-Item -ItemType Directory -Force "$d/blender/portable" | Out-Null
-          $p = Get-ChildItem "$d/blender" -Recurse -Filter properties.py | Where-Object FullName -like "*addons_core*cycles*"
-          $text = Get-Content $p.FullName -Raw
-          $at = $text.IndexOf("class CyclesRenderSettings")
-          $tail = $text.Substring($at).Replace("min=0, max=1024,", "min=0, max=65536,")
-          if ($tail -notlike "*max=65536*") { throw "the bounce limit was not found" }
-          Set-Content $p.FullName ($text.Substring(0, $at) + $tail) -NoNewline
-          Copy-Item -Recurse tools/cardrender "$d/tools/cardrender"
-          Copy-Item app/tests/fixtures/historical/model_cone.json "$d/app/tests/fixtures/historical/"
-          $pc = "tools/cardrender/cycles/pc"
-          Copy-Item "$pc/run.bat", "$pc/batch.bat", "$pc/batch.json", "$pc/README.txt" "$d/"
-          python -m pip install --quiet --target "$d/site" --platform win_amd64 --python-version 3.13 --only-binary=:all: --no-deps scipy==1.18.1
-          if ($LASTEXITCODE) { exit 1 }
-          python -c "import sys; sys.path.insert(0, 'tools/cardrender/detect'); import assets; [assets.fetch(a, sys.argv[1]) for a in assets.HDRIS + assets.WOODS + assets.FABRICS]" "$d/assets"
-          if ($LASTEXITCODE) { exit 1 }
-          "The .hdr and .jpg files here are from Poly Haven (https://polyhaven.com), licence CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/ . File names are Poly Haven's asset ids." | Set-Content "$d/assets/LICENCE.txt"
-          Get-ChildItem $d -Recurse | Measure-Object -Sum Length | ForEach-Object { "folder MB: {0:N0}" -f ($_.Sum / 1MB) }
-      - name: Sums resume exactly; cards are read and an AMD card without HIP is put down to its driver
-        shell: pwsh
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - run: python tools/cardrender/detect/pc/test_pc.py
+      - run: python tools/cardrender/detect/pc/make_package.py card-pictures.zip
+      - name: The same scene by the GitHub route
+        shell: bash
         run: |
-          pip install --quiet numpy
-          python tools/cardrender/cycles/pc/test_sums.py
-          if ($LASTEXITCODE) { exit 1 }
-          $code = "import sys; sys.path.insert(0, 'tools/cardrender/cycles/pc'); import cards as c; a = c.adapters(); print([c.name(x) for x in a]); assert a; assert 'driver' in c.why_unusable([dict(name='AMD Radeon RX 9070', amd='26.5.1')]); assert 'AMD' in c.why_unusable([dict(name='Other')])"
-          python -c $code
-          if ($LASTEXITCODE) { exit 1 }
+          unzip -q card-pictures.zip -d pkg
+          python tools/cardrender/detect/render.py pkg/card-pictures/data/list.json dev-fault000 linux/scene-dev-fault000 \
+            --samples 2 --background 1 | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
       - uses: actions/upload-artifact@v4
         with:
-          name: cardrender-gpu
-          path: cardrender-gpu
+          name: card-pictures
+          path: card-pictures.zip
           retention-days: 30
-  batch:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-scene
+          path: linux
+          retention-days: 7
+
+  windows:
     needs: build
-    if: ${{ !failure() && !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install --quiet numpy
-      - uses: actions/download-artifact@v4
-        with:
-          name: cardrender-gpu
-          path: ${{ runner.temp }}/try folder
-          run-id: ${{ inputs.package_run || github.run_id }}
-          github-token: ${{ github.token }}
-      - name: Without an AMD card it stops and says so; the check cannot be skipped on a card
-        shell: cmd
-        env:
-          NOPAUSE: "1"
-        run: |
-          set "d=%RUNNER_TEMP%\try folder"
-          call "%d%\run.bat"
-          if not exist "%d%\results\error.txt" exit /b 1
-          type "%d%\results\error.txt"
-          type "%d%\results\result.txt"
-          if exist "%d%\results\time" exit /b 1
-          call "%d%\run.bat" --skip-check
-          findstr /c:"cannot be skipped" "%d%\results\error.txt" || exit /b 1
-          rmdir /s /q "%d%\results"
-      - name: A batch killed and gone on with gives the unbroken sum
+    timeout-minutes: 100
+    defaults:
+      run:
         shell: pwsh
-        run: ./tools/cardrender/cycles/pc/test_package.ps1 "$env:RUNNER_TEMP\try folder"
-  time:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 180
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: cardrender-gpu
-          path: ${{ runner.temp }}/try folder
-      - name: The check and the timing test on the processor
-        shell: cmd
+          name: card-pictures
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-scene
+          path: linux
+      - name: Unpack into a path with a space; a damaged download lies there
+        run: |
+          Expand-Archive card-pictures.zip "try folder"
+          Set-Content "try folder/card-pictures/blender.zip" "damaged"
+      - name: One start, no graphics card, stopped after the third render and again after the sixth
         env:
           NOPAUSE: "1"
+          CARDRENDER_STOP_AFTER: "3"
         run: |
-          set "d=%RUNNER_TEMP%\try folder"
-          call "%d%\run.bat" --device CPU
-          type "%d%\results\result.txt"
-          if exist "%d%\results\error.txt" (type "%d%\results\error.txt" & exit /b 1)
-          type "%d%\results\machine.json"
-          type "%d%\results\check.json"
-          type "%d%\results\time\time.json"
-          dir /s "%d%\results"
+          $d = "try folder/card-pictures"
+          & "$d/run.bat" @($env:FEW -split " ")
+          $code = $LASTEXITCODE
+          Get-Content "$d/results/report.txt"
+          Get-Content "$d/log.txt" -Tail 40
+          if ($code) { throw "ended with $code" }
+          if (!(Test-Path "$d/results/done/dev-fault000.json")) { throw "the scene is not done" }
+          $starts = @(Select-String -Path "$d/results/report.txt" -Pattern "^Start:").Count
+          if ($starts -ne 3) { throw "$starts starts, 3 expected" }
+          Move-Item "$d/results" first
+      - name: The card dies at every render and the processor takes over
+        env:
+          NOPAUSE: "1"
+          CARDRENDER_TEST_CARD: die
+        run: |
+          $d = "try folder/card-pictures"
+          & "$d/run.bat" @($env:FEW -split " ") --no-online
+          $code = $LASTEXITCODE
+          Get-Content "$d/results/report.txt"
+          if ($code) { Get-Content "$d/log.txt" -Tail 40; throw "ended with $code" }
+          if (!(Select-String -Quiet -Path "$d/results/report.txt" -Pattern "s on CPU")) { throw "not rendered on the processor" }
+          Move-Item "$d/results" second
+      - name: Same pictures after stops, after a dead card, and as on Linux
+        run: |
+          $d = "try folder/card-pictures"
+          $py = (Get-ChildItem "$d/blender" -Recurse -Filter python.exe | Select-Object -First 1).FullName
+          & $py "$d/tools/cardrender/detect/pc/pack.py" --import first/send got1
+          if ($LASTEXITCODE) { exit 1 }
+          & $py "$d/tools/cardrender/detect/pc/pack.py" --import second/send got2
+          if ($LASTEXITCODE) { exit 1 }
+          @'
+          import json, sys, numpy as np
+          a, b, linux = (f"{d}/scene-dev-fault000" for d in ("got1", "got2", "linux"))
+          for name in ("groups", "halves"):
+              x, y, z = (np.load(f"{d}/{name}.npz") for d in (a, b, linux))
+              assert all(x[k].tobytes() == y[k].tobytes() for k in x.files), "stops and a dead card differ: " + name
+              for k in x.files:
+                  p, q = x[k].astype("f8"), z[k].astype("f8")
+                  mean = abs(p.mean() / q.mean() - 1)
+                  print(name, k, "share of values not identical to Linux %.4f, means differ %.2e" % ((p != q).mean(), mean))
+                  assert mean < 0.015, "not the same picture"
+          '@ | Set-Content cmp.py
+          & $py cmp.py
+          if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: time-results
-          path: ${{ runner.temp }}/try folder/results
-          retention-days: 14
+          name: windows-report
+          path: |
+            first/report.txt
+            second/report.txt
+          retention-days: 7
