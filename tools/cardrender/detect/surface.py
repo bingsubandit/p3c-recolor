@@ -34,6 +34,26 @@ def base_colour(sigma, albedo):
     return float(np.clip(out, 0.001, 0.99))
 
 
+def blend(spec, height):
+    """Mixed cells of the card (of this height) as one plastic each, extinction and scattering blended by share: light
+    crosses many layers, which a surface per layer does not know. A cell whose last layer is black keeps that black on
+    its top face."""
+    mats, out = spec["materials"], []
+    for u0, u1, z0, z1, m, heights in spec["blocks"][0]["cells"]:
+        if isinstance(m, list):
+            share = np.array(heights) / sum(heights)
+            t = np.array([mats[i]["sigma_t"] for i in m])
+            s = t * np.array([mats[i]["albedo"] for i in m])
+            t, s, top = share @ t, share @ s, m[-1]
+            mats.append(dict(sigma_t=t.tolist(), albedo=(s / t).tolist()))
+            m = len(mats) - 1
+            if max(mats[top]["albedo"]) < 0.5 and z1 == height:
+                out.append([u0, u1, z1 - 0.16, z1, top, [0.2]])
+                z1 -= 0.16
+        out.append([u0, u1, z0, z1, m, [0.2]])
+    spec["blocks"][0]["cells"] = out
+
+
 @contextlib.contextmanager
 def random_walk():
     """Within it scene.build gives its blocks this surface in place of the volume. (scene.py itself stays as it is: the

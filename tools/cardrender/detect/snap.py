@@ -28,8 +28,21 @@ import stage  # noqa: E402
 import views  # noqa: E402
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
-# white of the card as a share of the sensor's white, and its raw balance
-WHITE_LEVEL, RG, BG = (0.04, 1.2), (0.79, 1.12), (0.84, 1.34)
+# Of the ten development photos (0110 to 0114, 0121 to 0125): the card's white as a share of full level in the decoded
+# picture (0.40 to 0.72) and its cast there (red and blue over green: 0.92 to 1.03 and 0.85 to 0.97); the ISO (100 to
+# 200) and the camera's white balance (AsShotNeutral red and blue over green) from their tags.
+WHITE_LEVEL, RG, BG = (0.35, 0.75), (0.92, 1.03), (0.85, 0.97)
+ISO = (100, 200)
+NEUTRALS = [
+    (0.398, 0.620),
+    (0.403, 0.609),
+    (0.404, 0.602),
+    (0.406, 0.604),
+    (0.418, 0.601),
+    (0.557, 0.441),
+    (0.565, 0.436),
+    (0.568, 0.431),
+]
 ROOM, TINT, WINDOW_ON = (0.3, 3.0), 0.05, 0.5
 MOVEMENT = dict(ordinary=(0.3, 1.5), hard=(0.5, 4.0))  # sensor px
 GLARE = (None, 96, 384, "veil")
@@ -65,13 +78,20 @@ def inside(quad, n=24):
     return p[:, 0].astype(int), p[:, 1].astype(int)
 
 
+def camera_tags(tags, rng):
+    """`tags` with the ISO and white balance of one photo."""
+    red, blue = NEUTRALS[rng.integers(len(NEUTRALS))]
+    iso = round(log_uniform(rng, *ISO))
+    return dict(tags, ISO=iso, AsShotNeutral=[red, 1.0, blue], Orientation=1)
+
+
 def lit(groups, weights):
     return sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
 
 
 def exposure(light, facts, rng):
     """(gain per channel, white level, raw balance red, blue) of a photo of this light: the card's white strips come
-    out at a drawn share of the sensor's white and with a drawn raw balance."""
+    out at a drawn share of the sensor's white and with a drawn cast."""
     plan = stage.card()
     white = []
     for s, quad in zip(plan["strips"], facts["truth"]["strips"]):

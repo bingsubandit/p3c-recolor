@@ -49,6 +49,8 @@ def prepared(item, tmp, walk=True):
     draw = draws.listed(item)
     spec = stage.spec(draw)
     parts = setting.surroundings(draw, spec["camera"])
+    if walk:
+        surface.blend(spec, stage.card()["height"])
     with surface.random_walk() if walk else contextlib.nullcontext():
         blender = views.prepare(draw, spec, tmp, parts=parts)
     blender.render.use_persistent_data = True

@@ -35,6 +35,12 @@ def rng_of(facts, i):
     return np.random.default_rng([77, i, facts["draw"]["seed"]])
 
 
+def tags_of(facts, i):
+    """The camera's tags of photo i (a stream of their own)."""
+    rng = np.random.default_rng([78, i, facts["draw"]["seed"]])
+    return snap.camera_tags(tags(), rng)
+
+
 def render_noise(halves, facts, i):
     """The render's noise in photo i of a scene, from the two halves of the card's region."""
     rng = rng_of(facts, i)
@@ -46,7 +52,7 @@ def render_noise(halves, facts, i):
     full[y0 : y0 + h, x0 : x0 + w] = (a + b) / 2
     gain = snap.exposure(full, facts, rng)[0]
     cells = [(np.array(q) + 0.5) * 2 - [x0, y0] for q in facts["truth"]["cells"]]
-    return noise.render_noise(a, b, cells, gain, tags())
+    return noise.render_noise(a, b, cells, gain, tags_of(facts, i))
 
 
 def noisy(halves, facts):
@@ -64,8 +70,9 @@ def run(source, out):
     groups = {g: stored[g].astype("f4") for g in stage.GROUPS}
     part = np.load(os.path.join(source, "halves.npz"))
     halves = [{g: part[f"{g}{k}"].astype("f4") for g in stage.GROUPS} for k in (0, 1)]
-    t, made = tags(), []
+    made = []
     for i in range(EACH):
+        t = tags_of(facts, i)
         name = f"{facts['draw']['name']}-{i:02d}"
         level = render_noise(halves, facts, i)
         left_out = level > noise.MAX_RENDER_NOISE

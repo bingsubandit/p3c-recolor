@@ -1,5 +1,5 @@
-"""What stands around the card in a scene of scene_list.py (draw.listed): paper or the bare ground under it, a heap of
-cloth behind it or the open table, and what shades it. Every surface's texture is relief in the mesh, lit by the
+"""What stands around the card in a scene of scene_list.py (draw.listed): paper or the bare ground under it, a bundled
+T-shirt behind it or the open table, and what shades it. Every surface's texture is relief in the mesh, lit by the
 renderer. Dicts as stage.surroundings gives them. Units mm, z up, the card's face at y = 0.
 
 The relief's sizes were chosen so that the made photos' noise and plainness fall in the range of the real development
@@ -17,10 +17,13 @@ WEAVE = dict(pitch=0.8, depth=0.15)
 # paper's fibres and a table's pores: rms height and correlation length
 PAPER_GRAIN = dict(rms=0.008, length=0.4)
 WOOD_GRAIN = dict(rms=0.008, length=0.6)
-# the cloth rises from its ends over this length
-END_RISE = 15.0
-# least distance between the cloth and what it touches
-CONTACT = 0.05
+# The T-shirt mound: the shape the twins of the real photos were made with (an assumption set from those photos' outline
+# of the cloth, not measured). The crest's height along the cloth, at these places between its ends:
+CREST_AT = [-24, -12, 10, 45, 80, 120, 205]
+CREST = [8, 26, 48, 56, 46, 36, 30]
+# its mesh, its depth behind the card, the length over which it falls to the table at an end, its distance from the card
+# when it touches
+SHIRT_STEP, SHIRT_DEEP, SHIRT_END, CONTACT = 0.3, 125.0, 14.0, 0.3
 WALL_Y = 260.0
 
 
@@ -81,51 +84,35 @@ def colouring(q):
     return dict(colour=(q["colour"],) * 3)
 
 
-def profile(behind, depth, height, size):
-    """The cloth's cross-section behind the card as (y, z) points, from its foot in front to its foot at the back: up
-    the card's back at `gap` mm from it, over a heap `behind["height"]` high and down to the table."""
-    front = depth + behind["gap"] + WEAVE["depth"] + CONTACT
-    # near the card it rests on the back of the foot (or the turned card's tab), else on the table
-    reach = depth + size["footBack"] + size["tabDeep"]
-    low = stage.FLOOR + 0.1 if front - WEAVE["depth"] > reach else 0.2
-    top = behind["height"]
-    return np.array(
-        [
-            (front, low),
-            (front, height + 0.5),
-            (front + 0.15 * top, max(top, height + 2)),
-            (front + 0.55 * top, 0.85 * top),
-            (front + 1.2 * top, stage.FLOOR + 0.1),
-        ]
-    )
-
-
-def heap(behind, plan, step, seed):
-    """(verts, faces) of the cloth. Its ends are open and fall to the table; folds grow above the card; the weave
-    stands out of the sheet."""
-    line = profile(behind, plan["size"]["depth"], plan["height"], plan["size"])
-    along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
-    t = np.arange(0, along[-1] + step, step).clip(max=along[-1])
-    y, z = (np.interp(t, along, line[:, k]) for k in (0, 1))
-    # the sheet's outward normal, towards the card on the front
-    dy, dz = np.gradient(y), np.gradient(z)
-    ny, nz = -dz, dy
-    norm = np.maximum(np.hypot(ny, nz), 1e-9)
-    ny, nz = ny / norm, nz / norm
-    x = np.arange(behind["x0"], behind["x1"] + step, step)
-    gx, gt = np.meshgrid(x, t)
-    gy, gz = (np.tile(v[:, None], (1, len(x))) for v in (y, z))
-    end = np.minimum(gx - behind["x0"], behind["x1"] - gx)
-    rise = np.maximum(np.sqrt(np.clip(end / END_RISE, 0, 1)), 0.02)
-    gz = stage.FLOOR + 0.1 + (gz - stage.FLOOR - 0.1) * rise
-    rng = np.random.default_rng(seed)
-    folds = stage.ripples(rng, 6, 5.0)
-    free = np.clip((gz - plan["height"]) / 25, 0, 1)
-    gy = gy + np.maximum(folds(gx, gz) + 2, 0) * free
-    bump = weave(gx, gt, seed)
-    gy = gy + bump * ny[:, None]
-    gz = gz + bump * nz[:, None]
-    verts = np.stack([gx, gy, gz], -1).reshape(-1, 3)
+def shirt(behind, plan, seed):
+    """(verts, faces) of a bundled T-shirt resting `behind["gap"]` behind the card's back: a mound from x0 to x1 about
+    `behind["height"]` high, its height over (x, y), with folds of two sizes and a fine weave."""
+    x = np.arange(behind["x0"], behind["x1"], SHIRT_STEP)
+    y = np.arange(0, SHIRT_DEEP, SHIRT_STEP)
+    gx, gy = np.meshgrid(x, y)
+    big = noise(gx, gy, seed, 28.0)
+    small = noise(gx + 0.6 * gy, gy, seed + 1, 9.0)
+    share = (np.array(CREST_AT) - CREST_AT[0]) / (CREST_AT[-1] - CREST_AT[0])
+    at = behind["x0"] + share * (behind["x1"] - behind["x0"])
+    crest = np.interp(x, at, CREST) * behind["height"] / max(CREST)
+    # steep from the table to about the card's height, then back to the crest
+    rise = 0.34 * (1 - np.exp(-y / 1.2))
+    rise += 0.66 * np.sin(np.pi / 2 * np.clip(y / 60, 0, 1))
+    fall = np.clip((SHIRT_DEEP - y) / 45, 0, 1) ** 0.5
+    z = (rise * fall)[:, None] * crest[None]
+    soft = np.clip(y / 10, 0, 1)[:, None]
+    z = z + soft * (5.0 * big + 1.5 * small)
+    edge = np.sqrt(np.clip((gx - behind["x0"]) / SHIRT_END, 0, 1))
+    edge *= np.sqrt(np.clip((behind["x1"] - gx) / SHIRT_END, 0, 1))
+    z = stage.FLOOR + 0.2 + np.maximum(z, 0.5) * np.maximum(edge, 0.02)
+    # length along the cloth is more than y on the steep part: the yarns follow it
+    z = z + 0.8 * weave(gx, gy + np.abs(z), seed + 2)
+    size = plan["size"]
+    front = size["depth"] + CONTACT + behind["gap"]
+    # the foot and the tab under it stay free: the sheet starts on the foot's back part
+    reach = size["depth"] + size["footBack"] + size["tabDeep"]
+    z = np.maximum(z, np.where(gy + front < reach, 0.3, stage.FLOOR + 0.2))
+    verts = np.stack([gx, gy + front, z], -1).reshape(-1, 3)
     rows, cols = gx.shape
     i = np.arange((rows - 1) * cols).reshape(rows - 1, cols)[:, :-1].ravel()
     return verts, np.stack([i, i + 1, i + cols + 1, i + cols], 1)
@@ -189,7 +176,7 @@ def surroundings(draw, cam):
     rng = np.random.default_rng([draw["seed"], 21])
     out = under(draw, cam, plan)
     if behind["kind"] == "cloth":
-        verts, faces = heap(behind, plan, step_of(draw["view"]), draw["seed"])
+        verts, faces = shirt(behind, plan, draw["seed"])
         out.append(dict(verts=verts, faces=faces, **colouring(behind)))
         # things further back
         for _ in range(int(rng.integers(0, 16))):

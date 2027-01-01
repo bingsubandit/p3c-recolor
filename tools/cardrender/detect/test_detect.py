@@ -17,6 +17,7 @@ import scene_list
 import setting
 import stage
 import summary
+import surface
 
 import blocks
 import scene as sc
@@ -223,9 +224,56 @@ class TestSet(unittest.TestCase):
         depth, height = plan["size"]["depth"], plan["height"]
         for item in LIST[:2]:
             behind = draw.listed(item)["behind"]
-            x, y, z = setting.heap(behind, plan, 0.25, item["seed"])[0].T
+            x, y, z = setting.shirt(behind, plan, item["seed"])[0].T
             beside = (x > 10) & (x < plan["width"] - 10) & (z > 2) & (z < height)
-            self.assertAlmostEqual(y[beside].min(), depth + behind["gap"], delta=0.15)
+            front = depth + behind["gap"] + setting.CONTACT
+            self.assertAlmostEqual(y[beside].min(), front, delta=0.4)
+
+    def test_a_gap_is_one_the_camera_sees(self):
+        for item in LIST + scene_list.build("locked", "a" * 40)["scenes"]:
+            if item.get("levels", {}).get("behind") != "gap":
+                continue
+            d = item["draw"]
+            # cloth this far back is where the eye lands that passes the card's top edge
+            hidden = (10 * d["rows"] + 1.5) / np.tan(np.radians(d["elevation"]))
+            self.assertTrue(hidden <= d["gap"] <= 2 * hidden + 0.1, item["scene"])
+
+    def test_most_cameras_are_at_20_to_35_degrees_and_some_at_10(self):
+        angles = [s["draw"]["elevation"] for s in LIST if "draw" in s]
+        low = sum(8 <= a <= 12 for a in angles)
+        usual = sum(20 <= a <= 35 for a in angles)
+        self.assertEqual(low + usual, len(angles))
+        self.assertGreater(usual, 1.5 * low)
+        self.assertGreater(low, len(angles) / 8)
+
+    def test_a_listed_card_has_its_real_colours(self):
+        by_card = {s["levels"]["card"]: draw.listed(s) for s in BUILT}
+        with open(stage.card_optics.OPTICS) as f:
+            albedo = json.load(f)["albedo"]
+        ours = [p["albedo"] for p in by_card["cmykw"]["plastics"]]
+        self.assertEqual(ours, albedo)
+        brown = [p["albedo"] for p in by_card["brown"]["plastics"]]
+        self.assertEqual([brown[0], brown[3], brown[4]], [albedo[i] for i in (0, 3, 4)])
+        # brown is darker than skin in every channel
+        self.assertTrue(all(a < b for a, b in zip(brown[1], brown[2])))
+
+    def test_a_mixed_cell_is_one_plastic(self):
+        materials = [
+            dict(sigma_t=[10] * 3, albedo=[0.9] * 3),
+            dict(sigma_t=[30] * 3, albedo=[0.1] * 3),
+        ]
+        cells = [[0, 1, z, z + 10, [0, 1], [0.1, 0.1]] for z in (0, 10)]
+        spec = dict(materials=materials, blocks=[dict(cells=cells)])
+        surface.blend(spec, 20)
+        parts = sorted(spec["blocks"][0]["cells"], key=lambda c: (c[2], c[3]))
+        self.assertEqual(
+            [(c[2], c[3]) for c in parts], [(0, 10), (10, 19.84), (19.84, 20)]
+        )
+        mixed = spec["materials"][parts[0][4]]
+        self.assertEqual(mixed["sigma_t"], [20] * 3)
+        self.assertAlmostEqual(mixed["albedo"][0], (9 + 3) / 40)
+        # black lies on top of the upper cell: its top face keeps it
+        self.assertEqual(parts[2][4], 1)
 
     def test_the_cloths_ends(self):
         width = stage.card()["width"]

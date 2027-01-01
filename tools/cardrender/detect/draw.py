@@ -2,11 +2,13 @@
 ../cycles/STEPS.md, "Detection scenes". Units mm and degrees."""
 
 import hashlib
+import json
 
 import numpy as np
 
 import assets
 import stage
+import surface
 
 from scene import ALPHA_RANGE
 
@@ -73,6 +75,37 @@ def plastics(rng, count, mut):
         )
         for _ in range(count)
     ]
+
+
+# the brown/skin card's two plastics, which have no fitted optics: the hex the card's plan names them by
+# (project/test-prints/s3a), with an extinction per mm that is assumed
+BROWN = {2: ("785135", 14.0), 3: ("f0ddc2", 12.0)}
+
+
+def albedo_for(target, sigma):
+    """The albedo whose exact slab reflects `target` of the light that enters it."""
+    lo, hi = 0.01, 0.99999
+    for _ in range(40):
+        mid = 1 - np.sqrt((1 - lo) * (1 - hi))
+        if surface.base_colour(sigma, mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return float(lo)
+
+
+def card_plastics(brown):
+    """One plastic per filament slot of the printed card: our filaments' fitted optics; on the brown card, brown and
+    skin in the place of slots 2 and 3."""
+    with open(stage.card_optics.OPTICS) as f:
+        opt = json.load(f)
+    out = [dict(sigma_t=s, albedo=a) for s, a in zip(opt["mut"], opt["albedo"])]
+    for slot, (code, sigma) in BROWN.items() if brown else ():
+        v = np.array([int(code[i : i + 2], 16) for i in (0, 2, 4)]) / 255
+        v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+        albedo = [albedo_for(x, sigma) for x in v]
+        out[slot - 1] = dict(sigma_t=[sigma] * 3, albedo=albedo)
+    return out
 
 
 def offsets_of(rng, plan):
@@ -207,8 +240,10 @@ def listed(item):
     )
     rng = part(2)
     ends = lambda lo, hi: float(rng.uniform(lo, hi))
-    # the cloth's ends along the card: beyond both of the card's ends, or each just inside one end strip
-    lo, hi = (-60, -20) if levels["extent"] == "beyond" else (2, 25)
+    # the cloth's ends along the card: beyond both of the card's ends, or each just inside one end strip (on a card
+    # shorter than the full one, that much less)
+    short = plan["width"] / 119
+    lo, hi = (-60, -20) if levels["extent"] == "beyond" else (2 * short, 25 * short)
     behind = dict(
         kind="open" if levels["behind"] == "none" else "cloth",
         x0=ends(lo, hi),
@@ -229,7 +264,7 @@ def listed(item):
         lamps=lamps,
         occluder=held(part(7)) if levels["cover"] == "shadow" else None,
         offsets=offsets_of(part(8), plan),
-        plastics=plastics_of(part(9), plan),
+        plastics=card_plastics(levels["card"] == "brown"),
         alpha=d["alpha"],
         behind=behind,
         **_ground(part(10), levels["ground"]),

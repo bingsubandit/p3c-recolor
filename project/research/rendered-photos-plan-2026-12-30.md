@@ -217,6 +217,13 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   heap with its gap, the extra cases (other layouts, wrong orientation, digital zoom). **Not built:** other card widths
   (the brown card of the fault scenes has the 2 x 8 layout and drawn colours, like every 2 x 8 card), the glare lamp at
   the mirror direction, something over the card, scenes without a readable card. Scenes that need them are skipped.
+- **Ranges of the photos and the scene** (from the ten development photos: 0110 to 0114, 0121 to 0125, unless
+  marked): card's white 0.35 to 0.75 of full level, its cast r/g 0.92 to 1.03 and b/g 0.85 to 0.97, ISO 100 to 200, camera
+  white balance one of the photos' tags (`detect/snap.py`). Camera height: two scenes in three at 20 to 35 degrees (the
+  photos' fitted poses: 22 to 35), one at 8 to 12 (**assumption**: a low camera must be in the set). Gap: 1 to 2 times
+  (card height + 1.5 mm) / tan(camera height), so that the camera sees it (the upper factor is an **assumption**). Cloth:
+  the mound of the twins, its height 25 to 120 mm (**assumption**). Colours: the printed cards' (our filaments' fitted
+  optics; brown and skin by their hex with assumed extinction). Mixed cells: one blended plastic.
 - **Order:** development first; the locked list only after the finder's freeze commit, scored once.
 - **Limits, to be registered before the locked run:** no wrong outline or reading in all 96 scenes; at least 44 of the 48
   ordinary scenes found; new against old finder, exact McNemar p < 0.05; hard scenes reported per factor, no limit. The

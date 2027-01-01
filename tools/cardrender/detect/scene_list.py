@@ -27,13 +27,13 @@ CARDS_DEV, ORDINARY_LOCKED, CARDS_LOCKED, NONE = 32, 48, 24, {"dev": 18, "locked
 # level: weight of its risk. 3 = known to fail or to give a wrong reading, 2 = suspected from the finder's code,
 # 1 = ordinary. They set the order only, never which pairs are covered in the end.
 CARD = dict(
-    behind=dict(touch=3, gap=1, none=1),  # cloth against the card's back / 5 to 60 mm away / open table
+    behind=dict(touch=3, gap=1, none=1),  # cloth against the card's back / far enough back to be seen apart / open
     backing=dict(black=3, dark=2, light=1, pattern=2),  # of what is behind; with none: of the far background
     extent=dict(beyond=1, within=2),  # the cloth ends outside / inside the card's length
     face=dict(front=1, back=2),
     card=dict(cmykw=2, brown=2, even=1, odd=2, small=3),  # 2x8, 2x8, 2x6 or 2x4, 2x7 or 2x5, 2x3, 2x2 or 1x2
     size=dict(far=3, middle=2, near=1),  # 4 to 7, 7 to 10, 10 to 16 decoded px per mm
-    elevation=dict(level=1, above=2, high=2),  # 0 to 10, 10 to 25, 25 to 50 degrees
+    elevation=dict(low=1, usual=2, upper=2),  # camera height: about 10, 20 to 28, 28 to 35 degrees
     azimuth=dict(straight=1, side=1, oblique=2),  # under 15, 15 to 35, 35 to 55 degrees
     ground=dict(paper=1, dark=3, wood=1, pattern=2),  # under and in front of the foot
     lens=dict(main=1, close=1, tele=1),  # 26 mm, 24 mm (also a cropped wide lens), 50 mm
@@ -41,7 +41,10 @@ CARD = dict(
 )
 RANGES = dict(
     size=dict(far=(4, 7), middle=(7, 10), near=(10, 16)),
-    elevation=dict(level=(0.5, 10), above=(10, 25), high=(25, 50)),
+    # the fitted poses of the ten development photos: 22 to 35. Two scenes in three are there (the levels of the
+    # covering array come up about equally often); the third keeps the low camera, where the fault passes the
+    # tolerance (assumption: 8 to 12)
+    elevation=dict(low=(8, 12), usual=(20, 28), upper=(28, 35)),
     azimuth=dict(straight=(0, 15), side=(15, 35), oblique=(35, 55)),
     lens=dict(main=(0.70, 0.81), close=(0.64, 0.70), tele=(1.3, 1.5)),  # focal length over the picture's long side
 )
@@ -55,7 +58,7 @@ ORDINARY = dict(
     face=dict(front=8, back=2),
     card=dict(cmykw=7, brown=7, even=2, odd=2, small=2),
     size=dict(far=2, middle=4, near=4),
-    elevation=dict(level=2, above=5, high=3),
+    elevation=dict(low=2, usual=5, upper=3),
     azimuth=dict(straight=7, side=3),
     ground=dict(paper=6, dark=1, wood=2, pattern=1),
     lens=dict(main=5, close=4, tele=1),
@@ -68,7 +71,7 @@ _BASE = dict(
     face="front",
     card="brown",
     size="middle",
-    elevation="above",
+    elevation="usual",
     azimuth="straight",
     ground="paper",
     lens="main",
@@ -82,7 +85,7 @@ FAULTS = [
     dict(face="back"),
     dict(size="far"),
     dict(size="far", behind="gap"),
-    dict(card="cmykw", elevation="high"),
+    dict(card="cmykw", elevation="upper"),
 ]
 NO_CARD = [  # scenes where any acceptance is wrong, the likeliest to be taken for a card first
     "stripes-dark-cloth",
@@ -129,9 +132,7 @@ def allowed(c):
         return False  # nothing to end
     # the face is then lit at a grazing angle only: not readable by eye either
     return not (
-        c["elevation"] == "level"
-        and c["cover"] == "shadow"
-        and c["azimuth"] == "oblique"
+        c["elevation"] == "low" and c["cover"] == "shadow" and c["azimuth"] == "oblique"
     )
 
 
@@ -184,18 +185,23 @@ def fill(c, u, k, salt):
     lo, hi = RANGES["size"][c["size"]]
     hi = min(hi, 0.93 * 2016 / wide)  # the whole card stays in the picture
     side = 1 if seed(salt, "side", k) % 2 else -1
+    elevation = round(at(RANGES["elevation"][c["elevation"]], u[1]), 1)
+    # A gap the camera can see: from `elevation` up, the eye passes the card's top edge and reaches the table this far
+    # behind it (the card's height and 1.5 of its foot over the tangent). Cloth nearer than that looks like touching.
+    # Drawn up to twice that (assumption).
+    sight = (10 * rows + 1.5) / np.tan(np.radians(elevation))
     return dict(
         cols=cols,
         rows=rows,
         px_per_mm=round(at((min(lo, hi * 0.8), hi), u[0]), 2),
         focal=round(at(RANGES["lens"][c["lens"]], u[3]), 3),
-        elevation=round(at(RANGES["elevation"][c["elevation"]], u[1]), 1),
+        elevation=elevation,
         azimuth=round(at(RANGES["azimuth"][c["azimuth"]], u[2]) * side, 1),
         roll=round(at((-12, 12), u[4]), 1),
         place=[round(at((-1, 1), u[5]), 2), round(at((-1, 1), u[6]), 2)],
         gap=0.0
         if c["behind"] == "touch"
-        else round(log(5, 60, u[7]), 1)
+        else round(log(sight, 2 * sight, u[7]) + 0.1, 1)
         if c["behind"] == "gap"
         else None,
         cloth_height=round(at((25, 120), u[8]), 0),
