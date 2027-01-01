@@ -297,7 +297,7 @@ T.1 was parked, then reopened the same day with another goal: [cycles/STEPS.md](
 
 ## The PC folder for the raw detection scenes (plan's step P1, Dec 30)
 
-Built and run by `.github/workflows/cardrender-pc.yml` (artifact `cardrender-gpu`), Blender 5.2.6 LTS. One start
+Built and run by `.github/workflows/cardrender-pc.yml` (artifact `cardrender-gpu`), Blender 5.3.1. One start
 (`run.bat`): check, timing of the `line` scene (5 minutes of sampling), then the scenes of `batch.json` as running sums
 (`cycles/pc/sums.py`: one file holds sum and seeds and is replaced whole). `results/<scene>/` and `<count>/` hold
 `groups.npz` and `facts.json` as `detect/views.py` writes them. Details: [cycles/STEPS.md](cycles/STEPS.md), "The PC

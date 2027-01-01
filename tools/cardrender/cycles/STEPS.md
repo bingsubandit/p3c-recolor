@@ -613,36 +613,55 @@ result, decision). `layers.py`, run 52869755263, commit f465e906, spread 0.575:
 
 ## The PC package: one start (Jan 1)
 
-**Why the card failed the check** (5.3.1, RX 9070: white slab -0.41 %, white seam -0.44 %, limit 0.3 %; black and card
-patch passed; ray tracing on and off alike). Read in the source: 5.3 holds a path's survival chance as a 16-bit float on
-graphics cards (`state_template.h`, `FloatCompressedOnGPU`), 5.2.6 LTS as a float. Long white paths lose light through
-the rounding. That 5.2.6 gives the right white value on the card is not yet measured: the check decides.
+Blender 5.3.1, zip checked against blender.org's SHA-256.
 
-**The package** (Blender 5.2.6 LTS, zip checked against blender.org's SHA-256; `hipSupportsDevice` takes the RX 9070,
-gfx1201, and its programs are in the zip):
+**The fault.** 5.3 holds a path's survival chance in roulette as a 16-bit float on graphics cards (`state_template.h`,
+`FloatCompressedOnGPU`; the processor holds a float). Long paths lose light through the rounding: her RX 9070 gave the
+white slab -0.41 % and the white seam -0.44 % (limit 0.3 %), black and the card patch right. `pc/roulette.py`
+simulates it (per cent too dark at Blender's own roulette, 600 000 paths):
 
-- `run.bat` once: check, timing, batch. `batch.bat` is gone.
+| channel | white slab | white at a seam | beside the seam |
+| ------- | ---------- | --------------- | --------------- |
+| 0       | 0.06       | 0.07            | 0.04            |
+| 1       | **0.39**   | 0.40            | 0.17            |
+| 2       | 0.40       | 0.43            | 0.22            |
+
+Blender 5.2.6 holds a float, but its rough glass loses 1.08 % (white furnace, alpha 0.2; 5.3 has finer energy tables),
+on every device. Roulette off everywhere, or only after K bounces, costs the card patch 3 times the time to the same
+noise (bias under 0.1 % needs K about 600, which is as good as off).
+
+**So the two questions are apart:**
+
+- **Does this card compute right?** The check renders with roulette off (`min_light_bounces` and
+  `min_transparent_bounces` at the cap: the survival chance is exactly 1, which 16 bits hold). Limit 0.3 % and the
+  expected values unchanged: roulette does not change the true value. A bounce cap of 4000 loses nothing measurable
+  (white 6 mm: +0.016 % with a cap of 16000).
+- **Is the fault the one we understand?** One scene, `slab-white-roulette`, renders the white slab with roulette and
+  must be 0.39 % too dark on a graphics card, and exact on the processor.
+- **The batch renders with roulette**: white up to 0.43 % too dark on graphics cards; for detection only, not for
+  colour. Every `facts.json` says so. A later colour use must render with roulette off.
+
+**Why 0.43 % does not matter to detection.** The camera chain sets each picture's exposure on its own white strips
+(`detect/snap.py`), which removes the common part; at most 0.26 % is left between long and short paths (table). The
+finder judges an edge against the photo's own noise (gate 3 sigma), and one sensor pixel's photon noise is at least
+1.4 % (0.71 codes^2 per code at ISO 125, at most 3567 codes): such a change moves an edge's strength by under 0.5 % of
+itself and its place by thousandths of a pixel, against a tolerance of 0.9 mm.
+
+**The package:**
+
+- `run.bat` once: check, timing, batch.
 - Devices in order: AMD card (hardware ray tracing on, then off), NVIDIA (OptiX, CUDA), processor. A device's check
-  ends at its first scene that fails; the white slab is first. The limits are unchanged. Timing runs in any case.
+  ends at its first scene that fails; the white slab is first. Timing runs in any case.
+- The check takes longer without roulette, nearly all of it the card patch. Estimated from the processor's costs and
+  her card's last run: one to two hours on the card. Not measured on a graphics card.
 - `batch.json` keeps its form (`scenes`: `scene`, `samples`, optional `batch`, `scale`, `folder`, `seed_offset`;
   `keep`). A scene that fails does not end the others; `run.bat` starts again up to 10 times.
 - Stop: Ctrl+C ends after the render in hand and stores the sum. A closed window loses at most a minute (the sum is
-  written every 60 s, no longer every part). A finished scene's sum is deleted.
+  written every 60 s). A finished scene's sum is deleted.
 - Results: `results.zip` (texts, small) and per finished scene `results-<scene>-partKofN.zip` of at most 29 MB, the
   full `groups.npz` cut into pieces (`pack.py FOLDER OUT` joins them). The lower sample counts and the timing's
   pictures stay in `results/` and are not packed.
 - `expected.json`'s measured values are made by `pc/expected.py` (workflow "Card render detection scene", task
   `expected`).
 
-**Open: 5.2.6 fails the white furnace of the rough surface** (run 53099894242, Windows runner's processor; the same on
-Linux). The six slabs and seams before it pass. Same scene (`furnace.slab`, alpha 0.2, MULTI_GGX, 4 seeds of 768),
-processor, mean minus 1:
-
-| surface               | 5.2.6    | 5.3.1    |
-| --------------------- | -------- | -------- |
-| MULTI_GGX, alpha 0.2  | -1.076 % | +0.023 % |
-| MULTI_GGX, alpha 0.01 | +0.031 % | +0.005 % |
-
-The value 1 is exact (nothing absorbs), so no measured value is at fault. 5.3 made Cycles' energy compensation tables
-for rough glass finer (32 x 32 x 32 from 16 x 16 x 16). So neither version meets every line on a graphics card as the
-package renders now. The limit is unchanged; the package must not be sent until this is decided.
+None of this has run on a graphics card: her run is the test.

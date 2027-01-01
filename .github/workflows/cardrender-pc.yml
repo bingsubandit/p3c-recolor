@@ -28,11 +28,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           $d = "cardrender-gpu"
-          $v = "5.2.6"
+          $v = "5.3.1"
           New-Item -ItemType Directory -Force "$d/tools", "$d/app/tests/fixtures/historical", "$d/assets" | Out-Null
-          Invoke-WebRequest "https://download.blender.org/release/Blender5.2/blender-$v-windows-x64.zip" -OutFile blender.zip
-          # from https://download.blender.org/release/Blender5.2/blender-5.2.6.sha256
-          $sha = "005457c5228eb777adadc3587a8d8eef864cac730b92001f6cffd1918c1f033e"
+          Invoke-WebRequest "https://download.blender.org/release/Blender5.3/blender-$v-windows-x64.zip" -OutFile blender.zip
+          # from https://download.blender.org/release/Blender5.3/blender-5.3.1.sha256
+          $sha = "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005"
           if ((Get-FileHash blender.zip -Algorithm SHA256).Hash -ne $sha) { throw "the Blender zip is not the published one" }
           Expand-Archive blender.zip unpacked
           Move-Item "unpacked/blender-$v-windows-x64" "$d/blender"
@@ -65,6 +65,10 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python tools/cardrender/cycles/pc/test_pack.py
           if ($LASTEXITCODE) { exit 1 }
+          $env:PYTHONPATH = "cardrender-gpu/site"
+          python tools/cardrender/cycles/pc/test_check.py
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item Env:PYTHONPATH
           $code = "import sys; sys.path.insert(0, 'tools/cardrender/cycles/pc'); import cards as c; a = c.adapters(); print([c.name(x) for x in a]); assert a; assert 'driver' in c.why_unusable([dict(name='AMD Radeon RX 9070', amd='26.5.1')]); assert 'AMD' in c.why_unusable([dict(name='Other')])"
           python -c $code
           if ($LASTEXITCODE) { exit 1 }
@@ -106,7 +110,8 @@ jobs:
   whole:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 180
+    # the processor's check without roulette takes about three hours
+    timeout-minutes: 350
     steps:
       - uses: actions/download-artifact@v4
         with:

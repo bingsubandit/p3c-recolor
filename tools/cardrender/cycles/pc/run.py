@@ -56,6 +56,13 @@ import views  # noqa: E402
 RESULTS, ASSETS = os.path.join(ROOT, "results"), os.path.join(ROOT, "assets")
 SEEDS, FIRST, T15 = 16, 101, 2.131
 LIMIT, SE_LIMIT = 0.003, 0.001
+# The check's scenes render without roulette (min bounces at the cap): 5.3 rounds its survival chance to 16 bits on
+# graphics cards, which darkens long paths. This one scene keeps roulette, to see that the fault is the one simulated
+# (roulette.py). The batch keeps roulette too: its pictures are for detection only.
+FAULT_SCENE = "slab-white-roulette"
+NOTE = (
+    "white up to 0.43 % too dark on graphics cards; for detection only, not for colour"
+)
 # a part of the card crop with two plastics in one block and ridges, decoded pixels within the crop
 CARD_PATCH = (20, 30, 40, 40)
 CARD_SCENE = os.path.join(CARDRENDER, "render", "scenes", "card_0056.json")
@@ -181,11 +188,11 @@ def card_patch_scene():
 
 def measure(kind, name, tmp, hiprt):
     """SEEDS renders of one test scene on `kind`: a list of values per region."""
-    if name in ("slab-white", "slab-black"):
+    if name in ("slab-white", FAULT_SCENE, "slab-black"):
         case = next(
             c
             for c in check.cases("slabs")
-            if c["name"] == ("white6mm-ch1" if name == "slab-white" else "slab3")
+            if c["name"] == ("slab3" if name == "slab-black" else "white6mm-ch1")
         )
         scene, regions = check.cycles_scene(case, 0), check.REGIONS["slab"]
     elif name in ("seam-white", "seam-dark"):
@@ -211,6 +218,10 @@ def measure(kind, name, tmp, hiprt):
             scene, spec, cam["width"], cam["height"], cam["f"], (x, y, *CARD_PATCH[2:])
         )
         case, regions = dict(spp=CARD_SPP), dict(all=(0, CARD_PATCH[2]))
+    if name != FAULT_SCENE:
+        for setting in ("min_light_bounces", "min_transparent_bounces"):
+            setattr(scene.cycles, setting, check.CAP)
+            assert getattr(scene.cycles, setting) == check.CAP, setting
     use(scene, kind, hiprt)
     values, start = [], time.time()
     for k in range(SEEDS):
@@ -251,13 +262,16 @@ def label(kind, hiprt):
     return f"{names[kind]}, hardware ray tracing {'on' if hiprt else 'off'}"
 
 
-def verdicts(name, regions, values, expected):
+def verdicts(kind, name, regions, values, expected):
     out = []
     v = np.array(values)
     mean, se = v.mean(0), v.std(0, ddof=1) / np.sqrt(len(v)) / v.mean(0)
     for i, region in enumerate(regions):
         want = expected[name][region]
-        diff = mean[i] / want["value"] - 1
+        # only a graphics card has the fault: the processor must give the exact value
+        fault = 0.0 if kind == "CPU" else want.get("graphics_card_fault", 0.0)
+        value = want["value"] * (1 + fault)
+        diff = mean[i] / value - 1
         half = T15 * np.hypot(se[i], want["se"]) * (1 + diff)
         ok = bool(abs(diff) + half <= LIMIT and se[i] <= SE_LIMIT)
         out.append(
@@ -265,7 +279,7 @@ def verdicts(name, regions, values, expected):
                 scene=name,
                 region=region,
                 value=float(mean[i]),
-                expected=want["value"],
+                expected=value,
                 diff_percent=float(100 * diff),
                 half_percent=float(100 * half),
                 ok=ok,
@@ -283,7 +297,7 @@ def card_check(kind, hiprt, path, tmp):
         say(f"   check {k + 1} of {len(expected)}: {name} ...")
         start = time.time()
         regions, values = measure(kind, name, tmp, hiprt)
-        new = verdicts(name, regions, values, expected)
+        new = verdicts(kind, name, regions, values, expected)
         spent = time.time() - start
         for r in new:
             r["seconds"] = round(spent)
@@ -444,7 +458,7 @@ class Picture:
         """As views.run writes them, so that its readers take these pictures."""
         seed = seeds[0] - self.draw["seed"]
         facts = views.facts_of(self.draw, self.spec, samples, seed, self.scale, seconds)
-        return dict(facts, seeds=seeds)
+        return dict(facts, seeds=seeds, note=NOTE)
 
 
 def whole(groups):

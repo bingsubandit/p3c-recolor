@@ -6,6 +6,14 @@
       "source": "exact"
     }
   },
+  "slab-white-roulette": {
+    "all": {
+      "value": 0.8748976033001803,
+      "se": 0.0,
+      "source": "exact",
+      "graphics_card_fault": -0.00394
+    }
+  },
   "slab-black": {
     "all": {
       "value": 0.09349076857281574,
