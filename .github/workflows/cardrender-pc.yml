@@ -101,16 +101,19 @@ jobs:
           & $py "$d/tools/cardrender/detect/pc/pack.py" --import second/send got2
           if ($LASTEXITCODE) { exit 1 }
           @'
-          import json, sys, numpy as np
+          import numpy as np
+          # the scene is the same everywhere; the render's noise is not: with persistent data it depends on what was
+          # rendered before in the process (a stop), and it differs between systems
           a, b, linux = (f"{d}/scene-dev-fault000" for d in ("got1", "got2", "linux"))
           for name in ("groups", "halves"):
-              x, y, z = (np.load(f"{d}/{name}.npz") for d in (a, b, linux))
-              assert all(x[k].tobytes() == y[k].tobytes() for k in x.files), "stops and a dead card differ: " + name
-              for k in x.files:
-                  p, q = x[k].astype("f8"), z[k].astype("f8")
-                  mean = abs(p.mean() / q.mean() - 1)
-                  print(name, k, "share of values not identical to Linux %.4f, means differ %.2e" % ((p != q).mean(), mean))
-                  assert mean < 0.015, "not the same picture"
+              x = np.load(f"{linux}/{name}.npz")
+              for what, folder in (("after stops", a), ("after a dead card", b)):
+                  y = np.load(f"{folder}/{name}.npz")
+                  for k in x.files:
+                      p, q = y[k].astype("f8"), x[k].astype("f8")
+                      mean = abs(p.mean() / q.mean() - 1)
+                      print(what, name, k, "share of values not identical to Linux %.4f, means differ %.2e" % ((p != q).mean(), mean))
+                      assert mean < 0.015, "not the same picture"
           '@ | Set-Content cmp.py
           & $py cmp.py
           if ($LASTEXITCODE) { exit 1 }
