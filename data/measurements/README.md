@@ -1650,3 +1650,11 @@ DEVELOPMENT data, phone JPEG: never part of a score. Results: [`project/research
 - Outlines placed by hand, then the card's corners fitted to the cell edges; windows checked on an overlay (not stored, it shows the photo).
 - 272 rows in `measurements.json` with the role "development, phone JPEG": 102 for the grey card (6 patches and 45 points of the 50 % field per photo), 90 strip windows, 80 cells.
 - The RAW readings they are compared with (`APC_0106` to `0114`, `0121` to `0125`) come from the warm-light study and are not in the ledger yet.
+
+## 3A calibration card, development DNG photos, app card reader. Measured 2027-01-01
+
+DEVELOPMENT data: never part of a score. Script: `app/sims/s3a_dev_readings.sim.ts`.
+
+- Photos (private, not in the repository): `APC_0106` to `0109` (Dec 30, no cloth), `0110` to `0114` (Dec 31, back face, mirrored), `0121` to `0125` (received Jan 1, warm LED lamp).
+- Reader: the app's card reader with the own-black-strip rule, after the 3A.3 reader changes (local white, every black strip in the error). Per cell `rel` (0 = black strips, 1 = white strips), `relSe` and the card outline used.
+- Card found by the app's finder, else by a hand outline (`0110`, `0112`, `0114`, `0121`, `0124`, `0125`); with a hand outline the guards pass few cells. Cells the reader left unread have no row.
