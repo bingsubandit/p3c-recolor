@@ -13,6 +13,7 @@ import numpy as np
 
 import draw
 import noise
+import render
 import scene_list
 import setting
 import stage
@@ -389,6 +390,18 @@ class UpsideDown(unittest.TestCase):
         self.assertLess(far[0][1], face[0][1] - 5)
         self.assertEqual(summary.top_shift(face, face, far), 0)
         self.assertAlmostEqual(summary.top_shift([*far, *face[2:]], face, far), 1)
+
+
+class Region(unittest.TestCase):
+    def test_a_region_rendered_a_pixel_too_wide_is_cut_to_its_box(self):
+        picture = np.arange(11 * 9 * 3).reshape(9, 11, 3)
+        box = [4, 2, 10, 8]
+        np.testing.assert_array_equal(
+            render.region_only(picture, box), picture[:8, :10]
+        )
+        np.testing.assert_array_equal(
+            render.region_only(picture[:8, :10], box), picture[:8, :10]
+        )
 
 
 class Noise(unittest.TestCase):

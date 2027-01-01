@@ -39,6 +39,11 @@ def region(spec):
     return [int(v) for v in (*lo, *(hi - lo))]
 
 
+def region_only(picture, box):
+    """A render of the region of `box` at its asked size: Cycles may round the region up by a pixel."""
+    return picture[: box[3], : box[2]]
+
+
 def scene_of(path, name):
     with open(path) as f:
         return next(s for s in json.load(f)["scenes"] if s["scene"] == name)
@@ -77,7 +82,8 @@ def run(item, out, samples, background):
 
         def shoot(count, seed, part=None):
             get = views.shoot(blender, spec, tmp, count, seed, region=part)
-            return {g: get(f"Combined_{g}").astype("f2") for g in stage.GROUPS}
+            whole = {g: get(f"Combined_{g}").astype("f2") for g in stage.GROUPS}
+            return {g: region_only(v, box) for g, v in whole.items()} if part else whole
 
         picture = shoot(background, item["seed"])
         clock("picture")
