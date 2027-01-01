@@ -211,6 +211,7 @@ it('render pilot', () => {
         found: !!det.corners,
         reasons: det.reasons,
         corners: det.corners,
+        candidate: det.corners ? undefined : det.candidate,
         ms,
       };
       const seen = det.corners ?? det.candidate;

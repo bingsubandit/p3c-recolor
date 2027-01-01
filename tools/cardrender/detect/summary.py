@@ -18,8 +18,13 @@ import numpy as np
 import noise
 import stage
 
-# a placement counts as the card read upside down when the truth turned by 180 degrees fits it within half a cell
-UPSIDE_MM = 5.0
+# the app's DETECT_TOLERANCE_MM (cardDetectV2.ts): an accepted corner further off is wrong
+TOLERANCE_MM = 0.9
+# a placement within half a cell of the card (turned or not) is on the card; one further off is a miss of another kind
+ON_CARD_MM = 5.0
+# upside down if the outline's top edge has moved more than this share of the way from the face's top edge to the far
+# edge of the top face: halfway between the right outline (0) and the one that takes the top face for the face (1)
+UPSIDE_SHIFT = 0.5
 
 
 def load(folder, name):
@@ -46,9 +51,29 @@ def stats(photos, read, out):
     shutil.copy(os.path.join(read, "pilot.json"), out)
 
 
-def upside_down(row):
-    fit = row.get("fit")
-    return bool(fit and fit["turn"] == 2 and fit["mmTurned"] < UPSIDE_MM)
+def top_face(camera, plan):
+    """The far edge of the card's top face, left then right, in the app's pixel convention."""
+    depth, height = plan["size"]["depth"], plan["height"]
+    points = [(0, depth, height), (plan["width"], depth, height)]
+    return (stage.project(camera, points) - 0.5).tolist()
+
+
+def top_shift(outline, face, far):
+    """How far the outline's top edge has moved from the face's top edge towards the far edge of the top face, as a
+    share of that way. A card read upside down has its top edge there (about 1) and its bottom edge on the foot; the
+    finder puts the corners back into picture order, so their order does not show it."""
+    top = np.mean(face[:2], 0)
+    way = np.mean(far, 0) - top
+    return float((np.mean(outline[:2], 0) - top) @ way / (way @ way))
+
+
+def upside_down(row, face, far):
+    """Whether the row's outline (accepted, or the refused search's best) reads the card upside down."""
+    outline = row.get("corners") or row.get("candidate")
+    if not outline or row["fit"]["mm"] > ON_CARD_MM:
+        return False
+    xy = [[c["x"], c["y"]] if isinstance(c, dict) else c for c in outline]
+    return top_shift(xy, face, far) > UPSIDE_SHIFT
 
 
 def scene_of(folder):
@@ -56,6 +81,9 @@ def scene_of(folder):
     shots, made = load(folder, "shots.json"), load(folder, "stats.json")
     accepted = [r for r in rows if r["found"]]
     extra = [e for r in rows for e in r.get("extra", [])]
+    face = facts["truth"]["corners"]
+    far = top_face(facts["camera"], stage.card())
+    upside = lambda r: upside_down(r, face, far)
     median = lambda k: float(np.median([v[k] for v in made.values()])) if made else None
     return dict(
         scene=facts["scene"]["scene"],
@@ -65,9 +93,9 @@ def scene_of(folder):
         render_noise=float(np.median([s["render_noise"] for s in shots])),
         samples=facts["samples"],
         found=len(accepted),
-        wrong=sum(r["fit"]["mm"] > 0.9 for r in accepted),
-        upside_found=sum(upside_down(r) for r in accepted),
-        upside_refused=sum(upside_down(r) for r in rows if not r["found"]),
+        wrong=sum(r["fit"]["mm"] > TOLERANCE_MM or upside(r) for r in accepted),
+        upside_found=sum(upside(r) for r in accepted),
+        upside_refused=sum(upside(r) for r in rows if not r["found"]),
         extra=len(extra),
         extra_wrong=sum(e["wrong"] for e in extra),
         extra_cases=collections.Counter(e["case"] for e in extra if e["wrong"]),

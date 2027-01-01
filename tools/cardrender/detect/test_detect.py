@@ -16,6 +16,7 @@ import noise
 import scene_list
 import setting
 import stage
+import summary
 
 import blocks
 import scene as sc
@@ -234,6 +235,112 @@ class TestSet(unittest.TestCase):
             b = draw.listed(item)["behind"]
             beyond = item["levels"]["extent"] == "beyond"
             self.assertEqual(b["x0"] < 0 and b["x1"] > width, beyond, item["scene"])
+
+
+# photos 0110 to 0114 and 0121 to 0125 in the app's pixels, numbers only: the finder's outline, the face's corners and the
+# far edge of the top face as the pose fitted to the photo projects them; True: read upside down
+REAL_OUTLINES = [
+    (
+        "0110",
+        [[213, 441], [1706, 403], [1654, 668], [282, 713]],
+        [[217, 467], [1709, 429], [1658, 646], [279, 690]],
+        [[243, 439], [1679, 404]],
+        True,
+    ),
+    (
+        "0111",
+        [[456, 599], [1471, 590], [1443, 732], [483, 750]],
+        [[457, 601], [1472, 590], [1444, 733], [483, 750]],
+        [[468, 578], [1457, 569]],
+        False,
+    ),
+    (
+        "0112",
+        [[227, 497], [1742, 497], [1688, 764], [284, 772]],
+        [[232, 521], [1739, 520], [1691, 745], [280, 751]],
+        [[262, 498], [1708, 498]],
+        True,
+    ),
+    (
+        "0113",
+        [[354, 493], [1682, 492], [1627, 674], [396, 688]],
+        [[355, 492], [1683, 492], [1628, 676], [395, 690]],
+        [[372, 463], [1656, 465]],
+        False,
+    ),
+    (
+        "0114",
+        [[353, 594], [1758, 580], [1698, 763], [405, 783]],
+        [[353, 593], [1759, 578], [1699, 766], [404, 785]],
+        [[374, 558], [1731, 544]],
+        False,
+    ),
+    (
+        "0121",
+        [[578, 598], [1607, 630], [1567, 822], [617, 778]],
+        [[584, 623], [1602, 658], [1572, 799], [613, 756]],
+        [[599, 597], [1593, 630]],
+        True,
+    ),
+    (
+        "0122",
+        [[359, 589], [1748, 626], [1699, 832], [417, 771]],
+        [[359, 590], [1747, 627], [1702, 831], [416, 771]],
+        [[390, 559], [1732, 591]],
+        False,
+    ),
+    (
+        "0123",
+        [[298, 611], [1680, 629], [1629, 820], [342, 803]],
+        [[298, 610], [1681, 629], [1630, 820], [344, 805]],
+        [[323, 579], [1657, 598]],
+        False,
+    ),
+    (
+        "0124",
+        [[625, 578], [1641, 567], [1611, 759], [658, 756]],
+        [[629, 597], [1638, 588], [1615, 741], [655, 739]],
+        [[643, 577], [1626, 567]],
+        True,
+    ),
+    (
+        "0125",
+        [[615, 575], [1628, 562], [1600, 754], [647, 752]],
+        [[619, 593], [1626, 584], [1603, 736], [646, 735]],
+        [[633, 573], [1614, 563]],
+        True,
+    ),
+]
+
+
+class UpsideDown(unittest.TestCase):
+    def test_the_ten_real_outlines(self):
+        for number, outline, face, far, want in REAL_OUTLINES:
+            with self.subTest(number):
+                shift = summary.top_shift(outline, face, far)
+                # far from the limit of 0.5 on both sides
+                self.assertLess(abs(shift - want), 0.1)
+                row = dict(found=True, corners=outline, fit=dict(mm=1.0))
+                self.assertEqual(summary.upside_down(row, face, far), want)
+
+    def test_a_refused_search_counts_and_a_miss_elsewhere_does_not(self):
+        _, outline, face, far, _ = REAL_OUTLINES[0]
+        points = [dict(x=x, y=y) for x, y in outline]
+        row = dict(found=False, candidate=points, fit=dict(mm=1.9))
+        self.assertTrue(summary.upside_down(row, face, far))
+        self.assertFalse(summary.upside_down(row | dict(fit=dict(mm=40)), face, far))
+        self.assertFalse(summary.upside_down(dict(found=False), face, far))
+
+    def test_the_far_edge_is_the_top_faces_depth_away(self):
+        plan = stage.card()
+        view = dict(azimuth=0, elevation=30, roll=0, distance=200)
+        cam = stage.camera(view, plan)
+        face = stage.truth(cam, plan)["corners"]
+        far = summary.top_face(cam, plan)
+        # seen from above, the far edge lies higher in the picture
+        self.assertLess(far[0][1], face[0][1] - 5)
+        self.assertEqual(summary.top_shift(face, face, far), 0)
+        self.assertAlmostEqual(summary.top_shift([*far, *face[2:]], face, far), 1)
 
 
 class Noise(unittest.TestCase):
