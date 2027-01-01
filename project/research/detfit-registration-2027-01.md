@@ -1,6 +1,6 @@
 # Registration: the card fit solved without Monte Carlo noise (`lmmap`, deterministic)
 
-Written and committed before any registered run, and changed after a review, also before any run ("Changes after review" at the end). This uses the last permitted fit-search selection on Prusa's fitting set (`lmeb-predeclaration-2026-12.md`, "Cap"). Afterwards there is none before 1.0.
+Written and committed before any registered run, and changed after a review, also before any run ("Changes after review" at the end), and amended on Jan 1 after the first run of gate 0, before any fit was scored ("Gate 0"). This uses the last permitted fit-search selection on Prusa's fitting set (`lmeb-predeclaration-2026-12.md`, "Cap"). Afterwards there is none before 1.0.
 
 ## Why
 
@@ -10,12 +10,38 @@ The first attempt at plan step 3A.3 did not pass on R (5.25 against 1.5). On pho
 
 - **T:** the fit on `main` at commit `8582fd59` (`calibrate.ts`, `lmmap`).
 - **D:** the same objective, prior, bounds and start, solved by adding-doubling (single filaments) and the cell solver with adjoint slopes (mixes), coarse mesh first and fine mesh last, Marquardt damping from 1e-3, stopped when the expected remaining decrease is below (0.43 dE00)^2 / 2, at most 40 steps per stage (`app/src/lib/lightmodel/detfit/`). Not reachable from the app.
-- Code of D and of the scripts: commit `182bda4a` (branch `fit-det`). Mesh, cone, stop and damping are fixed there. The one exception: if gate 0 passes only with the 8 x 48 cone, D's cone becomes 8 x 48 in one further commit before parts S and P, with nothing else changed. That commit is named to the analysis (`FITDET_CONE_COMMIT`) and in the results. Nothing else is pushed to `fit-det` between gate 0 and the last job.
+- Code of D and of the scripts: commit `3ebe96c7` (branch `fit-det`). Mesh, cone (8 x 48, see gate 0), stop and damping are fixed there. Gate 0's run at 8 x 48, part S and part P run on one commit, the head of `fit-det` that holds this text; nothing is pushed to the branch between the first of these jobs and the last.
 - Both arms get the same readings and the same free filaments.
 
 ## Gate 0, solver (before any fit is scored)
 
-Every mixed card cell of five sets (brown, CMY, translucent, dark, matte) at 4 fresh parameter draws (draws 211 to 214 at mu_t x 1), plus one draw at mu_t x 0.3 (draw 215) and one at x 3 (draw 216): |solver - kernel at 3 million photons| at most max(3 standard errors, 0.5 %) per channel. If the 6 x 24 cone fails, all five sets are run at 8 x 48, once. If that fails, stop. Draws 201 to 206 are not used: a cell of draw 201 (translucent, cell 5) was computed in a rehearsal. Every record names its commit.
+Every mixed card cell of five sets (brown, CMY, translucent, dark, matte) at 4 fresh parameter draws (draws 211 to 214 at mu_t x 1), plus one draw at mu_t x 0.3 (draw 215) and one at x 3 (draw 216): |solver - kernel| per channel within a limit. Draws 201 to 206 are not used: a cell of draw 201 (translucent, cell 5) was computed in a rehearsal. Every record names its commit.
+
+### First run, 6 x 24 cone: FAIL (stays a FAIL)
+
+Run 53127078466 on commit `1dd6f424`, Jan 1: kernel at 3 million photons, limit max(3 standard errors, 0.5 %). 6 of 390 cells failed (brown 0, CMY 0, matte 1, translucent 3, dark 2); largest miss 1.18 %, every failing channel a dark one; mean of difference / standard error over the 1170 comparisons -0.52 (the solver reads low on average).
+
+Worst channel of each failed cell:
+
+| Set         | Draw | mu_t x | Cell | Filaments | Ratios        | solver - kernel | standard error | in standard errors |
+| ----------- | ---- | ------ | ---- | --------- | ------------- | --------------- | -------------- | ------------------ |
+| matte       | 215  | 0.3    | 10   | 2+3       | 0.85/0.15     | -1.16 %         | 0.27 %         | 4.3                |
+| translucent | 215  | 0.3    | 3    | 1+2+3     | 0.35/0.5/0.15 | -0.95 %         | 0.27 %         | 3.5                |
+| translucent | 215  | 0.3    | 6    | 1+3       | 0.85/0.15     | -1.18 %         | 0.32 %         | 3.7                |
+| translucent | 215  | 0.3    | 9    | 0+1+2     | 0.35/0.35/0.3 | -0.59 %         | 0.16 %         | 3.7                |
+| dark        | 215  | 0.3    | 13   | 0+1+2     | 0.15/0.2/0.65 | -0.72 %         | 0.23 %         | 3.1                |
+| dark        | 216  | 3      | 13   | 0+1+2     | 0.15/0.2/0.65 | -0.56 %         | 0.17 %         | 3.3                |
+
+### Amendment of Jan 1 (lead decision), and the run at 8 x 48
+
+The first rule was flawed as a test: with 1170 comparisons at max(3 standard errors, 0.5 %) a solver without any error expects 1.2 failures among them and fails the gate with about 70 % probability. Amended before any fit was scored, for the one run at the 8 x 48 cone:
+
+- kernel at 12 million photons a cell (was 3 million), which halves the standard error;
+- limit max(k standard errors, 0.5 %), k from a two-sided 5 % over all comparisons together (Bonferroni), computed in code from their count (`gate0Sigmas`; 4.09 for 1170).
+
+The amendment does not rescue the 6 x 24 result: under the corrected factor one of its cells (matte, 4.3 standard errors) still fails. The largest allowed miss falls from 1.08 % to about 0.74 %. The draws and kernel seeds are those of the first run.
+
+All five sets are run at 8 x 48 once. If any cell fails, stop.
 
 ## Part S, synthetic
 
@@ -54,7 +80,7 @@ Reported with no verdict: medians, 90th percentiles, the per-filament table of P
 
 ## Verdict
 
-Gate 0, S1 to S5, P1 and P2 must all pass (intersection-union, each at 0.05). Run once. A crashed job is rerun unchanged; nothing else is. A job that is missing, incomplete or given twice, a cone other than gate 0's, or a record of another commit than gate 0's (save the named 8 x 48 commit for parts S and P) give **no verdict**, never a pass.
+Gate 0, S1 to S5, P1 and P2 must all pass (intersection-union, each at 0.05). Run once. A crashed job is rerun unchanged; nothing else is. A job that is missing, incomplete or given twice, or a record of another cone or commit than gate 0's run at 8 x 48, give **no verdict**, never a pass. Records of the first run of gate 0 may be given too, at commit `1dd6f424` only.
 
 ## Threads and time limit
 
@@ -73,7 +99,7 @@ Gate 0, S1 to S5, P1 and P2 must all pass (intersection-union, each at 0.05). Ru
 4. Kernel seeds: predictions 7; truth colours from 20270102, its own seed for each card cell and evaluation mix.
 5. Medians of an even count are the mean of the two middle values. t quantile by the count of cards.
 6. S2, T: different seeds is the mean over all six ordered pairs of different seeds, same seed the mean over the three equal pairs. (b)'s 5.4 % is the number 0.054.
-7. S3: judged on each of the 40 fits, so on every card in both readings. "Next finer mesh" (`finerCell`): cone 8 x 48 (10 x 64 if D's is 8 x 48), 8 polar by 14 azimuth directions (6 by 10), tauZ 0.1 (0.15), hz 0.02 mm (0.03), tau0 0.14 (0.2), hx 0.14 mm (0.2), solver tolerance 1e-6 (1e-5); tolerance of the fit DET_TOLERANCE / 100. The limit is 0.43 as written. Whether these reference fits stopped by their tolerance is reported, not judged.
+7. S3: judged on each of the 40 fits, so on every card in both readings. "Next finer mesh" (`finerCell`): cone 10 x 64, 8 polar by 14 azimuth directions (D: 6 by 10), tauZ 0.1 (0.15), hz 0.02 mm (0.03), tau0 0.14 (0.2), hx 0.14 mm (0.2), solver tolerance 1e-6 (1e-5); tolerance of the fit DET_TOLERANCE / 100. The limit is 0.43 as written. Whether these reference fits stopped by their tolerance is reported, not judged.
 8. The start at the truth: D's own meshes and stop, prior and bounds still centred on the estimate. A card counts if either reading ends more than 0.43 away.
 9. S4 covers the 40 D fits of part S. An unconverged D fit on Prusa's rows is scored as it is and counted in the report.
 10. S5, dev-box scale: every job of part S first runs one fixed reference fit (D on the brown card, draw 1, on the 6 x 24 cone whatever D's cone is, so a change of cone cannot move the scale). A fit's time is multiplied by 18.9 s (that fit on the dev box, measured Jan 1 with other work running) over the job's own reference time. "One thread": the rows are solved on one thread.
@@ -88,11 +114,13 @@ Gate 0, S1 to S5, P1 and P2 must all pass (intersection-union, each at 0.05). Ru
 
   - Synthetic: truth number 1 of all five sets, both readings (truth colours at 200 000 photons, so not the registered run). S1 to S5 could all be computed: D minus T of the error to the truth negative on all 5 cards (mean -0.51), D between readings median 0.70 against T's 0.91, finer-mesh distance at most 0.06, all 10 D fits stopped by tolerance, as did all 10 reference fits. Truth numbers 2 and 3 were not rehearsed with these scripts (time).
   - Invented rows, the first fold: one T fit took 3 min on the dev box. D had not ended after 87 min and about 48 accepted steps (26 on the coarse mesh), its summed dE00 unchanged to 0.01 for the last 15 or so, and was stopped. These rows come from a crude mixing rule, so their misfit is not that of Prusa's; whether D ends by its tolerance on real rows is not known.
+  - Gate 0 at 6 x 24: the table above.
+  - The rehearsals above ran D at the 6 x 24 cone. At 8 x 48 one D fit of the brown card on one thread took 40 s on the dev box, against 19 to 23 s at 6 x 24.
   - After the review, the same fold with the worker threads on the 4-core dev box: the same 26 coarse steps in about 2 min (5 min on one thread), fine steps from about 25 s, and a D fit with the limit set to 5 min ended at 311 s with stop `deadline`, scored as unconverged. T took 3 min.
 
 ## Jobs
 
-`sim.yml` on branch `fit-det`. Gate 0 first; S and P only if it passes. At most 6 jobs at once: one dispatch after the other. Every dispatch sets `timeout=360`:
+`sim.yml` on branch `fit-det`. Gate 0 first; S and P only if it passes, on the same commit. At most 6 jobs at once: one dispatch after the other. Every dispatch sets `timeout=360`:
 
 ```
 S=sims/vitest.sims.config.ts
@@ -107,16 +135,16 @@ run fitdet-prusa '["FOLD=0","FOLD=1","FOLD=2","FOLD=3","FOLD=4","FOLD=5"]'
 for a in 0 6 12 18; do run fitdet-prusa-lofo "$(seq $a $((a + 5)) | sed 's/.*/"PART=&"/' | paste -sd, | sed 's/.*/[&]/')"; done
 ```
 
-The 8 x 48 run of gate 0 uses variants `SET=brown CONE=8x48` and so on, on the same commit.
+| Run                 | Jobs              | Expected each                                                                        | Sum        |
+| ------------------- | ----------------- | ------------------------------------------------------------------------------------ | ---------- |
+| `fitdet-gate0`      | 5 (per set)       | 1 to 3.5 h (four times the kernel photons of the first run, which took 13 to 53 min) | 13 h       |
+| `fitdet-synthetic`  | 5 (per set)       | 1.5 to 3 h (the kernel's truth colours are the larger part)                          | 12 h       |
+| `fitdet-prusa`      | 6 (per fold)      | 1.5 to 2.5 h                                                                         | 9 to 15 h  |
+| `fitdet-prusa-lofo` | 24 (per filament) | 1 to 2.5 h                                                                           | 24 to 60 h |
 
-| Run                 | Jobs              | Expected each                                                                | Sum        |
-| ------------------- | ----------------- | ---------------------------------------------------------------------------- | ---------- |
-| `fitdet-gate0`      | 5 (per set)       | 35 min (not rehearsed here)                                                  | 3 h        |
-| `fitdet-synthetic`  | 5 (per set)       | 1.5 to 3 h (brown about 3 h; the kernel's truth colours are the larger part) | 12 h       |
-| `fitdet-prusa`      | 6 (per fold)      | 1 to 1.5 h                                                                   | 6 to 9 h   |
-| `fitdet-prusa-lofo` | 24 (per filament) | 0.7 to 1.5 h                                                                 | 17 to 36 h |
+About 60 to 100 runner hours. Gate 0 is extrapolated from its first run, the rest from rehearsals on the loaded dev box, with the 8 x 48 cone taken as up to twice the time of a D fit. No job is split further: the longest expected gate-0 job is under 4 h, the limit is 6 h, and the worst case the 5 h limit of D allows is about 5.5 h for a P job.
 
-About 40 to 60 runner hours, extrapolated from the rehearsal on the loaded dev box. The worst case the 5 h limit allows is about 5.5 h for a P job.
+S5's limit stays 90 s. The largest set medians of the rehearsal at 6 x 24 were about 31 dev-box seconds (dark, matte), so about 60 s is expected at 8 x 48.
 
 Then, on any machine, over the unzipped artifacts of all runs: `FITDET_IN=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/fitdet-analysis.sim.ts --disableConsoleIntercept`.
 
@@ -135,3 +163,5 @@ All from a review of this text and the scripts before any registered run; no gat
 5. Gate-0 records name their commit and the analysis checks it.
 6. D's rows on 4 worker threads, and the 5 h limit of a D fit.
 7. S2 has a second condition, against T with the same seed (stricter on D; lead decision).
+
+After the first run of gate 0, before any fit was scored: the gate's rule (above), D's cone 8 x 48 in one commit with it, and so a finer mesh of 10 x 64 for S3 and one commit for the whole run.
