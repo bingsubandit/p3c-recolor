@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { scene: seam-white, first: 501 }
@@ -49,7 +50,7 @@ jobs:
       - name: Measure
         run: |
           python tools/cardrender/cycles/pc/expected.py part part.json ${{ matrix.scene }} ${{ matrix.first }} \
-            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+            > render.log || { tail -n 50 render.log; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: expected-${{ matrix.scene }}-${{ matrix.first }}

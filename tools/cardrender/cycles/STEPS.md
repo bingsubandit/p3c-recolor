@@ -633,3 +633,16 @@ gfx1201, and its programs are in the zip):
   pictures stay in `results/` and are not packed.
 - `expected.json`'s measured values are made by `pc/expected.py` (workflow "Card render detection scene", task
   `expected`).
+
+**Open: 5.2.6 fails the white furnace of the rough surface** (run 53099894242, Windows runner's processor; the same on
+Linux). The six slabs and seams before it pass. Same scene (`furnace.slab`, alpha 0.2, MULTI_GGX, 4 seeds of 768),
+processor, mean minus 1:
+
+| surface               | 5.2.6    | 5.3.1    |
+| --------------------- | -------- | -------- |
+| MULTI_GGX, alpha 0.2  | -1.076 % | +0.023 % |
+| MULTI_GGX, alpha 0.01 | +0.031 % | +0.005 % |
+
+The value 1 is exact (nothing absorbs), so no measured value is at fault. 5.3 made Cycles' energy compensation tables
+for rough glass finer (32 x 32 x 32 from 16 x 16 x 16). So neither version meets every line on a graphics card as the
+package renders now. The limit is unchanged; the package must not be sent until this is decided.
