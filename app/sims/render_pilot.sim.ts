@@ -166,6 +166,8 @@ it('render pilot', () => {
   };
   const others = process.env.EXTRA ? otherLayouts(layoutOf(plan)) : [];
   const rows: unknown[] = [];
+  // also of a scene whose every photo was left out
+  writeFileSync(join(out, 'pilot.json'), '[]');
   for (const file of readdirSync(from).sort()) {
     if (!file.endsWith('.detect-only.dng')) continue;
     const name = file.replace('.detect-only.dng', '');
