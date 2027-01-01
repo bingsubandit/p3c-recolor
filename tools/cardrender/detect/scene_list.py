@@ -23,6 +23,7 @@ DEV_SALT = "finder-dev-1"
 POOL = 400
 SAMPLES, BACKGROUND = 256, 64
 CARDS_DEV, ORDINARY_LOCKED, CARDS_LOCKED, NONE = 32, 48, 24, {"dev": 18, "locked": 24}
+ORDINARY_DEV = 12
 # level: weight of its risk. 3 = known to fail or to give a wrong reading, 2 = suspected from the finder's code,
 # 1 = ordinary. They set the order only, never which pairs are covered in the end.
 CARD = dict(
@@ -271,6 +272,14 @@ def build(part="dev", freeze=None):
         for x, take in lists:
             out += x[:take]
             del x[:take]
+    if part == "dev":
+        # ordinary scenes, drawn by the locked ones' rule (independent levels and numbers) from the development salt; a
+        # stream of their own and at the end, so that the scenes before them stay as they are
+        own = np.random.default_rng(seed(salt, part, "ordinary"))
+        levels = independent(ORDINARY_DEV, own)
+        for k, (c, u) in enumerate(zip(levels, own.random((ORDINARY_DEV, 17)))):
+            drawn = fill(c, u, k, salt)
+            out.append(item(k, "ordinary", k) | dict(levels=c, draw=drawn))
     return dict(salt=salt, part=part, scenes=out)
 
 

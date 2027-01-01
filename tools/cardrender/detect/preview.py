@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every scene of the development list small and with few samples, each as its first photo is exposed (no camera chain),
-on one contact sheet per kind (fault, hard, none): to look at before any full render.
+on one contact sheet per kind (fault, hard, none, ordinary): to look at before any full render.
 
 python preview.py OUT [--scenes FIRST-LAST] [--samples N]"""
 
@@ -71,7 +71,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument(
-        "--scenes", default="0-55", help="positions of the list, FIRST-LAST"
+        "--scenes", default="0-67", help="positions of the list, FIRST-LAST"
     )
     ap.add_argument("--samples", type=int, default=SAMPLES)
     a = ap.parse_args()

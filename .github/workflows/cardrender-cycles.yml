@@ -2,7 +2,7 @@ name: Card render detection scenes
 # The card finder's rendered test set (tools/cardrender/detect, scene_list.py): one scene per job, rendered with
 # Blender Cycles on the CPU, then made into photos and read by the app's decoder and card finder, and a summary.
 # mode "twins" renders the eight twins of real photos (twin.py) and runs the regression check on them; its job
-# "summary" fails if the check does. mode "preview" renders the development scenes of `range` (default here: give 0-55)
+# "summary" fails if the check does. mode "preview" renders the development scenes of `range` (default here: give 0-67)
 # small in one job, one contact sheet per kind, to look at before any full render. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
 # For card DETECTION only, never colour. Start by hand.
 on:
@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 10
       matrix:
         scene: ${{ fromJSON(needs.list.outputs.scenes) }}
     steps:
@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 10
       matrix:
         scene: ${{ fromJSON(needs.list.outputs.scenes) }}
     steps:

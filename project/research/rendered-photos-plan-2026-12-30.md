@@ -205,11 +205,11 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   the real cells' (median lighting, one scene's crop), the random walk about 690. "Not equal, out" above **stays** for
   colour and line contrast: it misses part of the darkening at strip edges and at the foot. Base colours come from the
   exact slab solution (`detect/surface.py`).
-- **Rendered on GitHub's runners**, one scene a job, at most 6 at once (`.github/workflows/cardrender-cycles.yml`), not
+- **Rendered on GitHub's runners**, one scene a job, at most 10 at once (`.github/workflows/cardrender-cycles.yml`), not
   on the owner's PC: no fault of its graphics card, nothing to upload. The PC folder pauses; it is needed only if exact
   colour renders are wanted. Blender 5.3.1 on the processor.
-- **List** (`detect/scene_list.py`): development, 56 scenes (6 known-fault ones first, then hard ones and ones without a
-  readable card, two to one); locked, 96 scenes, salted with the finder's freeze commit, which it refuses to do without.
+- **List** (`detect/scene_list.py`): development, 68 scenes (6 known-fault ones first, then hard ones and ones without a
+  readable card, two to one, then 12 ordinary ones drawn like the locked ordinary ones); locked, 96 scenes, salted with the finder's freeze commit, which it refuses to do without.
   Levels are a risk-weighted covering array of strength 2, numbers inside a level a scrambled Sobol sequence.
 - **Photos:** 16 per scene. A photo whose render noise on the card's cells is over 0.6 grey levels is left out and
   counted; over a quarter left out before that doubles the card's samples (256 to 512).
@@ -231,6 +231,8 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   wrong.
 - **Lamps** of a listed scene are as bright as the room on a surface turned to them; on the card's face, as before, a
   lamp behind it would be endlessly bright (it stored infinite light).
+- **Known simplifications**, left as they are (they get no rate): some scenes are dim; fingers are smooth rods without
+  joints; covers are flat slabs or plain cloth; a lying card is hardly recognisable.
 - **Look before rendering** (workflow mode `preview`): every development scene small, on one sheet per kind.
 - **Ranges of the photos and the scene** (from the ten development photos: 0110 to 0114, 0121 to 0125, unless
   marked): card's white 0.35 to 0.75 of full level, its cast r/g 0.92 to 1.03 and b/g 0.85 to 0.97, ISO 100 to 200, camera

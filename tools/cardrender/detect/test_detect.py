@@ -2,7 +2,9 @@
 """The detection scenes: a draw follows from its seed, the face is all card with the print's edge places, the truth's
 corners are inside the frame, and every lamp faces the card in its own light group."""
 
+import hashlib
 import json
+import re
 import os
 import subprocess
 import sys
@@ -183,7 +185,7 @@ class Scene(unittest.TestCase):
 class TestSet(unittest.TestCase):
     def test_the_development_list(self):
         self.assertEqual(scene_list.build()["scenes"], LIST)
-        self.assertEqual(len(LIST), 56)
+        self.assertEqual(len(LIST), 68)
         self.assertEqual(
             [s["scene"] for s in LIST[:6]], [f"dev-fault00{i}" for i in range(6)]
         )
@@ -195,6 +197,23 @@ class TestSet(unittest.TestCase):
         a, b = (scene_list.build("locked", c * 40)["scenes"] for c in "ab")
         self.assertEqual(len(a), 96)
         self.assertNotEqual([s["seed"] for s in a], [s["seed"] for s in b])
+
+    def test_no_development_scene_is_a_locked_one(self):
+        # the locked salt is a commit's hash, which the development salt cannot be; with a stand-in, by hash only
+        self.assertIsNone(re.fullmatch("[0-9a-f]{40}", scene_list.DEV_SALT))
+
+        def hashes(scenes):
+            parts = ([s["seed"], s["levels"], s["draw"]] for s in scenes)
+            return {
+                hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
+                for p in parts
+            }
+
+        ordinary = [s for s in LIST if "ordinary" in s["scene"]]
+        self.assertEqual(len(ordinary), scene_list.ORDINARY_DEV)
+        self.assertEqual(LIST[-len(ordinary) :], ordinary)
+        locked = scene_list.build("locked", "a" * 40)["scenes"]
+        self.assertFalse(hashes(ordinary) & hashes(locked))
 
     def test_faults_of_one_seed_differ_in_their_named_levels_only(self):
         touch, gap, back = (draw.listed(s) for s in LIST[:3])
