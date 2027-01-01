@@ -43,8 +43,10 @@ def scene(name):
     return d
 
 
-BG = [2, 2, 4]
-CARD = [16, 16, 32, 64, 128, 256, 512]
+KIND = os.environ.get('KIND', 'walk')
+DEN = KIND == 'den'
+BG = [4, 4] if DEN else [8, 8, 16, 32]
+CARD = [] if DEN else [64, 64, 128, 256]
 SIZES = list(np.cumsum(CARD))
 
 
@@ -61,11 +63,17 @@ def box_of(spec):
 def render(name, seed, out, minutes):
     import bpy, scene as sc
     os.makedirs(out, exist_ok=True)
+    if not DEN:
+        import fs_surface; fs_surface.use(KIND)
     draw = scene(name); spec = stage.spec(draw); start = time.time(); rows = []; cam = spec["camera"]
     box = box_of(spec)
     with tempfile.TemporaryDirectory() as tmp:
         b = views.prepare(draw, spec, tmp)
         b.render.use_persistent_data = True
+        if DEN:
+            b.view_layers[0].cycles.denoising_store_passes = True
+        else:
+            b.cycles.caustics_reflective = b.cycles.caustics_refractive = False
         rows.append(("build", 0, time.time() - start))
 
         def one(path, n, sd, region):
@@ -75,7 +83,8 @@ def render(name, seed, out, minutes):
             b.render.filepath = os.path.join(tmp, "shot.exr")
             bpy.ops.render.render(write_still=True)
             ch = views.read_exr(b.render.filepath)
-            np.savez(path, **{g: np.stack([ch[f"ViewLayer.Combined_{g}.{c}"] for c in "RGB"], -1).astype("f2") for g in stage.GROUPS})
+            guides = {"albedo": np.stack([ch[f"ViewLayer.Denoising Albedo.{c}"] for c in "RGB"], -1), "normal": np.stack([ch[f"ViewLayer.Denoising Normal.{c}"] for c in "XYZ"], -1)} if DEN else {}
+            np.savez(path, **guides, **{g: np.stack([ch[f"ViewLayer.Combined_{g}.{c}"] for c in "RGB"], -1).astype("f2") for g in stage.GROUPS})
             rows.append((os.path.basename(path), n, (time.time() - t) / n)); print("TIMES", rows[-1], flush=True)
             return rows[-1][2]
         for k, n in enumerate(BG):
@@ -101,12 +110,16 @@ def photos(src, out, tagdir):
             p = os.path.join(src, f"{prefix}{k}.npz")
             if not os.path.exists(p):
                 return
-            z = np.load(p); part = {g: z[g].astype("f4") * size for g in stage.GROUPS}
+            z = np.load(p); part = {g: z[g].astype("f4") * size for g in z.files}
             total = part if total is None else {g: total[g] + part[g] for g in part}; n += size
-            yield n, {g: v / n for g, v in total.items()}, not os.path.exists(os.path.join(src, f"{prefix}{k + 1}.npz"))
+            mean = {g: v / n for g, v in total.items()}
+            if DEN:
+                import denoise
+                d = denoise.Denoiser(); mean = {g: d(mean[g], mean["albedo"], mean["normal"]) for g in stage.GROUPS}
+            yield n, mean, not os.path.exists(os.path.join(src, f"{prefix}{k + 1}.npz"))
 
     def shots(mean, tag, kinds):
-        for i in range(8):
+        for i in range(16):
             for kind in kinds:
                 if kind == "z" and i > 3:
                     continue
@@ -117,13 +130,13 @@ def photos(src, out, tagdir):
                 json.dump(dict(facts["truth"], drawn=drawn, source="rendered"), open(os.path.join(out, name + ".truth.json"), "w"))
                 print(name, flush=True)
     for n, ground, last in means("g", BG):
-        if not last:
-            shots(ground, f"g{n:03d}c{n:04d}", "z")
+        if DEN:
+            shots(ground, f"{KIND}{os.environ.get('SEED', '0')}c{n:04d}", "ns" if last else "n")
     for n, card, last in means("c", CARD):
         whole = {g: v.copy() for g, v in ground.items()}
         for g in whole:
             whole[g][y0:y0 + h, x0:x0 + w] = card[g]
-        shots(whole, f"g{sum(BG):03d}c{n:04d}", "nzs" if last else "nz")
+        shots(whole, f"{KIND}{os.environ.get('SEED', '0')}c{n:04d}", "ns" if last else "n")
 
 
 if __name__ == "__main__":
