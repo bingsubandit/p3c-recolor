@@ -33,7 +33,7 @@ export const DETECTOR_VERSION = 'back-lit-dll-2026-12-15-gn-converged';
 /** Version id of the frozen test-only copy of the detector at c8d0bf1^ (tests/fixtures/frozenDetector). */
 export const DETECTOR_VERSION_PRE_C8D0BF1 =
   'back-lit-dll-2026-12-15-pre-c8d0bf1';
-export const MEASURE_VERSION = 'card-rel-v3';
+export const MEASURE_VERSION = 'card-rel-v4';
 
 export interface Decoded {
   image: ImageLike;

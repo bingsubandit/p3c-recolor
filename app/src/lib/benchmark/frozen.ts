@@ -33,7 +33,11 @@ export const FROZEN_FILES_V3 = {
   targets: `${FROZEN_DIR}/dec13/targets-v3.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v3.json`,
 } as const;
-/** targets-v4: the reader card-rel-v3 (job 1 Amendment 7), the combine rule of v2; the job-1 calibration inputs. */
+/**
+ * targets-v4: the reader card-rel-v3 (job 1 Amendment 7), the combine rule of v2; the job-1 calibration inputs. The
+ * reader has changed since (card-rel-v4): these files are rebuilt from the photos at `FROZEN_V4_COMMIT`.
+ */
+export const FROZEN_V4_COMMIT = 'e39eb840';
 export const FROZEN_FILES_V4 = {
   targets: `${FROZEN_DIR}/dec13/targets-v4.json`,
   mask: `${FROZEN_DIR}/dec13/mask-v4.json`,

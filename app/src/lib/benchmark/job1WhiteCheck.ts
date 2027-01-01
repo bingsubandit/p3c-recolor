@@ -13,7 +13,7 @@ import {
   stripWin,
   whiteWindowKeys,
   type Corners,
-} from '../calibration/cardMeasure';
+} from './cardMeasureV2';
 import { CLIP_LIN, type ImageLike } from '../calibration/measure';
 import { measureCard as measureCardV1 } from './cardMeasureV1';
 
