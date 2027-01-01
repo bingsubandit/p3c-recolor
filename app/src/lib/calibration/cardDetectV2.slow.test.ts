@@ -134,3 +134,33 @@ describe('next card finder: which way up under a dark cloth', () => {
     }
   }, 240_000);
 });
+
+describe('next card finder: a photo cropped to one side', () => {
+  // the picture's centre is then not the lens's axis; a fit that took it for one would stretch the card's height
+  it('finds the card where it is', () => {
+    const sc = renderScene(plan, {
+      ...scene,
+      width: 1600,
+      height: 1400,
+      pitch: 25,
+      size: 0.55,
+      cx: 0.35,
+      cy: 0.7,
+    });
+    const width = 1100,
+      height = 500,
+      x0 = 0,
+      y0 = 1400 - 560;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width * 4; x++)
+        data[4 * y * width + x] = sc.image.data[
+          4 * (y0 + y) * 1600 + x
+        ] as number;
+    const truth = sc.corners.map((c) => ({ x: c.x - x0, y: c.y - y0 }));
+    const f35 = (1.2 * 1600 * Math.hypot(36, 24)) / Math.hypot(1600, 1400);
+    const d = detectCard({ width, height, data }, plan, { f35 });
+    expect(d.reasons).toEqual([]);
+    expect(worst(d.corners!, truth)).toBeLessThanOrEqual(1.5);
+  }, 240_000);
+});
