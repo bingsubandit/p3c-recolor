@@ -28,7 +28,7 @@ function view(up: number): number[] {
     -width / 2,
     (-height / 2) * Math.cos(a),
     200 - (height / 2) * Math.sin(a),
-    lens.lnF,
+    ...lens.mean,
   ];
 }
 /** the same view with the camera rolled by half a turn: the card stands on its head in the picture */
@@ -42,11 +42,10 @@ const onItsHead = (p: number[]) => {
 const sure = Array.from({ length: POSE_PARAMS }, () =>
   new Array<number>(POSE_PARAMS).fill(0),
 );
-const above = (p: number[]) =>
-  Math.exp(logCameraAbove(p, sure, lens, height, width));
+const above = (p: number[]) => Math.exp(logCameraAbove(p, sure, height));
 
 const corners = (p: number[]) => {
-  const at = posePoint(p, lens, 1);
+  const at = posePoint(p, 1);
   return [
     at(0, 0, 0)!,
     at(width, 0, 0)!,
@@ -58,7 +57,7 @@ const corners = (p: number[]) => {
 describe('the pose of the card', () => {
   it('projects the face as its homography does', () => {
     const p = view(20);
-    const Hp = poseHomography(p, lens)!;
+    const Hp = poseHomography(p)!;
     const q = cardHomography(width, height, [...corners(p)])!;
     Hp.forEach((x, i) => expect(x).toBeCloseTo(q[i], 6));
   });
@@ -87,8 +86,8 @@ describe('the pose of the card', () => {
 
   it('shifts along the face', () => {
     const p = view(10);
-    const at = posePoint(p, lens, 1);
-    const moved = posePoint(shiftPose(p, 29), lens, 1);
+    const at = posePoint(p, 1);
+    const moved = posePoint(shiftPose(p, 29), 1);
     expect(moved(0, 0, 0)!.x).toBeCloseTo(at(29, 0, 0)!.x, 6);
   });
 
@@ -105,7 +104,7 @@ describe('the pose of the card', () => {
   });
 
   it('knows less without the focal length', () => {
-    expect(lensOf(W, H).sigma).toBeGreaterThan(lensOf(W, H, 26).sigma);
-    expect(lensOf(W, H).lnF).toBeCloseTo(lens.lnF, 12);
+    expect(lensOf(W, H).sigma[0]).toBeGreaterThan(lensOf(W, H, 26).sigma[0]);
+    expect(lensOf(W, H).mean[0]).toBeCloseTo(lens.mean[0], 12);
   });
 });

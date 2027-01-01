@@ -635,11 +635,6 @@ export function CardMarker({
         setCorners(d.corners);
         setCornerCov(d.cov);
         setPhase('found');
-        setDetectNote(
-          d.reasons.length
-            ? `Check that corner 1 is the card's top left: ${d.reasons.join('; ')}.`
-            : null,
-        );
       } else {
         searchRefused.current = true;
         setPhase('manual');
