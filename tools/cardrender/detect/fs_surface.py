@@ -22,12 +22,18 @@ def use(kind):
         p.distribution = "MULTI_GGX"; p.inputs["Roughness"].default_value = rough; p.inputs["IOR"].default_value = IOR
         links.new(p.outputs[0], out.inputs["Surface"])
         sigma = np.array([m["sigma_t"] for m in mats], "f8"); w = np.array([m["albedo"] for m in mats], "f8")
-        A = colour_of(w); radius = 1 / (sigma * stretch(A))
-        if kind == "walk":
+        A = colour_of(w)
+        if kind in ("walkx", "opaquex"):  # the outside reflectance of the exact slab (cycles/exact.py), surface shine taken off
+            import exact
+            f0 = ((IOR - 1) / (IOR + 1)) ** 2
+            A = np.array([[(exact.radiance(a, b, 6.0, 32, 26) - f0) / (1 - f0) for a, b in zip(x, y)] for x, y in zip(sigma, w)])
+            A = np.clip(A, 0.001, 0.99)
+        radius = 1 / (sigma * stretch(A))
+        if kind.startswith("walk"):
             p.subsurface_method = "RANDOM_WALK"; p.inputs["Subsurface Weight"].default_value = 1.0
             p.inputs["Subsurface Scale"].default_value = 1.0
         parts = {"Base Color": A}
-        if kind == "walk":
+        if kind.startswith("walk"):
             parts["Subsurface Radius"] = radius
         used = np.unique(cells)
         if len(used) == 1:

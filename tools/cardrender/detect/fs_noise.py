@@ -99,7 +99,7 @@ def render(name, seed, out, minutes):
 
 def photos(src, out, tagdir):
     import glob
-    import dng, snap
+    import snap, dng
     os.makedirs(out, exist_ok=True)
     full = json.load(open(os.path.join(src, "facts.json"))); facts = full["facts"]; x0, y0, w, h = full["box"]
     tags = dict(json.load(open(sorted(glob.glob(tagdir + "/*.json"))[0])), Orientation=1)

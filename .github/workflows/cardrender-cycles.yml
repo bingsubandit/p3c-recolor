@@ -20,12 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { scene: touch, seed: 0, kind: walk }
-          - { scene: gap, seed: 0, kind: walk }
-          - { scene: touch, seed: 1, kind: walk }
+          - { scene: touch, seed: 0, kind: walkx }
+          - { scene: gap, seed: 0, kind: walkx }
+          - { scene: touch, seed: 1, kind: walkx }
           - { scene: touch, seed: 0, kind: den }
           - { scene: gap, seed: 0, kind: den }
-          - { scene: line, seed: 0, kind: walk }
+          - { scene: line, seed: 0, kind: walkx }
     env:
       KIND: ${{ matrix.kind }}
       SEED: ${{ matrix.seed }}
@@ -62,7 +62,7 @@ jobs:
             npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
       - if: always()
         run: |
-          mkdir -p out/raw && cp raw/facts.json out/ && (mv raw/c*.npz out/raw/ || true) ; rm -f out/read/*s-*.rgba out/read/*-0[4-9].rgba out/read/*-1?.rgba; rm -f out/photos/*.dng out/read/*.green out/read/*.luma
+          mkdir -p out/raw && cp raw/facts.json out/ && (mv raw/*.npz out/raw/ || true) ; rm -f out/read/*s-*.rgba out/read/*-0[4-9].rgba out/read/*-1?.rgba; rm -f out/photos/*.dng out/read/*.green out/read/*.luma
       - uses: actions/upload-artifact@v4
         if: always()
         with:
