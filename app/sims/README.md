@@ -24,6 +24,10 @@ Sims of the removed v2 fit engine, joint photometric fit, GPU kernel and robust 
 - `sims/s3c_intake.sim.ts` (library `src/lib/calibration/s3c/s3cIntake.ts`, folder runner `sims/lib/s3cIntakeFolder.ts`): the coupon intake from the owner's photos and clicks; writes `project/test-prints/s3c-job1/measurements.json` only when complete; refuses a rehearsal manifest on the real path.
 - `sims/s3c_intake_rehearsal.sim.ts` (`s3cSynth.ts`, `s3cCells.ts`, `s3cDecision.ts`): the rehearsal on synthetic renders, scratch output only; record `project/rehearsals/s3c-2026-12-21.md`.
 
+## Deterministic card fit (plan 3A.3, fit repair)
+
+- `sims/fitdet-gate0.sim.ts` (sets in `tests/helpers/detFitSets.ts`): the cell solver of `src/lib/lightmodel/detfit/` against the kernel at 3 million photons, one job per set (`SET=`, `CONE=`). Dispatch only after its registration is committed and reviewed.
+
 ## Evaluation print of any set (plan 3A.3)
 
 - `sims/eval_rehearsal.sim.ts`: the whole chain for the 3A set on synthetic readings (card, the live fit, mixes, plate, freeze, photos, score); env in its header. Slow; run it on Actions.
