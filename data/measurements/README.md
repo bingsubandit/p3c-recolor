@@ -1638,3 +1638,15 @@ Photos APC_0075 to 0099; 12 accepted (card A: 0083 to 0088; card B: 0077 to 0082
 | B    | cell14 | Cyan 30% · Magenta 45% · Yellow 25%  | 0.1731 0.1048 0.0719    | 0.0073 0.0075 0.0086 |
 | B    | cell15 | Cyan 25% · Yellow 45% · White 30%    | 0.2877 0.4859 0.0888    | 0.0080 0.0078 0.0090 |
 | B    | cell16 | Magenta 15% · Yellow 15% · White 70% | 0.8723 0.5192 0.3748    | 0.0159 0.0097 0.0096 |
+
+## Grey card and 3A calibration card, five phone JPEGs (taken Dec 30 2026 and received Jan 1 2027). Measured 2027-01-01
+
+DEVELOPMENT data, phone JPEG: never part of a score. Results: [`project/research/grey-card-2027-01-01.md`](../../project/research/grey-card-2027-01-01.md). Script: `scripts/greycard_jpeg.py`.
+
+- Photos (private, not in the repository): `IMG_2935`, `IMG_2936` (grey card flat, calibration card standing, no cloth, Display P3); `16`, `17`, `18` (calibration card with dark cloth, no grey card, sRGB, no time in the file). About 2000 px wide.
+- Grey card: Datacolor SCK3-GC1. Published Lab of patches 1E to 6E and of the 50 % field (4D). The maker names no light; for these greys the choice between D50 and D65 changes the reflectance by about 1 % or less.
+- Normalisation, grey card and strips: none; encoded medians (0 to 255) in the file's own colour space.
+- Normalisation, cells: encoded medians, and `rel` = plain sRGB decoding, linear sRGB, 0 = black strips (interpolated in the logarithm between the neighbours), 1 = white strips (straight line between the neighbours, times 1.01). No reflection or edge guards were applied.
+- Outlines placed by hand, then the card's corners fitted to the cell edges; windows checked on an overlay (not stored, it shows the photo).
+- 272 rows in `measurements.json` with the role "development, phone JPEG": 102 for the grey card (6 patches and 45 points of the 50 % field per photo), 90 strip windows, 80 cells.
+- The RAW readings they are compared with (`APC_0106` to `0114`, `0121` to `0125`) come from the warm-light study and are not in the ledger yet.
