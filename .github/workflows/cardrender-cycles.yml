@@ -15,7 +15,12 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [line, touch, gap]
+        seed: [0, 1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,25 +40,24 @@ jobs:
           grep -c "max=65536" "$f"
       - name: Render
         shell: bash
-        env:
-          SCENE: ${{ inputs.scene }}
-          SAMPLES: ${{ inputs.samples }}
         run: |
-          python tools/cardrender/detect/views.py "$SCENE" out/view --samples "$SAMPLES" \
-            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
-      - name: Made photo
+          python tools/cardrender/detect/fs_noise.py render ${{ matrix.scene }} ${{ matrix.seed }} raw 200 | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - name: Made photos
         run: |
           mkdir tags && cp tools/cardrender/render/scenes/card_0056.tags.json tags/
-          python tools/cardrender/detect/snap.py out/photos tags out/view
+          python tools/cardrender/detect/fs_noise.py photos raw out/photos tags
       - name: Read by the app
         working-directory: app
         run: |
           npm ci
-          PHOTOS="$GITHUB_WORKSPACE/out/photos" OUT="$GITHUB_WORKSPACE/out/read" \
+          PIXELS=1 PHOTOS="$GITHUB_WORKSPACE/out/photos" OUT="$GITHUB_WORKSPACE/out/read" \
             npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
+      - if: always()
+        run: |
+          mkdir -p out/raw && cp raw/facts.json out/ && mv raw/c*.npz raw/g2.npz out/raw/ ; rm -f out/read/*[zs]-0[1-7].rgba out/read/*n-0[4-7].rgba; rm -f out/photos/*.dng out/read/*.green out/read/*.luma
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: detection-scene
+          name: fs-${{ matrix.scene }}-${{ matrix.seed }}
           path: out
-          retention-days: 14
+          retention-days: 7

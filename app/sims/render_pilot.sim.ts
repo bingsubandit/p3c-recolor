@@ -95,4 +95,4 @@ it('render pilot', () => {
     console.log(name, row.found);
     writeFileSync(join(out, 'pilot.json'), JSON.stringify(rows, null, 1));
   }
-}, 3_600_000);
+}, 12_000_000);
