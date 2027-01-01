@@ -173,3 +173,26 @@ All from a review of this text and the scripts before any registered run; no gat
 7. S2 has a second condition, against T with the same seed (stricter on D; lead decision).
 
 After the first run of gate 0, before any fit was scored: the gate's rule (above), D's cone 8 x 48 in one commit with it, and so a finer mesh of 10 x 64 for S3 and one commit for the whole run.
+
+## Outcome (Jan 1, 23:10 UTC): FAIL by the rule, on S4
+
+All runs are on commit `ffb4c717`: 53135748822 (gate 0), 53166122319 (S), 53187247053 (P1), 53187272977, 53196879469, 53199989211 and 53205940525 (P2). The analysis was run once.
+
+| Gate | Result | Limit | |
+|---|---|---|---|
+| 0 | 3 of 390 cells fail | none | FAIL, accepted by the owner before S and P |
+| S1, D minus T | -0.496, upper bound -0.363 | below 0 | pass |
+| S2a, different seeds | -0.330, upper bound -0.257 | below 0 | pass |
+| S2b, same seed | -0.106, upper bound -0.033 | at most 0.052 | pass |
+| S2c, D median | 0.834 | at most 1.5 | pass |
+| S3, largest median distance | 0.158 | at most 0.43 | pass |
+| S4, D fits ended by tolerance | 39 of 40 | 40 | **FAIL** |
+| S5, median time | 35.7 s, worst set 56.6 s | at most 90 s | pass |
+| P1, D minus T | -0.473, upper bound 0.138 | at most 0.321 | pass |
+| P2, D minus T | -0.400, upper bound 0.283 | at most 0.412 | pass |
+
+P1 and P2 show that D is not worse than T on Prusa's fitting rows, not that it is better: both upper bounds are above 0.
+
+The failing fit is translucent, truth 2, second reading. It ended by `stall` (no further step lowered the cost) after 765 s, against 33 to 73 s for the other seven fits looked at in that set. Its predictions are a median 0.13 (CIE76) from the finer mesh's, which stalled too, so its answer looks sound, but a calibration that takes 13 minutes is a real fault for a user. In part P, 3 D fits did not end by tolerance (P1 2, P2 1), none at the time limit.
+
+By the rule above T stays and nothing is tuned. Any other course is the owner's decision, made after seeing these results, and has to be reported as such.
