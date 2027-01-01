@@ -7,8 +7,7 @@ import {
   applyImport,
   exportUserStateText,
   unreadRecords,
-  planImport,
-  holdsHeldCorrections,
+  planImportText,
   readUserStateFile,
   type ImportPlan,
 } from '../lib/userState/file';
@@ -85,8 +84,7 @@ export function useMySetup(
       if (kind === 'calibration' || kind === 'setup') {
         throw new Error(OTHER_VERSION_MESSAGE);
       } else {
-        const plan = await planImport(readUserStateFile(text));
-        if (holdsHeldCorrections(text)) plan.heldLeftOut = true;
+        const plan = await planImportText(text);
         if (plan.conflicts.length)
           setPending({
             name: f.name,

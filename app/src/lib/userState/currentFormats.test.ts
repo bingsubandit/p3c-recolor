@@ -11,8 +11,8 @@ import { loadSession, saveSession, emptySession } from '../state/session';
 import {
   applyImport,
   exportUserStateText,
-  holdsHeldCorrections,
   planImport,
+  planImportText,
   readUserStateFile,
 } from './file';
 import { OTHER_VERSION_MESSAGE } from '../oldData';
@@ -81,11 +81,9 @@ describe('a setup file with corrections an older version held aside', () => {
       held: true,
     });
     const text = JSON.stringify(file);
-    expect(holdsHeldCorrections(text)).toBe(true);
 
     await empty();
-    const plan = await planImport(readUserStateFile(text));
-    plan.heldLeftOut = true;
+    const plan = await planImportText(text);
     const message = await applyImport(plan, false);
     expect(message).toMatch(/^Setup loaded: .* added\./);
     expect(message).toContain(

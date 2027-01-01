@@ -57,7 +57,7 @@ Stage 3 items (3B tops print, 3C transparent parts), same rule:
 
 Stage 0 remaining (handoff, "Remaining in stage 0"):
 
-- the second empty session that resumes from the repository (an agent that has read it cannot be that session; a hint it needs becomes a fix to a document). Not passed yet (first, second); repeat with another new reader after the 3A.3 score;
+- the second empty session that resumes from the repository (an agent that has read it cannot be that session; a hint it needs becomes a fix to a document). Not passed yet (first, second); repeat with another new reader once this file is rewritten;
 - the incoming-provider rehearsal (cutover gate, access pending). The first rehearsal: rehearsals/0P-2026-12-21.md.
 
 Stage 0 in progress (handoff, "In progress"): none.

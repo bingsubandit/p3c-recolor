@@ -151,7 +151,7 @@ export function readUserStateFile(text: string): UserState {
 }
 
 /** Whether a readable setup file holds corrections an older version held aside: they are not read. */
-export const holdsHeldCorrections = (text: string): boolean =>
+const holdsHeldCorrections = (text: string): boolean =>
   !!(
     JSON.parse(text) as { corrections?: ({ held?: unknown } | null)[] }
   ).corrections?.some((c) => c?.held);
@@ -322,6 +322,13 @@ export async function planImport(incoming: UserState): Promise<ImportPlan> {
     if (curSwatches.has(s.id)) plan.present++;
     else plan.added.printedSwatches++;
   }
+  return plan;
+}
+
+/** `planImport` for the text of a setup file; also notes the held corrections that reading leaves out. */
+export async function planImportText(text: string): Promise<ImportPlan> {
+  const plan = await planImport(readUserStateFile(text));
+  if (holdsHeldCorrections(text)) plan.heldLeftOut = true;
   return plan;
 }
 
