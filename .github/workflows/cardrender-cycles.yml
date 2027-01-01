@@ -39,7 +39,7 @@ jobs:
           sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
       - name: Cost of roulette off
         run: |
-          python tools/cardrender/cycles/pc/cost.py ${{ matrix.scene }} ${{ matrix.spp }} ${{ matrix.seeds }} 2>&1 > /dev/null | grep "RES\|Error"
+          python tools/cardrender/cycles/pc/cost.py ${{ matrix.scene }} ${{ matrix.spp }} ${{ matrix.seeds }} 2>&1 > /dev/null | grep --line-buffered "RES\\|Error"
   render:
     if: ${{ inputs.task != 'expected' }}
     runs-on: ubuntu-latest
