@@ -88,12 +88,12 @@ Gate 0, S1 to S5, P1 and P2 must all pass (intersection-union, each at 0.05). Ru
 
 `sim.yml` on branch `fit-det`, label as the run, command `npx vitest run -c sims/vitest.sims.config.ts sims/<script>.sim.ts --disableConsoleIntercept`, at most 6 jobs at once. Gate 0 first; S and P only if it passes.
 
-| Run (script) | Variants | Jobs | Expected each | Limit |
-| --- | --- | --- | --- | --- |
-| `fitdet-gate0` | `SET=brown`, `cmy`, `translucent`, `dark`, `matte` | 5 | 35 min (estimate, not rehearsed here) | 180 min |
-| `fitdet-synthetic` | `SET=` the same five | 5 | about 2 h | 360 min |
-| `fitdet-prusa` | `FOLD=0` to `FOLD=5` | 6 | 1 to 2.5 h | 360 min |
-| `fitdet-prusa-lofo` | `PART=0` to `PART=5` (four filaments each) | 6 | 3 to 8 h, may not fit | 360 min |
+| Run (script)        | Variants                                           | Jobs | Expected each                         | Limit   |
+| ------------------- | -------------------------------------------------- | ---- | ------------------------------------- | ------- |
+| `fitdet-gate0`      | `SET=brown`, `cmy`, `translucent`, `dark`, `matte` | 5    | 35 min (estimate, not rehearsed here) | 180 min |
+| `fitdet-synthetic`  | `SET=` the same five                               | 5    | about 2 h                             | 360 min |
+| `fitdet-prusa`      | `FOLD=0` to `FOLD=5`                               | 6    | 1 to 2.5 h                            | 360 min |
+| `fitdet-prusa-lofo` | `PART=0` to `PART=5` (four filaments each)         | 6    | 3 to 8 h, may not fit                 | 360 min |
 
 The times are extrapolated from the rehearsal on the loaded dev box. The P2 row can exceed GitHub's 6 h limit per job if D behaves on Prusa's rows as on the invented ones.
 
