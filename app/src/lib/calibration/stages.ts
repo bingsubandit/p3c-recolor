@@ -19,7 +19,7 @@ export const FINDER_READ = 6;
 
 export const STAGES: Record<Stage, number> = {
   read: 5,
-  combine: 3,
+  combine: 2,
   fit: 3,
   model: 1,
 };

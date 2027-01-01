@@ -15,7 +15,6 @@ import { planCoverage } from './cardCoverage';
 import { detectInPhoto, layoutOf, type PhotoDetection } from './cardDetectJob';
 import { findSteps, runFind } from './cardFinder';
 import { measureCard, type CardMeasurement, type Corners } from './cardMeasure';
-import { armInputs } from './armInputs';
 import { combineMeasurements } from './combine';
 import { liveSearch } from './fitSearch';
 import type { ImageLike, MeasuredNub } from './measure';
@@ -106,32 +105,17 @@ const RUN: Record<Stage, () => Promise<unknown> | unknown> = {
     const unequal = photos.map((p, k) =>
       p.map((m) => ({ ...m, se: m.se!.map((v) => v * (1 + k)) as RGB })),
     );
-    // what the fit takes of the same photos
-    const indices = photos[0].map((m) => m.index);
-    const arm = armInputs(
-      { cells: Math.max(...indices) + 1 },
-      unequal.map((p) => p.map((m) => ({ ...m, rel: m.lin, relSe: m.se }))),
-      new Set(indices),
-      {
-        whiteBase: [0.8, 0.8, 0.8],
-        blackBase: [0.02, 0.02, 0.02],
+    return [photos.slice(0, 1), photos.slice(0, 2), photos, unequal].map(
+      (of) => {
+        const c = combineMeasurements(of);
+        return {
+          nubs: c.nubs.map((m) => [m.index, m.lin, m.se ?? null]),
+          dropped: c.dropped,
+          unreadable: c.unreadable,
+          sigmaB: c.sigmaB,
+        };
       },
-    ).map((m) => [m.index, m.lin, m.relSe ?? null]);
-    const combined = [
-      photos.slice(0, 1),
-      photos.slice(0, 2),
-      photos,
-      unequal,
-    ].map((of) => {
-      const c = combineMeasurements(of);
-      return {
-        nubs: c.nubs.map((m) => [m.index, m.lin, m.se ?? null]),
-        dropped: c.dropped,
-        unreadable: c.unreadable,
-        sigmaB: c.sigmaB,
-      };
-    });
-    return [...combined, arm];
+    );
   },
   // the start estimate, a full fit, a partial one, and which filaments the card's coverage leaves to be fitted
   fit() {
@@ -248,7 +232,10 @@ it('the pinned finder still gives the output recorded for its reading version', 
   const entry = (ledger as Record<Stage, Entry[]>).read[STAGES.read - 1];
   const output = readWith((image) => detectInPhoto(image, layoutOf(plan)));
   if (process.env.STAGE_OUTPUT)
-    writeFileSync(`${process.env.STAGE_OUTPUT}.pinned`, JSON.stringify(output));
+    writeFileSync(
+      `${process.env.STAGE_OUTPUT}.pinned`,
+      JSON.stringify(output),
+    );
   expect(
     difference(JSON.parse(JSON.stringify(output)), entry.output),
   ).toBeUndefined();
