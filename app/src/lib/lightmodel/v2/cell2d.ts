@@ -7,8 +7,9 @@
  *
  * Geometry (kernel.ts, face mode, theta = 90): x is depth, z is the build direction, the medium is invariant along y
  * and periodic in z with period P = layer. The printed region is a stack of sub-layers (z) over the depth [0, D),
- * then a chain of backings: a solid core (homogeneous), or a free gap and a far wall (a second laminate) before an
- * escape. The outer plane x = 0 reflects with probability ri (specular, ux -> -ux), else the photon escapes and is
+ * then a chain of backings: a solid core (homogeneous), a free gap and a far wall (a second laminate) before an
+ * escape, or (vertical walls only) a specular mirror of reflectance r directly behind the printed region (the fit's
+ * interior: ux -> -ux at x = D, weight r). The outer plane x = 0 reflects with probability ri (specular, ux -> -ux), else the photon escapes and is
  * counted. A medium -> gap boundary reflects with ri from the printed side only (both walls); the gap moves a ray by
  * G uz / ux along z (modulo P), an exact shift of each ordinate's face data. No entry loss.
  *
@@ -18,6 +19,8 @@
  * couples directly) times midpoint azimuths over (0, pi) (y symmetry doubles them). The camera cone is a set of
  * beam ordinates (like AD's extra states): they carry the unscattered input and its reflections, receive no
  * scattering and add their amplitude to the scalar flux. By linearity their cone weights are applied in one solve.
+ * Beams only feed beams (outer plane, mirror, wrap), so behind a mirror and on roofs they are solved once outside
+ * the iteration of the scattering ordinates and their scalar flux enters it as a fixed source.
  * A homogeneous tail (the core beyond a buffer of the backing) enters as the AD reflection operator at the end of
  * the cell (lateral mode 0): flux leaving through the end plane returns uniformly in z and azimuth.
  *
@@ -65,7 +68,7 @@ export interface CellOptions {
   maxIter?: number;
   /** mu_t per material used for the mesh sizing only (default the input's): freezes the mesh for finite differences. */
   meshMut?: ArrayLike<number>;
-  /** Roofs: solve the passive camera beams once outside the S_N iteration (default true). */
+  /** Roofs and mirror: solve the passive camera beams once outside the S_N iteration (default true). */
   decouple?: boolean;
   /** Also solve the adjoint and return derivatives. */
   grad?: boolean;
@@ -141,6 +144,8 @@ interface Parsed {
   slabs: Slab[];
   gapBefore: number; // index of the slab that follows the gap, -1 if none
   gap: number;
+  /** reflectance of the mirror behind the printed region, 0 without one */
+  mirrorR: number;
   tailBacking?: Backing;
   tailMats: number[];
 }
@@ -154,10 +159,16 @@ function parse(inp: KernelInput, buffer: number): Parsed {
   const slabs: Slab[] = [{ kind: 'main', len: geo.depth, mat: -1, stack }];
   let gapBefore = -1;
   let gap = 0;
+  let mirrorR = 0;
   const solids: { mat: number; len: number }[] = [];
   let b: Backing = geo.backing;
   for (let guard = 0; guard < 32; guard++) {
     if (b.kind === 'escape') break;
+    if (b.kind === 'mirror') {
+      if (solids.length) throw new Error('cell2d: a mirror behind a solid');
+      mirrorR = b.r ?? inp.rback ?? 1;
+      break;
+    }
     if (b.kind === 'solid') {
       solids.push({ mat: b.material, len: b.thickness });
       b = b.then;
@@ -200,6 +211,7 @@ function parse(inp: KernelInput, buffer: number): Parsed {
     slabs,
     gapBefore,
     gap,
+    mirrorR,
     tailBacking,
     tailMats: [...new Set(rest.map((r) => r.mat))],
   };
@@ -383,6 +395,9 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
   const meshMut = opts.meshMut ?? mats.mut;
   const parsed = parse(inp, opts.buffer ?? 0.3);
   const roof = geo.theta < 89.999;
+  const mirrorR = parsed.mirrorR;
+  if (roof && mirrorR > 0)
+    throw new Error('cell2d: roofs: no mirror end plane');
   const wst = roof ? P / Math.tan((geo.theta * Math.PI) / 180) : 0;
   const Lpl = Math.sqrt(P * P + wst * wst);
   if (
@@ -1087,11 +1102,15 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
         dst[dOff + col[k]] += c * val[k] * src[so + row[k]];
   }
 
-  /** boundary maps: traces -> slot data of y (forward). cR, cT: reflection and transmission coefficients. */
+  /**
+   * boundary maps: traces -> slot data of y (forward). cR, cT: reflection and transmission coefficients of the
+   * planes with ri; cE: of the mirror end plane.
+   */
   function bcForward(
     y: Float64Array,
     cR: number,
     cT: number,
+    cE: number,
     withTail: boolean,
     wrap = true,
   ) {
@@ -1099,7 +1118,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       roofBC(y, wrap ? 1 : 0, cR, cT);
       return;
     }
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const o = ords[m];
       const off = bOff(m);
       for (let t = 0; t < S1 * 2 + SW; t++) y[off + t] = 0;
@@ -1113,6 +1132,8 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       } else if (gapCol >= 0) {
         applyShift(m, tr, m * TS + tG2, y, cT, false, off + S1);
         for (let t = 0; t < S1; t++) y[off + S1 + t] += cR * tr[mt + tG1 + t];
+      } else if (cE !== 0) {
+        for (let t = 0; t < S1; t++) y[off + t] = cE * tr[mt + tE + t];
       }
       if (wrap && o.uz > 0)
         for (let t = 0; t < SW; t++) y[off + 2 * S1 + t] = tr[m * TS + tT + t];
@@ -1152,7 +1173,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     sweepAll(y, phiTmp);
     extract();
     out.set(phiTmp, 0);
-    bcForward(out, ri, 1 - ri, true);
+    bcForward(out, ri, 1 - ri, mirrorR, true);
   }
 
   function jInner(): number {
@@ -1163,7 +1184,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       return jr;
     }
     let j = 0;
-    for (let m = 0; m < M; m++) {
+    for (let m = wLo; m < wHi; m++) {
       const o = ords[m];
       if (o.ux >= 0) continue;
       let a = 0;
@@ -1203,7 +1224,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
         for (let k = rops.jStart[wLo]; k < rops.jStart[wHi]; k++)
           trb[rops.jCol[k]] += Jbar * (1 - ri) * rops.jVal[k];
     }
-    for (let m = 0; m < (rops ? 0 : M); m++) {
+    for (let m = wLo; m < (rops ? wLo : wHi); m++) {
       const o = ords[m];
       const off = bOff(m);
       const mt = o.mirror * TS;
@@ -1218,6 +1239,9 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
         applyShift(m, ybar, off + S1, trb, cT, true, m * TS + tG2);
         for (let t = 0; t < S1; t++)
           trb[mt + tG1 + t] += cR * ybar[off + S1 + t];
+      } else if (mirrorR !== 0) {
+        for (let t = 0; t < S1; t++)
+          trb[mt + tE + t] += mirrorR * ybar[off + t];
       }
       if (o.uz > 0)
         for (let t = 0; t < SW; t++)
@@ -1461,9 +1485,9 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       applyG(x, gy);
       for (let i = 0; i < ny; i++) out[i] = x[i] - gy[i];
     };
-    // Decoupled camera beams (roofs): the beams only receive the input and their own reflections, so they are solved
+    // Decoupled camera beams (roofs, mirror): the beams only receive the input and their own reflections, so they are solved
     // once on their own; their scalar flux enters the S_N system as a fixed source and their J is added.
-    const dec = !!rops && opts.decouple !== false && nSN < M;
+    const dec = (!!rops || mirrorR > 0) && opts.decouple !== false && nSN < M;
     let iters = 0;
     let jin = 0;
     if (dec) {
@@ -1473,7 +1497,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
         sweepAll(x, phiTmp);
         extract();
         gy.fill(0);
-        bcForward(gy, ri, 1 - ri, true);
+        bcForward(gy, ri, 1 - ri, mirrorR, true);
         for (let i = 0; i < ny; i++) out[i] = x[i] - gy[i];
       };
       const yB = new Float64Array(ny);
@@ -1554,7 +1578,7 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
       // explicit ri dependence: J = (1 - ri) Jinner and the boundary coefficients (reflect +1, transmit -1)
       let dri = -jin;
       const save = Float64Array.from(y);
-      bcForward(save, 1, -1, false, false);
+      bcForward(save, 1, -1, 0, false, false);
       for (let i = nc * 4; i < ny; i++) dri += mu[i] * save[i];
       res.dRi = dri;
       // tail material dependence through the AD operator, central differences

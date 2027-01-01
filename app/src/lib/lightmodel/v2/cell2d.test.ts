@@ -4,6 +4,15 @@ import { cellSolve } from './cell2d';
 import type { Backing, KernelInput } from './types';
 
 const COARSE = { n: 6, nPhi: 2, coneNs: 2, conePh: 3 };
+/** enough angles and cells for 1e-3 against adding-doubling */
+const FINE_Z = {
+  n: 12,
+  nPhi: 4,
+  coneNs: 6,
+  conePh: 24,
+  tau0: 0.1,
+  tol: 1e-8,
+};
 
 /** Materials: 0 translucent, 1 black, 2 white. */
 const mats = {
@@ -139,5 +148,72 @@ describe('cell2d', () => {
     const g = input([0], [0.2], whiteCore, 0.42);
     g.materials = { ...mats, g: Float64Array.from([0.3, 0, 0]) };
     expect(() => cellSolve(g, COARSE)).toThrow();
+  });
+});
+
+const mirror = (r?: number): Backing => ({ kind: 'mirror', r });
+
+describe('cell2d with a mirror end plane', () => {
+  it('equals adding-doubling on one filament', () => {
+    for (const mat of [0, 1, 2]) {
+      const inp = input([mat], [0.2], mirror(0.9), 0.84);
+      const ad = adValue(inp).value;
+      expect(
+        Math.abs(cellSolve(inp, FINE_Z).value - ad),
+        `material ${mat}`,
+      ).toBeLessThan(1e-3 * ad);
+    }
+  });
+
+  it('takes the reflectance of the input when the backing names none', () => {
+    const named = input([0, 1], [0.15, 0.2], mirror(0.7), 0.84);
+    const unnamed = { ...named, rback: 0.7 };
+    unnamed.geometry = { ...named.geometry, backing: mirror() };
+    expect(cellSolve(unnamed, COARSE).value).toBe(
+      cellSolve(named, COARSE).value,
+    );
+  });
+
+  it('with rback 0 equals an escape', () => {
+    const value = (backing: Backing) =>
+      cellSolve(input([0, 1], [0.15, 0.2], backing, 0.84), COARSE).value;
+    expect(value(mirror(0))).toBe(value({ kind: 'escape' }));
+  });
+
+  it('solves the camera beams on their own without changing the value', () => {
+    const inp = input([0, 1], [0.15, 0.2], mirror(0.9), 0.84);
+    const together = cellSolve(inp, { ...COARSE, decouple: false }).value;
+    const apart = cellSolve(inp, COARSE).value;
+    expect(Math.abs(apart - together)).toBeLessThan(1e-5 * together);
+  });
+
+  it('adjoint derivatives equal finite differences', () => {
+    const inp = input([0, 1], [0.15, 0.2], mirror(0.9), 0.84);
+    const opts = { ...COARSE, tol: 1e-9, meshMut: mats.mut };
+    const r = cellSolve(inp, { ...opts, grad: true });
+    const value = (
+      key: 'mut' | 'alb',
+      k: number,
+      h: number,
+      ri = inp.ri,
+    ): number => {
+      const materials = { ...mats, [key]: Float64Array.from(mats[key]) };
+      materials[key][k] += h;
+      return cellSolve({ ...inp, ri, materials }, opts).value;
+    };
+    for (const k of [0, 1])
+      for (const key of ['mut', 'alb'] as const) {
+        const h = 1e-5 * mats[key][k];
+        const differences = (value(key, k, h) - value(key, k, -h)) / (2 * h);
+        const adjoint = (key === 'mut' ? r.dMut : r.dAlb)?.[k] ?? 0;
+        expect(Math.abs(adjoint - differences), `${key} ${k}`).toBeLessThan(
+          1e-3 * Math.abs(differences),
+        );
+      }
+    const h = 1e-5;
+    const dRi =
+      (value('mut', 0, 0, inp.ri + h) - value('mut', 0, 0, inp.ri - h)) /
+      (2 * h);
+    expect(Math.abs((r.dRi ?? 0) - dRi)).toBeLessThan(1e-3 * Math.abs(dRi));
   });
 });

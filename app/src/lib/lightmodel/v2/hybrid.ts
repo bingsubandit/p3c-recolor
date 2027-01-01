@@ -75,7 +75,10 @@ export interface RouteOpts {
   cellRoofs?: boolean;
 }
 
-/** Whether a chain of backings is one the cell solver meshes: solids then escape, or a cavity with a far wall then escape. */
+/**
+ * Whether a chain of backings is one the cell solver meshes: solids then escape, a cavity with a far wall then
+ * escape, or a mirror directly behind the printed region.
+ */
 function cellBacking(b: Backing): boolean {
   let solids = 0;
   for (let guard = 0; guard < 32; guard++) {
@@ -85,6 +88,7 @@ function cellBacking(b: Backing): boolean {
       b = b.then;
     } else if (b.kind === 'cavity')
       return solids === 0 && b.then.kind === 'escape';
+    else if (b.kind === 'mirror') return solids === 0;
     else return false;
   }
   return false;
@@ -92,7 +96,8 @@ function cellBacking(b: Backing): boolean {
 
 /**
  * Whether the cell solver solves this input (mirrors its `parse` checks): a face row without window or z-split core, g = 0
- * in every used material, a backing of solids or a cavity with far wall, and for roofs not both a cavity and a solid.
+ * in every used material, a backing of solids, a cavity with far wall or (vertical walls) a mirror, and for roofs not
+ * both a cavity and a solid.
  * Solids need a homogeneous tail operator.
  */
 export function cellSupports(inp: KernelInput, roofs = true): boolean {
@@ -102,6 +107,7 @@ export function cellSupports(inp: KernelInput, roofs = true): boolean {
   if (geo.theta < 89.999 && !roofs) return false;
   const b = geo.backing as Backing;
   if (!cellBacking(b)) return false;
+  if (geo.theta < 89.999 && b.kind === 'mirror') return false;
   const stacks = inp.farStack ? [inp.stack, inp.farStack] : [inp.stack];
   for (const k of usedMaterials(geo, stacks))
     if (inp.materials.g[k] !== 0) return false;
