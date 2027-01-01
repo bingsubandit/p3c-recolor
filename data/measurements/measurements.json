@@ -89440,5 +89440,4811 @@
     "source": [
       "data/benchmark/production/eval-2b/score-backing-assumed/readings.json"
     ]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 1E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [223.0, 216.0, 206.0],
+      "publishedLab": [93.1, 0.3, 1.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 2E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [179.3, 176.1, 167.2],
+      "publishedLab": [80, 0.3, 0.3]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 3E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [135.6, 134.8, 130.2],
+      "publishedLab": [66.8, 0.1, 0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 4E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [89.1, 86.6, 83.1],
+      "publishedLab": [51.5, 0.8, -0.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 5E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [50.1, 46.1, 43.2],
+      "publishedLab": [36.9, 1.1, 0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "patch 6E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [1.0, 1.0, 1.0],
+      "publishedLab": [14.4, 0.5, 1.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [112.9, 111.9, 107.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.2, 114.2, 110.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [116.4, 115.4, 110.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.7, 116.7, 112.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.7, 117.7, 112.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.0, 118.0, 113.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.4, 118.4, 113.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.1, 117.0, 112.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.7, 115.1, 110.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [112.7, 111.7, 107.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.1, 114.1, 110.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [116.8, 115.4, 110.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.0, 117.0, 112.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [120.3, 119.3, 114.3],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [120.6, 119.6, 114.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [120.2, 119.2, 114.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.3, 118.7, 114.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.5, 116.7, 112.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [112.0, 111.0, 107.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.9, 113.8, 109.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [116.9, 115.9, 111.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.2, 118.0, 113.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.4, 118.4, 113.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [120.8, 119.8, 114.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.8, 118.9, 114.3],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.5, 118.4, 114.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.0, 117.0, 113.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [111.4, 110.4, 106.2],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [113.3, 112.1, 108.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.1, 115.3, 110.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.8, 116.8, 111.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.6, 118.6, 113.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.7, 118.7, 113.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [119.4, 118.4, 114.2],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.5, 117.7, 113.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.4, 116.5, 112.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [109.2, 108.1, 104.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [112.7, 111.7, 107.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.0, 114.0, 109.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [115.6, 114.5, 109.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.0, 117.0, 112.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.6, 116.6, 111.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.6, 117.6, 113.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [118.1, 117.1, 113.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.0, 116.0, 112.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [13.0, 10.3, 8.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [2.0, 1.0, 1.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [229.0, 234.6, 229.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [229.3, 237.0, 233.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [8.4, 5.9, 2.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [6.1, 4.3, 3.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [232.8, 238.0, 234.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [231.5, 237.5, 234.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [14.7, 11.8, 6.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [11.9, 7.4, 4.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [236.0, 241.0, 236.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [235.0, 240.2, 236.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [42.3, 45.5, 44.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [44.3, 46.1, 45.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [236.7, 243.7, 240.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [235.0, 243.4, 241.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [50.9, 55.1, 56.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [55.0, 58.1, 58.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell1",
+    "recipe": "PLA+ Brown 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [79.6, 52.9, 33.1],
+      "rel": [0.1111, 0.0373, 0.0135]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell2",
+    "recipe": "Matte PLA Skin 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [221.4, 204.4, 186.3],
+      "rel": [0.9536, 0.7111, 0.5985]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell3",
+    "recipe": "Black 15% · White 85%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [111.0, 128.0, 144.8],
+      "rel": [0.1788, 0.2527, 0.3539]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell4",
+    "recipe": "PLA+ Brown 35% · Matte PLA Skin 50% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [130.2, 130.2, 128.2],
+      "rel": [0.2697, 0.2542, 0.2574]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell5",
+    "recipe": "PLA+ Brown 15% · Matte PLA Skin 15% · White 70%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [176.1, 168.2, 166.2],
+      "rel": [0.5308, 0.4388, 0.4485]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell6",
+    "recipe": "Matte PLA Skin 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [183.8, 186.1, 180.6],
+      "rel": [0.5586, 0.5398, 0.5234]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell7",
+    "recipe": "PLA+ Brown 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [90.4, 76.3, 63.1],
+      "rel": [0.1051, 0.0482, 0.0224]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell8",
+    "recipe": "Black 45% · White 55%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [65.9, 72.9, 78.9],
+      "rel": [0.0273, 0.0355, 0.0505]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell9",
+    "recipe": "Cyan 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [28.7, 134.0, 190.0],
+      "rel": [-0.0514, 0.2892, 0.6624]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell10",
+    "recipe": "Cyan 35% · PLA+ Brown 35% · Matte PLA Skin 30%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.4, 110.4, 101.6],
+      "rel": [0.233, 0.181, 0.1543]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell11",
+    "recipe": "Cyan 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [14.5, 23.1, 33.9],
+      "rel": [0.0017, 0.0085, 0.0187]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell12",
+    "recipe": "Cyan 15% · PLA+ Brown 70% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [101.6, 79.4, 64.4],
+      "rel": [0.1743, 0.0864, 0.0559]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell13",
+    "recipe": "Cyan 50% · PLA+ Brown 35% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [104.9, 101.9, 94.9],
+      "rel": [0.1679, 0.147, 0.1299]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell14",
+    "recipe": "Cyan 15% · PLA+ Brown 20% · Matte PLA Skin 65%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [184.7, 176.7, 165.8],
+      "rel": [0.5879, 0.4803, 0.4246]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell15",
+    "recipe": "Cyan 25% · PLA+ Brown 35% · White 40%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [117.5, 112.5, 108.5],
+      "rel": [0.1951, 0.1518, 0.1414]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2935.jpg",
+    "photoSha256": "0891bafc04990a3f325cd168eeaa0a2ef4ff39ac32b1f4586445d11df6e3ffdb",
+    "role": "development, phone JPEG",
+    "swatch": "cell16",
+    "recipe": "Cyan 60% · PLA+ Brown 25% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [111.0, 120.3, 117.2],
+      "rel": [0.1501, 0.172, 0.1616]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 1E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [232.9, 228.0, 216.0],
+      "publishedLab": [93.1, 0.3, 1.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 2E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [201.8, 198.8, 189.8],
+      "publishedLab": [80, 0.3, 0.3]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 3E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [161.4, 162.4, 157.0],
+      "publishedLab": [66.8, 0.1, 0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 4E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [112.2, 111.2, 107.5],
+      "publishedLab": [51.5, 0.8, -0.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 5E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [68.0, 66.6, 64.8],
+      "publishedLab": [36.9, 1.1, 0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "patch 6E",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [13.5, 12.5, 10.5],
+      "publishedLab": [14.4, 0.5, 1.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [134.8, 132.0, 127.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [140.0, 137.0, 132.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [141.4, 140.4, 135.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [144.9, 143.9, 138.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [146.9, 145.9, 140.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [149.2, 148.6, 143.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [150.5, 151.2, 147.2],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [150.4, 151.0, 148.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.10 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [148.9, 150.6, 147.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [134.0, 131.0, 125.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [139.1, 136.2, 130.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [142.3, 140.6, 135.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [145.6, 143.5, 137.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [147.3, 146.3, 141.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [149.0, 148.1, 143.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [148.9, 149.7, 144.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [150.5, 150.7, 148.2],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.30 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [148.5, 148.5, 146.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [132.3, 129.0, 122.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [137.8, 134.8, 127.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [142.1, 139.1, 132.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [145.0, 142.0, 135.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [145.6, 145.5, 137.7],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [147.5, 146.5, 141.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [147.2, 146.2, 141.2],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [147.3, 148.2, 143.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.50 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [146.8, 147.0, 144.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [130.3, 125.8, 119.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [133.8, 130.0, 123.3],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [139.2, 136.2, 129.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [142.1, 139.1, 132.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [145.4, 142.4, 135.4],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [145.5, 145.2, 138.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [144.5, 143.8, 138.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [142.2, 143.1, 138.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.70 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [141.4, 141.7, 138.9],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.07 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [125.4, 120.6, 112.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.18 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [130.0, 125.9, 117.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.29 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [134.0, 129.5, 121.8],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.39 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [136.3, 132.8, 125.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.50 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [138.6, 135.6, 128.6],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.61 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [138.8, 136.5, 130.5],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.72 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [139.1, 138.1, 133.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.82 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [139.4, 139.3, 135.0],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "Datacolor SCK3-GC1 grey card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "50 % field (4D) at 0.93 across, 0.90 down",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [136.8, 137.5, 133.1],
+      "publishedLab": [59.8, 0.6, -0.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [19.9, 18.0, 13.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [3.5, 2.7, 1.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [180.8, 176.7, 165.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [178.2, 178.8, 169.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [5.5, 2.5, 2.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [4.2, 3.4, 1.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [184.2, 184.4, 176.3]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [181.5, 182.7, 175.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [1.0, 1.0, 1.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [1.0, 1.0, 1.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [189.0, 189.8, 179.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [189.0, 190.0, 183.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [1.0, 1.0, 1.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [1.0, 1.0, 1.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [187.6, 190.0, 183.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [188.6, 191.6, 184.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [13.4, 13.3, 11.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [14.0, 12.9, 13.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell1",
+    "recipe": "PLA+ Brown 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [57.9, 37.5, 23.0],
+      "rel": [0.0912, 0.0335, 0.0118]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell2",
+    "recipe": "Matte PLA Skin 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [165.0, 144.0, 125.0],
+      "rel": [0.8388, 0.6044, 0.498]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell3",
+    "recipe": "Black 15% · White 85%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [81.0, 90.6, 100.3],
+      "rel": [0.1589, 0.2197, 0.3117]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell4",
+    "recipe": "PLA+ Brown 35% · Matte PLA Skin 50% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [94.2, 93.2, 89.2],
+      "rel": [0.2287, 0.2211, 0.2249]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell5",
+    "recipe": "PLA+ Brown 15% · Matte PLA Skin 15% · White 70%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [127.6, 119.1, 116.2],
+      "rel": [0.4369, 0.3594, 0.3867]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell6",
+    "recipe": "Matte PLA Skin 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [135.8, 135.8, 127.8],
+      "rel": [0.4807, 0.4716, 0.4613]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell7",
+    "recipe": "PLA+ Brown 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [53.5, 37.3, 22.4],
+      "rel": [0.0785, 0.0337, 0.0135]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell8",
+    "recipe": "Black 45% · White 55%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [27.6, 30.6, 35.6],
+      "rel": [0.0172, 0.0215, 0.0328]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell9",
+    "recipe": "Cyan 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [22.1, 99.0, 137.1],
+      "rel": [-0.0436, 0.2881, 0.6861]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell10",
+    "recipe": "Cyan 35% · PLA+ Brown 35% · Matte PLA Skin 30%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [85.2, 75.5, 66.1],
+      "rel": [0.2082, 0.1512, 0.1282]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell11",
+    "recipe": "Cyan 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [6.2, 10.2, 19.2],
+      "rel": [0.0014, 0.005, 0.0154]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell12",
+    "recipe": "Cyan 15% · PLA+ Brown 70% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [67.5, 48.6, 34.6],
+      "rel": [0.1301, 0.0589, 0.032]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell13",
+    "recipe": "Cyan 50% · PLA+ Brown 35% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [67.6, 63.0, 57.8],
+      "rel": [0.1169, 0.0966, 0.0877]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell14",
+    "recipe": "Cyan 15% · PLA+ Brown 20% · Matte PLA Skin 65%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [140.0, 130.0, 120.0],
+      "rel": [0.53, 0.4233, 0.3813]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell15",
+    "recipe": "Cyan 25% · PLA+ Brown 35% · White 40%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [82.8, 74.8, 71.8],
+      "rel": [0.1755, 0.1306, 0.1306]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "2026-12-30",
+    "photo": "IMG_2936.jpg",
+    "photoSha256": "0555f61824c047066211bd2926edbafbad021043ecfd63bb672af2078ecd80b4",
+    "role": "development, phone JPEG",
+    "swatch": "cell16",
+    "recipe": "Cyan 60% · PLA+ Brown 25% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "Display P3",
+      "encoded": [71.2, 75.0, 69.8],
+      "rel": [0.1177, 0.1288, 0.1194]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [112.2, 111.2, 105.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [101.2, 100.3, 96.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [243.0, 237.8, 223.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [239.0, 240.0, 226.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [40.1, 36.2, 28.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [38.9, 34.5, 27.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [240.2, 237.1, 223.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [237.5, 234.1, 222.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [29.0, 24.8, 20.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [22.0, 19.0, 14.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [237.0, 233.1, 219.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [236.4, 232.0, 219.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [22.8, 19.6, 15.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [23.0, 21.7, 16.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [230.4, 227.0, 215.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [229.2, 230.2, 216.2]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [20.8, 19.7, 17.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [19.2, 19.9, 12.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell1",
+    "recipe": "PLA+ Brown 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [132.2, 94.2, 57.0],
+      "rel": [0.159, 0.0192, -0.0601]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell2",
+    "recipe": "Matte PLA Skin 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [240.6, 210.6, 173.8],
+      "rel": [0.9742, 0.7454, 0.5505]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell3",
+    "recipe": "Black 15% · White 85%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [140.5, 152.6, 164.6],
+      "rel": [0.2822, 0.3574, 0.4936]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell4",
+    "recipe": "PLA+ Brown 35% · Matte PLA Skin 50% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [161.9, 154.0, 140.8],
+      "rel": [0.4032, 0.3733, 0.3533]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell5",
+    "recipe": "PLA+ Brown 15% · Matte PLA Skin 15% · White 70%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [193.6, 174.6, 160.6],
+      "rel": [0.6172, 0.5069, 0.4851]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell6",
+    "recipe": "Matte PLA Skin 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [194.2, 186.1, 167.4],
+      "rel": [0.6393, 0.6032, 0.5456]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell7",
+    "recipe": "PLA+ Brown 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [105.0, 75.1, 38.3],
+      "rel": [0.1646, 0.0814, 0.0213]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell8",
+    "recipe": "Black 45% · White 55%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [44.7, 48.5, 54.5],
+      "rel": [0.0235, 0.0307, 0.0478]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell9",
+    "recipe": "Cyan 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [0.2, 143.6, 210.7],
+      "rel": [-0.1088, 0.2415, 0.8203]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell10",
+    "recipe": "Cyan 35% · PLA+ Brown 35% · Matte PLA Skin 30%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [155.7, 138.5, 113.9],
+      "rel": [0.3587, 0.2739, 0.2012]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell11",
+    "recipe": "Cyan 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [36.8, 41.8, 47.8],
+      "rel": [0.0023, 0.0116, 0.0275]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell12",
+    "recipe": "Cyan 15% · PLA+ Brown 70% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [137.9, 102.3, 70.2],
+      "rel": [0.2881, 0.1535, 0.0775]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell13",
+    "recipe": "Cyan 50% · PLA+ Brown 35% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [123.3, 112.1, 94.3],
+      "rel": [0.2262, 0.1913, 0.1508]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell14",
+    "recipe": "Cyan 15% · PLA+ Brown 20% · Matte PLA Skin 65%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [197.5, 176.3, 149.5],
+      "rel": [0.6694, 0.5328, 0.4221]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell15",
+    "recipe": "Cyan 25% · PLA+ Brown 35% · White 40%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [135.2, 116.4, 102.4],
+      "rel": [0.2934, 0.2111, 0.1854]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "16.jpg",
+    "photoSha256": "ffcff4e18551b2ccacd6170471219bdeccca364e8b015c1760c1348eb4ce8814",
+    "role": "development, phone JPEG",
+    "swatch": "cell16",
+    "recipe": "Cyan 60% · PLA+ Brown 25% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [114.4, 115.0, 102.1],
+      "rel": [0.2107, 0.208, 0.1883]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [116.0, 112.2, 109.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [97.8, 97.1, 92.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [237.7, 235.6, 220.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [235.0, 236.7, 223.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [41.1, 36.2, 30.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [37.7, 33.1, 26.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [238.0, 234.5, 222.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [231.7, 232.4, 219.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [29.0, 25.1, 15.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [24.2, 18.0, 14.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [234.0, 232.0, 216.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [228.8, 229.3, 215.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [23.3, 19.5, 15.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [24.0, 18.5, 14.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [224.3, 225.0, 211.3]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [223.7, 223.9, 211.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [22.4, 22.6, 17.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [27.4, 25.5, 21.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell1",
+    "recipe": "PLA+ Brown 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [137.9, 96.0, 59.5],
+      "rel": [0.1914, 0.0241, -0.0681]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell2",
+    "recipe": "Matte PLA Skin 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [237.6, 208.6, 174.6],
+      "rel": [0.9875, 0.7454, 0.5694]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell3",
+    "recipe": "Black 15% · White 85%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [141.6, 158.0, 169.1],
+      "rel": [0.2957, 0.3972, 0.5331]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell4",
+    "recipe": "PLA+ Brown 35% · Matte PLA Skin 50% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [164.2, 158.7, 146.3],
+      "rel": [0.4263, 0.4084, 0.3919]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell5",
+    "recipe": "PLA+ Brown 15% · Matte PLA Skin 15% · White 70%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [194.1, 176.2, 162.7],
+      "rel": [0.6384, 0.5252, 0.5101]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell6",
+    "recipe": "Matte PLA Skin 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [191.9, 184.8, 166.8],
+      "rel": [0.6455, 0.6017, 0.5567]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell7",
+    "recipe": "PLA+ Brown 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [107.1, 77.0, 41.3],
+      "rel": [0.1805, 0.0874, 0.0258]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell8",
+    "recipe": "Black 45% · White 55%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [44.3, 48.6, 54.7],
+      "rel": [0.0235, 0.0301, 0.0501]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell9",
+    "recipe": "Cyan 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [0.1, 143.9, 212.0],
+      "rel": [-0.1048, 0.258, 0.853]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell10",
+    "recipe": "Cyan 35% · PLA+ Brown 35% · Matte PLA Skin 30%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [160.0, 144.0, 119.0],
+      "rel": [0.4018, 0.3109, 0.2304]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell11",
+    "recipe": "Cyan 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [37.0, 41.0, 50.3],
+      "rel": [0.0028, 0.012, 0.0329]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell12",
+    "recipe": "Cyan 15% · PLA+ Brown 70% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [141.5, 105.5, 70.8],
+      "rel": [0.3235, 0.1681, 0.0815]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell13",
+    "recipe": "Cyan 50% · PLA+ Brown 35% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [129.0, 117.7, 100.5],
+      "rel": [0.2672, 0.2191, 0.1799]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell14",
+    "recipe": "Cyan 15% · PLA+ Brown 20% · Matte PLA Skin 65%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [192.7, 172.8, 146.7],
+      "rel": [0.6783, 0.5293, 0.4224]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell15",
+    "recipe": "Cyan 25% · PLA+ Brown 35% · White 40%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [130.5, 112.6, 99.2],
+      "rel": [0.2867, 0.2075, 0.1812]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "17.jpg",
+    "photoSha256": "b38e96ce6ade4009d6e36dea4d9c7774055988f5ee3a2edc3e98a394fd9a17dc",
+    "role": "development, phone JPEG",
+    "swatch": "cell16",
+    "recipe": "Cyan 60% · PLA+ Brown 25% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [112.1, 114.1, 102.6],
+      "rel": [0.2082, 0.218, 0.1972]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [45.4, 42.5, 36.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 1.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [39.1, 36.3, 30.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [223.5, 219.7, 201.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 16 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [219.0, 220.0, 206.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [37.2, 33.7, 28.5]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 30.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [34.8, 31.6, 25.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [223.8, 220.8, 205.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 45 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [218.6, 216.7, 203.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [28.2, 24.4, 19.6]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 59.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [20.2, 17.0, 12.9]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [220.0, 215.3, 199.4]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 74 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [215.3, 212.2, 196.7]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [24.7, 23.8, 19.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 88.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [27.2, 19.6, 16.1]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [211.3, 209.0, 194.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "white strip at 103 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [206.0, 207.0, 193.0]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 1",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [25.9, 24.0, 24.8]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "black strip at 117.5 mm, row 2",
+    "recipe": null,
+    "normalisation": "none: encoded value in the file's colour space",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [26.0, 24.2, 23.3]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell1",
+    "recipe": "PLA+ Brown 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [129.1, 91.1, 54.1],
+      "rel": [0.2698, 0.1195, 0.0358]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell2",
+    "recipe": "Matte PLA Skin 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [222.4, 192.4, 158.4],
+      "rel": [0.9776, 0.7261, 0.5612]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell3",
+    "recipe": "Black 15% · White 85%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [132.6, 145.6, 154.7],
+      "rel": [0.2947, 0.3811, 0.523]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell4",
+    "recipe": "PLA+ Brown 35% · Matte PLA Skin 50% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [156.9, 149.5, 138.2],
+      "rel": [0.4428, 0.413, 0.4104]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell5",
+    "recipe": "PLA+ Brown 15% · Matte PLA Skin 15% · White 70%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [179.5, 161.5, 149.5],
+      "rel": [0.6143, 0.5059, 0.5061]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell6",
+    "recipe": "Matte PLA Skin 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [178.2, 171.2, 153.2],
+      "rel": [0.6267, 0.5978, 0.555]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell7",
+    "recipe": "PLA+ Brown 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [96.3, 69.3, 39.7],
+      "rel": [0.1618, 0.0788, 0.0252]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell8",
+    "recipe": "Black 45% · White 55%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [42.1, 45.8, 50.7],
+      "rel": [0.0208, 0.0289, 0.0455]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell9",
+    "recipe": "Cyan 100%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [0.0, 132.8, 194.0],
+      "rel": [-0.0279, 0.3044, 0.8565]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell10",
+    "recipe": "Cyan 35% · PLA+ Brown 35% · Matte PLA Skin 30%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [146.2, 129.7, 111.3],
+      "rel": [0.3886, 0.2955, 0.2451]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell11",
+    "recipe": "Cyan 85% · Black 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [33.7, 38.7, 44.7],
+      "rel": [0.0028, 0.0123, 0.0293]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell12",
+    "recipe": "Cyan 15% · PLA+ Brown 70% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [131.0, 94.8, 61.3],
+      "rel": [0.3132, 0.1569, 0.0715]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell13",
+    "recipe": "Cyan 50% · PLA+ Brown 35% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [118.0, 105.2, 88.7],
+      "rel": [0.2521, 0.2032, 0.1665]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell14",
+    "recipe": "Cyan 15% · PLA+ Brown 20% · Matte PLA Skin 65%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [182.2, 159.0, 134.0],
+      "rel": [0.695, 0.5233, 0.4238]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell15",
+    "recipe": "Cyan 25% · PLA+ Brown 35% · White 40%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [124.7, 107.6, 98.5],
+      "rel": [0.3062, 0.2235, 0.2181]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
+  },
+  {
+    "print": "P3C 3A calibration card",
+    "date": "received 2027-01-01, no time in the file",
+    "photo": "18.jpg",
+    "photoSha256": "ed9ef3b41a4d3aa16991385b653e1372a603f8eabfab94c8a80a677407f8be75",
+    "role": "development, phone JPEG",
+    "swatch": "cell16",
+    "recipe": "Cyan 60% · PLA+ Brown 25% · Matte PLA Skin 15%",
+    "normalisation": "rel: plain sRGB decoding, linear sRGB, 0 = black strips (log-interpolated), 1 = white strips (neighbours interpolated) x 1.01",
+    "measured": {
+      "space": "sRGB",
+      "encoded": [100.3, 102.3, 91.1],
+      "rel": [0.198, 0.2045, 0.1853]
+    },
+    "predicted": null,
+    "dE": null,
+    "source": ["data/measurements/scripts/greycard_jpeg.py"]
   }
 ]
