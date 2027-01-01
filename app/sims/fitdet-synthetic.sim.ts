@@ -13,17 +13,19 @@ import {
   fitAllDet,
   type DetFitOptions,
 } from '../src/lib/lightmodel/detfit/detFit';
+import type { RowSolver } from '../src/lib/lightmodel/detfit/rows';
 import type { Model } from '../src/lib/lightmodel/model';
-import type { CellOptions } from '../src/lib/lightmodel/v2/cell2d';
 import { drawOptics, FREE, syntheticCard } from '../tests/helpers/detFitSets';
 import {
   commitId,
   drawSeed,
   evalMixes,
+  finerCell,
   NOISE_DE00,
   predictLab,
   READINGS,
   readingNoise,
+  REFERENCE_FINE,
   specOf,
   truthLin,
   writeRecord,
@@ -31,26 +33,14 @@ import {
   type FitRecord,
   type SynthJob,
 } from './lib/fitdet';
+import { rowPool } from './lib/fitdetPool';
 
 const CONE = `${DET_FINE.coneNs}x${DET_FINE.conePh}`;
-/** the reference of S3: the next finer camera cone and about sqrt(2) finer mesh and ordinates */
-const FINER: CellOptions = {
-  ...DET_FINE,
-  n: 8,
-  nPhi: 14,
-  coneNs: (DET_FINE.coneNs as number) + 2,
-  conePh: 2 * (DET_FINE.conePh as number),
-  tauZ: 0.1,
-  hz: 0.02,
-  tau0: 0.14,
-  hx: 0.14,
-  tol: 1e-6,
-};
 const TIGHTER = DET_TOLERANCE / 100;
 
 /**
  * The reference fit that scales this machine's times: arm D on the brown card, draw 1, readings from the kernel at
- * 20000 photons with fixed seeds, no added noise. Returns its seconds.
+ * 20000 photons with fixed seeds, no added noise, on one thread and the 6 x 24 cone. Returns its seconds.
  */
 async function referenceSeconds(): Promise<number> {
   const { model, cells } = syntheticCard('brown');
@@ -61,7 +51,10 @@ async function referenceSeconds(): Promise<number> {
     measuredLin: truthLin(truth, [cell], 20_000, 0)[0],
   }));
   const t0 = performance.now();
-  await fitAllDet(model, observations, { free: FREE });
+  await fitAllDet(model, observations, {
+    free: FREE,
+    meshes: [DET_COARSE, REFERENCE_FINE],
+  });
   return (performance.now() - t0) / 1000;
 }
 
@@ -70,6 +63,8 @@ async function fitArm(
   model: Model,
   observations: Observation[],
   truth: Model,
+  /** D's time limit and the workers of the fits whose time is not scored */
+  det: { timeLimitMs: number; solveRows: RowSolver },
   seed?: number,
 ): Promise<{ model: Model; record: FitRecord }> {
   const t0 = performance.now();
@@ -86,12 +81,21 @@ async function fitArm(
   if (arm === 'T')
     return done(fitAll(model, observations, { free: FREE, seed }));
   const options: Record<string, DetFitOptions> = {
+    // S5 times arm D: one thread
     D: {},
-    Dfine: { meshes: [DET_COARSE, FINER], tolerance: TIGHTER },
-    Dtruth: { start: truth },
+    Dfine: {
+      meshes: [DET_COARSE, finerCell(DET_FINE)],
+      tolerance: TIGHTER,
+      solveRows: det.solveRows,
+    },
+    Dtruth: { start: truth, solveRows: det.solveRows },
   };
   return done(
-    await fitAllDet(model, observations, { free: FREE, ...options[arm] }),
+    await fitAllDet(model, observations, {
+      free: FREE,
+      timeLimitMs: det.timeLimitMs,
+      ...options[arm],
+    }),
   );
 }
 
@@ -99,6 +103,8 @@ it('deterministic card fit, part S', async () => {
   const set = process.env.SET ?? 'brown';
   const spec = specOf(process.env);
   const reference = await referenceSeconds();
+  const pool = rowPool();
+  const det = { timeLimitMs: spec.dTimeLimitMs, solveRows: pool.solve };
   const { model, cells } = syntheticCard(set);
   const mixes = evalMixes(model.filaments.length, cells);
   const job: SynthJob = {
@@ -140,7 +146,7 @@ it('deterministic card fit, part S', async () => {
         ['Dtruth'],
       ];
       for (const [arm, seed] of arms) {
-        const fit = await fitArm(arm, model, observations, truth, seed);
+        const fit = await fitArm(arm, model, observations, truth, det, seed);
         const lab = predictLab(fit.model, mixes, spec.predictPhotons);
         job.fits.push({ ...fit.record, truth: number, reading, lab });
         writeRecord(name, job);
@@ -153,4 +159,5 @@ it('deterministic card fit, part S', async () => {
   }
   job.complete = true;
   writeRecord(name, job);
+  await pool.close();
 });

@@ -19,6 +19,7 @@ import {
   type Split,
   writeRecord,
 } from './fitdet';
+import { rowPool } from './fitdetPool';
 
 /** The fitting set, or invented rows of its shape in a rehearsal: a rehearsal never fits Prusa's rows. */
 export const prusaSetOf = (env: Record<string, string | undefined>) =>
@@ -57,6 +58,7 @@ export async function runPrusaJob(
   };
   const name = `${kind}-${number}`;
   const start = startModel(set);
+  const pool = rowPool();
   for (const { index, testIds, trainIds } of splits) {
     const observations: Observation[] = trainIds.map((i) => ({
       slots: set.mixes[i].slots,
@@ -73,6 +75,8 @@ export async function runPrusaJob(
       const fit =
         seed === undefined
           ? await fitAllDet(start, observations, {
+              solveRows: pool.solve,
+              timeLimitMs: spec.dTimeLimitMs,
               onProgress: (fraction, objective) =>
                 console.log(
                   `  D step, progress ${fraction.toFixed(4)}, summed dE00 ${objective.toFixed(2)}, ${((performance.now() - t0) / 1000).toFixed(0)} s`,
@@ -100,4 +104,5 @@ export async function runPrusaJob(
   }
   job.complete = true;
   writeRecord(name, job);
+  await pool.close();
 }

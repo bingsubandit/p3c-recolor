@@ -121,6 +121,22 @@ describe('deterministic card fit', () => {
     expect(fit.converged).toBe(false);
   });
 
+  it('ends at its best point, not converged, when its time is up', async () => {
+    const { model, observations } = noiseFree('dark', 3);
+    const opts = { meshes: MESHES, free: [0, 1, 2] };
+    const late = await fitAllDet(model, observations, {
+      ...opts,
+      timeLimitMs: 0,
+    });
+    expect(late.stop).toBe('deadline');
+    expect(late.converged).toBe(false);
+    expect(late.coarseSteps + late.fineSteps).toBe(0);
+    const inTime = { ...opts, timeLimitMs: 1e9 };
+    expect(JSON.stringify(await fitAllDet(model, observations, inTime))).toBe(
+      JSON.stringify(await fitAllDet(model, observations, opts)),
+    );
+  });
+
   it('leaves a filament without observations as it is', async () => {
     const { model, observations } = noiseFree('dark', 3);
     const without = observations.filter((o) => !o.slots.includes(1));

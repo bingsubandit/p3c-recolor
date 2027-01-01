@@ -34,6 +34,7 @@ export interface Gate0Record {
   photons: number;
   failed: number;
   compared: number;
+  commit: string;
 }
 
 export interface Inputs {
@@ -45,6 +46,8 @@ export interface Inputs {
   prusa: PrusaJob[];
   lofo: PrusaJob[];
   prusaSet: PrusaSet;
+  /** the one further commit that changes D's cone to 8 x 48, if gate 0 passed only there */
+  coneCommit?: string;
 }
 
 export interface Analysis {
@@ -83,8 +86,11 @@ const verdictOf = (pass: boolean): Verdict => (pass ? 'pass' : 'fail');
 /** The pass rules, each on its statistic. */
 export const passes = {
   s1: (upper: number) => upper < 0,
-  s2: (upper: number, dMedian: number) =>
-    upper < 0 && atMost(dMedian, RELEASE_DE00),
+  /** `upper` against T with different seeds; `sameUpper` and `sameT` against T with the same seed */
+  s2: (upper: number, sameUpper: number, sameT: number, dMedian: number) =>
+    upper < 0 &&
+    atMost(sameUpper, MARGIN * sameT) &&
+    atMost(dMedian, RELEASE_DE00),
   s3: (worst: number) => atMost(worst, NUMERICAL_DE00),
   s5: (medians: number[]) => medians.every((m) => atMost(m, TIME_LIMIT_S)),
   p: (upper: number, tMean: number) => atMost(upper, MARGIN * tMean),
@@ -138,23 +144,30 @@ export function clusterUpper(
 /** The GATE0 line of a gate-0 job's table. */
 export function parseGate0(text: string): Gate0Record | undefined {
   const m =
-    /^GATE0 (\S+) cone (\S+) photons (\d+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
+    /^GATE0 (\S+) cone (\S+) photons (\d+) commit (\S+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
       text,
     );
   if (!m) return undefined;
-  const failed = Number(m[5]);
-  if ((m[4] === 'PASS') !== (failed === 0)) return undefined;
+  const failed = Number(m[6]);
+  if ((m[5] === 'PASS') !== (failed === 0)) return undefined;
   return {
     set: m[1],
     cone: m[2],
     photons: Number(m[3]),
     failed,
-    compared: Number(m[6]),
+    compared: Number(m[7]),
+    commit: m[4],
   };
 }
 
 function gate0(inputs: Inputs): Gate & { cone?: string } {
   const name = 'Gate 0';
+  if (new Set(inputs.gate0.map((g) => g.commit)).size > 1)
+    return {
+      name,
+      verdict: 'no verdict',
+      detail: 'records of several commits',
+    };
   const missing: string[] = [];
   const failed: string[] = [];
   for (const cone of CONES) {
@@ -291,12 +304,19 @@ function prusaProblem(
   return undefined;
 }
 
-/** Records of S and P must come from one commit and use the camera cone that gate 0 passed. */
+/**
+ * Records of S and P must come from one commit, which is gate 0's (or, when gate 0 passed only at 8 x 48, the named
+ * commit that changed D's cone), and use the camera cone that gate 0 passed.
+ */
 function runProblem(inputs: Inputs, cone: string | undefined): string[] {
   const jobs = [...inputs.synthetic, ...inputs.prusa, ...inputs.lofo];
   const out: string[] = [];
-  if (new Set(jobs.map((j) => j.commit)).size > 1)
-    out.push('records of several commits');
+  const commits = [...new Set(jobs.map((j) => j.commit))];
+  if (commits.length > 1) out.push('records of several commits');
+  const allowed = new Set(inputs.gate0.map((g) => g.commit));
+  if (cone === CONES[1] && inputs.coneCommit) allowed.add(inputs.coneCommit);
+  if (cone && commits.some((c) => !allowed.has(c)))
+    out.push("records of another commit than gate 0's");
   if (cone && jobs.some((j) => j.cone !== cone))
     out.push(`a record's cone is not gate 0's ${cone}`);
   return out;
@@ -360,6 +380,9 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
   const d1 = cards.map(accuracy);
   const s2 = cards.map((c) => stability(c, false));
   const d2 = s2.map((s) => s.d - s.t);
+  const same = cards.map((c) => stability(c, true));
+  const d3 = same.map((s) => s.d - s.t);
+  const sameT = mean(same.map((s) => s.t));
   const dMedian = median(s2.map((s) => s.d));
   const worst = Math.max(...cards.flatMap((c) => against(c, 'Dfine')));
   const dFits = inputs.synthetic.flatMap((job) =>
@@ -378,7 +401,6 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
     median(dFits.filter((f) => f.set === set).map((f) => f.seconds)),
   );
 
-  const same = cards.map((c) => stability(c, true));
   const moved = cards.map((c) => against(c, 'Dtruth'));
   reported.push(
     `S1 error to the truth, D minus T, by card: ${d1.map(f3).join(' ')}`,
@@ -389,6 +411,7 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
 
   const u1 = tUpper(d1);
   const u2 = tUpper(d2);
+  const u3 = tUpper(d3);
   return [
     {
       name: 'S1',
@@ -397,8 +420,8 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
     },
     {
       name: 'S2',
-      verdict: verdictOf(passes.s2(u2, dMedian)),
-      detail: `mean D - T ${f3(mean(d2))}, upper bound ${f3(u2)} (needs below 0); D median ${f3(dMedian)} (at most ${RELEASE_DE00})`,
+      verdict: verdictOf(passes.s2(u2, u3, sameT, dMedian)),
+      detail: `different seeds: mean D - T ${f3(mean(d2))}, upper bound ${f3(u2)} (needs below 0); same seed: mean D - T ${f3(mean(d3))}, upper bound ${f3(u3)} (at most ${f3(MARGIN * sameT)} = ${MARGIN} of T's ${f3(sameT)}); D median ${f3(dMedian)} (at most ${RELEASE_DE00})`,
     },
     {
       name: 'S3',
@@ -455,9 +478,10 @@ function partP(
     `mean ${f3(mean(e))} median ${f3(median(e))} p90 ${f3(percentile(e, 0.9))}`;
   const bad = splits
     .flatMap((s) => s.fits)
-    .filter((f) => f.arm === 'D' && !f.converged).length;
+    .filter((f) => f.arm === 'D' && !f.converged);
+  const late = bad.filter((f) => f.stop === 'deadline').length;
   reported.push(
-    `${name} per-mix error over ${ids.length} mixes: T ${stats(eT)}; D ${stats(eD)}; D fits not ended by tolerance: ${bad}`,
+    `${name} per-mix error over ${ids.length} mixes: T ${stats(eT)}; D ${stats(eD)}; D fits not ended by tolerance: ${bad.length} (at the time limit: ${late})`,
   );
   if (kind === 'lofo')
     for (const s of [...splits].sort((a, b) => a.index - b.index)) {

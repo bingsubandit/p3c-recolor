@@ -19,15 +19,17 @@ import {
   syntheticCard,
   type CardCell,
 } from '../tests/helpers/detFitSets';
+import { commitId } from './lib/fitdet';
 import type { Model } from '../src/lib/lightmodel/model';
 
+// not 201 to 206: rehearsals computed cells of those draws before the registration
 const DRAWS = [
-  { seed: 201, scale: 1 },
-  { seed: 202, scale: 1 },
-  { seed: 203, scale: 1 },
-  { seed: 204, scale: 1 },
-  { seed: 205, scale: 0.3 },
-  { seed: 206, scale: 3 },
+  { seed: 211, scale: 1 },
+  { seed: 212, scale: 1 },
+  { seed: 213, scale: 1 },
+  { seed: 214, scale: 1 },
+  { seed: 215, scale: 0.3 },
+  { seed: 216, scale: 3 },
 ];
 const PHOTONS = 3_000_000;
 const KERNEL_SEED = 20270101;
@@ -110,6 +112,6 @@ it('gate 0: the cell solver against the kernel', () => {
     });
   });
   print(
-    `GATE0 ${set} cone ${coneName} photons ${photons}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
+    `GATE0 ${set} cone ${coneName} photons ${photons} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
   );
 });

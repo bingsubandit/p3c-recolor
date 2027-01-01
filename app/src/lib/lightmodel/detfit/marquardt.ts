@@ -21,7 +21,7 @@ export interface Linearised {
   J: number[][];
 }
 
-export type StopReason = 'tolerance' | 'stall' | 'cap';
+export type StopReason = 'tolerance' | 'stall' | 'cap' | 'deadline';
 
 export interface MarquardtOptions<L extends Linearised> {
   lo: number[];
@@ -32,6 +32,8 @@ export interface MarquardtOptions<L extends Linearised> {
   /** steps taken even when the tolerance is already met */
   minSteps: number;
   maxSteps: number;
+  /** test runs only: true once the time is up; the search then ends at its best point, as at the cap */
+  expired?: () => boolean;
   onStep?: (step: number, at: L) => void;
 }
 
@@ -113,6 +115,7 @@ export async function marquardt<L extends Linearised>(
     tries: number,
   ): Promise<boolean> => {
     for (let t = 0; t < tries; t++) {
+      if (o.expired?.()) return false;
       const d = dampedStep(A, g, free, lambda);
       if (d) {
         const xn = x.slice();
@@ -157,9 +160,12 @@ export async function marquardt<L extends Linearised>(
     if (free.length === 0) return end('tolerance');
     if (converged && steps >= o.minSteps) return end('tolerance');
     if (steps === o.maxSteps) return end('cap');
+    if (o.expired?.()) return end('deadline');
     // inside the tolerance one trial is enough: no damping can be expected to find more
     const accepted = await step(A, g, free, converged ? 1 : MAX_REJECTED);
     o.onStep?.(steps + 1, at);
-    if (!accepted) return end(converged ? 'tolerance' : 'stall');
+    if (accepted) continue;
+    if (converged) return end('tolerance');
+    return end(o.expired?.() ? 'deadline' : 'stall');
   }
 }

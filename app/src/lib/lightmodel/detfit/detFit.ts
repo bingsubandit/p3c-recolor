@@ -81,6 +81,8 @@ export interface DetFitOptions extends Pick<
    * Default: the fitted model.
    */
   start?: Model;
+  /** test runs only: after this many ms the fit ends at its best point, not converged (default: no limit) */
+  timeLimitMs?: number;
 }
 
 export interface DetFitResult extends FitResult {
@@ -305,6 +307,10 @@ async function fitCore(
   opts: DetFitOptions,
 ): Promise<DetFitResult> {
   const settings = fitSearchSettings();
+  const limit = opts.timeLimitMs;
+  const begun = performance.now();
+  const expired =
+    limit === undefined ? undefined : () => performance.now() - begun >= limit;
   const keys = targets.flatMap((f) => [0, 1, 2].map((c) => ({ f, c })));
   const optics = new Optics(
     model0,
@@ -342,6 +348,7 @@ async function fitCore(
       // the fine mesh decides the result: at least one step on it
       minSteps: stage,
       maxSteps: opts.maxSteps ?? MAX_STEPS,
+      expired,
       onStep: (step, at) =>
         opts.onProgress?.(
           (stage + 1 - 2 ** -step) / 2,

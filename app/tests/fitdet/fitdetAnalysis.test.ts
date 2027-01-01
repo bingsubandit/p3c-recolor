@@ -1,8 +1,12 @@
 // The verdict of the deterministic card fit's test on made-up job records, and the Prusa reader. No fit runs here.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Lab } from '../../src/lib/color';
 import {
   EVAL_MIXES,
+  finerCell,
   FOLDS,
   inventedPrusa,
   LOFO_PARTS,
@@ -10,6 +14,7 @@ import {
   lofoTest,
   prusaFolds,
   readPrusaSet,
+  REFERENCE_FINE,
   REGISTERED,
   SET_NAMES,
   type Arm,
@@ -17,6 +22,7 @@ import {
   type PrusaJob,
   type SynthJob,
 } from '../../sims/lib/fitdet';
+import { readRecords } from '../../sims/lib/fitdetRead';
 import {
   analyse,
   clusterUpper,
@@ -135,6 +141,7 @@ const gate0Of = (cone: string, failing?: string): Gate0Record[] =>
     photons: REGISTERED.gate0Photons,
     failed: set === failing ? 1 : 0,
     compared: 6 * CELLS,
+    commit: 'abc',
   }));
 
 const inputs = (make: Make): Inputs => ({
@@ -187,17 +194,24 @@ describe('deterministic card fit: the verdict', () => {
 
   it('holds each rule at its limit', () => {
     expect([passes.s1(0), passes.s1(-1e-12)]).toEqual([false, true]);
-    expect([passes.s2(-0.1, 1.5), passes.s2(-0.1, 1.501)]).toEqual([
-      true,
-      false,
-    ]);
-    expect(passes.s2(0, 1)).toBe(false);
+    expect(passes.s2(-0.1, 0.054, 1, 1.5)).toBe(true);
+    expect(passes.s2(0, 0, 1, 1)).toBe(false);
+    expect(passes.s2(-0.1, 0.0541, 1, 1)).toBe(false);
+    expect(passes.s2(-0.1, 0, 1, 1.501)).toBe(false);
     expect([passes.s3(0.43), passes.s3(0.431)]).toEqual([true, false]);
     expect([passes.s5([90, 90]), passes.s5([10, 90.01])]).toEqual([
       true,
       false,
     ]);
     expect([passes.p(0.054, 1), passes.p(0.0541, 1)]).toEqual([true, false]);
+  });
+
+  it('fails S2 when D beats T only across seeds, not at the same seed', () => {
+    const v = analyse(inputs({ t: 1, d: 1.5, seed: 2, eT: 5, eD: 4 }));
+    const s2 = v.gates.find((g) => g.name === 'S2');
+    expect(s2?.verdict).toBe('fail');
+    expect(s2?.detail).toMatch(/different seeds: mean D - T -/);
+    expect(s2?.detail).toMatch(/same seed: mean D - T 0\./);
   });
 
   it('holds S5 at its limit, over all fits and for each set', () => {
@@ -212,7 +226,7 @@ describe('deterministic card fit: the verdict', () => {
     const cases: [string[], (i: Inputs) => void][] = [
       [['S1', 'S2', 'S3', 'S4', 'S5'], (i) => i.synthetic.pop()],
       [['P1'], (i) => i.prusa.splice(3, 1)],
-      [['P2'], (i) => i.lofo.splice(0, 1)],
+      [['P2'], (i) => i.lofo.splice(23, 1)],
       [['Gate 0'], (i) => i.gate0.pop()],
     ];
     for (const [gates, drop] of cases) {
@@ -234,6 +248,8 @@ describe('deterministic card fit: the verdict', () => {
       (i) => (i.lofo[1].splits[0].fits[0].errors[0] = NaN),
       (i) => (i.prusa[5].commit = 'def'),
       (i) => (i.synthetic[3].cone = '8x48'),
+      (i) => (i.gate0[2].commit = 'def'),
+      (i) => i.gate0.forEach((g) => (g.commit = 'def')),
     ];
     for (const spoil of cases) {
       const i = inputs(BETTER);
@@ -260,10 +276,71 @@ describe('deterministic card fit: the verdict', () => {
     expect(verdicts(i)['Gate 0']).toBe('fail');
   });
 
+  it('takes the 8 x 48 commit only when named, and only for that cone', () => {
+    const i = inputs(BETTER);
+    for (const j of [...i.synthetic, ...i.prusa, ...i.lofo])
+      Object.assign(j, { cone: '8x48', commit: 'def' });
+    i.gate0 = [...gate0Of('6x24', 'dark'), ...gate0Of('8x48')];
+    expect(verdicts(i).overall).toBe('no verdict');
+    i.coneCommit = 'def';
+    expect(verdicts(i).overall).toBe('pass');
+    const first = inputs(BETTER);
+    for (const j of [...first.synthetic, ...first.prusa, ...first.lofo])
+      j.commit = 'def';
+    first.coneCommit = 'def';
+    expect(verdicts(first).overall).toBe('no verdict');
+  });
+
+  it('gives the same verdict from the files of the jobs', () => {
+    const made = inputs(BETTER);
+    const dir = mkdtempSync(join(tmpdir(), 'fitdet-'));
+    const put = (folder: string, file: string, text: string) => {
+      mkdirSync(join(dir, folder), { recursive: true });
+      writeFileSync(join(dir, folder, file), text);
+    };
+    for (const g of made.gate0)
+      put(
+        `fitdet-gate0-SET_${g.set}`,
+        `gate0-${g.set}-${g.cone}.md`,
+        `| a table |\nGATE0 ${g.set} cone ${g.cone} photons ${g.photons} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
+      );
+    for (const j of made.synthetic)
+      put(
+        `fitdet-synthetic-SET_${j.set}`,
+        `synthetic-${j.set}.json`,
+        JSON.stringify(j),
+      );
+    for (const j of [...made.prusa, ...made.lofo])
+      put(
+        `fitdet-${j.kind}-${j.job}`,
+        `${j.kind}-${j.job}.json`,
+        JSON.stringify(j),
+      );
+    const read = readRecords(dir);
+    rmSync(dir, { recursive: true });
+    expect(read.lofo.map((j) => j.job).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 24 }, (_, j) => j),
+    );
+    expect(verdicts({ ...made, ...read })).toEqual({
+      overall: 'pass',
+      ...every('pass'),
+    });
+  });
+
+  it('defines one finer reference for each cone', () => {
+    expect(finerCell(REFERENCE_FINE)).toMatchObject({
+      coneNs: 8,
+      conePh: 48,
+    });
+    expect(
+      finerCell({ ...REFERENCE_FINE, coneNs: 8, conePh: 48 }),
+    ).toMatchObject({ coneNs: 10, conePh: 64 });
+  });
+
   it('reads the line of a gate-0 table', () => {
     expect(
       parseGate0(
-        'GATE0 dark cone 6x24 photons 3000000: FAIL (2 of 60 cells failed)\n',
+        'GATE0 dark cone 6x24 photons 3000000 commit abc: FAIL (2 of 60 cells failed)\n',
       ),
     ).toEqual({
       set: 'dark',
@@ -271,6 +348,7 @@ describe('deterministic card fit: the verdict', () => {
       photons: 3000000,
       failed: 2,
       compared: 60,
+      commit: 'abc',
     });
     expect(parseGate0('GATE0 dark cone 6x24')).toBeUndefined();
   });

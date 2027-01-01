@@ -5,6 +5,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prusaName } from '../../scripts/benchV2Lib';
 import { linToLab, type Lab, type RGB } from '../../src/lib/color';
+import { DET_FINE } from '../../src/lib/lightmodel/detfit/detFit';
+import type { CellOptions } from '../../src/lib/lightmodel/v2/cell2d';
 import {
   engineModel,
   engineObs,
@@ -21,7 +23,33 @@ export const EVAL_MIXES = 32;
 export const PREDICT_SEED = 7;
 const TRUTH_SEED = 20270102;
 export const FOLDS = 6;
-export const LOFO_PARTS = 6;
+/** one filament a job */
+export const LOFO_PARTS = 24;
+/** D's fine mesh of the reference fit that scales S5's times: the 6 x 24 cone whatever D's cone is */
+export const REFERENCE_FINE: CellOptions = {
+  ...DET_FINE,
+  coneNs: 6,
+  conePh: 24,
+};
+
+/** The reference of S3: the next finer camera cone, and mesh and ordinates about sqrt(2) finer. */
+export function finerCell(fine: CellOptions): CellOptions {
+  const next: Record<string, number[]> = { '6x24': [8, 48], '8x48': [10, 64] };
+  const cone = next[`${fine.coneNs}x${fine.conePh}`];
+  if (!cone) throw new Error('no finer cone is defined for this one');
+  return {
+    ...fine,
+    n: 8,
+    nPhi: 14,
+    coneNs: cone[0],
+    conePh: cone[1],
+    tauZ: 0.1,
+    hz: 0.02,
+    tau0: 0.14,
+    hx: 0.14,
+    tol: 1e-6,
+  };
+}
 const FOLD_SEED = 20270101;
 
 /** What a run must hold. The registered numbers; a rehearsal passes others and is labelled as one. */
@@ -34,6 +62,8 @@ export interface Spec {
   syntheticSeeds: number[];
   prusaSeeds: number[];
   lofoSeeds: number[];
+  /** a D fit still running after this long ends at its best point, not converged */
+  dTimeLimitMs: number;
 }
 
 const seeds = (n: number) =>
@@ -48,6 +78,7 @@ export const REGISTERED: Spec = {
   syntheticSeeds: seeds(3),
   prusaSeeds: seeds(8),
   lofoSeeds: seeds(3),
+  dTimeLimitMs: 5 * 3_600_000,
 };
 
 /** The spec of a job: the registered one, unless REHEARSE=1 overrides a number by name (TRUTHS="1,2" and so on). */
@@ -65,6 +96,7 @@ export function specOf(env: Record<string, string | undefined>): Spec {
     syntheticSeeds: list('SEEDS', REGISTERED.syntheticSeeds),
     prusaSeeds: list('SEEDS', REGISTERED.prusaSeeds),
     lofoSeeds: list('SEEDS', REGISTERED.lofoSeeds),
+    dTimeLimitMs: 60_000 * one('DEADLINE_MIN', 300),
   };
 }
 
