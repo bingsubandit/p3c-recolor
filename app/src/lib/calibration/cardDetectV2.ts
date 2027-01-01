@@ -2484,12 +2484,18 @@ export function* detectCardSteps(
     reasons.push(
       `only ${(best.ends * 100).toFixed(0)} % of the card's top and bottom edge was found`,
     );
-  if (
-    q.some(
+  const past = (h: Hyp) =>
+    pose(h).some(
       (p) =>
         p.x < -2 || p.y < -2 || p.x > img.width + 2 || p.y > img.height + 2,
-    )
-  )
+    );
+  // Where too few strip edges are found for any card to be read (a cut card shows only a part to fit), which of the
+  // placements comes first is decided by very little, and the edge of the photo is named when any placement that
+  // stands out of the background reaches past it.
+  const partial =
+    best.found < minBoundaryShare(layout) &&
+    hyps.some((h) => ev.get(h)!.llr > limit && past(h));
+  if (past(best) || partial)
     reasons.push('the card reaches past the edge of the photo');
   if (best.res > DETECT_TOLERANCE_MM)
     reasons.push(`strip edges fit to only ${best.res.toFixed(2)} mm`);
