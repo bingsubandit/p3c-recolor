@@ -82,7 +82,9 @@ def run(item, out, samples, background):
 
         def shoot(count, seed, part=None):
             get = views.shoot(blender, spec, tmp, count, seed, region=part)
-            return {g: get(f"Combined_{g}").astype("f2") for g in stage.GROUPS}
+            # Cycles may round the region up by a pixel
+            cut = (slice(box[3]), slice(box[2])) if part else ...
+            return {g: get(f"Combined_{g}")[cut].astype("f2") for g in stage.GROUPS}
 
         picture = shoot(background, item["seed"])
         clock("picture")

@@ -1,6 +1,6 @@
 """Twins of four real development photos for card DETECTION (scratch): the printed card, the photo's pose and lens, a
 black T-shirt heap against the card's back, creased paper. Poses are fitted to corners; no colour is taken from a
-photo. NAME[-CHANGE], with one thing changed: gap (cloth 40 mm further back), low (camera at 10 degrees), board (the
+photo. NAME[-CHANGE], with one thing changed: gap (cloth 70 mm further back), low (camera at 10 degrees), board (the
 scene list's cloth), random (the scene list's random plastics)."""
 
 import json
@@ -133,7 +133,7 @@ def make(name):
         name=name,
         stratum="ordinary",
         seed=2027,
-        turned=False,
+        turned=number < "0115",
         view=view,
         folds=draws.folds_of(np.random.default_rng([2027, 3])),
         hdri="small_empty_room_1",
@@ -159,6 +159,6 @@ def make(name):
     if change == "board":
         verts, faces = setting.heap(d["behind"], plan, 0.3, 2027)
     else:
-        verts, faces = shirt(40.0 if change == "gap" else 0.0, 2027)
+        verts, faces = shirt(70.0 if change == "gap" else 0.0, 2027)
     parts.append(dict(verts=verts, faces=faces, colour=(0.03, 0.03, 0.034)))
     return d, spec, parts
