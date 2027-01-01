@@ -10,7 +10,7 @@ try {
         if ((Test-Path blender.zip) -and (Get-FileHash blender.zip -Algorithm SHA256).Hash -eq $m.sha256) { $good = $true; break }
         # the first try goes on with a half download; a damaged one is started afresh
         if ($try -gt 1) { Remove-Item blender.zip -ErrorAction SilentlyContinue }
-        curl.exe -L --fail -C - -o blender.zip $m.url
+        & $env:SystemRoot\System32\curl.exe -L --fail -C - -o blender.zip $m.url
         if ((Test-Path blender.zip) -and (Get-FileHash blender.zip -Algorithm SHA256).Hash -eq $m.sha256) { $good = $true; break }
         Write-Host "The download is incomplete or damaged; trying again ..."
     }
@@ -18,7 +18,7 @@ try {
     Write-Host "Unpacking (a few minutes) ..."
     Remove-Item blender, unpacked -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory unpacked | Out-Null
-    tar.exe -xf blender.zip -C unpacked
+    & $env:SystemRoot\System32\tar.exe -xf blender.zip -C unpacked
     if ($LASTEXITCODE) { throw "Blender could not be unpacked. Is there room on the disk?" }
     Move-Item (Get-ChildItem unpacked -Directory)[0].FullName blender
     Remove-Item unpacked -Recurse

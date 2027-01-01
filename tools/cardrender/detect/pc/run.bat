@@ -1,6 +1,8 @@
 @echo off
 cd /d "%~dp0"
 title Card pictures
+rem a window started from PowerShell 7 hands down module paths that leave Windows PowerShell without its commands
+set "PSModulePath="
 if not exist results mkdir results
 powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1
 if errorlevel 1 (
