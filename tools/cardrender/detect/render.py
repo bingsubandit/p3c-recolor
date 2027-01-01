@@ -40,15 +40,22 @@ def region(spec):
 
 
 def scene_of(path, name):
+    if path == "twin":
+        return dict(scene=name, twin=name, seed=2027, samples=256, background=48)
     with open(path) as f:
         return next(s for s in json.load(f)["scenes"] if s["scene"] == name)
 
 
 def prepared(item, tmp, walk=True):
     """(draw, specification, Blender scene) of a list item; without `walk` the plastic is the full volume."""
-    draw = draws.listed(item)
-    spec = stage.spec(draw)
-    parts = setting.surroundings(draw, spec["camera"])
+    if "twin" in item:
+        import twin
+
+        draw, spec, parts = twin.make(item["twin"])
+    else:
+        draw = draws.listed(item)
+        spec = stage.spec(draw)
+        parts = setting.surroundings(draw, spec["camera"])
     with surface.random_walk() if walk else contextlib.nullcontext():
         blender = views.prepare(draw, spec, tmp, parts=parts)
     blender.render.use_persistent_data = True
@@ -90,7 +97,7 @@ def run(item, out, samples, background):
         )
         noisy = shots.noisy(halves, facts)
         facts["noisy_before_top_up"] = noisy
-        if noisy > shots.EACH / 4:
+        if noisy > shots.EACH / 4 and "twin" not in item:
             more = [shoot(samples // 2, item["seed"] + k, box) for k in (3, 4)]
             halves = [
                 {g: (a[g].astype("f4") + b[g]) / 2 for g in stage.GROUPS}
