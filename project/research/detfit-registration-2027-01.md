@@ -150,6 +150,8 @@ for a in 0 6 12 18; do run fitdet-prusa-lofo "$(seq $a $((a + 5)) | sed 's/.*/"P
 
 About 60 to 100 runner hours. Gate 0 is extrapolated from its first run, the rest from rehearsals on the loaded dev box, with the 8 x 48 cone taken as up to twice the time of a D fit. No job is split further: the longest expected gate-0 job is under 4 h, the limit is 6 h, and the worst case the 5 h limit of D allows is about 5.5 h for a P job.
 
+Change while running (Jan 1, 19:22 UTC, before any result of S, P1 or P2 was read): P1 and P2 run in two lanes, so up to 13 jobs at once instead of 6, to save waiting time. P1 starts before the last job of S (translucent) has ended. The commit, commands, job contents and limits are the same, and every job has its own machine, so its timings do not depend on the others.
+
 S5's limit stays 90 s. The largest set medians of the rehearsal at 6 x 24 were about 31 dev-box seconds (dark, matte), so about 60 s is expected at 8 x 48.
 
 Then, on any machine, over the unzipped artifacts of all runs: `FITDET_IN=<dir> npx vitest run -c sims/vitest.sims.config.ts sims/fitdet-analysis.sim.ts --disableConsoleIntercept`.
