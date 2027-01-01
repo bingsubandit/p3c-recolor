@@ -1,5 +1,6 @@
 import { supportsDisplayP3Canvas, type PhotoColorSpace } from './photoDecode';
-import { readDngFile } from './raw/file';
+import { readBuffer, readDngFile } from './raw/file';
+import { focal35 } from './raw/focal';
 import type { ImageLike, Pt } from './measure';
 import type { LensWarp } from './raw/lens';
 import type { Below, ShotInput } from './photos';
@@ -19,6 +20,8 @@ export interface Photo {
   /** full-resolution pixels (downscaled to MAX_PX) */
   image: ImageLike;
   canvas: HTMLCanvasElement;
+  /** EXIF FocalLengthIn35mmFilm, mm: the lens, for the card finder */
+  f35?: number;
   /** optional white paper patch (fallback normalization) */
   paper?: Pt;
   rows: RowMarks[];
@@ -51,8 +54,10 @@ export async function loadShot(
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
   const d = ctx.getImageData(0, 0, canvas.width, canvas.height, { colorSpace });
+  const f35 = focal35(await readBuffer(file));
   return {
     name: file.name ?? '',
+    f35,
     image: { width: d.width, height: d.height, data: d.data, colorSpace },
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),
@@ -72,6 +77,7 @@ export async function loadDngShot(file: File, rows: number): Promise<Photo> {
   ctx.putImageData(id, 0, 0);
   return {
     name: file.name,
+    f35: focal35(await readBuffer(file)),
     image,
     canvas,
     rows: Array.from({ length: rows }, () => ({ centers: [] })),

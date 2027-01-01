@@ -1,0 +1,254 @@
+// The calibration card as a solid seen by a pinhole camera: its pose (6 numbers) and the lens (1 number, held near the
+// photo's EXIF focal length by a Gaussian prior). Card coordinates, mm: u along the face, v down it, w into the wall
+// (away from a camera that sees the face). A pose vector is [rotation vector (3), translation (3), ln f] with f in
+// pixels of the full photo and the principal point at the picture's centre; X_camera = R [u, v, w] + t.
+import { CARD } from './cardGeometry';
+
+/** The lens as far as the photo tells it, and the picture it made. */
+export interface Lens {
+  /** prior mean of ln f (f in px of the full photo) and its standard deviation */
+  lnF: number;
+  sigma: number;
+  cx: number;
+  cy: number;
+}
+
+/** diagonal of the 36 x 24 mm frame that FocalLengthIn35mmFilm refers to */
+const FRAME_DIAGONAL_MM = Math.hypot(36, 24);
+/**
+ * Stated assumptions about the focal length. With the tag: 10 % (a phone's tag is the rounded value at infinity; the
+ * first development photos, taken close up, fitted 7 % longer). Without it: a phone's main camera, 26 mm, and 50 %,
+ * which takes in a 16 mm wide angle and a 50 mm tele within about one and a half standard deviations.
+ */
+const SIGMA_TAGGED = 0.1;
+const SIGMA_UNTAGGED = 0.5;
+const MAIN_CAMERA_MM = 26;
+/**
+ * Stated assumption: the principal point lies within 3 % of the long side from the picture's centre (a photo that has
+ * not been cropped to one side; the crops of the test photos cut up to 59 px of 2016).
+ */
+const PRINCIPAL_POINT_SHARE = 0.03;
+
+export function lensOf(width: number, height: number, f35?: number): Lens {
+  const f =
+    ((f35 ?? MAIN_CAMERA_MM) / FRAME_DIAGONAL_MM) * Math.hypot(width, height);
+  return {
+    lnF: Math.log(f),
+    sigma: f35 ? SIGMA_TAGGED : SIGMA_UNTAGGED,
+    cx: width / 2,
+    cy: height / 2,
+  };
+}
+
+export const POSE_PARAMS = 7;
+/** Steps of the numeric derivatives: radians, mm, ln px. */
+export const POSE_STEPS = [1e-4, 1e-4, 1e-4, 0.02, 0.02, 0.02, 1e-4];
+
+type Mat3 = number[];
+
+/** Rotation matrix (row major) of a rotation vector (Rodrigues). */
+function rotation(x: number, y: number, z: number): Mat3 {
+  const a = Math.hypot(x, y, z);
+  if (a < 1e-12) return [1, -z, y, z, 1, -x, -y, x, 1];
+  const c = Math.cos(a),
+    s = Math.sin(a),
+    i = x / a,
+    j = y / a,
+    k = z / a,
+    d = 1 - c;
+  return [
+    c + i * i * d,
+    i * j * d - k * s,
+    i * k * d + j * s,
+    j * i * d + k * s,
+    c + j * j * d,
+    j * k * d - i * s,
+    k * i * d - j * s,
+    k * j * d + i * s,
+    c + k * k * d,
+  ];
+}
+
+/** Rotation vector of a rotation matrix, by way of its unit quaternion (Shepperd: no singular angle). */
+function rotationVector(R: Mat3): [number, number, number] {
+  const tr = R[0] + R[4] + R[8];
+  const big = [tr, R[0], R[4], R[8]];
+  const m = big.indexOf(Math.max(...big));
+  let w: number, x: number, y: number, z: number;
+  if (m === 0) {
+    w = Math.sqrt(1 + tr) / 2;
+    x = (R[7] - R[5]) / (4 * w);
+    y = (R[2] - R[6]) / (4 * w);
+    z = (R[3] - R[1]) / (4 * w);
+  } else if (m === 1) {
+    x = Math.sqrt(1 + 2 * R[0] - tr) / 2;
+    w = (R[7] - R[5]) / (4 * x);
+    y = (R[1] + R[3]) / (4 * x);
+    z = (R[2] + R[6]) / (4 * x);
+  } else if (m === 2) {
+    y = Math.sqrt(1 + 2 * R[4] - tr) / 2;
+    w = (R[2] - R[6]) / (4 * y);
+    x = (R[1] + R[3]) / (4 * y);
+    z = (R[5] + R[7]) / (4 * y);
+  } else {
+    z = Math.sqrt(1 + 2 * R[8] - tr) / 2;
+    w = (R[3] - R[1]) / (4 * z);
+    x = (R[2] + R[6]) / (4 * z);
+    y = (R[5] + R[7]) / (4 * z);
+  }
+  if (w < 0) [w, x, y, z] = [-w, -x, -y, -z];
+  const s = Math.hypot(x, y, z);
+  const a = s < 1e-12 ? 2 : (2 * Math.atan2(s, w)) / s;
+  return [x * a, y * a, z * a];
+}
+
+/**
+ * The homography of the card's face (mm to pixels of the picture scaled by `k`, h33 = 1) under a pose; null when the
+ * card's origin is not in front of the camera.
+ */
+export function poseHomography(
+  p: number[],
+  lens: Lens,
+  k = 1,
+): number[] | null {
+  const R = rotation(p[0], p[1], p[2]);
+  const [tx, ty, tz] = [p[3], p[4], p[5]];
+  if (!(tz > 0)) return null;
+  const f = Math.exp(p[6]) * k,
+    cx = lens.cx * k,
+    cy = lens.cy * k;
+  return [
+    f * R[0] + cx * R[6],
+    f * R[1] + cx * R[7],
+    f * tx + cx * tz,
+    f * R[3] + cy * R[6],
+    f * R[4] + cy * R[7],
+    f * ty + cy * tz,
+    R[6],
+    R[7],
+  ].map((v) => v / tz);
+}
+
+/** A point of the solid (card mm) in the picture scaled by `k`; undefined behind the camera. */
+export function posePoint(
+  p: number[],
+  lens: Lens,
+  k: number,
+): (u: number, v: number, w: number) => { x: number; y: number } | undefined {
+  const R = rotation(p[0], p[1], p[2]);
+  const f = Math.exp(p[6]) * k;
+  return (u, v, w) => {
+    const [x, y, z] = [0, 1, 2].map(
+      (i) => R[3 * i] * u + R[3 * i + 1] * v + R[3 * i + 2] * w + p[3 + i],
+    );
+    return z > 0
+      ? { x: (f * x) / z + lens.cx * k, y: (f * y) / z + lens.cy * k }
+      : undefined;
+  };
+}
+
+/** The pose shifted `du` mm along the face. */
+export function shiftPose(p: number[], du: number): number[] {
+  const R = rotation(p[0], p[1], p[2]);
+  const out = p.slice();
+  for (let i = 0; i < 3; i++) out[3 + i] += R[3 * i] * du;
+  return out;
+}
+
+/** The pose of the same rectangle turned by half a turn in its own plane: the same outline, the foot at its other end. */
+export function turnPose(p: number[], width: number, height: number): number[] {
+  const R = rotation(p[0], p[1], p[2]);
+  const T = R.map((x, i) => (i % 3 === 2 ? x : -x));
+  const t = [0, 1, 2].map(
+    (i) => p[3 + i] + R[3 * i] * width + R[3 * i + 1] * height,
+  );
+  return [...rotationVector(T), ...t, p[6]];
+}
+
+/**
+ * First estimate of the pose from the face's homography (pixels of the full photo) at the lens's mean focal length:
+ * the decomposition of K^-1 H (Zhang 2000), its two rotation columns made orthonormal symmetrically.
+ */
+export function poseFromHomography(H: number[], lens: Lens): number[] | null {
+  const f = Math.exp(lens.lnF);
+  const col = (a: number, b: number, c: number) => [
+    (a - lens.cx * c) / f,
+    (b - lens.cy * c) / f,
+    c,
+  ];
+  const m = [col(H[0], H[3], H[6]), col(H[1], H[4], H[7]), col(H[2], H[5], 1)];
+  const norm = (v: number[]) => {
+    const n = Math.hypot(v[0], v[1], v[2]);
+    return v.map((x) => x / n);
+  };
+  const scale =
+    2 / (Math.hypot(...(m[0] as [number])) + Math.hypot(...(m[1] as [number])));
+  if (!Number.isFinite(scale)) return null;
+  const a = norm(m[0]),
+    b = norm(m[1]);
+  const s = norm(a.map((x, i) => x + b[i])),
+    d = norm(a.map((x, i) => x - b[i]));
+  const r1 = s.map((x, i) => (x + d[i]) * Math.SQRT1_2),
+    r2 = s.map((x, i) => (x - d[i]) * Math.SQRT1_2);
+  const r3 = [
+    r1[1] * r2[2] - r1[2] * r2[1],
+    r1[2] * r2[0] - r1[0] * r2[2],
+    r1[0] * r2[1] - r1[1] * r2[0],
+  ];
+  const R = [0, 1, 2].flatMap((i) => [r1[i], r2[i], r3[i]]);
+  const t = m[2].map((x) => x * scale);
+  return [...rotationVector(R), ...t, lens.lnF];
+}
+
+/** Standard normal distribution function (Abramowitz and Stegun 26.2.17, error below 8e-8). */
+function normalCdf(z: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const tail =
+    (Math.exp(-(z * z) / 2) / Math.sqrt(2 * Math.PI)) *
+    t *
+    (0.31938153 +
+      t *
+        (-0.356563782 +
+          t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - tail : tail;
+}
+
+/**
+ * Log probability that the camera is above the surface the card stands on, which it must be: the card stands on its
+ * foot, whose underside is `footThickness` below the face. The margin is linearised in the pose (`cov`, the fit's
+ * covariance), with the unknown principal point as an extra rotation about the camera.
+ */
+export function logCameraAbove(
+  p: number[],
+  cov: number[][] | undefined,
+  lens: Lens,
+  height: number,
+  width: number,
+): number {
+  const margin = (q: number[]) => {
+    const R = rotation(q[0], q[1], q[2]);
+    return (
+      height + CARD.footThickness + R[1] * q[3] + R[4] * q[4] + R[7] * q[5]
+    );
+  };
+  if (!cov) return Math.log(0.5);
+  const m = margin(p);
+  const J = p.map((_, j) => {
+    const q = p.slice();
+    q[j] += POSE_STEPS[j];
+    return (margin(q) - m) / POSE_STEPS[j];
+  });
+  let v = 0;
+  for (let i = 0; i < J.length; i++)
+    for (let j = 0; j < J.length; j++) v += J[i] * cov[i][j] * J[j];
+  const R = rotation(p[0], p[1], p[2]);
+  const distance = Math.hypot(
+    ...([0, 1, 2].map(
+      (i) => R[3 * i] * (width / 2) + R[3 * i + 1] * (height / 2) + p[3 + i],
+    ) as [number]),
+  );
+  const pp =
+    (PRINCIPAL_POINT_SHARE * 2 * Math.max(lens.cx, lens.cy) * distance) /
+    Math.exp(p[6]);
+  return Math.log(Math.max(1e-300, normalCdf(m / Math.sqrt(v + pp * pp))));
+}

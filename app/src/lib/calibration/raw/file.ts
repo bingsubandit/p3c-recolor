@@ -6,7 +6,7 @@ import { applyOrientation, orientedPos } from './orient';
 export const isDngFile = (f: { name: string; type?: string }): boolean =>
   /\.dng$/i.test(f.name) || f.type === 'image/x-adobe-dng';
 
-async function readBuffer(f: Blob): Promise<ArrayBuffer> {
+export async function readBuffer(f: Blob): Promise<ArrayBuffer> {
   if (typeof f.arrayBuffer === 'function') return f.arrayBuffer();
   return new Promise((res, rej) => {
     const r = new FileReader();

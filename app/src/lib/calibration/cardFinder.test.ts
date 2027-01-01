@@ -78,6 +78,17 @@ describe('refusals say why and what to do', () => {
       ['alignment failed'],
       'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
     ],
+    [
+      ['which way up the card is cannot be told'],
+      'Not sure which way up the card is. Retake it from higher up, or click its corners below.',
+    ],
+    [
+      [
+        'which way up the card is cannot be told',
+        'only 40 % of the strip edges were found',
+      ],
+      'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
+    ],
   ])('%j', (reasons, text) => expect(finderRefusal(reasons)).toBe(text));
 
   const issue = (code: QualityIssue['code'], severity = 'block') =>

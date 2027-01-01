@@ -627,6 +627,7 @@ export function CardMarker({
     setFound(null);
     try {
       const d = await detectCardInPhoto(shot.image, plan, {
+        f35: shot.f35,
         signal: ctl.signal,
         onProgress: setFound,
       });
@@ -661,6 +662,7 @@ export function CardMarker({
     setRefining(true);
     try {
       const d = await detectCardInPhoto(photo.image, plan, {
+        f35: photo.f35,
         from,
         signal: ctl.signal,
       });

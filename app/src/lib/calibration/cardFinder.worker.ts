@@ -14,7 +14,7 @@ self.onmessage = (e: MessageEvent<FinderRequest>) => {
     if (m.kind === 'seeds')
       return post({ kind: 'seeds', seeds: runSeedJob(m.job) });
     if (m.kind === 'seeded') return resume?.(m.seeds);
-    ({ resume } = runFind(findSteps(m.photo, m.layout, m.from), {
+    ({ resume } = runFind(findSteps(m.photo, m.layout, m.from, m.f35), {
       progress: (fraction) => post({ kind: 'progress', fraction }),
       done: (detection) => post({ kind: 'done', detection }),
       farm: m.farm ? (step) => post({ kind: 'jobs', step }) : undefined,

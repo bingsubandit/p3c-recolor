@@ -40,9 +40,12 @@ export function* findSteps(
   photo: DetectPhoto,
   layout: CardLayout,
   from?: Corners,
+  /** the photo's 35 mm focal length (raw/focal.ts); without it the finder assumes little about the lens */
+  f35?: number,
 ): Generator<CardStep, PhotoDetection, Seeded[][] | undefined> {
   const d = yield* detectCardSteps(photo, layout, {
     from: from && mapQuad(from, toDetector),
+    f35,
   });
   return inApp(d, layout);
 }
@@ -97,6 +100,9 @@ export function finderRefusal(reasons: readonly string[]): string {
     return 'Card not completely visible. Retake it with all of it in the picture, or click its corners below.';
   if (has(/photo too small/))
     return 'Photo too small. Use the full-size photo, or click its corners below.';
+  // only when nothing else is against it: another fault is the better thing to mend first
+  if (reasons.length === 1 && has(/which way up/))
+    return 'Not sure which way up the card is. Retake it from higher up, or click its corners below.';
   return 'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.';
 }
 

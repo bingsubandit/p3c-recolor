@@ -1,9 +1,13 @@
 // The app's card finder (tracker U.20/T.1). cardDetect.ts, which this file is a copy of, stays as it is: it is pinned
 // by the registered evaluation. What differs:
+//  0. the fit is the card's pose in space and the lens (cardPose.ts), not a free outline: the lens comes from the
+//     photo's EXIF tag, and an outline that takes in the top face or the foot no longer fits;
 //  a. coarse search over the strips' vanishing point and yaw (`bundles`, YAWS), ranked by normalised correlation;
-//  b. every whole-period move of a fit is a hypothesis of its own, and one likelihood over strips, foot and row
-//     boundaries compares them all (`cardEvidence`): refused unless the best holds 95 % of the posterior against the
-//     placements that read other patches (`readWindows`);
+//  b. every whole-period move of a fit, and the best outlines turned by half a turn, are hypotheses of their own. One
+//     posterior compares them all: the likelihood over strips, rows, foot and top face (`cardEvidence`), the camera
+//     above the surface the card stands on (`logCameraAbove`) and the lens's prior. Refused unless the best holds
+//     95 % of it against the placements that read other patches (`readWindows`): "which way up the card is cannot be
+//     told" when only the turned card stands against it;
 //  c. refused: strips that go on beyond the card's end, a second card with plain patches (searched with the first
 //     painted over), cells that are not plain down their height;
 //  d. the strips' ends are judged by the nearest reference level, not by pixel noise (`stripsUniform`).
@@ -19,8 +23,8 @@
 //     the card's 14 strip boundaries are vertical lines of known spacing and known contrast sign, so the score is
 //     the signed edge contrast summed along those lines (column integrals by cumulative sums). This is a
 //     similarity-transform template match; it needs no knowledge of the cell colours.
-//  2. Fine: model-based alignment of the full 8-parameter homography by iteratively reweighted Gauss-Newton on
-//     the four corners (the classic RAPiD / model-tracking formulation). Features are searched along the model
+//  2. Fine: model-based alignment of the pose and lens (6 + 1 parameters) by iteratively reweighted Gauss-Newton
+//     (the classic RAPiD / model-tracking formulation). Features are searched along the model
 //     normal at sub-pixel resolution: the strip boundaries as signed edges and the card's ends, with a search
 //     window that shrinks as the fit tightens (scale space in card millimetres). Cell
 //     colours are unknown, so the alignment uses only the strips (full height) and the card ends; direct
@@ -32,6 +36,18 @@
 //     must read in the right order (every black strip darker than every white strip).
 import { CARD } from './cardGeometry';
 import { stripWin } from './cardMeasure';
+import {
+  lensOf,
+  logCameraAbove,
+  POSE_PARAMS,
+  POSE_STEPS,
+  poseFromHomography,
+  poseHomography,
+  posePoint,
+  shiftPose,
+  turnPose,
+  type Lens,
+} from './cardPose';
 import { GUARD_ALPHA, invert, PIX_CORR } from './guards';
 import type { ImageLike } from './measure';
 
@@ -76,6 +92,8 @@ export interface DetectOptions {
   minCardFraction?: number;
   /** start the fine alignment from these corners (for example the user's clicks) instead of searching */
   from?: Quad;
+  /** the photo's EXIF FocalLengthIn35mmFilm, mm (cardPose.ts `lensOf`) */
+  f35?: number;
 }
 
 // ---- small image helpers ------------------------------------------------------------------------------
@@ -742,11 +760,10 @@ interface Probe {
 /**
  * Probe points. Along every strip boundary: the signed edge. At the card's two ends, along the strip centres:
  * the strips are the only full-height parts, so nothing but the end is met along them (a cell column would meet
- * the row boundary). The black foot sits in front of the face, beyond one end (`foot`: +1 beyond v = height, -1
- * beyond v = 0). Going out of the face: a white strip always gets darker (the foot, or the surroundings), a black
+ * the row boundary). The black foot sits in front of the face, beyond v = height. Going out of the face: a white strip always gets darker (the foot, or the surroundings), a black
  * strip gets lighter into the surroundings (no edge into the foot, so no probe there). The signs are of dI/dv.
  */
-function buildProbes(layout: CardLayout, foot: 1 | -1, fine: boolean): Probe[] {
+function buildProbes(layout: CardLayout, fine: boolean): Probe[] {
   const P: Probe[] = [];
   const n = 16;
   const vs = [...Array(n).keys()].map(
@@ -774,7 +791,7 @@ function buildProbes(layout: CardLayout, foot: 1 | -1, fine: boolean): Probe[] {
       const v = out === 1 ? layout.height : 0;
       for (const f of [-0.25, 0, 0.25]) {
         const u = (s.u0 + s.u1) / 2 + f * (s.u1 - s.u0);
-        if (out === foot) {
+        if (out === 1) {
           // the foot: where the white strip meets the black foot is the face's own edge, and the strongest darkening
           // along the probe is that edge (the nearest one can be the shell's glow edge inside the face)
           if (s.kind === 'white')
@@ -873,15 +890,16 @@ function median(a: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/**
- * One alignment stage on one pyramid level: iteratively reweighted Gauss-Newton on the eight corner
- * coordinates. `vec` is in the level's pixels.
- */
 /** Index of a card-end probe group in the found-share counters (the strip boundaries have their own counters). */
 const END_GROUP = { foot: 0, far: 1, row: 2 } as const;
+/**
+ * One alignment stage on one pyramid level: iteratively reweighted Gauss-Newton on the card's pose and the lens
+ * (cardPose.ts), with the lens's prior as one more observation. Probe positions and residuals are in the level's pixels.
+ */
 function alignStage(
   lv: Level,
   layout: CardLayout,
+  lens: Lens,
   vec0: number[],
   stage: Stage,
   probes: Probe[],
@@ -891,7 +909,7 @@ function alignStage(
   foundEnds: number;
   foundAll: number;
   residualMm: number;
-  /** covariance of `vec` (level px^2), from the last iteration's Jacobian and Tukey weights; undefined when not estimable */
+  /** covariance of `vec`, from the last iteration's Jacobian and Tukey weights; undefined when not estimable */
   cov?: number[][];
 } {
   const g = lv.g;
@@ -915,9 +933,12 @@ function alignStage(
     foundAll = 0,
     resMm = Infinity;
   let cov: number[][] | undefined;
+  const N = POSE_PARAMS;
+  // pixel variance of the last iteration, which weighs the lens's prior against the probes
+  let s2 = dt * dt;
   let before2: number[] | undefined;
   for (let it = 0; it < stage.iter; it++) {
-    const H = quadHomography(layout.width, layout.height, vecToCorners(vec));
+    const H = poseHomography(vec, lens, lv.k);
     if (!H) break;
     // px per mm at the card centre fixes the search windows
     const c0 = proj(H, layout.width / 2, layout.height / 2);
@@ -1015,12 +1036,12 @@ function alignStage(
       nEdgeAll = 0,
       nEndFound = [0, 0, 0],
       nEndAll = [0, 0, 0];
-    // numeric Jacobian rows of the probe position w.r.t. the 8 corner coordinates
+    // numeric Jacobian rows of the probe position w.r.t. the pose parameters
     const posPlus: Pt[][] = [];
-    for (let j = 0; j < 8; j++) {
+    for (let j = 0; j < N; j++) {
       const v2 = vec.slice();
-      v2[j] += 0.5;
-      const H2 = quadHomography(layout.width, layout.height, vecToCorners(v2));
+      v2[j] += POSE_STEPS[j];
+      const H2 = poseHomography(v2, lens, lv.k);
       posPlus.push(H2 ? probes.map((pr) => proj(H2, pr.u, pr.v)) : []);
     }
     probes.forEach((pr, i) => {
@@ -1114,10 +1135,12 @@ function alignStage(
       else if (pr.group !== 'b') nEndFound[END_GROUP[pr.group]]++;
       const { nx, ny } = pos[i];
       const J: number[] = [];
-      for (let j = 0; j < 8; j++) {
+      for (let j = 0; j < N; j++) {
         const pp = posPlus[j][i];
         J.push(
-          pp ? ((pp.x - pos[i].x) * nx + (pp.y - pos[i].y) * ny) / 0.5 : 0,
+          pp
+            ? ((pp.x - pos[i].x) * nx + (pp.y - pos[i].y) * ny) / POSE_STEPS[j]
+            : 0,
         );
       }
       obs.push({ e: t, J, probe: i });
@@ -1158,8 +1181,8 @@ function alignStage(
       far: scaleOf('far'),
       row: scaleOf('row'),
     };
-    const A = Array.from({ length: 8 }, () => new Array(8).fill(0));
-    const b = new Array(8).fill(0);
+    const A = Array.from({ length: N }, () => new Array(N).fill(0));
+    const b = new Array(N).fill(0);
     let inl = 0,
       ss = 0,
       sumW = 0,
@@ -1174,37 +1197,53 @@ function alignStage(
         sumW += w;
         ssW += w * o.e * o.e;
       }
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < N; i++) {
         b[i] += w * o.J[i] * o.e;
-        for (let j = 0; j < 8; j++) A[i][j] += w * o.J[i] * o.J[j];
+        for (let j = 0; j < N; j++) A[i][j] += w * o.J[i] * o.J[j];
       }
     }
     resMm = Math.sqrt(ss / Math.max(1, inl)) / pxmm;
-    // covariance of the corner coordinates (the detector has none of its own): the Gauss-Newton covariance of the
-    // weighted fit, s^2 (J^T W J)^-1, with s^2 = sum w e^2 / (sum w - 8): the Tukey-weighted residual variance of the
-    // inlier probes, 8 parameters fitted. The probes are treated as independent, which a boundary's many probes are
-    // not exactly (they share one edge), so this is a lower bound; the G3 margin of 2 px absorbs the difference.
+    // s^2 = sum w e^2 / (sum w - parameters): the Tukey-weighted residual variance of the inlier probes
+    s2 = Math.max(sumW > N ? ssW / (sumW - N) : s2, (dt * dt) / 12);
+    // the lens's prior (MAP): an observation of ln f, on the probes' scale
+    const prior = s2 / lens.sigma ** 2;
+    A[N - 1][N - 1] += prior;
+    b[N - 1] += prior * (lens.lnF - vec[N - 1]);
+    // covariance of the parameters: the Gauss-Newton covariance of the weighted fit, s^2 (J^T W J)^-1. The probes are
+    // treated as independent, which a boundary's many probes are not exactly (they share one edge), so this is a lower
+    // bound; the G3 margin of 2 px absorbs the difference.
     const Ai = invert(A.map((r) => r.slice()));
-    cov =
-      Ai && sumW > 8
-        ? Ai.map((r) => r.map((v) => (v * ssW) / (sumW - 8)))
-        : undefined;
-    for (let i = 0; i < 8; i++) A[i][i] += 1e-3 * (A[i][i] + 1e-6) + 1e-9;
+    cov = Ai && sumW > N ? Ai.map((r) => r.map((v) => v * s2)) : undefined;
+    for (let i = 0; i < N; i++) A[i][i] += 1e-3 * (A[i][i] + 1e-6) + 1e-9;
     const d = solve(A, b);
     if (!d) break;
-    const mx = Math.max(...d.map(Math.abs));
+    // a step moves no corner by more than the search window
+    const before = poseCorners(vec, layout, lens, lv.k);
+    const moved = poseCorners(
+      vec.map((x, i) => x + d[i]),
+      layout,
+      lens,
+      lv.k,
+    );
+    const mx =
+      before && moved
+        ? Math.max(
+            ...moved.map((p, i) =>
+              Math.hypot(p.x - before[i].x, p.y - before[i].y),
+            ),
+          )
+        : Infinity;
     const lim = R;
-    const f = mx > lim ? lim / mx : 1;
+    const f = mx > lim ? (Number.isFinite(mx) ? lim / mx : 0.1) : 1;
     const prev = vec;
     vec = vec.map((x, i) => x + d[i] * f);
     // Converged when the step is statistically insignificant: the Newton decrement d^T (J^T W J) d / s^2 is the
     // chi-square the step removes (the fit's own scale s^2 as in the covariance above), and under 1 % of one
     // degree of freedom is a step of a tenth of a standard error. A clipped step is never converged.
-    const s2 = Math.max(sumW > 8 ? ssW / (sumW - 8) : 0, (dt * dt) / 12);
     const decrement = (step: number[]) => {
       let c = 0;
-      for (let i = 0; i < 8; i++)
-        for (let j = 0; j < 8; j++) c += step[i] * A[i][j] * step[j];
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < N; j++) c += step[i] * A[i][j] * step[j];
       return c / s2;
     };
     if (f === 1 && decrement(d) < 0.01) break;
@@ -1215,6 +1254,49 @@ function alignStage(
     before2 = prev;
   }
   return { vec, found, foundEnds, foundAll, residualMm: resMm, cov };
+}
+
+/** The face's corners under a pose, in the pixels of the picture scaled by `k`. */
+function poseCorners(
+  vec: number[],
+  layout: CardLayout,
+  lens: Lens,
+  k = 1,
+): Quad | null {
+  const H = poseHomography(vec, lens, k);
+  if (!H) return null;
+  const { width: w, height: h } = layout;
+  return [proj(H, 0, 0), proj(H, w, 0), proj(H, w, h), proj(H, 0, h)];
+}
+
+/** Covariance of the four corners (photo px^2) from the pose's, through the corners' derivatives. */
+function cornerCov(
+  vec: number[],
+  cov: number[][],
+  layout: CardLayout,
+  lens: Lens,
+): number[][] | undefined {
+  const at = (v: number[]) => {
+    const c = poseCorners(v, layout, lens);
+    return c && cornersToVec(c);
+  };
+  const c0 = at(vec);
+  const J = vec.map((_, j) => {
+    const v = vec.slice();
+    v[j] += POSE_STEPS[j];
+    const c = at(v);
+    return c && c0 ? c.map((x, i) => (x - c0[i]) / POSE_STEPS[j]) : null;
+  });
+  if (J.some((x) => !x)) return undefined;
+  return Array.from({ length: 8 }, (_, r) =>
+    Array.from({ length: 8 }, (_, c) => {
+      let s = 0;
+      for (let i = 0; i < POSE_PARAMS; i++)
+        for (let j = 0; j < POSE_PARAMS; j++)
+          s += J[i]![r] * cov[i][j] * J[j]![c];
+      return s;
+    }),
+  );
 }
 
 // ---- verification -------------------------------------------------------------------------------------
@@ -1496,7 +1578,7 @@ export function cardEvidence(
   lv: Level,
   layout: CardLayout,
   vec: number[],
-  foot: 1 | -1,
+  solid?: ReturnType<typeof posePoint>,
 ): { llr: number; longer: number[] } {
   const H = quadHomography(layout.width, layout.height, vecToCorners(vec));
   if (!H) return { llr: -Infinity, longer: [] };
@@ -1594,8 +1676,8 @@ export function cardEvidence(
       .map((s): [number, number, number, number[]] => [
         s.u0,
         s.u1,
-        -foot,
-        [foot === 1 ? layout.height : 0],
+        -1,
+        [layout.height],
       ]),
     ...st
       .slice(0, -1)
@@ -1638,7 +1720,56 @@ export function cardEvidence(
       ),
     ];
   });
-  return { llr: bernoulliLlr(on, off) + bernoulliLlr(vOn, vOff), longer };
+  // What only the solid has, off the face's plane: the lower front edge of the foot, which is wider than the face, its
+  // two ends that stick out beside the face, and the far edge of the top face. The same outline turned by half a turn
+  // puts them on the other side, so they tell the two ways up apart. Background: as for the other crossing edges.
+  const sOn: number[] = [];
+  if (solid) {
+    const { depth, footThickness, footFront, footSide } = CARD;
+    const under = layout.height + footThickness;
+    /** share of three points along a segment with an edge within the window, crossing it towards `toward` */
+    const line = (
+      at: (f: number) => [number, number, number],
+      toward: [number, number, number],
+    ) => {
+      let hit = 0,
+        n = 0;
+      for (const f of [0.25, 0.5, 0.75]) {
+        const [u, v, d] = at(f);
+        const [du, dv, dd] = toward;
+        const p = solid(u, v, d),
+          q = solid(u + du / 2, v + dv / 2, d + dd / 2),
+          r = solid(u - du / 2, v - dv / 2, d - dd / 2);
+        if (!p || !q || !r || !inside(p)) continue;
+        n++;
+        if (edge(p, q, r, 0) > 3) hit++;
+      }
+      if (n) sOn.push(hit / n);
+    };
+    st.forEach((s, i) => {
+      const next = st[i + 1];
+      for (const [u0, u1] of next
+        ? [
+            [s.u0, s.u1],
+            [s.u1, next.u0],
+          ]
+        : [[s.u0, s.u1]]) {
+        const u = (f: number) => u0 + f * (u1 - u0);
+        line((f) => [u(f), under, -footFront], [0, 1, 0]);
+        line((f) => [u(f), 0, depth], [0, 1, 0]);
+      }
+    });
+    for (const u of [-footSide, layout.width + footSide])
+      line(
+        (f) => [u, layout.height + f * footThickness, -footFront],
+        [1, 0, 0],
+      );
+  }
+  return {
+    llr:
+      bernoulliLlr(on, off) + bernoulliLlr(vOn, vOff) + bernoulliLlr(sOn, vOff),
+    longer,
+  };
 }
 
 /** Mean share with one pseudo-count each way (Laplace). */
@@ -1697,25 +1828,6 @@ function stagesFor(layout: CardLayout): Stage[] {
 /** The fine stages: the finest level. Only there is the height taken from the face's own features (buildProbes). */
 const FINE_LEVEL = 2;
 
-/**
- * The two bands beside the card's ends, 1 mm wide at 0.4 mm from the end: below v = height and above v = 0. The black
- * foot sits in front of the face, so the band beyond the foot's end is darker than the band beyond the other end.
- */
-function endBands(luma: Gray, H: number[], layout: CardLayout) {
-  const below = readRect(
-    luma,
-    H,
-    0,
-    layout.width,
-    layout.height + 0.4,
-    layout.height + 1.4,
-    40,
-    3,
-  );
-  const above = readRect(luma, H, 0, layout.width, -1.4, -0.4, 40, 3);
-  return { below, above };
-}
-
 /** Margin of the narrowest sample window (card.ts CARD.kStripW / 2 - CARD.kWindowW / 2), mm. */
 export const DETECT_TOLERANCE_MM = 0.9;
 
@@ -1727,6 +1839,8 @@ export const DETECT_TOLERANCE_MM = 0.9;
 const COARSE_KEEP = 8;
 const CARRY_FIRST = 24;
 const CARRY_FULL = 6;
+/** Outlines fitted both ways up: the best by evidence and its two nearest whole-period copies. */
+const TURNED = 3;
 
 /**
  * Find the card in a photo. Refuses (no corners) when the strips are not found where the layout says;
@@ -1942,25 +2056,37 @@ export function* detectCardSteps(
     sMax = Math.max(c0.w, c0.h) / layout.width;
   const scales: number[] = [];
   for (let s = sMin; s <= sMax; s *= 1.04) scales.push(s);
+  const lens = lensOf(img.width, img.height, opts.f35);
   interface Hyp {
+    /** pose and lens (cardPose.ts) */
     vec: number[];
     found: number;
     ends: number;
     /** all probes pooled: the ranking of hypotheses */
     all: number;
     res: number;
-    cur: number;
     score: number;
-    /** which end the foot is beyond (1: v = height) */
-    foot: 1 | -1;
-    /** covariance of vec at its level (alignStage) */
+    /** covariance of vec (alignStage) */
     cov?: number[][];
   }
   // A half-turn symmetric card looks the same along a direction and its opposite, so each line direction is searched
-  // once and both ends are tried as the foot. Otherwise both senses of every direction are searched with the foot
-  // at v = height: the matched filter's signed contrast then fixes the orientation.
+  // once, each seed starts the way up a photo mostly shows it (first corner above last) and the best outlines are
+  // fitted the other way up too. Otherwise both senses of every direction are searched: the
+  // matched filter's signed contrast then fixes the orientation.
   const symmetric = halfTurnSymmetric(layout);
-  const feet = symmetric ? ([1, -1] as const) : ([1] as const);
+  const fresh = { found: 0, ends: 0, all: 0, res: Infinity };
+  /** a hypothesis from an outline in the photo's pixels, corners in card order */
+  const fromQuad = (quad: Quad, score: number): Hyp[] => {
+    const H = quadHomography(layout.width, layout.height, quad);
+    const vec = H && poseFromHomography(H, lens);
+    return vec ? [{ ...fresh, vec, score }] : [];
+  };
+  const turned = (h: Hyp): Hyp => ({
+    ...h,
+    ...fresh,
+    vec: turnPose(h.vec, layout.width, layout.height),
+    cov: undefined,
+  });
   /** Seeds of the card in a coarse picture, best first; undefined: the picture has no straight edges. */
   function* search(
     pic: Gray,
@@ -1980,20 +2106,21 @@ export function* detectCardSteps(
       noise: levels[0].noise[0],
     }));
     const seeded = (yield { progress: from, to, jobs })!;
-    const out: Hyp[] = [];
-    for (const { quad, score } of seeded.flat())
-      for (const foot of feet)
-        out.push({
-          vec: cornersToVec(quad),
-          found: 0,
-          ends: 0,
-          all: 0,
-          res: Infinity,
-          cur: 0,
+    return seeded
+      .flat()
+      .flatMap(({ quad, score }) =>
+        fromQuad(
+          (symmetric && quad[3].y < quad[0].y
+            ? [quad[2], quad[3], quad[0], quad[1]]
+            : quad
+          ).map((p) => ({
+            x: p.x / levels[0].k,
+            y: p.y / levels[0].k,
+          })) as Quad,
           score,
-          foot,
-        });
-    return out.sort((a, b) => b.score - a.score);
+        ),
+      )
+      .sort((a, b) => b.score - a.score);
   }
   let hyps: Hyp[] = [];
   if (!opts.from) {
@@ -2002,36 +2129,25 @@ export function* detectCardSteps(
     if (!first.length) return fail('no strip pattern found');
     hyps = first;
   }
-  if (opts.from)
-    hyps = feet.map((foot) => ({
-      vec: cornersToVec(opts.from!).map((x) => x * levels[0].k),
-      found: 0,
-      ends: 0,
-      all: 0,
-      res: Infinity,
-      cur: 0,
-      score: 1,
-      foot,
-    }));
+  if (opts.from) {
+    // the clicks, as clicked and (for symmetric strips) turned
+    hyps = fromQuad(opts.from, 1);
+    if (symmetric) hyps = hyps.flatMap((h) => [h, turned(h)]);
+  }
   hyps = hyps.slice(0, CARRY_FIRST);
 
   // 2. fine: stages in order; after the first stage only the hypotheses that found most strips go on
-  const probes = [false, true].map((fine) => [
-    buildProbes(layout, 1, fine),
-    buildProbes(layout, -1, fine),
-  ]);
+  const probes = [buildProbes(layout, false), buildProbes(layout, true)];
   const run = (h: Hyp, st: Stage) => {
-    const k = levels[st.level].k / levels[h.cur].k;
-    const v = h.vec.map((x) => x * k);
     const r = alignStage(
       levels[st.level],
       layout,
-      v,
+      lens,
+      h.vec,
       st,
-      probes[st.level === FINE_LEVEL ? 1 : 0][h.foot === 1 ? 0 : 1],
+      probes[st.level === FINE_LEVEL ? 1 : 0],
     );
     h.vec = r.vec;
-    h.cur = st.level;
     h.found = r.found;
     h.ends = r.foundEnds;
     h.all = r.foundAll;
@@ -2039,113 +2155,124 @@ export function* detectCardSteps(
     h.cov = r.cov;
   };
   const STAGES = stagesFor(layout);
+  const outlines = new Map<number[], Quad>();
+  const pose = (h: Hyp): Quad => {
+    let q = outlines.get(h.vec);
+    if (!q) {
+      q =
+        poseCorners(h.vec, layout, lens) ?? vecToCorners(new Array(8).fill(0));
+      outlines.set(h.vec, q);
+    }
+    return q;
+  };
+  const farthest = (a: Quad, b: Quad) =>
+    Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
+  /** one and the same placement, the same way up */
+  const same = (a: Quad, b: Quad) =>
+    farthest(a, b) <
+    (blackWidth(layout) * Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y)) /
+      layout.width;
+  /** the same outline, whichever way up */
+  const outline = (a: Quad, b: Quad) =>
+    same(a, b) || same([a[2], a[3], a[0], a[1]], b);
+  /** the full stages for the first `count` distinct outlines of `list` */
+  const fit = (list: Hyp[], count: number): Hyp[] => {
+    for (const h of list) run(h, STAGES[0]);
+    list.sort((a, b) => b.all - a.all || a.res - b.res);
+    // copies go before the cut, so that it keeps `count` different places
+    const kept: Hyp[] = [];
+    for (const h of list)
+      if (kept.length < count && !kept.some((o) => outline(pose(o), pose(h))))
+        kept.push(h);
+    for (const h of kept) for (const st of STAGES.slice(1)) run(h, st);
+    return kept;
+  };
   yield { progress: 0.4, to: 0.4 };
-  for (const h of hyps) run(h, STAGES[0]);
-  hyps.sort((a, b) => b.all - a.all || a.res - b.res);
-  hyps = hyps.slice(0, CARRY_FULL);
-  for (const h of hyps) for (const st of STAGES.slice(1)) run(h, st);
+  hyps = fit(hyps, CARRY_FULL);
   // 2b. The strips repeat, so a fit that sits on the pattern may sit on the wrong copy of it. Every placement moved
   // along the card by whole periods that still touches the picture is a hypothesis of its own, fitted from there.
-  const pose = (h: Hyp) => vecToCorners(h.vec.map((x) => x / levels[h.cur].k));
-  const same = (a: Quad, b: Quad) => {
-    const mm = Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y) / layout.width;
-    return [a, [a[2], a[3], a[0], a[1]]].some(
-      (q) =>
-        Math.max(...q.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y))) <
-        blackWidth(layout) * mm,
-    );
-  };
   const P = periodOf(layout);
-  // (an exact copy of a placement already there is dropped)
-  hyps = hyps.filter(
-    (h, i) =>
-      !hyps
-        .slice(0, i)
-        .some(
-          (o) =>
-            o.foot === h.foot &&
-            Math.max(
-              ...pose(o).map((p, j) =>
-                Math.hypot(p.x - pose(h)[j].x, p.y - pose(h)[j].y),
-              ),
-            ) < 1,
-        ),
-  );
   /** `list` with every whole-period move of its fits, each fitted */
   const withMoves = (list: Hyp[]): Hyp[] => {
     const all = [...list];
     const queue = opts.from || !P ? [] : list.filter((h) => h.found >= 0.5);
-    const seen = list.map((h) => ({ h, q: pose(h) }));
+    const seen = list.map(pose);
     while (queue.length && seen.length < MAX_HYPOTHESES) {
       const h = queue.shift()!;
-      const H1 = quadHomography(layout.width, layout.height, pose(h));
-      if (!H1) continue;
       for (const m of [-1, 1]) {
-        const at = (u: number, v: number) => proj(H1, u + m * P!, v);
-        const { width: w, height: hh } = layout;
-        const z = [m * P!, w + m * P!].map((u) => H1[6] * u + 1);
-        if (!(Math.min(...z) > 0.1)) continue;
-        const q: Quad = [at(0, 0), at(w, 0), at(w, hh), at(0, hh)];
-        const c = at(w / 2, hh / 2);
-        if (c.x < 0 || c.y < 0 || c.x > img.width || c.y > img.height) continue;
-        if (seen.some((s) => same(s.q, q))) continue;
-        const n: Hyp = {
+        const moved: Hyp = {
           ...h,
-          vec: cornersToVec(q).map((x) => x * levels[1].k),
-          cur: 1,
+          vec: shiftPose(h.vec, m * P!),
           cov: undefined,
         };
-        for (const st of STAGES.slice(2)) run(n, st);
-        const nq = pose(n);
-        if (seen.some((s) => same(s.q, nq))) continue;
-        seen.push({ h: n, q: nq });
-        if (n.found >= 0.5) queue.push(n);
-        all.push(n);
+        const H1 = poseHomography(moved.vec, lens);
+        if (!H1) continue;
+        const { width: w, height: hh } = layout;
+        const z = [0, w].map((u) => H1[6] * u + 1);
+        if (!(Math.min(...z) > 0.1)) continue;
+        const q = pose(moved);
+        const c = proj(H1, w / 2, hh / 2);
+        if (c.x < 0 || c.y < 0 || c.x > img.width || c.y > img.height) continue;
+        if (seen.some((s) => same(s, q))) continue;
+        for (const st of STAGES.slice(2)) run(moved, st);
+        const nq = pose(moved);
+        if (seen.some((s) => same(s, nq))) continue;
+        seen.push(nq);
+        if (moved.found >= 0.5) queue.push(moved);
+        all.push(moved);
       }
     }
     return all;
   };
   yield { progress: 0.5, to: 0.5 };
   hyps = withMoves(hyps);
-  // Symmetric strips: which end is the foot decides before the fit's quality does: with the light from behind, the wrong orientation
-  // can fit the strips as well as the right one (they are symmetric), and only the foot tells them apart. The test
-  // is the one that sets the output order below (the band beyond the foot's end is darker than the band beyond the
-  // other end); a hypothesis that passes it ranks first, then the share of edges found, then the residual.
-  const footSeen = new Map(
-    (symmetric ? hyps : []).map((h) => {
-      const Hh = quadHomography(
-        layout.width,
-        layout.height,
-        vecToCorners(h.vec),
-      );
-      if (!Hh) return [h, 0] as const;
-      const { below, above } = endBands(levels[h.cur].luma, Hh, layout);
-      return [
-        h,
-        (h.foot === 1 ? below.mean < above.mean : above.mean < below.mean)
-          ? 1
-          : 0,
-      ] as const;
-    }),
-  );
-  // one likelihood for all of them (cardEvidence); the foot chooses between the two ends of one and the same placement
-  const evidence = (h: Hyp) =>
-    cardEvidence(
-      levels[FINE_LEVEL],
+  // 2c. One likelihood for all of them (cardEvidence), and what the solid says besides: the camera is above the surface
+  // the card stands on. That is what tells the two ways up of one outline apart where the picture alone does not (a
+  // dark cloth behind the card looks like its foot).
+  const atFine = (h: Hyp) =>
+    cornersToVec(pose(h)).map((x) => x * levels[FINE_LEVEL].k);
+  const ev = new Map<Hyp, { llr: number; score: number; above: number }>();
+  const weigh = (h: Hyp) => {
+    const lv = levels[FINE_LEVEL];
+    const llr = cardEvidence(
+      lv,
       layout,
-      h.vec.map((x) => (x * levels[FINE_LEVEL].k) / levels[h.cur].k),
-      h.foot,
+      atFine(h),
+      posePoint(h.vec, lens, lv.k),
     ).llr;
-  const ev = new Map(hyps.map((h) => [h, evidence(h)]));
-  hyps.sort((a, b) => ev.get(b)! - ev.get(a)! || a.res - b.res);
-  const twins = hyps.filter((h) => same(pose(h), pose(hyps[0])));
-  twins.sort(
-    (a, b) =>
-      (footSeen.get(b) ?? 0) - (footSeen.get(a) ?? 0) ||
-      b.all - a.all ||
-      a.res - b.res,
-  );
-  hyps = [...twins, ...hyps.filter((h) => !twins.includes(h))];
+    const above = logCameraAbove(
+      h.vec,
+      h.cov,
+      lens,
+      layout.height,
+      layout.width,
+    );
+    // the posterior: the picture's likelihood, the camera's place and the lens's prior
+    const z = (h.vec[POSE_PARAMS - 1] - lens.lnF) / lens.sigma;
+    ev.set(h, { llr, above, score: llr + above - (z * z) / 2 });
+  };
+  hyps.forEach(weigh);
+  const rank = (a: Hyp, b: Hyp) =>
+    ev.get(b)!.score - ev.get(a)!.score || a.res - b.res;
+  hyps.sort(rank);
+  /** the best outlines of `list` turned by half a turn and fitted, so that each stands both ways up */
+  const bothWays = (list: Hyp[]) => {
+    if (!symmetric) return;
+    const best = list
+      .filter(
+        (h, i) => !list.slice(0, i).some((o) => outline(pose(o), pose(h))),
+      )
+      .slice(0, TURNED);
+    for (const h of best) {
+      const other = turned(h);
+      for (const st of STAGES.slice(2)) run(other, st);
+      hyps.push(other);
+      weigh(other);
+    }
+    hyps.sort(rank);
+  };
+  // by the strips and rows, which read alike both ways up
+  bothWays([...hyps].sort((a, b) => ev.get(b)!.llr - ev.get(a)!.llr));
   // A second look with the best placement painted over (deflation): a second card in the picture loses every place in
   // the first search to the shifted copies of the brighter one.
   const inQuad = (q: Quad, p: Pt) => {
@@ -2196,9 +2323,7 @@ export function* detectCardSteps(
     !band(b, a);
   // A best fit without a homography or a residual is refused as it is below, whatever a second look adds: it can only
   // contest the best placement, never replace it.
-  const failed =
-    !quadHomography(layout.width, layout.height, vecToCorners(hyps[0].vec)) ||
-    !Number.isFinite(hyps[0].res);
+  const failed = !Number.isFinite(hyps[0].res);
   if (!opts.from && !failed) {
     const q0 = pose(hyps[0]);
     const pad = whole(q0).map((p) => ({
@@ -2214,33 +2339,51 @@ export function* detectCardSteps(
             rest.d[y * c0.w + x] = level;
     }
     yield { progress: 0.65, to: 0.65 };
-    let more = ((yield* search(rest, 0.65, 0.95)) ?? [])
+    const more = ((yield* search(rest, 0.65, 0.95)) ?? [])
       .filter((h) => apart(q0, pose(h)))
       .slice(0, CARRY_FIRST / 2);
-    for (const h of more) run(h, STAGES[0]);
-    more.sort((a, b) => b.all - a.all || a.res - b.res);
-    more = more.slice(0, CARRY_FULL / 2);
-    for (const h of more) for (const st of STAGES.slice(1)) run(h, st);
-    for (const h of withMoves(more)) {
+    for (const h of withMoves(fit(more, CARRY_FULL / 2))) {
       if (!apart(q0, pose(h))) continue;
       hyps.push(h);
-      ev.set(h, evidence(h));
+      weigh(h);
     }
+    hyps.sort(rank);
   }
-  const rivals = hyps
-    .filter((h) => !twins.includes(h))
-    .map((h) => ({ h, llr: ev.get(h)! }));
-  const best = hyps[0];
+  // fits that ended in one placement count once
+  hyps = hyps.filter(
+    (h, i) => !hyps.slice(0, i).some((o) => same(pose(o), pose(h))),
+  );
+  let chosen = hyps[0];
+  (globalThis as any).DBG?.(
+    hyps.slice(0, 7).map((h) => {
+      const q = pose(h);
+      return `llr ${ev.get(h)!.llr.toFixed(1)} lnP ${ev.get(h)!.above.toFixed(2)} f ${h.found.toFixed(2)} r ${h.res.toFixed(2)} lens ${(Math.exp(h.vec[6]) / Math.exp(lens.lnF)).toFixed(2)} q ${q.map((c) => c.x.toFixed(0) + ',' + c.y.toFixed(0)).join(' ')}`;
+    }),
+    Math.round(performance.now() - t0),
+  );
+  const limit = Math.log((1 - GUARD_ALPHA) / GUARD_ALPHA);
+  // corners the user clicked stand as clicked unless the picture decides the other way up
+  if (opts.from && symmetric) {
+    const asClicked = hyps.find((h) => same(opts.from!, pose(h)));
+    if (asClicked && ev.get(chosen)!.score - ev.get(asClicked)!.score < limit)
+      chosen = asClicked;
+  }
+  const best = chosen;
+  const q = pose(best);
   // A placement that leaves every window of this one on the same patch and strip does not contest what is read (a fit
   // that takes in the top face or the foot, say), so it is no second place for the card.
-  const reads = readWindows(layout, pose(best));
-  const contested = rivals.filter((r) => !reads(pose(r.h)));
-  const q = vecToCorners(best.vec.map((x) => x / levels[best.cur].k));
+  const reads = readWindows(layout, q);
+  const rivals = hyps.filter((h) => h !== best && !outline(q, pose(h)));
+  const turnedRound = hyps.filter((h) => h !== best && outline(q, pose(h)));
 
   // 3. verification on the finest level
   const lv = levels[2];
   const luma = lv.luma;
-  const H = quadHomography(layout.width, layout.height, vecToCorners(best.vec));
+  const H = quadHomography(
+    layout.width,
+    layout.height,
+    vecToCorners(cornersToVec(q).map((x) => x * lv.k)),
+  );
   if (!H || failed)
     return done({
       confidence: 0,
@@ -2250,31 +2393,35 @@ export function* detectCardSteps(
     });
   const reasons: string[] = [];
   // the posterior odds against every other placement together (equal priors), at the guards' error rate
-  const own0 = ev.get(best)!;
-  const against = contested.reduce((s, r) => s + Math.exp(r.llr - own0), 0);
-  if (!(own0 > Math.log((1 - GUARD_ALPHA) / GUARD_ALPHA)))
+  const own = ev.get(best)!;
+  const against = (list: Hyp[]) =>
+    list
+      .filter((h) => !reads(pose(h)))
+      .reduce((s, h) => s + Math.exp(ev.get(h)!.score - own.score), 0);
+  const most = GUARD_ALPHA / (1 - GUARD_ALPHA);
+  if (!(own.llr > limit))
     reasons.push('the pattern is not told from the background');
-  if (!(against < GUARD_ALPHA / (1 - GUARD_ALPHA)))
+  if (!(against(rivals) < most))
     reasons.push('the pattern fits in more than one place');
+  else if (!opts.from && !(against([...rivals, ...turnedRound]) < most))
+    reasons.push('which way up the card is cannot be told');
+  // strips that are not symmetric have chosen the way up: the fit must then leave the camera above the table
+  if (!symmetric && own.above < Math.log(GUARD_ALPHA))
+    reasons.push('the dark foot is on the wrong side for these strips');
   // a second whole card elsewhere in the picture: which one is meant is not in the picture
-  const longer = cardEvidence(levels[FINE_LEVEL], layout, best.vec, best.foot)
-    .longer;
-  if (longer.some((x) => x > 0))
+  const longer = cardEvidence(levels[FINE_LEVEL], layout, atFine(best)).longer;
+  if (longer.some((x) => x > limit))
     reasons.push('the strips go on beyond the end of this card');
   const qBest = pose(best);
   const plainShare = (h: Hyp) => {
-    const Hr = quadHomography(
-      layout.width,
-      layout.height,
-      vecToCorners(h.vec.map((x) => (x * lv.k) / levels[h.cur].k)),
-    );
+    const Hr = poseHomography(h.vec, lens, lv.k);
     return Hr ? flatCellShare(lv, Hr, layout, DETECT_TOLERANCE_MM) : 0;
   };
   if (
-    rivals.some(({ h, llr }) => {
+    rivals.some((h) => {
       const r = pose(h);
       return (
-        llr > Math.log((1 - GUARD_ALPHA) / GUARD_ALPHA) &&
+        ev.get(h)!.llr > limit &&
         h.found >= minBoundaryShare(layout) &&
         h.ends >= 0.5 &&
         apart(qBest, r) &&
@@ -2326,84 +2473,39 @@ export function* detectCardSteps(
     reasons.push(
       'the strips change along their length (the card ends are not where the fit put them)',
     );
-  // orientation: the dark foot sits below the face, the surroundings above are lighter
-  const { below, above } = endBands(luma, H, layout);
-  const se = Math.hypot(below.se, above.se);
-  const sure = Math.abs(above.mean - below.mean) > 3 * se;
-  const darkAbove = above.mean < below.mean;
-  // the strips read on the card as fitted (symmetric strips read the same set in both orientations)
-  const stripMeans = (corners: Quad) => {
-    const Hs = quadHomography(layout.width, layout.height, corners)!;
-    const ks: number[] = [],
-      ws: number[] = [];
-    for (const s of layout.strips) {
-      const m = (s.u1 - s.u0) / 4;
-      const r = readRect(
-        luma,
-        Hs,
-        s.u0 + m,
-        s.u1 - m,
-        layout.height * 0.2,
-        layout.height * 0.8,
-      );
-      (s.kind === 'black' ? ks : ws).push(r.mean);
-    }
-    return { ks, ws };
-  };
-  // Which end is the foot. The foot test needs the background beyond the top to be lighter than the foot; a dark cloth
-  // behind the card (the photo instruction) can be darker, and the test then turns the card. So when BOTH end bands
-  // are nearer the black strips than the white ones (nearest reference, no tuned level), neither brightness is
-  // evidence, and the card stands as it does in the upright photo: its first corner above its last. Only where the
-  // card's sides are nearer vertical than horizontal in the photo (nearest quarter turn); else the foot decides.
-  const own = vecToCorners(best.vec);
-  const { ks: k0, ws: w0 } = stripMeans(own);
-  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-  const mid = k0.length && w0.length ? (mean(k0) + mean(w0)) / 2 : -Infinity;
-  const downX = own[3].x - own[0].x;
-  const downY = own[3].y - own[0].y;
-  const byGeometry =
-    below.mean < mid && above.mean < mid && Math.abs(downY) > Math.abs(downX);
-  // symmetric strips: the foot (or the upright photo) chooses between the two orientations; otherwise the strips have
-  // chosen, and a foot that clearly says the opposite means the fit is wrong
-  const flip = symmetric && (byGeometry ? downY < 0 : darkAbove);
-  if (!symmetric && darkAbove && sure)
-    reasons.push('the dark foot is on the wrong side for these strips');
-  const turn = (c: Quad): Quad => (flip ? [c[2], c[3], c[0], c[1]] : c);
-  const out = turn(q);
   // strips read black and white in order, on the corners that are returned
-  const { ks, ws } = stripMeans(turn(own));
+  const ks: number[] = [],
+    ws: number[] = [];
+  for (const st of layout.strips) {
+    const m = (st.u1 - st.u0) / 4;
+    const r = readRect(
+      luma,
+      H,
+      st.u0 + m,
+      st.u1 - m,
+      layout.height * 0.2,
+      layout.height * 0.8,
+    );
+    (st.kind === 'black' ? ks : ws).push(r.mean);
+  }
   if (ks.length && ws.length && !(Math.max(...ks) < Math.min(...ws)))
     reasons.push('the strips do not read black and white in order');
-  // covariance in photo px^2, in the order of `out`
-  const k2 = levels[best.cur].k ** 2;
-  const perm = flip ? [2, 3, 0, 1] : [0, 1, 2, 3];
-  const idx = (a: number, i: number) => 2 * perm[a] + i;
-  const cov = best.cov
-    ? Array.from({ length: 8 }, (_, r) =>
-        Array.from(
-          { length: 8 },
-          (_, c) => best.cov![idx(r >> 1, r & 1)][idx(c >> 1, c & 1)] / k2,
-        ),
-      )
-    : undefined;
+  const cov = best.cov && cornerCov(best.vec, best.cov, layout, lens);
   if (reasons.length)
     return done({
       confidence: 0,
       reasons,
-      candidate: out,
+      candidate: q,
       found: best.found,
       res: best.res,
     });
   return done({
-    corners: out,
+    corners: q,
     cov,
-    homography: quadHomography(layout.width, layout.height, out)!,
+    homography: quadHomography(layout.width, layout.height, q)!,
     confidence:
       best.found * flat * Math.max(0, 1 - best.res / DETECT_TOLERANCE_MM),
-    reasons:
-      sure || (symmetric && byGeometry)
-        ? []
-        : ['card orientation not certain (no dark foot seen under the face)'],
+    reasons,
     found: best.found,
     res: best.res,
   });

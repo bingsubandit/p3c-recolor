@@ -19,6 +19,7 @@ export type FinderRequest =
       photo: DetectPhoto;
       layout: CardLayout;
       from?: Corners;
+      f35?: number;
       /** hand the coarse searches back instead of running them */
       farm: boolean;
     }
@@ -33,6 +34,8 @@ export type FinderResponse =
 
 export interface FindOptions {
   from?: Corners;
+  /** the photo's EXIF FocalLengthIn35mmFilm, mm */
+  f35?: number;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
 }
@@ -54,20 +57,21 @@ const aborted = () => new DOMException('aborted', 'AbortError');
 export function detectCardInPhoto(
   photo: DetectPhoto,
   plan: CardLayout,
-  { from, signal, onProgress }: FindOptions = {},
+  { from, f35, signal, onProgress }: FindOptions = {},
 ): Promise<PhotoDetection> {
   if (signal?.aborted) return Promise.reject(aborted());
   const request = {
     photo: { width: photo.width, height: photo.height, data: photo.data },
     layout: layoutOf(plan),
     from,
+    f35,
   };
   if (typeof Worker === 'undefined')
     return new Promise((resolve, reject) =>
       setTimeout(() => {
         if (signal?.aborted) return reject(aborted());
         try {
-          runFind(findSteps(request.photo, request.layout, from), {
+          runFind(findSteps(request.photo, request.layout, from, f35), {
             progress: (f) => onProgress?.(f),
             done: resolve,
           }).resume();

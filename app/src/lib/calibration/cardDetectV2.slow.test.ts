@@ -1,6 +1,6 @@
 // The next card finder on synthetic scenes: what real photos showed.
 import { describe, expect, it } from 'vitest';
-import { planCard } from './card';
+import { CARD, planCard } from './card';
 import { detectCard, runSeedJob } from './cardDetectV2';
 import { detectInPhoto, type PhotoDetection } from './cardDetectJob';
 import { findSteps, runFind } from './cardFinder';
@@ -108,4 +108,29 @@ describe('next card finder', () => {
     for (const sc of scenes)
       expect(detectCard(sc.image, plan).corners).toBeUndefined();
   }, 280_000);
+});
+
+describe('next card finder: which way up under a dark cloth', () => {
+  // dark behind the card and its top face in sight: the top face's far edge and the dark look like a face end on a foot
+  it('reads the card the right way up or says it cannot tell', () => {
+    for (const pitch of [10, 25]) {
+      const sc = renderScene(plan, {
+        ...scene,
+        pitch,
+        size: 0.8,
+        background: 'dark',
+        topFace: {
+          depth: CARD.depth * Math.sin((pitch * Math.PI) / 180),
+          k: 1.1,
+        },
+      });
+      // the scene's focal length, 1.2 x its width, as the 35 mm tag would give it
+      const f35 = (1.2 * 1200 * Math.hypot(36, 24)) / Math.hypot(1200, 900);
+      const d = detectCard(sc.image, plan, { f35 });
+      if (d.corners)
+        expect(worst(d.corners, sc.corners)).toBeLessThanOrEqual(1.5);
+      else
+        expect(d.reasons).toContain('which way up the card is cannot be told');
+    }
+  }, 240_000);
 });
