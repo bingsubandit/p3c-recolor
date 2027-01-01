@@ -72,7 +72,12 @@ export async function runPrusaJob(
       const arm = seed === undefined ? 'D' : 'T';
       const fit =
         seed === undefined
-          ? await fitAllDet(start, observations)
+          ? await fitAllDet(start, observations, {
+              onProgress: (fraction, objective) =>
+                console.log(
+                  `  D step, progress ${fraction.toFixed(4)}, summed dE00 ${objective.toFixed(2)}, ${((performance.now() - t0) / 1000).toFixed(0)} s`,
+                ),
+            })
           : fitAll(start, observations, { seed });
       const seconds = (performance.now() - t0) / 1000;
       const errors = predictLab(fit.model, test, spec.prusaPhotons).map(
