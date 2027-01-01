@@ -2,14 +2,15 @@ name: Card render detection scenes
 # The card finder's rendered test set (tools/cardrender/detect, scene_list.py): one scene per job, rendered with
 # Blender Cycles on the CPU, then made into photos and read by the app's decoder and card finder, and a summary.
 # mode "twins" renders the eight twins of real photos (twin.py) and runs the regression check on them; its job
-# "summary" fails if the check does. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
+# "summary" fails if the check does. mode "preview" renders the development scenes of `range` (default here: give 0-55)
+# small in one job, one contact sheet per kind, to look at before any full render. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
 # For card DETECTION only, never colour. Start by hand.
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [scenes, twins, compare]
+        options: [scenes, twins, preview, compare]
         default: scenes
       part:
         type: choice
@@ -65,7 +66,7 @@ jobs:
 
   render:
     needs: list
-    if: inputs.mode != 'compare' && needs.list.outputs.scenes != '[]'
+    if: (inputs.mode == 'scenes' || inputs.mode == 'twins') && needs.list.outputs.scenes != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -107,7 +108,7 @@ jobs:
 
   read:
     needs: [list, render]
-    if: "!cancelled() && inputs.mode != 'compare' && needs.list.outputs.scenes != '[]'"
+    if: "!cancelled() && (inputs.mode == 'scenes' || inputs.mode == 'twins') && needs.list.outputs.scenes != '[]'"
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -156,7 +157,7 @@ jobs:
 
   summary:
     needs: read
-    if: "!cancelled() && inputs.mode != 'compare'"
+    if: "!cancelled() && (inputs.mode == 'scenes' || inputs.mode == 'twins')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -171,6 +172,35 @@ jobs:
           path: read
       - shell: bash
         run: python tools/cardrender/detect/summary.py table read/* | tee -a "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    if: inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR pillow
+      - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
+        run: |
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - name: Render
+        shell: bash
+        env:
+          RANGE: ${{ inputs.range }}
+        run: |
+          python tools/cardrender/detect/preview.py out --scenes "$RANGE" \
+            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: out
+          retention-days: 14
 
   compare:
     needs: list

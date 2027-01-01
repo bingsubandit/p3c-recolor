@@ -176,7 +176,10 @@ def fill(c, u, k, salt):
     cols, rows = widths[k % len(widths)]
     wide = 13 * cols + 3 + 3 * (cols // 2) + (3 if cols % 2 else 0)
     lo, hi = RANGES["size"][c["size"]]
-    hi = min(hi, 0.93 * 2016 / wide)  # the whole card stays in the picture
+    # the whole card stays in the picture, and is wide enough for the finder to search it (0.15 of the picture, check.py)
+    # also when seen 55 degrees from the side: a narrow card is held closer
+    lo = max(lo, 0.27 * 2016 / wide)
+    hi = max(min(hi, 0.93 * 2016 / wide), lo * 1.25)
     side = 1 if seed(salt, "side", k) % 2 else -1
     elevation = round(at(RANGES["elevation"][c["elevation"]], u[1]), 1)
     # A gap the camera can see: from `elevation` up, the eye passes the card's top edge and reaches the table this far
@@ -250,13 +253,12 @@ def build(part="dev", freeze=None):
         card(k, c, "fault" if part == "dev" else "ordinary") for k, c in enumerate(lead)
     ]
     hard = [card(k + len(first), c, "hard") for k, c in enumerate(combos)]
-    # a stream and points of their own, after those of the card scenes; white paper always, as the exposure is set
-    # on it (there is no card to set it on)
+    # a stream and points of their own, after those of the card scenes
     others = np.random.default_rng(seed(salt, part, "none"))
     used = len(first) + len(hard)
     none = []
     for k in range(NONE[part]):
-        c = independent(1, others)[0] | dict(card="cmykw", cover="none", ground="paper")
+        c = independent(1, others)[0] | dict(card="cmykw", cover="none")
         drawn = fill(c, points[used + k], k, salt)
         what = dict(what=NO_CARD[k % len(NO_CARD)], levels=c, draw=drawn)
         none.append(item(k, "none", k) | what)

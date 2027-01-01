@@ -52,25 +52,21 @@ def tags_of(facts, i):
     return snap.camera_tags(tags(), rng)
 
 
-def render_noise(halves, facts, i):
-    """The render's noise in photo i of a scene, from the two halves of the card's region."""
-    rng = rng_of(facts, i)
-    fixed = fixed_of(facts)
-    weights = snap.weights_of(facts, rng, fixed)
-    x0, y0, w, h = facts["box"]
-    a, b = (snap.lit(half, weights) for half in halves)
-    # the exposure is set on the white strips, here those of the region
-    full = np.zeros((stage.HEIGHT * 2, stage.WIDTH * 2, 3), "f4")
-    full[y0 : y0 + h, x0 : x0 + w] = (a + b) / 2
-    gain = snap.exposure(full, facts, rng, fixed)[0]
+def render_noise(halves, picture, facts, i):
+    """The render's noise in photo i of a scene, from the two halves of the card's region; `picture`: the whole
+    picture's light groups, which the exposure is metered on."""
+    seen = snap.developed(picture, facts, rng_of(facts, i), fixed_of(facts))
+    x0, y0 = facts["box"][:2]
+    a, b = (snap.lit(half, seen["weights"]) for half in halves)
     cells = [(np.array(q) + 0.5) * 2 - [x0, y0] for q in facts["truth"]["cells"]]
-    return noise.render_noise(a, b, cells, gain, tags_of(facts, i))
+    return noise.render_noise(a, b, cells, seen["gain"], tags_of(facts, i))
 
 
-def noisy(halves, facts):
+def noisy(halves, picture, facts):
     """How many of a scene's photos would be left out."""
     return sum(
-        render_noise(halves, facts, i) > noise.MAX_RENDER_NOISE for i in range(EACH)
+        render_noise(halves, picture, facts, i) > noise.MAX_RENDER_NOISE
+        for i in range(EACH)
     )
 
 
@@ -86,9 +82,13 @@ def run(source, out):
     for i in range(twin.PHOTOS if fixed else EACH):
         t = tags_of(facts, i)
         name = f"{facts['draw']['name']}-{i:02d}"
-        level = render_noise(halves, facts, i)
+        level = render_noise(halves, groups, facts, i)
         left_out = not fixed and level > noise.MAX_RENDER_NOISE
         made.append(dict(name=name, render_noise=round(level, 3), left_out=left_out))
+        seen = snap.developed(groups, facts, rng_of(facts, i), fixed)
+        made[-1].update(
+            white=seen["level"], light_redraws=seen["redraws"], in_range=seen["met"]
+        )
         if not left_out:
             rng = rng_of(facts, i)
             raw, drawn = snap.make(groups, facts, t, rng, 5000 + i, fixed)

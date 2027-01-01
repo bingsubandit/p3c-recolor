@@ -46,6 +46,13 @@ def region_only(picture, box):
     return picture[: box[3], : box[2]]
 
 
+def finite(picture):
+    """A render's light as stored: no inf or nan, nothing beyond float16's greatest (far past the sensor's full well at
+    any exposure that shows the card)."""
+    top = np.finfo("f2").max
+    return np.nan_to_num(picture, nan=0, posinf=top).clip(0, top).astype("f2")
+
+
 def scene_of(path, name):
     """The scene `name` of the list file `path`; path "twin": the twin of that name."""
     if path == "twin":
@@ -92,7 +99,7 @@ def run(item, out, samples, background):
 
         def shoot(count, seed, part=None):
             get = views.shoot(blender, spec, tmp, count, seed, region=part)
-            whole = {g: get(f"Combined_{g}").astype("f2") for g in stage.GROUPS}
+            whole = {g: finite(get(f"Combined_{g}")) for g in stage.GROUPS}
             return {g: region_only(v, box) for g, v in whole.items()} if part else whole
 
         picture = shoot(background, item["seed"])
@@ -100,19 +107,13 @@ def run(item, out, samples, background):
         halves = [shoot(samples // 2, item["seed"] + k, box) for k in (1, 2)]
         clock("card")
         facts = views.facts_of(draw, spec, samples, item["seed"], views.SCALE, seconds)
-        if item.get("what"):
-            # no card to set the exposure on: white paper in front of the card's place stands for its white
-            facts["truth"] = dict(
-                facts["truth"],
-                white=stage.paper_quads(spec["camera"], stage.card_of(draw)),
-            )
         facts.update(
             box=box,
             scene=item,
             background=background,
             use="detection only, never colour",
         )
-        noisy = shots.noisy(halves, facts)
+        noisy = shots.noisy(halves, picture, facts)
         facts["noisy_before_top_up"] = noisy
         if noisy > shots.EACH / 4 and "twin" not in item:
             more = [shoot(samples // 2, item["seed"] + k, box) for k in (3, 4)]

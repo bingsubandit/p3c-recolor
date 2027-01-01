@@ -157,7 +157,10 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU", parts=None):
     # each lamp alone is as bright on the card's face as the room picture
     for i, q in enumerate(spec["lights"]):
         shape = {k: np.array(q[k]) for k in ("centre", "a", "b")}
-        per = lightfit.transfer(stage.TARGET[None], [shape], [], (0, -1, 0), 1.0)
+        # the face of a drawn scene; of a listed one a surface turned to the lamp, as a lamp behind the card or low
+        # beside it gives the face next to no light and would be made endlessly bright
+        onto = q.get("onto") or (0, -1, 0)
+        per = lightfit.transfer(stage.TARGET[None], [shape], [], onto, 1.0)
         value = light / (np.pi * max(float(per[0, 0]), 1e-9))
         node = bpy.data.materials[f"light{i}"].node_tree.nodes["Emission"]
         node.inputs["Strength"].default_value = value

@@ -28,6 +28,8 @@ GROUPS = ["world", "window", "lamp0", "lamp1"]
 TARGET = photos.TARGET
 
 
+# between the two cards of the scene "two-cards"
+GAP_TWO = 14.0
 # the card the app gives today: the default set's
 FULL = "12345"
 
@@ -139,11 +141,23 @@ def camera(view, plan):
 MARGIN = 40
 
 
+def outline(plan):
+    """The corners of the card with its foot, as printed."""
+    w, h, size = plan["width"], plan["height"], plan["size"]
+    points = [(u, y, h) for u in (0, w) for y in (0, size["depth"])]
+    points += [
+        (u, y, z)
+        for u in (-size["footSide"], w + size["footSide"])
+        for y in (-size["footFront"], size["depth"] + size["footBack"])
+        for z in (-size["footThickness"], 0)
+    ]
+    return np.array(points, float)
+
+
 def panned(rows, eye, f, place, plan):
     """The camera turned about its own position so that the card stands off the picture's middle: `place` in
-    [-1, 1] x [-1, 1] of the room the card's face leaves to the edges."""
-    w, h = plan["width"], plan["height"]
-    face = np.array([(u, 0, z) for u in (0, w) for z in (0, h)])
+    [-1, 1] x [-1, 1] of the room the card and its foot leave to the edges."""
+    face = outline(plan)
     middle = np.array([WIDTH, HEIGHT]) / 2
 
     def seen(rows):
@@ -199,30 +213,9 @@ def truth(cam, plan, turned=False):
     )
 
 
-def paper_quads(cam, plan):
-    """Squares of the paper in front of and beside the card's place that are in the picture, in the app's pixel
-    convention."""
-    width, out = plan["width"], []
-    for x, y in (
-        (x, y)
-        for y in (-9, -16, -26)
-        for x in (-12, 0.25 * width, 0.5 * width, 0.75 * width, width + 12)
-    ):
-        points = [
-            (x + dx, y + dy, FLOOR - 0.35)
-            for dx, dy in ((-3, 0), (3, 0), (3, -5), (-3, -5))
-        ]
-        quad = project(cam, points) - 0.5
-        if (quad > 0).all() and (quad < [cam["width"] - 1, cam["height"] - 1]).all():
-            out.append(quad.tolist())
-    if not out:
-        raise ValueError("no paper in the picture to set the exposure on")
-    return out
-
-
 def inside(view, plan):
-    """Whether the card's face is MARGIN inside the picture."""
-    c = np.array(truth(camera(view, plan), plan)["corners"])
+    """Whether the card with its foot is MARGIN / 2 inside the picture."""
+    c = project(camera(view, plan), outline(plan))
     return bool(
         c.min() > MARGIN / 2
         and (c.max(0) < [WIDTH - MARGIN / 2, HEIGHT - MARGIN / 2]).all()
@@ -290,14 +283,38 @@ def spec(draw):
         blocks=blocks,
         sheets=[make_scene.phone(cam)],
         lights=[
-            dict(lamp_quad(draw["lamps"][g]), group=g, radiance=[1, 1, 1])
+            dict(
+                lamp_quad(draw["lamps"][g]),
+                group=g,
+                radiance=[1, 1, 1],
+                onto=draw["lamps"][g].get("onto"),
+            )
             for g in GROUPS[1:]
         ],
         camera=cam,
         alpha=draw["alpha"],
         draw=draw,
-        truth=dict(truth(cam, plan, draw.get("turned", False)), card=plan["key"]),
+        truth=truth_of(draw, cam, plan),
     )
+
+
+def truth_of(draw, cam, plan):
+    """The truth of a scene: the card's; of a listed one also the white strips the camera sees, why a scene without a
+    readable card has none, and the corners of a second card."""
+    turned = draw.get("turned", False)
+    out = dict(truth(cam, plan, turned), card=plan["key"])
+    if "white" in draw:
+        out["white"] = draw["white"]
+    what = draw.get("what")
+    if what:
+        out["unreadable"] = what
+    if what == "two-cards":
+        points = np.array(
+            [(u, 0, z) for u, z in ((0, 1), (1, 1), (1, 0), (0, 0))], float
+        ) * [plan["width"], 0, plan["height"]]
+        points += [plan["width"] + GAP_TWO, -8, 0]
+        out["second"] = (project(cam, points) - 0.5).tolist()
+    return out
 
 
 def heightfield(x0, x1, y0, y1, step, height):

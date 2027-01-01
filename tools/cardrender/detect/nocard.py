@@ -7,6 +7,7 @@ import numpy as np
 import setting
 import stage
 
+# skin: linear reflectance of a medium skin tone (assumption)
 SKIN, DARK, WHITE = (0.45, 0.3, 0.22), (0.03, 0.03, 0.034), (0.75, 0.75, 0.75)
 BOARD_Y, BOARD = 0.6, (0.035,) * 3
 # the scenes that still show a card, and what is done to it
@@ -29,19 +30,27 @@ def box(x0, x1, y0, y1, z0, z1, colour):
     return part(stage.box_mesh(centre, half, 0.0), colour)
 
 
-def finger(at, towards, radius, long, tilt):
-    """A bar with round section through `at`, standing upright and leant by `tilt` in the picture's plane."""
-    right = np.cross(towards, [0.0, 0.0, 1.0])
-    right /= np.linalg.norm(right)
-    axis = np.array([0.0, 0.0, np.cos(tilt)]) + right * np.sin(tilt)
-    u = np.cross(axis, towards)
+def finger(tip, axis, radius, long):
+    """A round finger: a rod with a domed end at `tip`, running `long` mm along `axis`."""
+    axis = axis / np.linalg.norm(axis)
+    u = np.cross(axis, [0.0, 0.0, 1.0])
     u /= np.linalg.norm(u)
     v = np.cross(axis, u)
-    around = np.linspace(0, 2 * np.pi, 24, endpoint=False)
-    ring = radius * (np.cos(around)[:, None] * u + np.sin(around)[:, None] * v)
-    verts = np.concatenate([at + s * long / 2 * axis + ring for s in (-1, 1)])
+    around = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    circle = np.cos(around)[:, None] * u + np.sin(around)[:, None] * v
+    dome = np.linspace(-np.pi / 2, 0, 9)
+    rings = [
+        tip + radius * (1 + np.sin(a)) * axis + radius * np.cos(a) * circle
+        for a in dome
+    ]
+    rings.append(tip + long * axis + radius * circle)
+    verts = np.concatenate(rings)
     n = len(around)
-    faces = [[i, (i + 1) % n, (i + 1) % n + n, i + n] for i in range(n)]
+    faces = [
+        [k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i]
+        for k in range(len(rings) - 1)
+        for i in range(n)
+    ]
     return verts, np.array(faces)
 
 
@@ -63,16 +72,17 @@ def fold(at, towards, wide, tall, seed):
 
 def cover(q, cam, plan, seed):
     """The thing of draw["cover"] in front of the face: on the line from the camera to the point `at` of the face's
-    middle height, `out` mm before it."""
+    middle height, `out` mm before it. A finger ends there and comes from beside the card, from outside the picture."""
     target = np.array([q["at"], 0.0, plan["height"] / 2])
     towards = np.array(cam["eye"]) - target
     towards /= np.linalg.norm(towards)
     at = target + q["out"] * towards
-    tall = plan["height"] + 24
     if q["kind"] == "finger":
-        mesh = finger(at, towards, q["wide"] / 2, tall, q["tilt"])
-        return part(mesh, SKIN)
-    return part(fold(at, towards, q["wide"], tall, seed), DARK)
+        # across the picture, towards that end's side and upwards
+        right, down = np.array(cam["rows"])[:2]
+        axis = q["side"] * right - q["rise"] * down
+        return part(finger(at, axis, q["wide"] / 2, 500.0), SKIN)
+    return part(fold(at, towards, q["wide"], plan["height"] + 24, seed), DARK)
 
 
 def stripes(rng, plan):
@@ -184,7 +194,7 @@ def pose(blender, what, plan):
         for o in blocks:
             other = o.copy()
             blender.collection.objects.link(other)
-            other.matrix_world = Matrix.Translation((width + GAP_TWO, -8, 0))
+            other.matrix_world = Matrix.Translation((width + stage.GAP_TWO, -8, 0))
     elif kind == "lying":
         # face up, the foot's front edge highest, resting on the paper
         turn = Matrix.Rotation(-np.pi / 2, 4, "X")
@@ -195,7 +205,3 @@ def pose(blender, what, plan):
         flip = Matrix.Translation((width, 0, height + stage.FLOOR))
         for o in blocks:
             o.matrix_world = flip @ Matrix.Rotation(np.pi, 4, "Y")
-
-
-# between the two cards of "two-cards"
-GAP_TWO = 14.0

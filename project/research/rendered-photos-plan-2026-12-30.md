@@ -216,8 +216,21 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
 - **Built:** back face, card off centre, focal length, grounds, textured paper and cloth (relief in the mesh), the
   T-shirt mound with its gap, every card width the app lays out (`detect/cards.json`, read with its own layout), a lamp
   where the card's face or top face mirrors it into the camera, something held over an end or the middle, the twelve
-  kinds of scenes without a readable card (`detect/nocard.py`; their exposure is set on the paper), the extra cases
+  kinds of scenes without a readable card (`detect/nocard.py`), the extra cases
   (other layouts, wrong orientation, digital zoom).
+- **Exposure** (`detect/snap.py`): as a phone meters the whole picture. Its log-average luminance is brought to a key
+  (Reinhard et al. 2002) of 0.115 to 0.181, unless the 99th percentile of the brightest channel of the scene's things
+  then passes 0.60 to 0.72 (both ranges measured on the ten photos; the room seen behind may clip). The white strips the
+  camera sees set the cast; their level must land in 0.35 to 0.75, else the light is drawn again (at most 40 times, then
+  the nearest; both counted).
+- **Scene check before any render** (`detect/check.py`, geometry only): a readable card is wholly in the picture and at
+  least 0.15 of its width (the finder's search floor, `cardDetectV2.ts`); a cover hides what its level says and nothing
+  else; no lamp stands between camera and card. A draw that fails is drawn again (card's place, lamps, cover; counted).
+  A scene without a readable card says why in its truth. In "two cards", a reading of either the right way up is not
+  wrong.
+- **Lamps** of a listed scene are as bright as the room on a surface turned to them; on the card's face, as before, a
+  lamp behind it would be endlessly bright (it stored infinite light).
+- **Look before rendering** (workflow mode `preview`): every development scene small, on one sheet per kind.
 - **Ranges of the photos and the scene** (from the ten development photos: 0110 to 0114, 0121 to 0125, unless
   marked): card's white 0.35 to 0.75 of full level, its cast r/g 0.92 to 1.03 and b/g 0.85 to 0.97, ISO 100 to 200, camera
   white balance one of the photos' tags (`detect/snap.py`). Camera height: two scenes in three at 20 to 35 degrees (the

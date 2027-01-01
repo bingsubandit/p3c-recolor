@@ -52,10 +52,11 @@ def stats(photos, read, out):
     shutil.copy(os.path.join(read, "pilot.json"), out)
 
 
-def top_face(camera, plan):
-    """The far edge of the card's top face, left then right, in the app's pixel convention."""
+def top_face(camera, plan, offset=(0, 0, 0)):
+    """The far edge of the card's top face, left then right, in the app's pixel convention; `offset`: of a second
+    card."""
     depth, height = plan["size"]["depth"], plan["height"]
-    points = [(0, depth, height), (plan["width"], depth, height)]
+    points = np.array([(0, depth, height), (plan["width"], depth, height)]) + offset
     return (stage.project(camera, points) - 0.5).tolist()
 
 
@@ -82,10 +83,15 @@ def scene_of(folder):
     shots, made = load(folder, "shots.json"), load(folder, "stats.json")
     accepted = [r for r in rows if r["found"]]
     extra = [e for r in rows for e in r.get("extra", [])]
-    face = facts["truth"]["corners"]
+    plan, truth = stage.card_of(facts["draw"]), facts["truth"]
     what = facts["draw"].get("what")
-    far = top_face(facts["camera"], stage.card_of(facts["draw"]))
-    upside = lambda r: not what and upside_down(r, face, far)
+    faces = [(truth["corners"], top_face(facts["camera"], plan))]
+    if "second" in truth:
+        offset = (plan["width"] + stage.GAP_TWO, -8, 0)
+        faces.append((truth["second"], top_face(facts["camera"], plan, offset)))
+    # of two cards, a reading of either the right way up is not wrong
+    unreadable = what if len(faces) == 1 else None
+    upside = lambda r: not unreadable and upside_down(r, *faces[r.get("card", 0)])
     median = lambda k: float(np.median([v[k] for v in made.values()])) if made else None
     return dict(
         scene=facts["scene"]["scene"],
@@ -93,12 +99,14 @@ def scene_of(folder):
         what=what,
         photos=len(shots),
         left_out=sum(s["left_out"] for s in shots),
+        redraws=facts["draw"].get("redraws", 0),
+        white_out=sum(not s.get("in_range", True) for s in shots),
         render_noise=float(np.median([s["render_noise"] for s in shots])),
         samples=facts["samples"],
         found=len(accepted),
         # without a readable card every acceptance is wrong
         wrong=len(accepted)
-        if what
+        if unreadable
         else sum(r["fit"]["mm"] > TOLERANCE_MM or upside(r) for r in accepted),
         upside_found=sum(upside(r) for r in accepted),
         upside_refused=sum(upside(r) for r in rows if not r["found"]),
@@ -165,7 +173,8 @@ def table(folders):
         )
     for s in scenes:
         print(
-            f"\n{s['scene']}: seconds {s['seconds']}; refusals {dict(s['reasons'])};"
+            f"\n{s['scene']}: scene drawn again {s['redraws']} times; photos with the white out of range"
+            f" {s['white_out']}; seconds {s['seconds']}; refusals {dict(s['reasons'])};"
             f" other cases wrong {dict(s['extra_cases'])}"
         )
     check = regression(scenes)

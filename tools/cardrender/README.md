@@ -35,6 +35,8 @@ and read by the app's finder. It runs on GitHub, one scene per job: `.github/wor
 | --------------- | --------------------------------------------------------------------------------------- |
 | `scene_list.py` | the development and locked lists; the locked one needs the finder's freeze commit       |
 | `draw.listed`   | a list item as a draw `stage.spec` takes                                                |
+| `check.py`      | the geometry check of a listed scene before any render                                  |
+| `preview.py`    | every development scene small, one contact sheet per kind                               |
 | `setting.py`    | paper or ground, T-shirt mound and background, textured by relief                       |
 | `nocard.py`     | what is held over the card, and the scenes without a readable card                      |
 | `twin.py`       | twins of seven real photos (`twins.json`), the generator's regression check             |

@@ -1,6 +1,7 @@
 """One scene of the detection sets, drawn from its seed. The ranges, their real-photo sources and the seeds rule are in
 ../cycles/STEPS.md, "Detection scenes". Units mm and degrees."""
 
+import copy
 import functools
 import hashlib
 import json
@@ -8,6 +9,7 @@ import json
 import numpy as np
 
 import assets
+import check
 import nocard
 import stage
 import surface
@@ -211,32 +213,38 @@ CARDS = {
 
 
 def covered(rng, levels, what, plan):
-    """What is held over an end or the middle of the card (nocard.cover), or None. Sizes: a finger to a hand's edge;
-    of the scenes without a readable card, a quarter and over half of the card's width (assumptions)."""
+    """What is held over an end or the middle of the card (nocard.cover), or None: at an end of a readable card a finger
+    14 to 20 mm wide, 3 to 8 mm onto the card; in the middle a fold of cloth; of the scenes without a readable card, a
+    fold over a quarter or over half of the card's width (all sizes are assumptions; check.py holds them to their
+    level)."""
     where = {"card-end-hidden": "end", "card-half-hidden": "half"}.get(what)
     where = where or levels["cover"]
     if where not in ("end", "middle", "half"):
         return None
     width = plan["width"]
+    side = -1 if rng.random() < 0.5 else 1
+    out = float(rng.uniform(10, 25))
+    if where == "end" and not what:
+        wide, over = rng.uniform(14, 20), rng.uniform(3, 8)
+        # `at` is the finger's inner edge, `over` mm onto the card from its end
+        at = over if side < 0 else width - over
+        return dict(
+            kind="finger",
+            at=float(at),
+            wide=float(wide),
+            side=side,
+            out=out,
+            rise=float(rng.uniform(0.1, 0.6)),
+        )
     if where == "middle":
-        wide, at = rng.uniform(15, 30), rng.uniform(0.35, 0.65) * width
+        wide = rng.uniform(0.2, 0.45) * min(width, 70)
+        at = rng.uniform(0.4, 0.6) * width
     else:
-        if where == "end":
-            least = 0.25 * width if what else 14
-            wide = rng.uniform(least, least + 8)
-        else:
-            wide = 0.55 * width
+        wide = rng.uniform(0.25, 0.32) * width if where == "end" else 0.55 * width
         # from the end inward
         at = wide / 2 - rng.uniform(1, 4)
-        if rng.random() < 0.5:
-            at = width - at
-    return dict(
-        kind="cloth" if what or rng.random() < 0.5 else "finger",
-        at=float(at),
-        wide=float(wide),
-        out=float(rng.uniform(12, 35)),
-        tilt=float(rng.uniform(-0.3, 0.3)),
-    )
+        at = at if side < 0 else width - at
+    return dict(kind="cloth", at=float(at), wide=float(wide), out=out)
 
 
 # the linear colour of a plain cloth by the list's backing level; "pattern" is a woven picture instead
@@ -263,23 +271,53 @@ def _ground(rng, level):
     return out | dict(ground=PATTERNS[rng.integers(len(PATTERNS))], ground_tile=150.0)
 
 
+# draws of a listed scene's changeable parts before its check is given up
+REDRAWS = 40
+
+
 def listed(item):
-    """The draw of a scene of scene_list.py. Each part has its own stream of the scene's seed, so that two scenes of one
-    seed differ in their named levels only."""
+    """The draw of a scene of scene_list.py that passes the geometry check (check.py). A draw that does not is drawn
+    again (lamps, cover, the card's place), at most REDRAWS times; `redraws` counts them."""
+    return copy.deepcopy(_listed(json.dumps(item, sort_keys=True)))
+
+
+@functools.cache
+def _listed(text):
+    item = json.loads(text)
+    for k in range(REDRAWS):
+        out = drawn(item, k)
+        wrong = check.problems(out, item["levels"]["cover"])
+        if not wrong:
+            plan = stage.card_of(out)
+            cam = stage.camera(out["view"], plan)
+            out["white"] = check.white_strips(out, cam, plan)
+            if out["what"] and out["what"] not in nocard.POSED:
+                out["white"] = []
+            return dict(out, redraws=k)
+    raise ValueError(f"{item['scene']}: {', '.join(wrong)} in {REDRAWS} draws")
+
+
+def drawn(item, k):
+    """Draw k of a listed scene. Each part has its own stream of the scene's seed, so that two scenes of one seed differ
+    in their named levels only."""
     levels, d, what = item["levels"], item["draw"], item.get("what")
-    part = lambda k: np.random.default_rng([item["seed"], k])
+    part = lambda j: np.random.default_rng([item["seed"], j])
+    again = lambda j: np.random.default_rng(
+        [item["seed"], j, k] if k else [item["seed"], j]
+    )
     plan = stage.card(CARDS[d["cols"], d["rows"]])
-    view = {k: d[k] for k in ("azimuth", "elevation", "roll", "place", "focus_error")}
+    view = {n: d[n] for n in ("azimuth", "elevation", "roll", "focus_error")}
+    view["place"] = [x * 0.85**k for x in d["place"]]
     view["f"] = d["focal"] * stage.WIDTH
     view["distance"] = view["f"] / d["px_per_mm"]
     # seen close and from the side, the nearer end is larger than the list's size: back until the face is inside
     seen = plan
     if what == "two-cards":
-        view["span"] = 2 * plan["width"] + nocard.GAP_TWO
+        view["span"] = 2 * plan["width"] + stage.GAP_TWO
         seen = dict(plan, width=view["span"])
     while not stage.inside(view, seen):
         view["distance"] *= 1.03
-    rng = part(1)
+    rng = again(1)
     lamps = dict(
         window=lamp(rng, WINDOW_SIDE, (800.0, 2000.0)) | d["window"],
         lamp0=lamp(rng, LAMP_SIDE, STRATA["ordinary"]["lamp_distance"]),
@@ -292,13 +330,16 @@ def listed(item):
     elif levels["lamp"] == "behind":
         # mirrored at the card's top face, the camera's direction: a low lamp behind; near enough to stand before the
         # far background of the open table
-        rng_l = part(11)
+        rng_l = again(11)
         lamps["lamp1"] = dict(
             side=_log(rng_l, 30.0, 150.0),
             distance=_log(rng_l, 150.0, 250.0),
             azimuth=az + 180,
             elevation=el,
         )
+    for q in lamps.values():
+        # each lamp is as bright as the room on a surface turned to it (views.prepare)
+        q["onto"] = stage.photos.direction(q["azimuth"], q["elevation"]).tolist()
     rng = part(2)
     ends = lambda lo, hi: float(rng.uniform(lo, hi))
     # the cloth's ends along the card: beyond both of the card's ends, or each just inside one end strip (on a card
@@ -320,7 +361,7 @@ def listed(item):
         name=item["scene"],
         card=plan["key"],
         what=what,
-        cover=covered(part(12), levels, what, plan),
+        cover=covered(again(12), levels, what, plan),
         stratum="ordinary",
         seed=item["seed"],
         turned=levels["face"] == "back",

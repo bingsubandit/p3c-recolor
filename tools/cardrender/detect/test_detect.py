@@ -11,12 +11,14 @@ import unittest
 
 import numpy as np
 
+import check
 import draw
 import nocard
 import noise
 import render
 import scene_list
 import setting
+import snap
 import stage
 import summary
 import surface
@@ -109,7 +111,7 @@ class Sublayers(unittest.TestCase):
 class Programs(unittest.TestCase):
     def test_each_program_imports_by_itself(self):
         for name in (
-            "views snap scene_list setting surface noise nocard"
+            "views snap scene_list setting surface noise nocard check preview"
             " shots render compare summary contact twin"
         ).split():
             done = subprocess.run(
@@ -446,19 +448,63 @@ class OtherScenes(unittest.TestCase):
                 np.testing.assert_allclose(out, eye * [-1, -1, 1], atol=1e-9)
         self.assertEqual(seen, {"drawn", "glare", "behind"})
 
-    def test_a_cover_stands_before_its_place_on_the_card(self):
-        covered = [s for s in LIST if draw.listed(s)["cover"]]
-        self.assertTrue({s["levels"]["cover"] for s in covered} >= {"end", "middle"})
-        for item in covered:
+    def test_every_listed_scene_passes_the_geometry_check(self):
+        levels = set()
+        for item in LIST:
             q = draw.listed(item)
+            cover = item["levels"]["cover"]
+            self.assertEqual(check.problems(q, cover), [], item["scene"])
+            self.assertLess(q["redraws"], draw.REDRAWS)
+            if q["cover"] and not q["what"]:
+                levels.add((cover, q["cover"]["kind"]))
+        self.assertEqual(levels, {("end", "finger"), ("middle", "cloth")})
+
+    def test_the_check_finds_what_a_draw_has_wrong(self):
+        item = next(
+            s for s in LIST if s["levels"]["cover"] == "end" and not s.get("what")
+        )
+        q = draw.listed(item)
+        plan = stage.card_of(q)
+        # the finger moved to the middle of the card hides more than an end
+        middle = q | dict(cover=q["cover"] | dict(at=plan["width"] / 2))
+        self.assertIn(
+            "the cover does not hide just one end", check.problems(middle, "end")
+        )
+        self.assertIn("something hides the card", check.problems(q, "none"))
+        far = q | dict(view=q["view"] | dict(distance=q["view"]["distance"] * 12))
+        self.assertIn(
+            "the card is narrower than the finder searches",
+            check.problems(far | dict(cover=None), "none"),
+        )
+        cut = q["view"] | dict(distance=q["view"]["distance"] / 6, place=[0, 0])
+        self.assertIn(
+            "the card is not wholly in the picture",
+            check.problems(q | dict(view=cut, cover=None), "none"),
+        )
+        # a lamp half way between the camera and the card
+        lamp = dict(
+            side=30.0,
+            distance=q["view"]["distance"] / 2,
+            azimuth=q["view"]["azimuth"],
+            elevation=q["view"]["elevation"],
+        )
+        cam = stage.camera(q["view"], plan)
+        self.assertEqual(check.lamps_in_view(cam, dict(lamp0=lamp)), ["lamp0"])
+
+    def test_a_finger_is_round_and_comes_from_outside_the_picture(self):
+        for item in LIST:
+            q = draw.listed(item)
+            if not q["cover"] or q["cover"]["kind"] != "finger":
+                continue
             plan = stage.card_of(q)
             cam = stage.camera(q["view"], plan)
+            self.assertTrue(14 <= q["cover"]["wide"] <= 20)
             verts = nocard.cover(q["cover"], cam, plan, q["seed"])["verts"]
-            target = [q["cover"]["at"], 0, plan["height"] / 2]
-            want = stage.project(cam, [target])[0]
-            seen = stage.project(cam, verts)
-            self.assertTrue((seen.min(0) < want).all() and (seen.max(0) > want).all())
-            self.assertLess(verts[:, 1].mean(), 0, item["scene"])
+            self.assertFalse(check.in_picture(cam, verts[-48:]).any(), item["scene"])
+            ring = verts[-48:] - verts[-48:].mean(0)
+            np.testing.assert_allclose(
+                np.linalg.norm(ring, axis=1), q["cover"]["wide"] / 2
+            )
 
     def test_the_scenes_without_a_readable_card(self):
         none = [s for s in LIST if s.get("what")]
@@ -474,14 +520,115 @@ class OtherScenes(unittest.TestCase):
                 what,
             )
 
-    def test_the_paper_is_the_white_of_a_scene_without_a_card(self):
-        locked = scene_list.build("locked", "a" * 40)["scenes"]
-        for item in [s for s in LIST + locked if s.get("what")]:
-            q = draw.listed(item)
-            plan = stage.card_of(q)
-            self.assertTrue(q["paper"], item["scene"])
-            quads = stage.paper_quads(stage.camera(q["view"], plan), plan)
-            self.assertGreaterEqual(len(quads), 2, item["scene"])
+    def test_every_listed_lamp_is_measured_on_a_surface_turned_to_it(self):
+        for item in LIST:
+            for q in draw.listed(item)["lamps"].values():
+                out = stage.photos.direction(q["azimuth"], q["elevation"])
+                np.testing.assert_allclose(q["onto"], out)
+
+
+class Exposure(unittest.TestCase):
+    def scene(self, ground, white):
+        """A picture of mostly `ground` with one white strip's worth of `white`, as developed takes it."""
+        plan = stage.card()
+        light = np.full((378, 504, 3), ground, "f4")
+        light[100:140, 200:300] = white
+        spot = [[x * 4, y * 4] for x in range(201, 299, 7) for y in range(101, 139, 5)]
+        facts = dict(
+            draw=dict(card=plan["key"], stratum="ordinary"),
+            truth=dict(white=[spot]),
+        )
+        return light, facts
+
+    def test_the_picture_is_metered_and_its_highlights_are_held(self):
+        rng = np.random.default_rng(3)
+        light, facts = self.scene(0.2, 0.9)
+        for _ in range(20):
+            gain, level, rg, bg = snap.exposure(light, facts, rng)
+            out = light * gain
+            average = np.exp(np.log(out @ snap.LUMA + 1e-4).mean())
+            top = np.percentile(out.max(-1), 99)
+            self.assertLessEqual(average, snap.KEY[1] * 1.001)
+            self.assertLessEqual(top, snap.HIGHLIGHT[1] * 1.001)
+            # one of the two rules binds
+            self.assertTrue(
+                average > snap.KEY[0] * 0.99 or top > snap.HIGHLIGHT[0] * 0.99
+            )
+            self.assertAlmostEqual(level, float(out[120, 250] @ snap.LUMA), 5)
+            self.assertAlmostEqual(out[120, 250, 0] / out[120, 250, 1], rg, 5)
+
+    def test_a_window_of_the_room_does_not_set_the_highlights(self):
+        light, facts = self.scene(0.2, 0.3)
+        light[:60] = 50.0
+        shown = np.ones(light.shape[:2], bool)
+        shown[:60] = False
+        held = snap.exposure(light, facts, np.random.default_rng(3))[1]
+        level = snap.exposure(light, facts, np.random.default_rng(3), None, shown)[1]
+        self.assertGreater(level, 5 * held)
+        groups = {g: light.copy() for g in stage.GROUPS}
+        for g in stage.GROUPS[1:]:
+            groups[g][:60] = 0
+        np.testing.assert_array_equal(snap.surfaces(groups), shown)
+
+    def test_without_a_white_strip_in_sight_there_is_no_white_level(self):
+        light, facts = self.scene(0.2, 0.9)
+        facts["truth"]["white"] = []
+        gain, level, _, _ = snap.exposure(light, facts, np.random.default_rng(3))
+        self.assertIsNone(level)
+        self.assertTrue(np.isfinite(gain).all())
+        self.assertEqual(snap.off_range(level), 0)
+
+    def test_light_is_drawn_again_until_the_white_is_in_range_and_not_for_ever(self):
+        flat, facts = self.scene(0.2, 0.9)
+        groups = {g: flat / 4 for g in stage.GROUPS}
+        made = snap.developed(groups, facts, np.random.default_rng(4))
+        self.assertTrue(made["met"])
+        self.assertTrue(snap.WHITE_LEVEL[0] <= made["level"] <= snap.WHITE_LEVEL[1])
+        # a card in deep shadow beside bright ground cannot get there
+        dark, facts = self.scene(0.9, 0.001)
+        made = snap.developed(
+            {g: dark / 4 for g in stage.GROUPS}, facts, np.random.default_rng(4)
+        )
+        self.assertFalse(made["met"])
+        self.assertLess(made["redraws"], snap.TRIES)
+
+    def test_stored_light_is_finite(self):
+        got = render.finite(np.array([1.0, np.inf, np.nan, 1e30, -1.0]))
+        np.testing.assert_array_equal(got, np.array([1, 65504, 0, 65504, 0], "f2"))
+
+
+class TwoCards(unittest.TestCase):
+    def test_a_reading_of_either_card_is_not_wrong(self):
+        item = next(s for s in LIST if s.get("what") == "two-cards")
+        q = draw.listed(item)
+        spec = stage.spec(q)
+        truth = spec["truth"]
+        self.assertEqual(truth["unreadable"], "two-cards")
+        rows = [
+            dict(found=True, card=k, corners=c, fit=dict(mm=0.1), reasons=[])
+            for k, c in enumerate((truth["corners"], truth["second"]))
+        ]
+        rows.append(rows[0] | dict(fit=dict(mm=3.0)))
+        self.assertNotEqual(truth["corners"], truth["second"])
+        with tempfile.TemporaryDirectory() as tmp:
+            files = dict(
+                facts=dict(
+                    draw=q,
+                    truth=truth,
+                    camera=spec["camera"],
+                    scene=item,
+                    samples=1,
+                    seconds={},
+                ),
+                pilot=rows,
+                shots=[dict(left_out=False, render_noise=0.1)],
+                stats={},
+            )
+            for name, value in files.items():
+                with open(os.path.join(tmp, name + ".json"), "w") as f:
+                    json.dump(value, f)
+            got = summary.scene_of(tmp)
+        self.assertEqual((got["wrong"], got["upside_found"]), (1, 0))
 
 
 class Twins(unittest.TestCase):

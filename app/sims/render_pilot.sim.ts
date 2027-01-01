@@ -80,6 +80,16 @@ function judgeCorners(
   return { turn, mm: Math.max(...off(0)), mmTurned: Math.max(...off(turn)) };
 }
 
+// which of the cards the corners lie nearest to
+function nearer(
+  corners: Point[],
+  cards: [number, number][][],
+  pxPerMm: number,
+) {
+  const off = cards.map((c) => judgeCorners(corners, c, pxPerMm).mmTurned);
+  return off.indexOf(Math.min(...off));
+}
+
 // the picture turned clockwise by a quarter turn, with where a point of it goes
 function quarterTurn(photo: DetectPhoto) {
   const { width: w, height: h, data } = photo;
@@ -146,7 +156,7 @@ function extraCases(
   photo: DetectPhoto,
   layout: CardLayout,
   others: CardLayout[],
-  truth: [number, number][],
+  cards: [number, number][][],
   pxPerMm: number,
   zoom: number,
   none: boolean,
@@ -161,22 +171,27 @@ function extraCases(
   const half = quarterTurn(quarter.photo);
   const cropped = zoomed(photo, zoom);
   const moved = [
-    { case: 'turned 90', photo: quarter.photo, truth: truth.map(quarter.move) },
+    {
+      case: 'turned 90',
+      photo: quarter.photo,
+      cards: cards.map((c) => c.map(quarter.move)),
+    },
     {
       case: 'turned 180',
       photo: half.photo,
-      truth: truth.map(quarter.move).map(half.move),
+      cards: cards.map((c) => c.map(quarter.move).map(half.move)),
     },
     {
       case: `zoom ${zoom.toFixed(2)}`,
       photo: cropped.photo,
-      truth: truth.map(cropped.move),
+      cards: cards.map((c) => c.map(cropped.move)),
     },
   ];
   for (const m of moved) {
     const d = find(m.photo, layout);
     // a card the crop cuts is no readable card
-    const whole = m.truth.every(
+    const truth = m.cards[d.corners ? nearer(d.corners, m.cards, pxPerMm) : 0];
+    const whole = truth.every(
       ([x, y]) => x >= 0 && y >= 0 && x < m.photo.width && y < m.photo.height,
     );
     out.push({
@@ -186,7 +201,7 @@ function extraCases(
         !!d.corners &&
         (none ||
           !whole ||
-          judgeCorners(d.corners, m.truth, pxPerMm).mm > DETECT_TOLERANCE_MM),
+          judgeCorners(d.corners, truth, pxPerMm).mm > DETECT_TOLERANCE_MM),
     });
   }
   return out;
@@ -209,7 +224,14 @@ it('render pilot', () => {
     const name = file.replace('.detect-only.dng', '');
     const truth = JSON.parse(
       readFileSync(join(from, `${name}.truth.json`), 'utf8'),
-    ) as { corners: [number, number][]; card: string; white?: unknown };
+    ) as {
+      corners: [number, number][];
+      card: string;
+      unreadable?: string;
+      second?: [number, number][];
+    };
+    // of two cards, a reading of either is not wrong
+    const none = !!truth.unreadable && !truth.second;
     const plan = planCard([...truth.card].map(Number));
     const buf = readFileSync(join(from, file));
     const r = decodeDng(
@@ -227,6 +249,9 @@ it('render pilot', () => {
         truth.corners[1][0] - truth.corners[0][0],
         truth.corners[1][1] - truth.corners[0][1],
       ) / plan.width;
+    const cards = truth.second
+      ? [truth.corners, truth.second]
+      : [truth.corners];
     const judge = (det: PhotoDetection, ms: number) => {
       const row: Record<string, unknown> = {
         found: !!det.corners,
@@ -236,10 +261,14 @@ it('render pilot', () => {
         ms,
       };
       const seen = det.corners ?? det.candidate;
-      if (seen) row.fit = judgeCorners(seen, truth.corners, pxPerMm);
+      const at = seen ? nearer(seen, cards, pxPerMm) : 0;
+      if (seen) {
+        row.card = at;
+        row.fit = judgeCorners(seen, cards[at], pxPerMm);
+      }
       if (det.corners) {
         row.error = det.corners.map((c, i) =>
-          Math.hypot(c.x - truth.corners[i][0], c.y - truth.corners[i][1]),
+          Math.hypot(c.x - cards[at][i][0], c.y - cards[at][i][1]),
         );
         const meas = measureCard(
           { image, corners: det.corners as Corners, cornerCov: det.cov },
@@ -264,10 +293,10 @@ it('render pilot', () => {
           image,
           layoutOf(plan),
           otherLayouts(layoutOf(plan)),
-          truth.corners,
+          cards,
           pxPerMm,
           1.2 + 0.8 * ((rows.length * 0.618) % 1),
-          !!truth.white,
+          none,
         );
       const label = count > 1 ? `${name}-f${k}` : name;
       rows.push({ name: label, source: 'rendered', ...row });
