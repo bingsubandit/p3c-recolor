@@ -127,7 +127,6 @@ Open technical items:
 
 Waiting on Maia:
 
-- 3A.3: at least 3 RAW photos of the calibration card, camera and light set up anew, black cloth, no grey card (instructions).
 - T.1 (not urgent): the timing run on her PC. Then ten scenes without a readable card, 40 scenes.
 - 3C.2: the transparent print and nine photos (instructions).
 - The newer card finder: further new card photos.

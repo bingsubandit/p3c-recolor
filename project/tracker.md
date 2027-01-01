@@ -12,9 +12,8 @@ A step is done only when its "done when" is met and the evidence is linked.
   - Layer lines: the proof test ended in STOP; most of the misfit is the measure. It does not matter for finding the card ([plan](research/rendered-photos-plan-2026-12-30.md), part C, "Result"). Renders are unfit for colour and for judging line contrast. D1 also compares the black strips' line contrast in camera channels, with no pass limit.
   - Then: ten scenes without a readable card, 40 scenes.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
-  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. Photos of Dec 30 and earlier are not used. There, with the cloth: one readable set of the calibration card, and cards A and B.
-  - Waits: at least 3 RAW photos of the calibration card with the cloth, camera and light set up anew (the first set reads no cell). The files of A and B stay locked.
-  - Then, without the owner: intake, prediction freeze, open A and B, score once. After that the U.18 recalculation test.
+  - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. Photos of Dec 30 and earlier are not used. Photos complete (calibration set 1 is the back face, read mirrored); [predictions frozen](test-prints/s3a/freeze/manifest.json), spread between calibrations above its pass line.
+  - Next, without the owner: open A and B, score once. After that the U.18 recalculation test.
 - **3C.2** see-through print, pure parts and mixtures: printed, photographed, scored. Grey card reference: patch 1E ([Amendment 3](research/s3c-prereg-2026-12-24.md), before any photo).
   - Waits: the transparent print and nine photos ([instructions](test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md), [registration](research/s3c-prereg-2026-12-24.md)). Mixture readings use the method of 2.5.
   - Also registered: a second analysis with [tiles of real size](research/s3c-finite-tile-registration-2026-12-28.md), reported after the frozen result; it never closes the gate alone.
