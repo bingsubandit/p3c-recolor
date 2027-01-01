@@ -22,6 +22,7 @@ import setting
 import shots
 import stage
 import surface
+import twin
 import views
 
 # sensor px around the card's face kept at the card's samples, mm on the card: its foot, tab and shadow
@@ -45,15 +46,21 @@ def region_only(picture, box):
 
 
 def scene_of(path, name):
+    """The scene `name` of the list file `path`; path "twin": the twin of that name."""
+    if path == "twin":
+        return dict(scene=name, twin=name, seed=twin.SEED, samples=256, background=48)
     with open(path) as f:
         return next(s for s in json.load(f)["scenes"] if s["scene"] == name)
 
 
 def prepared(item, tmp, walk=True):
     """(draw, specification, Blender scene) of a list item; without `walk` the plastic is the full volume."""
-    draw = draws.listed(item)
-    spec = stage.spec(draw)
-    parts = setting.surroundings(draw, spec["camera"])
+    if "twin" in item:
+        draw, spec, parts = twin.make(item["twin"])
+    else:
+        draw = draws.listed(item)
+        spec = stage.spec(draw)
+        parts = setting.surroundings(draw, spec["camera"])
     if walk:
         surface.blend(spec, stage.card()["height"])
     with surface.random_walk() if walk else contextlib.nullcontext():
@@ -98,7 +105,7 @@ def run(item, out, samples, background):
         )
         noisy = shots.noisy(halves, facts)
         facts["noisy_before_top_up"] = noisy
-        if noisy > shots.EACH / 4:
+        if noisy > shots.EACH / 4 and "twin" not in item:
             more = [shoot(samples // 2, item["seed"] + k, box) for k in (3, 4)]
             halves = [
                 {g: (a[g].astype("f4") + b[g]) / 2 for g in stage.GROUPS}

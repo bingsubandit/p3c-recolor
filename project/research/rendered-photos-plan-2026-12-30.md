@@ -229,8 +229,14 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   ordinary scenes found; new against old finder, exact McNemar p < 0.05; hard scenes reported per factor, no limit. The
   80 % behind "44 of 48" and the shares of ordinary photos (`ORDINARY`) are **judgement**, not derived. The last word
   stays with real photos.
-- **Stop rule of the fault scenes:** a cloth touching the card must make today's finder read the card upside down in some
-  photo, and the same scene with a gap must not. Otherwise find out why before anything else is rendered.
+- **Upside down** is told by the outline, not by the corners' order (the finder puts them back into picture order): its
+  top edge has moved more than half the way from the face's top edge to the far edge of the top face
+  (`detect/summary.py`). The first stop rule counted reversed corners and could not fire.
+- **Regression check** (`detect/twin.py`, workflow mode `twins`): the twins of 0110, 0112, 0121, 0124 and 0125, whose
+  photos today's finder reads upside down, and of 0113, 0123 and 0124 with the cloth 70 mm back, 12 tries each (3 noise
+  draws x 4 frames). At least three of the first five must show the fault, the gap twin none. **It is a regression
+  check, not proof**: the rule was chosen after seeing such a run. The test of the scenes is twins of the next new
+  photos.
 
 ## Open: the blotch limits of D0 and P3 (Dec 31)
 

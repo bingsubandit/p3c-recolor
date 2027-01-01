@@ -35,6 +35,7 @@ and read by the app's finder. It runs on GitHub, one scene per job: `.github/wor
 | `scene_list.py` | the development and locked lists; the locked one needs the finder's freeze commit       |
 | `draw.listed`   | a list item as a draw `stage.spec` takes                                                |
 | `setting.py`    | paper or ground, T-shirt mound and background, textured by relief                       |
+| `twin.py`       | twins of seven real photos (`twins.json`), the generator's regression check             |
 | `render.py`     | the picture and, at more samples, the card's region in two halves                       |
 | `shots.py`      | 16 photos; those with too much render noise are left out and counted                    |
 | `noise.py`      | the finder's noise and plainness of a photo, beside the real development photos' ranges |

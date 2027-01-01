@@ -3,6 +3,8 @@
 // truth) and OUT/NAME.{luma,json} (and the first photo of each view as OUT/NAME.rgba; with PIXELS set, every one) for
 // tools/cardrender/detect/metrics.py. No colour reading is kept.
 // A refused search's best placement is judged too, with the turn of the card it fits best (2: read upside down).
+// With FRAMES set, each photo is searched in that many frames (whole, then cut by up to 59 px a side), one row each:
+// the finder's outcome near a tie moves with the frame.
 // With EXTRA set, each photo is also searched with the other cards' layouts (any acceptance is wrong), turned by 90 and
 // 180 degrees as with a wrong orientation tag, and cropped to the middle as a phone's digital zoom does.
 // Run: PHOTOS=<dir of *.detect-only.dng and *.truth.json, of snap.py> OUT=<dir> npx vitest run -c sims/vitest.sims.config.ts
@@ -105,6 +107,38 @@ function zoomed(photo: DetectPhoto, zoom: number) {
   return {
     photo: { width, height, data: out },
     move: ([x, y]: [number, number]): [number, number] => [x - x0, y - y0],
+  };
+}
+
+// frame k of a photo: 0 the whole of it, else a side each cut by 0 to 59 px, the same for every photo
+function frames(photo: DetectPhoto, count: number) {
+  let s = 12345;
+  const random = () => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return s / 2147483648;
+  };
+  return Array.from({ length: count }, (_, k) => {
+    const [l, t, r, b] = [0, 1, 2, 3].map(() =>
+      k ? Math.floor(random() * 60) : 0,
+    );
+    const width = photo.width - l - r;
+    const height = photo.height - t - b;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width * 4; x++)
+        data[4 * y * width + x] =
+          photo.data[4 * ((y + t) * photo.width + l) + x];
+    return { photo: { width, height, data }, left: l, top: t };
+  });
+}
+
+// what was found in a frame, in the whole photo's pixels
+function inPhoto(d: PhotoDetection, left: number, top: number): PhotoDetection {
+  const move = (c: Point) => ({ x: c.x + left, y: c.y + top });
+  return {
+    ...d,
+    corners: d.corners?.map(move) as Corners | undefined,
+    candidate: d.candidate?.map(move) as Corners | undefined,
   };
 }
 
@@ -231,21 +265,26 @@ it('render pilot', () => {
       }
       return row;
     };
-    const start = Date.now();
-    const row = judge(find(image, layoutOf(plan)), Date.now() - start);
-    row.ms = Date.now() - start;
-    if (process.env.EXTRA)
-      // 1.2 to 2 times, in the order of the photos
-      row.extra = extraCases(
-        image,
-        layoutOf(plan),
-        others,
-        truth.corners,
-        pxPerMm,
-        1.2 + 0.8 * ((rows.length * 0.618) % 1),
-      );
-    rows.push({ name, source: 'rendered', ...row });
-    console.log(name, row.found);
+    const count = Number(process.env.FRAMES ?? 1);
+    for (const [k, frame] of frames(image, count).entries()) {
+      const start = Date.now();
+      const found = find(frame.photo, layoutOf(plan));
+      const ms = Date.now() - start;
+      const row = judge(inPhoto(found, frame.left, frame.top), ms);
+      if (process.env.EXTRA)
+        // 1.2 to 2 times, in the order of the photos
+        row.extra = extraCases(
+          image,
+          layoutOf(plan),
+          others,
+          truth.corners,
+          pxPerMm,
+          1.2 + 0.8 * ((rows.length * 0.618) % 1),
+        );
+      const label = count > 1 ? `${name}-f${k}` : name;
+      rows.push({ name: label, source: 'rendered', ...row });
+      console.log(label, row.found);
+    }
     writeFileSync(join(out, 'pilot.json'), JSON.stringify(rows, null, 1));
   }
 }, 14_400_000);

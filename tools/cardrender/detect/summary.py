@@ -3,7 +3,7 @@
 
 python summary.py stats PHOTOS READ OUT     # per photo noise and plainness of the decoded photos (render_pilot.sim.ts
                                             # with PIXELS set), beside the facts, shots and rows of one scene
-python summary.py table SCENE_DIR...        # Markdown of the scenes, and the stop rule of the fault scenes
+python summary.py table SCENE_DIR...        # Markdown of the scenes; of the twins, the regression check (exit 1: failed)
 
 A SCENE_DIR holds facts.json (render.py), shots.json (shots.py), pilot.json (the finder's rows) and stats.json."""
 
@@ -17,6 +17,7 @@ import numpy as np
 
 import noise
 import stage
+import twin
 
 # the app's DETECT_TOLERANCE_MM (cardDetectV2.ts): an accepted corner further off is wrong
 TOLERANCE_MM = 0.9
@@ -87,7 +88,7 @@ def scene_of(folder):
     median = lambda k: float(np.median([v[k] for v in made.values()])) if made else None
     return dict(
         scene=facts["scene"]["scene"],
-        levels=facts["scene"]["levels"],
+        levels=facts["scene"].get("levels"),
         photos=len(shots),
         left_out=sum(s["left_out"] for s in shots),
         render_noise=float(np.median([s["render_noise"] for s in shots])),
@@ -107,18 +108,15 @@ def scene_of(folder):
     )
 
 
-def stop_rule(scenes):
-    """The plan's rule on the fault scenes: a touching cloth must make the finder read the card upside down somewhere,
-    and a gap must not."""
-    faults = [s for s in scenes if "-fault" in s["scene"]]
-    upside = lambda s: s["upside_found"] + s["upside_refused"]
-    touch = {s["scene"]: upside(s) for s in faults if s["levels"]["behind"] == "touch"}
-    gap = {s["scene"]: upside(s) for s in faults if s["levels"]["behind"] == "gap"}
-    if not touch or not gap:
+def regression(scenes):
+    """The check of twin.py's twins: at least three of the failing photos' twins must be read upside down somewhere
+    and the gap twin nowhere. None unless all eight are there."""
+    upside = {s["scene"]: s["upside_found"] + s["upside_refused"] for s in scenes}
+    if not set(twin.NAMES) <= set(upside):
         return None
-    return dict(
-        passed=any(touch.values()) and not any(gap.values()), touch=touch, gap=gap
-    )
+    failing = {n: upside[n] for n in twin.FAILING}
+    passed = sum(v > 0 for v in failing.values()) >= 3 and upside[twin.GAP] == 0
+    return dict(passed=passed, failing=failing, gap=upside[twin.GAP])
 
 
 def table(folders):
@@ -130,8 +128,9 @@ def table(folders):
     print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for s in scenes:
         v = s["levels"]
+        named = f"{v['behind']}, {v['face']}, {v['size']}" if v else "twin"
         print(
-            f"| {s['scene']} | {v['behind']}, {v['face']}, {v['size']} |"
+            f"| {s['scene']} | {named} |"
             f" {s['photos'] - s['left_out']} / {s['left_out']} | {s['found']} | {s['wrong']} |"
             f" {s['upside_found']}, {s['upside_refused']} | {s['extra_wrong']} of {s['extra']} |"
             f" {sum(s['seconds'].values()):.0f} |"
@@ -163,13 +162,13 @@ def table(folders):
             f"\n{s['scene']}: seconds {s['seconds']}; refusals {dict(s['reasons'])};"
             f" other cases wrong {dict(s['extra_cases'])}"
         )
-    rule = stop_rule(scenes)
-    if rule:
+    check = regression(scenes)
+    if check:
         print(
-            f"\nStop rule: {'passed' if rule['passed'] else 'TRIGGERED'}; upside-down readings per scene:"
-            f" touching {rule['touch']}, gap {rule['gap']}"
+            f"\nRegression check: {'passed' if check['passed'] else 'FAILED'}; upside-down readings of the failing"
+            f" photos' twins {check['failing']}, of the gap twin {check['gap']}"
         )
-    return scenes, rule
+    return scenes, check
 
 
 def main():
@@ -177,7 +176,9 @@ def main():
     if command == "stats":
         stats(*args)
     elif command == "table":
-        table(args)
+        check = table(args)[1]
+        if check and not check["passed"]:
+            raise SystemExit(1)
     else:
         raise SystemExit(__doc__)
 

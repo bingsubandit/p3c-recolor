@@ -1,14 +1,15 @@
 name: Card render detection scenes
 # The card finder's rendered test set (tools/cardrender/detect, scene_list.py): one scene per job, rendered with
 # Blender Cycles on the CPU, then made into photos and read by the app's decoder and card finder, and a summary.
-# mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
+# mode "twins" renders the eight twins of real photos (twin.py) and runs the regression check on them; its job
+# "summary" fails if the check does. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
 # For card DETECTION only, never colour. Start by hand.
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [scenes, compare]
+        options: [scenes, twins, compare]
         default: scenes
       part:
         type: choice
@@ -48,7 +49,13 @@ jobs:
           PART: ${{ inputs.part }}
           FREEZE: ${{ inputs.freeze }}
           RANGE: ${{ inputs.range }}
+          MODE: ${{ inputs.mode }}
         run: |
+          if [ "$MODE" = twins ]; then
+            python tools/cardrender/detect/scene_list.py list.json
+            echo "scenes=$(python -c 'import sys;sys.path.insert(0,"tools/cardrender/detect");import twin;print(twin.names())')" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "scenes=$(python tools/cardrender/detect/scene_list.py list.json --part "$PART" \
             ${FREEZE:+--freeze "$FREEZE"} --range "$RANGE")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -58,7 +65,7 @@ jobs:
 
   render:
     needs: list
-    if: inputs.mode == 'scenes' && needs.list.outputs.scenes != '[]'
+    if: inputs.mode != 'compare' && needs.list.outputs.scenes != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -85,10 +92,11 @@ jobs:
         shell: bash
         env:
           SCENE: ${{ matrix.scene }}
+          LIST: ${{ inputs.mode == 'twins' && 'twin' || 'list.json' }}
           SAMPLES: ${{ inputs.samples }}
           BACKGROUND: ${{ inputs.background }}
         run: |
-          python tools/cardrender/detect/render.py list.json "$SCENE" out \
+          python tools/cardrender/detect/render.py "$LIST" "$SCENE" out \
             ${SAMPLES:+--samples "$SAMPLES"} ${BACKGROUND:+--background "$BACKGROUND"} \
             | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
       - uses: actions/upload-artifact@v4
@@ -99,7 +107,7 @@ jobs:
 
   read:
     needs: [list, render]
-    if: "!cancelled() && inputs.mode == 'scenes' && needs.list.outputs.scenes != '[]'"
+    if: "!cancelled() && inputs.mode != 'compare' && needs.list.outputs.scenes != '[]'"
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -128,9 +136,13 @@ jobs:
           mkdir -p out && cp photos/shots.json scene/facts.json out/
       - name: Read by the app
         working-directory: app
+        env:
+          # a twin: every photo in FRAMES frames, no extra cases
+          FRAMES: ${{ inputs.mode == 'twins' && '4' || '1' }}
+          EXTRA: ${{ inputs.mode == 'scenes' && '1' || '' }}
         run: |
           npm ci
-          PIXELS=1 EXTRA=1 PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
+          PIXELS=1 PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
             npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
       - name: Noise, plainness and a picture of the photos
         run: |
@@ -144,7 +156,7 @@ jobs:
 
   summary:
     needs: read
-    if: "!cancelled() && inputs.mode == 'scenes'"
+    if: "!cancelled() && inputs.mode != 'compare'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

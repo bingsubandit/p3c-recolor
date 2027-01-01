@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The photos of a rendered scene of scene_list.py (render.py): EACH draws of light, exposure and white balance with
-the camera chain of snap.py. A photo whose render noise on the card's patches is over noise.MAX_RENDER_NOISE is left
+the camera chain of snap.py. A twin's photos (twin.py) have its fitted light instead, and none is left out. A photo whose render noise on the card's patches is over noise.MAX_RENDER_NOISE is left
 out and counted. For card DETECTION only.
 
 python shots.py SCENE_DIR OUT
@@ -21,6 +21,7 @@ import dng  # noqa: E402
 import noise  # noqa: E402
 import snap  # noqa: E402
 import stage  # noqa: E402
+import twin  # noqa: E402
 
 EACH = 16
 TAGS = os.path.join(HERE, "../render/scenes/card_0056.tags.json")
@@ -35,8 +36,18 @@ def rng_of(facts, i):
     return np.random.default_rng([77, i, facts["draw"]["seed"]])
 
 
+def fixed_of(facts):
+    """The fitted light of a twin; None for a listed scene."""
+    name = facts["scene"].get("twin")
+    return twin.fitted(name) if name else None
+
+
 def tags_of(facts, i):
     """The camera's tags of photo i (a stream of their own)."""
+    fixed = fixed_of(facts)
+    if fixed:
+        red, blue = fixed["neutral"]
+        return dict(tags(), ISO=fixed["iso"], AsShotNeutral=[red, 1.0, blue])
     rng = np.random.default_rng([78, i, facts["draw"]["seed"]])
     return snap.camera_tags(tags(), rng)
 
@@ -44,13 +55,14 @@ def tags_of(facts, i):
 def render_noise(halves, facts, i):
     """The render's noise in photo i of a scene, from the two halves of the card's region."""
     rng = rng_of(facts, i)
-    weights = snap.lighting(rng, facts["draw"]["stratum"])
+    fixed = fixed_of(facts)
+    weights = snap.weights_of(facts, rng, fixed)
     x0, y0, w, h = facts["box"]
     a, b = (snap.lit(half, weights) for half in halves)
     # the exposure is set on the white strips, here those of the region
     full = np.zeros((stage.HEIGHT * 2, stage.WIDTH * 2, 3), "f4")
     full[y0 : y0 + h, x0 : x0 + w] = (a + b) / 2
-    gain = snap.exposure(full, facts, rng)[0]
+    gain = snap.exposure(full, facts, rng, fixed)[0]
     cells = [(np.array(q) + 0.5) * 2 - [x0, y0] for q in facts["truth"]["cells"]]
     return noise.render_noise(a, b, cells, gain, tags_of(facts, i))
 
@@ -70,16 +82,16 @@ def run(source, out):
     groups = {g: stored[g].astype("f4") for g in stage.GROUPS}
     part = np.load(os.path.join(source, "halves.npz"))
     halves = [{g: part[f"{g}{k}"].astype("f4") for g in stage.GROUPS} for k in (0, 1)]
-    made = []
-    for i in range(EACH):
+    made, fixed = [], fixed_of(facts)
+    for i in range(twin.PHOTOS if fixed else EACH):
         t = tags_of(facts, i)
         name = f"{facts['draw']['name']}-{i:02d}"
         level = render_noise(halves, facts, i)
-        left_out = level > noise.MAX_RENDER_NOISE
+        left_out = not fixed and level > noise.MAX_RENDER_NOISE
         made.append(dict(name=name, render_noise=round(level, 3), left_out=left_out))
         if not left_out:
             rng = rng_of(facts, i)
-            raw, drawn = snap.make(groups, facts, t, rng, 5000 + i)
+            raw, drawn = snap.make(groups, facts, t, rng, 5000 + i, fixed)
             dng.write(os.path.join(out, f"{name}.detect-only.dng"), raw, t)
             with open(os.path.join(out, f"{name}.truth.json"), "w") as f:
                 json.dump(

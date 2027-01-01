@@ -110,7 +110,7 @@ def shirt(behind, plan, seed):
     size = plan["size"]
     front = size["depth"] + CONTACT + behind["gap"]
     # the foot and the tab under it stay free: the sheet starts on the foot's back part
-    reach = size["depth"] + size["footBack"] + size["tabDeep"]
+    reach = size["depth"] + size["footBack"] + size["tabDeep"] + 0.5
     z = np.maximum(z, np.where(gy + front < reach, 0.3, stage.FLOOR + 0.2))
     verts = np.stack([gx, gy + front, z], -1).reshape(-1, 3)
     rows, cols = gx.shape

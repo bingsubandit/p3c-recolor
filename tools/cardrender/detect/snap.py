@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""Made-up photos for card DETECTION from the light-group renders of views.py: a drawn lighting, exposure and white
-balance by arithmetic, then the camera chain (../camera) with its spread, sensor noise, hand movement and glare. The
-ranges are those of ../cycles/STEPS.md, "Detection scenes". Never read these for colour.
+"""Made-up photos for card DETECTION from the light-group renders (shots.py): a drawn lighting, exposure and white
+balance by arithmetic, then the camera chain (../camera) with its spread, sensor noise, hand movement and glare. Never
+read these for colour."""
 
-python snap.py OUT TAGS_DIR VIEW... [--each N] [--seed N]
-
-TAGS_DIR: camera/tags.py output of real photos (numbers only). OUT gets NAME.detect-only.dng and NAME.truth.json."""
-
-import argparse
-import glob
-import json
 import os
 import sys
-import time
 
 import numpy as np
 
@@ -21,7 +13,6 @@ for folder in ("..", "../camera", "../render", "../cycles"):
     sys.path.insert(0, os.path.join(HERE, folder))
 
 import chain  # noqa: E402
-import dng  # noqa: E402
 import draw  # noqa: E402
 import params as p  # noqa: E402
 import stage  # noqa: E402
@@ -89,9 +80,9 @@ def lit(groups, weights):
     return sum(groups[g] * weights[g].astype("f4") for g in stage.GROUPS)
 
 
-def exposure(light, facts, rng):
-    """(gain per channel, white level, raw balance red, blue) of a photo of this light: the card's white strips come
-    out at a drawn share of the sensor's white and with a drawn cast."""
+def exposure(light, facts, rng, fixed=None):
+    """(gain per channel, white level, cast red, blue) of a photo of this light: the card's white strips come out at a
+    drawn share of the sensor's white and with a drawn cast; `fixed` (a twin's) gives both."""
     plan = stage.card()
     white = []
     for s, quad in zip(plan["strips"], facts["truth"]["strips"]):
@@ -99,20 +90,31 @@ def exposure(light, facts, rng):
             x, y = inside(quad)
             white.append(np.median(light[y, x], 0))
     white = np.median(white, 0)
-    rg, bg = float(rng.uniform(*RG)), float(rng.uniform(*BG))
+    if fixed:
+        (rg, bg), level = fixed["cast"], fixed["white"]
+    else:
+        rg, bg = float(rng.uniform(*RG)), float(rng.uniform(*BG))
+        level = float(np.exp(rng.uniform(*np.log(WHITE_LEVEL))))
     gain = np.array([rg * white[1] / white[0], 1, bg * white[1] / white[2]], "f4")
-    level = float(np.exp(rng.uniform(*np.log(WHITE_LEVEL))))
     gain *= level / float((white * gain) @ LUMA)
     return gain, level, rg, bg
 
 
-def make(groups, facts, tags, rng, seed, noise=True):
+def weights_of(facts, rng, fixed=None):
+    if fixed:
+        return {g: np.full(3, w) for g, w in fixed["weights"].items()}
+    return lighting(rng, facts["draw"]["stratum"])
+
+
+def make(groups, facts, tags, rng, seed, fixed=None):
+    """One photo's mosaic and what was drawn for it. With `fixed` (twins.json) the light is the fitted one and there is
+    no glare; movement, lens spread and noise are drawn as for any photo."""
     stratum = facts["draw"]["stratum"]
-    weights = lighting(rng, stratum)
+    weights = weights_of(facts, rng, fixed)
     light = lit(groups, weights)
     if facts["scale"] != views.SCALE:
         raise ValueError("a render that is not at the sensor's size")
-    gain, level, rg, bg = exposure(light, facts, rng)
+    gain, level, rg, bg = exposure(light, facts, rng, fixed)
     light *= gain
 
     h, w = light.shape[:2]
@@ -132,14 +134,12 @@ def make(groups, facts, tags, rng, seed, noise=True):
     movement = None
     if rng.random() < 0.5:
         movement = (float(rng.uniform(*MOVEMENT[stratum])), float(rng.uniform(0, 180)))
-    glare = GLARE[rng.integers(len(GLARE))]
+    glare = None if fixed else GLARE[rng.integers(len(GLARE))]
     # the chain's spread is an upper limit fitted to print edges (camera/params.py); the real one lies down to its least
     scene["spread_scale"] = log_uniform(
         rng, p.SPREAD_SIGMA_MIN / min(p.SPREAD_SIGMA), 1.0
     )
-    raw, _ = chain.run(
-        scene, tags, glare=glare, movement=movement, noise=noise, seed=seed
-    )
+    raw, _ = chain.run(scene, tags, glare=glare, movement=movement, seed=seed)
     drawn = dict(
         weights={g: np.round(v, 3).tolist() for g, v in weights.items()},
         white_level=level,
@@ -151,58 +151,3 @@ def make(groups, facts, tags, rng, seed, noise=True):
         spread_scale=scene["spread_scale"],
     )
     return raw, drawn
-
-
-def load(folders):
-    """(groups, facts) of one scene's render; several renders of it (other seeds) are averaged."""
-    total, facts = None, None
-    for folder in folders:
-        with open(os.path.join(folder, "facts.json")) as f:
-            here = json.load(f)
-        facts = facts or here
-        if here["draw"] != facts["draw"]:
-            raise ValueError(f"{folder}: a render of another scene")
-        stored = np.load(os.path.join(folder, "groups.npz"))
-        part = {g: stored[g].astype("f4") / len(folders) for g in stage.GROUPS}
-        total = part if total is None else {g: total[g] + part[g] for g in part}
-    return total, facts
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("out")
-    ap.add_argument("tags")
-    ap.add_argument("view", nargs="+", help="a render's folder, or several joined by +")
-    ap.add_argument("--each", type=int, default=1)
-    ap.add_argument("--seed", type=int, default=30)
-    ap.add_argument("--no-noise", action="store_true", help="no sensor noise")
-    a = ap.parse_args()
-    os.makedirs(a.out, exist_ok=True)
-    every = []
-    for path in sorted(glob.glob(os.path.join(a.tags, "*.json"))):
-        with open(path) as f:
-            every.append(json.load(f))
-    # the sensor's noise and gain are measured from ISO 64 to 640 only
-    every = [t for t in every if 64 <= t["ISO"] <= 640]
-    for view in a.view:
-        groups, facts = load(view.split("+"))
-        scene = facts["draw"]["name"]
-        for i in range(a.each):
-            start = time.time()
-            name = f"{scene}-{i:02d}"
-            rng = np.random.default_rng([a.seed, i, facts["draw"]["seed"]])
-            # the sensor's orientation is the render's
-            tags = dict(every[rng.integers(len(every))], Orientation=1)
-            seed = int(rng.integers(2**31))
-            raw, drawn = make(groups, facts, tags, rng, seed, not a.no_noise)
-            dng.write(os.path.join(a.out, f"{name}.detect-only.dng"), raw, tags)
-            truth = dict(
-                facts["truth"], drawn=drawn, use=facts["use"], source="rendered"
-            )
-            with open(os.path.join(a.out, f"{name}.truth.json"), "w") as f:
-                json.dump(truth, f)
-            print(f"{name}: {time.time() - start:.1f} s", flush=True)
-
-
-if __name__ == "__main__":
-    main()

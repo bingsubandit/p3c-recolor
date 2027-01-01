@@ -19,6 +19,7 @@ import setting
 import stage
 import summary
 import surface
+import twin
 
 import blocks
 import scene as sc
@@ -108,7 +109,7 @@ class Programs(unittest.TestCase):
     def test_each_program_imports_by_itself(self):
         for name in (
             "views snap report metrics corners scene_list setting surface noise"
-            " shots render compare summary contact"
+            " shots render compare summary contact twin"
         ).split():
             done = subprocess.run(
                 [sys.executable, "-c", f"import {name}"],
@@ -402,6 +403,36 @@ class Region(unittest.TestCase):
         np.testing.assert_array_equal(
             render.region_only(picture[:8, :10], box), picture[:8, :10]
         )
+
+
+class Twins(unittest.TestCase):
+    def test_each_twin_stands_as_its_photo_did(self):
+        plan = stage.card()
+        for name in twin.NAMES:
+            d, spec, parts = twin.make(name)
+            x, y = np.array(spec["truth"]["corners"]).T
+            self.assertTrue((x > 0).all() and (x < stage.WIDTH).all(), name)
+            self.assertTrue((y > 0).all() and (y < stage.HEIGHT).all(), name)
+            # the mound touches the card's back, or stands 70 mm behind it
+            mx, my, mz = parts[-1]["verts"].T
+            beside = (mx > 10) & (mx < 109) & (mz > 2) & (mz < 20)
+            gap = 70 if name == twin.GAP else 0
+            self.assertAlmostEqual(
+                my[beside].min() - plan["size"]["depth"], gap, delta=0.7
+            )
+
+    def test_the_regression_check(self):
+        scenes = lambda upside: [
+            dict(scene=n, upside_found=0, upside_refused=int(n in upside))
+            for n in twin.NAMES
+        ]
+        check = lambda upside: summary.regression(scenes(upside))["passed"]
+        self.assertTrue(check(twin.FAILING[:3]))
+        self.assertFalse(check(twin.FAILING[:2]))
+        self.assertFalse(check([*twin.FAILING, twin.GAP]))
+        # the passing photos' twins do not decide
+        self.assertTrue(check([*twin.FAILING, "0113"]))
+        self.assertIsNone(summary.regression(scenes([])[:-1]))
 
 
 class Noise(unittest.TestCase):
