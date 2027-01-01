@@ -182,8 +182,8 @@ export interface ImportPlan {
   conflicts: ImportConflict[];
   /** things the user should know that are not conflicts (filament colours kept, items that cannot be restored) */
   notes: string[];
-  /** the file also holds data that is not read */
-  older?: true;
+  /** the file also holds corrections on hold, which are not read */
+  heldLeftOut?: true;
 }
 
 const canon = (x: unknown): string =>
@@ -565,6 +565,7 @@ export async function applyImport(
   if (agreed.size) lines.push(`${items(agreed.size)} replaced from the file.`);
   if (skipped.size)
     lines.push(`${items(skipped.size)} differing from the file kept.`);
-  if (plan.older) lines.push(OTHER_VERSION_MESSAGE);
+  if (plan.heldLeftOut)
+    lines.push('Not loaded: corrections on hold from an older version.');
   return lines.join(' ');
 }

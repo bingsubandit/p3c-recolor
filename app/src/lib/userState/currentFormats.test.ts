@@ -85,8 +85,13 @@ describe('a setup file with corrections an older version held aside', () => {
 
     await empty();
     const plan = await planImport(readUserStateFile(text));
-    plan.older = true;
-    expect(await applyImport(plan, false)).toContain(OTHER_VERSION_MESSAGE);
+    plan.heldLeftOut = true;
+    const message = await applyImport(plan, false);
+    expect(message).toMatch(/^Setup loaded: .* added\./);
+    expect(message).toContain(
+      'Not loaded: corrections on hold from an older version.',
+    );
+    expect(message).not.toContain(OTHER_VERSION_MESSAGE);
   }, 60_000);
 });
 

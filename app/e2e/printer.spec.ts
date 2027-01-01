@@ -155,34 +155,3 @@ test('Credits and version carries the OpenPrintTag attribution', async ({ page }
     'Permission is hereby granted',
   );
 });
-
-test('a saved 6-head setup loads as the P3C, with no head count asked or shown', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'p3c-recolor.setup.v1',
-      JSON.stringify({
-        printers: [
-          {
-            id: 'bambu-p3c-heads',
-            name: 'Bambu Lab P3C, 6 heads',
-            physicalSlots: 6,
-            maxMixComponents: 3,
-            modelId: 'bambu-p3c',
-            builtin: true,
-            fixedSlots: true,
-          },
-        ],
-        sets: [],
-        printerId: 'bambu-p3c-heads',
-        setId: 'cmykw',
-      }),
-    );
-  });
-  await page.goto('/');
-  await openSetup(page);
-  await openPrinterRow(page);
-  await expect(page.getByLabel('Printer model')).toHaveValue('bambu-p3c');
-  await expect(page.getByLabel('Print heads')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText('6 heads');
-  await expect(spools(page)).toHaveCount(5);
-});

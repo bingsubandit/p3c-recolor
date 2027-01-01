@@ -23,7 +23,7 @@ export const KEYS = {
   calibrationTablePrefix: 'p3c-recolor.calibration-table.v1.',
   /** computed tables and converted fits, a cache keyed by their inputs (calibration/cache.ts; IndexedDB `kv`) */
   cachePrefix: 'p3c-recolor.cache.v1.',
-  /** per-filament optics library of earlier versions (calibration/library.ts): only read */
+  /** per-filament optics library of earlier versions: its fits are only detected (userState/olderStorage.ts) */
   library: 'p3c-recolor.filament-library.v1',
   /** plans of the calibration cards that were exported, newest first (calibration/cardPlanStore.ts, global) */
   printedCards: 'p3c-recolor.printed-cards.v1',

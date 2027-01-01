@@ -25,7 +25,6 @@ A step is done only when its "done when" is met and the evidence is linked.
 
 ## Open: other
 
-- **Old saved data** (no step id): not supported before the launch (owner, Dec 31). Deleting the old readers is built and green on branch `left-6`. It lands after the 3A.3 score, because it touches files the freeze and the score import. Done when: it is on `main`.
 - **0** trace and stabilize. Needs nobody: give a new agent only a fresh checkout and the task "read the repository entry point, report release readiness and reproduce the smallest prediction fixture" (the fixture: [playbooks](../docs/workflows/README.md)). Done when: it needs no hint ([not passed yet](rehearsals/0P-2026-12-31.md)). The incoming-provider rehearsal waits for access.
 - **2.5 Exit stage 2:** one calibration method, known failures listed, target median 5 or better, and it looks right.
   - Provisional: `lmmap`, live for every set ([decision](decisions.md)); median 3.77 (met), p90 9.29 and spread 1.77 miss; "looks right" not judged.

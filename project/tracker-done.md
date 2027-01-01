@@ -125,3 +125,5 @@ Warnings (owner, Dec 30): a set without white is a choice, so the top bar and th
 Test cleanup (working method, not a plan step; owner, Dec 30): the job-1 scorer test is four files; the filament picker no longer loses typed text when the full list arrives (seen in WebKit); the layers export and printer state tests have a longer wait (up to 60 s instead of 15 s) for the colour solve.
 
 U.20 finder speed (2026-12-30): on 2 hardware threads a search now uses two helper workers (before: none); elsewhere as before (one fewer than the threads, at most 4). Detections are byte-identical on 39 synthetic scenes with 0, 2, 3 and 4 helpers. In Chromium on 2 cores the search takes 20 to 27 % less time (8.4 to 9.5 s before, 6.1 to 7.6 s after; shared box, other load about 3). A fourth helper on 4 cores showed no difference, so it was not taken.
+
+Old saved data (no step id; owner, Dec 31: not supported before the launch): the readers of older formats are deleted. Saved data of another version is said once and a copy kept (`userState/olderStorage.ts`); a setup file or Clear backup of another version is refused.

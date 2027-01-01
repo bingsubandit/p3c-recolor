@@ -86,7 +86,7 @@ export function useMySetup(
         throw new Error(OTHER_VERSION_MESSAGE);
       } else {
         const plan = await planImport(readUserStateFile(text));
-        if (holdsHeldCorrections(text)) plan.older = true;
+        if (holdsHeldCorrections(text)) plan.heldLeftOut = true;
         if (plan.conflicts.length)
           setPending({
             name: f.name,
