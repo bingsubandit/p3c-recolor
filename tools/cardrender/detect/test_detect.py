@@ -733,6 +733,69 @@ class ColourRefused(unittest.TestCase):
         self.assertIn("2 photos found whose colour reading refused", out.getvalue())
 
 
+class Expected(unittest.TestCase):
+    def run_table(self, expected, rows, left_out=False):
+        item = next(s for s in LIST if not s.get("what"))
+        spec = stage.spec(draw.listed(item))
+        row = dict(found=True, card=0, corners=spec["truth"]["corners"], reasons=[])
+        row["fit"] = dict(mm=0.1)
+        with tempfile.TemporaryDirectory() as tmp:
+            files = dict(
+                facts=dict(
+                    draw=draw.listed(item),
+                    truth=spec["truth"],
+                    camera=spec["camera"],
+                    scene=item,
+                    samples=1,
+                    seconds={},
+                ),
+                pilot=[row] * rows,
+                shots=[dict(left_out=left_out, render_noise=0.1)],
+                stats={},
+            )
+            for name, value in files.items():
+                with open(os.path.join(tmp, name + ".json"), "w") as f:
+                    json.dump(value, f)
+            args = ["summary.py", "table", "--expected", json.dumps(expected), tmp]
+            code = 0
+            with mock.patch.object(sys, "argv", args):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    try:
+                        summary.main()
+                    except SystemExit as e:
+                        code = e.code
+        return code, out.getvalue(), item["scene"]
+
+    def test_a_missing_scene_makes_the_summary_incomplete(self):
+        name = next(s for s in LIST if not s.get("what"))["scene"]
+        code, out, _ = self.run_table([name, "dev-hard999"], 1)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith("**INCOMPLETE: 1 of 2 expected scenes"))
+        self.assertIn("| dev-hard999 | - | - | no reading |", out)
+        self.assertIn("1 with no reading", out)
+        self.assertNotIn("Regression check", out)
+
+    def test_a_scene_without_a_row_has_no_reading(self):
+        name = next(s for s in LIST if not s.get("what"))["scene"]
+        code, out, _ = self.run_table([name], 0)
+        self.assertEqual(code, 1)
+        self.assertIn("INCOMPLETE: 1 of 1", out)
+        self.assertIn("| no reading | 0 |", out)
+        # with every photo left out there is nothing to read
+        code, out, _ = self.run_table([name], 0, left_out=True)
+        self.assertEqual(code, 0)
+        self.assertIn("| not judged |", out)
+        self.assertNotIn("INCOMPLETE", out)
+
+    def test_all_present(self):
+        name = next(s for s in LIST if not s.get("what"))["scene"]
+        code, out, _ = self.run_table([name], 1)
+        self.assertEqual(code, 0)
+        self.assertIn("| found |", out)
+        self.assertNotIn("INCOMPLETE", out)
+        self.assertNotIn("no reading", out)
+
+
 class TopUp(unittest.TestCase):
     def test_the_samples_follow_from_the_noise(self):
         at = lambda m: [0.1] * (shots.CLEAN - 1) + [m] + [9.0] * (shots.CLEAN)
@@ -816,6 +879,7 @@ class TopUp(unittest.TestCase):
             what=what,
             wrong=0,
             colour_refused={},
+            rows=1,
         )
         self.assertEqual(summary.verdict(scene(9, 7)), "not judged")
         self.assertEqual(summary.verdict(scene(8, 5)), "found")

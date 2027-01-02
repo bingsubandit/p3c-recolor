@@ -3,7 +3,10 @@
 
 python summary.py stats PHOTOS READ OUT     # per photo noise and plainness of the decoded photos (render_pilot.sim.ts
                                             # with PIXELS set), beside the facts, shots and rows of one scene
-python summary.py table SCENE_DIR...        # Markdown of the scenes; of the twins, the regression check (exit 1: failed)
+python summary.py table [--expected JSON] SCENE_DIR...
+                                            # Markdown of the scenes; of the twins, the regression check (exit 1: failed).
+                                            # JSON: the names of the scenes that must have a reading; while one has none
+                                            # the summary is incomplete, with no pass/fail verdict (exit 1)
 
 A SCENE_DIR holds facts.json (render.py), shots.json (shots.py), pilot.json (the finder's rows) and stats.json."""
 
@@ -99,6 +102,7 @@ def scene_of(folder):
         levels=facts["scene"].get("levels"),
         what=what,
         photos=len(shots),
+        rows=len(rows),
         left_out=sum(s["left_out"] for s in shots),
         redraws=facts["draw"].get("redraws", 0),
         dim=facts["draw"].get("dim", 0),
@@ -139,10 +143,12 @@ def regression(scenes):
 
 
 def verdict(s):
-    """What a scene counts as. With fewer than shots.CLEAN clean photos (and any left out for noise) it is not judged,
+    """What a scene counts as. Without a row of a photo that was not left out, it has no reading. With fewer than shots.CLEAN clean photos (and any left out for noise) it is not judged,
     neither found nor missed. Else a scene with a readable card is found if most of its clean photos are; one without
     is "no card", and counts by its wrong acceptances alone."""
     clean = s["photos"] - s["left_out"]
+    if not s["rows"] and clean:
+        return "no reading"
     if s["left_out"] and clean < shots.CLEAN:
         return "not judged"
     if s["what"]:
@@ -165,14 +171,40 @@ def counts(scenes):
     return out
 
 
-def table(folders):
-    scenes = sorted((scene_of(f) for f in folders), key=lambda s: s["scene"])
+def unread(name):
+    """A listed scene without a scene folder, as far as the table and counts need it."""
+    return dict(
+        scene=name,
+        absent=True,
+        levels=name.startswith(("dev-", "locked-")),
+        photos=1,
+        rows=0,
+        left_out=0,
+        wrong=0,
+        colour_refused={},
+    )
+
+
+def table(folders, expected=()):
+    scenes = [scene_of(f) for f in folders]
+    read = {s["scene"] for s in scenes}
+    scenes += [unread(name) for name in expected if name not in read]
+    scenes.sort(key=lambda s: s["scene"])
+    incomplete = [s["scene"] for s in scenes if verdict(s) == "no reading"]
+    if incomplete:
+        print(
+            f"**INCOMPLETE: {len(incomplete)} of {len(scenes)} expected scenes have no reading"
+            f" ({', '.join(incomplete)}). No pass/fail verdict until each is re-run.**\n"
+        )
     print(
         "| scene | behind, face, size | kept / left out | verdict | found | wrong | colour refused |"
         " upside down (accepted, refused) | other cases wrong | render s |"
     )
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for s in scenes:
+        if s.get("absent"):
+            print(f"| {s['scene']} | - | - | no reading |" + " - |" * 6)
+            continue
         v = s["levels"]
         named = f"{v['behind']}, {v['face']}, {v['size']}" if v else "twin"
         named = s["what"] or named
@@ -188,7 +220,9 @@ def table(folders):
             f"\n{kind}: {c['found']} found, {c['missed']} missed, {c['no card']} without a card judged,"
             f" {c['not judged']} not judged; {c['wrong']} with a wrong acceptance;"
             f" {c['colour refused']} photos found whose colour reading refused"
+            + (f"; {c['no reading']} with no reading" if c["no reading"] else "")
         )
+    scenes_read = [s for s in scenes if not s.get("absent")]
     print(
         "\n| scene (median of its photos) |",
         " | ".join(noise.REAL),
@@ -200,7 +234,7 @@ def table(folders):
         " | ".join(f"{a} to {b}" for a, b in noise.REAL.values()),
         "| | |",
     )
-    for s in scenes:
+    for s in scenes_read:
         cells = []
         for k, (lo, hi) in noise.REAL.items():
             x = s["stats"][k]
@@ -211,14 +245,14 @@ def table(folders):
             " | ".join(cells),
             f"| {s['render_noise']:.2f} | {s['samples']} |",
         )
-    for s in scenes:
+    for s in scenes_read:
         print(
             f"\n{s['scene']}: scene drawn again {s['redraws']} times ({s['dim']} for exposure); photos with the white out of range"
             f" {s['white_out']}; seconds {s['seconds']}; refusals {dict(s['reasons'])};"
             f" other cases wrong {dict(s['extra_cases'])};"
             f" colour reading refused {dict(s['colour_refused'])}"
         )
-    check = regression(scenes)
+    check = None if incomplete else regression(scenes)
     if check:
         print(
             f"\nRegression check: {'passed' if check['passed'] else 'FAILED'}; upside-down readings of the failing"
@@ -232,7 +266,13 @@ def main():
     if command == "stats":
         stats(*args)
     elif command == "table":
-        check = table(args)[1]
+        expected = []
+        if args[:1] == ["--expected"]:
+            expected, args = json.loads(args[1]), args[2:]
+        # a pattern that matched no folder stays as it is
+        scenes, check = table([a for a in args if os.path.exists(a)], expected)
+        if any(verdict(s) == "no reading" for s in scenes):
+            raise SystemExit(1)
         if check and not check["passed"]:
             raise SystemExit(1)
     else:

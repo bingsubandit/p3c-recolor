@@ -50,6 +50,8 @@ jobs:
       # {scene, from: the run whose saved scene gets more samples} to render, {scene, run: the saved one's} to read
       render: ${{ steps.list.outputs.render }}
       read: ${{ steps.list.outputs.read }}
+      # the names the summary must find a reading of: those read, in mode read the whole list
+      expected: ${{ steps.list.outputs.expected }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -103,6 +105,10 @@ jobs:
           esac
           echo "render=$render" >> "$GITHUB_OUTPUT"
           echo "read=$read" >> "$GITHUB_OUTPUT"
+          expected=$(python -c 'import json,sys
+          rows = json.load(open("list.json"))["scenes"] if sys.argv[1] == "read" else json.loads(sys.argv[2])
+          print(json.dumps([r["scene"] for r in rows]))' "$MODE" "$read")
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: list
@@ -222,7 +228,7 @@ jobs:
           retention-days: 14
 
   summary:
-    needs: read
+    needs: [list, read]
     if: "!cancelled() && inputs.mode != 'preview' && inputs.mode != 'compare'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -237,9 +243,11 @@ jobs:
           pattern: read-*
           path: read
       - shell: bash
+        env:
+          EXPECTED: ${{ needs.list.outputs.expected }}
         run: |
           echo "Finder: $(cat read/*/finder.txt | sort -u | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
-          python tools/cardrender/detect/summary.py table read/* | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/cardrender/detect/summary.py table --expected "$EXPECTED" read/* | tee -a "$GITHUB_STEP_SUMMARY"
 
   preview:
     if: inputs.mode == 'preview'
