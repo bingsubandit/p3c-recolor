@@ -27,6 +27,7 @@ import {
   meshName,
   NOISE_DE00,
   predictLab,
+  recording,
   READINGS,
   readingNoise,
   REFERENCE_FINE,
@@ -54,11 +55,14 @@ async function referenceSeconds(timeLimitMs: number): Promise<number> {
     measuredLin: truthLin(truth, [cell], 20_000, 0)[0],
   }));
   const t0 = performance.now();
-  await fitAllDet(model, observations, {
+  const fit = await fitAllDet(model, observations, {
     free: FREE,
     meshes: [DET_COARSE, REFERENCE_FINE],
     timeLimitMs,
   });
+  // a fit cut short would shrink every scaled time
+  if (!fit.converged)
+    throw new Error(`detfit check: the reference fit ended by ${fit.stop}`);
   return (performance.now() - t0) / 1000;
 }
 
@@ -129,15 +133,6 @@ it('repaired card fit, cards', async () => {
       throw new Error('detfit check: the job budget is used up');
   };
   const referenceLimitMs = 1000 * spec.referenceLimitSeconds;
-  const reference = await referenceSeconds(referenceLimitMs);
-  const pool = rowPool();
-  const det = {
-    // the dev-box limit on this runner's clock
-    cardLimitMs:
-      (1000 * spec.cardLimitSeconds * reference) / DEV_REFERENCE_SECONDS,
-    referenceLimitMs,
-    solveRows: pool.solve,
-  };
   const { model, cells } = syntheticCard(set);
   const mixes = evalMixes(model.filaments.length, cells);
   const job: SynthJob = {
@@ -149,53 +144,86 @@ it('repaired card fit, cards', async () => {
     complete: false,
     truthPhotons: spec.truthPhotons,
     predictPhotons: spec.predictPhotons,
-    referenceSeconds: reference,
+    referenceSeconds: 0,
     truthLab: {},
     fits: [],
   };
   const file = `synthetic-${name}`;
-  console.log(`${set}: reference fit ${reference.toFixed(1)} s`);
-  for (const number of truths) {
-    withinBudget();
-    const t0 = performance.now();
-    const truth = drawOptics(model, drawSeed(set, number));
-    const clean = truthLin(truth, cells, spec.truthPhotons, 0).map(linToLab);
-    job.truthLab[number] = truthLin(truth, mixes, spec.truthPhotons, 1).map(
-      linToLab,
-    );
-    console.log(
-      `${set} truth ${number}: kernel colours ${((performance.now() - t0) / 1000).toFixed(0)} s`,
-    );
-    for (const reading of READINGS) {
-      const z = readingNoise(set, number, reading);
-      const sd = NOISE_DE00 / Math.sqrt(3);
-      const observations: Observation[] = cells.map((cell, i) => {
-        const lab = clean[i].map((v) => v + sd * z()) as (typeof clean)[number];
-        const lin = labToLin(lab).map((v) => Math.max(1e-4, v)) as RGB;
-        return { ...cell, angle: 90, measuredLin: lin };
-      });
-      const arms: [Arm, number?][] = first.includes(number)
-        ? [
-            ...spec.syntheticSeeds.map((seed): [Arm, number] => ['T', seed]),
-            ['D'],
-            ['Dfine'],
-            ['Dtruth'],
-          ]
-        : [['D']];
-      for (const [arm, seed] of arms) {
+  await recording(file, job, async () => {
+    const reference = await referenceSeconds(referenceLimitMs);
+    job.referenceSeconds = reference;
+    // the reference leaves its own set active
+    syntheticCard(set);
+    console.log(`${set}: reference fit ${reference.toFixed(1)} s`);
+    const pool = rowPool();
+    const det = {
+      // the dev-box limit on this runner's clock
+      cardLimitMs:
+        (1000 * spec.cardLimitSeconds * reference) / DEV_REFERENCE_SECONDS,
+      referenceLimitMs,
+      solveRows: pool.solve,
+    };
+    try {
+      for (const number of truths) {
         withinBudget();
-        const fit = await fitArm(arm, model, observations, truth, det, seed);
-        const lab = predictLab(fit.model, mixes, spec.predictPhotons);
-        job.fits.push({ ...fit.record, truth: number, reading, lab });
-        writeRecord(file, job);
-        const errors = lab.map((v, i) => deltaE00(v, job.truthLab[number][i]));
-        console.log(
-          `${set} truth ${number} reading ${reading} ${arm} ${seed ?? ''} ${fit.record.seconds.toFixed(1)} s ${fit.record.stop ?? ''} ${fit.record.held === undefined ? '' : `held ${fit.record.held}`} mean dE00 to truth ${(errors.reduce((a, b) => a + b, 0) / errors.length).toFixed(3)}`,
+        const t0 = performance.now();
+        const truth = drawOptics(model, drawSeed(set, number));
+        const clean = truthLin(truth, cells, spec.truthPhotons, 0).map(
+          linToLab,
         );
+        job.truthLab[number] = truthLin(truth, mixes, spec.truthPhotons, 1).map(
+          linToLab,
+        );
+        console.log(
+          `${set} truth ${number}: kernel colours ${((performance.now() - t0) / 1000).toFixed(0)} s`,
+        );
+        for (const reading of READINGS) {
+          const z = readingNoise(set, number, reading);
+          const sd = NOISE_DE00 / Math.sqrt(3);
+          const observations: Observation[] = cells.map((cell, i) => {
+            const lab = clean[i].map(
+              (v) => v + sd * z(),
+            ) as (typeof clean)[number];
+            const lin = labToLin(lab).map((v) => Math.max(1e-4, v)) as RGB;
+            return { ...cell, angle: 90, measuredLin: lin };
+          });
+          const arms: [Arm, number?][] = first.includes(number)
+            ? [
+                ...spec.syntheticSeeds.map((seed): [Arm, number] => [
+                  'T',
+                  seed,
+                ]),
+                ['D'],
+                ['Dfine'],
+                ['Dtruth'],
+              ]
+            : [['D']];
+          for (const [arm, seed] of arms) {
+            withinBudget();
+            const fit = await fitArm(
+              arm,
+              model,
+              observations,
+              truth,
+              det,
+              seed,
+            );
+            const lab = predictLab(fit.model, mixes, spec.predictPhotons);
+            job.fits.push({ ...fit.record, truth: number, reading, lab });
+            writeRecord(file, job);
+            const errors = lab.map((v, i) =>
+              deltaE00(v, job.truthLab[number][i]),
+            );
+            console.log(
+              `${set} truth ${number} reading ${reading} ${arm} ${seed ?? ''} ${fit.record.seconds.toFixed(1)} s ${fit.record.stop ?? ''} ${fit.record.held === undefined ? '' : `held ${fit.record.held}`} mean dE00 to truth ${(errors.reduce((a, b) => a + b, 0) / errors.length).toFixed(3)}`,
+            );
+          }
+        }
       }
+    } finally {
+      await pool.close();
     }
-  }
+  });
   job.complete = true;
   writeRecord(file, job);
-  await pool.close();
 });

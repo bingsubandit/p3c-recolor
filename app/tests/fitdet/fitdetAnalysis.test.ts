@@ -18,6 +18,7 @@ import {
   lofoTest,
   prusaFolds,
   readPrusaSet,
+  recording,
   REGISTERED,
   SET_NAMES,
   specOf,
@@ -26,12 +27,13 @@ import {
   type PrusaJob,
   type SynthJob,
 } from '../../sims/lib/fitdet';
-import { readRecords } from '../../sims/lib/fitdetRead';
+import { failedJobs, readRecords } from '../../sims/lib/fitdetRead';
 import {
   analyse,
   clusterUpper,
   MESH,
   parseGate0,
+  parseGate0Table,
   passes,
   tUpper,
   type Gate0Record,
@@ -192,6 +194,7 @@ const parts = (make: Make, stored?: boolean) =>
 const inputs = (make: Make): Inputs => ({
   spec: REGISTERED,
   gate0: gate0Of(),
+  gate0Tables: [],
   gate0Cells: Object.fromEntries(SET_NAMES.map((s) => [s, CELLS])),
   synthetic: JOBS.map((name, i) => synthetic(name, make, i)),
   prusa: folds(make),
@@ -199,7 +202,7 @@ const inputs = (make: Make): Inputs => ({
   storedPrusa: folds(make, true),
   storedLofo: parts(make, true),
   prusaSet,
-  replaced: { synthetic: [], prusa: [], lofo: [] },
+  replaced: { gate0: [], synthetic: [], prusa: [], lofo: [] },
   failedJobs: [],
 });
 
@@ -422,7 +425,7 @@ describe('repaired card fit: the verdict', () => {
     });
   });
 
-  it('reads a replaced partial record for bad fits, and lists it', () => {
+  it('takes an unfinished record beside its rerun, reads it for bad fits, and lists it', () => {
     const i = inputs(BETTER);
     const partial = structuredClone(job(i, 'cmy-305'));
     partial.complete = false;
@@ -434,6 +437,103 @@ describe('repaired card fit: the verdict', () => {
     );
     Object.assign(partial.fits[0], { stop: 'stall', converged: false });
     expect(verdicts(i)).toMatchObject({ E1: 'fail', overall: 'fail' });
+  });
+
+  it('fails on a replaced record that no rerun may replace', () => {
+    const cases: ((partial: SynthJob, i: Inputs) => void)[] = [
+      // the job's own code ended it
+      (p) => (p.failure = 'Error: detfit check: the job budget is used up'),
+      // finished, with colours that would change E4 to E6
+      (p) => {
+        p.complete = true;
+        p.fits[0].lab = labs(30);
+      },
+      (p) => (p.commit = 'def'),
+      (p) => (p.mesh = 'n6x10-8x48'),
+      (p) => (p.name = 'cmy-401'),
+      (_, i) => (job(i, 'cmy-305').complete = false),
+    ];
+    for (const [n, spoil] of cases.entries()) {
+      const i = inputs(BETTER);
+      const partial = structuredClone(job(i, 'cmy-305'));
+      partial.complete = false;
+      i.replaced.synthetic = [partial];
+      spoil(partial, i);
+      expect(verdicts(i), `case ${n}`).toMatchObject({
+        Jobs: 'fail',
+        overall: 'fail',
+      });
+    }
+    const i = inputs(BETTER);
+    i.replaced.prusa = [{ ...i.prusa[2], complete: true }];
+    expect(verdicts(i)).toMatchObject({ Jobs: 'fail', overall: 'fail' });
+  });
+
+  it('fails on a record that says why its job ended, listed as replaced or not', () => {
+    const own = [
+      (i: Inputs) => (job(i, 'cmy-305').failure = 'Error: out of memory'),
+      (i: Inputs) => (i.lofo[3].failure = 'Error: out of memory'),
+    ];
+    for (const spoil of own) {
+      const i = inputs(BETTER);
+      spoil(i);
+      expect(verdicts(i)).toMatchObject({ Jobs: 'fail', overall: 'fail' });
+    }
+  });
+
+  it('writes why a job ended into its record', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fitdet-'));
+    const before = process.env.SIM_OUT;
+    process.env.SIM_OUT = dir;
+    const record = structuredClone(job(inputs(BETTER), 'cmy-305'));
+    record.complete = false;
+    await expect(
+      recording('synthetic-cmy-305', record, async () => {
+        throw new Error('the job budget is used up');
+      }),
+    ).rejects.toThrow('budget');
+    process.env.SIM_OUT = before;
+    const read = readRecords(dir, dir);
+    rmSync(dir, { recursive: true });
+    expect(read.synthetic[0].failure).toBe('Error: the job budget is used up');
+  });
+
+  it('reads the failed cells of unfinished and replaced gate-0 tables', () => {
+    const table = (last: string, row = 'NO') =>
+      `GATE0-RUN cmy mesh ${MESH} commit abc\n| set | pass | s |\n| cmy | ${row} | 1.0 |\n${last}`;
+    expect(parseGate0Table(table(''))).toEqual({
+      set: 'cmy',
+      mesh: MESH,
+      commit: 'abc',
+      failedCells: 1,
+      complete: false,
+      failure: undefined,
+    });
+    for (const where of ['gate0Tables', 'replaced'] as const) {
+      const i = inputs(BETTER);
+      const failing = [parseGate0Table(table(''))];
+      if (where === 'replaced') i.replaced.gate0 = failing;
+      else i.gate0Tables = failing;
+      expect(verdicts(i)).toMatchObject({ E0: 'fail', overall: 'fail' });
+    }
+    const i = inputs(BETTER);
+    i.replaced.gate0 = [parseGate0Table(table('', 'yes'))];
+    expect(verdicts(i).overall).toBe('pass');
+    i.replaced.gate0 = [
+      parseGate0Table(table('GATE0-FAILURE cmy: Error: x\n', 'yes')),
+    ];
+    expect(verdicts(i)).toMatchObject({ Jobs: 'fail', overall: 'fail' });
+  });
+
+  it('takes the failed jobs by name, dropping empty ones', () => {
+    expect(failedJobs(undefined, REGISTERED)).toEqual([]);
+    expect(failedJobs('', REGISTERED)).toEqual([]);
+    expect(failedJobs('cmy-305, lofo-23,,gate0-dark,', REGISTERED)).toEqual([
+      'cmy-305',
+      'lofo-23',
+      'gate0-dark',
+    ]);
+    expect(() => failedJobs('cmy-306', REGISTERED)).toThrow('no job');
   });
 
   it('fails on a job that ended without its result', () => {
@@ -493,7 +593,7 @@ describe('repaired card fit: the verdict', () => {
       put(
         `new/fitdet-gate0-SET_${g.set}`,
         `gate0-${g.set}-${g.mesh}.md`,
-        `| a table |\nGATE0 ${g.set} mesh ${g.mesh} photons ${g.photons} sigmas ${g.sigmas} draws ${g.draws} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
+        `GATE0-RUN ${g.set} mesh ${g.mesh} commit ${g.commit}\n| a table |\nGATE0 ${g.set} mesh ${g.mesh} photons ${g.photons} sigmas ${g.sigmas} draws ${g.draws} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
       );
     for (const j of made.synthetic)
       put(
@@ -514,7 +614,7 @@ describe('repaired card fit: the verdict', () => {
     put(
       'replaced/fitdet-synthetic-JOB_cmy-305',
       'synthetic-cmy-305.json',
-      JSON.stringify(job(made, 'cmy-305')),
+      JSON.stringify({ ...job(made, 'cmy-305'), complete: false }),
     );
     const read = readRecords(
       join(dir, 'new'),

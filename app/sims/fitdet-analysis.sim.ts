@@ -11,7 +11,7 @@ import { it } from 'vitest';
 import { syntheticCard } from '../tests/helpers/detFitSets';
 import { SET_NAMES, specOf } from './lib/fitdet';
 import { prusaSetOf } from './lib/fitdetPrusaRun';
-import { readRecords } from './lib/fitdetRead';
+import { failedJobs, readRecords } from './lib/fitdetRead';
 import { analyse, formatAnalysis } from './lib/fitdetStats';
 
 it('repaired card fit, verdict', () => {
@@ -20,10 +20,11 @@ it('repaired card fit, verdict', () => {
     throw new Error(
       'set FITDET_IN and FITDET_STORED to the folders of the job outputs',
     );
+  const spec = specOf(process.env);
   const result = analyse({
     ...readRecords(dir, stored, process.env.FITDET_REPLACED),
-    failedJobs: process.env.FITDET_FAILED?.split(',') ?? [],
-    spec: specOf(process.env),
+    failedJobs: failedJobs(process.env.FITDET_FAILED, spec),
+    spec,
     gate0Cells: Object.fromEntries(
       SET_NAMES.map((set) => [
         set,

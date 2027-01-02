@@ -49,9 +49,23 @@ export interface Gate0Record {
   commit: string;
 }
 
+/** What a gate-0 table holds, finished or not. */
+export interface Gate0Table {
+  set: string;
+  mesh: string;
+  commit: string;
+  /** rows of cells that failed */
+  failedCells: number;
+  /** it has its last line */
+  complete: boolean;
+  failure?: string;
+}
+
 export interface Inputs {
   spec: Spec;
   gate0: Gate0Record[];
+  /** every gate-0 table of this run, for the rows of unfinished ones */
+  gate0Tables: Gate0Table[];
   /** mixed card cells of each set */
   gate0Cells: Record<string, number>;
   synthetic: SynthJob[];
@@ -61,8 +75,9 @@ export interface Inputs {
   storedPrusa: PrusaJob[];
   storedLofo: PrusaJob[];
   prusaSet: PrusaSet;
-  /** partial records of jobs lost to the runner, whose rerun replaced them: still read for bad fits */
+  /** partial records of jobs lost to the runner, whose rerun replaced them: still read for bad fits and cells */
   replaced: {
+    gate0: Gate0Table[];
     synthetic: SynthJob[];
     prusa: PrusaJob[];
     lofo: PrusaJob[];
@@ -184,6 +199,18 @@ export function parseGate0(text: string): Gate0Record | undefined {
   };
 }
 
+export function parseGate0Table(text: string): Gate0Table {
+  const run = /^GATE0-RUN (\S+) mesh (\S+) commit (\S+)$/m.exec(text);
+  return {
+    set: run?.[1] ?? '',
+    mesh: run?.[2] ?? '',
+    commit: run?.[3] ?? '',
+    failedCells: text.match(/^\|.*\| NO \|/gm)?.length ?? 0,
+    complete: parseGate0(text) !== undefined,
+    failure: /^GATE0-FAILURE (.*)$/m.exec(text)?.[1],
+  };
+}
+
 /** E0: all five sets on D's fine mesh at one commit. A failing cell fails it, whatever else is missing. */
 function gate0(inputs: Inputs): Gate & { commit?: string } {
   const name = 'E0';
@@ -199,11 +226,15 @@ function gate0(inputs: Inputs): Gate & { commit?: string } {
     g.compared === GATE0_DRAWS * inputs.gate0Cells[g.set] &&
     g.sigmas.toFixed(4) === sigmas.toFixed(4);
   const failed = inputs.gate0.filter((g) => registered(g) && g.failed > 0);
-  if (failed.length)
+  // rows count too: of a table that never got its last line, or of one a rerun replaced
+  const rows = [...inputs.gate0Tables, ...inputs.replaced.gate0].filter(
+    (t) => t.mesh === MESH && t.failedCells > 0,
+  );
+  if (failed.length || rows.length)
     return {
       name,
       verdict: 'fail',
-      detail: `cells fail on ${MESH}: ${failed.map((g) => `${g.set} (${g.failed})`).join(', ')}`,
+      detail: `cells fail on ${MESH}: ${[...new Set([...failed, ...rows].map((g) => g.set))].join(', ')}`,
       commit,
     };
   const missing = SET_NAMES.filter((set) => {
@@ -686,6 +717,52 @@ function prusaEndings(inputs: Inputs, problems: string[]): Gate {
       };
 }
 
+/**
+ * What makes the check fail on its jobs: one whose own code ended it, one that ended without its result (named by
+ * hand), and a record offered as replaced that no rerun may replace. Only an unfinished record without a reason of its
+ * own, of this run's commit and mesh and with a finished rerun, may be.
+ */
+function jobFailures(inputs: Inputs, commit: string | undefined): string[] {
+  const records = [...inputs.synthetic, ...inputs.prusa, ...inputs.lofo];
+  const commits = [...new Set(records.map((j) => j.commit))];
+  const run = commit ?? (commits.length === 1 ? commits[0] : undefined);
+  const named = (j: SynthJob | PrusaJob) =>
+    j.kind === 'synthetic' ? j.name : `${j.kind}-${j.job}`;
+  const replaced = [
+    ...inputs.replaced.synthetic,
+    ...inputs.replaced.prusa,
+    ...inputs.replaced.lofo,
+  ];
+  const tables = [...inputs.gate0Tables, ...inputs.replaced.gate0];
+  return [
+    ...inputs.failedJobs.map((n) => `${n}: ended without its result`),
+    ...[...records, ...replaced]
+      .filter((j) => j.failure !== undefined)
+      .map((j) => `${named(j)}: ${j.failure}`),
+    ...tables
+      .filter((t) => t.failure !== undefined)
+      .map((t) => `gate0-${t.set}: ${t.failure}`),
+    ...replaced
+      .filter(
+        (j) =>
+          j.complete ||
+          j.commit !== run ||
+          j.mesh !== MESH ||
+          !records.some((r) => r.complete && named(r) === named(j)),
+      )
+      .map((j) => `${named(j)}: not a record a rerun may replace`),
+    ...inputs.replaced.gate0
+      .filter(
+        (t) =>
+          t.complete ||
+          t.commit !== run ||
+          t.mesh !== MESH ||
+          !inputs.gate0.some((g) => g.set === t.set),
+      )
+      .map((t) => `gate0-${t.set}: not a record a rerun may replace`),
+  ];
+}
+
 export function analyse(inputs: Inputs): Analysis {
   const reported: string[] = [];
   const first = gate0(inputs);
@@ -714,13 +791,11 @@ export function analyse(inputs: Inputs): Analysis {
     );
   }
   gates.push(prusaEndings(inputs, newProblems));
-  if (inputs.failedJobs.length)
-    gates.push({
-      name: 'Jobs',
-      verdict: 'fail',
-      detail: `ended without their result: ${inputs.failedJobs.join(', ')}`,
-    });
+  const failures = jobFailures(inputs, first.commit);
+  if (failures.length)
+    gates.push({ name: 'Jobs', verdict: 'fail', detail: failures.join('; ') });
   const replaced = [
+    ...inputs.replaced.gate0.map((t) => `gate0-${t.set}`),
     ...inputs.replaced.synthetic.map((j) => j.name),
     ...inputs.replaced.prusa.map((j) => `prusa-${j.job}`),
     ...inputs.replaced.lofo.map((j) => `lofo-${j.job}`),

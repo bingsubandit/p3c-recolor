@@ -86,33 +86,42 @@ it('gate 0: the cell solver against the kernel', () => {
     appendFileSync(file, `${line}\n`);
   };
   const { model, cells } = syntheticCard(set);
+  // first, so that a table without its last line still names its run
+  print(`GATE0-RUN ${set} mesh ${mesh} commit ${commitId()}`);
   print(
     '| set | draw | mu_t x | cell | slots | ratios | solver | kernel | solver - kernel % | se % | pass | s |',
   );
   print('|---|---|---|---|---|---|---|---|---|---|---|---|');
   let compared = 0;
   let failed = 0;
-  draws.forEach((draw, d) => {
-    if (!only('ONLY_DRAW', d)) return;
-    const drawn = drawOptics(model, draw.seed, draw.scale);
-    cells.forEach((cell, i) => {
-      if (cell.slots.length === 1 || !only('ONLY_CELL', i)) return;
-      const t0 = performance.now();
-      const seed = KERNEL_SEED + 100 * d + i;
-      const ch = compare(drawn, cell, photons, seed, sigmas);
-      const pass = ch.every((x) => x.pass);
-      compared++;
-      if (!pass) failed++;
-      const list = (f: (x: (typeof ch)[number]) => string) =>
-        ch.map(f).join(' ');
-      print(
-        `| ${set} | ${draw.seed} | ${draw.scale} | ${i} | ${cell.slots.join('+')} | ${cell.ratios.join('/')} | ` +
-          `${list((x) => x.solver.toFixed(5))} | ${list((x) => x.kernel.toFixed(5))} | ` +
-          `${list((x) => (100 * x.difference).toFixed(2))} | ${list((x) => (100 * x.se).toFixed(2))} | ` +
-          `${pass ? 'yes' : 'NO'} | ${((performance.now() - t0) / 1000).toFixed(1)} |`,
-      );
+  const compareAll = () =>
+    draws.forEach((draw, d) => {
+      if (!only('ONLY_DRAW', d)) return;
+      const drawn = drawOptics(model, draw.seed, draw.scale);
+      cells.forEach((cell, i) => {
+        if (cell.slots.length === 1 || !only('ONLY_CELL', i)) return;
+        const t0 = performance.now();
+        const seed = KERNEL_SEED + 100 * d + i;
+        const ch = compare(drawn, cell, photons, seed, sigmas);
+        const pass = ch.every((x) => x.pass);
+        compared++;
+        if (!pass) failed++;
+        const list = (f: (x: (typeof ch)[number]) => string) =>
+          ch.map(f).join(' ');
+        print(
+          `| ${set} | ${draw.seed} | ${draw.scale} | ${i} | ${cell.slots.join('+')} | ${cell.ratios.join('/')} | ` +
+            `${list((x) => x.solver.toFixed(5))} | ${list((x) => x.kernel.toFixed(5))} | ` +
+            `${list((x) => (100 * x.difference).toFixed(2))} | ${list((x) => (100 * x.se).toFixed(2))} | ` +
+            `${pass ? 'yes' : 'NO'} | ${((performance.now() - t0) / 1000).toFixed(1)} |`,
+        );
+      });
     });
-  });
+  try {
+    compareAll();
+  } catch (error) {
+    print(`GATE0-FAILURE ${set}: ${String(error)}`);
+    throw error;
+  }
   print(
     `GATE0 ${set} mesh ${mesh} photons ${photons} sigmas ${sigmas.toFixed(4)} draws ${drawsText(draws)} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
   );

@@ -380,3 +380,91 @@ describe('creases and bounds', () => {
       expect(found.held).toEqual([]);
     });
 });
+
+describe('stop rule before a crease', () => {
+  const n = 9;
+
+  /** coupled residuals r0 + J x + K max(0, x - crease): every parameter has a crease where its slopes jump */
+  function kinked(seed: number) {
+    const u = seeded(seed);
+    const shared = Array.from({ length: n + 4 }, u);
+    const J = shared.map((s) => Array.from({ length: n }, () => u() + 1.5 * s));
+    const K = J.map((row) => row.map(() => 0.5 * u()));
+    const r0 = shared.map(() => 10 * u());
+    const crease = Array.from({ length: n }, u);
+    const lo = crease.map(() => -3);
+    const hi = crease.map(() => 3);
+    const slope = (i: number, a: number, above: boolean) =>
+      J[i][a] + (above ? K[i][a] : 0);
+    const residuals = (x: number[]) =>
+      r0.map((v, i) =>
+        x.reduce(
+          (s, w, a) => s + J[i][a] * w + K[i][a] * Math.max(0, w - crease[a]),
+          v,
+        ),
+      );
+    const evaluate = async (x: number[]): Promise<Linearised> => ({
+      r: residuals(x),
+      J: J.map((row, i) => row.map((_, a) => slope(i, a, x[a] >= crease[a]))),
+      below: new Map(
+        x.flatMap((v, a) =>
+          v === crease[a] ? [[a, J.map((row) => row[a])] as const] : [],
+        ),
+      ),
+    });
+    /** the cost coordinate descent reaches from `start` going only downhill, never over a rise */
+    const downhill = (start: number[]) => {
+      const x = start.slice();
+      for (let sweep = 0; sweep < 20_000; sweep++) {
+        let moved = 0;
+        for (let a = 0; a < n; a++) {
+          const from = x[a];
+          const r = residuals(x);
+          const along = (above: boolean) => {
+            let g = 0;
+            let h = 0;
+            r.forEach((v, i) => {
+              const j = slope(i, a, above);
+              g += j * v;
+              h += j * j;
+            });
+            return { g, h };
+          };
+          const up = along(from >= crease[a]);
+          const down = along(from > crease[a]);
+          if (up.g < 0 && from < hi[a])
+            x[a] = Math.min(
+              from < crease[a] ? crease[a] : hi[a],
+              from - up.g / up.h,
+            );
+          else if (down.g > 0 && from > lo[a])
+            x[a] = Math.max(
+              from > crease[a] ? crease[a] : lo[a],
+              from - down.g / down.h,
+            );
+          moved = Math.max(moved, Math.abs(x[a] - from));
+        }
+        if (moved < 1e-9) break;
+      }
+      return costOf(residuals(x));
+    };
+    return { lo, hi, crease, evaluate, downhill };
+  }
+
+  // not a proof for every residual: see the limit named in marquardt.ts
+  it('ends by tolerance with no more than it left, on 500 seeded problems', async () => {
+    const limit = 0.0939;
+    for (let seed = 1; seed <= 500; seed++) {
+      const p = kinked(seed);
+      const found = await marquardt(
+        p.lo.map(() => 0),
+        { ...p, tolerance: limit, minSteps: 0, maxSteps: 40 },
+      );
+      expect(found.stop, `seed ${seed}`).toBe('tolerance');
+      expect(
+        costOf(found.at.r) - p.downhill(found.x),
+        `seed ${seed}`,
+      ).toBeLessThan(limit);
+    }
+  });
+});

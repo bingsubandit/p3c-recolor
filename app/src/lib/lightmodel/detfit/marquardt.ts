@@ -9,7 +9,11 @@
 // over the box (a primal active set method for box constrained convex quadratics, Nocedal, Wright, Numerical
 // Optimization, 2nd ed., algorithm 16.3). With residuals in units of the noise, a remaining decrease D means a
 // remaining step of sqrt(2 D) standard errors. The box is the search box, and the side of its crease for a parameter
-// that lies on it: a crease not yet reached does not limit the estimate, because what is behind it is not known there.
+// that lies on it. A minimum that lies beyond a crease not yet reached bounds nothing: the slopes behind it are not
+// known there and the cost can fall faster than the piece says, so no estimate is given and the search goes on, to end
+// on that crease or to find the minimum on this side of it. Cutting the box there instead would call a fit just beside
+// a crease converged. A limit remains: a piece whose minimum lies just before a crease says nothing of a steeper slope
+// behind it, and can still end a fit with more than the tolerance left.
 //
 // Creases: where a residual is continuous but its slope jumps at a known value of one parameter, that value is treated
 // as a temporary bound (the active set for piecewise differentiable functions: Bartels, Conn, Sinclair 1978, SIAM J.
@@ -146,7 +150,8 @@ function dampedStep(
 /**
  * The decrease of the cost that the linear model still expects: the minimum over the box of the quadratic of the
  * current piece. A parameter that starts on its crease may take either side, its column of J being free to change
- * while it has not moved. Infinity when a subproblem cannot be solved.
+ * while it has not moved. Infinity when that minimum lies beyond a crease not yet reached, or when a subproblem cannot
+ * be solved.
  */
 export function remainingDecrease(
   x: number[],
@@ -174,6 +179,11 @@ export function remainingDecrease(
       if ((lower[a] >= 0 && g > 0) || (upper[a] <= 0 && g < 0)) held.add(a);
     });
   }
+  /** whether the step s goes past the crease of a parameter that is not on it */
+  const passesCrease = () =>
+    x.some(
+      (v, a) => !onCrease[a] && (v - crease[a]) * (v + s[a] - crease[a]) < 0,
+    );
   let previous = Infinity;
   for (;;) {
     const free = x.map((_, a) => a).filter((a) => !held.has(a));
@@ -220,7 +230,8 @@ export function remainingDecrease(
       }
       if (!wasDown && box.lo[a] < x[a]) offer(below, -1, below);
     }
-    if (!best || !(value < previous)) return halfSquare(at.r) - value;
+    if (!best || !(value < previous))
+      return passesCrease() ? Infinity : halfSquare(at.r) - value;
     previous = value;
     const { a, column } = best;
     if (column) {

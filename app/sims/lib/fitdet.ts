@@ -232,6 +232,8 @@ interface JobRecord {
   /** D's fine mesh (`meshName`) */
   mesh: string;
   complete: boolean;
+  /** why the job's own code ended it (the error); a lost runner leaves none */
+  failure?: string;
 }
 
 export interface SynthFit extends FitRecord {
@@ -276,6 +278,21 @@ export interface PrusaJob extends JobRecord {
 }
 
 export const commitId = () => process.env.GITHUB_SHA ?? 'local';
+
+/** Does a job's work. If it ends in an error, the record says why before the error goes on. */
+export async function recording(
+  name: string,
+  record: SynthJob | PrusaJob,
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    record.failure = String(error);
+    writeRecord(name, record);
+    throw error;
+  }
+}
 
 /** Writes a job record to SIM_OUT; called after every fit so a stopped job leaves a record marked incomplete. */
 export function writeRecord(name: string, record: SynthJob | PrusaJob): void {

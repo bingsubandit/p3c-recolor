@@ -15,6 +15,7 @@ import {
   meshName,
   predictLab,
   readPrusaSet,
+  recording,
   type PrusaJob,
   type PrusaSet,
   type Spec,
@@ -65,51 +66,57 @@ export async function runPrusaJob(
   const name = `${kind}-${number}`;
   const start = startModel(set);
   const pool = rowPool();
-  for (const { index, testIds, trainIds } of splits) {
-    const observations: Observation[] = trainIds.map((i) => ({
-      slots: set.mixes[i].slots,
-      ratios: set.mixes[i].ratios,
-      angle: 90,
-      measuredLin: labToLin(set.mixes[i].lab) as RGB,
-    }));
-    const test = testIds.map((i) => set.mixes[i]);
-    const split: Split = { index, testIds, fits: [] };
-    job.splits.push(split);
-    for (const seed of [...seeds, undefined]) {
-      const t0 = performance.now();
-      const arm = seed === undefined ? 'D' : 'T';
-      const fit =
-        seed === undefined
-          ? await fitAllDet(start, observations, {
-              solveRows: pool.solve,
-              timeLimitMs: spec.dTimeLimitMs,
-              onProgress: (fraction, objective) =>
-                console.log(
-                  `  D step, progress ${fraction.toFixed(4)}, summed dE00 ${objective.toFixed(2)}, ${((performance.now() - t0) / 1000).toFixed(0)} s`,
-                ),
-            })
-          : fitAll(start, observations, { seed });
-      const seconds = (performance.now() - t0) / 1000;
-      const errors = predictLab(fit.model, test, spec.prusaPhotons).map(
-        (lab, j) => deltaE00(test[j].lab, lab),
-      );
-      const det = seed === undefined ? (fit as DetFitResult) : undefined;
-      split.fits.push({
-        arm,
-        seed,
-        seconds,
-        stop: det?.stop,
-        converged: det?.converged,
-        held: det?.heldCreases,
-        errors,
-      });
-      writeRecord(name, job);
-      console.log(
-        `${kind} ${number} split ${index} (${observations.length} train, ${test.length} test) ${arm} ${seed ?? ''} ${seconds.toFixed(1)} s ${det ? `${det.stop} ${det.coarseSteps}+${det.fineSteps} steps` : ''}`,
-      );
+  const fitSplits = async () => {
+    for (const { index, testIds, trainIds } of splits) {
+      const observations: Observation[] = trainIds.map((i) => ({
+        slots: set.mixes[i].slots,
+        ratios: set.mixes[i].ratios,
+        angle: 90,
+        measuredLin: labToLin(set.mixes[i].lab) as RGB,
+      }));
+      const test = testIds.map((i) => set.mixes[i]);
+      const split: Split = { index, testIds, fits: [] };
+      job.splits.push(split);
+      for (const seed of [...seeds, undefined]) {
+        const t0 = performance.now();
+        const arm = seed === undefined ? 'D' : 'T';
+        const fit =
+          seed === undefined
+            ? await fitAllDet(start, observations, {
+                solveRows: pool.solve,
+                timeLimitMs: spec.dTimeLimitMs,
+                onProgress: (fraction, objective) =>
+                  console.log(
+                    `  D step, progress ${fraction.toFixed(4)}, summed dE00 ${objective.toFixed(2)}, ${((performance.now() - t0) / 1000).toFixed(0)} s`,
+                  ),
+              })
+            : fitAll(start, observations, { seed });
+        const seconds = (performance.now() - t0) / 1000;
+        const errors = predictLab(fit.model, test, spec.prusaPhotons).map(
+          (lab, j) => deltaE00(test[j].lab, lab),
+        );
+        const det = seed === undefined ? (fit as DetFitResult) : undefined;
+        split.fits.push({
+          arm,
+          seed,
+          seconds,
+          stop: det?.stop,
+          converged: det?.converged,
+          held: det?.heldCreases,
+          errors,
+        });
+        writeRecord(name, job);
+        console.log(
+          `${kind} ${number} split ${index} (${observations.length} train, ${test.length} test) ${arm} ${seed ?? ''} ${seconds.toFixed(1)} s ${det ? `${det.stop} ${det.coarseSteps}+${det.fineSteps} steps` : ''}`,
+        );
+      }
     }
+  };
+  try {
+    await recording(name, job, fitSplits);
+  } finally {
+    await pool.close();
   }
   job.complete = true;
   writeRecord(name, job);
-  await pool.close();
 }
