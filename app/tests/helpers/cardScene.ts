@@ -61,6 +61,11 @@ export interface SceneOpts {
   seed?: number;
   /** colour of a card's empty cells, printed in its base filament (omitted: the grey the older scenes used) */
   blank?: string;
+  /**
+   * draw the card as the solid it is (wall, cheeks, top faces, foot), each point where the camera sees it, instead of
+   * a face with a flat foot in its plane. The top faces take `topFace.k` (1 without it); `topFace.depth` is unused.
+   */
+  solid?: boolean;
   /** hide the card (the same scene without it: for refusal tests) */
   noCard?: boolean;
 }
@@ -281,6 +286,106 @@ export function renderScene(
     return -1;
   };
   void cellCol0;
+  /** the face's colour at (u, v) mm, with what is drawn on the face */
+  const faceColour = (u: number, v: number): number[] => {
+    const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
+    let lin: number[];
+    if (si >= 0) lin = plan.strips[si].kind === 'black' ? kLin : wLin;
+    else {
+      const ci = cellIndex(u, v);
+      lin = ci >= 0 ? cellCol[ci] : blankLin;
+    }
+    if (
+      o.shellGlow &&
+      v < o.shellGlow.depth &&
+      si >= 0 &&
+      plan.strips[si].kind === 'white'
+    ) {
+      const f = 1 + o.shellGlow.k;
+      lin = lin.map((c) => c * f);
+    }
+    if (o.footShade) {
+      const f =
+        1 - o.footShade.k * Math.exp(-(plan.height - v) / o.footShade.depth);
+      lin = lin.map((c) => c * f);
+    }
+    if (o.cardShade) {
+      const t = v / plan.height - 0.5;
+      const f = 1 + o.cardShade.k * t + (o.cardShade.q ?? 0) * t * t;
+      lin = lin.map((c) => c * f);
+    }
+    if (o.shadow && v >= o.shadow.v) {
+      const f = 1 - o.shadow.k;
+      lin = lin.map((c) => c * f);
+    }
+    if (o.glare) {
+      const gd = Math.hypot(u - o.glare.u, v - o.glare.v) / o.glare.r;
+      const gk = o.glare.k * Math.exp(-gd * gd);
+      lin = lin.map((c) => Math.min(1.2, c + gk));
+    }
+    return lin;
+  };
+  /** the colour a column shows on its top face */
+  const topColour = (u: number): number[] => {
+    const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
+    const ci = si >= 0 ? -1 : cellIndex(u, 0.01);
+    const base =
+      si >= 0
+        ? plan.strips[si].kind === 'black'
+          ? kLin
+          : wLin
+        : ci >= 0
+          ? cellCol[ci]
+          : blankLin;
+    return base.map((c) => Math.min(1, c * (o.topFace?.k ?? 1)));
+  };
+  // the solid, in card mm (u along the face, v down it, w into the wall), and the camera's place in it
+  const eye = [
+    plan.width / 2 - D * R[6],
+    plan.height / 2 - D * R[7],
+    -D * R[8],
+  ];
+  /** where the ray enters the box (slab method): the distance along it and the axis of the face it enters by */
+  const enter = (d: number[], lo: number[], hi: number[]) => {
+    let near = 0,
+      far = Infinity,
+      axis = 0;
+    for (let i = 0; i < 3; i++) {
+      const a = (lo[i] - eye[i]) / d[i],
+        b = (hi[i] - eye[i]) / d[i];
+      if (Math.min(a, b) > near) {
+        near = Math.min(a, b);
+        axis = i;
+      }
+      far = Math.min(far, Math.max(a, b));
+    }
+    return near > 0 && near <= far ? { t: near, axis } : undefined;
+  };
+  const solidColour = (px: number, py: number): number[] | undefined => {
+    const r = [(px - cx0) / f, (py - cy0) / f, 1];
+    const d = [0, 1, 2].map(
+      (i) => R[i] * r[0] + R[3 + i] * r[1] + R[6 + i] * r[2],
+    );
+    const wall = enter(d, [0, 0, 0], [plan.width, plan.height, CARD.depth]);
+    const base = enter(
+      d,
+      [-CARD.footSide, plan.height, -CARD.footFront],
+      [
+        plan.width + CARD.footSide,
+        plan.height + CARD.footThickness,
+        CARD.depth + CARD.footBack,
+      ],
+    );
+    if (base && (!wall || base.t < wall.t)) return foot;
+    if (!wall) return undefined;
+    const u = eye[0] + wall.t * d[0],
+      v = eye[1] + wall.t * d[1];
+    if (wall.axis === 2) return faceColour(u, v);
+    if (wall.axis === 1) return topColour(u);
+    // a cheek is the side of the end strip
+    const end = plan.strips[u < plan.width / 2 ? 0 : plan.strips.length - 1];
+    return end.kind === 'black' ? kLin : wLin;
+  };
   const ss = 2;
   const buf = new Float32Array(W * H * 3);
   const ld = rad(o.lightDir ?? 20);
@@ -318,7 +423,8 @@ export function renderScene(
           const px = x + (sx + 0.5) / ss,
             py = y + (sy + 0.5) / ss;
           let lin: number[] | undefined;
-          if (!o.noCard) {
+          if (!o.noCard && o.solid) lin = solidColour(px, py);
+          else if (!o.noCard) {
             const d = Mi[6] * px + Mi[7] * py + Mi[8];
             const u = (Mi[0] * px + Mi[1] * py + Mi[2]) / d;
             const v = (Mi[3] * px + Mi[4] * py + Mi[5]) / d;
@@ -328,61 +434,11 @@ export function renderScene(
               u <= plan.width &&
               v < 0 &&
               v >= -o.topFace.depth
-            ) {
-              const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
-              const ci = si >= 0 ? -1 : cellIndex(u, 0.01);
-              const base =
-                si >= 0
-                  ? plan.strips[si].kind === 'black'
-                    ? kLin
-                    : wLin
-                  : ci >= 0
-                    ? cellCol[ci]
-                    : blankLin;
-              lin = base.map((c) => Math.min(1, c * o.topFace!.k));
-            } else if (
-              u >= 0 &&
-              u <= plan.width &&
-              v >= 0 &&
-              v <= plan.height
-            ) {
-              const si = stripAt[Math.min(nu - 1, Math.round(u / du))];
-              if (si >= 0) lin = plan.strips[si].kind === 'black' ? kLin : wLin;
-              else {
-                const ci = cellIndex(u, v);
-                lin = ci >= 0 ? cellCol[ci] : blankLin;
-              }
-              if (
-                o.shellGlow &&
-                v < o.shellGlow.depth &&
-                si >= 0 &&
-                plan.strips[si].kind === 'white'
-              ) {
-                const f = 1 + o.shellGlow.k;
-                lin = lin.map((c) => c * f);
-              }
-              if (o.footShade) {
-                const f =
-                  1 -
-                  o.footShade.k *
-                    Math.exp(-(plan.height - v) / o.footShade.depth);
-                lin = lin.map((c) => c * f);
-              }
-              if (o.cardShade) {
-                const t = v / plan.height - 0.5;
-                const f = 1 + o.cardShade.k * t + (o.cardShade.q ?? 0) * t * t;
-                lin = lin.map((c) => c * f);
-              }
-              if (o.shadow && v >= o.shadow.v) {
-                const f = 1 - o.shadow.k;
-                lin = lin.map((c) => c * f);
-              }
-              if (o.glare) {
-                const gd = Math.hypot(u - o.glare.u, v - o.glare.v) / o.glare.r;
-                const gk = o.glare.k * Math.exp(-gd * gd);
-                lin = lin.map((c) => Math.min(1.2, c + gk));
-              }
-            } else if (
+            )
+              lin = topColour(u);
+            else if (u >= 0 && u <= plan.width && v >= 0 && v <= plan.height)
+              lin = faceColour(u, v);
+            else if (
               u >= -CARD.footSide &&
               u <= plan.width + CARD.footSide &&
               v > plan.height &&

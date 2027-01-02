@@ -2,7 +2,7 @@
 // cardDetectJob.ts, which the registered evaluation pins with its detector (cardDetect.ts).
 import { cardHomography, type Corners } from './cardMeasure';
 import type { QualityIssue } from './photoQuality';
-import type { CardDetection, CardLayout, Quad } from './cardDetect';
+import type { CardLayout, Quad } from './cardDetect';
 import {
   detectCardSteps,
   runSeedJob,
@@ -10,6 +10,7 @@ import {
   type Seeded,
   type SeedJob,
 } from './cardDetectV2';
+import type { CardDetection as Found } from './cardDetectV2';
 import {
   fromDetector,
   toDetector,
@@ -20,13 +21,17 @@ import {
 const mapQuad = (q: Quad, f: typeof fromDetector): Quad =>
   q.map(f) as unknown as Quad;
 
-function inApp(d: CardDetection, layout: CardLayout): PhotoDetection {
+/** A photo's detection, with the cells something covers (cardDetectV2.ts `covered`). */
+export type FoundPhoto = PhotoDetection & Pick<Found, 'covered'>;
+
+function inApp(d: Found, layout: CardLayout): FoundPhoto {
   const corners = d.corners && (mapQuad(d.corners, fromDetector) as Corners);
   return {
     confidence: d.confidence,
     reasons: d.reasons,
     stats: d.stats,
     cov: d.cov,
+    covered: d.covered,
     corners,
     homography:
       corners &&
@@ -42,7 +47,7 @@ export function* findSteps(
   from?: Corners,
   /** the photo's 35 mm focal length (raw/focal.ts); without it the finder assumes little about the lens */
   f35?: number,
-): Generator<CardStep, PhotoDetection, Seeded[][] | undefined> {
+): Generator<CardStep, FoundPhoto, Seeded[][] | undefined> {
   const d = yield* detectCardSteps(photo, layout, {
     from: from && mapQuad(from, toDetector),
     f35,
@@ -58,7 +63,7 @@ export function runFind(
   steps: ReturnType<typeof findSteps>,
   on: {
     progress: (fraction: number) => void;
-    done: (d: PhotoDetection) => void;
+    done: (d: FoundPhoto) => void;
     farm?: (step: CardStep) => void;
   },
 ): { resume: (seeds?: Seeded[][]) => void } {
@@ -96,13 +101,20 @@ export function finderRefusal(reasons: readonly string[]): string {
   const has = (re: RegExp) => reasons.some((r) => re.test(r));
   if (has(/second card/))
     return 'Second card in the picture. Retake it with only one card, or click the corners of yours below.';
-  if (has(/reaches past the edge|go on beyond the end/))
+  if (has(/reaches past the edge/))
     return 'Card not completely visible. Retake it with all of it in the picture, or click its corners below.';
   if (has(/photo too small/))
     return 'Photo too small. Use the full-size photo, or click its corners below.';
   // only when nothing else is against it: another fault is the better thing to mend first
   if (reasons.length === 1 && has(/which way up/))
     return 'Not sure which way up the card is. Retake it from higher up, or click its corners below.';
+  if (
+    reasons.length &&
+    reasons.every((r) => /(longer|shorter) card fits/.test(r))
+  )
+    return 'Not sure where the card ends. Retake it with both ends in sight, or click its corners below.';
+  if (reasons.length === 1 && has(/corners not certain/))
+    return 'Not sure of the corners. Retake it closer, with the whole card in sight, or click its corners below.';
   return 'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.';
 }
 

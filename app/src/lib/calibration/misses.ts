@@ -13,6 +13,7 @@ import { WHITE_CLIPPED_TEXT } from './measure';
 import { BESIDE_BRIGHT_TEXT, type ShotFacts } from './photos';
 
 export type MissWhy =
+  | 'covered'
   | 'glare'
   | 'shadow edge'
   | 'too bright'
@@ -60,7 +61,32 @@ const GUARD_WHY: Record<string, MissWhy> = {
   g5: 'too bright',
 };
 
+/** Why a cell that something lies over has no reading. */
+export const COVERED_TEXT = 'covered: something lies over this patch';
+
+/** `m` without the cells the card finder saw to be covered: what is read there is not the card's. */
+export function withoutCovered(
+  m: CardMeasurement,
+  plan: CardPlan,
+  covered: readonly { row: number; col: number }[] | undefined,
+): CardMeasurement {
+  const hidden = new Set(
+    recipeCells(plan)
+      .filter((n) => covered?.some((c) => c.row === n.row && c.col === n.col))
+      .map((n) => n.index),
+  );
+  if (!hidden.size) return m;
+  const unreadable = new Map(m.unreadable);
+  for (const i of hidden) unreadable.set(i, COVERED_TEXT);
+  return {
+    ...m,
+    unreadable,
+    nubs: m.nubs.filter((n) => !hidden.has(n.index)),
+  };
+}
+
 function textWhy(text: string): MissWhy {
+  if (text === COVERED_TEXT) return 'covered';
   for (const [key, guard] of Object.entries(GUARD_TEXT))
     if (text.startsWith(guard)) return GUARD_WHY[key];
   if (text === WHITE_CLIPPED_TEXT || text === BESIDE_BRIGHT_TEXT)

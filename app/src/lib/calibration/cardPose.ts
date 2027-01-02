@@ -143,6 +143,14 @@ export function posePoint(
   };
 }
 
+/** The camera's centre in card mm. */
+export function cameraCentre(p: number[]): [number, number, number] {
+  const R = rotation(p[0], p[1], p[2]);
+  return [0, 1, 2].map(
+    (i) => -(R[i] * p[3] + R[3 + i] * p[4] + R[6 + i] * p[5]),
+  ) as [number, number, number];
+}
+
 /** The pose shifted `du` mm along the face. */
 export function shiftPose(p: number[], du: number): number[] {
   const R = rotation(p[0], p[1], p[2]);

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { planCard } from './card';
-import { bernoulliLlr, readWindows } from './cardDetectV2';
+import { levelsOf, quadHomography, readWindows } from './cardDetectV2';
+import { photoClutter } from './cardEdges';
+import { lensOf, poseFromHomography, shiftPose } from './cardPose';
+import { cardScore, type Photo } from './cardScore';
+import { renderScene } from '../../../tests/helpers/cardScene';
 import { finderRefusal, needsRetake, shortIssue } from './cardFinder';
 import type { Quad } from './cardDetect';
 import type { QualityIssue } from './photoQuality';
@@ -42,14 +46,30 @@ describe('placements that read the same', () => {
 });
 
 describe('evidence', () => {
-  it('counts a boundary once and is zero when the card shows no more edges than its surroundings', () => {
-    expect(bernoulliLlr([0.2, 0.2], [0.5, 0.5, 0.5])).toBe(0);
-    const all = bernoulliLlr(Array(18).fill(1), Array(100).fill(0));
-    const shifted = bernoulliLlr(
-      [...Array(14).fill(1), ...Array(4).fill(0)],
-      Array(100).fill(0),
-    );
-    expect(all - shifted).toBeGreaterThan(Math.log(19));
+  const plan = planCard();
+  const photoOf = (image: Parameters<typeof levelsOf>[0]): Photo => {
+    const lv = levelsOf(image)[2];
+    return {
+      lv,
+      lens: lensOf(image.width, image.height),
+      clutter: photoClutter(lv),
+      width: image.width,
+      height: image.height,
+      minFraction: 0.15,
+    };
+  };
+  it('is none without the card and tells the card from a copy one cell along', () => {
+    const scene = { width: 1200, height: 900, seed: 3 };
+    const sc = renderScene(plan, scene);
+    const photo = photoOf(sc.image);
+    const H = quadHomography(plan.width, plan.height, sc.corners)!;
+    const at = poseFromHomography(H, photo.lens)!;
+    const bare = photoOf(renderScene(plan, { ...scene, noCard: true }).image);
+    const here = cardScore(photo, plan, at).total;
+    const along = cardScore(photo, plan, shiftPose(at, plan.strips[1].u0))
+      .total;
+    expect(here - along).toBeGreaterThan(Math.log(19));
+    expect(cardScore(bare, plan, at).total).toBeLessThan(0);
   });
 });
 
@@ -67,8 +87,8 @@ describe('refusals say why and what to do', () => {
       'Card not completely visible. Retake it with all of it in the picture, or click its corners below.',
     ],
     [
-      ['the strips go on beyond the end of this card'],
-      'Card not completely visible. Retake it with all of it in the picture, or click its corners below.',
+      ['a longer card fits'],
+      'Not sure where the card ends. Retake it with both ends in sight, or click its corners below.',
     ],
     [
       ['photo too small'],
@@ -88,6 +108,10 @@ describe('refusals say why and what to do', () => {
         'only 40 % of the strip edges were found',
       ],
       'Card not found. Retake it with the whole card clear and evenly lit, or click its corners below.',
+    ],
+    [
+      ['corners not certain'],
+      'Not sure of the corners. Retake it closer, with the whole card in sight, or click its corners below.',
     ],
   ])('%j', (reasons, text) => expect(finderRefusal(reasons)).toBe(text));
 

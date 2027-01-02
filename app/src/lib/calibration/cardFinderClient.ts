@@ -5,13 +5,9 @@ import { defaultWorkerCount } from '../workers';
 import FinderWorker from './cardFinder.worker?worker&inline';
 import type { CardLayout } from './cardDetect';
 import type { Corners } from './cardMeasure';
-import {
-  layoutOf,
-  type DetectPhoto,
-  type PhotoDetection,
-} from './cardDetectJob';
+import { layoutOf, type DetectPhoto } from './cardDetectJob';
 import type { CardStep, Seeded, SeedJob } from './cardDetectV2';
-import { findSteps, runFind } from './cardFinder';
+import { findSteps, runFind, type FoundPhoto } from './cardFinder';
 
 export type FinderRequest =
   | {
@@ -29,7 +25,7 @@ export type FinderResponse =
   | { kind: 'progress'; fraction: number }
   | { kind: 'jobs'; step: CardStep }
   | { kind: 'seeds'; seeds: Seeded[] }
-  | { kind: 'done'; detection: PhotoDetection }
+  | { kind: 'done'; detection: FoundPhoto }
   | { kind: 'error'; error: string };
 
 export interface FindOptions {
@@ -58,7 +54,7 @@ export function detectCardInPhoto(
   photo: DetectPhoto,
   plan: CardLayout,
   { from, f35, signal, onProgress }: FindOptions = {},
-): Promise<PhotoDetection> {
+): Promise<FoundPhoto> {
   if (signal?.aborted) return Promise.reject(aborted());
   const request = {
     photo: { width: photo.width, height: photo.height, data: photo.data },

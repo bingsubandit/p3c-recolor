@@ -48,6 +48,7 @@ import {
   needsRetake,
   shortIssue,
 } from '../lib/calibration/cardFinder';
+import { withoutCovered } from '../lib/calibration/misses';
 import { withOwnBlackStrips, type ShotInput } from '../lib/calibration/photos';
 import { PhotoIssues } from './PhotoIssues';
 import { Loupe, LOUPE_SIZE, loupePos } from './Loupe';
@@ -241,9 +242,12 @@ export function CardMarker({
   const [corners, setCornersRaw] = useState<Pt[]>([]);
   /** covariance of the corners when they are the detector's result; undefined for corners placed by hand (guards G3) */
   const [cornerCov, setCornerCov] = useState<number[][] | undefined>();
+  /** cells the detector saw something lie over, of its own corners */
+  const [covered, setCovered] = useState<{ row: number; col: number }[]>();
   /** corners set by the user (a click, a drag, clearing) have no detector covariance */
   const setCorners: typeof setCornersRaw = (c) => {
     setCornerCov(undefined);
+    setCovered(undefined);
     setCornersRaw(c);
   };
   const [paper, setPaper] = useState<Pt | undefined>();
@@ -312,7 +316,11 @@ export function CardMarker({
         { whiteBase: white, blackBase: black },
         verdicts,
       );
-      result = withOwnBlackStrips(result, shot, plan);
+      result = withoutCovered(
+        withOwnBlackStrips(result, shot, plan),
+        plan,
+        covered,
+      );
     } catch (e) {
       result = (e as Error).message;
     }
@@ -322,6 +330,7 @@ export function CardMarker({
     full,
     corners,
     cornerCov,
+    covered,
     paper,
     missingK,
     missingW,
@@ -634,6 +643,7 @@ export function CardMarker({
       if (d.corners) {
         setCorners(d.corners);
         setCornerCov(d.cov);
+        setCovered(d.covered);
         setPhase('found');
       } else {
         searchRefused.current = true;
@@ -664,6 +674,7 @@ export function CardMarker({
       if (d.corners) {
         setCorners(d.corners);
         setCornerCov(d.cov);
+        setCovered(d.covered);
         setDetectNote(null);
       } else
         setDetectNote(

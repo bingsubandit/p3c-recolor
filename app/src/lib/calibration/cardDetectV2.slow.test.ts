@@ -19,7 +19,12 @@ const cut = (cols: number, rows: number): CardLayout => {
 
 describe('next card finder', () => {
   it('finds a card seen from 30 degrees above', () => {
-    const sc = renderScene(plan, { ...scene, pitch: 30, size: 0.8 });
+    const sc = renderScene(plan, {
+      ...scene,
+      solid: true,
+      pitch: 30,
+      size: 0.8,
+    });
     const d = detectCard(sc.image, plan);
     expect(d.reasons).toEqual([]);
     expect(worst(d.corners!, sc.corners)).toBeLessThanOrEqual(1);
@@ -116,6 +121,7 @@ describe('next card finder: which way up under a dark cloth', () => {
     for (const pitch of [10, 25]) {
       const sc = renderScene(plan, {
         ...scene,
+        solid: true,
         pitch,
         size: 0.8,
         background: 'dark',
