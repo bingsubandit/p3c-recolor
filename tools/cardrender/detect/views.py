@@ -182,17 +182,32 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU", parts=None):
     return blender
 
 
+def aimed(region):
+    """`region` (x0, y0, w, h in whole pixels, rows from the top) as scene.film has to get it for Blender to render just
+    those pixels. Blender keeps each edge of a border as a single-precision fraction of the picture, multiplies it back
+    and cuts off to whole pixels, so an edge given on a pixel boundary can land a pixel off. Given in the middle of the
+    pixel that starts at it, an edge is cut back exactly: the rounding is far below half a pixel. At the picture's own
+    far edges the middle lies outside, and the fraction is held to 0..1."""
+    x0, y0, w, h = region
+    return x0 + 0.5, y0 - 0.5, w, h
+
+
 def shoot(blender, spec, tmp, samples, seed, scale=SCALE, region=None):
-    """One render; returns get(pass name) -> (rows, columns, RGB). `region` as for scene.film."""
+    """One render; returns get(pass name) -> (rows, columns, RGB). `region` = (x0, y0, w, h) renders only those pixels
+    (rows from the top)."""
     import bpy
 
     cam = spec["camera"]
     width, height = int(cam["width"] * scale), int(cam["height"] * scale)
-    sc.film(blender, spec, width, height, cam["f"] * scale, region)
+    sc.film(blender, spec, width, height, cam["f"] * scale, region and aimed(region))
     blender.cycles.seed, blender.cycles.samples = seed, samples
     blender.render.filepath = os.path.join(tmp, "shot.exr")
     bpy.ops.render.render(write_still=True)
     channels = read_exr(blender.render.filepath)
+    if region:
+        got, asked = next(iter(channels.values())).shape, (region[3], region[2])
+        if got != asked:
+            raise ValueError(f"Blender rendered {got} for a region of {asked}")
 
     def get(part):
         return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in "RGB"], -1)

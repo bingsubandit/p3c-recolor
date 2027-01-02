@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -25,6 +26,7 @@ import stage
 import summary
 import surface
 import twin
+import views
 
 import blocks
 import scene as sc
@@ -414,16 +416,53 @@ class UpsideDown(unittest.TestCase):
         self.assertAlmostEqual(summary.top_shift([*far, *face[2:]], face, far), 1)
 
 
+def blender_pixels(box, width, height):
+    """(x0, y0, w, h), rows from the top, of the pixels Blender renders when views.shoot asks for `box`: its border
+    edges in single precision, multiplied back and cut off (checked against renders of Blender 5.3.1)."""
+    scene = mock.MagicMock()
+    cam = dict(rows=np.eye(3), eye=(0, 0, 1), focus=1, aperture_radius=1)
+    with mock.patch.dict(sys.modules, mathutils=mock.MagicMock()):
+        sc.film(scene, dict(camera=cam), width, height, 1.0, views.aimed(box))
+    r = scene.render
+    x0, x1 = (cut(v, width) for v in (r.border_min_x, r.border_max_x))
+    low, high = (cut(v, height) for v in (r.border_min_y, r.border_max_y))
+    return [x0, height - high, x1 - x0, high - low]
+
+
+def cut(fraction, size):
+    return (np.float32(np.clip(fraction, 0, 1)) * np.float32(size)).astype(int)
+
+
 class Region(unittest.TestCase):
-    def test_a_region_rendered_a_pixel_too_wide_is_cut_to_its_box(self):
-        picture = np.arange(11 * 9 * 3).reshape(9, 11, 3)
-        box = [4, 2, 10, 8]
-        np.testing.assert_array_equal(
-            render.region_only(picture, box), picture[:8, :10]
-        )
-        np.testing.assert_array_equal(
-            render.region_only(picture[:8, :10], box), picture[:8, :10]
-        )
+    def test_every_development_scene_s_region_is_rendered_to_the_pixel(self):
+        width, height = stage.WIDTH * views.SCALE, stage.HEIGHT * views.SCALE
+        for item in LIST:
+            box = render.region(stage.spec(draw.listed(item)))
+            self.assertEqual(blender_pixels(box, width, height), box, item["scene"])
+
+    def test_any_region_of_a_wide_spread_of_pictures_is_exact(self):
+        rng = np.random.default_rng(1)
+        for width, height in rng.integers(16, 16385, (200, 2)).tolist():
+            w, h = int(rng.integers(1, width + 1)), int(rng.integers(1, height + 1))
+            for x0, y0 in ((0, 0), (width - w, height - h)):
+                box = [x0, y0, w, h]
+                self.assertEqual(blender_pixels(box, width, height), box)
+        # every edge of every picture up to 8192 px, as aimed gives it from the left and from the bottom
+        for n in range(1, 8193):
+            k = np.arange(n + 1)
+            np.testing.assert_array_equal(cut((k + 0.5) / n, n), k)
+            np.testing.assert_array_equal(cut(1 - (n - k - 0.5) / n, n), k)
+
+    def test_a_render_of_another_size_than_asked_is_refused(self):
+        spec = dict(camera=dict(width=16, height=12, f=10))
+        channels = {"ViewLayer.Combined.R": np.zeros((5, 8))}
+        with mock.patch.dict(sys.modules, bpy=mock.MagicMock()):
+            with mock.patch.object(views.sc, "film"):
+                with mock.patch.object(views, "read_exr", lambda path: channels):
+                    with self.assertRaisesRegex(ValueError, "rendered"):
+                        views.shoot(
+                            mock.MagicMock(), spec, "", 1, 0, region=(0, 0, 8, 6)
+                        )
 
 
 class OtherScenes(unittest.TestCase):

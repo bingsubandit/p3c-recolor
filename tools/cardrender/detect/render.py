@@ -42,11 +42,6 @@ def region(spec):
     return [int(v) for v in (*lo, *(hi - lo))]
 
 
-def region_only(picture, box):
-    """A render of the region of `box` at its asked size: Cycles may round the region up by a pixel."""
-    return picture[: box[3], : box[2]]
-
-
 def finite(picture):
     """A render's light as stored: no inf or nan, nothing beyond float16's greatest (far past the sensor's full well at
     any exposure that shows the card)."""
@@ -126,8 +121,7 @@ def run(item, out, samples, background):
 
         def shoot(count, seed, part=None):
             get = views.shoot(blender, spec, tmp, count, seed, region=part)
-            whole = {g: finite(get(f"Combined_{g}")) for g in stage.GROUPS}
-            return {g: region_only(v, box) for g, v in whole.items()} if part else whole
+            return {g: finite(get(f"Combined_{g}")) for g in stage.GROUPS}
 
         picture = shoot(background, item["seed"])
         clock("picture")
