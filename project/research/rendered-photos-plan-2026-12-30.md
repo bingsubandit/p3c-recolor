@@ -196,6 +196,67 @@ Renders remain unfit for any use of colour, and for judging layer-line contrast.
 
 Cost of the sub-layers, 2 samples on a processor: 521 to 525 s against 405 to 408 s blended, peak memory 10.8 GB.
 
+### The list of scenes (Jan 1 2027): random walk for detection, rendered on GitHub
+
+Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's PC for the finder's test.
+
+- **Random walk: yes, for DETECTION only.** It is Cycles' own simulation of light inside a material, with no denoiser
+  and nothing painted on. Why: the full volume needs about 19,000 samples a pixel on the card to keep its noise under
+  the real cells' (median lighting, one scene's crop), the random walk about 690. "Not equal, out" above **stays** for
+  colour and line contrast: it misses part of the darkening at strip edges and at the foot. Base colours come from the
+  exact slab solution (`detect/surface.py`).
+- **Rendered on GitHub's runners**, one scene a job, at most 10 at once (`.github/workflows/cardrender-cycles.yml`), not
+  on the owner's PC: no fault of its graphics card, nothing to upload. The PC folder pauses; it is needed only if exact
+  colour renders are wanted. Blender 5.3.1 on the processor.
+- **List** (`detect/scene_list.py`): development, 68 scenes (6 known-fault ones first, then hard ones and ones without a
+  readable card, two to one, then 12 ordinary ones drawn like the locked ordinary ones); locked, 96 scenes, salted with the finder's freeze commit, which it refuses to do without.
+  Levels are a risk-weighted covering array of strength 2, numbers inside a level a scrambled Sobol sequence.
+- **Photos:** 16 per scene. A photo whose render noise on the card's cells is over 0.6 grey levels is left out and
+  counted. The card's region gets samples until at least 8 of the 16 pass: noise falls as 1 / sqrt(samples), so after N
+  samples with the 8th least noisy photo at level m it needs N (m / 0.6)^2, added with seeds of their own, measured and
+  added again, as far as 320 min of rendering allow (`detect/shots.py`, `detect/render.py`). A scene that ends with
+  fewer than 8 is not judged: neither found nor missed, counted by itself (a wrong acceptance still counts).
+- **Built:** back face, card off centre, focal length, grounds, textured paper and cloth (relief in the mesh), the
+  T-shirt mound with its gap, every card width the app lays out (`detect/cards.json`, read with its own layout), a lamp
+  where the card's face or top face mirrors it into the camera, something held over an end or the middle, the twelve
+  kinds of scenes without a readable card (`detect/nocard.py`), the extra cases
+  (other layouts, wrong orientation, digital zoom).
+- **Exposure** (`detect/snap.py`): as a phone meters the whole picture. Its log-average luminance is brought to a key
+  (Reinhard et al. 2002) of 0.115 to 0.181, unless the 99th percentile of the brightest channel of the scene's things
+  then passes 0.60 to 0.72 (both ranges measured on the ten photos; the room seen behind may clip). The white strips the
+  camera sees set the cast; their level must land in 0.35 to 0.75, else the light is drawn again (at most 40 times, then
+  the nearest; both counted). A scene where fewer than three quarters of the photos get there (asked of a small render)
+  is drawn again, at most 5 times.
+- **Scene check before any render** (`detect/check.py`, geometry only): a readable card is wholly in the picture and at
+  least 0.15 of its width (the finder's search floor, `cardDetectV2.ts`); a cover hides what its level says and nothing
+  else; no lamp stands between camera and card. A draw that fails is drawn again (card's place, lamps, cover; counted).
+  A scene without a readable card says why in its truth. In "two cards", a reading of either the right way up is not
+  wrong.
+- **Lamps** of a listed scene are as bright as the room on a surface turned to them; on the card's face, as before, a
+  lamp behind it would be endlessly bright (it stored infinite light).
+- **Known simplifications**, left as they are (they get no rate): some scenes are dim; fingers are smooth rods without
+  joints; covers are flat slabs or plain cloth; a lying card is hardly recognisable.
+- **Look before rendering** (workflow mode `preview`): every development scene small, on one sheet per kind.
+- **Ranges of the photos and the scene** (from the ten development photos: 0110 to 0114, 0121 to 0125, unless
+  marked): card's white 0.35 to 0.75 of full level, its cast r/g 0.92 to 1.03 and b/g 0.85 to 0.97, ISO 100 to 200, camera
+  white balance one of the photos' tags (`detect/snap.py`). Camera height: two scenes in three at 20 to 35 degrees (the
+  photos' fitted poses: 22 to 35), one at 8 to 12 (**assumption**: a low camera must be in the set). Gap: 1 to 2 times
+  (card height + 1.5 mm) / tan(camera height), so that the camera sees it (the upper factor is an **assumption**). Cloth:
+  the mound of the twins, its height 25 to 120 mm (**assumption**). Colours: the printed cards' (our filaments' fitted optics; brown and skin by their hex with assumed extinction). Mixed cells: one blended plastic.
+- **Order:** development first; the locked list only after the finder's freeze commit, scored once.
+- **Limits, to be registered before the locked run:** no wrong outline or reading in all 96 scenes; at least 44 of the 48
+  ordinary scenes found; new against old finder, exact McNemar p < 0.05; hard scenes reported per factor, no limit. The
+  80 % behind "44 of 48" and the shares of ordinary photos (`ORDINARY`) are **judgement**, not derived. The last word
+  stays with real photos.
+- **Upside down** is told by the outline, not by the corners' order (the finder puts them back into picture order): its
+  top edge has moved more than half the way from the face's top edge to the far edge of the top face
+  (`detect/summary.py`). The first stop rule counted reversed corners and could not fire.
+- **Regression check** (`detect/twin.py`, workflow mode `twins`): the twins of 0110, 0112, 0121, 0124 and 0125, whose
+  photos today's finder reads upside down, and of 0113, 0123 and 0124 with the cloth 70 mm back, 12 tries each (3 noise
+  draws x 4 frames). At least three of the first five must show the fault, the gap twin none. **It is a regression
+  check, not proof**: the rule was chosen after seeing such a run. The test of the scenes is twins of the next new
+  photos.
+
 ## Open: the blotch limits of D0 and P3 (Dec 31)
 
 D0's limits (median band residual at most 0.3 grey levels, median chi-square at most 4) were measured with `bands.py`,

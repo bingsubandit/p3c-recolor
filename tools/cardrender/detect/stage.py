@@ -28,8 +28,25 @@ GROUPS = ["world", "window", "lamp0", "lamp1"]
 TARGET = photos.TARGET
 
 
-def card():
-    return card_optics.layout()
+# between the two cards of the scene "two-cards"
+GAP_TWO = 14.0
+# the card the app gives today: the default set's
+FULL = "12345"
+
+
+def card(key=FULL):
+    """The card planned from the filaments `key` (cards.json; card_plan_dump.sim.ts), with its number of rows."""
+    if key == FULL:
+        plan = card_optics.layout()
+    else:
+        with open(os.path.join(HERE, "cards.json")) as f:
+            plan = json.load(f)[key]
+    return dict(plan, key=key, rows=round(plan["height"] / 10))
+
+
+def card_of(draw):
+    """The card of a draw; today's full card where the draw does not say."""
+    return card((draw or {}).get("card", FULL))
 
 
 def filament_extinctions():
@@ -41,7 +58,8 @@ def materials_and_cells(plan, draw=None):
     """Plastics of the strips and cells and the face's rectangles [x0, x1, z0, z1, material, sublayer heights]. A cell
     has one plastic per component, the higher slot on top, each with its share of the 0.2 mm layer (material: a list,
     bottom up; one index for a pure cell). With a draw: its plastics for the cells' components and its print's edge
-    places, each of the two rows by itself; without: the filaments' own optics."""
+    places, each of the two rows by itself; without: the filaments' own optics. A turned card (draw["turned"]) shows
+    its back: the same block turned by 180 degrees about the vertical, so the face is mirrored along u."""
     with open(card_optics.OPTICS) as f:
         opt = json.load(f)
     mut = np.array(opt["mut"])
@@ -56,7 +74,8 @@ def materials_and_cells(plan, draw=None):
     component = (
         {} if draw else {card_optics.BLACK_SLOT: black, card_optics.WHITE_SLOT: white}
     )
-    height = plan["height"]
+    height, rows = plan["height"], plan["rows"]
+    tall = height / rows
 
     def plastic(slot):
         if slot not in component:
@@ -64,20 +83,24 @@ def materials_and_cells(plan, draw=None):
             component[slot] = len(materials) - 1
         return component[slot]
 
+    turned = bool(draw and draw.get("turned"))
+
     def rectangle(u0, u1, row, m, heights):
         if draw:
             u0, u1 = (
                 u + draw["offsets"].get(str(round(u, 3)), [0, 0])[row] for u in (u0, u1)
             )
-        z0 = height / 2 * (1 - row)
-        cells.append([u0, u1, z0, z0 + height / 2, m, heights])
+        z0 = tall * (rows - 1 - row)
+        if turned:
+            u0, u1 = plan["width"] - u1, plan["width"] - u0
+        cells.append([u0, u1, z0, z0 + tall, m, heights])
 
     for s in plan["strips"]:
         m = black if s["kind"] == "black" else white
-        for row in (0, 1):
+        for row in range(rows):
             rectangle(s["u0"], s["u1"], row, m, [0.2])
     for c in plan["cells"]:
-        row = int((c["v0"] + c["v1"]) / 2 > height / 2)
+        row = int((c["v0"] + c["v1"]) / 2 // tall)
         parts = sorted(zip(c["slots"], c["ratios"]))
         heights = [0.2 * r for _, r in parts]
         m = [plastic(s) for s, _ in parts]
@@ -87,26 +110,78 @@ def materials_and_cells(plan, draw=None):
 
 def camera(view, plan):
     w, h = plan["width"], plan["height"]
-    target = np.array([w / 2, 0, h / 2])
+    # a scene of two cards looks at the middle of both
+    target = np.array([view.get("span", w) / 2, 0, h / 2])
     ahead = -photos.direction(view["azimuth"], view["elevation"])
     eye = target - view["distance"] * ahead
     right = np.cross(ahead, [0, 0, 1])
     right /= np.linalg.norm(right)
     down = np.cross(ahead, right)
+    f = view.get("f", F)
     roll = np.radians(view["roll"])
     right, down = (
         np.cos(roll) * right - np.sin(roll) * down,
         np.sin(roll) * right + np.cos(roll) * down,
     )
+    rows = np.stack([right, down, ahead])
+    if "place" in view:
+        rows = panned(rows, eye, f, view["place"], plan)
     return dict(
         eye=eye.tolist(),
-        rows=np.stack([right, down, ahead]).tolist(),
-        f=F,
+        rows=rows.tolist(),
+        f=f,
         width=WIDTH,
         height=HEIGHT,
         aperture_radius=make_scene.APERTURE,
         focus=float(view["distance"] * (1 + view.get("focus_error", 0))),
     )
+
+
+# the least distance of the card's face from the picture's edge, decoded px
+MARGIN = 40
+
+
+def outline(plan):
+    """The corners of the card with its foot, as printed."""
+    w, h, size = plan["width"], plan["height"], plan["size"]
+    points = [(u, y, h) for u in (0, w) for y in (0, size["depth"])]
+    points += [
+        (u, y, z)
+        for u in (-size["footSide"], w + size["footSide"])
+        for y in (-size["footFront"], size["depth"] + size["footBack"])
+        for z in (-size["footThickness"], 0)
+    ]
+    return np.array(points, float)
+
+
+def panned(rows, eye, f, place, plan):
+    """The camera turned about its own position so that the card stands off the picture's middle: `place` in
+    [-1, 1] x [-1, 1] of the room the card and its foot leave to the edges."""
+    face = outline(plan)
+    middle = np.array([WIDTH, HEIGHT]) / 2
+
+    def seen(rows):
+        p = (face - eye) @ rows.T
+        return np.abs(f * p[:, :2] / p[:, 2:])
+
+    def turned(yaw, pitch):
+        right, down, ahead = rows
+        right, ahead = (
+            np.cos(yaw) * right + np.sin(yaw) * ahead,
+            np.cos(yaw) * ahead - np.sin(yaw) * right,
+        )
+        down, ahead = (
+            np.cos(pitch) * down + np.sin(pitch) * ahead,
+            np.cos(pitch) * ahead - np.sin(pitch) * down,
+        )
+        return np.stack([right, down, ahead])
+
+    room = np.maximum(middle - seen(rows).max(0) - MARGIN, 0)
+    angle = np.arctan(np.asarray(place) * room / f)
+    # a turned camera stretches what is away from the middle: less, until the face is inside
+    while np.any(seen(turned(*angle)) > middle - MARGIN) and np.abs(angle).max() > 1e-3:
+        angle = angle * 0.9
+    return turned(*angle)
 
 
 def project(cam, points):
@@ -115,9 +190,10 @@ def project(cam, points):
     return cam["f"] * p[:, :2] / p[:, 2:] + [cam["width"] / 2, cam["height"] / 2]
 
 
-def truth(cam, plan):
+def truth(cam, plan, turned=False):
     """The card's face corners (top left first) and every strip's and cell's outline, in the app's pixel convention
-    (pixel (i, j) has its centre at (i, j))."""
+    (pixel (i, j) has its centre at (i, j)). The corners are those of the face seen; on a turned card the strips and
+    cells are where the mirrored face has them."""
     height = plan["height"]
 
     def quad(u0, u1, v0, v1):
@@ -125,10 +201,24 @@ def truth(cam, plan):
         points = [(u0, 0, z1), (u1, 0, z1), (u1, 0, z0), (u0, 0, z0)]
         return (project(cam, points) - 0.5).tolist()
 
+    def along(x):
+        if turned:
+            return plan["width"] - x["u1"], plan["width"] - x["u0"]
+        return x["u0"], x["u1"]
+
     return dict(
         corners=quad(0, plan["width"], 0, height),
-        strips=[quad(s["u0"], s["u1"], 0, height) for s in plan["strips"]],
-        cells=[quad(c["u0"], c["u1"], c["v0"], c["v1"]) for c in plan["cells"]],
+        strips=[quad(*along(s), 0, height) for s in plan["strips"]],
+        cells=[quad(*along(c), c["v0"], c["v1"]) for c in plan["cells"]],
+    )
+
+
+def inside(view, plan):
+    """Whether the card with its foot is MARGIN / 2 inside the picture."""
+    c = project(camera(view, plan), outline(plan))
+    return bool(
+        c.min() > MARGIN / 2
+        and (c.max(0) < [WIDTH - MARGIN / 2, HEIGHT - MARGIN / 2]).all()
     )
 
 
@@ -157,7 +247,7 @@ def lamp_quad(q):
 
 
 def spec(draw):
-    plan = card()
+    plan = card_of(draw)
     w, h, size = plan["width"], plan["height"], plan["size"]
     depth, thick = size["depth"], size["footThickness"]
     materials, cells, black = materials_and_cells(plan, draw)
@@ -165,7 +255,10 @@ def spec(draw):
     foot = [-size["footSide"], w + size["footSide"], -size["footFront"]]
     foot += [depth + size["footBack"], -thick, -0.001]
     tab = [w / 2 - size["tabWide"] / 2, w / 2 + size["tabWide"] / 2]
-    tab += [-size["footFront"] - size["tabDeep"], -size["footFront"], -thick, -0.001]
+    ends = [-size["footFront"] - size["tabDeep"], -size["footFront"]]
+    if draw.get("turned"):
+        ends = [depth - y for y in reversed(ends)]
+    tab += [*ends, -thick, -0.001]
     every = [[0, w], [0, depth], [0, h]]
     blocks = [
         dict(
@@ -190,14 +283,38 @@ def spec(draw):
         blocks=blocks,
         sheets=[make_scene.phone(cam)],
         lights=[
-            dict(lamp_quad(draw["lamps"][g]), group=g, radiance=[1, 1, 1])
+            dict(
+                lamp_quad(draw["lamps"][g]),
+                group=g,
+                radiance=[1, 1, 1],
+                onto=draw["lamps"][g].get("onto"),
+            )
             for g in GROUPS[1:]
         ],
         camera=cam,
         alpha=draw["alpha"],
         draw=draw,
-        truth=truth(cam, plan),
+        truth=truth_of(draw, cam, plan),
     )
+
+
+def truth_of(draw, cam, plan):
+    """The truth of a scene: the card's; of a listed one also the white strips the camera sees, why a scene without a
+    readable card has none, and the corners of a second card."""
+    turned = draw.get("turned", False)
+    out = dict(truth(cam, plan, turned), card=plan["key"])
+    if "white" in draw:
+        out["white"] = draw["white"]
+    what = draw.get("what")
+    if what:
+        out["unreadable"] = what
+    if what == "two-cards":
+        points = np.array(
+            [(u, 0, z) for u, z in ((0, 1), (1, 1), (1, 0), (0, 0))], float
+        ) * [plan["width"], 0, plan["height"]]
+        points += [plan["width"] + GAP_TWO, -8, 0]
+        out["second"] = (project(cam, points) - 0.5).tolist()
+    return out
 
 
 def heightfield(x0, x1, y0, y1, step, height):

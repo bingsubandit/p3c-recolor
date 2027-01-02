@@ -1,23 +1,193 @@
-name: Card render detection scene
-# One detection scene on the current route (tools/cardrender/detect): rendered with Blender Cycles, put through the
-# camera chain and read by the app's decoder and card finder. Start by hand.
+name: Card render detection scenes
+# The card finder's rendered test set (tools/cardrender/detect, scene_list.py): one scene per job, rendered with
+# Blender Cycles on the CPU, then made into photos and read by the app's decoder and card finder, and a summary.
+# mode "twins" renders the eight twins of real photos (twin.py) and runs the regression check on them; its job
+# "summary" fails if the check does. mode "preview" renders the development scenes of `range` (default here: give 0-67)
+# small in one job, one contact sheet per kind, to look at before any full render. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
+# mode "read" reads the saved scenes of the runs `runs` (none rendered) with the finder of `finder` and sums them up;
+# mode "top-up" adds the missing samples to the saved scenes of `range` from `runs`, and reads those.
+# For card DETECTION only, never colour. Start by hand.
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        type: choice
+        options: [scenes, twins, read, top-up, preview, compare]
+        default: scenes
+      part:
+        type: choice
+        options: [dev, locked]
+        default: dev
+      freeze:
+        description: Full hash of the finder's freeze commit (locked part only)
+        default: ""
+      range:
+        description: Positions of the list, FIRST-LAST
+        default: "0-5"
       scene:
-        description: line, confirm, or STRATUM:INDEX of detect/draw.py
-        default: line
+        description: The scene of mode compare
+        default: dev-fault000
       samples:
-        description: Samples a pixel (the route's default is 6)
-        default: "6"
+        description: Card samples (empty, the list's)
+        default: ""
+      background:
+        description: Samples of the rest of the picture (empty, the list's)
+        default: ""
+      runs:
+        description: Modes read and top-up, the ids of the runs with the saved scenes, by spaces (a later one wins)
+        default: ""
+      finder:
+        description: Branch or full hash whose app reads the photos (empty, this run's)
+        default: ""
 permissions:
+  actions: read
   contents: read
 jobs:
-  render:
+  list:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 10
+    outputs:
+      # {scene, from: the run whose saved scene gets more samples} to render, {scene, run: the saved one's} to read
+      render: ${{ steps.list.outputs.render }}
+      read: ${{ steps.list.outputs.read }}
+      # the names the summary must find a reading of: those read, in mode read the whole list
+      expected: ${{ steps.list.outputs.expected }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy==1.18.1
+      - id: list
+        shell: bash
+        env:
+          PART: ${{ inputs.part }}
+          FREEZE: ${{ inputs.freeze }}
+          RANGE: ${{ inputs.range }}
+          MODE: ${{ inputs.mode }}
+          RUNS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          listed() {
+            python tools/cardrender/detect/scene_list.py list.json --part "$PART" ${FREEZE:+--freeze "$FREEZE"} "$@"
+          }
+          saved() {
+            for run in $RUNS; do
+              gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+                --jq ".artifacts[] | select(.expired | not) | .name | select(startswith(\"scene-\")) | \"$run \" + ."
+            done | python tools/cardrender/detect/saved.py "$@"
+          }
+          matrix() {
+            python -c 'import json,sys;print(json.dumps([{"scene":s} for s in json.loads(sys.argv[1])]))' "$1"
+          }
+          render="[]"
+          case "$MODE" in
+            twins)
+              listed
+              names=$(python -c 'import sys;sys.path.insert(0,"tools/cardrender/detect");import twin;print(twin.names())')
+              render=$(matrix "$names")
+              read=$render
+              ;;
+            read)
+              listed
+              read=$(saved)
+              ;;
+            top-up)
+              names=$(listed --range "$RANGE")
+              read=$(matrix "$names")
+              render=$(saved --names "$names" | sed 's/"run":/"from":/g')
+              ;;
+            *)
+              names=$(listed --range "$RANGE")
+              render=$(matrix "$names")
+              read=$render
+              ;;
+          esac
+          echo "render=$render" >> "$GITHUB_OUTPUT"
+          echo "read=$read" >> "$GITHUB_OUTPUT"
+          expected=$(python -c 'import json,sys
+          rows = json.load(open("list.json"))["scenes"] if sys.argv[1] == "read" else json.loads(sys.argv[2])
+          print(json.dumps([r["scene"] for r in rows]))' "$MODE" "$read")
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: list
+          path: list.json
+
+  render:
+    needs: list
+    if: inputs.mode != 'preview' && inputs.mode != 'compare' && needs.list.outputs.render != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.render) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
+        run: |
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - uses: actions/download-artifact@v4
+        with:
+          name: list
+      - uses: actions/download-artifact@v4
+        if: matrix.from
+        with:
+          name: scene-${{ matrix.scene }}
+          path: saved
+          run-id: ${{ matrix.from }}
+          github-token: ${{ github.token }}
+      - name: Render
+        shell: bash
+        env:
+          SCENE: ${{ matrix.scene }}
+          LIST: ${{ inputs.mode == 'twins' && 'twin' || 'list.json' }}
+          SAMPLES: ${{ inputs.samples }}
+          BACKGROUND: ${{ inputs.background }}
+          FROM: ${{ matrix.from }}
+        run: |
+          python tools/cardrender/detect/render.py "$LIST" "$SCENE" out \
+            ${SAMPLES:+--samples "$SAMPLES"} ${BACKGROUND:+--background "$BACKGROUND"} ${FROM:+--resume saved} \
+            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scene-${{ matrix.scene }}
+          path: out
+          retention-days: 14
+
+  read:
+    needs: [list, render]
+    if: "!cancelled() && inputs.mode != 'preview' && inputs.mode != 'compare' && needs.list.outputs.read != '[]'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.read) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The finder that reads
+        env:
+          FINDER: ${{ inputs.finder }}
+        run: |
+          rev=$GITHUB_SHA
+          if [ -n "$FINDER" ]; then
+            git fetch --depth 1 origin "$FINDER"
+            rm -rf app
+            git checkout FETCH_HEAD -- app
+            rev=$(git rev-parse FETCH_HEAD)
+          fi
+          mkdir -p out && echo "$rev" > out/finder.txt
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -26,8 +196,70 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - run: pip install numpy scipy==1.18.1 pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: scene-${{ matrix.scene }}
+          path: scene
+          run-id: ${{ matrix.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Made photos
+        run: |
+          python tools/cardrender/detect/shots.py scene photos
+          mkdir -p out && cp photos/shots.json scene/facts.json out/
+      - name: Read by the app
+        working-directory: app
+        env:
+          # a twin: every photo in FRAMES frames, no extra cases
+          FRAMES: ${{ inputs.mode == 'twins' && '4' || '1' }}
+          EXTRA: ${{ inputs.mode != 'twins' && '1' || '' }}
+        run: |
+          npm ci
+          PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
+            npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
+      - name: Noise, plainness and a picture of the photos
+        run: |
+          python tools/cardrender/detect/summary.py stats photos read out
+          python tools/cardrender/detect/contact.py read out/photos.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: read-${{ matrix.scene }}
+          path: out
+          retention-days: 14
+
+  summary:
+    needs: [list, read]
+    if: "!cancelled() && inputs.mode != 'preview' && inputs.mode != 'compare'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy==1.18.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: read-*
+          path: read
+      - shell: bash
+        env:
+          EXPECTED: ${{ needs.list.outputs.expected }}
+        run: |
+          echo "Finder: $(cat read/*/finder.txt | sort -u | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/cardrender/detect/summary.py table --expected "$EXPECTED" read/* | tee -a "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    if: inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
-      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR pillow
       - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
         run: |
           f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
@@ -36,24 +268,70 @@ jobs:
       - name: Render
         shell: bash
         env:
-          SCENE: ${{ inputs.scene }}
-          SAMPLES: ${{ inputs.samples }}
+          RANGE: ${{ inputs.range }}
         run: |
-          python tools/cardrender/detect/views.py "$SCENE" out/view --samples "$SAMPLES" \
+          python tools/cardrender/detect/preview.py out --scenes "$RANGE" \
             | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
-      - name: Made photo
-        run: |
-          mkdir tags && cp tools/cardrender/render/scenes/card_0056.tags.json tags/
-          python tools/cardrender/detect/snap.py out/photos tags out/view
-      - name: Read by the app
-        working-directory: app
-        run: |
-          npm ci
-          PHOTOS="$GITHUB_WORKSPACE/out/photos" OUT="$GITHUB_WORKSPACE/out/read" \
-            npx vitest run -c sims/vitest.sims.config.ts sims/render_pilot.sim.ts --disableConsoleIntercept
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: detection-scene
+          name: preview
           path: out
           retention-days: 14
+
+  compare:
+    needs: list
+    if: inputs.mode == 'compare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [walk, volume]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libgl1 libxkbcommon0
+      - run: pip install bpy==5.3.1 numpy scipy==1.18.1 OpenEXR
+      - name: Raise the bounce limit of this copy of Blender from 1024 (the check reads it back)
+        run: |
+          f=$(find "$(python -c "import sysconfig;print(sysconfig.get_paths()['purelib'])")" -path '*addons_core/cycles/properties.py')
+          sed -i '/^class CyclesRenderSettings/,$ s/min=0, max=1024,/min=0, max=65536,/' "$f"
+          grep -c "max=65536" "$f"
+      - uses: actions/download-artifact@v4
+        with:
+          name: list
+      - name: Render the card's region
+        shell: bash
+        env:
+          SCENE: ${{ inputs.scene }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          python tools/cardrender/detect/compare.py render list.json "$SCENE" "$KIND" out \
+            --samples "$([ "$KIND" = walk ] && echo 256 || echo 4096)" --minutes 240 \
+            | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compare-${{ matrix.kind }}
+          path: out
+          retention-days: 14
+
+  compare-report:
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy==1.18.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compare-*
+          path: compare
+      - shell: bash
+        run: |
+          python tools/cardrender/detect/compare.py report compare/compare-walk compare/compare-volume \
+            | tee -a "$GITHUB_STEP_SUMMARY"

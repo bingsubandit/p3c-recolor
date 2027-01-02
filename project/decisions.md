@@ -592,3 +592,8 @@ Added after review, same day (owner: "We can't put hacky workarounds in there"):
 - The calibration card (2 x 3) and cards A and B (3 each) may be photographed in one sitting. A and B stay locked and unopened until the prediction freeze is committed. This changes the registered order; the rule protects against seeing the photos ([amendment](research/s3a-prereg-2026-12-29.md)).
 - The earlier photos (no dark cloth, one calibration session) are not used for the score, decided before any colour in them was read.
 - The grey card is not part of 3A.3. The owner uses a black backing; departures from the protocol are recorded when the photos arrive.
+
+## Jan 1 2027: the finder's rendered test scenes use random walk and run on GitHub (lead)
+
+- Random-walk subsurface for card DETECTION only: light is still simulated inside the plastic, no denoiser, no painted effect, at about a thirtieth of the full volume's samples. Never for colour or line contrast: there "not equal, out" stays.
+- Rendered on GitHub's runners (one scene a job, at most 6 at once), not on the owner's PC. Development list first; the locked list only after the finder's freeze commit. Details and limits: [plan](research/rendered-photos-plan-2026-12-30.md), "The list of scenes".

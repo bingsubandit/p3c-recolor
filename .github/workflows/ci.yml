@@ -303,7 +303,7 @@ jobs:
       - name: Camera chain and its closure
         if: matrix.shard == 'rest'
         run: |
-          pip install -q numpy scipy
+          pip install -q numpy scipy pillow
           (cd ../tools/cardrender/camera && python3 test_camera.py && python3 closure.py "$RUNNER_TEMP/camera" && python3 ../render/test_to_chain.py && python3 ../render/test_lamps.py && python3 ../cycles/test_spread.py && python3 ../detect/test_detect.py && python3 ../cycles/pc/test_sums.py && python3 ../cycles/pc/test_same_scene.py)
           CAMERA_CLOSURE="$RUNNER_TEMP/camera" npx vitest run -c sims/vitest.sims.config.ts sims/camera_closure.sim.ts --disableConsoleIntercept
       - name: Slow tests (big models, card detector accuracy matrix), shard ${{ matrix.shard }}

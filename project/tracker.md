@@ -7,10 +7,10 @@ A step is done only when its "done when" is met and the evidence is linked.
 ## Open: waiting for the owner
 
 - **T.1** made-up card photos with known colours, for detection and the reader ([tools](../tools/cardrender/README.md), [plan](research/rendered-photos-plan-2026-12-30.md), [record](../tools/cardrender/cycles/STEPS.md)).
-  - Waits (not urgent): the timing run on the owner's PC with the folder sent to her (artifact 18298862901 of run 52890696758: raw, full size, real sub-layers, drawn roughness). No graphics card has run it yet. At most 1.8 s per half-size sample: an overnight run; otherwise rethink. At the sensor's size a sample has 4 times the pixels, so that limit is about 7.2 s (an estimate from the pixel count, not measured).
+  - Detection (D1): the list of made-up scenes is built (items 1 to 6) and rendered on GitHub with the random-walk plastic, for detection only; the run on the owner's PC is no longer needed for this step ([plan](research/rendered-photos-plan-2026-12-30.md), "The list of scenes"). Open: the fault scenes' outcome, then the rest of the build.
   - Open question: D0's blotch limits and P3's sample counts need a new measure (the evenness check they used is gone); which measure and how many samples ([plan](research/rendered-photos-plan-2026-12-30.md), "Open: the blotch limits").
   - Layer lines: the proof test ended in STOP; most of the misfit is the measure. It does not matter for finding the card ([plan](research/rendered-photos-plan-2026-12-30.md), part C, "Result"). Renders are unfit for colour and for judging line contrast. D1 also compares the black strips' line contrast in camera channels, with no pass limit.
-  - Then: ten scenes without a readable card, 40 scenes.
+  - Then: scenes without a readable card, the other card widths, something over the card, the development list.
 - **3A.3 Exit 3A:** the other filament set calibrated, printed and scored on mixes not used for calibration; tested limits published.
   - Ready: [registration](research/s3a-prereg-2026-12-29.md) (design frozen, amended Dec 31), [print files and photo instructions](test-prints/s3a/PHOTO-INSTRUCTIONS.md). Cards printed. Photos of Dec 30 and earlier are not used. Photos complete (calibration set 1 is the back face, read mirrored); [predictions frozen](test-prints/s3a/freeze/manifest.json). **First attempt not passed:** two calibrations of the same card predict 5.25 dE00 apart (limit 1.5). Causes: the fit stops too early, and one photo set has warm light and reflections ([record](research/s3a-prereg-2026-12-29.md)).
   - Reflections step done (Jan 1): the white at a cell comes from the strips around it, and every black strip counts in the error. Small gain on this card (set 2 against daylight, mean 3.60 to 3.45 dE00), larger on job 1's card B (2.17 to 1.56); weighting the photos was tried and dropped. The lamp's colour remains the main open part. Development figures ([record](research/s3a-prereg-2026-12-29.md)).
@@ -20,7 +20,7 @@ A step is done only when its "done when" is met and the evidence is linked.
   - Waits: the transparent print and nine photos ([instructions](test-prints/s3c-seethrough/PHOTO-INSTRUCTIONS.md), [registration](research/s3c-prereg-2026-12-24.md)). Mixture readings use the method of 2.5.
   - Also registered: a second analysis with [tiles of real size](research/s3c-finite-tile-registration-2026-12-28.md), reported after the frozen result; it never closes the gate alone.
 - **U.20** every unread patch is shown (built) and the newer card finder, live as the app's only one ([history](tracker-done.md)).
-  - Not checked: the rest of its real test (same readings; other new card photos).
+  - Not checked: the rest of its real test (same readings; other new card photos). Rendered test scenes: see T.1 (no run on the owner's PC needed).
   - Open, lead decision: glare on a black strip below the limit; job 1 intake judges row windows only.
 - **U.11** several models in one print, step 5: open a joined two-plate file in Bambu Studio; blind test of the estimate ([design](research/multi-object.md)).
 - **U.19** split a file into its objects (built): the owner opens a split file in Studio. Known preview differences are in [history](tracker-done.md).

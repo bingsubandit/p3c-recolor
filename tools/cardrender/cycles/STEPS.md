@@ -297,6 +297,10 @@ of 24 samples at that size is in none of the pictures above), so D0 should time 
 
 ## Detection scenes (D0, Dec 30; written before any render of them)
 
+The scripts of this section's own route and figures (`detect/report.py`, `metrics.py`, `corners.py`, `card_stats.py`,
+`real_stats.json`, the command lines of `views.py` and `snap.py`) are deleted; commit 5cf339c3 has them. The finder's
+test set now is the list of scenes (`detect/scene_list.py`).
+
 One scene is one draw of `detect/draw.py` from its seed: a render (2016 x 1512, one picture per light group, denoised),
 then `detect/snap.py` draws lighting weights and camera and writes the DNG. All made files say `source: rendered`
 (`tools/tests/test_rendered_firewall.py`). "Real" below: the 22 opened photos (APC_0056 to 0098; comparison photos and

@@ -2,13 +2,11 @@
 """One render of one scene: one picture per light group, at the sensor's own width and height (the app decodes it to
 half, 2016 x 1512), for card DETECTION only.
 
-python views.py SCENE OUT [--samples N] [--seed K] [--device CPU|HIP]
-
-SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light
+run(SCENE, OUT) renders a drawn scene; SCENE: line (the easy scene), confirm, or STRATUM:INDEX of draw.py. OUT gets groups.npz (float16, one array per light
 group, raw: no denoiser) and facts.json (the draw, camera, truth, seconds). Backgrounds are fetched (assets.py).
-The folder for the owner's PC (cycles/pc/run.py) builds and shoots its scenes through the same functions."""
+The folder for the owner's PC (cycles/pc/run.py) builds and shoots its scenes through the same functions, and the
+listed scenes (render.py) too."""
 
-import argparse
 import json
 import os
 import sys
@@ -84,10 +82,10 @@ def world(scene, path, turn):
     return irradiance(pixels.reshape(h, w, 4), turn)
 
 
-def add_surroundings(blender, draw, folder):
+def add_surroundings(blender, parts, folder):
     import bpy
 
-    for i, part in enumerate(stage.surroundings(draw)):
+    for i, part in enumerate(parts):
 
         def matt(nodes, part=part):
             d = nodes.new("ShaderNodeBsdfDiffuse")
@@ -145,9 +143,10 @@ def read_exr_oiio(path):
     return out
 
 
-def prepare(draw, spec, tmp, folder=None, kind="CPU"):
+def prepare(draw, spec, tmp, folder=None, kind="CPU", parts=None):
     """The Blender scene of a draw: card, things around it, room picture, lamps, one light group each. `folder` holds
-    the backgrounds (fetched if missing); `kind` is the device (scene.device)."""
+    the backgrounds (fetched if missing); `kind` is the device (scene.device); `parts` the things around the card
+    (stage.surroundings of the draw)."""
     import bpy
 
     folder = folder or os.path.join(tmp, "assets")
@@ -158,13 +157,16 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU"):
     # each lamp alone is as bright on the card's face as the room picture
     for i, q in enumerate(spec["lights"]):
         shape = {k: np.array(q[k]) for k in ("centre", "a", "b")}
-        per = lightfit.transfer(stage.TARGET[None], [shape], [], (0, -1, 0), 1.0)
+        # the face of a drawn scene; of a listed one a surface turned to the lamp, as a lamp behind the card or low
+        # beside it gives the face next to no light and would be made endlessly bright
+        onto = q.get("onto") or (0, -1, 0)
+        per = lightfit.transfer(stage.TARGET[None], [shape], [], onto, 1.0)
         value = light / (np.pi * max(float(per[0, 0]), 1e-9))
         node = bpy.data.materials[f"light{i}"].node_tree.nodes["Emission"]
         node.inputs["Strength"].default_value = value
         bpy.data.objects[f"light{i}"].lightgroup = q["group"]
         bpy.data.objects[f"light{i}"].visible_camera = False
-    add_surroundings(blender, draw, folder)
+    add_surroundings(blender, parts or stage.surroundings(draw), folder)
     blender.cycles.use_light_tree = True
     blender.cycles.pixel_filter_type = "BOX"
     blender.cycles.filter_width = 1.0
@@ -180,17 +182,32 @@ def prepare(draw, spec, tmp, folder=None, kind="CPU"):
     return blender
 
 
-def shoot(blender, spec, tmp, samples, seed, scale=SCALE):
-    """One render; returns get(pass name) -> (rows, columns, RGB)."""
+def aimed(region):
+    """`region` (x0, y0, w, h in whole pixels, rows from the top) as scene.film has to get it for Blender to render just
+    those pixels. Blender keeps each edge of a border as a single-precision fraction of the picture, multiplies it back
+    and cuts off to whole pixels, so an edge given on a pixel boundary can land a pixel off. Given in the middle of the
+    pixel that starts at it, an edge is cut back exactly: the rounding is far below half a pixel. At the picture's own
+    far edges the middle lies outside, and the fraction is held to 0..1."""
+    x0, y0, w, h = region
+    return x0 + 0.5, y0 - 0.5, w, h
+
+
+def shoot(blender, spec, tmp, samples, seed, scale=SCALE, region=None):
+    """One render; returns get(pass name) -> (rows, columns, RGB). `region` = (x0, y0, w, h) renders only those pixels
+    (rows from the top)."""
     import bpy
 
     cam = spec["camera"]
     width, height = int(cam["width"] * scale), int(cam["height"] * scale)
-    sc.film(blender, spec, width, height, cam["f"] * scale)
+    sc.film(blender, spec, width, height, cam["f"] * scale, region and aimed(region))
     blender.cycles.seed, blender.cycles.samples = seed, samples
     blender.render.filepath = os.path.join(tmp, "shot.exr")
     bpy.ops.render.render(write_still=True)
     channels = read_exr(blender.render.filepath)
+    if region:
+        got, asked = next(iter(channels.values())).shape, (region[3], region[2])
+        if got != asked:
+            raise ValueError(f"Blender rendered {got} for a region of {asked}")
 
     def get(part):
         return np.stack([channels[f"ViewLayer.{part}.{c}"] for c in "RGB"], -1)
@@ -233,18 +250,3 @@ def run(name, out, samples=SAMPLES, seed=0, kind="CPU"):
         facts = facts_of(draw, spec, samples, seed, SCALE, seconds)
         json.dump(facts, f, indent=1)
     print(json.dumps(seconds))
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("scene")
-    ap.add_argument("out")
-    ap.add_argument("--samples", type=int, default=SAMPLES)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--device", default="CPU")
-    a = ap.parse_args()
-    run(a.scene, a.out, a.samples, a.seed, a.device)
-
-
-if __name__ == "__main__":
-    main()
