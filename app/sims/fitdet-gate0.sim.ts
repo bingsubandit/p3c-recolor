@@ -22,10 +22,9 @@ import {
 } from '../tests/helpers/detFitSets';
 import {
   commitId,
-  GATE0_DRAW_LIST,
+  drawsText,
   gate0Sigmas,
   meshName,
-  REHEARSAL_DRAW_LIST,
   SET_NAMES,
   specOf,
 } from './lib/fitdet';
@@ -70,8 +69,7 @@ function compare(
 it('gate 0: the cell solver against the kernel', () => {
   const set = process.env.SET ?? 'brown';
   const mesh = meshName(DET_FINE);
-  const photons = specOf(process.env).gate0Photons;
-  const draws = rehearsal ? REHEARSAL_DRAW_LIST : GATE0_DRAW_LIST;
+  const { gate0Photons: photons, gate0Draws: draws } = specOf(process.env);
   const sigmas = gate0Sigmas(
     SET_NAMES.reduce(
       (n, name) =>
@@ -116,6 +114,6 @@ it('gate 0: the cell solver against the kernel', () => {
     });
   });
   print(
-    `GATE0 ${set} mesh ${mesh} photons ${photons} sigmas ${sigmas.toFixed(4)} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
+    `GATE0 ${set} mesh ${mesh} photons ${photons} sigmas ${sigmas.toFixed(4)} draws ${drawsText(draws)} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
   );
 });

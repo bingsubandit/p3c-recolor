@@ -1,6 +1,6 @@
 // The search on small piecewise smooth residuals with known minima.
 import { describe, expect, it } from 'vitest';
-import { marquardt, type Linearised } from './marquardt';
+import { marquardt, remainingDecrease, type Linearised } from './marquardt';
 
 const TOLERANCE = 1e-8;
 
@@ -157,4 +157,226 @@ describe('search over a residual with creases', () => {
       expect(found.stop).toBe('stall');
     }
   });
+});
+
+/** residuals r0 + J x */
+const linear =
+  (r0: number[], J: number[][]) =>
+  async (x: number[]) => ({
+    r: r0.map((v, i) => v + J[i].reduce((s, a, k) => s + a * x[k], 0)),
+    J,
+  });
+
+const costOf = (r: number[]) => 0.5 * r.reduce((s, v) => s + v * v, 0);
+
+/** The least cost of a linear problem in a box by coordinate descent, run until it stands still. */
+function leastInBox(
+  r0: number[],
+  J: number[][],
+  lo: number[],
+  hi: number[],
+  start: number[],
+): number {
+  const x = start.slice();
+  const r = r0.map((v, i) => v + J[i].reduce((s, a, k) => s + a * x[k], 0));
+  for (let sweep = 0; sweep < 100_000; sweep++) {
+    let moved = 0;
+    x.forEach((v, k) => {
+      let g = 0;
+      let h = 0;
+      J.forEach((row, i) => {
+        g += row[k] * r[i];
+        h += row[k] * row[k];
+      });
+      const next = Math.min(hi[k], Math.max(lo[k], v - g / h));
+      J.forEach((row, i) => (r[i] += row[k] * (next - v)));
+      x[k] = next;
+      moved = Math.max(moved, Math.abs(next - v));
+    });
+    if (moved < 1e-12) break;
+  }
+  return costOf(r);
+}
+
+/** seeded uniform numbers in [-1, 1] (mulberry32) */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1;
+  };
+}
+
+describe('stop rule of the search', () => {
+  // A = [[1, -0.85], [-0.85, 1]], gradient (0.01, -0.4) at 0: the first parameter is held by its gradient there, and
+  // the second alone expects 0.08; once it has moved the first wants to follow, 0.276 together
+  const root = Math.sqrt(1 - 0.85 ** 2);
+  const r0 = [0.01, (-0.4 + 0.85 * 0.01) / root];
+  const J = [
+    [1, -0.85],
+    [0, root],
+  ];
+  const limit = 0.0939;
+
+  it('counts what a held parameter gains once the others have moved', async () => {
+    const box = { lo: [0, -10], hi: [10, 10] };
+    const at = await linear(r0, J)([0, 0]);
+    const expected = costOf(r0) - leastInBox(r0, J, box.lo, box.hi, [0, 0]);
+    expect(expected).toBeGreaterThan(0.27);
+    expect(
+      remainingDecrease([0, 0], at, box, [-Infinity, -Infinity]),
+    ).toBeCloseTo(expected, 9);
+    const found = await marquardt([0, 0], {
+      ...box,
+      evaluate: linear(r0, J),
+      tolerance: limit,
+      minSteps: 0,
+      maxSteps: 40,
+    });
+    expect(found.stop).toBe('tolerance');
+    expect(
+      costOf(found.at.r) - leastInBox(r0, J, box.lo, box.hi, [0, 0]),
+    ).toBeLessThan(limit);
+  });
+
+  // the same, the first parameter held on a crease instead of a bound: the row holds |x0|, and a weak row leans to
+  // one side, too weakly to move it at the start
+  for (const side of [1, -1])
+    it(`releases a parameter held on a crease, to the side ${side}`, async () => {
+      const evaluate = async (x: number[]): Promise<Linearised> => {
+        const rows = (sign: number) => [
+          [sign, J[0][1]],
+          [0, J[1][1]],
+          [0.1, 0],
+        ];
+        return {
+          r: [
+            r0[0] + Math.abs(x[0]) + J[0][1] * x[1],
+            r0[1] + J[1][1] * x[1],
+            0.1 * x[0] - side * 0.05,
+          ],
+          J: rows(x[0] < 0 ? -1 : 1),
+          below: x[0] === 0 ? new Map([[0, [-1, 0, 0.1]]]) : new Map(),
+        };
+      };
+      const box = { lo: [-10, -10], hi: [10, 10] };
+      expect(
+        remainingDecrease([0, 0], await evaluate([0, 0]), box, [0, -Infinity]),
+      ).toBeGreaterThan(0.27);
+      const found = await marquardt([0, 0], {
+        ...box,
+        crease: [0, -Infinity],
+        evaluate,
+        tolerance: limit,
+        minSteps: 0,
+        maxSteps: 40,
+      });
+      expect(found.stop).toBe('tolerance');
+      expect(side * found.x[0]).toBeGreaterThan(0);
+      expect(found.held).toEqual([]);
+    });
+
+  it('never ends by tolerance with more than it left, on coupled problems of 9 parameters', async () => {
+    const n = 9;
+    let held = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const u = seeded(seed);
+      const shared = Array.from({ length: n + 4 }, u);
+      // a shared column couples every pair of parameters
+      const J = shared.map((s) => {
+        const weight = 2;
+        return Array.from({ length: n }, () => u() + weight * s);
+      });
+      const r0 = shared.map(() => 3 * u());
+      const lo = Array.from({ length: n }, () => -Math.abs(u()));
+      const hi = Array.from({ length: n }, () => Math.abs(u()));
+      const x0 = lo.map((v, k) => {
+        const where = u();
+        return where < -0.3 ? v : where > 0.3 ? hi[k] : 0;
+      });
+      // at the start, where many parameters sit on a bound, the estimate is the exact least of the problem
+      const at = await linear(r0, J)(x0);
+      expect(
+        remainingDecrease(
+          x0,
+          at,
+          { lo, hi },
+          x0.map(() => -Infinity),
+        ),
+        `seed ${seed} at the start`,
+      ).toBeCloseTo(costOf(at.r) - leastInBox(r0, J, lo, hi, x0), 6);
+      const found = await marquardt(x0, {
+        lo,
+        hi,
+        evaluate: linear(r0, J),
+        tolerance: limit,
+        minSteps: 0,
+        maxSteps: 40,
+      });
+      if (found.stop !== 'tolerance') continue;
+      if (found.x.some((v, k) => v === lo[k] || v === hi[k])) held++;
+      expect(
+        costOf(found.at.r) - leastInBox(r0, J, lo, hi, found.x),
+        `seed ${seed}`,
+      ).toBeLessThan(limit);
+    }
+    // the problems do end on bounds
+    expect(held).toBeGreaterThan(100);
+  });
+});
+
+describe('creases and bounds', () => {
+  it('holds several parameters on their creases at once', async () => {
+    const kink = (a: number) => ({
+      a,
+      value: (t: number) => 1 + Math.abs(t),
+      slope: (_: number, above: boolean) => (above ? 1 : -1),
+    });
+    const crease = [0.5, -1, 2, -Infinity];
+    const found = await search(
+      [-2, 3, -4, 5],
+      problem(
+        crease,
+        [kink(0), kink(1), kink(2)],
+        [
+          {
+            value: (x) => x[3] - x[0] - x[1] - x[2],
+            row: () => [-1, -1, -1, 1],
+          },
+        ],
+      ),
+      crease,
+    );
+    expect(found.stop).toBe('tolerance');
+    expect(found.x.slice(0, 3)).toEqual([0.5, -1, 2]);
+    expect(found.x[3]).toBeCloseTo(1.5, 6);
+    expect(found.held).toEqual([0, 1, 2]);
+  });
+
+  // on a bound that is a crease, with an equal gain on both sides: only the side in the box counts
+  for (const sign of [1, -1])
+    it(`ignores the side of a crease that leaves the box, at the ${sign > 0 ? 'upper' : 'lower'} bound`, async () => {
+      const term = {
+        a: 0,
+        // 0 at -sign, reached only from inside
+        value: (t: number) => (sign * t < 0 ? sign * t + 1 : 1 - 3 * sign * t),
+        slope: (_: number, above: boolean) =>
+          above === sign > 0 ? -3 * sign : sign,
+      };
+      const found = await marquardt([0], {
+        lo: [sign > 0 ? -10 : 0],
+        hi: [sign > 0 ? 0 : 10],
+        crease: [0],
+        evaluate: problem([0], [term]),
+        tolerance: TOLERANCE,
+        minSteps: 0,
+        maxSteps: 40,
+      });
+      expect(found.stop).toBe('tolerance');
+      expect(found.x[0]).toBeCloseTo(-sign, 6);
+      expect(found.held).toEqual([]);
+    });
 });

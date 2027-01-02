@@ -25,13 +25,24 @@ export const FOLDS = 6;
 /** one filament a job */
 export const LOFO_PARTS = 24;
 
-const draws = (first: number) =>
+export interface Draw {
+  seed: number;
+  /** factor on every mu_t */
+  scale: number;
+}
+const draws = (first: number): Draw[] =>
   [1, 1, 1, 1, 0.3, 3].map((scale, i) => ({ seed: first + i, scale }));
-/** gate 0: the parameter draws of each set, and the factor on their mu_t */
-export const GATE0_DRAW_LIST = draws(221);
+/** gate 0: the parameter draws of each set */
+const GATE0_DRAW_LIST = draws(221);
 /** draws of the first check's gate 0, seen: what a rehearsal of it uses */
-export const REHEARSAL_DRAW_LIST = draws(211);
+const REHEARSAL_DRAW_LIST = draws(211);
 export const GATE0_DRAWS = GATE0_DRAW_LIST.length;
+/** the draws as the GATE0 line names them */
+export const drawsText = (list: Draw[]) =>
+  list.map((d) => `${d.seed}x${d.scale}`).join();
+
+/** dev-box seconds of the reference fit of a synthetic job (`referenceSeconds` on the dev box) */
+export const DEV_REFERENCE_SECONDS = 18.9;
 
 /**
  * D's fine mesh of the reference fit that scales the times: fixed at what `DEV_REFERENCE_SECONDS` was measured with,
@@ -81,6 +92,7 @@ export interface Spec {
   /** the first this many truth numbers of each set are also fitted with T, the finer mesh and the start at the truth */
   accuracyCards: number;
   gate0Photons: number;
+  gate0Draws: Draw[];
   truthPhotons: number;
   predictPhotons: number;
   prusaPhotons: number;
@@ -90,7 +102,17 @@ export interface Spec {
   lofoSeeds: number[];
   /** the commit whose stored T fits part P is compared with */
   storedCommit: string;
-  /** a D fit still running after this long ends at its best point, not converged */
+  // A fit that runs into a limit ends at its best point, not converged.
+  /**
+   * D on a card, in dev-box seconds: twice what E3 allows any fit, so it only ends fits that have already failed it
+   * (an assumption, like E3's own limit)
+   */
+  cardLimitSeconds: number;
+  /** the card job's other D fits (the time reference, the finer mesh, the start at the truth), in this runner's seconds */
+  referenceLimitSeconds: number;
+  /** a card job starts no fit after this long, so that it ends and uploads before the runner's 6 h */
+  jobBudgetMs: number;
+  /** D on Prusa's rows */
   dTimeLimitMs: number;
 }
 
@@ -103,21 +125,22 @@ export const FIRST_NEW_TRUTH = 301;
 const numbers = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/** 24 translucent cards and 9 of each other set, split so that no job comes near the runner's 6 h. */
+/**
+ * 24 translucent cards and 9 of each other set. The first cards of a set have every arm, so they come two to a job;
+ * no job comes near the runner's 6 h.
+ */
 function registeredJobs(): Record<string, CardJob> {
   const jobs: Record<string, CardJob> = {};
   const add = (set: string, from: number, to: number) => {
     jobs[`${set}-${from}`] = { set, truths: numbers(from, to) };
   };
-  for (const set of SET_NAMES)
-    if (set === 'translucent') {
-      add(set, 301, 302);
-      add(set, 303, 304);
+  for (const set of SET_NAMES) {
+    add(set, 301, 302);
+    add(set, 303, 304);
+    if (set === 'translucent')
       for (const from of [305, 310, 315, 320]) add(set, from, from + 4);
-    } else {
-      add(set, 301, 304);
-      add(set, 305, 309);
-    }
+    else add(set, 305, 309);
+  }
   return jobs;
 }
 
@@ -125,6 +148,7 @@ export const REGISTERED: Spec = {
   cardJobs: registeredJobs(),
   accuracyCards: 4,
   gate0Photons: 12_000_000,
+  gate0Draws: GATE0_DRAW_LIST,
   truthPhotons: 3_000_000,
   predictPhotons: 60_000,
   prusaPhotons: 20_000,
@@ -132,6 +156,9 @@ export const REGISTERED: Spec = {
   prusaSeeds: seeds(8),
   lofoSeeds: seeds(3),
   storedCommit: 'ffb4c717b5e65c94e21876e4cff5464f79910aa5',
+  cardLimitSeconds: 360,
+  referenceLimitSeconds: 1200,
+  jobBudgetMs: 5 * 3_600_000,
   dTimeLimitMs: 5 * 3_600_000,
 };
 
@@ -151,6 +178,7 @@ export function specOf(env: Record<string, string | undefined>): Spec {
     ),
     accuracyCards: one('ACCURACY_CARDS', REGISTERED.accuracyCards),
     gate0Photons: one('GATE0_PHOTONS', REGISTERED.gate0Photons),
+    gate0Draws: REHEARSAL_DRAW_LIST,
     truthPhotons: one('TRUTH_PHOTONS', REGISTERED.truthPhotons),
     predictPhotons: one('PREDICT_PHOTONS', REGISTERED.predictPhotons),
     prusaPhotons: one('PRUSA_PHOTONS', REGISTERED.prusaPhotons),
@@ -158,6 +186,9 @@ export function specOf(env: Record<string, string | undefined>): Spec {
     prusaSeeds: list(env.SEEDS, REGISTERED.prusaSeeds),
     lofoSeeds: list(env.SEEDS, REGISTERED.lofoSeeds),
     storedCommit: env.STORED_COMMIT ?? 'local',
+    cardLimitSeconds: REGISTERED.cardLimitSeconds,
+    referenceLimitSeconds: REGISTERED.referenceLimitSeconds,
+    jobBudgetMs: REGISTERED.jobBudgetMs,
     dTimeLimitMs: 60_000 * one('DEADLINE_MIN', 300),
   };
 }

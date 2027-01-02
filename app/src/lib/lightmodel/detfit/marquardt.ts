@@ -5,8 +5,11 @@
 // The damping lambda multiplies diag(J'J), so it has no unit and starts at a small number as it is
 // (leastSquares.ts multiplies its start by max diag(J'J), the rule for damping with the identity).
 //
-// Stop: the Gauss-Newton decrement -g'd/2 is the decrease of the cost that the linear model still expects. With
-// residuals in units of the noise, a remaining decrease D means a remaining step of sqrt(2 D) standard errors.
+// Stop: the decrease of the cost that the linear model still expects within the bounds, the minimum of its quadratic
+// over the box (a primal active set method for box constrained convex quadratics, Nocedal, Wright, Numerical
+// Optimization, 2nd ed., algorithm 16.3). With residuals in units of the noise, a remaining decrease D means a
+// remaining step of sqrt(2 D) standard errors. The box is the search box, and the side of its crease for a parameter
+// that lies on it: a crease not yet reached does not limit the estimate, because what is behind it is not known there.
 //
 // Creases: where a residual is continuous but its slope jumps at a known value of one parameter, that value is treated
 // as a temporary bound (the active set for piecewise differentiable functions: Bartels, Conn, Sinclair 1978, SIAM J.
@@ -96,9 +99,12 @@ function pieceAt(
   x.forEach((v, a) => {
     const below = at.below?.get(a);
     const above = at.J.map((row) => row[a]);
+    // a crease on a search bound has one side only
     const down =
       v < crease[a] ||
-      (below !== undefined && gain(below, -1) > gain(above, 1));
+      (below !== undefined &&
+        v > box.lo[a] &&
+        (v >= box.hi[a] || gain(below, -1) > gain(above, 1)));
     if (down) hi[a] = Math.min(hi[a], crease[a]);
     else lo[a] = Math.max(lo[a], crease[a]);
     if (down && below) J.forEach((row, i) => (row[a] = below[i]));
@@ -135,6 +141,96 @@ function dampedStep(
     ),
     free.map((a) => -g[a]),
   );
+}
+
+/**
+ * The decrease of the cost that the linear model still expects: the minimum over the box of the quadratic of the
+ * current piece. A parameter that starts on its crease may take either side, its column of J being free to change
+ * while it has not moved. Infinity when a subproblem cannot be solved.
+ */
+export function remainingDecrease(
+  x: number[],
+  at: Linearised,
+  box: { lo: number[]; hi: number[] },
+  crease: number[],
+): number {
+  const piece = pieceAt(x, at, box, crease);
+  const J = piece.J;
+  const onCrease = x.map((v, a) => v === crease[a]);
+  // the step s from x and its bounds
+  const s = x.map(() => 0);
+  const lower = x.map((v, a) => (onCrease[a] ? piece.lo[a] : box.lo[a]) - v);
+  const upper = x.map((v, a) => (onCrease[a] ? piece.hi[a] : box.hi[a]) - v);
+  const model = () => at.r.map((r, i) => r + dot(J[i], s));
+  const slopeOf = (column: number[], res: number[]) => dot(column, res);
+  const held = new Set<number>();
+  {
+    const res = model();
+    x.forEach((_, a) => {
+      const g = slopeOf(
+        J.map((row) => row[a]),
+        res,
+      );
+      if ((lower[a] >= 0 && g > 0) || (upper[a] <= 0 && g < 0)) held.add(a);
+    });
+  }
+  let previous = Infinity;
+  for (;;) {
+    const free = x.map((_, a) => a).filter((a) => !held.has(a));
+    const { g, A } = normalEquations({ r: model(), J }, x.length);
+    const d = dampedStep(A, g, free, 0);
+    if (!d) return Infinity;
+    // go as far towards the minimum of the free parameters as the box allows
+    let share = 1;
+    let blocking = -1;
+    free.forEach((a, i) => {
+      const room = d[i] > 0 ? upper[a] - s[a] : lower[a] - s[a];
+      if (d[i] !== 0 && room / d[i] < share) {
+        share = room / d[i];
+        blocking = i;
+      }
+    });
+    free.forEach((a, i) => (s[a] += share * d[i]));
+    if (blocking >= 0) {
+      const a = free[blocking];
+      s[a] = d[blocking] > 0 ? upper[a] : lower[a];
+      held.add(a);
+      continue;
+    }
+    // release the held parameter that gains most by leaving; none, or no progress since the last one: done
+    const res = model();
+    const value = halfSquare(res);
+    let best: { a: number; gain: number; column?: number[] } | undefined;
+    for (const a of held) {
+      const now = J.map((row) => row[a]);
+      const offer = (column: number[], sign: number, other?: number[]) => {
+        const slope = sign * slopeOf(column, res);
+        const gain = slope < 0 ? slope ** 2 / dot(column, column) : 0;
+        if (gain > (best?.gain ?? 0)) best = { a, gain, column: other };
+      };
+      if (s[a] < upper[a]) offer(now, 1);
+      if (s[a] > lower[a]) offer(now, -1);
+      const below = at.below?.get(a);
+      // still on its crease, with the other side inside the search box
+      if (below === undefined || s[a] !== 0) continue;
+      const wasDown = lower[a] < 0;
+      if (wasDown && box.hi[a] > x[a]) {
+        const above = at.J.map((row) => row[a]);
+        offer(above, 1, above);
+      }
+      if (!wasDown && box.lo[a] < x[a]) offer(below, -1, below);
+    }
+    if (!best || !(value < previous)) return halfSquare(at.r) - value;
+    previous = value;
+    const { a, column } = best;
+    if (column) {
+      const down = lower[a] >= 0;
+      J.forEach((row, i) => (row[a] = column[i]));
+      lower[a] = down ? box.lo[a] - x[a] : 0;
+      upper[a] = down ? 0 : box.hi[a] - x[a];
+    }
+    held.delete(a);
+  }
 }
 
 /** Decrease of the cost that the linear model r + J s expects. */
@@ -199,17 +295,12 @@ export async function marquardt<L extends Linearised>(
     const piece = pieceAt(x, at, o, crease);
     const { g, A } = normalEquations(piece, x.length);
     const free = freeSet(x, g, piece.lo, piece.hi);
-    const newton = dampedStep(A, g, free, 0);
-    const remaining = newton
-      ? -0.5 *
-        dot(
-          free.map((a) => g[a]),
-          newton,
-        )
-      : Infinity;
-    const converged = remaining < o.tolerance;
+    const converged = remainingDecrease(x, at, o, crease) < o.tolerance;
+    // on a crease inside the search box, and not free to leave it
     const held = x.flatMap((v, a) =>
-      v === crease[a] && !free.includes(a) ? [a] : [],
+      v === crease[a] && v > o.lo[a] && v < o.hi[a] && !free.includes(a)
+        ? [a]
+        : [],
     );
     const end = (stop: StopReason) => ({ x, at, steps, stop, held });
     if (free.length === 0) return end('tolerance');

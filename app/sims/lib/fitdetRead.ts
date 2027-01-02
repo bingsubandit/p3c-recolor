@@ -8,9 +8,17 @@ export function readRecords(
   dir: string,
   /** the unzipped artifacts of the first check's part P */
   storedDir: string,
+  /** the partial records that a rerun replaced, if any */
+  replacedDir?: string,
 ): Pick<
   Inputs,
-  'gate0' | 'synthetic' | 'prusa' | 'lofo' | 'storedPrusa' | 'storedLofo'
+  | 'gate0'
+  | 'synthetic'
+  | 'prusa'
+  | 'lofo'
+  | 'storedPrusa'
+  | 'storedLofo'
+  | 'replaced'
 > {
   const reader = (folder: string) => {
     const files = readdirSync(folder, { recursive: true, encoding: 'utf8' });
@@ -25,14 +33,21 @@ export function readRecords(
   const stored = reader(storedDir);
   const prusa = /(^|\/)prusa-\d+\.json$/;
   const lofo = /(^|\/)lofo-\d+\.json$/;
+  const synthetic = /(^|\/)synthetic-[^/]*\.json$/;
+  const replaced = replacedDir ? reader(replacedDir) : undefined;
   return {
     gate0: read(/(^|\/)gate0-[^/]*\.md$/)
       .map(parseGate0)
       .filter((g): g is Gate0Record => g !== undefined),
-    synthetic: json<SynthJob>(/(^|\/)synthetic-[^/]*\.json$/),
+    synthetic: json<SynthJob>(synthetic),
     prusa: json<PrusaJob>(prusa),
     lofo: json<PrusaJob>(lofo),
     storedPrusa: stored.json<PrusaJob>(prusa),
     storedLofo: stored.json<PrusaJob>(lofo),
+    replaced: {
+      synthetic: replaced?.json<SynthJob>(synthetic) ?? [],
+      prusa: replaced?.json<PrusaJob>(prusa) ?? [],
+      lofo: replaced?.json<PrusaJob>(lofo) ?? [],
+    },
   };
 }

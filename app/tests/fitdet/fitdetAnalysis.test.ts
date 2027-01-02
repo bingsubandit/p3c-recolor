@@ -7,6 +7,8 @@ import type { Lab } from '../../src/lib/color';
 import { DET_FINE } from '../../src/lib/lightmodel/detfit/detFit';
 import {
   EVAL_MIXES,
+  DEV_REFERENCE_SECONDS,
+  drawsText,
   FINER_CELL,
   gate0Sigmas,
   FOLDS,
@@ -28,7 +30,6 @@ import { readRecords } from '../../sims/lib/fitdetRead';
 import {
   analyse,
   clusterUpper,
-  DEV_REFERENCE_SECONDS,
   MESH,
   parseGate0,
   passes,
@@ -176,6 +177,7 @@ const gate0Of = (failing?: string): Gate0Record[] =>
     failed: set === failing ? 1 : 0,
     compared: 6 * CELLS,
     sigmas: SIGMAS,
+    draws: drawsText(REGISTERED.gate0Draws),
     commit: 'abc',
   }));
 
@@ -197,6 +199,8 @@ const inputs = (make: Make): Inputs => ({
   storedPrusa: folds(make, true),
   storedLofo: parts(make, true),
   prusaSet,
+  replaced: { synthetic: [], prusa: [], lofo: [] },
+  failedJobs: [],
 });
 
 const verdicts = (i: Inputs) => {
@@ -208,7 +212,7 @@ const verdicts = (i: Inputs) => {
 };
 
 const CARD_GATES = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'];
-const NAMES = ['E0', ...CARD_GATES, 'P1', 'P2'];
+const NAMES = ['E0', ...CARD_GATES, 'P1', 'P2', 'P3'];
 const every = (v: Verdict) => Object.fromEntries(NAMES.map((n) => [n, v]));
 /** the job of a name, and all D fits */
 const job = (i: Inputs, name: string) =>
@@ -294,9 +298,11 @@ describe('repaired card fit: the verdict', () => {
 
   it('gives no verdict, never a pass, when a job is missing', () => {
     const cases: [string[], (i: Inputs) => void][] = [
-      [CARD_GATES, (i) => i.synthetic.pop()],
-      [['P1'], (i) => i.prusa.splice(3, 1)],
-      [['P2'], (i) => i.lofo.splice(23, 1)],
+      // the last job holds no card with every arm: E4 to E6 do without it
+      [['E1', 'E2', 'E3'], (i) => i.synthetic.pop()],
+      [CARD_GATES, (i) => i.synthetic.shift()],
+      [['P1', 'P3'], (i) => i.prusa.splice(3, 1)],
+      [['P2', 'P3'], (i) => i.lofo.splice(23, 1)],
       [['P1'], (i) => i.storedPrusa.splice(3, 1)],
       [['P2'], (i) => i.storedLofo.splice(23, 1)],
       [['E0'], (i) => i.gate0.pop()],
@@ -321,6 +327,8 @@ describe('repaired card fit: the verdict', () => {
       (i) => i.prusa.push(i.prusa[0]),
       (i) => i.lofo[4].splits.pop(),
       (i) => (i.storedLofo[1].splits[0].fits[0].errors[0] = NaN),
+      (i) => (i.prusa[1].splits[0].fits[0].errors[0] = NaN),
+      (i) => (i.lofo[1].splits[0].fits[0].errors[0] = NaN),
       (i) => (i.prusa[5].commit = 'def'),
       (i) => (i.storedPrusa[5].commit = 'def'),
       // T run again, or the first check's records given as this run's
@@ -353,12 +361,117 @@ describe('repaired card fit: the verdict', () => {
       (g) => (g.sigmas = 3),
       (g) => (g.photons = 3_000_000),
       (g) => (g.mesh = 'n6x10-8x48'),
+      // the seen draws of the first check's gate 0
+      (g) => (g.draws = drawsText(specOf({ REHEARSE: '1' }).gate0Draws)),
     ];
     for (const spoil of cases) {
       const i = inputs(BETTER);
       spoil(i.gate0[1]);
       expect(verdicts(i).E0).toBe('no verdict');
     }
+  });
+
+  it('fails on a failing gate 0 alone, when nothing else has run', () => {
+    const i = inputs(BETTER);
+    i.gate0 = gate0Of('dark').slice(3, 4);
+    i.synthetic = [];
+    i.prusa = [];
+    i.lofo = [];
+    expect(verdicts(i)).toMatchObject({ E0: 'fail', overall: 'fail' });
+  });
+
+  it('fails on one stalled fit even when no fit held a crease', () => {
+    const i = inputs(BETTER);
+    for (const f of dFits(i)) f.held = 0;
+    Object.assign(dFits(i)[7], { stop: 'stall', converged: false });
+    expect(verdicts(i)).toMatchObject({
+      E1: 'fail',
+      E2: 'no verdict',
+      overall: 'fail',
+    });
+  });
+
+  it('fails E1 and E3 on a bad fit whatever job is missing or stopped', () => {
+    const i = inputs(BETTER);
+    // a job of cards without the other arms is missing: E4 to E6 do not need it
+    i.synthetic = i.synthetic.filter((j) => j.name !== 'brown-305');
+    const stopped = job(i, 'matte-305');
+    stopped.complete = false;
+    stopped.fits = stopped.fits.slice(0, 2);
+    Object.assign(stopped.fits[1], {
+      stop: 'deadline',
+      converged: false,
+      seconds: 361,
+    });
+    expect(verdicts(i)).toMatchObject({
+      E1: 'fail',
+      E2: 'no verdict',
+      E3: 'fail',
+      E4: 'pass',
+      E5: 'pass',
+      E6: 'pass',
+      P1: 'pass',
+      overall: 'fail',
+    });
+    // a missing job of the cards with every arm
+    i.synthetic = i.synthetic.filter((j) => j.name !== 'cmy-301');
+    expect(verdicts(i)).toMatchObject({
+      E1: 'fail',
+      E4: 'no verdict',
+      overall: 'fail',
+    });
+  });
+
+  it('reads a replaced partial record for bad fits, and lists it', () => {
+    const i = inputs(BETTER);
+    const partial = structuredClone(job(i, 'cmy-305'));
+    partial.complete = false;
+    i.replaced.synthetic = [partial];
+    const a = analyse(i);
+    expect(a.overall).toBe('pass');
+    expect(a.reported.join()).toContain(
+      'Reruns that replaced a record: cmy-305',
+    );
+    Object.assign(partial.fits[0], { stop: 'stall', converged: false });
+    expect(verdicts(i)).toMatchObject({ E1: 'fail', overall: 'fail' });
+  });
+
+  it('fails on a job that ended without its result', () => {
+    const i = inputs(BETTER);
+    i.failedJobs = ['cmy-305'];
+    expect(verdicts(i)).toMatchObject({ Jobs: 'fail', overall: 'fail' });
+  });
+
+  it('fails P3 on one D fit on Prusa rows that did not end by its tolerance', () => {
+    const i = inputs(BETTER);
+    Object.assign(i.lofo[3].splits[0].fits[0], {
+      stop: 'cap',
+      converged: false,
+    });
+    i.prusa.pop();
+    expect(verdicts(i)).toMatchObject({
+      P1: 'no verdict',
+      P3: 'fail',
+      overall: 'fail',
+    });
+  });
+
+  it('gives no E6 pass where a finer reference did not converge', () => {
+    const i = inputs(BETTER);
+    const reference = job(i, 'brown-301').fits.find((f) => f.arm === 'Dfine');
+    Object.assign(reference as object, {
+      stop: 'deadline',
+      converged: false,
+    });
+    expect(verdicts(i)).toMatchObject({
+      E1: 'pass',
+      E6: 'no verdict',
+      overall: 'no verdict',
+    });
+    // another card over the limit against a reference that did converge
+    const far = job(i, 'cmy-301').fits.find((f) => f.arm === 'Dfine');
+    (far as { lab: Lab[] }).lab = labs(20);
+    expect(verdicts(i)).toMatchObject({ E6: 'fail', overall: 'fail' });
   });
 
   it('sets the standard errors of gate 0 from the count of its comparisons', () => {
@@ -380,7 +493,7 @@ describe('repaired card fit: the verdict', () => {
       put(
         `new/fitdet-gate0-SET_${g.set}`,
         `gate0-${g.set}-${g.mesh}.md`,
-        `| a table |\nGATE0 ${g.set} mesh ${g.mesh} photons ${g.photons} sigmas ${g.sigmas} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
+        `| a table |\nGATE0 ${g.set} mesh ${g.mesh} photons ${g.photons} sigmas ${g.sigmas} draws ${g.draws} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
       );
     for (const j of made.synthetic)
       put(
@@ -398,7 +511,17 @@ describe('repaired card fit: the verdict', () => {
           `${j.kind}-${j.job}.json`,
           JSON.stringify(j),
         );
-    const read = readRecords(join(dir, 'new'), join(dir, 'stored'));
+    put(
+      'replaced/fitdet-synthetic-JOB_cmy-305',
+      'synthetic-cmy-305.json',
+      JSON.stringify(job(made, 'cmy-305')),
+    );
+    const read = readRecords(
+      join(dir, 'new'),
+      join(dir, 'stored'),
+      join(dir, 'replaced'),
+    );
+    expect(read.replaced.synthetic.map((j) => j.name)).toEqual(['cmy-305']);
     rmSync(dir, { recursive: true });
     expect(read.lofo.map((j) => j.job).sort((a, b) => a - b)).toEqual(
       Array.from({ length: 24 }, (_, j) => j),
@@ -429,6 +552,13 @@ describe('repaired card fit: the verdict', () => {
       );
   });
 
+  it('ends only fits that have already failed E3 at the card limit', () => {
+    expect(REGISTERED.cardLimitSeconds).toBe(360);
+    for (const j of Object.values(REGISTERED.cardJobs))
+      if (j.truths[0] < 301 + REGISTERED.accuracyCards)
+        expect(j.truths).toHaveLength(2);
+  });
+
   it('keeps a rehearsal away from the new truths', () => {
     expect(specOf({ REHEARSE: '1', TRUTHS: '101,300' }).cardJobs.cmy).toEqual({
       set: 'cmy',
@@ -451,7 +581,7 @@ describe('repaired card fit: the verdict', () => {
   it('reads the line of a gate-0 table', () => {
     expect(
       parseGate0(
-        'GATE0 dark mesh n12x14-disk2x64 photons 12000000 sigmas 4.0940 commit abc: FAIL (2 of 60 cells failed)\n',
+        'GATE0 dark mesh n12x14-disk2x64 photons 12000000 sigmas 4.0940 draws 221x1,225x0.3 commit abc: FAIL (2 of 60 cells failed)\n',
       ),
     ).toEqual({
       set: 'dark',
@@ -460,6 +590,7 @@ describe('repaired card fit: the verdict', () => {
       failed: 2,
       compared: 60,
       sigmas: 4.094,
+      draws: '221x1,225x0.3',
       commit: 'abc',
     });
     expect(parseGate0('GATE0 dark mesh n12x14-disk2x64')).toBeUndefined();

@@ -20,6 +20,7 @@ import type { Model } from '../src/lib/lightmodel/model';
 import { drawOptics, FREE, syntheticCard } from '../tests/helpers/detFitSets';
 import {
   commitId,
+  DEV_REFERENCE_SECONDS,
   drawSeed,
   evalMixes,
   FINER_CELL,
@@ -44,7 +45,7 @@ const TIGHTER = DET_TOLERANCE / 100;
  * The reference fit that scales this machine's times: arm D on the brown card, draw 1, readings from the kernel at
  * 20000 photons with fixed seeds, no added noise, on one thread and `REFERENCE_FINE`. Returns its seconds.
  */
-async function referenceSeconds(): Promise<number> {
+async function referenceSeconds(timeLimitMs: number): Promise<number> {
   const { model, cells } = syntheticCard('brown');
   const truth = drawOptics(model, 1);
   const observations = cells.map((cell) => ({
@@ -56,6 +57,7 @@ async function referenceSeconds(): Promise<number> {
   await fitAllDet(model, observations, {
     free: FREE,
     meshes: [DET_COARSE, REFERENCE_FINE],
+    timeLimitMs,
   });
   return (performance.now() - t0) / 1000;
 }
@@ -65,8 +67,8 @@ async function fitArm(
   model: Model,
   observations: Observation[],
   truth: Model,
-  /** D's time limit and the workers of the fits whose time is not scored */
-  det: { timeLimitMs: number; solveRows: RowSolver },
+  /** D's time limits and the workers of the fits whose time is not scored */
+  det: { cardLimitMs: number; referenceLimitMs: number; solveRows: RowSolver },
   seed?: number,
 ): Promise<{ model: Model; record: FitRecord }> {
   const t0 = performance.now();
@@ -88,17 +90,21 @@ async function fitArm(
     return done(fitAll(model, observations, { free: FREE, seed }).model);
   const options: Record<string, DetFitOptions> = {
     // E3 times arm D: one thread
-    D: {},
+    D: { timeLimitMs: det.cardLimitMs },
     Dfine: {
       meshes: [DET_COARSE, FINER_CELL],
       tolerance: TIGHTER,
       solveRows: det.solveRows,
+      timeLimitMs: det.referenceLimitMs,
     },
-    Dtruth: { start: truth, solveRows: det.solveRows },
+    Dtruth: {
+      start: truth,
+      solveRows: det.solveRows,
+      timeLimitMs: det.referenceLimitMs,
+    },
   };
   const fit = await fitAllDet(model, observations, {
     free: FREE,
-    timeLimitMs: det.timeLimitMs,
     ...options[arm],
   });
   return done(fit.model, fit);
@@ -116,9 +122,22 @@ it('repaired card fit, cards', async () => {
     .flatMap((j) => j.truths)
     .sort((a, b) => a - b)
     .slice(0, spec.accuracyCards);
-  const reference = await referenceSeconds();
+  const started = performance.now();
+  /** stops the job, its record marked incomplete, while there is still time to upload it */
+  const withinBudget = () => {
+    if (performance.now() - started > spec.jobBudgetMs)
+      throw new Error('detfit check: the job budget is used up');
+  };
+  const referenceLimitMs = 1000 * spec.referenceLimitSeconds;
+  const reference = await referenceSeconds(referenceLimitMs);
   const pool = rowPool();
-  const det = { timeLimitMs: spec.dTimeLimitMs, solveRows: pool.solve };
+  const det = {
+    // the dev-box limit on this runner's clock
+    cardLimitMs:
+      (1000 * spec.cardLimitSeconds * reference) / DEV_REFERENCE_SECONDS,
+    referenceLimitMs,
+    solveRows: pool.solve,
+  };
   const { model, cells } = syntheticCard(set);
   const mixes = evalMixes(model.filaments.length, cells);
   const job: SynthJob = {
@@ -137,6 +156,7 @@ it('repaired card fit, cards', async () => {
   const file = `synthetic-${name}`;
   console.log(`${set}: reference fit ${reference.toFixed(1)} s`);
   for (const number of truths) {
+    withinBudget();
     const t0 = performance.now();
     const truth = drawOptics(model, drawSeed(set, number));
     const clean = truthLin(truth, cells, spec.truthPhotons, 0).map(linToLab);
@@ -163,6 +183,7 @@ it('repaired card fit, cards', async () => {
           ]
         : [['D']];
       for (const [arm, seed] of arms) {
+        withinBudget();
         const fit = await fitArm(arm, model, observations, truth, det, seed);
         const lab = predictLab(fit.model, mixes, spec.predictPhotons);
         job.fits.push({ ...fit.record, truth: number, reading, lab });

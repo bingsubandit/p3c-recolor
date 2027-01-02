@@ -2,7 +2,8 @@
 // output under FITDET_IN (searched with its folders: the unzipped artifacts of all runs) and the first check's part P
 // under FITDET_STORED, and prints each gate and the overall verdict. Run on any machine, it fits nothing.
 //
-// Environment: FITDET_IN, FITDET_STORED, SIM_OUT. For rehearsals only, with REHEARSE=1: TRUTHS, ACCURACY_CARDS, SEEDS,
+// Environment: FITDET_IN, FITDET_STORED, SIM_OUT; FITDET_REPLACED (the partial records of jobs lost to the runner and
+// rerun) and FITDET_FAILED (comma-separated names of jobs that ended without their result for any other reason). For rehearsals only, with REHEARSE=1: TRUTHS, ACCURACY_CARDS, SEEDS,
 // STORED_COMMIT and the photon counts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +21,8 @@ it('repaired card fit, verdict', () => {
       'set FITDET_IN and FITDET_STORED to the folders of the job outputs',
     );
   const result = analyse({
-    ...readRecords(dir, stored),
+    ...readRecords(dir, stored, process.env.FITDET_REPLACED),
+    failedJobs: process.env.FITDET_FAILED?.split(',') ?? [],
     spec: specOf(process.env),
     gate0Cells: Object.fromEntries(
       SET_NAMES.map((set) => [
