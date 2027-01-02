@@ -14,9 +14,9 @@ Draft of Jan 2 2027. No job that decides anything may be dispatched before an in
 - **T:** the fit on `main` at commit `f8cf326b` (`calibrate.ts`, `lmmap`; the light model there is that of `8582fd59`, the T of the first test).
 - **D2:** D of the first test with
   - the crease rule: `detfit/marquardt.ts` (the search), `detfit/albedo.ts` (`tieCrease`). Same objective, prior, bounds, start, damping, tolerance and caps; `stall` still means not converged. A crease on a search bound has only its side inside the box;
-  - the stop rule: the expected remaining decrease is the least of the current piece's quadratic within the search box (and, for a parameter on a crease, on either side of it), held parameters being released until none gains (`remainingDecrease`);
+  - the stop rule: the expected remaining decrease is the least of the current piece's quadratic within the search box (and, for a parameter on a crease, on either side of it), held parameters being released until none gains (`remainingDecrease`). No estimate is given, and the search goes on, when that least lies beyond a crease not yet reached: the slopes behind it are not known there. **A limit remains:** a least just before a crease says nothing of a steeper slope behind it. On seeded random 9-parameter problems with large slope jumps, 9 of 8000 ends by tolerance left more than the tolerance (old rule: 104);
   - the fine mesh `DET_FINE`: 12 polar by 14 azimuth directions, camera cone in disk coordinates (64 nodes along z split at zero slope, 2 across), z elements graded from both faces of each sub-layer (first 0.05 optical depths, growth 2), tau0 0.2, hx 0.2 mm, solver tolerance 1e-5. The coarse mesh is unchanged.
-- Code of D2 and of the scripts: commit `5d493073` (branch `fit-crease`).
+- Code of D2 and of the scripts: commit `fbc3c73e` (branch `fit-crease`).
 - All new jobs (E0, the cards, P1, P2) run on one commit, the head of `fit-crease` that holds the reviewed text. Nothing is pushed to the branch between the first and the last of these jobs.
 - Both arms get the same readings and the same free filaments.
 
@@ -52,7 +52,9 @@ A fit that runs into a limit ends at its best point, not converged: **a time-out
 - A card job starts no fit after 5 h and then ends as failed, its record uploaded and marked incomplete, before the runner's 6 h.
 - A D2 fit on Prusa's rows: 5 h.
 
-Only an infrastructure fault may be rerun, unchanged: a lost runner, or a failed download or install, with no fit result produced because of it. The rerun's record replaces the partial one; both are kept and listed in the report, and the partial one is given to the analysis as `FITDET_REPLACED`, which still reads it for bad fits. **A job that ends without its result in any other way counts as a failure** (`FITDET_FAILED`).
+Only an infrastructure fault may be rerun, unchanged: a lost runner, or a failed download or install, with no fit result produced because of it. **A job that ends without its result in any other way counts as a failure.** A job whose own code ends it (the 5 h budget, a reference fit not ended by tolerance, any error) writes why into its record, and the analysis fails on that record, listed as replaced or not. A job that died without writing why, and not of an infrastructure fault, is named in `FITDET_FAILED`.
+
+The partial record of a rerun job is given to the analysis as `FITDET_REPLACED`. It is accepted only if it is unfinished, carries no such reason, has this run's commit and mesh, and has a finished rerun; any other record there fails the check. Bad fits and failed cells in an accepted one still count. **The report lists every GitHub job of the run with its conclusion, and for each rerun cites the log line that shows the infrastructure fault.**
 
 ## P1 and P2: Prusa's fitting set, a repeat on seen rows
 
