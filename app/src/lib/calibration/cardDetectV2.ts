@@ -2489,12 +2489,12 @@ export function* detectCardSteps(
       (p) =>
         p.x < -2 || p.y < -2 || p.x > img.width + 2 || p.y > img.height + 2,
     );
-  // Where too few strip edges are found for any card to be read (a cut card shows only a part to fit), which of the
-  // placements comes first is decided by very little, and the edge of the photo is named when any placement that
-  // stands out of the background reaches past it.
+  // Where fewer than half the strip edges are found, no placement is the card as a whole (a cut card shows only a
+  // part to fit), which placement comes first is decided by very little, and the edge of the photo is named when any
+  // placement that stands out of the background reaches past it. Half is a stated assumption: it only picks the words
+  // of a refusal.
   const partial =
-    best.found < minBoundaryShare(layout) &&
-    hyps.some((h) => ev.get(h)!.llr > limit && past(h));
+    best.found < 0.5 && hyps.some((h) => ev.get(h)!.llr > limit && past(h));
   if (past(best) || partial)
     reasons.push('the card reaches past the edge of the photo');
   if (best.res > DETECT_TOLERANCE_MM)
