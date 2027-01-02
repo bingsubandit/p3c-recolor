@@ -1,6 +1,6 @@
-# Registration (DRAFT, not reviewed): the repaired card fit, D2
+# Registration: the repaired card fit, D2
 
-Draft of Jan 2 2027. No job that decides anything may be dispatched before an independent reviewer has checked the scripts against this text. A change after that review is listed at the end with its reason.
+Frozen Jan 2 2027, before any deciding job was dispatched. An independent reviewer checked the scripts against this text in three rounds (last at `79c6be62`) and approved the run on the condition that the 40 seen cards came back good, which they did ("Seen before this registration"). Changes after that review are text only and listed at the end.
 
 ## Why, and what came before
 
@@ -100,7 +100,7 @@ No failure among n gives a one-sided 95 % upper bound of the failure rate of 1 -
 
 ## Jobs
 
-`sim.yml` on branch `fit-crease`. E0 first; the rest only if it passes, on the same commit. At most 6 jobs at once. Every dispatch sets `timeout=360`.
+`sim.yml` on branch `fit-crease`. E0 first; the rest only if it passes, on the same commit. At most 18 jobs at once (each has a machine of its own, so the number does not change a time or a result). Every dispatch sets `timeout=360`.
 
 ```
 S=sims/vitest.sims.config.ts
@@ -127,3 +127,9 @@ for a in 0 6 12 18; do run fitdet2-lofo fitdet-prusa-lofo "$(seq $a $((a + 5)) |
 About 65 runner hours, from the job times of the first test.
 
 Then, on any machine: `FITDET_IN=<new artifacts> FITDET_STORED=<the stored runs' artifacts> npx vitest run -c sims/vitest.sims.config.ts sims/fitdet-analysis.sim.ts --disableConsoleIntercept`. The stored artifacts expire 14 days after their runs (about Jan 15); a copy is kept outside the repository.
+
+## Changes after the review (text only)
+
+- The results of the seen cards and the rehearsal, and the expected job times, filled in from their runs.
+- The stop rule's limit in the reviewer's words, with a number that can be reproduced from the committed generator.
+- At most 18 jobs at once instead of 6: order and content of the jobs are unchanged.
