@@ -44,6 +44,7 @@ and read by the app's finder. It runs on GitHub, one scene per job: `.github/wor
 | `shots.py`      | 16 photos; those with too much render noise are left out and counted                    |
 | `noise.py`      | the finder's noise and plainness of a photo, beside the real development photos' ranges |
 | `summary.py`    | the table of the scenes; of the twins, the regression check                             |
+| `saved.py`      | the saved scenes of earlier runs, to read them (another finder) or add samples to them  |
 | `compare.py`    | random walk beside the full volume on one card region                                   |
 
 ## `cycles/`: the renderer (why: [CYCLES.md](CYCLES.md))

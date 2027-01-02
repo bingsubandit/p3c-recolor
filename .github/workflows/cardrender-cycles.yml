@@ -4,13 +4,15 @@ name: Card render detection scenes
 # mode "twins" renders the eight twins of real photos (twin.py) and runs the regression check on them; its job
 # "summary" fails if the check does. mode "preview" renders the development scenes of `range` (default here: give 0-67)
 # small in one job, one contact sheet per kind, to look at before any full render. mode "compare" sets the random-walk surface beside the full volume on one scene's card region instead.
+# mode "read" reads the saved scenes of the runs `runs` (none rendered) with the finder of `finder` and sums them up;
+# mode "top-up" adds the missing samples to the saved scenes of `range` from `runs`, and reads those.
 # For card DETECTION only, never colour. Start by hand.
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [scenes, twins, preview, compare]
+        options: [scenes, twins, read, top-up, preview, compare]
         default: scenes
       part:
         type: choice
@@ -31,14 +33,23 @@ on:
       background:
         description: Samples of the rest of the picture (empty, the list's)
         default: ""
+      runs:
+        description: Modes read and top-up, the ids of the runs with the saved scenes, by spaces (a later one wins)
+        default: ""
+      finder:
+        description: Branch or full hash whose app reads the photos (empty, this run's)
+        default: ""
 permissions:
+  actions: read
   contents: read
 jobs:
   list:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      scenes: ${{ steps.list.outputs.scenes }}
+      # {scene, from: the run whose saved scene gets more samples} to render, {scene, run: the saved one's} to read
+      render: ${{ steps.list.outputs.render }}
+      read: ${{ steps.list.outputs.read }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,19 +57,52 @@ jobs:
           python-version: "3.13"
       - run: pip install numpy scipy==1.18.1
       - id: list
+        shell: bash
         env:
           PART: ${{ inputs.part }}
           FREEZE: ${{ inputs.freeze }}
           RANGE: ${{ inputs.range }}
           MODE: ${{ inputs.mode }}
+          RUNS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$MODE" = twins ]; then
-            python tools/cardrender/detect/scene_list.py list.json
-            echo "scenes=$(python -c 'import sys;sys.path.insert(0,"tools/cardrender/detect");import twin;print(twin.names())')" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "scenes=$(python tools/cardrender/detect/scene_list.py list.json --part "$PART" \
-            ${FREEZE:+--freeze "$FREEZE"} --range "$RANGE")" >> "$GITHUB_OUTPUT"
+          listed() {
+            python tools/cardrender/detect/scene_list.py list.json --part "$PART" ${FREEZE:+--freeze "$FREEZE"} "$@"
+          }
+          saved() {
+            for run in $RUNS; do
+              gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+                --jq ".artifacts[] | select(.expired | not) | .name | select(startswith(\"scene-\")) | \"$run \" + ."
+            done | python tools/cardrender/detect/saved.py "$@"
+          }
+          matrix() {
+            python -c 'import json,sys;print(json.dumps([{"scene":s} for s in json.loads(sys.argv[1])]))' "$1"
+          }
+          render="[]"
+          case "$MODE" in
+            twins)
+              listed
+              names=$(python -c 'import sys;sys.path.insert(0,"tools/cardrender/detect");import twin;print(twin.names())')
+              render=$(matrix "$names")
+              read=$render
+              ;;
+            read)
+              listed
+              read=$(saved)
+              ;;
+            top-up)
+              names=$(listed --range "$RANGE")
+              read=$(matrix "$names")
+              render=$(saved --names "$names" | sed 's/"run":/"from":/g')
+              ;;
+            *)
+              names=$(listed --range "$RANGE")
+              render=$(matrix "$names")
+              read=$render
+              ;;
+          esac
+          echo "render=$render" >> "$GITHUB_OUTPUT"
+          echo "read=$read" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: list
@@ -66,14 +110,14 @@ jobs:
 
   render:
     needs: list
-    if: (inputs.mode == 'scenes' || inputs.mode == 'twins') && needs.list.outputs.scenes != '[]'
+    if: inputs.mode != 'preview' && inputs.mode != 'compare' && needs.list.outputs.render != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
       fail-fast: false
       max-parallel: 10
       matrix:
-        scene: ${{ fromJSON(needs.list.outputs.scenes) }}
+        include: ${{ fromJSON(needs.list.outputs.render) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -89,6 +133,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: list
+      - uses: actions/download-artifact@v4
+        if: matrix.from
+        with:
+          name: scene-${{ matrix.scene }}
+          path: saved
+          run-id: ${{ matrix.from }}
+          github-token: ${{ github.token }}
       - name: Render
         shell: bash
         env:
@@ -96,9 +147,10 @@ jobs:
           LIST: ${{ inputs.mode == 'twins' && 'twin' || 'list.json' }}
           SAMPLES: ${{ inputs.samples }}
           BACKGROUND: ${{ inputs.background }}
+          FROM: ${{ matrix.from }}
         run: |
           python tools/cardrender/detect/render.py "$LIST" "$SCENE" out \
-            ${SAMPLES:+--samples "$SAMPLES"} ${BACKGROUND:+--background "$BACKGROUND"} \
+            ${SAMPLES:+--samples "$SAMPLES"} ${BACKGROUND:+--background "$BACKGROUND"} ${FROM:+--resume saved} \
             | grep -v "^Fra\|Saved:\|^ Time\|^$\| | "
       - uses: actions/upload-artifact@v4
         with:
@@ -108,16 +160,28 @@ jobs:
 
   read:
     needs: [list, render]
-    if: "!cancelled() && (inputs.mode == 'scenes' || inputs.mode == 'twins') && needs.list.outputs.scenes != '[]'"
+    if: "!cancelled() && inputs.mode != 'preview' && inputs.mode != 'compare' && needs.list.outputs.read != '[]'"
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
       fail-fast: false
       max-parallel: 10
       matrix:
-        scene: ${{ fromJSON(needs.list.outputs.scenes) }}
+        include: ${{ fromJSON(needs.list.outputs.read) }}
     steps:
       - uses: actions/checkout@v4
+      - name: The finder that reads
+        env:
+          FINDER: ${{ inputs.finder }}
+        run: |
+          rev=$GITHUB_SHA
+          if [ -n "$FINDER" ]; then
+            git fetch --depth 1 origin "$FINDER"
+            rm -rf app
+            git checkout FETCH_HEAD -- app
+            rev=$(git rev-parse FETCH_HEAD)
+          fi
+          mkdir -p out && echo "$rev" > out/finder.txt
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -131,6 +195,8 @@ jobs:
         with:
           name: scene-${{ matrix.scene }}
           path: scene
+          run-id: ${{ matrix.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Made photos
         run: |
           python tools/cardrender/detect/shots.py scene photos
@@ -140,7 +206,7 @@ jobs:
         env:
           # a twin: every photo in FRAMES frames, no extra cases
           FRAMES: ${{ inputs.mode == 'twins' && '4' || '1' }}
-          EXTRA: ${{ inputs.mode == 'scenes' && '1' || '' }}
+          EXTRA: ${{ inputs.mode != 'twins' && '1' || '' }}
         run: |
           npm ci
           PHOTOS="$GITHUB_WORKSPACE/photos" OUT="$GITHUB_WORKSPACE/read" \
@@ -157,7 +223,7 @@ jobs:
 
   summary:
     needs: read
-    if: "!cancelled() && (inputs.mode == 'scenes' || inputs.mode == 'twins')"
+    if: "!cancelled() && inputs.mode != 'preview' && inputs.mode != 'compare'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -171,7 +237,9 @@ jobs:
           pattern: read-*
           path: read
       - shell: bash
-        run: python tools/cardrender/detect/summary.py table read/* | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Finder: $(cat read/*/finder.txt | sort -u | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/cardrender/detect/summary.py table read/* | tee -a "$GITHUB_STEP_SUMMARY"
 
   preview:
     if: inputs.mode == 'preview'

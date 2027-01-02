@@ -19,6 +19,7 @@ import draw
 import nocard
 import noise
 import render
+import saved
 import scene_list
 import setting
 import shots
@@ -707,7 +708,7 @@ class TopUp(unittest.TestCase):
             {g: np.full(2, float(k), "f4") for g in stage.GROUPS},
         )[1]
         level = [1.2, 0.5]
-        halves, samples, passes = render.topped_up(
+        halves, samples, passes, used = render.topped_up(
             [render_(c, k) for k, c in plan],
             256,
             lambda h: [level.pop(0)] * shots.EACH,
@@ -720,11 +721,12 @@ class TopUp(unittest.TestCase):
             want = (128 * first + 384 * later) / 512
             np.testing.assert_allclose(half["world"], want)
         self.assertEqual([p["clean"] for p in passes], [0, shots.EACH])
+        self.assertEqual(used, 4)
 
     def test_time_ends_it(self):
         flat = {g: np.zeros(2, "f4") for g in stage.GROUPS}
         left = [200.0, 0.0]
-        halves, samples, passes = render.topped_up(
+        halves, samples, passes, _ = render.topped_up(
             [flat, flat],
             256,
             lambda h: [2.0] * shots.EACH,
@@ -732,6 +734,35 @@ class TopUp(unittest.TestCase):
             lambda: left.pop(0),
         )
         self.assertEqual((samples, len(passes)), (256 + 192, 2))
+
+    def test_a_saved_scene_s_seeds_are_not_used_again(self):
+        facts = dict(samples=256, scene=dict(samples=256))
+        self.assertEqual(render.renders_of(facts), 2)
+        self.assertEqual(render.renders_of(facts | dict(samples=512)), 4)
+        self.assertEqual(render.renders_of(facts | dict(renders=8)), 8)
+
+    def test_a_saved_scene_of_another_list_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "facts.json"), "w") as f:
+                json.dump(dict(scene=LIST[1]), f)
+            with self.assertRaisesRegex(ValueError, "not dev-fault000"):
+                render.load(tmp, LIST[0])
+
+    def test_the_same_scene_to_rounding(self):
+        a = dict(x=[1.0, "a"], n=2)
+        self.assertTrue(render.same(a, dict(x=[1.0 + 1e-12, "a"], n=2)))
+        for b in (dict(x=[1.001, "a"], n=2), dict(x=[1.0], n=2), dict(n=2)):
+            self.assertFalse(render.same(a, b))
+
+    def test_a_later_run_s_saved_scene_wins(self):
+        listing = "1 scene-a\n1 scene-b\n2 scene-a\n"
+        self.assertEqual(
+            saved.scenes(listing),
+            [dict(scene="a", run="2"), dict(scene="b", run="1")],
+        )
+        self.assertEqual(saved.scenes(listing, ["b"]), [dict(scene="b", run="1")])
+        with self.assertRaises(SystemExit):
+            saved.scenes(listing, ["c"])
 
     def test_a_scene_short_of_clean_photos_is_not_judged(self):
         scene = lambda left, found, what=None: dict(
