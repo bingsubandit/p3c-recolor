@@ -1250,9 +1250,9 @@ function alignStage(
         for (let j = 0; j < N; j++) c += step[i] * A[i][j] * step[j];
       return c / s2;
     };
-    // (or when no corner moves by a hundredth of a pixel, far below what any reading can tell: where two parameters of
+    // (or when a step moves no corner by two thousandths of a pixel: where two parameters of
     // the lens and the pose trade against each other, the parameters still wander and the card stands)
-    if (f === 1 && (decrement(d) < 0.01 || mx < 0.01)) break;
+    if (f === 1 && (decrement(d) < 0.01 || mx < 0.002)) break;
     // A limit cycle: the picked edges flip between two sets (a probe on the gate, a quantised sample) and the fit
     // alternates between two states for ever. It is the same test on the displacement over two steps: back where it
     // was two steps ago, to within a tenth of a standard error.
