@@ -4,24 +4,25 @@ Draft of Jan 2 2027. No job that decides anything may be dispatched before an in
 
 ## Why, and what came before
 
-- The first test of D (`detfit-registration-2027-01.md`, commit `ffb4c717`; its outcome is on branch `fit-det-record`) was **not passed**: S4, 39 of 40 fits ended by tolerance, one stalled after 765 s. It stays recorded as not passed.
+- The first test of D (`detfit-registration-2027-01.md`, commit `ffb4c717`; its outcome is on branch `fit-det-record`) was **not passed**: S4, 39 of 40 fits ended by tolerance, one stalled after 765 s. Its gate 0 also failed (3 of 390 cells); the owner accepted that before S and P were run. It stays recorded as not passed.
 - The owner decided on Jan 2, **after seeing those results**, to repair the stall and go on.
-- The cause: the tied albedo reaches its bound at a computable mu_t, where the slope of the residual jumps. The repair treats that place as a temporary bound. With it the fine mesh of the solver was made better (gate 0 of the first test had failed in 3 of 390 cells).
+- The cause: the tied albedo reaches its bound at a computable mu_t, where the slope of the residual jumps. The repair treats that place as a temporary bound. With it the fine mesh of the solver was made better, for the cells that failed gate 0.
 - The repair and the better mesh were chosen on cards and gate-0 draws already seen. The 40 cards of the first test are development data and score nothing here. Neither do the draws 211 to 216.
 
 ## Arms
 
 - **T:** the fit on `main` at commit `f8cf326b` (`calibrate.ts`, `lmmap`; the light model there is that of `8582fd59`, the T of the first test).
 - **D2:** D of the first test with
-  - the crease rule: `detfit/marquardt.ts` (the search), `detfit/albedo.ts` (`tieCrease`). Same objective, prior, bounds, start, damping, tolerance and caps; `stall` still means not converged;
+  - the crease rule: `detfit/marquardt.ts` (the search), `detfit/albedo.ts` (`tieCrease`). Same objective, prior, bounds, start, damping, tolerance and caps; `stall` still means not converged. A crease on a search bound has only its side inside the box;
+  - the stop rule: the expected remaining decrease is the least of the current piece's quadratic within the search box (and, for a parameter on a crease, on either side of it), held parameters being released until none gains (`remainingDecrease`);
   - the fine mesh `DET_FINE`: 12 polar by 14 azimuth directions, camera cone in disk coordinates (64 nodes along z split at zero slope, 2 across), z elements graded from both faces of each sub-layer (first 0.05 optical depths, growth 2), tau0 0.2, hx 0.2 mm, solver tolerance 1e-5. The coarse mesh is unchanged.
-- Code of D2 and of the scripts: commit `cac3d9a2` (branch `fit-crease`).
+- Code of D2 and of the scripts: commit `5d493073` (branch `fit-crease`).
 - All new jobs (E0, the cards, P1, P2) run on one commit, the head of `fit-crease` that holds the reviewed text. Nothing is pushed to the branch between the first and the last of these jobs.
 - Both arms get the same readings and the same free filaments.
 
 ## E0, solver against kernel (before any card is fitted)
 
-Every mixed card cell of the five sets (brown, CMY, translucent, dark, matte) at 4 new parameter draws (221 to 224 at mu_t x 1), one at mu_t x 0.3 (225) and one at x 3 (226). Kernel at 12 million photons, limit per channel max(k standard errors, 0.5 %), k from a two-sided 5 % over all comparisons together (`gate0Sigmas`, 4.09 for 1170). If any cell fails, stop: no card and no row is fitted.
+Every mixed card cell of the five sets (brown, CMY, translucent, dark, matte) at 4 new parameter draws (221 to 224 at mu_t x 1), one at mu_t x 0.3 (225) and one at x 3 (226). Kernel at 12 million photons, limit per channel max(k standard errors, 0.5 %), k from a two-sided 5 % over all comparisons together (`gate0Sigmas`, 4.09 for 1170). Each record names its draws, and the analysis checks them. If any cell fails, E0 and the check fail: no card and no row is fitted.
 
 ## Cards
 
@@ -34,12 +35,24 @@ Every mixed card cell of the five sets (brown, CMY, translucent, dark, matte) at
 
 Gates:
 
-- **E1, ending.** All 120 D2 fits stop by tolerance. One stall, cap or deadline fails.
-- **E2, the crease was tested.** At least one of the 120 fits ends with a parameter held on a crease. Otherwise no verdict: the run then says nothing about the repair.
-- **E3, time.** Dev-box scale, one thread: the median of the D2 fits at most 90 s, overall and in each set; every fit at most 180 s. **180 s is an assumption**: twice the accepted median of 90 s, not derived from a user study.
+- **E1, ending.** All 120 D2 fits stop by tolerance. One stall, cap or time-out fails it, whatever else is missing or stopped.
+- **E2, the crease was tested.** At least one of the 120 fits ends with a parameter held on a crease. Otherwise no verdict: the run then says nothing about the repair. **In that case the overall result is "no verdict", D2 does not land, no second set of cards is drawn, and the owner decides.**
+- **E3, time.** Dev-box scale, one thread: the median of the D2 fits at most 90 s, overall and in each set; every fit at most 180 s. One fit over 180 s fails it, whatever else is missing. **180 s is an assumption**: twice the accepted median of 90 s, not derived from a user study.
 - **E4, accuracy against T** (20 cards). Per card: mean over readings (and seeds) of the median dE00 to the truth, D2 minus T. Pass: one-sided 95 % t upper bound (19 df) below 0.
 - **E5, stability** (20 cards). Per card: median dE00 between the predictions from the two readings. Pass, all of: (a) T with a different seed in each reading: upper bound of D2 minus T below 0; (b) T with the same seed in both readings: upper bound of D2 minus T at most 5.4 % of T's value (mean over the cards); (c) D2's median over the cards at most 1.5.
-- **E6, numerical error** (20 cards). D2 against D2 on the finer mesh: median dE00 at most 0.43 in each of the 40 fits.
+- **E6, numerical error** (20 cards). D2 against D2 on the finer mesh: median dE00 at most 0.43 in each of the 40 fits. No pass where a finer reference did not converge: then no verdict, unless a fit against a converged reference is over the limit, which fails.
+
+## Time limits, lost jobs and reruns
+
+A fit that runs into a limit ends at its best point, not converged: **a time-out is a failure of that fit.**
+
+- A D2 card fit: 360 dev-box seconds (on the runner's clock: 360 s times the job's reference time over 18.9 s). That is twice E3's 180 s, so it only ends a fit that has already failed E3. **An assumption**, like the 180 s.
+- The card job's other D fits (the time reference, the finer mesh, the start at the truth): 1200 s each.
+- T has no limit of its own: its rounds and photons are fixed (the longest seen on a card took 39 s).
+- A card job starts no fit after 5 h and then ends as failed, its record uploaded and marked incomplete, before the runner's 6 h.
+- A D2 fit on Prusa's rows: 5 h.
+
+Only an infrastructure fault may be rerun, unchanged: a lost runner, or a failed download or install, with no fit result produced because of it. The rerun's record replaces the partial one; both are kept and listed in the report, and the partial one is given to the analysis as `FITDET_REPLACED`, which still reads it for bad fits. **A job that ends without its result in any other way counts as a failure** (`FITDET_FAILED`).
 
 ## P1 and P2: Prusa's fitting set, a repeat on seen rows
 
@@ -47,11 +60,13 @@ D2 is run on the whole of P1 (6 folds of filament combinations) and P2 (each of 
 
 **This repeats a measurement on rows that have been seen.** D's results on them are known, and the three fits that did not end are among them. It cannot prove anything new. It is a guard: if either upper bound goes over its margin, D2 does not land. Nothing is inferred from the first test's passes. The Prusa holdout stays closed; the reader refuses every key but `prusa-fitting`.
 
-Reported, no verdict: errors by arm, the per-filament table of P2, how many D2 fits did not stop by tolerance.
+- **P3, ending on real rows.** Every D2 fit of P1 and P2 stops by tolerance. One that does not fails the check: real measurements are what users have.
+
+Reported, no verdict: errors by arm, the per-filament table of P2.
 
 ## Verdict
 
-E0, E1 to E6, P1 and P2 must all pass (intersection-union, each at 0.05). Run once. A crashed job is rerun unchanged; nothing else is. A job that is missing, incomplete or given twice, or a record of another mesh or commit, gives **no verdict**, never a pass. If E1 fails, D2 does not land and the failure is reported. If anything else fails, T stays, the failure is reported and nothing is tuned.
+E0, E1 to E6, P1, P2 and P3 must all pass (intersection-union, each at 0.05). **Any failed gate makes the overall result FAIL, whatever else is missing;** E0 failing alone is FAIL. Without a failed gate, a gate without verdict makes the overall result "no verdict". Run once. A job that is missing, incomplete or given twice, or a record of another mesh, draw or commit, gives the gates that need it no verdict, never a pass. If E1 or P3 fails, D2 does not land and the failure is reported. If anything else fails, T stays, the failure is reported and nothing is tuned.
 
 **If all pass.** D2 replaces T in one change (T's code is deleted) and lands **before** the second attempt with the brown card. Then, once each and labelled NOT CLEAN: the Dec 13 card and job 1's opened cells (error), and the brown card's photo sets (R only). They decide nothing about D2.
 
@@ -63,16 +78,16 @@ E0, E1 to E6, P1 and P2 must all pass (intersection-union, each at 0.05). Run on
 4. Kernel seeds: predictions 7; truth colours from 20270102, its own for each card cell and evaluation mix.
 5. Medians of an even count are the mean of the two middle values. At an "at most" limit a value equal up to rounding passes; "below 0" is strict.
 6. E5: different seeds is the mean over the six ordered pairs of different seeds, same seed the mean over the three equal pairs.
-7. E6: the start-at-truth fits are reported (a card counts if either reading ends more than 0.43 away), as are the finer-mesh fits that did not end by tolerance.
+7. E6: the start-at-truth fits are reported (a card counts if either reading ends more than 0.43 away), with how they ended, as are the endings of the finer-mesh fits.
 8. E2 counts the parameters the fine stage ends with held on a crease (`heldCreases`).
-9. E3, dev-box scale: every card job first runs one fixed reference fit (D2 on the brown card, draw 1, on the mesh 6 x 10 directions with cone 6 x 24, whatever D2's mesh is). A fit's time is multiplied by 18.9 s (that fit on the dev box, measured Jan 1 with D) over the job's own reference time.
-10. A D2 fit still running after 5 h ends at its best point (test runs only) and counts as not converged.
+9. E3, dev-box scale: every card job first runs one fixed reference fit (D2 on the brown card, draw 1, on the mesh 6 x 10 directions with cone 6 x 24, whatever D2's mesh is). A fit's time is multiplied by 18.9 s (that fit on the dev box, measured Jan 1 with D) over the job's own reference time. The 18.9 s were measured with the first test's stop rule; with the old and the new code the reference fit takes the same 2 coarse and 1 fine steps.
+10. The limits on fits exist in test runs only; the app has none.
 
 ## Seen before this registration
 
 - All of the first test's results (its registration, "Outcome").
-- The repair's research on seen cards and on invented rows (private notes of Jan 2): the failing card ends by tolerance; 21 of 21 seen fits ended by tolerance on the old mesh; predictions of fits that were fine a median 0.008 to 0.110 dE00 from the old ones.
-- The fine mesh was chosen on 8 gate-0 channels of draws 211 to 216 and then looked at on all of that gate's rows.
+- The repair's research on seen cards and on invented rows (private notes of Jan 2): the failing card ends by tolerance; 21 of 21 seen fits ended by tolerance on the old mesh, with card colours from the solver on the better mesh, not from the kernel (at most 0.55 % apart on the failing card); predictions of fits that were fine a median 0.008 to 0.110 dE00 from the old ones.
+- The fine mesh was chosen on 8 gate-0 channels of draws 211 to 216 (3 of them from the failing cells) against a converged solver, after refining one thing at a time (polar nodes, azimuths, z elements and the cone each mattered; uniform finer z elements and clustered azimuths were rejected), and then looked at on all of that gate's rows. There is no record of how the individual numbers were picked beyond this.
 - The seen cards refitted with the final code, and the rehearsal of these scripts: **to be filled in from their runs before the review.**
 
 ## Why these counts
@@ -89,7 +104,8 @@ run() { gh api -X POST repos/bingsubandit/p3c-recolor/actions/workflows/sim.yml/
   -f "inputs[label]=$1" -f "inputs[timeout]=360" -f "inputs[variants]=$3" \
   -f "inputs[command]=npx vitest run -c $S sims/$2.sim.ts --disableConsoleIntercept"; }
 run fitdet2-gate0 fitdet-gate0 '["SET=brown","SET=cmy","SET=translucent","SET=dark","SET=matte"]'
-run fitdet2-cards fitdet-synthetic '["JOB=brown-301","JOB=cmy-301","JOB=translucent-301","JOB=translucent-303","JOB=dark-301","JOB=matte-301"]'
+run fitdet2-cards fitdet-synthetic '["JOB=brown-301","JOB=brown-303","JOB=cmy-301","JOB=cmy-303","JOB=translucent-301","JOB=translucent-303"]'
+run fitdet2-cards fitdet-synthetic '["JOB=dark-301","JOB=dark-303","JOB=matte-301","JOB=matte-303"]'
 run fitdet2-cards fitdet-synthetic '["JOB=translucent-305","JOB=translucent-310","JOB=translucent-315","JOB=translucent-320"]'
 run fitdet2-cards fitdet-synthetic '["JOB=brown-305","JOB=cmy-305","JOB=dark-305","JOB=matte-305"]'
 run fitdet2-prusa fitdet-prusa '["FOLD=0","FOLD=1","FOLD=2","FOLD=3","FOLD=4","FOLD=5"]'
@@ -100,7 +116,7 @@ for a in 0 6 12 18; do run fitdet2-lofo fitdet-prusa-lofo "$(seq $a $((a + 5)) |
 | Run   | Jobs | Expected each | Sum        |
 | ----- | ---- | ------------- | ---------- |
 | E0    | 5    | 1 to 3.7 h    | 14 h       |
-| cards | 14   | 1 to 3 h      | about 30 h |
+| cards | 18   | 1 to 3 h      | about 30 h |
 | P1    | 6    | 0.3 to 2 h    | about 6 h  |
 | P2    | 24   | 0.2 to 1.2 h  | about 13 h |
 
