@@ -1,12 +1,12 @@
-// P2 of the deterministic card fit's test (project/research/detfit-registration-2027-01.md): leave one filament of
+// P2 of the repaired card fit's check (project/research/detfit2-registration-2027-01.md): leave one filament of
 // Prusa's fitting set out, one filament per job. Every mix that holds the filament is a test mix and none trains.
 // Not to be dispatched before the registration is committed and reviewed.
 //
-// Environment: PART (0 to 23, the filament), SIM_OUT. For rehearsals only, with REHEARSE=1 (invented rows): SEEDS,
-// PRUSA_PHOTONS, DEADLINE_MIN.
+// Environment: PART (0 to 23, the filament), SIM_OUT. Arm D only: T's fits are the stored ones. For rehearsals only,
+// with REHEARSE=1 (invented rows): FIT_T=1 (fit T too), SEEDS, PRUSA_PHOTONS, DEADLINE_MIN.
 import { it } from 'vitest';
 import { lofoFilaments, lofoTest, specOf } from './lib/fitdet';
-import { prusaSetOf, runPrusaJob } from './lib/fitdetPrusaRun';
+import { fitsT, prusaSetOf, runPrusaJob } from './lib/fitdetPrusaRun';
 
 it('deterministic card fit, P2', async () => {
   const part = Number(process.env.PART ?? 0);
@@ -19,5 +19,6 @@ it('deterministic card fit, P2', async () => {
       .filter((i) => !testIds.includes(i));
     return { index: f, testIds, trainIds };
   });
-  await runPrusaJob('lofo', part, splits, set, spec.lofoSeeds, spec);
+  const seeds = fitsT(process.env) ? spec.lofoSeeds : [];
+  await runPrusaJob('lofo', part, splits, set, seeds, spec);
 });

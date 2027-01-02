@@ -1,11 +1,10 @@
-// What the jobs of the deterministic card fit's test share (project/research/detfit-registration-2027-01.md): the
-// fixed numbers, the Prusa fitting-set reader and folds, the synthetic evaluation mixes and the job records.
+// What the jobs of the repaired card fit's check share (project/research/detfit2-registration-2027-01.md): the fixed
+// numbers, the Prusa fitting-set reader and folds, the synthetic evaluation mixes and the job records.
 // Nothing here computes a statistic (fitdetStats.ts) and nothing here reads the Prusa holdout.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prusaName } from '../../scripts/benchV2Lib';
 import { linToLab, type Lab, type RGB } from '../../src/lib/color';
-import { DET_FINE } from '../../src/lib/lightmodel/detfit/detFit';
 import type { CellOptions } from '../../src/lib/lightmodel/v2/cell2d';
 import {
   engineModel,
@@ -23,49 +22,74 @@ export const EVAL_MIXES = 32;
 export const PREDICT_SEED = 7;
 const TRUTH_SEED = 20270102;
 export const FOLDS = 6;
-/** gate 0: parameter draws of each set */
-export const GATE0_DRAWS = 6;
-/** the commit of gate 0's run at the 6 x 24 cone, which failed (registration, "Gate 0") */
-export const GATE0_FIRST_COMMIT = '1dd6f424f603291beaa43e96f41596f2de1670a1';
 /** one filament a job */
 export const LOFO_PARTS = 24;
-/** D's fine mesh of the reference fit that scales S5's times: the 6 x 24 cone whatever D's cone is */
+
+const draws = (first: number) =>
+  [1, 1, 1, 1, 0.3, 3].map((scale, i) => ({ seed: first + i, scale }));
+/** gate 0: the parameter draws of each set, and the factor on their mu_t */
+export const GATE0_DRAW_LIST = draws(221);
+/** draws of the first check's gate 0, seen: what a rehearsal of it uses */
+export const REHEARSAL_DRAW_LIST = draws(211);
+export const GATE0_DRAWS = GATE0_DRAW_LIST.length;
+
+/**
+ * D's fine mesh of the reference fit that scales the times: fixed at what `DEV_REFERENCE_SECONDS` was measured with,
+ * whatever D's own mesh is.
+ */
 export const REFERENCE_FINE: CellOptions = {
-  ...DET_FINE,
+  n: 6,
+  nPhi: 10,
   coneNs: 6,
   conePh: 24,
+  tauZ: 0.15,
+  tau0: 0.2,
+  hx: 0.2,
+  tol: 1e-5,
 };
 
-/** The reference of S3: the next finer camera cone, and mesh and ordinates about sqrt(2) finer. */
-export function finerCell(fine: CellOptions): CellOptions {
-  const next: Record<string, number[]> = { '6x24': [8, 48], '8x48': [10, 64] };
-  const cone = next[`${fine.coneNs}x${fine.conePh}`];
-  if (!cone) throw new Error('no finer cone is defined for this one');
-  return {
-    ...fine,
-    n: 8,
-    nPhi: 14,
-    coneNs: cone[0],
-    conePh: cone[1],
-    tauZ: 0.1,
-    hz: 0.02,
-    tau0: 0.14,
-    hx: 0.14,
-    tol: 1e-6,
-  };
-}
+/** The reference of E6: finer than `DET_FINE` in every direction, ordinates and solver tolerance. */
+export const FINER_CELL: CellOptions = {
+  n: 16,
+  nPhi: 20,
+  coneNs: 3,
+  conePh: 96,
+  coneDisk: true,
+  tauZ: 0.035,
+  rhoZ: 1.6,
+  hz: 0.02,
+  tau0: 0.14,
+  hx: 0.14,
+  tol: 1e-6,
+};
+
+/** The name of a mesh in the records: ordinates and camera cone. */
+export const meshName = (c: CellOptions) =>
+  `n${c.n}x${c.nPhi}-${c.coneDisk ? 'disk' : ''}${c.coneNs}x${c.conePh}`;
 const FOLD_SEED = 20270101;
+
+/** One job of the synthetic part: some cards of one set. */
+export interface CardJob {
+  set: string;
+  truths: number[];
+}
 
 /** What a run must hold. The registered numbers; a rehearsal passes others and is labelled as one. */
 export interface Spec {
-  truths: number[];
+  /** by job name */
+  cardJobs: Record<string, CardJob>;
+  /** the first this many truth numbers of each set are also fitted with T, the finer mesh and the start at the truth */
+  accuracyCards: number;
   gate0Photons: number;
   truthPhotons: number;
   predictPhotons: number;
   prusaPhotons: number;
   syntheticSeeds: number[];
+  /** seeds of the stored T fits of part P */
   prusaSeeds: number[];
   lofoSeeds: number[];
+  /** the commit whose stored T fits part P is compared with */
+  storedCommit: string;
   /** a D fit still running after this long ends at its best point, not converged */
   dTimeLimitMs: number;
 }
@@ -73,8 +97,33 @@ export interface Spec {
 const seeds = (n: number) =>
   Array.from({ length: n }, (_, s) => 20261217 + 101 * s);
 
+/** new truth numbers start here: no rehearsal may draw one */
+export const FIRST_NEW_TRUTH = 301;
+
+const numbers = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** 24 translucent cards and 9 of each other set, split so that no job comes near the runner's 6 h. */
+function registeredJobs(): Record<string, CardJob> {
+  const jobs: Record<string, CardJob> = {};
+  const add = (set: string, from: number, to: number) => {
+    jobs[`${set}-${from}`] = { set, truths: numbers(from, to) };
+  };
+  for (const set of SET_NAMES)
+    if (set === 'translucent') {
+      add(set, 301, 302);
+      add(set, 303, 304);
+      for (const from of [305, 310, 315, 320]) add(set, from, from + 4);
+    } else {
+      add(set, 301, 304);
+      add(set, 305, 309);
+    }
+  return jobs;
+}
+
 export const REGISTERED: Spec = {
-  truths: [101, 102, 103, 104],
+  cardJobs: registeredJobs(),
+  accuracyCards: 4,
   gate0Photons: 12_000_000,
   truthPhotons: 3_000_000,
   predictPhotons: 60_000,
@@ -82,28 +131,36 @@ export const REGISTERED: Spec = {
   syntheticSeeds: seeds(3),
   prusaSeeds: seeds(8),
   lofoSeeds: seeds(3),
+  storedCommit: 'ffb4c717b5e65c94e21876e4cff5464f79910aa5',
   dTimeLimitMs: 5 * 3_600_000,
 };
+
+const list = (text: string | undefined, or: number[]) =>
+  text ? text.split(',').map(Number) : or;
 
 /** The spec of a job: the registered one, unless REHEARSE=1 overrides a number by name (TRUTHS="1,2" and so on). */
 export function specOf(env: Record<string, string | undefined>): Spec {
   if (env.REHEARSE !== '1') return REGISTERED;
-  const list = (name: string, or: number[]) =>
-    env[name] ? env[name].split(',').map(Number) : or;
   const one = (name: string, or: number) => Number(env[name] ?? or);
+  const truths = list(env.TRUTHS, [1, 2, 3]);
+  if (truths.some((t) => t >= FIRST_NEW_TRUTH))
+    throw new Error('detfit check: a rehearsal may not draw a new truth');
   return {
-    truths: list('TRUTHS', [1, 2, 3]),
+    cardJobs: Object.fromEntries(
+      SET_NAMES.map((set) => [set, { set, truths }]),
+    ),
+    accuracyCards: one('ACCURACY_CARDS', REGISTERED.accuracyCards),
     gate0Photons: one('GATE0_PHOTONS', REGISTERED.gate0Photons),
     truthPhotons: one('TRUTH_PHOTONS', REGISTERED.truthPhotons),
     predictPhotons: one('PREDICT_PHOTONS', REGISTERED.predictPhotons),
     prusaPhotons: one('PRUSA_PHOTONS', REGISTERED.prusaPhotons),
-    syntheticSeeds: list('SEEDS', REGISTERED.syntheticSeeds),
-    prusaSeeds: list('SEEDS', REGISTERED.prusaSeeds),
-    lofoSeeds: list('SEEDS', REGISTERED.lofoSeeds),
+    syntheticSeeds: list(env.SEEDS, REGISTERED.syntheticSeeds),
+    prusaSeeds: list(env.SEEDS, REGISTERED.prusaSeeds),
+    lofoSeeds: list(env.SEEDS, REGISTERED.lofoSeeds),
+    storedCommit: env.STORED_COMMIT ?? 'local',
     dTimeLimitMs: 60_000 * one('DEADLINE_MIN', 300),
   };
 }
-
 /** Inverse of the standard normal distribution for a tail p below 0.02425 (Acklam's rational approximation). */
 function normalTail(p: number): number {
   const q = Math.sqrt(-2 * Math.log(p));
@@ -132,6 +189,8 @@ export interface FitRecord {
   /** fit seed, arm T only */
   seed?: number;
   seconds: number;
+  /** arm D: parameters held on their crease at the end */
+  held?: number;
   /** arm D: why the fine stage stopped, and whether that was its tolerance */
   stop?: string;
   converged?: boolean;
@@ -139,8 +198,8 @@ export interface FitRecord {
 
 interface JobRecord {
   commit: string;
-  /** camera cone of D's fine mesh */
-  cone: string;
+  /** D's fine mesh (`meshName`) */
+  mesh: string;
   complete: boolean;
 }
 
@@ -153,6 +212,8 @@ export interface SynthFit extends FitRecord {
 
 export interface SynthJob extends JobRecord {
   kind: 'synthetic';
+  /** the job's name in `Spec.cardJobs` */
+  name: string;
   set: string;
   truthPhotons: number;
   predictPhotons: number;

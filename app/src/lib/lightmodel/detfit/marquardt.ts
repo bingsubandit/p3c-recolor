@@ -7,6 +7,14 @@
 //
 // Stop: the Gauss-Newton decrement -g'd/2 is the decrease of the cost that the linear model still expects. With
 // residuals in units of the noise, a remaining decrease D means a remaining step of sqrt(2 D) standard errors.
+//
+// Creases: where a residual is continuous but its slope jumps at a known value of one parameter, that value is treated
+// as a temporary bound (the active set for piecewise differentiable functions: Bartels, Conn, Sinclair 1978, SIAM J.
+// Numer. Anal. 15(2); Womersley, Fletcher 1986, J. Optim. Theory Appl. 48). A step ends on a crease it would cross;
+// from there the search takes a side on which the cost falls, and holds the parameter when it falls on neither. Testing
+// one parameter at a time is enough only when each crease belongs to a term of its parameter alone (the directional
+// derivative is then a sum over the parameters, each with its left or right slope), as here: the tied albedo of a
+// filament channel depends on that channel's mu_t only.
 import { solveSpd } from '../leastSquares';
 
 /** initial damping as a share of diag(J'J) */
@@ -19,6 +27,8 @@ export interface Linearised {
   r: number[];
   /** rows = residuals, columns = parameters */
   J: number[][];
+  /** for each parameter exactly on its crease: its column of J for a move below it (J holds the one above) */
+  below?: Map<number, number[]>;
 }
 
 export type StopReason = 'tolerance' | 'stall' | 'cap' | 'deadline';
@@ -26,6 +36,8 @@ export type StopReason = 'tolerance' | 'stall' | 'cap' | 'deadline';
 export interface MarquardtOptions<L extends Linearised> {
   lo: number[];
   hi: number[];
+  /** per parameter the value where the slope of the residual jumps (infinite: nowhere). Default: nowhere. */
+  crease?: number[];
   evaluate: (x: number[]) => Promise<L>;
   /** stop when the expected remaining decrease of the cost is below this */
   tolerance: number;
@@ -42,6 +54,8 @@ export interface MarquardtResult<L extends Linearised> {
   at: L;
   steps: number;
   stop: StopReason;
+  /** the parameters held on their crease at the end: the cost falls on neither side */
+  held: number[];
 }
 
 const halfSquare = (r: number[]) => 0.5 * r.reduce((s, v) => s + v * v, 0);
@@ -59,6 +73,40 @@ function normalEquations({ r, J }: Linearised, n: number) {
   });
   return { g, A };
 }
+
+/**
+ * The smooth piece a step from x may use: J of that piece and the box cut at the creases. On a crease it is the side
+ * where the cost falls (on both: where one parameter alone is expected to gain more). When it falls on neither, the
+ * piece above is taken, whose gradient points at the crease, so the active set holds the parameter there.
+ */
+function pieceAt(
+  x: number[],
+  at: Linearised,
+  box: { lo: number[]; hi: number[] },
+  crease: number[],
+) {
+  const J = at.J.map((row) => row.slice());
+  const lo = box.lo.slice();
+  const hi = box.hi.slice();
+  /** expected decrease (twice) of moving parameter a alone towards `sign`, 0 when the cost does not fall */
+  const gain = (column: number[], sign: number) => {
+    const slope = sign * dot(column, at.r);
+    return slope < 0 ? slope ** 2 / dot(column, column) : 0;
+  };
+  x.forEach((v, a) => {
+    const below = at.below?.get(a);
+    const above = at.J.map((row) => row[a]);
+    const down =
+      v < crease[a] ||
+      (below !== undefined && gain(below, -1) > gain(above, 1));
+    if (down) hi[a] = Math.min(hi[a], crease[a]);
+    else lo[a] = Math.max(lo[a], crease[a]);
+    if (down && below) J.forEach((row, i) => (row[a] = below[i]));
+  });
+  return { r: at.r, J, lo, hi };
+}
+
+type Piece = ReturnType<typeof pieceAt>;
 
 /** Parameters that are not held on a bound by a gradient pointing out of the box. */
 function freeSet(
@@ -107,8 +155,11 @@ export async function marquardt<L extends Linearised>(
   let lambda = LAMBDA_START;
   let raise = 2;
 
+  const crease = o.crease ?? x0.map(() => -Infinity);
+
   /** One accepted step: false when no trial lowered the cost. */
   const step = async (
+    piece: Piece,
     A: number[][],
     g: number[],
     free: number[],
@@ -120,10 +171,10 @@ export async function marquardt<L extends Linearised>(
       if (d) {
         const xn = x.slice();
         free.forEach((a, i) => {
-          xn[a] = Math.min(o.hi[a], Math.max(o.lo[a], x[a] + d[i]));
+          xn[a] = Math.min(piece.hi[a], Math.max(piece.lo[a], x[a] + d[i]));
         });
         const expected = linearDecrease(
-          at,
+          piece,
           xn.map((v, a) => v - x[a]),
         );
         const next = await o.evaluate(xn);
@@ -145,8 +196,9 @@ export async function marquardt<L extends Linearised>(
   };
 
   for (let steps = 0; ; steps++) {
-    const { g, A } = normalEquations(at, x.length);
-    const free = freeSet(x, g, o.lo, o.hi);
+    const piece = pieceAt(x, at, o, crease);
+    const { g, A } = normalEquations(piece, x.length);
+    const free = freeSet(x, g, piece.lo, piece.hi);
     const newton = dampedStep(A, g, free, 0);
     const remaining = newton
       ? -0.5 *
@@ -156,13 +208,22 @@ export async function marquardt<L extends Linearised>(
         )
       : Infinity;
     const converged = remaining < o.tolerance;
-    const end = (stop: StopReason) => ({ x, at, steps, stop });
+    const held = x.flatMap((v, a) =>
+      v === crease[a] && !free.includes(a) ? [a] : [],
+    );
+    const end = (stop: StopReason) => ({ x, at, steps, stop, held });
     if (free.length === 0) return end('tolerance');
     if (converged && steps >= o.minSteps) return end('tolerance');
     if (steps === o.maxSteps) return end('cap');
     if (o.expired?.()) return end('deadline');
     // inside the tolerance one trial is enough: no damping can be expected to find more
-    const accepted = await step(A, g, free, converged ? 1 : MAX_REJECTED);
+    const accepted = await step(
+      piece,
+      A,
+      g,
+      free,
+      converged ? 1 : MAX_REJECTED,
+    );
     o.onStep?.(steps + 1, at);
     if (accepted) continue;
     if (converged) return end('tolerance');

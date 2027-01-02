@@ -1,8 +1,9 @@
-// The verdict of the deterministic card fit's test (project/research/detfit-registration-2027-01.md): reads every
-// job's output under FITDET_IN (searched with its folders: the unzipped artifacts of all runs) and prints each gate
-// and the overall verdict. Run on any machine, it fits nothing.
+// The verdict of the repaired card fit's check (project/research/detfit2-registration-2027-01.md): reads every job's
+// output under FITDET_IN (searched with its folders: the unzipped artifacts of all runs) and the first check's part P
+// under FITDET_STORED, and prints each gate and the overall verdict. Run on any machine, it fits nothing.
 //
-// Environment: FITDET_IN, SIM_OUT. For rehearsals only, with REHEARSE=1: TRUTHS, SEEDS and the photon counts.
+// Environment: FITDET_IN, FITDET_STORED, SIM_OUT. For rehearsals only, with REHEARSE=1: TRUTHS, ACCURACY_CARDS, SEEDS,
+// STORED_COMMIT and the photon counts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -12,11 +13,14 @@ import { prusaSetOf } from './lib/fitdetPrusaRun';
 import { readRecords } from './lib/fitdetRead';
 import { analyse, formatAnalysis } from './lib/fitdetStats';
 
-it('deterministic card fit, verdict', () => {
-  const dir = process.env.FITDET_IN;
-  if (!dir) throw new Error('set FITDET_IN to the folder of the job outputs');
+it('repaired card fit, verdict', () => {
+  const { FITDET_IN: dir, FITDET_STORED: stored } = process.env;
+  if (!dir || !stored)
+    throw new Error(
+      'set FITDET_IN and FITDET_STORED to the folders of the job outputs',
+    );
   const result = analyse({
-    ...readRecords(dir),
+    ...readRecords(dir, stored),
     spec: specOf(process.env),
     gate0Cells: Object.fromEntries(
       SET_NAMES.map((set) => [

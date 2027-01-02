@@ -18,7 +18,7 @@ import { MC_TARGET_DE00 } from '../photonBudget';
 import type { CellOptions } from '../v2/cell2d';
 import { buildKernelInput } from '../v2/predict';
 import type { KernelInput, ModelV2 } from '../v2/types';
-import { tieAlbedo } from './albedo';
+import { tieAlbedo, tieCrease } from './albedo';
 import { marquardt, type Linearised, type StopReason } from './marquardt';
 import {
   solveRowsHere,
@@ -41,15 +41,18 @@ export const DET_COARSE: CellOptions = {
   tol: 1e-4,
 };
 /**
- * Fine stage. The camera cone is the one the solver gate holds against the kernel (sims/fitdet-gate0.sim.ts): 8 x 48,
- * after 6 x 24 failed it.
+ * Fine stage, held against the kernel by the solver gate (sims/fitdet-gate0.sim.ts). Thin strips need what is finer
+ * here than the solver's defaults: polar and azimuth nodes, z elements graded from the faces of each sub-layer, and a
+ * camera cone split at zero slope along z, where the camera rays are a sharp function of the slope.
  */
 export const DET_FINE: CellOptions = {
-  n: 6,
-  nPhi: 10,
-  coneNs: 8,
-  conePh: 48,
-  tauZ: 0.15,
+  n: 12,
+  nPhi: 14,
+  coneNs: 2,
+  conePh: 64,
+  coneDisk: true,
+  tauZ: 0.05,
+  rhoZ: 2,
   tau0: 0.2,
   hx: 0.2,
   tol: 1e-5,
@@ -92,6 +95,8 @@ export interface DetFitResult extends FitResult {
   /** false: the fine stage stopped for another reason than its tolerance; the result must not pass as converged */
   converged: boolean;
   stop: StopReason;
+  /** parameters the fine stage ended with held on their crease (albedo.ts) */
+  heldCreases: number;
   /** accepted steps of the coarse and the fine stage */
   coarseSteps: number;
   fineSteps: number;
@@ -130,16 +135,30 @@ function makeRow(m: ModelV2, obs: Observation): Row {
 /** The parameter point as optics: mu_t from x, albedo tied to each filament's pure patch. */
 class Optics {
   readonly model: ModelV2;
-  /** d albedo / d ln mu_t per key */
+  /** d albedo / d ln mu_t per key; on the crease of the key the one above it (below it is 0) */
   readonly dAlb: number[];
+  /** crease of each key (albedo.ts); -Infinity without a pure patch */
+  readonly crease: number[];
   private readonly keys: Key[];
   private readonly targets: (RGB | undefined)[];
 
-  constructor(model0: Model, keys: Key[], targets: (RGB | undefined)[]) {
+  constructor(
+    model0: Model,
+    keys: Key[],
+    targets: (RGB | undefined)[],
+    lo: number[],
+    hi: number[],
+  ) {
     this.model = engineModel(model0);
     this.keys = keys;
     this.targets = targets;
     this.dAlb = keys.map(() => 0);
+    this.crease = keys.map(({ f, c }, k) => {
+      const target = targets[f]?.[c];
+      return target === undefined
+        ? -Infinity
+        : tieCrease(this.model, f, c, target, lo[k], hi[k]);
+    });
   }
 
   moveTo(x: number[]): void {
@@ -150,7 +169,7 @@ class Optics {
       if (target === undefined) return;
       const tied = tieAlbedo(this.model, f, c, target);
       optics.alb[c] = tied.alb;
-      this.dAlb[k] = tied.dAlbDlnMu;
+      this.dAlb[k] = x[k] < this.crease[k] ? 0 : tied.dAlbDlnMu;
     });
   }
 }
@@ -221,13 +240,14 @@ function rowJacobian(
   x: number[],
   lin: RGB,
   channels: RowResult[],
+  dAlb: number[],
 ): number[][] {
   // d linear RGB / d parameter, per channel
   const dLin = channels.map((solved, c) =>
     p.keys.map((key, k) => {
       if (key.c !== c || !row.obs.slots.includes(key.f)) return 0;
       const byMut = solved.dMut[key.f] * Math.exp(x[k]);
-      return byMut + solved.dAlb[key.f] * p.optics.dAlb[k];
+      return byMut + solved.dAlb[key.f] * dAlb[k];
     }),
   );
   return residualSlopes(lin, row.lab).map((dr) =>
@@ -248,19 +268,28 @@ async function linearise(
   const solved = await p.solveRows(frozenMeshJobs(p, cell, meshes));
   const r: number[] = [];
   const J: number[][] = [];
+  // a parameter exactly on its crease has a second column, for a move below it: the albedo then stays
+  const onCrease = x.flatMap((v, k) => (v === p.optics.crease[k] ? [k] : []));
+  const dAlbBelow = p.optics.dAlb.map((v, k) => (onCrease.includes(k) ? 0 : v));
+  const JBelow: number[][] = [];
   const lins: RGB[] = [];
   p.rows.forEach((row, i) => {
     const channels = solved.slice(3 * i, 3 * i + 3);
     const lin = channels.map((s) => s.value) as RGB;
     lins.push(lin);
     r.push(...residual(lin, row.lab));
-    J.push(...rowJacobian(p, row, x, lin, channels));
+    J.push(...rowJacobian(p, row, x, lin, channels, p.optics.dAlb));
+    if (onCrease.length)
+      JBelow.push(...rowJacobian(p, row, x, lin, channels, dAlbBelow));
   });
   x.forEach((v, k) => {
     r.push((v - p.x0[k]) / p.priorSigma);
-    J.push(x.map((_, j) => (j === k ? 1 / p.priorSigma : 0)));
+    const prior = x.map((_, j) => (j === k ? 1 / p.priorSigma : 0));
+    J.push(prior);
+    if (onCrease.length) JBelow.push(prior);
   });
-  return { r, J, lins };
+  const below = new Map(onCrease.map((k) => [k, JBelow.map((row) => row[k])]));
+  return { r, J, below, lins };
 }
 
 /** Predictions of rows for optics as they are (no albedo tie). */
@@ -315,17 +344,22 @@ async function fitCore(
   const expired =
     limit === undefined ? undefined : () => performance.now() - begun >= limit;
   const keys = targets.flatMap((f) => [0, 1, 2].map((c) => ({ f, c })));
+  const x0 = keys.map(({ f, c }) => Math.log(model0.filaments[f].mut[c]));
+  const lo = x0.map((v) => v - Math.log(settings.muBox));
+  const hi = x0.map((v) => v + Math.log(settings.muBox));
   const optics = new Optics(
     model0,
     keys,
     model0.filaments.map((_, f) => pureTarget(model0, obs, f)),
+    lo,
+    hi,
   );
   const all = obs.map((o) => makeRow(optics.model, o));
   const inScope = (row: Row) => row.obs.slots.some((s) => targets.includes(s));
   const p: Problem = {
     rows: all.filter(inScope),
     keys,
-    x0: keys.map(({ f, c }) => Math.log(model0.filaments[f].mut[c])),
+    x0,
     priorSigma: opts.priorSigma ?? settings.priorSigma,
     optics,
     solveRows: opts.solveRows ?? solveRowsHere,
@@ -339,13 +373,12 @@ async function fitCore(
     fine,
   );
 
-  const lo = p.x0.map((v) => v - Math.log(settings.muBox));
-  const hi = p.x0.map((v) => v + Math.log(settings.muBox));
   const runStage = (x: number[], stage: 0 | 1) => {
     const frozen = new Map<number, Float64Array>();
     return marquardt(x, {
       lo,
       hi,
+      crease: optics.crease,
       evaluate: (at) => linearise(p, at, meshes[stage], frozen),
       tolerance: opts.tolerance ?? DET_TOLERANCE,
       // the fine mesh decides the result: at least one step on it
@@ -380,6 +413,7 @@ async function fitCore(
     after: all.map((row, i) => deltaE00(linToLab(afterLin[i]), row.lab)),
     converged: result.stop === 'tolerance',
     stop: result.stop,
+    heldCreases: result.held.length,
     coarseSteps: coarse.steps,
     fineSteps: result.steps,
   };

@@ -4,11 +4,12 @@ import {
   syntheticCard,
 } from '../../../../tests/helpers/detFitSets';
 import { deltaE00, linToLab, type RGB } from '../../color';
-import type { Observation } from '../calibrate';
+import { fitSearchSettings, type Observation } from '../calibrate';
 import { engineModel, engineObs } from '../engine';
-import type { Model } from '../model';
+import { cloneModel, type Model } from '../model';
 import type { CellOptions } from '../v2/cell2d';
 import { buildKernelInput } from '../v2/predict';
+import { tieAlbedo, tieCrease } from './albedo';
 import { fitAllDet } from './detFit';
 import { solveRow, solveRowsHere, type RowSolver } from './rows';
 
@@ -161,6 +162,63 @@ describe('deterministic card fit', () => {
     const pure = wall(fit.model, { slots: [1], ratios: [1] });
     for (const c of [0, 1, 2])
       expect(pure[c]).toBeCloseTo(model.measuredBase?.[1][c] as number, 6);
+  });
+
+  it('ends by its tolerance on a crease of a small card', async () => {
+    const { model } = syntheticCard('translucent');
+    const f = 0;
+    const base = model.measuredBase?.[f] as RGB;
+    // the mix with white is read brighter than the optics allow at the crease of one channel
+    const mix = { slots: [f, 4], ratios: [0.5, 0.5] };
+    const observations: Observation[] = [
+      { slots: [f], ratios: [1], angle: 90, measuredLin: base },
+      {
+        ...mix,
+        angle: 90,
+        measuredLin: wall(model, mix).map((v) =>
+          Math.min(0.95, 1.3 * v),
+        ) as RGB,
+      },
+    ];
+    const fit = await fitAllDet(model, observations, {
+      meshes: MESHES,
+      free: [f],
+    });
+    expect(fit.stop).toBe('tolerance');
+    expect(fit.heldCreases).toBe(1);
+
+    const x0 = model.filaments[f].mut.map(Math.log);
+    const x = fit.model.filaments[f].mut.map(Math.log);
+    const span = Math.log(fitSearchSettings().muBox);
+    const crease = base.map((target, c) =>
+      tieCrease(engineModel(model), f, c, target, x0[c] - span, x0[c] + span),
+    );
+    const held = x.findIndex((v, c) => Math.abs(v - crease[c]) < 1e-12);
+    expect(held).toBeGreaterThanOrEqual(0);
+
+    /** the cost at ln mu_t `at`, with the albedo tied to the pure patch */
+    const cost = (at: number[]) => {
+      const moved = cloneModel(fit.model);
+      const engine = engineModel(moved);
+      for (const c of [0, 1, 2]) {
+        engine.filaments[f].mut[c] = moved.filaments[f].mut[c] = Math.exp(
+          at[c],
+        );
+        moved.filaments[f].alb[c] = tieAlbedo(engine, f, c, base[c]).alb;
+      }
+      const data = observations.map((o) =>
+        deltaE00(linToLab(wall(moved, o)), linToLab(o.measuredLin)),
+      );
+      const prior = at.map(
+        (v, c) => (v - x0[c]) / fitSearchSettings().priorSigma,
+      );
+      return 0.5 * [...data, ...prior].reduce((a, v) => a + v * v, 0);
+    };
+    const here = cost(x);
+    for (const h of [-1e-4, 1e-4]) {
+      const at = x.map((v, c) => (c === held ? v + h : v));
+      expect(cost(at), `step ${h}`).toBeGreaterThan(here);
+    }
   });
 
   it('rejects a sloped observation', async () => {

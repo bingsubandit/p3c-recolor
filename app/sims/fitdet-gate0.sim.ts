@@ -1,12 +1,12 @@
-// Gate 0 of the deterministic card fit (project/research/detfit-registration-2027-01.md): does the cell solver of the
-// fine stage agree with the Monte Carlo kernel? Every mixed card cell of one set at 4 fresh parameter draws and one
-// draw each at mu_t x 0.3 and x 3, at 12 million photons:
+// E0 of the repaired card fit's check (project/research/detfit2-registration-2027-01.md): does the cell solver on the
+// fine mesh agree with the Monte Carlo kernel? Every mixed card cell of one set at 4 new parameter draws and one draw
+// each at mu_t x 0.3 and x 3, at 12 million photons:
 //   |solver - kernel| <= max(k standard errors, 0.5 %) per channel,
-// k from the count of all comparisons of the five sets (gate0Sigmas). The first run, at the 6 x 24 camera cone and
-// 3 million photons, failed; this is the one run at 8 x 48. Not to be dispatched before the registration is committed.
+// k from the count of all comparisons of the five sets (gate0Sigmas). Not to be dispatched before the registration is
+// committed and reviewed.
 //
-// Environment: SET (brown | cmy | translucent | dark | matte), SIM_OUT. For rehearsals only: ONLY_DRAW and ONLY_CELL
-// (indices), PHOTONS.
+// Environment: SET (brown | cmy | translucent | dark | matte), SIM_OUT. For rehearsals only, with REHEARSE=1 (the seen
+// draws of the first check): ONLY_DRAW and ONLY_CELL (indices), GATE0_PHOTONS.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
@@ -20,23 +20,25 @@ import {
   syntheticCard,
   type CardCell,
 } from '../tests/helpers/detFitSets';
-import { commitId, gate0Sigmas, REGISTERED, SET_NAMES } from './lib/fitdet';
+import {
+  commitId,
+  GATE0_DRAW_LIST,
+  gate0Sigmas,
+  meshName,
+  REHEARSAL_DRAW_LIST,
+  SET_NAMES,
+  specOf,
+} from './lib/fitdet';
 import type { Model } from '../src/lib/lightmodel/model';
 
-// not 201 to 206: rehearsals computed cells of those draws before the registration
-const DRAWS = [
-  { seed: 211, scale: 1 },
-  { seed: 212, scale: 1 },
-  { seed: 213, scale: 1 },
-  { seed: 214, scale: 1 },
-  { seed: 215, scale: 0.3 },
-  { seed: 216, scale: 3 },
-];
 const KERNEL_SEED = 20270101;
 const RELATIVE_LIMIT = 0.005;
 
+const rehearsal = process.env.REHEARSE === '1';
 const only = (name: string, i: number) =>
-  process.env[name] === undefined || Number(process.env[name]) === i;
+  !rehearsal ||
+  process.env[name] === undefined ||
+  Number(process.env[name]) === i;
 
 function compare(
   model: Model,
@@ -67,8 +69,9 @@ function compare(
 
 it('gate 0: the cell solver against the kernel', () => {
   const set = process.env.SET ?? 'brown';
-  const coneName = `${DET_FINE.coneNs}x${DET_FINE.conePh}`;
-  const photons = Number(process.env.PHOTONS ?? REGISTERED.gate0Photons);
+  const mesh = meshName(DET_FINE);
+  const photons = specOf(process.env).gate0Photons;
+  const draws = rehearsal ? REHEARSAL_DRAW_LIST : GATE0_DRAW_LIST;
   const sigmas = gate0Sigmas(
     SET_NAMES.reduce(
       (n, name) =>
@@ -78,7 +81,7 @@ it('gate 0: the cell solver against the kernel', () => {
   );
   const out = process.env.SIM_OUT ?? '.';
   mkdirSync(out, { recursive: true });
-  const file = join(out, `gate0-${set}-${coneName}.md`);
+  const file = join(out, `gate0-${set}-${mesh}.md`);
   writeFileSync(file, '');
   const print = (line: string) => {
     console.log(line);
@@ -91,7 +94,7 @@ it('gate 0: the cell solver against the kernel', () => {
   print('|---|---|---|---|---|---|---|---|---|---|---|---|');
   let compared = 0;
   let failed = 0;
-  DRAWS.forEach((draw, d) => {
+  draws.forEach((draw, d) => {
     if (!only('ONLY_DRAW', d)) return;
     const drawn = drawOptics(model, draw.seed, draw.scale);
     cells.forEach((cell, i) => {
@@ -113,6 +116,6 @@ it('gate 0: the cell solver against the kernel', () => {
     });
   });
   print(
-    `GATE0 ${set} cone ${coneName} photons ${photons} sigmas ${sigmas.toFixed(4)} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
+    `GATE0 ${set} mesh ${mesh} photons ${photons} sigmas ${sigmas.toFixed(4)} commit ${commitId()}: ${failed ? 'FAIL' : 'PASS'} (${failed} of ${compared} cells failed)`,
   );
 });

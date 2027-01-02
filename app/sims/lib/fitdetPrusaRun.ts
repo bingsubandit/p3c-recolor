@@ -1,4 +1,5 @@
-// One split of part P: both arms fitted on the training mixes and scored on the test mixes.
+// One split of part P: arm D fitted on the training mixes and scored on the test mixes. T's fits are the stored ones of
+// the first check; a rehearsal can fit T too (`seeds`).
 import { uncalibratedModel } from '../../scripts/benchLib';
 import { deltaE00, labToLin, type RGB } from '../../src/lib/color';
 import { fitAll, type Observation } from '../../src/lib/lightmodel/calibrate';
@@ -11,6 +12,7 @@ import type { Model } from '../../src/lib/lightmodel/model';
 import {
   commitId,
   inventedPrusa,
+  meshName,
   predictLab,
   readPrusaSet,
   type PrusaJob,
@@ -24,6 +26,10 @@ import { rowPool } from './fitdetPool';
 /** The fitting set, or invented rows of its shape in a rehearsal: a rehearsal never fits Prusa's rows. */
 export const prusaSetOf = (env: Record<string, string | undefined>) =>
   env.REHEARSE === '1' ? inventedPrusa() : readPrusaSet('prusa-fitting');
+
+/** Whether a rehearsal fits T as well as D. The registered run never does. */
+export const fitsT = (env: Record<string, string | undefined>) =>
+  env.REHEARSE === '1' && env.FIT_T === '1';
 
 /** The start of the Dec 16 runs: the legacy rule. */
 function startModel(set: PrusaSet): Model {
@@ -51,7 +57,7 @@ export async function runPrusaJob(
     kind,
     job: number,
     commit: commitId(),
-    cone: `${DET_FINE.coneNs}x${DET_FINE.conePh}`,
+    mesh: meshName(DET_FINE),
     complete: false,
     predictPhotons: spec.prusaPhotons,
     splits: [],
@@ -94,6 +100,7 @@ export async function runPrusaJob(
         seconds,
         stop: det?.stop,
         converged: det?.converged,
+        held: det?.heldCreases,
         errors,
       });
       writeRecord(name, job);

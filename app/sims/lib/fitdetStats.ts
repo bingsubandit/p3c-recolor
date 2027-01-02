@@ -1,21 +1,23 @@
-// Every statistic, bound and verdict of the deterministic card fit's test
-// (project/research/detfit-registration-2027-01.md), from the job records alone. A gate whose records are missing,
+// Every statistic, bound and verdict of the repaired card fit's check
+// (project/research/detfit2-registration-2027-01.md), from the job records alone. A gate whose records are missing,
 // incomplete, duplicated or not of one run gives "no verdict", never "pass".
 import { deltaE00, type Lab } from '../../src/lib/color';
+import { DET_FINE } from '../../src/lib/lightmodel/detfit/detFit';
 import {
   EVAL_MIXES,
   FOLDS,
   GATE0_DRAWS,
-  GATE0_FIRST_COMMIT,
   gate0Sigmas,
   LOFO_PARTS,
   lofoFilaments,
   lofoTest,
+  meshName,
   prusaFolds,
   READINGS,
   SET_NAMES,
   uniforms,
   type Arm,
+  type CardJob,
   type PrusaJob,
   type PrusaSet,
   type Spec,
@@ -33,12 +35,12 @@ export interface Gate {
 
 export interface Gate0Record {
   set: string;
-  cone: string;
+  mesh: string;
   photons: number;
   failed: number;
   compared: number;
-  /** standard errors allowed (absent in the records of the first run) */
-  sigmas?: number;
+  /** standard errors allowed */
+  sigmas: number;
   commit: string;
 }
 
@@ -50,6 +52,9 @@ export interface Inputs {
   synthetic: SynthJob[];
   prusa: PrusaJob[];
   lofo: PrusaJob[];
+  /** the records of the first check's part P: its T fits are what D is compared with */
+  storedPrusa: PrusaJob[];
+  storedLofo: PrusaJob[];
   prusaSet: PrusaSet;
 }
 
@@ -60,15 +65,15 @@ export interface Analysis {
   reported: string[];
 }
 
-/** the cone of gate 0's first run, which failed, and of the one run that may pass */
-const FIRST_CONE = '6x24';
-export const CONE = '8x48';
+/** D's fine mesh */
+export const MESH = meshName(DET_FINE);
 /** S2: release gate of R */
 const RELEASE_DE00 = 1.5;
 /** S3: a third of the photo noise, as registered */
 const NUMERICAL_DE00 = 0.43;
-/** S5: dev-box seconds of one fit on one thread */
+/** E3: dev-box seconds of the median fit, and of any fit (twice the median's limit: an assumption, not a study) */
 const TIME_LIMIT_S = 90;
+const SINGLE_LIMIT_S = 180;
 /** dev-box seconds of the reference fit of a synthetic job (`referenceSeconds` on the dev box) */
 export const DEV_REFERENCE_SECONDS = 18.9;
 /** P1, P2: accepted inflation from numerical noise (photonBudget.ts, sqrt(1 + 1/9) - 1) */
@@ -96,7 +101,9 @@ export const passes = {
     atMost(sameUpper, MARGIN * sameT) &&
     atMost(dMedian, RELEASE_DE00),
   s3: (worst: number) => atMost(worst, NUMERICAL_DE00),
-  s5: (medians: number[]) => medians.every((m) => atMost(m, TIME_LIMIT_S)),
+  e3: (medians: number[], slowest: number) =>
+    medians.every((m) => atMost(m, TIME_LIMIT_S)) &&
+    atMost(slowest, SINGLE_LIMIT_S),
   p: (upper: number, tMean: number) => atMost(upper, MARGIN * tMean),
 };
 
@@ -148,7 +155,7 @@ export function clusterUpper(
 /** The GATE0 line of a gate-0 job's table. */
 export function parseGate0(text: string): Gate0Record | undefined {
   const m =
-    /^GATE0 (\S+) cone (\S+) photons (\d+)(?: sigmas ([\d.]+))? commit (\S+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
+    /^GATE0 (\S+) mesh (\S+) photons (\d+) sigmas ([\d.]+) commit (\S+): (PASS|FAIL) \((\d+) of (\d+) cells failed\)$/m.exec(
       text,
     );
   if (!m) return undefined;
@@ -156,40 +163,31 @@ export function parseGate0(text: string): Gate0Record | undefined {
   if ((m[6] === 'PASS') !== (failed === 0)) return undefined;
   return {
     set: m[1],
-    cone: m[2],
+    mesh: m[2],
     photons: Number(m[3]),
+    sigmas: Number(m[4]),
+    commit: m[5],
     failed,
     compared: Number(m[8]),
-    ...(m[4] ? { sigmas: Number(m[4]) } : {}),
-    commit: m[5],
   };
 }
 
-/**
- * The verdict of the run at 8 x 48, all five sets at one commit. Records of the failed first run may lie beside them,
- * at their own commit only; any other record gives no verdict.
- */
+/** E0: all five sets on D's fine mesh at one commit. Any other record gives no verdict. */
 function gate0(inputs: Inputs): Gate & { commit?: string } {
-  const name = 'Gate 0';
+  const name = 'E0';
   const none = (detail: string): Gate => ({
     name,
     verdict: 'no verdict',
     detail,
   });
-  const run = inputs.gate0.filter((g) => g.cone === CONE);
-  const stray = inputs.gate0.filter(
-    (g) =>
-      g.cone !== CONE &&
-      (g.cone !== FIRST_CONE || g.commit !== GATE0_FIRST_COMMIT),
-  );
+  const run = inputs.gate0;
+  const stray = run.filter((g) => g.mesh !== MESH);
   if (stray.length)
     return none(
-      `records of another run: ${stray.map((g) => `${g.set} ${g.cone} ${g.commit}`).join(', ')}`,
+      `records of another mesh: ${stray.map((g) => `${g.set} ${g.mesh}`).join(', ')}`,
     );
   const commits = [...new Set(run.map((g) => g.commit))];
   if (commits.length > 1) return none('records of several commits');
-  if (commits[0] === GATE0_FIRST_COMMIT)
-    return none(`a ${CONE} record at the commit of the first run`);
   const sigmas = gate0Sigmas(
     SET_NAMES.reduce((n, set) => n + inputs.gate0Cells[set], 0),
   );
@@ -202,23 +200,21 @@ function gate0(inputs: Inputs): Gate & { commit?: string } {
       found.length !== 1 ||
       g.photons !== inputs.spec.gate0Photons ||
       g.compared !== GATE0_DRAWS * inputs.gate0Cells[set] ||
-      g.sigmas?.toFixed(4) !== sigmas.toFixed(4)
+      g.sigmas.toFixed(4) !== sigmas.toFixed(4)
     )
       missing.push(set);
     else if (g.failed) failed.push(`${set} (${g.failed})`);
   }
   if (missing.length)
-    return none(
-      `missing, doubled or of other settings at ${CONE}: ${missing.join(', ')}`,
-    );
+    return none(`missing, doubled or of other settings: ${missing.join(', ')}`);
   return failed.length
     ? {
         name,
         verdict: 'fail',
-        detail: `cells fail at ${CONE}: ${failed.join(', ')}`,
+        detail: `cells fail on ${MESH}: ${failed.join(', ')}`,
         commit: commits[0],
       }
-    : { name, verdict: 'pass', detail: `cone ${CONE}`, commit: commits[0] };
+    : { name, verdict: 'pass', detail: `mesh ${MESH}`, commit: commits[0] };
 }
 
 // ---- completeness
@@ -248,22 +244,39 @@ const armsOf = (seeds: number[], others: Arm[]) => [
   ...others.map((arm) => ({ arm })),
 ];
 
-function syntheticProblem(inputs: Inputs, set: string): string | undefined {
+/** The truth numbers of a set over all jobs, and those that get every arm. */
+const truthsOf = (spec: Spec, set: string) =>
+  Object.values(spec.cardJobs)
+    .filter((j) => j.set === set)
+    .flatMap((j) => j.truths)
+    .sort((a, b) => a - b);
+
+const isAccuracyCard = (spec: Spec, set: string, truth: number) =>
+  truthsOf(spec, set).slice(0, spec.accuracyCards).includes(truth);
+
+function syntheticProblem(
+  inputs: Inputs,
+  name: string,
+  { set, truths }: CardJob,
+): string | undefined {
   const { spec } = inputs;
-  const jobs = inputs.synthetic.filter((j) => j.set === set);
-  if (jobs.length !== 1) return `${set}: ${jobs.length} records`;
+  const jobs = inputs.synthetic.filter((j) => j.name === name);
+  if (jobs.length !== 1) return `${name}: ${jobs.length} records`;
   const [job] = jobs;
   if (
     !job.complete ||
+    job.set !== set ||
     job.truthPhotons !== spec.truthPhotons ||
     job.predictPhotons !== spec.predictPhotons ||
     !(job.referenceSeconds > 0)
   )
-    return `${set}: incomplete or other settings`;
-  const want = armsOf(spec.syntheticSeeds, ['D', 'Dfine', 'Dtruth']);
+    return `${name}: incomplete or other settings`;
   let count = 0;
-  for (const truth of spec.truths) {
-    if (!finiteLab(job.truthLab[truth])) return `${set}: truth ${truth}`;
+  for (const truth of truths) {
+    if (!finiteLab(job.truthLab[truth])) return `${name}: truth ${truth}`;
+    const want = isAccuracyCard(spec, set, truth)
+      ? armsOf(spec.syntheticSeeds, ['D', 'Dfine', 'Dtruth'])
+      : armsOf([], ['D']);
     for (const reading of READINGS) {
       const fits = job.fits.filter(
         (f) => f.truth === truth && f.reading === reading,
@@ -271,12 +284,17 @@ function syntheticProblem(inputs: Inputs, set: string): string | undefined {
       count += fits.length;
       if (
         !exactly(fits, want) ||
-        !fits.every((f) => finiteLab(f.lab) && finite(f.seconds))
+        !fits.every(
+          (f) =>
+            finiteLab(f.lab) &&
+            finite(f.seconds) &&
+            (f.arm !== 'D' || finite(f.held ?? NaN)),
+        )
       )
-        return `${set}: fits of truth ${truth} reading ${reading}`;
+        return `${name}: fits of truth ${truth} reading ${reading}`;
     }
   }
-  if (count !== job.fits.length) return `${set}: unexpected fits`;
+  if (count !== job.fits.length) return `${name}: unexpected fits`;
   return undefined;
 }
 
@@ -302,13 +320,19 @@ function prusaProblem(
   inputs: Inputs,
   kind: 'prusa' | 'lofo',
   j: number,
+  stored: boolean,
 ): string | undefined {
-  const label = `${kind} job ${j}`;
-  const jobs = inputs[kind].filter((x) => x.job === j);
+  const label = `${stored ? 'stored ' : ''}${kind} job ${j}`;
+  const records = stored
+    ? inputs[kind === 'prusa' ? 'storedPrusa' : 'storedLofo']
+    : inputs[kind];
+  const jobs = records.filter((x) => x.job === j);
   if (jobs.length !== 1) return `${label}: ${jobs.length} records`;
   const [job] = jobs;
   if (!job.complete || job.predictPhotons !== inputs.spec.prusaPhotons)
     return `${label}: incomplete or other settings`;
+  if (stored && !job.commit.startsWith(inputs.spec.storedCommit))
+    return `${label}: of another commit`;
   const expected = expectedSplits(inputs, kind, j);
   if (job.splits.length !== expected.length) return `${label}: splits`;
   for (const e of expected) {
@@ -316,7 +340,7 @@ function prusaProblem(
     if (
       !split ||
       split.testIds.join() !== e.testIds.join() ||
-      !exactly(split.fits, e.want) ||
+      !exactly(split.fits, stored ? e.want : armsOf([], ['D'])) ||
       !split.fits.every(
         (f) => f.errors.length === e.testIds.length && f.errors.every(finite),
       )
@@ -326,41 +350,47 @@ function prusaProblem(
   return undefined;
 }
 
-/** Records of S and P must come from gate 0's commit (one commit for the whole run) and use its cone. */
+/** The new records must come from E0's commit (one commit for the whole run) and use D's fine mesh. */
 function runProblem(inputs: Inputs, commit: string | undefined): string[] {
   const jobs = [...inputs.synthetic, ...inputs.prusa, ...inputs.lofo];
   const out: string[] = [];
   if (new Set(jobs.map((j) => j.commit)).size > 1)
     out.push('records of several commits');
   if (commit && jobs.some((j) => j.commit !== commit))
-    out.push("records of another commit than gate 0's");
-  if (jobs.some((j) => j.cone !== CONE))
-    out.push(`a record's cone is not ${CONE}`);
+    out.push("records of another commit than E0's");
+  if (jobs.some((j) => j.mesh !== MESH))
+    out.push(`a record's mesh is not ${MESH}`);
   return out;
 }
 
-// ---- part S
+// ---- the cards
 
 interface Card {
   set: string;
+  /** whether it has the arms of E4 to E6 */
+  accuracy: boolean;
   of: (arm: Arm, reading: number) => SynthFit[];
   truth: Lab[];
 }
 
 function cardsOf(inputs: Inputs): Card[] {
-  return SET_NAMES.flatMap((set) => {
-    const job = inputs.synthetic.find((j) => j.set === set) as SynthJob;
-    return inputs.spec.truths.map((truth) => ({
-      set,
-      truth: job.truthLab[truth],
-      of: (arm: Arm, reading: number) =>
-        job.fits
-          .filter(
-            (f) => f.truth === truth && f.reading === reading && f.arm === arm,
-          )
-          .sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0)),
-    }));
-  });
+  return Object.entries(inputs.spec.cardJobs).flatMap(
+    ([name, { set, truths }]) => {
+      const job = inputs.synthetic.find((j) => j.name === name) as SynthJob;
+      return truths.map((truth) => ({
+        set,
+        accuracy: isAccuracyCard(inputs.spec, set, truth),
+        truth: job.truthLab[truth],
+        of: (arm: Arm, reading: number) =>
+          job.fits
+            .filter(
+              (f) =>
+                f.truth === truth && f.reading === reading && f.arm === arm,
+            )
+            .sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0)),
+      }));
+    },
+  );
 }
 
 /** D minus T of the median error to the truth. */
@@ -392,8 +422,9 @@ const against = (card: Card, arm: Arm) =>
 
 const f3 = (v: number) => v.toFixed(3);
 
-function partS(inputs: Inputs, reported: string[]): Gate[] {
-  const cards = cardsOf(inputs);
+function cardGates(inputs: Inputs, reported: string[]): Gate[] {
+  const all = cardsOf(inputs);
+  const cards = all.filter((c) => c.accuracy);
   const d1 = cards.map(accuracy);
   const s2 = cards.map((c) => stability(c, false));
   const d2 = s2.map((s) => s.d - s.t);
@@ -409,21 +440,25 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
         set: job.set,
         converged: f.converged === true,
         stop: f.stop,
+        held: f.held ?? 0,
         seconds: (f.seconds * DEV_REFERENCE_SECONDS) / job.referenceSeconds,
       })),
   );
   const unconverged = dFits.filter((f) => !f.converged);
+  const held = dFits.filter((f) => f.held > 0);
   const overall = median(dFits.map((f) => f.seconds));
+  const slowest = Math.max(...dFits.map((f) => f.seconds));
   const perSet = SET_NAMES.map((set) =>
     median(dFits.filter((f) => f.set === set).map((f) => f.seconds)),
   );
 
   const moved = cards.map((c) => against(c, 'Dtruth'));
   reported.push(
-    `S1 error to the truth, D minus T, by card: ${d1.map(f3).join(' ')}`,
-    `S2 D between readings, median over cards ${f3(dMedian)}; T with different seeds ${f3(median(s2.map((s) => s.t)))}; T with the same seed ${f3(median(same.map((s) => s.t)))}`,
-    `S3 start at the truth ends over ${NUMERICAL_DE00} away: ${moved.filter((m) => m.some((v) => v > NUMERICAL_DE00)).length} of ${cards.length} cards (${moved.flat().filter((v) => v > NUMERICAL_DE00).length} of ${moved.flat().length} fits)`,
-    `S3 reference fits (finer mesh, tighter stop) that ended by tolerance: ${inputs.synthetic.flatMap((j) => j.fits).filter((f) => f.arm === 'Dfine' && f.converged).length} of ${moved.flat().length}`,
+    `E1 D fits with a parameter held on a crease, by set: ${SET_NAMES.map((set) => `${set} ${held.filter((f) => f.set === set).length}`).join(', ')}`,
+    `E4 error to the truth, D minus T, by card: ${d1.map(f3).join(' ')}`,
+    `E5 D between readings, median over cards ${f3(dMedian)}; T with different seeds ${f3(median(s2.map((s) => s.t)))}; T with the same seed ${f3(median(same.map((s) => s.t)))}`,
+    `E6 start at the truth ends over ${NUMERICAL_DE00} away: ${moved.filter((m) => m.some((v) => v > NUMERICAL_DE00)).length} of ${cards.length} cards (${moved.flat().filter((v) => v > NUMERICAL_DE00).length} of ${moved.flat().length} fits)`,
+    `E6 reference fits (finer mesh, tighter stop) that ended by tolerance: ${inputs.synthetic.flatMap((j) => j.fits).filter((f) => f.arm === 'Dfine' && f.converged).length} of ${moved.flat().length}`,
   );
 
   const u1 = tUpper(d1);
@@ -431,29 +466,35 @@ function partS(inputs: Inputs, reported: string[]): Gate[] {
   const u3 = tUpper(d3);
   return [
     {
-      name: 'S1',
-      verdict: verdictOf(passes.s1(u1)),
-      detail: `mean D - T ${f3(mean(d1))}, upper bound ${f3(u1)} (needs below 0)`,
-    },
-    {
-      name: 'S2',
-      verdict: verdictOf(passes.s2(u2, u3, sameT, dMedian)),
-      detail: `different seeds: mean D - T ${f3(mean(d2))}, upper bound ${f3(u2)} (needs below 0); same seed: mean D - T ${f3(mean(d3))}, upper bound ${f3(u3)} (at most ${f3(MARGIN * sameT)} = ${MARGIN} of T's ${f3(sameT)}); D median ${f3(dMedian)} (at most ${RELEASE_DE00})`,
-    },
-    {
-      name: 'S3',
-      verdict: verdictOf(passes.s3(worst)),
-      detail: `largest median distance ${f3(worst)} (at most ${NUMERICAL_DE00})`,
-    },
-    {
-      name: 'S4',
+      name: 'E1',
       verdict: verdictOf(unconverged.length === 0),
       detail: `${dFits.length - unconverged.length} of ${dFits.length} D fits stop by tolerance${unconverged.length ? ` (others: ${unconverged.map((f) => `${f.set} ${f.stop}`).join(', ')})` : ''}`,
     },
     {
-      name: 'S5',
-      verdict: verdictOf(passes.s5([overall, ...perSet])),
-      detail: `dev-box seconds: all ${overall.toFixed(1)}; ${SET_NAMES.map((s, i) => `${s} ${perSet[i].toFixed(1)}`).join(', ')} (at most ${TIME_LIMIT_S})`,
+      name: 'E2',
+      // not a pass or a fail: without a held crease the run says nothing about the repair
+      verdict: held.length ? 'pass' : 'no verdict',
+      detail: `${held.length} D fits end with a parameter held on a crease (needs at least 1)`,
+    },
+    {
+      name: 'E3',
+      verdict: verdictOf(passes.e3([overall, ...perSet], slowest)),
+      detail: `dev-box seconds: median ${overall.toFixed(1)}; ${SET_NAMES.map((s, i) => `${s} ${perSet[i].toFixed(1)}`).join(', ')} (at most ${TIME_LIMIT_S}); slowest ${slowest.toFixed(1)} (at most ${SINGLE_LIMIT_S})`,
+    },
+    {
+      name: 'E4',
+      verdict: verdictOf(passes.s1(u1)),
+      detail: `mean D - T ${f3(mean(d1))}, upper bound ${f3(u1)} (needs below 0)`,
+    },
+    {
+      name: 'E5',
+      verdict: verdictOf(passes.s2(u2, u3, sameT, dMedian)),
+      detail: `different seeds: mean D - T ${f3(mean(d2))}, upper bound ${f3(u2)} (needs below 0); same seed: mean D - T ${f3(mean(d3))}, upper bound ${f3(u3)} (at most ${f3(MARGIN * sameT)} = ${MARGIN} of T's ${f3(sameT)}); D median ${f3(dMedian)} (at most ${RELEASE_DE00})`,
+    },
+    {
+      name: 'E6',
+      verdict: verdictOf(passes.s3(worst)),
+      detail: `largest median distance ${f3(worst)} (at most ${NUMERICAL_DE00})`,
     },
   ];
 }
@@ -466,7 +507,20 @@ function partP(
   name: string,
   reported: string[],
 ): Gate {
-  const splits = inputs[kind].flatMap((j) => j.splits);
+  // T's fits are the stored ones, D's are this run's
+  const stored = inputs[kind === 'prusa' ? 'storedPrusa' : 'storedLofo'];
+  const splits = inputs[kind]
+    .flatMap((j) => j.splits)
+    .map((split) => ({
+      ...split,
+      fits: [
+        ...split.fits,
+        ...stored
+          .flatMap((j) => j.splits)
+          .filter((s) => s.index === split.index)
+          .flatMap((s) => s.fits.filter((f) => f.arm === 'T')),
+      ],
+    }));
   const { mixes, hexes } = inputs.prusaSet;
   /** a mix tested in several splits (P2: once per filament it holds) counts once, with their mean */
   const errorOf = (arm: Arm, id: number) =>
@@ -528,19 +582,30 @@ export function analyse(inputs: Inputs): Analysis {
   const present = (p: (string | undefined)[]) =>
     [...p, ...mixed].filter((x): x is string => x !== undefined);
 
-  const s = present(SET_NAMES.map((set) => syntheticProblem(inputs, set)));
+  const names = Object.keys(inputs.spec.cardJobs);
+  const s = present([
+    ...names.map((name) =>
+      syntheticProblem(inputs, name, inputs.spec.cardJobs[name]),
+    ),
+    ...inputs.synthetic
+      .filter((j) => !names.includes(j.name))
+      .map((j) => `${j.name}: not a job of this run`),
+  ]);
   const gates: Gate[] = [
     { name: first.name, verdict: first.verdict, detail: first.detail },
     ...(s.length
-      ? ['S1', 'S2', 'S3', 'S4', 'S5'].map((n) => noVerdict(n, s))
-      : partS(inputs, reported)),
+      ? ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'].map((n) => noVerdict(n, s))
+      : cardGates(inputs, reported)),
   ];
   for (const [kind, name, count] of [
     ['prusa', 'P1', FOLDS],
     ['lofo', 'P2', LOFO_PARTS],
   ] as const) {
     const problems = present(
-      Array.from({ length: count }, (_, j) => prusaProblem(inputs, kind, j)),
+      Array.from({ length: count }, (_, j) => [
+        prusaProblem(inputs, kind, j, false),
+        prusaProblem(inputs, kind, j, true),
+      ]).flat(),
     );
     gates.push(
       problems.length

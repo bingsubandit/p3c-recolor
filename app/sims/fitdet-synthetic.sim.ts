@@ -1,8 +1,9 @@
-// Part S of the deterministic card fit's test (project/research/detfit-registration-2027-01.md): one set per job.
-// Not to be dispatched before the registration is committed and reviewed.
+// The synthetic cards of the repaired card fit's check (project/research/detfit2-registration-2027-01.md): one job of
+// `Spec.cardJobs` each. Not to be dispatched before the registration is committed and reviewed.
 //
-// Environment: SET (brown | cmy | translucent | dark | matte), SIM_OUT. For rehearsals only, with REHEARSE=1:
-// TRUTHS, SEEDS, TRUTH_PHOTONS, PREDICT_PHOTONS (comma-separated numbers).
+// Environment: JOB (a name of the registered card jobs, e.g. brown-301), SIM_OUT. For rehearsals only, with
+// REHEARSE=1: JOB is a set, and TRUTHS, ACCURACY_CARDS, SEEDS, TRUTH_PHOTONS, PREDICT_PHOTONS (comma-separated
+// numbers; no truth number from 301 on).
 import { it } from 'vitest';
 import { deltaE00, labToLin, linToLab, type RGB } from '../src/lib/color';
 import { fitAll, type Observation } from '../src/lib/lightmodel/calibrate';
@@ -12,6 +13,7 @@ import {
   DET_TOLERANCE,
   fitAllDet,
   type DetFitOptions,
+  type DetFitResult,
 } from '../src/lib/lightmodel/detfit/detFit';
 import type { RowSolver } from '../src/lib/lightmodel/detfit/rows';
 import type { Model } from '../src/lib/lightmodel/model';
@@ -20,7 +22,8 @@ import {
   commitId,
   drawSeed,
   evalMixes,
-  finerCell,
+  FINER_CELL,
+  meshName,
   NOISE_DE00,
   predictLab,
   READINGS,
@@ -35,12 +38,11 @@ import {
 } from './lib/fitdet';
 import { rowPool } from './lib/fitdetPool';
 
-const CONE = `${DET_FINE.coneNs}x${DET_FINE.conePh}`;
 const TIGHTER = DET_TOLERANCE / 100;
 
 /**
  * The reference fit that scales this machine's times: arm D on the brown card, draw 1, readings from the kernel at
- * 20000 photons with fixed seeds, no added noise, on one thread and the 6 x 24 cone. Returns its seconds.
+ * 20000 photons with fixed seeds, no added noise, on one thread and `REFERENCE_FINE`. Returns its seconds.
  */
 async function referenceSeconds(): Promise<number> {
   const { model, cells } = syntheticCard('brown');
@@ -68,40 +70,52 @@ async function fitArm(
   seed?: number,
 ): Promise<{ model: Model; record: FitRecord }> {
   const t0 = performance.now();
-  const done = (r: { model: Model; stop?: string; converged?: boolean }) => ({
-    model: r.model,
+  const done = (
+    fitted: Model,
+    det?: Pick<DetFitResult, 'stop' | 'converged' | 'heldCreases'>,
+  ) => ({
+    model: fitted,
     record: {
       arm,
       seed,
       seconds: (performance.now() - t0) / 1000,
-      stop: r.stop,
-      converged: r.converged,
+      stop: det?.stop,
+      converged: det?.converged,
+      held: det?.heldCreases,
     },
   });
   if (arm === 'T')
-    return done(fitAll(model, observations, { free: FREE, seed }));
+    return done(fitAll(model, observations, { free: FREE, seed }).model);
   const options: Record<string, DetFitOptions> = {
-    // S5 times arm D: one thread
+    // E3 times arm D: one thread
     D: {},
     Dfine: {
-      meshes: [DET_COARSE, finerCell(DET_FINE)],
+      meshes: [DET_COARSE, FINER_CELL],
       tolerance: TIGHTER,
       solveRows: det.solveRows,
     },
     Dtruth: { start: truth, solveRows: det.solveRows },
   };
-  return done(
-    await fitAllDet(model, observations, {
-      free: FREE,
-      timeLimitMs: det.timeLimitMs,
-      ...options[arm],
-    }),
-  );
+  const fit = await fitAllDet(model, observations, {
+    free: FREE,
+    timeLimitMs: det.timeLimitMs,
+    ...options[arm],
+  });
+  return done(fit.model, fit);
 }
 
-it('deterministic card fit, part S', async () => {
-  const set = process.env.SET ?? 'brown';
+it('repaired card fit, cards', async () => {
   const spec = specOf(process.env);
+  const name = process.env.JOB ?? '';
+  const cardJob = spec.cardJobs[name];
+  if (!cardJob) throw new Error(`detfit check: no card job '${name}'`);
+  const { set, truths } = cardJob;
+  // every arm for the first cards of the set
+  const first = Object.values(spec.cardJobs)
+    .filter((j) => j.set === set)
+    .flatMap((j) => j.truths)
+    .sort((a, b) => a - b)
+    .slice(0, spec.accuracyCards);
   const reference = await referenceSeconds();
   const pool = rowPool();
   const det = { timeLimitMs: spec.dTimeLimitMs, solveRows: pool.solve };
@@ -109,9 +123,10 @@ it('deterministic card fit, part S', async () => {
   const mixes = evalMixes(model.filaments.length, cells);
   const job: SynthJob = {
     kind: 'synthetic',
+    name,
     set,
     commit: commitId(),
-    cone: CONE,
+    mesh: meshName(DET_FINE),
     complete: false,
     truthPhotons: spec.truthPhotons,
     predictPhotons: spec.predictPhotons,
@@ -119,9 +134,9 @@ it('deterministic card fit, part S', async () => {
     truthLab: {},
     fits: [],
   };
-  const name = `synthetic-${set}`;
+  const file = `synthetic-${name}`;
   console.log(`${set}: reference fit ${reference.toFixed(1)} s`);
-  for (const number of spec.truths) {
+  for (const number of truths) {
     const t0 = performance.now();
     const truth = drawOptics(model, drawSeed(set, number));
     const clean = truthLin(truth, cells, spec.truthPhotons, 0).map(linToLab);
@@ -139,25 +154,27 @@ it('deterministic card fit, part S', async () => {
         const lin = labToLin(lab).map((v) => Math.max(1e-4, v)) as RGB;
         return { ...cell, angle: 90, measuredLin: lin };
       });
-      const arms: [Arm, number?][] = [
-        ...spec.syntheticSeeds.map((seed): [Arm, number] => ['T', seed]),
-        ['D'],
-        ['Dfine'],
-        ['Dtruth'],
-      ];
+      const arms: [Arm, number?][] = first.includes(number)
+        ? [
+            ...spec.syntheticSeeds.map((seed): [Arm, number] => ['T', seed]),
+            ['D'],
+            ['Dfine'],
+            ['Dtruth'],
+          ]
+        : [['D']];
       for (const [arm, seed] of arms) {
         const fit = await fitArm(arm, model, observations, truth, det, seed);
         const lab = predictLab(fit.model, mixes, spec.predictPhotons);
         job.fits.push({ ...fit.record, truth: number, reading, lab });
-        writeRecord(name, job);
+        writeRecord(file, job);
         const errors = lab.map((v, i) => deltaE00(v, job.truthLab[number][i]));
         console.log(
-          `${set} truth ${number} reading ${reading} ${arm} ${seed ?? ''} ${fit.record.seconds.toFixed(1)} s ${fit.record.stop ?? ''} mean dE00 to truth ${(errors.reduce((a, b) => a + b, 0) / errors.length).toFixed(3)}`,
+          `${set} truth ${number} reading ${reading} ${arm} ${seed ?? ''} ${fit.record.seconds.toFixed(1)} s ${fit.record.stop ?? ''} ${fit.record.held === undefined ? '' : `held ${fit.record.held}`} mean dE00 to truth ${(errors.reduce((a, b) => a + b, 0) / errors.length).toFixed(3)}`,
         );
       }
     }
   }
   job.complete = true;
-  writeRecord(name, job);
+  writeRecord(file, job);
   await pool.close();
 });

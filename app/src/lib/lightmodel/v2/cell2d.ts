@@ -54,6 +54,13 @@ export interface CellOptions {
   /** z elements: at most hz mm (default 0.03) and at most tauZ optical depths (default 0.1) per sub-layer element. */
   hz?: number;
   tauZ?: number;
+  /** growth of the z elements from both faces of a sub-layer inward (tauZ: the first element); absent: uniform */
+  rhoZ?: number;
+  /**
+   * camera cone in disk coordinates (v = uz, y = uy) instead of polar ones, split at uz = 0: conePh / 2 nodes in v on
+   * each side (conePh even), coneNs in y >= 0. Vertical walls seen at psi = 0 only; anything else throws.
+   */
+  coneDisk?: boolean;
   /**
    * x cells: the first cell of every region has at most tau0 optical depths (default 0.1), cells grow by rho
    * (default 1.3) up to tauX optical depths (default none) and hx mm (default 0.1).
@@ -493,6 +500,17 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
           ? 0
           : meshMut[matAtStack(sl.stack as KernelStack, zm)],
       );
+    if (opts.rhoZ) {
+      const half = gradedEdges(
+        len / 2,
+        tauZ / Math.max(sg, 1e-3),
+        opts.rhoZ,
+        hzMax,
+      );
+      for (let q = 1; q < half.length; q++) ze.push(cl[k - 1] + half[q]);
+      for (let q = half.length - 2; q >= 0; q--) ze.push(cl[k] - half[q]);
+      continue;
+    }
     const m = Math.max(
       1,
       Math.ceil(len / hzMax - 1e-9),
@@ -581,24 +599,51 @@ export function buildCell(inp: KernelInput, opts: CellOptions = {}): Cell {
     wt: number;
     bn: number;
   }[] = [];
-  for (let a = 0; a < cg.x.length; a++) {
-    const s2 = SIN2 * cg.x[a];
-    const c0 = Math.sqrt(1 - s2);
-    const r0 = Math.sqrt(s2);
-    for (let b = 0; b < np; b++) {
-      const ph = ((b + 0.5) * Math.PI) / np;
-      const at = r0 * Math.cos(ph);
-      const bn = c0 * cps - at * sps;
-      const bt = c0 * sps + at * cps;
-      if (bn <= 1e-6) continue;
-      // face frame: normal (-P, w) / L pointing out, tangent (w, P) / L (kernel.ts launch)
-      beams.push({
-        ux: (P * bn + wst * bt) / Lpl,
-        uy: r0 * Math.sin(ph),
-        uz: (-wst * bn + P * bt) / Lpl,
-        wt: (cg.w[a] * bn) / c0 / np,
-        bn,
-      });
+  if (opts.coneDisk) {
+    if (roof || geo.psi !== 0 || np % 2)
+      throw new Error(
+        'cell2d: the disk cone needs a vertical wall, psi = 0 and an even conePh',
+      );
+    const hv = gaussLegendre01(np / 2);
+    const R = Math.sqrt(SIN2);
+    for (const sg of [1, -1])
+      for (let b = 0; b < np / 2; b++) {
+        const th = (hv.x[b] * Math.PI) / 2;
+        const v = R * Math.sin(th);
+        const half = R * Math.cos(th);
+        for (let a = 0; a < cg.x.length; a++) {
+          const uy = half * cg.x[a];
+          const ux = Math.sqrt(1 - v * v - uy * uy);
+          // area of the disk: dv dy
+          beams.push({
+            ux,
+            uy,
+            uz: sg * v,
+            wt: hv.w[b] * half * half * cg.w[a],
+            bn: ux,
+          });
+        }
+      }
+  } else {
+    for (let a = 0; a < cg.x.length; a++) {
+      const s2 = SIN2 * cg.x[a];
+      const c0 = Math.sqrt(1 - s2);
+      const r0 = Math.sqrt(s2);
+      for (let b = 0; b < np; b++) {
+        const ph = ((b + 0.5) * Math.PI) / np;
+        const at = r0 * Math.cos(ph);
+        const bn = c0 * cps - at * sps;
+        const bt = c0 * sps + at * cps;
+        if (bn <= 1e-6) continue;
+        // face frame: normal (-P, w) / L pointing out, tangent (w, P) / L (kernel.ts launch)
+        beams.push({
+          ux: (P * bn + wst * bt) / Lpl,
+          uy: r0 * Math.sin(ph),
+          uz: (-wst * bn + P * bt) / Lpl,
+          wt: (cg.w[a] * bn) / c0 / np,
+          bn,
+        });
+      }
     }
   }
   const wsum = beams.reduce((a, b) => a + b.wt, 0);

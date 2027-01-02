@@ -6,19 +6,33 @@ import { parseGate0, type Gate0Record, type Inputs } from './fitdetStats';
 
 export function readRecords(
   dir: string,
-): Pick<Inputs, 'gate0' | 'synthetic' | 'prusa' | 'lofo'> {
-  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' });
-  const read = (name: RegExp) =>
-    files
-      .filter((f) => name.test(f))
-      .map((f) => readFileSync(join(dir, f), 'utf8'));
-  const json = <T>(name: RegExp) => read(name).map((t) => JSON.parse(t) as T);
+  /** the unzipped artifacts of the first check's part P */
+  storedDir: string,
+): Pick<
+  Inputs,
+  'gate0' | 'synthetic' | 'prusa' | 'lofo' | 'storedPrusa' | 'storedLofo'
+> {
+  const reader = (folder: string) => {
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' });
+    const read = (name: RegExp) =>
+      files
+        .filter((f) => name.test(f))
+        .map((f) => readFileSync(join(folder, f), 'utf8'));
+    const json = <T>(name: RegExp) => read(name).map((t) => JSON.parse(t) as T);
+    return { read, json };
+  };
+  const { read, json } = reader(dir);
+  const stored = reader(storedDir);
+  const prusa = /(^|\/)prusa-\d+\.json$/;
+  const lofo = /(^|\/)lofo-\d+\.json$/;
   return {
     gate0: read(/(^|\/)gate0-[^/]*\.md$/)
       .map(parseGate0)
       .filter((g): g is Gate0Record => g !== undefined),
     synthetic: json<SynthJob>(/(^|\/)synthetic-[^/]*\.json$/),
-    prusa: json<PrusaJob>(/(^|\/)prusa-\d+\.json$/),
-    lofo: json<PrusaJob>(/(^|\/)lofo-\d+\.json$/),
+    prusa: json<PrusaJob>(prusa),
+    lofo: json<PrusaJob>(lofo),
+    storedPrusa: stored.json<PrusaJob>(prusa),
+    storedLofo: stored.json<PrusaJob>(lofo),
   };
 }

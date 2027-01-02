@@ -1,13 +1,13 @@
-// The verdict of the deterministic card fit's test on made-up job records, and the Prusa reader. No fit runs here.
+// The verdict of the repaired card fit's check on made-up job records, its jobs and the Prusa reader. No fit runs here.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Lab } from '../../src/lib/color';
+import { DET_FINE } from '../../src/lib/lightmodel/detfit/detFit';
 import {
   EVAL_MIXES,
-  finerCell,
-  GATE0_FIRST_COMMIT,
+  FINER_CELL,
   gate0Sigmas,
   FOLDS,
   inventedPrusa,
@@ -16,9 +16,9 @@ import {
   lofoTest,
   prusaFolds,
   readPrusaSet,
-  REFERENCE_FINE,
   REGISTERED,
   SET_NAMES,
+  specOf,
   type Arm,
   type PrusaFit,
   type PrusaJob,
@@ -29,6 +29,7 @@ import {
   analyse,
   clusterUpper,
   DEV_REFERENCE_SECONDS,
+  MESH,
   parseGate0,
   passes,
   tUpper,
@@ -61,12 +62,17 @@ interface Make {
 const BETTER: Make = { t: 3, d: 0.3, eT: 5, eD: 4 };
 const WORSE: Make = { t: 0.3, d: 3, eT: 4, eD: 5 };
 
-function synthetic(set: string, make: Make, card: number): SynthJob {
+const STORED = REGISTERED.storedCommit;
+const accurate = (truth: number) => truth < 301 + REGISTERED.accuracyCards;
+
+function synthetic(name: string, make: Make, card: number): SynthJob {
+  const { set, truths } = REGISTERED.cardJobs[name];
   const job: SynthJob = {
     kind: 'synthetic',
+    name,
     set,
     commit: 'abc',
-    cone: '8x48',
+    mesh: MESH,
     complete: true,
     truthPhotons: REGISTERED.truthPhotons,
     predictPhotons: REGISTERED.predictPhotons,
@@ -74,7 +80,7 @@ function synthetic(set: string, make: Make, card: number): SynthJob {
     truthLab: {},
     fits: [],
   };
-  REGISTERED.truths.forEach((truth, n) => {
+  truths.forEach((truth, n) => {
     job.truthLab[truth] = labs(0);
     // cards differ a little, so the t bound has a spread to work with
     const wiggle = 1 + 0.01 * (card + n);
@@ -86,24 +92,32 @@ function synthetic(set: string, make: Make, card: number): SynthJob {
           truth,
           reading,
           seconds: 30,
-          ...(arm === 'T' ? {} : { stop: 'tolerance', converged: true }),
+          ...(arm === 'T'
+            ? {}
+            : { stop: 'tolerance', converged: true, held: 0 }),
           lab: labs(error * wiggle),
         });
-      REGISTERED.syntheticSeeds.forEach((seed, s) =>
-        at('T', make.t * (1 + 0.2 * reading + (make.seed ?? 0.1) * s), seed),
-      );
-      for (const arm of ['D', 'Dfine', 'Dtruth'] as const)
-        at(arm, make.d * (1 + 0.2 * reading));
+      if (accurate(truth))
+        REGISTERED.syntheticSeeds.forEach((seed, s) =>
+          at('T', make.t * (1 + 0.2 * reading + (make.seed ?? 0.1) * s), seed),
+        );
+      const arms: Arm[] = accurate(truth) ? ['D', 'Dfine', 'Dtruth'] : ['D'];
+      for (const arm of arms) at(arm, make.d * (1 + 0.2 * reading));
     }
   });
+  // one fit of the run ends on a crease
+  if (name === 'translucent-301')
+    Object.assign(job.fits.find((f) => f.arm === 'D') as object, { held: 1 });
   return job;
 }
 
+/** One split with T's seeds (`stored`, beside the first check's own D fit) or this run's D fit alone. */
 function split(
   index: number,
   testIds: number[],
   seeds: number[],
   make: Make,
+  stored: boolean,
 ): PrusaJob['splits'][number] {
   const fit = (arm: Arm, e: number, seed?: number): PrusaFit => ({
     arm,
@@ -115,23 +129,39 @@ function split(
   return {
     index,
     testIds,
-    fits: [...seeds.map((seed) => fit('T', make.eT, seed)), fit('D', make.eD)],
+    fits: stored
+      ? // the first check's D must not enter the statistic
+        [...seeds.map((seed) => fit('T', make.eT, seed)), fit('D', 100)]
+      : [fit('D', make.eD)],
   };
 }
 
-function prusaJob(kind: 'prusa' | 'lofo', j: number, make: Make): PrusaJob {
+function prusaJob(
+  kind: 'prusa' | 'lofo',
+  j: number,
+  make: Make,
+  stored = false,
+): PrusaJob {
   return {
     kind,
     job: j,
-    commit: 'abc',
-    cone: '8x48',
+    commit: stored ? STORED : 'abc',
+    mesh: stored ? 'old' : MESH,
     complete: true,
     predictPhotons: REGISTERED.prusaPhotons,
     splits:
       kind === 'prusa'
-        ? [split(j, prusaFolds(prusaSet)[j], REGISTERED.prusaSeeds, make)]
+        ? [
+            split(
+              j,
+              prusaFolds(prusaSet)[j],
+              REGISTERED.prusaSeeds,
+              make,
+              stored,
+            ),
+          ]
         : lofoFilaments(prusaSet, j).map((f) =>
-            split(f, lofoTest(prusaSet, f), REGISTERED.lofoSeeds, make),
+            split(f, lofoTest(prusaSet, f), REGISTERED.lofoSeeds, make, stored),
           ),
   };
 }
@@ -141,7 +171,7 @@ const SIGMAS = Number(gate0Sigmas(CELLS * SET_NAMES.length).toFixed(4));
 const gate0Of = (failing?: string): Gate0Record[] =>
   SET_NAMES.map((set) => ({
     set,
-    cone: '8x48',
+    mesh: MESH,
     photons: REGISTERED.gate0Photons,
     failed: set === failing ? 1 : 0,
     compared: 6 * CELLS,
@@ -149,24 +179,23 @@ const gate0Of = (failing?: string): Gate0Record[] =>
     commit: 'abc',
   }));
 
-/** the records of the failed first run */
-const firstRun = (commit = GATE0_FIRST_COMMIT): Gate0Record[] =>
-  SET_NAMES.map((set) => ({
-    set,
-    cone: '6x24',
-    photons: 3_000_000,
-    failed: set === 'dark' ? 2 : 0,
-    compared: 6 * CELLS,
-    commit,
-  }));
+const JOBS = Object.keys(REGISTERED.cardJobs);
+const folds = (make: Make, stored?: boolean) =>
+  Array.from({ length: FOLDS }, (_, j) => prusaJob('prusa', j, make, stored));
+const parts = (make: Make, stored?: boolean) =>
+  Array.from({ length: LOFO_PARTS }, (_, j) =>
+    prusaJob('lofo', j, make, stored),
+  );
 
 const inputs = (make: Make): Inputs => ({
   spec: REGISTERED,
   gate0: gate0Of(),
   gate0Cells: Object.fromEntries(SET_NAMES.map((s) => [s, CELLS])),
-  synthetic: SET_NAMES.map((s, i) => synthetic(s, make, 4 * i)),
-  prusa: Array.from({ length: FOLDS }, (_, j) => prusaJob('prusa', j, make)),
-  lofo: Array.from({ length: LOFO_PARTS }, (_, j) => prusaJob('lofo', j, make)),
+  synthetic: JOBS.map((name, i) => synthetic(name, make, i)),
+  prusa: folds(make),
+  lofo: parts(make),
+  storedPrusa: folds(make, true),
+  storedLofo: parts(make, true),
   prusaSet,
 });
 
@@ -178,26 +207,33 @@ const verdicts = (i: Inputs) => {
   } as Record<string, Verdict>;
 };
 
-const NAMES = ['Gate 0', 'S1', 'S2', 'S3', 'S4', 'S5', 'P1', 'P2'];
+const CARD_GATES = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'];
+const NAMES = ['E0', ...CARD_GATES, 'P1', 'P2'];
 const every = (v: Verdict) => Object.fromEntries(NAMES.map((n) => [n, v]));
+/** the job of a name, and all D fits */
+const job = (i: Inputs, name: string) =>
+  i.synthetic.find((j) => j.name === name) as SynthJob;
+const dFits = (i: Inputs) =>
+  i.synthetic.flatMap((j) => j.fits).filter((f) => f.arm === 'D');
 
-describe('deterministic card fit: the verdict', () => {
+describe('repaired card fit: the verdict', () => {
   it('passes every gate when D is clearly better', () => {
     expect(verdicts(inputs(BETTER))).toEqual({
       overall: 'pass',
       ...every('pass'),
     });
+    expect(dFits(inputs(BETTER))).toHaveLength(120);
   });
 
   it('fails when D is clearly worse', () => {
     const v = verdicts(inputs(WORSE));
     expect(v.overall).toBe('fail');
-    expect([v.S1, v.S2, v.P1, v.P2]).toEqual(Array(4).fill('fail'));
+    expect([v.E4, v.E5, v.P1, v.P2]).toEqual(Array(4).fill('fail'));
   });
 
-  it('fails S1 and S2, and passes P, when the arms are equal', () => {
+  it('fails E4 and E5, and passes P, when the arms are equal', () => {
     const v = verdicts(inputs({ t: 1, d: 1, seed: 0, eT: 5, eD: 5 }));
-    expect([v.S1, v.S2, v.P1, v.P2]).toEqual(['fail', 'fail', 'pass', 'pass']);
+    expect([v.E4, v.E5, v.P1, v.P2]).toEqual(['fail', 'fail', 'pass', 'pass']);
     expect(v.overall).toBe('fail');
   });
 
@@ -215,35 +251,55 @@ describe('deterministic card fit: the verdict', () => {
     expect(passes.s2(-0.1, 0.0541, 1, 1)).toBe(false);
     expect(passes.s2(-0.1, 0, 1, 1.501)).toBe(false);
     expect([passes.s3(0.43), passes.s3(0.431)]).toEqual([true, false]);
-    expect([passes.s5([90, 90]), passes.s5([10, 90.01])]).toEqual([
-      true,
-      false,
-    ]);
+    expect([
+      passes.e3([90, 90], 180),
+      passes.e3([10, 90.01], 100),
+      passes.e3([10], 180.01),
+    ]).toEqual([true, false, false]);
     expect([passes.p(0.054, 1), passes.p(0.0541, 1)]).toEqual([true, false]);
   });
 
-  it('fails S2 when D beats T only across seeds, not at the same seed', () => {
+  it('fails E5 when D beats T only across seeds, not at the same seed', () => {
     const v = analyse(inputs({ t: 1, d: 1.5, seed: 2, eT: 5, eD: 4 }));
-    const s2 = v.gates.find((g) => g.name === 'S2');
-    expect(s2?.verdict).toBe('fail');
-    expect(s2?.detail).toMatch(/different seeds: mean D - T -/);
-    expect(s2?.detail).toMatch(/same seed: mean D - T 0\./);
+    const e5 = v.gates.find((g) => g.name === 'E5');
+    expect(e5?.verdict).toBe('fail');
+    expect(e5?.detail).toMatch(/different seeds: mean D - T -/);
+    expect(e5?.detail).toMatch(/same seed: mean D - T 0\./);
   });
 
-  it('holds S5 at its limit, over all fits and for each set', () => {
+  it('holds E3 at its limit, for each set and for any one fit', () => {
     const i = inputs(BETTER);
-    for (const f of i.synthetic[2].fits) f.seconds = 90;
-    expect(verdicts(i).S5).toBe('pass');
-    for (const f of i.synthetic[2].fits) f.seconds = 90.01;
-    expect(verdicts(i).S5).toBe('fail');
+    const cmy = ['cmy-301', 'cmy-305'].flatMap((n) => job(i, n).fits);
+    for (const f of cmy) f.seconds = 90;
+    expect(verdicts(i).E3).toBe('pass');
+    for (const f of cmy) f.seconds = 90.01;
+    expect(verdicts(i).E3).toBe('fail');
+    for (const f of cmy) f.seconds = 30;
+    const one = dFits(i)[0];
+    one.seconds = 180;
+    expect(verdicts(i).E3).toBe('pass');
+    one.seconds = 180.01;
+    expect(verdicts(i)).toMatchObject({ E3: 'fail', overall: 'fail' });
+  });
+
+  it('gives no verdict when no fit ended on a crease', () => {
+    const i = inputs(BETTER);
+    for (const f of dFits(i)) f.held = 0;
+    expect(verdicts(i)).toMatchObject({
+      E1: 'pass',
+      E2: 'no verdict',
+      overall: 'no verdict',
+    });
   });
 
   it('gives no verdict, never a pass, when a job is missing', () => {
     const cases: [string[], (i: Inputs) => void][] = [
-      [['S1', 'S2', 'S3', 'S4', 'S5'], (i) => i.synthetic.pop()],
+      [CARD_GATES, (i) => i.synthetic.pop()],
       [['P1'], (i) => i.prusa.splice(3, 1)],
       [['P2'], (i) => i.lofo.splice(23, 1)],
-      [['Gate 0'], (i) => i.gate0.pop()],
+      [['P1'], (i) => i.storedPrusa.splice(3, 1)],
+      [['P2'], (i) => i.storedLofo.splice(23, 1)],
+      [['E0'], (i) => i.gate0.pop()],
     ];
     for (const [gates, drop] of cases) {
       const i = inputs(BETTER);
@@ -254,16 +310,22 @@ describe('deterministic card fit: the verdict', () => {
     }
   });
 
-  it('gives no verdict for a stopped job, a lost fit, a doubled job, two commits or another cone', () => {
+  it('gives no verdict for a stopped job, a lost fit, a doubled job, two commits or another mesh', () => {
     const cases: ((i: Inputs) => void)[] = [
       (i) => (i.synthetic[0].complete = false),
       (i) => i.synthetic[1].fits.pop(),
+      (i) => delete dFits(i)[5].held,
+      (i) => i.synthetic.push({ ...i.synthetic[0], name: 'brown-401' }),
       (i) => i.prusa[2].splits[0].fits.shift(),
+      (i) => i.storedPrusa[2].splits[0].fits.shift(),
       (i) => i.prusa.push(i.prusa[0]),
       (i) => i.lofo[4].splits.pop(),
-      (i) => (i.lofo[1].splits[0].fits[0].errors[0] = NaN),
+      (i) => (i.storedLofo[1].splits[0].fits[0].errors[0] = NaN),
       (i) => (i.prusa[5].commit = 'def'),
-      (i) => (i.synthetic[3].cone = '6x24'),
+      (i) => (i.storedPrusa[5].commit = 'def'),
+      // T run again, or the first check's records given as this run's
+      (i) => (i.prusa = i.storedPrusa),
+      (i) => (i.synthetic[3].mesh = 'n6x10-8x48'),
       (i) => (i.gate0[2].commit = 'def'),
       (i) => i.gate0.forEach((g) => (g.commit = 'def')),
     ];
@@ -274,42 +336,29 @@ describe('deterministic card fit: the verdict', () => {
     }
   });
 
-  it('fails S4 on one D fit that did not end by its tolerance', () => {
+  it('fails E1 on one D fit that did not end by its tolerance', () => {
     const i = inputs(BETTER);
-    const fit = i.synthetic[3].fits.find((f) => f.arm === 'D');
-    Object.assign(fit as object, { stop: 'cap', converged: false });
-    expect(verdicts(i)).toMatchObject({ S4: 'fail', overall: 'fail' });
+    Object.assign(dFits(i)[7], { stop: 'stall', converged: false });
+    expect(verdicts(i)).toMatchObject({ E1: 'fail', overall: 'fail' });
   });
 
-  it('takes the records of the failed first run beside it, at their commit only', () => {
+  it('fails E0 on a failing cell', () => {
     const i = inputs(BETTER);
-    i.gate0 = [...firstRun(), ...gate0Of()];
-    expect(verdicts(i)).toMatchObject({ 'Gate 0': 'pass', overall: 'pass' });
-    i.gate0 = [...firstRun('other'), ...gate0Of()];
-    expect(verdicts(i)['Gate 0']).toBe('no verdict');
-    i.gate0 = firstRun();
-    expect(verdicts(i)['Gate 0']).toBe('no verdict');
     i.gate0 = gate0Of('cmy');
-    expect(verdicts(i)).toMatchObject({ 'Gate 0': 'fail', overall: 'fail' });
+    expect(verdicts(i)).toMatchObject({ E0: 'fail', overall: 'fail' });
   });
 
-  it('gives no verdict for gate-0 records of other settings or of the first commit', () => {
+  it('gives no verdict for gate-0 records of other settings or of another mesh', () => {
     const cases: ((g: Gate0Record) => void)[] = [
       (g) => (g.sigmas = 3),
-      (g) => delete g.sigmas,
       (g) => (g.photons = 3_000_000),
-      (g) => (g.cone = '10x64'),
+      (g) => (g.mesh = 'n6x10-8x48'),
     ];
     for (const spoil of cases) {
       const i = inputs(BETTER);
       spoil(i.gate0[1]);
-      expect(verdicts(i)['Gate 0']).toBe('no verdict');
+      expect(verdicts(i).E0).toBe('no verdict');
     }
-    const first = inputs(BETTER);
-    for (const g of first.gate0) g.commit = GATE0_FIRST_COMMIT;
-    for (const j of [...first.synthetic, ...first.prusa, ...first.lofo])
-      j.commit = GATE0_FIRST_COMMIT;
-    expect(verdicts(first)['Gate 0']).toBe('no verdict');
   });
 
   it('sets the standard errors of gate 0 from the count of its comparisons', () => {
@@ -329,23 +378,27 @@ describe('deterministic card fit: the verdict', () => {
     };
     for (const g of made.gate0)
       put(
-        `fitdet-gate0-SET_${g.set}`,
-        `gate0-${g.set}-${g.cone}.md`,
-        `| a table |\nGATE0 ${g.set} cone ${g.cone} photons ${g.photons} sigmas ${g.sigmas} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
+        `new/fitdet-gate0-SET_${g.set}`,
+        `gate0-${g.set}-${g.mesh}.md`,
+        `| a table |\nGATE0 ${g.set} mesh ${g.mesh} photons ${g.photons} sigmas ${g.sigmas} commit ${g.commit}: PASS (0 of ${g.compared} cells failed)\n`,
       );
     for (const j of made.synthetic)
       put(
-        `fitdet-synthetic-SET_${j.set}`,
-        `synthetic-${j.set}.json`,
+        `new/fitdet-synthetic-JOB_${j.name}`,
+        `synthetic-${j.name}.json`,
         JSON.stringify(j),
       );
-    for (const j of [...made.prusa, ...made.lofo])
-      put(
-        `fitdet-${j.kind}-${j.job}`,
-        `${j.kind}-${j.job}.json`,
-        JSON.stringify(j),
-      );
-    const read = readRecords(dir);
+    for (const [folder, jobs] of [
+      ['new', [...made.prusa, ...made.lofo]],
+      ['stored', [...made.storedPrusa, ...made.storedLofo]],
+    ] as const)
+      for (const j of jobs)
+        put(
+          `${folder}/fitdet-${j.kind}-${j.job}`,
+          `${j.kind}-${j.job}.json`,
+          JSON.stringify(j),
+        );
+    const read = readRecords(join(dir, 'new'), join(dir, 'stored'));
     rmSync(dir, { recursive: true });
     expect(read.lofo.map((j) => j.job).sort((a, b) => a - b)).toEqual(
       Array.from({ length: 24 }, (_, j) => j),
@@ -356,36 +409,60 @@ describe('deterministic card fit: the verdict', () => {
     });
   });
 
-  it('defines one finer reference for each cone', () => {
-    expect(finerCell(REFERENCE_FINE)).toMatchObject({
-      coneNs: 8,
-      conePh: 48,
+  it('holds 60 new cards, 24 of them translucent, and no seen one', () => {
+    const cards = Object.values(REGISTERED.cardJobs).flatMap((j) =>
+      j.truths.map((truth) => ({ set: j.set, truth })),
+    );
+    expect(cards).toHaveLength(60);
+    expect(new Set(cards.map((c) => `${c.set} ${c.truth}`)).size).toBe(60);
+    for (const set of SET_NAMES)
+      expect(
+        cards
+          .filter((c) => c.set === set)
+          .map((c) => c.truth)
+          .sort((a, b) => a - b),
+      ).toEqual(
+        Array.from(
+          { length: set === 'translucent' ? 24 : 9 },
+          (_, i) => 301 + i,
+        ),
+      );
+  });
+
+  it('keeps a rehearsal away from the new truths', () => {
+    expect(specOf({ REHEARSE: '1', TRUTHS: '101,300' }).cardJobs.cmy).toEqual({
+      set: 'cmy',
+      truths: [101, 300],
     });
-    expect(
-      finerCell({ ...REFERENCE_FINE, coneNs: 8, conePh: 48 }),
-    ).toMatchObject({ coneNs: 10, conePh: 64 });
+    expect(() => specOf({ REHEARSE: '1', TRUTHS: '1,301' })).toThrow(
+      'new truth',
+    );
+    expect(specOf({ TRUTHS: '1' })).toBe(REGISTERED);
+  });
+
+  it('takes a reference mesh finer than the fine mesh in every direction', () => {
+    for (const key of ['n', 'nPhi', 'coneNs', 'conePh'] as const)
+      expect(FINER_CELL[key], key).toBeGreaterThan(DET_FINE[key] as number);
+    for (const key of ['tauZ', 'tau0', 'hx', 'tol', 'rhoZ'] as const)
+      expect(FINER_CELL[key], key).toBeLessThan(DET_FINE[key] as number);
+    expect(FINER_CELL.coneDisk).toBe(true);
   });
 
   it('reads the line of a gate-0 table', () => {
     expect(
       parseGate0(
-        'GATE0 dark cone 6x24 photons 12000000 sigmas 4.0940 commit abc: FAIL (2 of 60 cells failed)\n',
+        'GATE0 dark mesh n12x14-disk2x64 photons 12000000 sigmas 4.0940 commit abc: FAIL (2 of 60 cells failed)\n',
       ),
     ).toEqual({
       set: 'dark',
-      cone: '6x24',
+      mesh: 'n12x14-disk2x64',
       photons: 12000000,
       failed: 2,
       compared: 60,
       sigmas: 4.094,
       commit: 'abc',
     });
-    expect(
-      parseGate0(
-        'GATE0 cmy cone 6x24 photons 3000000 commit abc: PASS (0 of 78 cells failed)',
-      ),
-    ).toMatchObject({ cone: '6x24', failed: 0, compared: 78 });
-    expect(parseGate0('GATE0 dark cone 6x24')).toBeUndefined();
+    expect(parseGate0('GATE0 dark mesh n12x14-disk2x64')).toBeUndefined();
   });
 
   it('computes the t bound and the clustered bound', () => {
@@ -406,7 +483,7 @@ describe('deterministic card fit: the verdict', () => {
   });
 });
 
-describe('deterministic card fit: the Prusa rows', () => {
+describe('repaired card fit: the Prusa rows', () => {
   it('refuses the holdout, by either name', () => {
     for (const key of ['prusa-holdout', 'holdout-set', 'holdout'])
       expect(() => readPrusaSet(key)).toThrow(/refused.*never the holdout/);

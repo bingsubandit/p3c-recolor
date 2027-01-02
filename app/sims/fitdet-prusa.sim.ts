@@ -1,11 +1,11 @@
-// P1 of the deterministic card fit's test (project/research/detfit-registration-2027-01.md): one fold of filament
+// P1 of the repaired card fit's check (project/research/detfit2-registration-2027-01.md): one fold of filament
 // combinations of Prusa's fitting set per job. Not to be dispatched before the registration is committed and reviewed.
 //
-// Environment: FOLD (0 to 5), SIM_OUT. For rehearsals only, with REHEARSE=1 (invented rows): SEEDS, PRUSA_PHOTONS,
-// DEADLINE_MIN.
+// Environment: FOLD (0 to 5), SIM_OUT. Arm D only: T's fits are the stored ones. For rehearsals only, with REHEARSE=1
+// (invented rows): FIT_T=1 (fit T too), SEEDS, PRUSA_PHOTONS, DEADLINE_MIN.
 import { it } from 'vitest';
 import { prusaFolds, specOf } from './lib/fitdet';
-import { prusaSetOf, runPrusaJob } from './lib/fitdetPrusaRun';
+import { fitsT, prusaSetOf, runPrusaJob } from './lib/fitdetPrusaRun';
 
 it('deterministic card fit, P1', async () => {
   const fold = Number(process.env.FOLD ?? 0);
@@ -16,5 +16,6 @@ it('deterministic card fit, P1', async () => {
     .map((_, i) => i)
     .filter((i) => !testIds.includes(i));
   const split = { index: fold, testIds, trainIds };
-  await runPrusaJob('prusa', fold, [split], set, spec.prusaSeeds, spec);
+  const seeds = fitsT(process.env) ? spec.prusaSeeds : [];
+  await runPrusaJob('prusa', fold, [split], set, seeds, spec);
 });
