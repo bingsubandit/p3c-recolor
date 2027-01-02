@@ -2,7 +2,9 @@
 """The detection scenes: a draw follows from its seed, the face is all card with the print's edge places, the truth's
 corners are inside the frame, and every lamp faces the card in its own light group."""
 
+import contextlib
 import hashlib
+import io
 import json
 import re
 import os
@@ -691,6 +693,46 @@ class TwoCards(unittest.TestCase):
         self.assertEqual((got["wrong"], got["upside_found"]), (1, 0))
 
 
+class ColourRefused(unittest.TestCase):
+    def test_it_is_counted_and_leaves_the_outline_s_judgement(self):
+        item = next(s for s in LIST if not s.get("what"))
+        q = draw.listed(item)
+        spec = stage.spec(q)
+        truth = spec["truth"]
+        row = dict(found=True, card=0, corners=truth["corners"], reasons=[])
+        row["fit"] = dict(mm=0.1)
+        why = "No usable reference."
+        rows = [
+            row,
+            row | dict(colourRefused=why),
+            row | dict(colourRefused=why, fit=dict(mm=3.0)),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            files = dict(
+                facts=dict(
+                    draw=q,
+                    truth=truth,
+                    camera=spec["camera"],
+                    scene=item,
+                    samples=1,
+                    seconds={},
+                ),
+                pilot=rows,
+                shots=[dict(left_out=False, render_noise=0.1)] * 3,
+                stats={},
+            )
+            for name, value in files.items():
+                with open(os.path.join(tmp, name + ".json"), "w") as f:
+                    json.dump(value, f)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                [got], _ = summary.table([tmp])
+        self.assertEqual((got["found"], got["wrong"], got["left_out"]), (3, 1, 0))
+        self.assertEqual(got["colour_refused"], {why: 2})
+        self.assertEqual(summary.verdict(got), "found")
+        self.assertIn("| found | 3 | 1 | 2 |", out.getvalue())
+        self.assertIn("2 photos found whose colour reading refused", out.getvalue())
+
+
 class TopUp(unittest.TestCase):
     def test_the_samples_follow_from_the_noise(self):
         at = lambda m: [0.1] * (shots.CLEAN - 1) + [m] + [9.0] * (shots.CLEAN)
@@ -773,6 +815,7 @@ class TopUp(unittest.TestCase):
             found=found,
             what=what,
             wrong=0,
+            colour_refused={},
         )
         self.assertEqual(summary.verdict(scene(9, 7)), "not judged")
         self.assertEqual(summary.verdict(scene(8, 5)), "found")

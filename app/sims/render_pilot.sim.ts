@@ -3,6 +3,7 @@
 // the reader's guards, corner error against the truth, and the refused search's best outline) and OUT/NAME.{rgba,json},
 // the decoded picture. No colour reading is kept. A refused search's best placement is judged too, with the turn of the
 // card it fits best. A scene without a readable card (truth.white) counts every acceptance as wrong.
+// An accepted outline whose colour reading refuses (lib/renderRow.ts) keeps its judgement and says why in colourRefused.
 // With FRAMES set, each photo is searched in that many frames (whole, then cut by up to 59 px a side), one row each:
 // the finder's outcome near a tie moves with the frame.
 // With EXTRA set, each photo is also searched with the other cards' layouts (any acceptance is wrong), turned by 90 and
@@ -19,15 +20,19 @@ import {
   type DetectPhoto,
   type PhotoDetection,
 } from '../src/lib/calibration/cardDetectJob';
-import { findSteps, runFind } from '../src/lib/calibration/cardFinder';
-import { measureCard, type Corners } from '../src/lib/calibration/cardMeasure';
+import type { Corners } from '../src/lib/calibration/cardMeasure';
+import {
+  find,
+  judgeCorners,
+  judgeRow,
+  nearer,
+  type Point,
+} from './lib/renderRow';
 import { planCard } from '../src/lib/calibration/card';
 import { DETECT_TOLERANCE_MM } from '../src/lib/calibration/cardDetectV2';
 import type { CardLayout } from '../src/lib/calibration/cardDetect';
 import { MAX_PX } from '../src/lib/calibration/photoLoad';
 import { builtinModel } from '../tests/fixtures/historical/ownerFit';
-
-type Point = { x: number; y: number };
 
 // every card the app can lay out that is not the one photographed
 function otherLayouts(own: CardLayout): CardLayout[] {
@@ -42,52 +47,6 @@ function otherLayouts(own: CardLayout): CardLayout[] {
     }
   }
   return [...seen.values()].slice(1);
-}
-
-// a search that throws (no usable reference) is a refusal
-function find(photo: DetectPhoto, layout: CardLayout): PhotoDetection {
-  let found: PhotoDetection | undefined;
-  try {
-    runFind(findSteps(photo, layout), {
-      progress: () => {},
-      done: (d) => {
-        found = d;
-      },
-    }).resume();
-  } catch (e) {
-    return { confidence: 0, reasons: [`error: ${(e as Error).message}`] };
-  }
-  return found!;
-}
-
-// how far corners are from the truth, in mm, and by how many quarter turns of the card they fit best
-function judgeCorners(
-  corners: Point[],
-  truth: [number, number][],
-  pxPerMm: number,
-) {
-  const off = (turn: number) =>
-    corners.map(
-      (c, i) =>
-        Math.hypot(
-          c.x - truth[(i + turn) % 4][0],
-          c.y - truth[(i + turn) % 4][1],
-        ) / pxPerMm,
-    );
-  const turn = [0, 1, 2, 3].reduce((a, b) =>
-    Math.max(...off(b)) < Math.max(...off(a)) ? b : a,
-  );
-  return { turn, mm: Math.max(...off(0)), mmTurned: Math.max(...off(turn)) };
-}
-
-// which of the cards the corners lie nearest to
-function nearer(
-  corners: Point[],
-  cards: [number, number][][],
-  pxPerMm: number,
-) {
-  const off = cards.map((c) => judgeCorners(corners, c, pxPerMm).mmTurned);
-  return off.indexOf(Math.min(...off));
 }
 
 // the picture turned clockwise by a quarter turn, with where a point of it goes
@@ -252,41 +211,20 @@ it('render pilot', () => {
     const cards = truth.second
       ? [truth.corners, truth.second]
       : [truth.corners];
-    const judge = (det: PhotoDetection, ms: number) => {
-      const row: Record<string, unknown> = {
-        found: !!det.corners,
-        reasons: det.reasons,
-        corners: det.corners,
-        candidate: det.corners ? undefined : det.candidate,
-        ms,
-      };
-      const seen = det.corners ?? det.candidate;
-      const at = seen ? nearer(seen, cards, pxPerMm) : 0;
-      if (seen) {
-        row.card = at;
-        row.fit = judgeCorners(seen, cards[at], pxPerMm);
-      }
-      if (det.corners) {
-        row.error = det.corners.map((c, i) =>
-          Math.hypot(c.x - cards[at][i][0], c.y - cards[at][i][1]),
-        );
-        const meas = measureCard(
-          { image, corners: det.corners as Corners, cornerCov: det.cov },
-          plan,
-          bases,
-        );
-        row.refusal = meas.refusal ?? null;
-        row.measureReasons = meas.reasons;
-        row.readable = meas.nubs.length;
-      }
-      return row;
-    };
     const count = Number(process.env.FRAMES ?? 1);
     for (const [k, frame] of frames(image, count).entries()) {
       const start = Date.now();
       const found = find(frame.photo, layoutOf(plan));
       const ms = Date.now() - start;
-      const row = judge(inPhoto(found, frame.left, frame.top), ms);
+      const row = judgeRow(
+        inPhoto(found, frame.left, frame.top),
+        ms,
+        image,
+        plan,
+        cards,
+        pxPerMm,
+        bases,
+      );
       if (process.env.EXTRA)
         // 1.2 to 2 times, in the order of the photos
         row.extra = extraCases(
@@ -300,7 +238,7 @@ it('render pilot', () => {
         );
       const label = count > 1 ? `${name}-f${k}` : name;
       rows.push({ name: label, source: 'rendered', ...row });
-      console.log(label, row.found);
+      console.log(label, row.found, row.colourRefused ?? '');
     }
     writeFileSync(join(out, 'pilot.json'), JSON.stringify(rows, null, 1));
   }

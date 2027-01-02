@@ -110,6 +110,10 @@ def scene_of(folder):
         wrong=len(accepted)
         if unreadable
         else sum(r["fit"]["mm"] > TOLERANCE_MM or upside(r) for r in accepted),
+        # accepted outlines the colour reading then refused; found and wrong above count them all the same
+        colour_refused=collections.Counter(
+            r["colourRefused"] for r in rows if "colourRefused" in r
+        ),
         upside_found=sum(upside(r) for r in accepted),
         upside_refused=sum(upside(r) for r in rows if not r["found"]),
         extra=len(extra),
@@ -157,16 +161,17 @@ def counts(scenes):
         c = out.setdefault(kind, collections.Counter())
         c[verdict(s)] += 1
         c["wrong"] += s["wrong"] > 0
+        c["colour refused"] += sum(s["colour_refused"].values())
     return out
 
 
 def table(folders):
     scenes = sorted((scene_of(f) for f in folders), key=lambda s: s["scene"])
     print(
-        "| scene | behind, face, size | kept / left out | verdict | found | wrong |"
+        "| scene | behind, face, size | kept / left out | verdict | found | wrong | colour refused |"
         " upside down (accepted, refused) | other cases wrong | render s |"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for s in scenes:
         v = s["levels"]
         named = f"{v['behind']}, {v['face']}, {v['size']}" if v else "twin"
@@ -174,13 +179,15 @@ def table(folders):
         print(
             f"| {s['scene']} | {named} |"
             f" {s['photos'] - s['left_out']} / {s['left_out']} | {verdict(s)} | {s['found']} | {s['wrong']} |"
+            f" {sum(s['colour_refused'].values())} |"
             f" {s['upside_found']}, {s['upside_refused']} | {s['extra_wrong']} of {s['extra']} |"
             f" {sum(s['seconds'].values()):.0f} |"
         )
     for kind, c in sorted(counts(scenes).items()):
         print(
             f"\n{kind}: {c['found']} found, {c['missed']} missed, {c['no card']} without a card judged,"
-            f" {c['not judged']} not judged; {c['wrong']} with a wrong acceptance"
+            f" {c['not judged']} not judged; {c['wrong']} with a wrong acceptance;"
+            f" {c['colour refused']} photos found whose colour reading refused"
         )
     print(
         "\n| scene (median of its photos) |",
@@ -208,7 +215,8 @@ def table(folders):
         print(
             f"\n{s['scene']}: scene drawn again {s['redraws']} times ({s['dim']} for exposure); photos with the white out of range"
             f" {s['white_out']}; seconds {s['seconds']}; refusals {dict(s['reasons'])};"
-            f" other cases wrong {dict(s['extra_cases'])}"
+            f" other cases wrong {dict(s['extra_cases'])};"
+            f" colour reading refused {dict(s['colour_refused'])}"
         )
     check = regression(scenes)
     if check:
