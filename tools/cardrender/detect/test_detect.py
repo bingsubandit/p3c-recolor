@@ -21,6 +21,7 @@ import noise
 import render
 import scene_list
 import setting
+import shots
 import snap
 import stage
 import summary
@@ -687,6 +688,70 @@ class TwoCards(unittest.TestCase):
                     json.dump(value, f)
             got = summary.scene_of(tmp)
         self.assertEqual((got["wrong"], got["upside_found"]), (1, 0))
+
+
+class TopUp(unittest.TestCase):
+    def test_the_samples_follow_from_the_noise(self):
+        at = lambda m: [0.1] * (shots.CLEAN - 1) + [m] + [9.0] * (shots.CLEAN)
+        self.assertEqual(shots.more_samples(256, at(0.6)), 0)
+        # twice the limit needs four times the samples
+        self.assertEqual(shots.more_samples(256, at(1.2)), 768)
+        self.assertEqual(shots.more_samples(256, at(0.61)), shots.STEP)
+
+    def test_samples_are_added_to_what_is_there(self):
+        plan = [(1, 128), (2, 128)]
+        seeds = []
+        # every render is its seed's number, so the halves show what went into them
+        render_ = lambda count, k: (
+            seeds.append((k, count)),
+            {g: np.full(2, float(k), "f4") for g in stage.GROUPS},
+        )[1]
+        level = [1.2, 0.5]
+        halves, samples, passes = render.topped_up(
+            [render_(c, k) for k, c in plan],
+            256,
+            lambda h: [level.pop(0)] * shots.EACH,
+            render_,
+            lambda: 10**9,
+        )
+        self.assertEqual(samples, 1024)
+        self.assertEqual(seeds[2:], [(3, 384), (4, 384)])
+        for half, (first, later) in zip(halves, ((1, 3), (2, 4))):
+            want = (128 * first + 384 * later) / 512
+            np.testing.assert_allclose(half["world"], want)
+        self.assertEqual([p["clean"] for p in passes], [0, shots.EACH])
+
+    def test_time_ends_it(self):
+        flat = {g: np.zeros(2, "f4") for g in stage.GROUPS}
+        left = [200.0, 0.0]
+        halves, samples, passes = render.topped_up(
+            [flat, flat],
+            256,
+            lambda h: [2.0] * shots.EACH,
+            lambda count, k: flat,
+            lambda: left.pop(0),
+        )
+        self.assertEqual((samples, len(passes)), (256 + 192, 2))
+
+    def test_a_scene_short_of_clean_photos_is_not_judged(self):
+        scene = lambda left, found, what=None: dict(
+            scene="dev-ordinary000",
+            levels=dict(x=1),
+            photos=16,
+            left_out=left,
+            found=found,
+            what=what,
+            wrong=0,
+        )
+        self.assertEqual(summary.verdict(scene(9, 7)), "not judged")
+        self.assertEqual(summary.verdict(scene(8, 5)), "found")
+        self.assertEqual(summary.verdict(scene(8, 4)), "missed")
+        self.assertEqual(summary.verdict(scene(0, 0, "keyboard")), "no card")
+        wrong = scene(16, 1) | dict(wrong=1)
+        got = summary.counts([wrong, scene(0, 16)])["ordinary"]
+        self.assertEqual(
+            (got["not judged"], got["found"], got["missed"], got["wrong"]), (1, 1, 0, 1)
+        )
 
 
 class Twins(unittest.TestCase):

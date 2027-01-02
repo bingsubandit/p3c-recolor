@@ -212,7 +212,10 @@ Decided by the lead. It replaces the drawn D1 scenes and the run on the owner's 
   readable card, two to one, then 12 ordinary ones drawn like the locked ordinary ones); locked, 96 scenes, salted with the finder's freeze commit, which it refuses to do without.
   Levels are a risk-weighted covering array of strength 2, numbers inside a level a scrambled Sobol sequence.
 - **Photos:** 16 per scene. A photo whose render noise on the card's cells is over 0.6 grey levels is left out and
-  counted; over a quarter left out before that doubles the card's samples (256 to 512).
+  counted. The card's region gets samples until at least 8 of the 16 pass: noise falls as 1 / sqrt(samples), so after N
+  samples with the 8th least noisy photo at level m it needs N (m / 0.6)^2, added with seeds of their own, measured and
+  added again, as far as 320 min of rendering allow (`detect/shots.py`, `detect/render.py`). A scene that ends with
+  fewer than 8 is not judged: neither found nor missed, counted by itself (a wrong acceptance still counts).
 - **Built:** back face, card off centre, focal length, grounds, textured paper and cloth (relief in the mesh), the
   T-shirt mound with its gap, every card width the app lays out (`detect/cards.json`, read with its own layout), a lamp
   where the card's face or top face mirrors it into the camera, something held over an end or the middle, the twelve

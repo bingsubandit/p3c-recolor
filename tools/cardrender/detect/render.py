@@ -5,8 +5,8 @@ samples, in two independent halves, per light group, at the sensor's size. For c
 python render.py LIST.json SCENE OUT [--samples N] [--background N]
 
 OUT gets groups.npz (the picture with the card's region put in), halves.npz (the two halves of the region, whose
-difference is the render's noise) and facts.json. If over a quarter of the scene's photos would be left out for render
-noise (shots.py), the card's region gets as many samples again."""
+difference is the render's noise) and facts.json. While fewer than shots.CLEAN of the scene's photos pass the render
+noise limit, the card's region gets the samples that are missing (shots.more_samples), as long as there is time."""
 
 import argparse
 import contextlib
@@ -19,6 +19,7 @@ import numpy as np
 
 import draw as draws
 import nocard
+import noise
 import setting
 import shots
 import snap
@@ -42,11 +43,67 @@ def region(spec):
     return [int(v) for v in (*lo, *(hi - lo))]
 
 
+# Seconds a scene may take here. The workflow's job ends at 340 min; what is left is for its setup and the upload.
+LIMIT = 320 * 60
+
+
 def finite(picture):
     """A render's light as stored: no inf or nan, nothing beyond float16's greatest (far past the sensor's full well at
     any exposure that shows the card)."""
     top = np.finfo("f2").max
     return np.nan_to_num(picture, nan=0, posinf=top).clip(0, top).astype("f2")
+
+
+def merged(picture, halves, box):
+    """The whole picture with the mean of the region's two halves put in."""
+    x0, y0, w, h = box
+    out = {g: picture[g].copy() for g in stage.GROUPS}
+    for g in stage.GROUPS:
+        out[g][y0 : y0 + h, x0 : x0 + w] = (
+            halves[0][g].astype("f4") + halves[1][g]
+        ) / 2
+    return out
+
+
+def stored(halves):
+    """The halves as halves.npz holds them and shots.py reads them back."""
+    return [{g: h[g].astype("f2").astype("f4") for g in stage.GROUPS} for h in halves]
+
+
+def topped_up(halves, samples, levels, shoot, affordable):
+    """The region's two halves after adding samples until shots.CLEAN photos pass or nothing more is affordable:
+    (halves, samples, [{samples, noise of the CLEAN-th least noisy photo, clean photos} after every pass]).
+
+    `levels(halves)`: every photo's noise; `shoot(count, k)`: a render of the region with `count` samples and the k-th
+    seed after the scene's (1 and 2 made the halves given); `affordable()`: samples there is still time for. Every pass
+    has seeds of its own, and each half is the mean of its renders weighted by their samples, so what was there stays."""
+    passes, k = [], 2
+    while True:
+        found = levels(halves)
+        passes.append(
+            dict(
+                samples=samples,
+                noise=round(sorted(found)[shots.CLEAN - 1], 3),
+                clean=sum(v <= noise.MAX_RENDER_NOISE for v in found),
+            )
+        )
+        print(passes[-1], flush=True)
+        add = min(
+            shots.more_samples(samples, found),
+            int(affordable()) // shots.STEP * shots.STEP,
+        )
+        if add <= 0:
+            return halves, samples, passes
+        more = [shoot(add // 2, k + j) for j in (1, 2)]
+        halves = [
+            {
+                g: (a[g].astype("f4") * samples + b[g].astype("f4") * add)
+                / (samples + add)
+                for g in stage.GROUPS
+            }
+            for a, b in zip(halves, more)
+        ]
+        samples, k = samples + add, k + 2
 
 
 def scene_of(path, name):
@@ -107,6 +164,7 @@ def prepared(item, tmp, walk=True, first=0):
 def run(item, out, samples, background):
     os.makedirs(out, exist_ok=True)
     seconds, start = {}, time.time()
+    begun = start
 
     def clock(name):
         nonlocal start
@@ -134,21 +192,19 @@ def run(item, out, samples, background):
             background=background,
             use="detection only, never colour",
         )
-        noisy = shots.noisy(halves, picture, facts)
-        facts["noisy_before_top_up"] = noisy
-        if noisy > shots.EACH / 4 and "twin" not in item:
-            more = [shoot(samples // 2, item["seed"] + k, box) for k in (3, 4)]
-            halves = [
-                {g: (a[g].astype("f4") + b[g]) / 2 for g in stage.GROUPS}
-                for a, b in zip(halves, more)
-            ]
-            facts["samples"] = 2 * samples
+        if "twin" not in item:
+            per_sample = seconds["card"] / samples
+            halves, facts["samples"], facts["passes"] = topped_up(
+                halves,
+                samples,
+                lambda h: shots.levels(
+                    stored(h), merged(picture, stored(h), box), facts
+                ),
+                lambda count, k: shoot(count, item["seed"] + k, box),
+                lambda: (LIMIT - (time.time() - begun)) / per_sample,
+            )
             clock("top up")
-    x0, y0, w, h = box
-    for g in stage.GROUPS:
-        picture[g][y0 : y0 + h, x0 : x0 + w] = (
-            halves[0][g].astype("f4") + halves[1][g]
-        ) / 2
+    picture = merged(picture, halves, box)
     np.savez_compressed(os.path.join(out, "groups.npz"), **picture)
     np.savez_compressed(
         os.path.join(out, "halves.npz"),

@@ -9,6 +9,7 @@ OUT gets NAME.detect-only.dng and NAME.truth.json per photo kept, and shots.json
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -24,6 +25,11 @@ import stage  # noqa: E402
 import twin  # noqa: E402
 
 EACH = 16
+# A scene is judged only with at least this many clean photos, half of EACH: render.py gives the card's region samples
+# until the EACH // 2nd least noisy photo passes (more_samples), summary.py reports a scene with fewer as not judged.
+CLEAN = EACH // 2
+# samples are added in steps of this many (half to each half of the region)
+STEP = 64
 TAGS = os.path.join(HERE, "../render/scenes/card_0056.tags.json")
 
 
@@ -62,12 +68,24 @@ def render_noise(halves, picture, facts, i):
     return noise.render_noise(a, b, cells, seen["gain"], tags_of(facts, i))
 
 
-def noisy(halves, picture, facts):
-    """How many of a scene's photos would be left out."""
-    return sum(
-        render_noise(halves, picture, facts, i) > noise.MAX_RENDER_NOISE
-        for i in range(EACH)
-    )
+def levels(halves, picture, facts):
+    """The render's noise of each of a scene's photos."""
+    return [render_noise(halves, picture, facts, i) for i in range(EACH)]
+
+
+def more_samples(samples, noise_levels):
+    """How many samples the card's region still needs for CLEAN photos to pass noise.MAX_RENDER_NOISE; 0 if they do.
+
+    A pixel is the mean of independent samples of finite variance, so the noise of each photo falls as 1 / sqrt(samples)
+    (the exposure, metered on the picture, does not move with it). The CLEAN-th least noisy photo, at level m after
+    `samples`, reaches the limit L after samples * (m / L) ** 2; rounded up to whole STEPs. Measured on one card crop of
+    dev-ordinary002 (median of the photos): 1.705, 1.181, 0.829, 0.597, 0.426 at 128 to 2048 samples, that is
+    samples ** -0.500."""
+    m = sorted(noise_levels)[CLEAN - 1]
+    if m <= noise.MAX_RENDER_NOISE:
+        return 0
+    short = samples * ((m / noise.MAX_RENDER_NOISE) ** 2 - 1)
+    return STEP * math.ceil(short / STEP)
 
 
 def run(source, out):

@@ -16,6 +16,7 @@ import sys
 import numpy as np
 
 import noise
+import shots
 import stage
 import twin
 
@@ -133,22 +134,53 @@ def regression(scenes):
     return dict(passed=passed, failing=failing, gap=upside[twin.GAP])
 
 
+def verdict(s):
+    """What a scene counts as. With fewer than shots.CLEAN clean photos (and any left out for noise) it is not judged,
+    neither found nor missed. Else a scene with a readable card is found if most of its clean photos are; one without
+    is "no card", and counts by its wrong acceptances alone."""
+    clean = s["photos"] - s["left_out"]
+    if s["left_out"] and clean < shots.CLEAN:
+        return "not judged"
+    if s["what"]:
+        return "no card"
+    return "found" if 2 * s["found"] > clean else "missed"
+
+
+def counts(scenes):
+    """{kind of scene: {verdict: scenes}} of the listed scenes, and under "wrong" those with any wrong acceptance,
+    judged or not."""
+    out = {}
+    for s in scenes:
+        if not s["levels"]:
+            continue
+        kind = s["scene"].split("-")[1].rstrip("0123456789")
+        c = out.setdefault(kind, collections.Counter())
+        c[verdict(s)] += 1
+        c["wrong"] += s["wrong"] > 0
+    return out
+
+
 def table(folders):
     scenes = sorted((scene_of(f) for f in folders), key=lambda s: s["scene"])
     print(
-        "| scene | behind, face, size | kept / left out | found | wrong | upside down (accepted, refused) |"
-        " other cases wrong | render s |"
+        "| scene | behind, face, size | kept / left out | verdict | found | wrong |"
+        " upside down (accepted, refused) | other cases wrong | render s |"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for s in scenes:
         v = s["levels"]
         named = f"{v['behind']}, {v['face']}, {v['size']}" if v else "twin"
         named = s["what"] or named
         print(
             f"| {s['scene']} | {named} |"
-            f" {s['photos'] - s['left_out']} / {s['left_out']} | {s['found']} | {s['wrong']} |"
+            f" {s['photos'] - s['left_out']} / {s['left_out']} | {verdict(s)} | {s['found']} | {s['wrong']} |"
             f" {s['upside_found']}, {s['upside_refused']} | {s['extra_wrong']} of {s['extra']} |"
             f" {sum(s['seconds'].values()):.0f} |"
+        )
+    for kind, c in sorted(counts(scenes).items()):
+        print(
+            f"\n{kind}: {c['found']} found, {c['missed']} missed, {c['no card']} without a card judged,"
+            f" {c['not judged']} not judged; {c['wrong']} with a wrong acceptance"
         )
     print(
         "\n| scene (median of its photos) |",
